@@ -908,6 +908,16 @@ export async function editPostedProduction(tx: Tx, actor: Actor, input: EditProd
     const derived = await deriveCookInputs(tx, record.orgId, found.recipe, editOutputs);
     if (!derived.ok) return derived;
     editInputs = [...derived.inputs];
+    // T-650 S2 (audit): history stays editable - recipeStoreRefusal is deliberately NOT applied here, so a cook made at a store the recipe is no longer limited to can still be corrected.
+    // A blank labour box re-takes the recipe standard for the NEW quantity, but ONLY when the stored labour is the standard of the OLD quantity (same rule as slice edits); a typed figure wins.
+    if (editLabour === undefined && found.recipe.standardLabourCost !== null) {
+      const oldDerived = await deriveCookInputs(tx, record.orgId, found.recipe, stored.filter((l) => l.direction === 'in').map(asLine));
+      const oldStd = oldDerived.ok ? cookLabourFor(found.recipe.standardLabourCost, found.recipe.outputQuantity, oldDerived.target) : null;
+      if (oldStd && compare(oldStd.pay, money(record.labourCost)) === 0) {
+        const newStd = cookLabourFor(found.recipe.standardLabourCost, found.recipe.outputQuantity, derived.target);
+        if (newStd) labourCost = newStd.pay;
+      }
+    }
   }
 
   const oldLines = await productionRepo.listProductionRecordLines(tx, record.id, { revision: record.revision, unreversedOnly: true });
