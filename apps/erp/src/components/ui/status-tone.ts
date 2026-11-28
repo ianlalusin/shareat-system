@@ -23,7 +23,7 @@ export const STATUS_TONE: Readonly<Record<string, Tone>> = Object.fromEntries([
   ...group('progress', ['counting', 'reviewing', 'preparing', 'running', 'in_transit', 'dispatched', 'ready', 'called', 'booked']),
   ...group('danger', ['void', 'voided', 'overdue', 'rejected', 'declined', 'failed', 'aborted', 'defaulted', 'written_off', 'suspended', 'no_show']),
   ...group('closed', [
-    'closed', 'cancelled', 'removed', 'expired', 'reversed', 'disposed', 'merged', 'archived', 'inactive', 'locked', 'charged', 'income',
+    'closed', 'done', 'cancelled', 'removed', 'expired', 'reversed', 'disposed', 'merged', 'archived', 'inactive', 'locked', 'charged', 'income',
     'resigned', 'terminated', 'retired', 'withdrawn', 'superseded_by_work', 'gone', 'ended',
   ]),
 ]);

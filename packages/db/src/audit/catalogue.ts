@@ -155,6 +155,18 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ai_settings.changed', 'settings', 'high', 'org', 'ai_settings', 'T-640', ADMIN),
   // T-640: one store's AI switch (entity = the ai_store_switches row; after.store is the store id; org scope, so no store_id on the audit row).
   def('ai_store_switch.set', 'settings', 'normal', 'org', 'ai_store_switches', 'T-640', ADMIN),
+  // T-654 S1: the Messenger inbox. Payloads carry ids, the page name and WHICH secrets were replaced ("page_token", "app_secret", "verify_token"), NEVER a secret, a ciphertext or customer text.
+  def('social_channel.connected', 'settings', 'high', 'org', 'social_channels', 'T-654', ADMIN),
+  def('social_channel.updated', 'settings', 'high', 'org', 'social_channels', 'T-654', ADMIN),
+  def('social_channel.status_set', 'settings', 'normal', 'org', 'social_channels', 'T-654', ADMIN),
+  // T-654 S1: the org's drafter person (the non-human person the AI drafter runs as) was created, once, on first use. Written by the system, never by a person.
+  def('social_channel.drafter_person_created', 'settings', 'normal', 'org', 'persons', 'T-654', { actor: 'system', viewers: 'admin' }),
+  // T-654 S1: a staff member sent a reply to a customer (entity = the sent social_messages row; the text is NOT in the payload). Store-scoped: the channel's store.
+  def('social_message.sent', 'customer', 'normal', 'store', 'social_messages', 'T-654'),
+  // T-654 S1: the retention purge (counts only; org scope).
+  // T-654 S1: a staff member discarded an AI draft (entity = the deleted draft's id; the text is NOT in the payload). Store-scoped.
+  def('social_message.discarded', 'customer', 'low', 'store', 'social_messages', 'T-654'),
+  def('social_message.purged', 'data', 'normal', 'org', 'social_messages', 'T-654', ADMIN),
   def('document.issued', 'staff', 'normal', 'either', 'issued_documents', 'T-584'),
   def('document.revised', 'staff', 'high', 'either', 'issued_documents', 'T-584'),
   def('document.signed', 'security', 'high', 'either', 'issued_documents', 'T-584'),

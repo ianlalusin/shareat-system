@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social';
 }
 
 export const RULE_REGISTRY = {
@@ -221,6 +221,16 @@ export const RULE_REGISTRY = {
     max: '1000',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'expenses',
+  },
+  'social.message_retention_days': {
+    label: 'How long customer messages are kept in the inbox (days)',
+    help: 'Messenger conversations are customer text. Messages older than this many days are deleted by the Purge old messages button on the inbox settings page, and a conversation left with no messages goes with them.',
+    unit: 'days',
+    default: '180',
+    min: '7',
+    max: '3650',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'social',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

@@ -281,6 +281,10 @@ export type Capability =
   /** T-641 (Ian, 25 Nov 2026). Ask the AI helper (Ask ERP) a question. Admin and manager yes; staff NO by default and grantable to a person or a position like any other word, so an owner decides
    *  who may ask. It opens only the door: every record the helper reads is gated by that record's OWN capability, as the person asking, so holding this word shows no figure by itself. Org scope. */
   | 'use_ask_erp'
+  /** T-654 S1 (Ian, 28 Nov 2026). Admin only, org scope: connect a Facebook page to a store, replace its secrets, pause or resume it. The secrets are write-only. */
+  | 'manage_social_channels'
+  /** T-654 S1. Read the Messenger inbox of a store and send a reply to a customer. Store scope: a manager only at the stores in their scope; staff NO by default and grantable to a person or a position. */
+  | 'reply_social_messages'
   /** T-584 (Ian, 15 Nov 2026). Admin only: write and retire the wording of HR documents (COE, memo, NTE, contract). Org scope: a template is the organisation's. */
   | 'manage_document_templates'
   /** T-584. Issue, revise and void an HR document for a store's staff. Store scope: a manager only for the stores in their scope. */
@@ -456,6 +460,8 @@ export const CAPABILITIES: readonly Capability[] = [
   'manage_business_rules',
   'manage_ai_hub',
   'use_ask_erp',
+  'manage_social_channels',
+  'reply_social_messages',
   'manage_document_templates',
   'issue_documents',
   'view_documents',
@@ -663,6 +669,8 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   manage_business_rules: 'org',
   manage_ai_hub: 'org',
   use_ask_erp: 'org',
+  manage_social_channels: 'org',
+  reply_social_messages: 'store',
   manage_document_templates: 'org',
   issue_documents: 'store',
   view_documents: 'store',
@@ -893,6 +901,8 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   manage_business_rules: 'admin',
   manage_ai_hub: 'admin', // T-640
   use_ask_erp: 'books', // T-641
+  manage_social_channels: 'admin', // T-654
+  reply_social_messages: 'customers', // T-654
   manage_document_templates: 'staff', // T-584
   issue_documents: 'staff', // T-584
   view_documents: 'staff', // T-584
@@ -1143,6 +1153,10 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   manage_ai_hub: { super_admin: true, admin: false, manager: false, staff: false },
   /** T-641 (Ian, 25 Nov 2026). Ask ERP. Admin and manager yes; staff no by default (the matrix keeps staff off; a position or person grant opens it). Holding it shows no figure: each tool is gated by its own capability. */
   use_ask_erp: { super_admin: true, admin: true, manager: true, staff: false },
+  /** T-654 S1 (Ian, 28 Nov 2026). Connecting a page hands the system a page token and an app secret, so admin and super admin only. */
+  manage_social_channels: { super_admin: true, admin: true, manager: false, staff: false },
+  /** T-654 S1. Admin and manager (a manager only for their own stores); staff no by default, grantable. */
+  reply_social_messages: { super_admin: true, admin: true, manager: true, staff: false },
   // T-584 (Ian, 15 Nov 2026, R2): admins write templates; admins AND store managers issue and read documents, a manager only for their own stores (store scope).
   manage_document_templates: { super_admin: true, admin: true, manager: false, staff: false },
   issue_documents: { super_admin: true, admin: true, manager: true, staff: false },
@@ -1414,6 +1428,8 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   manage_business_rules: 'change business rules such as settlement tolerances and tax rates',
   manage_ai_hub: 'manage the AI hub: provider keys, models, spending caps and switches',
   use_ask_erp: 'ask the AI helper (Ask ERP) a question',
+  manage_social_channels: 'connect and pause the Facebook pages the inbox answers for',
+  reply_social_messages: 'read and answer customer Messenger messages for a store',
   manage_document_templates: 'write and retire the wording of HR documents',
   issue_documents: 'issue, revise and void HR documents for staff',
   view_documents: 'read issued HR documents and print them',

@@ -1470,9 +1470,9 @@
       "version": "7",
       "when": 1806291107084,
       "tag": "0234_t510_pair_menu_dayparts_backfill",
-        "breakpoints": true
-      },
-      {
+      "breakpoints": true
+    },
+    {
       "idx": 236,
       "version": "7",
       "when": 1806463907084,
@@ -1778,6 +1778,13 @@
       "version": "7",
       "when": 1811215907084,
       "tag": "0291_t650_cookbook_kitchen_recipes",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1811388707084,
+      "tag": "0293_t654_social_inbox",
       "breakpoints": true
     }
   ]

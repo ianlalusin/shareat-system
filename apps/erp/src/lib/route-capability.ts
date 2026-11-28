@@ -80,6 +80,9 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/settings/business-rules': 'manage_business_rules',
   // T-640 (Ian, 25 Nov 2026): the AI hub holds provider keys and the AI spending cap: super admin only. Every hub function checks the same word (and an admin-or-above role) on the write.
   '/settings/ai-hub': 'manage_ai_hub',
+  // T-654 S1 (Ian, 28 Nov 2026): the Messenger inbox. Reading and replying need reply_social_messages (store scope: the domain then checks the conversation's own store); the pages' secrets are admin's.
+  '/inbox': 'reply_social_messages',
+  '/settings/social': 'manage_social_channels',
   // T-584 (Ian, 15 Nov 2026): HR documents. The register, a document and its print need view_documents; issuing needs issue_documents; the templates are the admin's. The longer prefix wins over /documents. Every domain function checks the same word at the document's store.
   '/documents': 'view_documents',
   '/documents/new': 'issue_documents',

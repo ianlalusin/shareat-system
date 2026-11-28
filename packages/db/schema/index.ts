@@ -177,3 +177,4 @@ export * from './franchise';
 
 // T-640 - the AI hub: provider keys (encrypted), models, caps, store switches and the call log (migration 0284).
 export * from './ai-hub';
+export * from './social';

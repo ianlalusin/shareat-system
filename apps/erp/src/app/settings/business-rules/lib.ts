@@ -19,6 +19,7 @@ export const RULE_GROUPS = [
   { namespace: 'tax', heading: 'Tax' },
   { namespace: 'pos', heading: 'POS' },
   { namespace: 'expenses', heading: 'Expense alerts' },
+  { namespace: 'social', heading: 'Customer messages' },
 ] as const;
 
 export interface RulesView {

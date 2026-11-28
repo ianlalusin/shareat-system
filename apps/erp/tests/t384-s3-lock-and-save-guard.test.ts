@@ -63,6 +63,8 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Send': 'T-654 S1 (NEEDS BOSS APPROVAL): sends the typed reply to a customer on Facebook Messenger as the page (outward-facing and irreversible; refused in the domain after the 24-hour window; audited social_message.sent). Not data entry.',
+  'Mark done': 'T-654 S1 (NEEDS BOSS APPROVAL): moves an inbox conversation to done (a status change; a new customer message reopens it). The same button reads Reopen on a done conversation.',
   'Remove key': 'T-640 (BOSS approved 26 Nov 2026): deletes a stored AI provider key and, with it, that provider\'s models (a credential removed; audited ai_key.removed; super admin only, inside a "Remove this key" reveal)',
   'Test': 'T-640 (BOSS approved 26 Nov 2026): sends one tiny prompt with one tool to an AI provider with the stored key (spends a fraction of a centavo, counted against the monthly cap; logged in ai_calls)',
   'Switch on': 'T-640 (BOSS approved 26 Nov 2026): switches a tested AI model on (it then answers questions and spends money; audited ai_model.activated) or one store\'s AI features back on; super admin only',
