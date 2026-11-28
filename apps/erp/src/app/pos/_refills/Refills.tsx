@@ -11,6 +11,8 @@ import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { newDeviceId } from '../_orders/ids';
 import { usePos } from '../_shell/pos-context';
+import { SoldOutControl } from '../_shell/SoldOutControl';
+import { markState } from '../_shell/sold-out-client';
 import type { KitchenTicket } from '../_kitchen/cards';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useMenuMeta } from '../_kitchen/use-menu-meta';
@@ -202,15 +204,22 @@ export function Refills() {
                 <>
                 {table.seatFlavours.length > 0 ? <p className="text-sm text-muted">Flavours: {table.seatFlavours.join(', ')}</p> : null}
                 <ul className="space-y-1" aria-label={`Meats for ${table.label}`}>
-                  {meats.map((m) => (
+                  {meats.map((m) => {
+                    // T-654 S2: a meat the store marked sold out today ("may pork po") cannot be asked for: greyed here, and refused by the server too.
+                    const sold = markState(pos.soldOut ?? [], m.itemId, null) !== 'none';
+                    return (
                     <li key={m.itemId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1">
-                      <span className="min-w-0 text-base">{m.name}</span>
+                      <span className={`min-w-0 text-base ${sold ? 'text-muted line-through' : ''}`}>
+                        {m.name}
+                        {sold ? <span className="ml-2 text-sm font-semibold no-underline">Sold out today</span> : null}
+                      </span>
+                      {(pos.held?.has('record_sale') ?? false) && pos.paired && pos.online ? <SoldOutControl itemId={m.itemId} itemName={m.name} marks={pos.soldOut ?? []} onNote={setProblem} /> : null}
                       <span className="flex items-center gap-3" role="group" aria-label={m.name}>
                         <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${m.name}`} disabled={(qtys[m.itemId] ?? 0) === 0} onClick={() => (pendingIds.current = [], setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, -1) })))}>
                           −
                         </button>
                         <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{qtys[m.itemId] ?? 0}</span>
-                        <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${m.name}`} onClick={() => (pendingIds.current = [], setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, 1) })))}>
+                        <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${m.name}`} disabled={sold} onClick={() => (pendingIds.current = [], setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, 1) })))}>
                           +
                         </button>
                       </span>
@@ -236,7 +245,8 @@ export function Refills() {
                         </div>
                       ) : null}
                     </li>
-                  ))}
+                    );
+                  })}
                   {meats.length === 0 ? <li className="text-sm text-muted">This package lists no refills.</li> : null}
                 </ul>
                 </>

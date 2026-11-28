@@ -58,3 +58,15 @@ census:write; tsc -p apps/erp + new package test files; impeccable for /inbox, /
 - **Retention** is the business rule `social.message_retention_days` (default 180, 7 to 3650) in the closed registry. No scheduled job exists to hang the purge on (`scheduler` runs per-org financial jobs), so the purge is a domain function + the admin button "Purge old messages now" (audited, counts only).
 - Display name: the webhook payload carries no name and the profile call needs a Meta permission we do not have; the inbox shows "Customer ····1234" (last 4 of the page-scoped id). A later slice can fetch the name.
 - Browser checks and impeccable passes were not possible headless; tablet-first layout is single-column below `lg`.
+
+## Build notes, S2 (Sonnet builder, 29 Nov 2026)
+
+- **Migration 0294** (`menu_sold_out`): one row = a store, a menu item (variant NULL = the whole item) or one size, and ONE business date. Partial unique index on (store, item, COALESCE(variant, nil uuid), business_date) WHERE cleared_at IS NULL. UPDATE grant on `cleared_*` only, no DELETE. Same-org composite FKs. Classified `purge`; RLS registered.
+- **No new capability**: marking and clearing need `record_sale` at the store (cashiers by position, managers and admins by role). The tablet shows the control only to a person who holds it, on the paired tablet, online; the server re-judges everything.
+- **Business date** is `businessDateOf` (the POS day: starts at `pos.business_day_start_hour`, never earlier than the day after the last Z). A mark only counts on its own date, so nothing is cleared at day end and tomorrow needs no job. `Available again` clears early.
+- **The poll**: marking and clearing bump `pos_stores.state_version`, so the 3-second poll fetches the new `soldOut` list (for a person who sells or asks for refills); the snapshot carries the list too, for an offline tablet. The tablet greys the tile ("Sold out"), keeps it on the grid, and the picker leaves a marked size out of the size choice.
+- **Server refusal**: `addLines` and `requestRefill` refuse a marked item with "X is sold out today." (a size mark refuses that size only; a whole-item mark every size). An order a tablet queued offline for an item marked meanwhile is refused at replay with the same sentence.
+- **POS control**: a "⋯" button on each tile (and each refill row) and a 600 ms long press on a tile open "Sold out today / Available again" for the whole item and, for an item with several sizes, each size. It POSTs `/api/pos/sold-out` (the store is the pairing's), online only; a mark is never queued on one tablet.
+- **ERP**: `/menu/stores/[storeId]` lists today's marks with "Available again" (the same domain function).
+- **Drafter**: tool `soldOutToday` (no arguments; the store is the channel's) returns names only ("Pork belly (all sizes)"), never a quantity; the prompt tells the model to check `storeMenu` AND `soldOutToday` and to suggest an alternative from the same category.
+- Not verified headless: the look of the "⋯" control and the long press on a real tablet (browser/impeccable pass), and a two-tablet greying within one poll.

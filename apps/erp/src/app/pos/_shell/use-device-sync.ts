@@ -37,6 +37,8 @@ export interface SnapshotOrdersPart {
   offlineXSlipHours?: number | null;
   /** T-628: the store's reservations with the deposit held on each; an empty list in a snapshot cached before they existed. */
   reservations?: unknown[];
+  /** T-654 S2: what the store marked sold out for its business day when this snapshot was made; the live list comes from the state poll. Empty in a snapshot cached before it existed. */
+  soldOut?: { menuItemId: string; variantId: string | null }[];
 }
 export interface DeviceSync {
   /** The cached snapshot's staff list (empty until one exists). */
@@ -90,6 +92,7 @@ function ordersPartOf(s: CachedSnapshot | null): SnapshotOrdersPart | null {
     offlineUnsentWarnCentavos: typeof unsentWarn === 'number' && Number.isSafeInteger(unsentWarn) && unsentWarn > 0 ? unsentWarn : null,
     offlineXSlipHours: typeof xslipHours === 'number' && Number.isInteger(xslipHours) && xslipHours >= 1 ? xslipHours : null,
     reservations: Array.isArray(b.reservations) ? b.reservations : [],
+    soldOut: Array.isArray(b.soldOut) ? (b.soldOut as { menuItemId: string; variantId: string | null }[]).filter((m) => typeof m?.menuItemId === 'string') : [],
   };
 }
 

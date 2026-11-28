@@ -5,11 +5,14 @@
  * (the running list of picks lives beside it: ItemsSoFar). Used by the seat dialog and by "Add items". It only builds a cart; the container turns it into one event.
  * An item that is sold out or not open yet shows greyed and cannot be tapped (row 307). Prices here are display only: the server sets the real price.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { peso } from '@/lib/format';
 import { asStoreMenu, closedPackages, closedPackagesText, displayUnitPrice, goneLines, groupHint, isOptionChoiceValid, needsChoiceSheet, orderableVariants, pickerCatalog, type MenuLike, type PickerItem, type Variant } from './menu-filter';
 import { POS_NOTICE_DISMISS_MS } from '../_shell/constants';
+import { usePos } from '../_shell/pos-context';
+import { SoldOutControl } from '../_shell/SoldOutControl';
+import { LONG_PRESS_MS } from '../_shell/sold-out-client';
 import { NOTE_MAX, type CartLine } from './payloads';
 
 export interface MenuPickerProps {
@@ -25,6 +28,8 @@ export interface MenuPickerProps {
   /** T-559: the shell's menu clock. Prices and what is open are read at this instant (default: now), and the picker follows it across a daypart boundary. */
   at?: Date;
 }
+
+const NO_MARKS: readonly { menuItemId: string; variantId: string | null }[] = [];
 
 // Plain literals: the touch-target census reads them.
 const CATEGORY = 'min-h-12 shrink-0 rounded-full border px-4 text-left text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
@@ -142,13 +147,19 @@ function ChoiceSheet({ item, onAdd, onCancel }: { item: PickerItem; onAdd: (line
 
 export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onChange, at }: MenuPickerProps) {
   const items = useMemo(() => asStoreMenu(menu).items, [menu]);
+  // T-654 S2: today's sold-out marks (the state poll's list, the cached snapshot's offline). Only a person who sells, on the paired tablet, online, may mark one.
+  const pos = usePos();
+  const marks = pos?.soldOut ?? NO_MARKS;
+  const canMark = pos !== null && pos.paired && pos.online && (pos.held?.has('record_sale') ?? false);
+  const [markFor, setMarkFor] = useState<string | null>(null);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout> | null; fired: boolean }>({ timer: null, fired: false });
   const cartHasPackage = cart.some((l) => items.find((i) => i.id === l.itemId)?.itemType === 'package');
   // T-559: read at the shell's clock, so the list and its prices change at 17:00 with the cached menu and no network. `at` may be a new Date every render: its time is the key.
   const atMs = at?.getTime() ?? null;
   const clock = useMemo(() => (atMs === null ? new Date() : new Date(atMs)), [atMs]);
   const catalog = useMemo(
-    () => pickerCatalog(menu, { packageOpen: packageOpen || cartHasPackage, takeOut: hidePackages === true, at: clock }),
-    [menu, packageOpen, cartHasPackage, hidePackages, clock],
+    () => pickerCatalog(menu, { packageOpen: packageOpen || cartHasPackage, takeOut: hidePackages === true, at: clock, soldOut: marks }),
+    [menu, packageOpen, cartHasPackage, hidePackages, clock, marks],
   );
   const closedLine = useMemo(() => closedPackagesText(closedPackages(menu, clock, { takeOut: hidePackages === true })), [menu, clock, hidePackages]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -217,8 +228,19 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                 const from = lowest(item);
                 const n = countOf(item.id);
                 return (
-                  <li key={item.id}>
-                    <button type="button" data-erp-size="free" disabled={!item.orderable} aria-disabled={!item.orderable} className={`${ITEM} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`} onClick={() => tap(item)}>
+                  <li key={item.id} className="relative">
+                    <button
+                      type="button"
+                      data-erp-size="free"
+                      disabled={!item.orderable}
+                      aria-disabled={!item.orderable}
+                      className={`${ITEM} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
+                      onClick={() => (press.current.fired ? (press.current.fired = false) : tap(item))}
+                      onPointerDown={canMark ? () => (press.current.fired = false, press.current.timer = setTimeout(() => ((press.current.fired = true), setMarkFor(item.id)), LONG_PRESS_MS)) : undefined}
+                      onPointerUp={() => press.current.timer && clearTimeout(press.current.timer)}
+                      onPointerLeave={() => press.current.timer && clearTimeout(press.current.timer)}
+                      onPointerCancel={() => press.current.timer && clearTimeout(press.current.timer)}
+                    >
                       <span className="flex items-start justify-between gap-2">
                         <span className="font-semibold">{item.name}</span>
                         {n !== 0 ? <span className="rounded-full bg-brand px-2 text-xs font-bold text-white">{n}</span> : null}
@@ -227,6 +249,19 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                         {item.label ?? (from ? `${peso(displayUnitPrice(from, [], item.when))}${item.itemType === 'package' ? ' / head' : ''}` : '')}
                       </span>
                     </button>
+                    {canMark ? (
+                      <div className="absolute bottom-2 right-2">
+                        <SoldOutControl
+                          itemId={item.id}
+                          itemName={item.name}
+                          sizes={item.variants.length > 1 ? item.variants.map((v) => ({ id: v.id, label: v.label ?? 'Regular' })) : undefined}
+                          marks={marks}
+                          onNote={setNote}
+                          open={markFor === item.id}
+                          onOpenChange={(o) => setMarkFor(o ? item.id : null)}
+                        />
+                      </div>
+                    ) : null}
                   </li>
                 );
               })}

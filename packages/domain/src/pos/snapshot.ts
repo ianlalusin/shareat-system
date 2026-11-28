@@ -17,6 +17,7 @@ import { POS_NOT_SWITCHED_ON, type PosPairing } from './inbox';
 import { listReservationsForTablet, type ReservationView } from './reservations';
 import { listKitchenQueue, listOpenStands, listRefillableTables, listRefillQueue } from './sale';
 import { businessDateOf, readRules, requireStoreScope, type PosDeps } from './shared';
+import { soldOutToday } from './sold-out';
 import { readPosOfflineRules } from '../business-rules/pos-rules';
 
 /** The POS capabilities the tablet greys its buttons by (the closed list of R7's `staff`). */
@@ -27,6 +28,8 @@ export interface PosSnapshot {
   body: {
     store: { storeId: string; /** T-601 S5: the store code the server puts in the receipt number; an older cached snapshot lacks it. */ code: string; name: string; mode: string; terminalNo: number; vatRegistered: boolean; receiptPaperMm: number; receiptCopies: number; /** T-585: who the receipt says issued it (legal name, TIN + branch, address, contact); an older cached snapshot lacks it. */ identity: ReceiptIdentity };
     menu: Awaited<ReturnType<typeof loadStoreMenu>>;
+    /** T-654 S2: what the store marked sold out for its CURRENT business day (the whole item has variantId null), so an offline tablet greys it too. The state poll carries the live list. An older cached snapshot lacks it. */
+    soldOut: { menuItemId: string; variantId: string | null }[];
     stands: { id: string; number: number }[];
     tenders: { id: string; name: string; kind: string }[];
     discountPresets: { id: string; name: string; valueType: string; value: string }[];
@@ -69,6 +72,7 @@ export async function buildPosSnapshot(tx: Tx, input: { pairing: PosPairing }, d
   const body: PosSnapshot['body'] = {
     store: { storeId, code: storeRow?.code ?? '', name: storeRow?.name ?? '', mode: store.mode, terminalNo: terminal.terminalNo, receiptPaperMm: terminal.receiptPaperMm, receiptCopies: terminal.receiptCopies, vatRegistered: (await posV2Repo.getOrgTaxType(tx, orgId)) === 'vat', identity: receiptIdentityOf((await organizationsRepo.identityOf(tx, orgId)) ?? { name: '', legalName: null, tin: null }, storeRow ?? { tinBranchCode: null, address: null, contactNumber: null }) }, // T-528 R1: the tablet prices with the org's own VAT status
     menu,
+    soldOut: (await soldOutToday(tx, orgId, storeId, deps)).marks.map((m) => ({ menuItemId: m.menuItemId, variantId: m.variantId })),
     stands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).map((s) => ({ id: s.id, number: s.number })),
     tenders: (await posV1Repo.listTendersByStore(tx, orgId, storeId)).filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
     discountPresets: (await posV2Repo.listActivePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, valueType: p.valueType, value: p.value })),
@@ -106,7 +110,7 @@ export function loadPosSnapshot(pairing: PosPairing, deps?: PosDeps): Promise<Po
 export type PosStateAnswer =
   | { status: 'forbidden' }
   | { status: 'not_modified' }
-  | { status: 'ok'; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null } };
+  | { status: 'ok'; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null; /** T-654 S2: today's sold-out marks of the store, for a person who sells or asks for refills; null for the others. */ soldOut: { menuItemId: string; variantId: string | null }[] | null } };
 
 /**
  * `since` is the version the screen already holds (-1 when it has none). Store scope is judged FIRST, so a 304 never confirms another store's version;
@@ -131,6 +135,8 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
     const refillQueue = (await can(tx, actor, 'request_pos_refill', at)) ? (await listRefillQueue(tx, actor, at)).tickets : null;
     // T-529: the open package tables, for a person who may ask for a refill or confirm heads.
     const refillTables = (await can(tx, actor, 'request_pos_refill', at)) || (await can(tx, actor, 'confirm_pos_heads', at)) ? (await listRefillableTables(tx, actor, at)).tables : null;
-    return { status: 'ok', body: { stateVersion, openStands, kitchenQueue, refillQueue, refillTables } };
+    // T-654 S2: the store's sold-out marks of today, so every tablet greys the item within one poll (the mark bumps state_version).
+    const soldOut = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? (await soldOutToday(tx, actor.orgId, input.storeId)).marks : null;
+    return { status: 'ok', body: { stateVersion, openStands, kitchenQueue, refillQueue, refillTables, soldOut } };
   });
 }

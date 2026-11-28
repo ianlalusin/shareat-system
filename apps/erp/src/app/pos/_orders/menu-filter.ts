@@ -43,6 +43,10 @@ export interface PickerItem {
   /** 'Sold out', or `From HH:MM`; null while orderable. */
   label: string | null;
   variants: ProjectedVariant[];
+  /** T-654 S2: the sizes the store marked sold out for today (a whole-item mark lists them all and sets `soldOutToday`). `orderableVariants` leaves them out. */
+  soldOutVariantIds: readonly string[];
+  /** T-654 S2: the whole item is marked sold out today. */
+  soldOutToday: boolean;
   /** T-559: the clock this item was judged at; `orderableVariants` and the price helpers read it. */
   when: PriceWhen;
 }
@@ -60,7 +64,10 @@ const bySort = compareMenuOrder;
  * `soldALaCarte` says: that flag is about selling it BY ITSELF as a dish and the catalog defaults a package to false. An a la carte item keeps the
  * flag test (or `soldInPackageSession` while a package is open).
  */
-export function pickerCatalog(menu: StoreMenuV2 | ProjectedStoreMenu, ctx: { packageOpen: boolean; takeOut?: boolean; at?: Date }): PickerCategory[] {
+export function pickerCatalog(
+  menu: StoreMenuV2 | ProjectedStoreMenu,
+  ctx: { packageOpen: boolean; takeOut?: boolean; at?: Date; /** T-654 S2: today's sold-out marks of the store (the state poll's list): a marked item stays on the grid, greyed "Sold out". */ soldOut?: readonly { menuItemId: string; variantId: string | null }[] },
+): PickerCategory[] {
   const m = asStoreMenu(menu);
   const when = whenOf(m, ctx.at ?? new Date());
   const out: PickerCategory[] = [];
@@ -69,13 +76,16 @@ export function pickerCatalog(menu: StoreMenuV2 | ProjectedStoreMenu, ctx: { pac
     for (const item of [...m.items].filter((i) => i.categoryId === cat.id).sort(bySort)) {
       if (item.itemType !== 'package' && item.itemType !== 'a_la_carte') continue; // refills belong to T-529
       if (item.itemType === 'package' ? ctx.takeOut === true : !(item.soldALaCarte || (ctx.packageOpen && item.soldInPackageSession))) continue;
-      const answers = item.variants.map((v) => storeAnswer(v, when));
+      const wholeSold = (ctx.soldOut ?? []).some((m) => m.menuItemId === item.id && m.variantId === null);
+      const soldSizes = new Set((ctx.soldOut ?? []).filter((m) => m.menuItemId === item.id && m.variantId !== null).map((m) => m.variantId as string));
+      const SOLD: SlotAnswer = { orderable: false, reason: 'withdrawn' };
+      const answers = item.variants.map((v) => (wholeSold || soldSizes.has(v.id) ? SOLD : storeAnswer(v, when)));
       const orderable = answers.some((a) => a.orderable);
       const opens = opensAt(answers);
       if (!orderable && !opens && !answers.some((a) => !a.orderable && (a.reason === 'withdrawn' || a.reason === 'outside_hours'))) continue;
       // T-559 R2: a package whose window is closed is ONE muted line under the picker (`closedPackages`), not a tile.
       if (!orderable && opens && item.itemType === 'package') continue;
-      items.push({ id: item.id, name: item.name, itemType: item.itemType, orderable, label: orderable ? null : opens ? `From ${opens}` : 'Sold out', variants: item.variants, when });
+      items.push({ id: item.id, name: item.name, itemType: item.itemType, orderable, label: orderable ? null : opens ? `From ${opens}` : 'Sold out', variants: item.variants, soldOutVariantIds: wholeSold ? item.variants.map((v) => v.id) : [...soldSizes], soldOutToday: wholeSold, when });
     }
     if (items.length > 0) out.push({ id: cat.id, name: cat.name, items });
   }
@@ -123,7 +133,7 @@ export function goneLines<L extends { itemId: string; variantId?: string }>(cart
 }
 
 /** The variants the cashier can pick between: a sold-out size is not offered. */
-export const orderableVariants = (item: PickerItem): ProjectedVariant[] => [...item.variants].filter((v) => storeAnswer(v, item.when).orderable).sort(compareVariantOrder);
+export const orderableVariants = (item: PickerItem): ProjectedVariant[] => [...item.variants].filter((v) => !item.soldOutVariantIds.includes(v.id) && storeAnswer(v, item.when).orderable).sort(compareVariantOrder);
 
 /**
  * The display price of a line already on an order (T-559): its slot at `when`. A dayparted variant with no price for that minute has NO price (null: the bill

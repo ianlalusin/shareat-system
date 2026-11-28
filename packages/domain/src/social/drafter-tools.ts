@@ -7,10 +7,11 @@
  * ⛔ A tool never throws a database message at the model: a failure is one plain sentence (the loop turns a throw into "that lookup failed").
  */
 import type { ToolCall, ToolDef } from '@shareat/ai';
-import { socialRepo } from '@shareat/db';
+import { socialRepo, soldOutRepo } from '@shareat/db';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import type { StoreMenuV2 } from '../menu/project';
 import type { TxRunner } from '../ai/shared';
+import { soldOutToday } from '../pos/sold-out';
 
 export interface SocialToolContext {
   readonly orgId: string;
@@ -31,6 +32,12 @@ export const SOCIAL_TOOLS: readonly ToolDef[] = [
     name: 'storeMenu',
     description:
       'What this store sells right now, with prices: every dish, drink and package, its sizes, its price, and the refills a package allows. Takes no arguments: it is always this conversation\'s own store. A dish that is not listed is not sold here now.',
+    parameters: NO_PARAMS,
+  },
+  {
+    name: 'soldOutToday',
+    description:
+      'What this store has marked SOLD OUT for today (a whole dish, or one size of it). Call it whenever the customer asks whether something is available, together with storeMenu. Takes no arguments: it is always this conversation\'s own store. It says only that an item is sold out today, never how much is left.',
     parameters: NO_PARAMS,
   },
 ];
@@ -72,6 +79,13 @@ export function menuToText(menu: StoreMenuV2): string {
   return lines.length === 0 ? 'The menu has nothing on sale at this store right now.' : lines.join('\n');
 }
 
+/** The sold-out list as words for the model: names only (whole item or one size), never a quantity, never who marked it. */
+export function soldOutText(rows: readonly { itemName: string; variantLabel: string | null }[]): string {
+  if (rows.length === 0) return 'Nothing is marked sold out today at this store.';
+  const parts = rows.map((r) => (r.variantLabel ? `${r.itemName} (${r.variantLabel} size only)` : `${r.itemName} (all sizes)`));
+  return `Sold out today at this store: ${parts.join('; ')}. Anything not listed is not marked sold out (check storeMenu for what is on sale).`;
+}
+
 /** Runs one tool for the channel's store. Anything the model sent as arguments is ignored. */
 export async function answerSocialTool(run: TxRunner, ctx: SocialToolContext, call: ToolCall): Promise<string> {
   const now = ctx.now ?? new Date();
@@ -89,6 +103,13 @@ export async function answerSocialTool(run: TxRunner, ctx: SocialToolContext, ca
   if (call.name === 'storeMenu') {
     const projected = await run((tx) => loadStoreMenu(tx, ctx.orgId, ctx.storeId, now));
     return menuToText(projected.menu);
+  }
+  if (call.name === 'soldOutToday') {
+    const lines = await run(async (tx) => {
+      const today = await soldOutToday(tx, ctx.orgId, ctx.storeId);
+      return { date: today.businessDate, views: await soldOutRepo.activeViews(tx, ctx.orgId, ctx.storeId, today.businessDate) };
+    });
+    return soldOutText(lines.views.map((v) => ({ itemName: v.itemName, variantLabel: v.variantLabel })));
   }
   return 'That lookup does not exist. Answer from what you already have, or say you will ask the team.';
 }

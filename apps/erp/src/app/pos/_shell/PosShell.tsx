@@ -183,6 +183,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     kitchenQueue: state.body?.kitchenQueue ?? null,
     refillQueue: state.body?.refillQueue ?? null,
     refillTables: state.body?.refillTables ?? null,
+    soldOut: state.body?.soldOut ?? sync.ordersSnapshot?.soldOut ?? [],
     held: caps,
     stateVersion: state.body?.stateVersion ?? null,
     pendingEvents: sync.pendingEvents,

@@ -28,6 +28,7 @@ import {
   type PosDeps,
 } from './shared';
 import { gateLineAction, type LineApprovalInput } from './line-approval';
+import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 
 type SessionRow = posV2Repo.TableSessionRow;
 
@@ -205,6 +206,8 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, ctx.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));
   const written: posV2Repo.NewSessionLine[] = [];
   let fresh = 0;
+  // T-654 S2: what the store marked sold out for today, read once for the whole batch (and only when there is something new to write).
+  let sold: Awaited<ReturnType<typeof soldOutToday>> | null = null;
   for (const s of shaped) {
     const prior = existing.get(s.lineId);
     if (prior) {
@@ -216,6 +219,9 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     fresh++;
     const asOf = await menus.at(s.at);
     const { item, variant, offer } = offerFor(asOf.menu, s.l.menuItemId, s.l.variantId);
+    // T-654 S2: sold out today at this store (the whole item, or this size): refused here, so a tablet with a stale menu cannot sell it. The tablet greys it from the state poll.
+    sold ??= await soldOutToday(tx, actor.orgId, ctx.storeId);
+    if (isSoldOut(sold.marks, item.id, variant.id)) throw refuse('pos: sold out today', soldOutSentence(item.name));
     if (item.itemType === 'refill') throw refuse('pos: refill via addLines', `${item.name} is a refill: ask for it from the refill screen.`);
     if (item.itemType === 'package' && session.mode !== 'dine_in') throw refuse('pos: package on take-out', 'A package can only be sold to a table, not take-out.');
     if (offer.amount === null) throw refuse('pos: no amount', `${item.name} has no price here yet.`);
@@ -513,6 +519,7 @@ export async function requestRefill(
   const packageVariants = new Set(live.filter((l) => l.kind === 'package').map((l) => l.menuItemVariantId));
   const menus = new MenuAt(tx, actor.orgId, input.storeId);
   const rows: posV2Repo.NewSessionLine[] = [];
+  let soldRefills: Awaited<ReturnType<typeof soldOutToday>> | null = null;
   for (const s of shaped) {
     const prior = existing.get(s.lineId);
     if (prior) {
@@ -525,6 +532,9 @@ export async function requestRefill(
     const allowed = new Set(menu.menu.items.flatMap((i) => i.variants).filter((v) => packageVariants.has(v.id)).flatMap((v) => v.refillItemIds));
     const { item, variant } = offerFor(menu, s.l.menuItemId, undefined);
     if (item.itemType !== 'refill' || !allowed.has(item.id)) throw refuse('pos: not a refill of the package', `${item.name} is not a refill of this table's package.`);
+    // T-654 S2: a meat marked sold out today ("may pork po") cannot be asked for: refused here as well as greyed on the Refills screen.
+    soldRefills ??= await soldOutToday(tx, actor.orgId, input.storeId);
+    if (isSoldOut(soldRefills.marks, item.id, variant.id)) throw refuse('pos: refill sold out today', soldOutSentence(item.name));
     const chosen = refillFlavour(item, variant, s.l.optionValueIds);
     const flavourNames = variant.optionGroups.flatMap((g) => g.values.filter((v) => chosen.includes(v.id)).map((v) => v.name));
     rows.push({

@@ -9,6 +9,8 @@ export interface PosStateBody {
   refillQueue: unknown[] | null;
   /** T-529: the open package tables (the refill picker and heads list); null for a person who holds neither request_pos_refill nor confirm_pos_heads. */
   refillTables?: unknown[] | null;
+  /** T-654 S2: today's sold-out marks of the store (the live list; every tablet greys the item within one poll). null for a person who neither sells nor asks for refills; absent from an older server. */
+  soldOut?: { menuItemId: string; variantId: string | null }[] | null;
 }
 export interface PosState {
   body: PosStateBody | null;

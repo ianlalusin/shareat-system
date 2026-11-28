@@ -391,6 +391,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-640. The log of an organisation's model calls: who asked, what it cost, the prompt hash. Org-scoped: another organisation reading it would learn who uses AI for what and how much it spends.",
   },
+  menu_sold_out: {
+    scope: 'org_column',
+    reason: "T-654 S2. An organisation's per-store, per-day sold-out marks on its menu. Org-scoped: one organisation must never read or set another's.",
+  },
   social_channels: {
     scope: 'org_column',
     reason: "T-654. An organisation's connected Facebook pages and their encrypted secrets. Org-scoped: one organisation must never read, let alone use, another's page token (the webhook finds its organisation through the secret-free social_channel_directory() function).",
