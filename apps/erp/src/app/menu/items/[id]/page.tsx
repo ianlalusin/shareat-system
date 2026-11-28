@@ -103,10 +103,11 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
 
-      {/* T-652: ONE grid; DOM order is the phone order (details, prices, variants, refills, option groups). From lg the narrow cards sit LEFT and the
-          wide ones RIGHT, with Prices by store first in the wide column. Rows are `auto 1fr auto auto`: Prices spans rows 1-2, so its height lands on the flexible row 2 and Refills sits right under Item details (no gap); an empty cell is `empty:hidden`, so it adds no phone gap (Ian, 28 Nov 2026: "move the prices per store card to the right so it is wider"). */}
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr_auto_auto]">
-        <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-1">
+      {/* Ian, 28 Nov 2026: "the empty space card location must always fill the empty space and adjust as other components adjust". From lg the cards flow
+          in TWO CSS columns (DOM order = phone order: details, prices, variants, refills, option groups), so a card always packs under the one above it
+          and no gap is left beside a taller neighbour. A card never splits across columns (`break-inside-avoid`); an `empty:hidden` cell takes no room. */}
+      <div className="flex min-w-0 flex-col gap-6 lg:block lg:columns-2 lg:gap-6 lg:[&>*]:mb-6 lg:[&>*]:break-inside-avoid">
+        <div className="min-w-0 empty:hidden">
       {canManage && (
         <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Item details</h2>
@@ -153,7 +154,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </section>
       )}
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="min-w-0">
       <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Prices by store</h2>
         {data.offers.length === 0 ? (
@@ -191,7 +192,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </p>
       </section>
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-start-3">
+        <div className="min-w-0">
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Variants and stock use</h2>
@@ -302,7 +303,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         })}
       </section>
         </div>
-        <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-2">
+        <div className="min-w-0 empty:hidden">
       {item.itemType === 'package' && (
         <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Refills this package allows</h2>
@@ -333,7 +334,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </section>
       )}
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-start-4">
+        <div className="min-w-0">
       <OptionGroups data={data} canManage={canManage} sp={sp} actorId={actor.personId} />
         </div>
       </div>

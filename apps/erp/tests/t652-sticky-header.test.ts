@@ -68,22 +68,20 @@ describe('T-652 rule 3 - item page: Prices by store in the wide column, before V
     expect(order.every((n) => n > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
-  it('Prices by store sits in a wide (col-span-2, right) cell, first row, and Item details in the narrow left cell', () => {
+  it('Prices by store comes right after Item details (so it packs beside it in the two-column flow)', () => {
     expect(prices).toBeLessThan(variants);
-    expect(wrapperOf(prices)).toContain('lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1');
-    expect(wrapperOf(h2('Item details'))).toContain('lg:col-start-1');
-    expect(wrapperOf(h2('Item details'))).not.toContain('lg:col-span-2');
+    expect(h2('Item details')).toBeLessThan(prices);
   });
 });
 
-describe('T-652 F5 - item page grid has no gap under Item details and no empty-cell gap on phones', () => {
+describe('T-652 F5 (28 Nov: flow layout) - item page cards flow in two CSS columns, so no card leaves an empty gap beside a taller one', () => {
   const page = read('app/menu/items/[id]/page.tsx');
-  it('rows are auto / 1fr / auto / auto, Prices spans rows 1-2 (flexible row absorbs its height), Refills sits in row 2 under Item details', () => {
-    expect(page).toContain('lg:grid-cols-3 lg:grid-rows-[auto_1fr_auto_auto]');
-    expect(page).toMatch(/empty:hidden lg:col-start-1 lg:row-start-1/);
-    expect(page).toMatch(/empty:hidden lg:col-start-1 lg:row-start-2/);
-    expect(page).toContain('lg:col-span-2 lg:col-start-2 lg:row-start-3');
-    expect(page).toContain('lg:col-span-2 lg:col-start-2 lg:row-start-4');
+  it('the container is a flex column on phones and two CSS columns from lg, and no cell is pinned to a grid row or column', () => {
+    expect(page).toContain('flex min-w-0 flex-col gap-6 lg:block lg:columns-2 lg:gap-6 lg:[&>*]:mb-6 lg:[&>*]:break-inside-avoid');
+    expect(page).not.toMatch(/lg:col-start|lg:row-start|lg:grid-rows|lg:grid-cols-3/);
+  });
+  it('an empty cell stays hidden, so it takes no room in the flow or on a phone', () => {
+    expect(page).toMatch(/<div className="min-w-0 empty:hidden">/);
   });
 });
 
