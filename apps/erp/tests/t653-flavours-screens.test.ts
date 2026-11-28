@@ -7,6 +7,7 @@ import { CheckAllButtons } from '../src/components/forms/CheckAllButtons';
 import { capabilitiesForRoute } from '../src/lib/route-capability';
 import { flavoursLedBy } from '../src/app/pos/_refills/meats';
 import { refillTables } from '../src/app/pos/_refills/tables';
+import { flavourCardLevels } from '../src/app/menu/flavour-levels';
 
 /**
  * T-653 screens. Select all / Clear on the refills form and on both flavour cards (named for what they tick), the one flavour list's page is gated by manage_menu,
@@ -35,14 +36,24 @@ describe('T-653 Select all / Clear', () => {
     expect(page).toContain('Flavours this refill allows');
     expect(page).toContain('Guests pick at least');
     // a refill's one flavour is fixed: the refill card has no min / max boxes
-    expect(page).toMatch(/variantId !== null && \(\s*<FormGrid>/);
-    expect(page).toContain('name="kind" value="refill"');
+    expect(page).toMatch(/!isRefill && \(\s*<FormGrid>/);
+    expect(page).toContain('flavourCardLevels(');
   });
 
-  it('the action sends 1 and 1 for a refill whatever the form says, and reads min / max only for a package', () => {
+  it('the action passes min / max through; the DOMAIN forces 1 and 1 for a refill (t653-flavours.test.ts)', () => {
     const actions = read('items/[id]/actions.ts');
-    expect(actions).toContain("isRefill ? REFILL_FLAVOUR_LIMITS.min : wholeNumber(fd, 'min'");
-    expect(actions).toContain("isRefill ? REFILL_FLAVOUR_LIMITS.max : wholeNumber(fd, 'max'");
+    expect(actions).toContain("wholeNumber(fd, 'min'");
+    expect(actions).not.toContain('REFILL_FLAVOUR_LIMITS');
+  });
+
+  it('the card edits the level where the link exists: item link -> item card, variant links -> variant cards, none -> package per variant / refill on the item', () => {
+    expect(flavourCardLevels('package', true, false)).toEqual({ item: true, variants: false });
+    expect(flavourCardLevels('package', false, true)).toEqual({ item: false, variants: true });
+    expect(flavourCardLevels('package', false, false)).toEqual({ item: false, variants: true });
+    expect(flavourCardLevels('package', true, true)).toEqual({ item: true, variants: true });
+    expect(flavourCardLevels('refill', true, false)).toEqual({ item: true, variants: false });
+    expect(flavourCardLevels('refill', false, true)).toEqual({ item: false, variants: true });
+    expect(flavourCardLevels('refill', false, false)).toEqual({ item: true, variants: false });
   });
 });
 
@@ -56,6 +67,10 @@ describe('T-653 the Flavours page', () => {
     expect(page).toContain('previewFlavourMerge');
     expect(page.indexOf('previewFlavourMerge')).toBeLessThan(page.indexOf('mergeFlavoursAction'));
     expect(page).toContain('ArrangeList');
+    expect(page).toContain('<PageHeader');
+    expect(page).not.toContain('<h1');
+    expect(page).toContain('Do this when no table is being seated: tablets keep the old flavours for up to 5 minutes.');
+    expect(page).toContain('Not offered at any store yet');
     const menu = read('page.tsx');
     expect(menu).toContain('href="/menu/flavours"');
   });

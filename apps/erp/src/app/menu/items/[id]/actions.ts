@@ -20,7 +20,6 @@ import {
   editOptionValue,
   linkOptionGroup,
   setDepletionRule,
-  REFILL_FLAVOUR_LIMITS,
   setAllowedFlavours,
   setPackageRefills,
   unlinkOptionGroup,
@@ -258,8 +257,10 @@ export async function unlinkOptionGroupAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(path, {}, { ok: 'Option group removed.' });
 }
 
-/** REPLACES the package's refills with the ticked ones. None ticked means no refills, never "all". */
-/** T-653: the flavours one package variant or one refill item allows, and (for a package) how many guests pick. A refill is always exactly one (the server is told 1 and 1; the screen does not show it). */
+/**
+ * T-653: REPLACES the flavours one link allows (a package variant's own, or the item's: every variant of a package, or a refill item) with the ticked ones, and, for a package, how many
+ * guests pick. None ticked removes the link (no flavours), never "all". A refill is always exactly one: the domain forces it, so the form does not send a min or max for one.
+ */
 export async function setAllowedFlavoursAction(fd: FormData): Promise<void> {
   const { path, valid } = where(fd);
   const actor = await requireActor(path);
@@ -267,9 +268,8 @@ export async function setAllowedFlavoursAction(fd: FormData): Promise<void> {
   try {
     const optionValueIds = fd.getAll('optionValueIds').filter((v): v is string => typeof v === 'string' && v !== '');
     const variantId = opt(fd, 'packageVariantId');
-    const isRefill = str(fd, 'kind') === 'refill';
-    const min = isRefill ? REFILL_FLAVOUR_LIMITS.min : wholeNumber(fd, 'min', 'The fewest flavours');
-    const max = isRefill ? REFILL_FLAVOUR_LIMITS.max : wholeNumber(fd, 'max', 'The most flavours');
+    const min = wholeNumber(fd, 'min', 'The fewest flavours');
+    const max = wholeNumber(fd, 'max', 'The most flavours');
     const limits = { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
     const target = variantId ? { variantId } : { menuItemId: requireId(fd, 'menuItemId', 'Choose a refill item.') };
     const clean = { ...target, optionValueIds, ...limits };
@@ -280,6 +280,7 @@ export async function setAllowedFlavoursAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(path, {}, { ok: 'Flavours saved.' });
 }
 
+/** REPLACES the package's refills with the ticked ones. None ticked means no refills, never "all". */
 export async function setPackageRefillsAction(fd: FormData): Promise<void> {
   const { path, valid } = where(fd);
   const actor = await requireActor(path);

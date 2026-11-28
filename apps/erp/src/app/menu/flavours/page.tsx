@@ -5,12 +5,11 @@ import { heldCapabilities } from '@shareat/auth';
 import { MENU_OPTION_VALUE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
-import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
 import { Badge, Banner, Button, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
-import { withOrgPrincipal } from '../lib';
+import { storesInScope, withOrgPrincipal } from '../lib';
 import { ArrangeList } from '../arrange/ArrangeList';
 import { addFlavourAction, mergeFlavoursAction, renameFlavourAction, reorderFlavoursAction, setFlavourStatusAction, startFlavourListAction } from './actions';
 
@@ -37,25 +36,28 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
     const group = await menuRepo.getFlavoursGroup(tx, actor.orgId);
     const values = group ? await menuRepo.valuesOfGroup(tx, actor.orgId, group.id) : [];
     const preview = canManage ? await previewFlavourMerge(actor, tx) : null;
-    return { canManage, group, values, preview };
+    // A flavour with no offer in force at any store is invisible at the POS: say so on the screen (offers are set per store, on the store's menu page).
+    const offered = new Set(
+      group ? (await menuRepo.optionOffersInForceOfValues(tx, actor.orgId, values.filter((v) => v.status === 'active').map((v) => v.id), await menuRepo.nowCeilMs(tx))).map((o) => o.optionValueId) : [],
+    );
+    const stores = canManage ? await storesInScope(tx, actor) : [];
+    return { canManage, group, values, preview, offered, stores };
   });
-  const { canManage, group, values, preview } = data;
+  const { canManage, group, values, preview, offered, stores } = data;
   const active = [...values].filter((v) => v.status === 'active').sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
   const retired = values.filter((v) => v.status === 'retired');
 
   return (
     <Page density="table" className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Flavours</h1>
-          <PageDescription className="mt-1">
-            One list of flavours for the whole menu. Each package and each refill then ticks the flavours it allows, on its own page. Retire a flavour here and it disappears from every package and refill.
-          </PageDescription>
-        </div>
-        <Link href="/menu" className={NAV_LINK}>
-          Back to the menu
-        </Link>
-      </div>
+      <PageHeader
+        title="Flavours"
+        description="One list of flavours for the whole menu. Each package and each refill then ticks the flavours it allows, on its own page. Retire a flavour here and it disappears from every package and refill."
+        actions={
+          <Link href="/menu" className={NAV_LINK}>
+            Back to the menu
+          </Link>
+        }
+      />
 
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
@@ -107,6 +109,24 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                 ))}
               </ol>
             )}
+            {canManage && active.some((v) => !offered.has(v.id)) && (
+              <div className="space-y-1 text-sm">
+                <p className="font-medium">Not offered at any store yet</p>
+                <p>{active.filter((v) => !offered.has(v.id)).map((v) => v.name).join(', ')}</p>
+                <p className="text-muted">
+                  A flavour no store offers cannot be picked at the till. Switch it on, with its price change, on each store's menu page:{' '}
+                  {stores.map((s, i) => (
+                    <span key={s.id}>
+                      {i > 0 && ', '}
+                      <Link href={`/menu/stores/${s.id}`} className={NAV_LINK}>
+                        {s.name}
+                      </Link>
+                    </span>
+                  ))}
+                  .
+                </p>
+              </div>
+            )}
           </section>
 
           {canManage && (
@@ -157,11 +177,26 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
         <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Use these flavours</h2>
           <p className="text-sm">
-            You already built flavour groups on individual items. This brings them into the one list. Nothing is deleted: the old groups are retired and keep their history, and each item keeps the same flavours it offers now.
+            You already built flavour groups on individual items. This brings them into the one list. Nothing is deleted: the old groups are retired and keep their history. Each item keeps the same flavours it offers now, and each new flavour goes on sale at the same stores, with the same price change, as the old one is today.
           </p>
+          <Banner tone="warning">Do this when no table is being seated: tablets keep the old flavours for up to 5 minutes.</Banner>
+          {preview.clashes.length > 0 && (
+            <Banner tone="error">
+              <p className="font-medium">These flavours cannot be merged yet. Make the price change the same for each, then come back.</p>
+              <ul className="list-disc pl-5">
+                {preview.clashes.map((c) => (
+                  <li key={c.name}>{`${c.name}: different price changes at ${c.stores.join(', ')}`}</li>
+                ))}
+              </ul>
+            </Banner>
+          )}
           <div className="space-y-1 text-sm">
             <p className="font-medium">{`Goes on your flavour list (${preview.names.length}${preview.hasList ? '' : ', a new list'})`}</p>
-            <p>{preview.names.map((n) => (n.isNew ? n.name : `${n.name} (already there)`)).join(', ')}</p>
+            <ul className="list-disc pl-5">
+              {preview.names.map((n) => (
+                <li key={n.name}>{`${n.isNew ? n.name : `${n.name} (already there)`}: ${n.offeredAt.length > 0 ? `on sale at ${n.offeredAt.join(', ')}` : 'not on sale at any store'}`}</li>
+              ))}
+            </ul>
           </div>
           <div className="space-y-2 text-sm">
             {preview.groups.map((g) => (
@@ -180,7 +215,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
             ))}
           </div>
           <form action={mergeFlavoursAction}>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" disabled={preview.clashes.length > 0}>
               Use these flavours
             </Button>
           </form>

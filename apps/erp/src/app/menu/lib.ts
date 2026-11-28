@@ -292,7 +292,7 @@ export interface ItemPageData {
   /** For a package: the refill items every package variant may serve, and which are ticked per variant. */
   refillChoices: { id: string; name: string }[];
   refillsByVariant: Map<string, Set<string>>;
-  /** T-653: the org's one flavour list (active flavours, in the arranged order; null = not started), and what each package variant / this refill item allows. */
+  /** T-653: the org's one flavour list (active flavours, in the arranged order; null = not started), and what each variant and the item itself allow (a link may be at either level). */
   flavourList: { id: string; name: string }[] | null;
   flavoursByVariant: Map<string, AllowedFlavours>;
   flavoursForItem: AllowedFlavours | null;
@@ -392,8 +392,10 @@ export async function loadItemPage(tx: Tx, actor: Actor, itemId: string): Promis
     ? (await menuRepo.valuesOfGroup(tx, orgId, flavourGroup.id)).filter((v) => v.status === 'active').map((v) => ({ id: v.id, name: v.name }))
     : null;
   const flavoursByVariant = new Map<string, AllowedFlavours>();
-  if (flavourGroup && item.itemType === 'package') for (const vid of variantIds) flavoursByVariant.set(vid, await allowedFlavoursOf(tx, orgId, { variantId: vid }));
-  const flavoursForItem = flavourGroup && item.itemType === 'refill' ? await allowedFlavoursOf(tx, orgId, { menuItemId: item.id }) : null;
+  // A link sits on the ITEM (the T-643 setup links packages and refills there) or on a VARIANT; both are read so the screen edits the level that really exists.
+  const hasFlavours = flavourGroup && (item.itemType === 'package' || item.itemType === 'refill');
+  if (hasFlavours) for (const vid of variantIds) flavoursByVariant.set(vid, await allowedFlavoursOf(tx, orgId, { variantId: vid }));
+  const flavoursForItem = hasFlavours ? await allowedFlavoursOf(tx, orgId, { menuItemId: item.id }) : null;
 
   const ruleRows =
     variantIds.length === 0

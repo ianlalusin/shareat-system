@@ -9,7 +9,7 @@
  * Every function: `(actor, input, tx?)`, `manage_menu` first, one audit row per write. Retired values and groups are never deleted (past order lines keep their value ids).
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { menuRepo, type Tx } from '@shareat/db';
+import { commissaryCatalogueRepo, menuRepo, type Tx } from '@shareat/db';
 import { gone, refuse } from '../shared/refusal';
 import { audit, inTx, requireName } from './shared';
 import { MENU_ORDER_STEP } from './order';
@@ -136,16 +136,27 @@ export async function setAllowedFlavours(actor: Actor, input: SetAllowedFlavours
     const group = await menuRepo.getFlavoursGroup(trx, actor.orgId);
     if (!group) throw refuse('setAllowedFlavours: no flavour list.', NO_LIST);
     let menuItemId = input.menuItemId;
+    let itemType: string;
     if (input.variantId) {
       const variant = await menuRepo.getVariant(trx, actor.orgId, input.variantId);
       if (!variant) throw gone(`setAllowedFlavours: variant ${input.variantId} does not exist.`, 'package variant');
       // Serialise with other edits of the same item: the item row, then the link is read.
-      await menuRepo.getItem(trx, actor.orgId, variant.menuItemId, true);
+      const owner = await menuRepo.getItem(trx, actor.orgId, variant.menuItemId, true);
+      itemType = owner?.itemType ?? '';
     } else {
       const item = await menuRepo.getItem(trx, actor.orgId, input.menuItemId!, true);
       if (!item) throw gone(`setAllowedFlavours: item ${input.menuItemId} does not exist.`, 'menu item');
       menuItemId = item.id;
+      itemType = item.itemType;
     }
+    // Only a package (its variants, or the package item) or a refill item has flavours: never an a-la-carte item.
+    if (itemType !== 'package' && itemType !== 'refill') {
+      throw refuse('setAllowedFlavours: the target is neither a package nor a refill item.', 'Flavours can only be allowed on a package or a refill item.');
+    }
+    // A refill is always exactly one flavour: the rule is here, not only on the form field.
+    const isRefill = itemType === 'refill';
+    const wantMin = isRefill ? REFILL_FLAVOUR_LIMITS.min : input.min;
+    const wantMax = isRefill ? REFILL_FLAVOUR_LIMITS.max : input.max;
     const target = input.variantId ? { variantId: input.variantId } : { menuItemId: menuItemId! };
 
     const wanted = [...new Set(input.optionValueIds)].sort();
@@ -168,9 +179,9 @@ export async function setAllowedFlavours(actor: Actor, input: SetAllowedFlavours
       return { linked: false, optionValueIds: [], min: null, max: null, changed: true };
     }
 
-    requireLimits(input.min, input.max, wanted.length);
-    const min = input.min ?? null;
-    const max = input.max ?? null;
+    requireLimits(wantMin, wantMax, wanted.length);
+    const min = wantMin ?? null;
+    const max = wantMax ?? null;
     let live = link;
     if (live && live.status !== 'active') {
       // a retired link cannot be revived (no UPDATE of its status); replace it
@@ -213,7 +224,9 @@ export interface FlavourMergePreview {
   /** Whether the org already has its one flavour list (the merge creates it when not). */
   hasList: boolean;
   /** The distinct flavour names the merge puts on the list, in first-seen order, and which are new to it. */
-  names: { name: string; isNew: boolean }[];
+  names: { name: string; isNew: boolean; /** The stores where the old flavour is on sale now: the merge puts the new one on sale at the same stores, with the same price change. */ offeredAt: string[] }[];
+  /** Flavours the merge REFUSES to merge: two old flavours of one name have different price changes at the same store. Empty = the merge can go ahead. */
+  clashes: { name: string; stores: string[] }[];
   /** The groups that will be retired, each with the items or variants that will be re-linked to the one list. */
   groups: { groupId: string; name: string; values: string[]; targets: { kind: 'item' | 'variant'; id: string; label: string; min: number; max: number; skipped: boolean }[] }[];
 }
@@ -239,6 +252,74 @@ async function labelOf(tx: Tx, orgId: string, link: { menuItemId: string | null;
   return `${item?.name ?? 'An item'}${v?.label ? ` - ${v.label}` : ''}`;
 }
 
+type OldGroups = Awaited<ReturnType<typeof oldGroupsOf>>;
+type Channel = 'store' | 'online';
+
+interface FlavourPlan {
+  key: string;
+  name: string;
+  /** 'new': no value of this name on the list yet; 'reactivate': a retired one is brought back; 'reuse': already active (its offers are left alone). */
+  mode: 'new' | 'reactivate' | 'reuse';
+  /** Every store the OLD values are on sale at now (any channel), whether or not they are copied. */
+  offeredStoreIds: string[];
+  /** What to put on the list value: per store and channel, the old price change. Empty for 'reuse'. */
+  copies: { storeId: string; channel: Channel; priceDelta: string }[];
+  /** Stores where the old values of this name have different price changes for one channel. */
+  clashStoreIds: string[];
+}
+
+/**
+ * What the merge does with each distinct flavour name, offers included. The CURRENT offers of every old value of a name (per store and channel, with their price change) are what the
+ * one-list value will be offered at: without them it would be on sale nowhere (the projection only shows a value that has an offer). Two old values of one name that disagree on
+ * the price change for the same store and channel are a clash: the merge cannot pick one, so it refuses and the preview lists them.
+ */
+async function planMerge(trx: Tx, orgId: string, old: OldGroups, listValues: Map<string, { id: string; status: string }>): Promise<FlavourPlan[]> {
+  const byKey = new Map<string, { name: string; ids: string[] }>();
+  for (const o of old) {
+    for (const v of o.values) {
+      const k = flavourKey(v.name);
+      const e = byKey.get(k) ?? { name: v.name.trim(), ids: [] };
+      e.ids.push(v.id);
+      byKey.set(k, e);
+    }
+  }
+  const at = await menuRepo.nowCeilMs(trx); // rounded UP to the ms: dbNow truncates, and an offer written in the same millisecond would be missed
+  const oldOffers = await menuRepo.optionOffersInForceOfValues(trx, orgId, [...byKey.values()].flatMap((e) => e.ids), at);
+  const keyOfId = new Map<string, string>();
+  for (const [k, e] of byKey) for (const id of e.ids) keyOfId.set(id, k);
+  const reactivateIds: string[] = [];
+  for (const k of byKey.keys()) {
+    const v = listValues.get(k);
+    if (v && v.status !== 'active') reactivateIds.push(v.id);
+  }
+  const held = new Set((await menuRepo.optionOffersInForceOfValues(trx, orgId, reactivateIds, at)).map((o) => `${o.optionValueId}|${o.storeId}|${o.channel}`));
+
+  const plans: FlavourPlan[] = [];
+  for (const [k, e] of byKey) {
+    const have = listValues.get(k);
+    const mode: FlavourPlan['mode'] = !have ? 'new' : have.status === 'active' ? 'reuse' : 'reactivate';
+    const deltas = new Map<string, { storeId: string; channel: Channel; priceDelta: string }>();
+    const clash = new Set<string>();
+    const stores = new Set<string>();
+    for (const o of oldOffers) {
+      if (keyOfId.get(o.optionValueId) !== k) continue;
+      stores.add(o.storeId);
+      const slot = `${o.storeId}|${o.channel}`;
+      const seen = deltas.get(slot);
+      if (seen && seen.priceDelta !== o.priceDelta) clash.add(o.storeId);
+      else if (!seen) deltas.set(slot, { storeId: o.storeId, channel: o.channel as Channel, priceDelta: o.priceDelta });
+    }
+    const copies = mode === 'reuse' ? [] : [...deltas.values()].filter((c) => !(mode === 'reactivate' && held.has(`${have!.id}|${c.storeId}|${c.channel}`)));
+    plans.push({ key: k, name: e.name, mode, offeredStoreIds: [...stores], copies, clashStoreIds: mode === 'reuse' ? [] : [...clash] });
+  }
+  return plans;
+}
+
+async function storeNames(trx: Tx, orgId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const found = await commissaryCatalogueRepo.storesInOrg(trx, orgId, ids);
+  return new Map(ids.map((id) => [id, found.get(id)?.name ?? 'a store']));
+}
+
 /** Read-only: exactly what "Use these flavours" would do, so the manager sees it before agreeing. Null when there is nothing to merge. */
 export async function previewFlavourMerge(actor: Actor, tx?: Tx): Promise<FlavourMergePreview | null> {
   return inTx(tx, actor.orgId, async (trx) => {
@@ -246,17 +327,11 @@ export async function previewFlavourMerge(actor: Actor, tx?: Tx): Promise<Flavou
     const old = await oldGroupsOf(trx, actor.orgId);
     if (old.length === 0) return null;
     const list = await menuRepo.getFlavoursGroup(trx, actor.orgId);
-    const onList = new Set(list ? (await menuRepo.valuesOfGroup(trx, actor.orgId, list.id)).map((v) => flavourKey(v.name)) : []);
-    const seen = new Set<string>();
-    const names: FlavourMergePreview['names'] = [];
-    for (const o of old) {
-      for (const v of o.values) {
-        const k = flavourKey(v.name);
-        if (seen.has(k)) continue;
-        seen.add(k);
-        names.push({ name: v.name.trim(), isNew: !onList.has(k) });
-      }
-    }
+    const listValues = new Map((list ? await menuRepo.valuesOfGroup(trx, actor.orgId, list.id) : []).map((v) => [flavourKey(v.name), v]));
+    const plans = await planMerge(trx, actor.orgId, old, listValues);
+    const label = await storeNames(trx, actor.orgId, [...new Set(plans.flatMap((p) => [...p.offeredStoreIds, ...p.clashStoreIds]))]);
+    const names: FlavourMergePreview['names'] = plans.map((p) => ({ name: p.name, isNew: !listValues.has(p.key), offeredAt: p.offeredStoreIds.map((id) => label.get(id)!).sort() }));
+    const clashes = plans.filter((p) => p.clashStoreIds.length > 0).map((p) => ({ name: p.name, stores: p.clashStoreIds.map((id) => label.get(id)!).sort() }));
     const groups: FlavourMergePreview['groups'] = [];
     for (const o of old) {
       const targets = [];
@@ -273,7 +348,7 @@ export async function previewFlavourMerge(actor: Actor, tx?: Tx): Promise<Flavou
       }
       groups.push({ groupId: o.group.id, name: o.group.name, values: o.values.map((v) => v.name.trim()), targets });
     }
-    return { hasList: list !== undefined, names, groups };
+    return { hasList: list !== undefined, names, clashes, groups };
   });
 }
 
@@ -282,6 +357,8 @@ export interface FlavourMergeOutcome {
   linksMoved: number;
   linksSkipped: number;
   groupsRetired: number;
+  /** Offers (one per store and channel) copied from the old flavours onto the new or brought-back ones. */
+  offersCopied: number;
 }
 
 /**
@@ -295,10 +372,17 @@ export async function mergeIntoFlavours(actor: Actor, tx?: Tx): Promise<FlavourM
     await authorize(trx, actor, 'manage_menu', {});
     const old = await oldGroupsOf(trx, actor.orgId);
     if (old.length === 0) throw refuse('mergeIntoFlavours: nothing to merge.', 'There are no per-item flavour groups to merge.');
-    const started = await startFlavourList(actor, trx);
+    const list0 = await menuRepo.getFlavoursGroup(trx, actor.orgId);
+    const existing = new Map((list0 ? await menuRepo.valuesOfGroup(trx, actor.orgId, list0.id) : []).map((v) => [flavourKey(v.name), v]));
+    const plans = await planMerge(trx, actor.orgId, old, existing);
+    const clashing = plans.filter((p) => p.clashStoreIds.length > 0);
+    if (clashing.length > 0) {
+      const label = await storeNames(trx, actor.orgId, [...new Set(clashing.flatMap((p) => p.clashStoreIds))]);
+      const sentences = clashing.map((p) => `${p.name} has a different price change at ${p.clashStoreIds.map((id) => label.get(id)!).sort().join(', ')}.`);
+      throw refuse('mergeIntoFlavours: old flavours of one name have different price changes at a store.', `${sentences.join(' ')} Make the price change the same for each, then use these flavours again.`);
+    }
+    await startFlavourList(actor, trx);
     const list = (await menuRepo.getFlavoursGroup(trx, actor.orgId))!;
-    const existing = new Map((await menuRepo.valuesOfGroup(trx, actor.orgId, list.id)).map((v) => [flavourKey(v.name), v]));
-    void started;
 
     let flavoursAdded = 0;
     const idByKey = new Map<string, string>();
@@ -324,13 +408,25 @@ export async function mergeIntoFlavours(actor: Actor, tx?: Tx): Promise<FlavourM
       }
     }
 
+    // The new or brought-back flavours go on sale where the old ones are, with the old price change (an offer is what makes a flavour appear on the POS).
+    let offersCopied = 0;
+    for (const p of plans) {
+      for (const c of p.copies) {
+        const row = await menuRepo.insertOptionOffer(trx, { orgId: actor.orgId, storeId: c.storeId, optionValueId: idByKey.get(p.key)!, channel: c.channel, priceDelta: c.priceDelta as never, withdrawn: false, createdBy: actor.personId });
+        await audit(trx, actor, 'menu.option_offer_set', c.storeId, row.id, null, row);
+        offersCopied += 1;
+      }
+    }
+
     let linksMoved = 0;
     let linksSkipped = 0;
+    const removedLinks: { target: { kind: 'item' | 'variant'; id: string }; groupId: string; min: number | null; max: number | null; allowedValueIds: string[] }[] = [];
     for (const o of old) {
       const allowed = [...new Set(o.values.map((v) => idByKey.get(flavourKey(v.name))!))].sort();
       for (const l of o.links) {
         const target = l.menuItemId ? { menuItemId: l.menuItemId } : { variantId: l.variantId! };
         const taken = await menuRepo.linkOfTarget(trx, actor.orgId, list.id, target);
+        removedLinks.push({ target: { kind: l.menuItemId ? 'item' : 'variant', id: (l.menuItemId ?? l.variantId)! }, groupId: o.group.id, min: l.minSelections, max: l.maxSelections, allowedValueIds: await menuRepo.linkValueIds(trx, actor.orgId, l.id) });
         await menuRepo.deleteLink(trx, l.id); // the old link goes either way: an item never offers two flavour lists
         if (taken) {
           linksSkipped += 1;
@@ -352,8 +448,9 @@ export async function mergeIntoFlavours(actor: Actor, tx?: Tx): Promise<FlavourM
       await menuRepo.updateOptionGroup(trx, o.group.id, { status: 'retired' });
       groupsRetired += 1;
     }
-    const outcome = { flavoursAdded, linksMoved, linksSkipped, groupsRetired };
-    await audit(trx, actor, 'menu.flavours_merged', null, list.id, { groups: old.map((o) => o.group.id) }, outcome);
+    const outcome = { flavoursAdded, linksMoved, linksSkipped, groupsRetired, offersCopied };
+    // before: everything the merge deleted or retired (the old links with their limits and allowed values, and the old groups), so an undo can be rebuilt from this row alone.
+    await audit(trx, actor, 'menu.flavours_merged', null, list.id, { groups: old.map((o) => o.group.id), removedLinks }, outcome);
     return outcome;
   });
 }

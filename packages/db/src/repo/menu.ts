@@ -743,6 +743,32 @@ export async function optionOffersInForce(tx: Tx, storeId: string, at: Date): Pr
   }));
 }
 
+/**
+ * T-653: the live (non-withdrawn) option offers in force at `at` for the given values, at EVERY store and channel (via `menu_option_offer_in_force`), so a merge can copy what the
+ * old flavour values were offered at onto the one list.
+ */
+export async function optionOffersInForceOfValues(tx: Tx, orgId: string, valueIds: readonly string[], at: Date): Promise<(OptionOfferInForce & { storeId: string })[]> {
+  if (valueIds.length === 0) return [];
+  const when = at.toISOString();
+  const ids = sql.join(valueIds.map((v) => sql`${v}::uuid`), sql`, `);
+  const rows = (await tx.execute(sql`
+    select k.store_id, f.id, f.option_value_id, f.channel, f.price_delta::text as price_delta, f.effective_from
+      from (select distinct store_id, option_value_id, channel from menu_option_offers
+             where org_id = ${orgId} and option_value_id in (${ids}) and effective_from <= ${when}::timestamptz) k
+     cross join lateral menu_option_offer_in_force(k.store_id, k.option_value_id, k.channel, ${when}::timestamptz) f
+     where not f.withdrawn
+     order by k.store_id, f.option_value_id, f.channel
+  `)) as unknown as Raw[];
+  return rows.map((r) => ({
+    storeId: String(r.store_id),
+    id: String(r.id),
+    optionValueId: String(r.option_value_id),
+    channel: r.channel as MenuChannel,
+    priceDelta: String(r.price_delta),
+    effectiveFrom: new Date(r.effective_from as string),
+  }));
+}
+
 /** T-626: the option values whose STORE-channel row in force at `at` is a withdrawal (someone switched the option off here), so a load never switches it back on. */
 export async function withdrawnOptionValueIds(tx: Tx, storeId: string, at: Date): Promise<Set<string>> {
   const rows = (await tx.execute(sql`

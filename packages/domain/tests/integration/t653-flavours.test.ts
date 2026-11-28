@@ -255,7 +255,7 @@ describe('T-653 - "Use these flavours" (the merge)', () => {
     const o = await oldGroups(f);
     const before = await counts(f);
     const out = await asOrg(f.orgId, (tx) => mergeIntoFlavours(f.admin, tx));
-    expect(out).toEqual({ flavoursAdded: 4, linksMoved: 2, linksSkipped: 0, groupsRetired: 2 });
+    expect(out).toEqual({ flavoursAdded: 4, linksMoved: 2, linksSkipped: 0, groupsRetired: 2, offersCopied: 0 });
     const after = await counts(f);
     expect(after.flavours).toBe('1');
     expect(Number(after.groups)).toBe(Number(before.groups) + 1); // the one list; the old groups stay
@@ -307,5 +307,115 @@ describe('T-653 - "Use these flavours" (the merge)', () => {
     expect(sweet[0]!.status).toBe('active');
     const count = await sql<{ n: string }[]>`select count(*)::text as n from menu_option_values v join menu_option_groups g on g.id = v.option_group_id where g.role = 'flavours' and g.org_id = ${f.orgId}`;
     expect(Number(count[0]!.n)).toBe(4);
+  });
+});
+
+describe('T-653 audit fixes', () => {
+  async function oldValues(f: Fx) {
+    const refill = await refillItem(f);
+    const mk = async (name: string, min: number, max: number, itemId: string, values: string[]) => {
+      const [g] = await sql<{ id: string }[]>`insert into menu_option_groups (org_id, name, selection_mode, min_selections, max_selections, created_by) values (${f.orgId}, ${name}, 'multi', ${min}, ${max}, ${f.personId}) returning id`;
+      await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, min_selections, max_selections, created_by) values (${f.orgId}, ${g!.id}, ${itemId}, ${min}, ${max}, ${f.personId})`;
+      const ids: Record<string, string> = {};
+      for (const [i, n] of values.entries()) {
+        const [v] = await sql<{ id: string }[]>`insert into menu_option_values (org_id, option_group_id, name, sort_order, created_by) values (${f.orgId}, ${g!.id}, ${n}, ${i}, ${f.personId}) returning id`;
+        ids[n] = v!.id;
+      }
+      return { groupId: g!.id, ids };
+    };
+    const unli = await mk('Flavours', 1, 3, f.menu.unli.itemId, ['Spicy', 'Garlic', 'Sweet']);
+    const pork = await mk('flavours', 1, 1, refill.itemId, ['garlic', 'Plain']);
+    const [s2] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uuid().slice(0, 8)}, 'Second Store') returning id`;
+    return { unli, pork, refill, store2: s2!.id };
+  }
+  const merge = (f: Fx) => asOrg(f.orgId, (tx) => mergeIntoFlavours(f.admin, tx));
+  const offersOfName = (f: Fx, name: string) =>
+    sql<{ store_id: string; channel: string; price_delta: string }[]>`
+      select o.store_id, o.channel, o.price_delta::text as price_delta from menu_option_offers o join menu_option_values v on v.id = o.option_value_id join menu_option_groups g on g.id = v.option_group_id
+       where g.role = 'flavours' and g.org_id = ${f.orgId} and v.name = ${name} order by o.store_id`;
+  const listValueId = async (f: Fx, name: string) =>
+    (await sql<{ id: string }[]>`select v.id from menu_option_values v join menu_option_groups g on g.id = v.option_group_id where g.role = 'flavours' and g.org_id = ${f.orgId} and v.name = ${name}`)[0]!.id;
+
+  it('12. the merge COPIES the old offers: a flavour with a +5 price change at one store and none at another is orderable only at the first, with the same delta, and a seating with it succeeds', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    await insOptionOffer(f, o.unli.ids.Spicy!, '5.00');
+    await insOptionOffer(f, o.unli.ids.Garlic!, '0.00');
+    await insOptionOffer(f, o.unli.ids.Sweet!, '0.00');
+    const out = await merge(f);
+    expect(out.offersCopied).toBe(3);
+    expect(await offersOfName(f, 'Spicy')).toEqual([{ store_id: f.storeId, channel: 'store', price_delta: '5.00' }]);
+    expect(await offersOfName(f, 'Plain')).toEqual([]);
+    await settle(f);
+    const [g] = await groupsOf(f, f.menu.unli.variantId);
+    expect(g!.values.map((v) => v.name).sort()).toEqual(['Garlic', 'Spicy', 'Sweet']);
+    const seat = uuid();
+    const spicyId = await listValueId(f, 'Spicy');
+    const stand = await newStand(f);
+    await asOrg(f.orgId, (tx) =>
+      openStand(tx, f.counter, {
+        storeId: f.storeId, pairingId: f.pairingId, sessionId: seat, mode: 'dine_in', standId: stand.id, headsCashier: 2, openedAtDevice: nowIso(),
+        lines: [{ lineId: uuid(), menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 2, addedAtDevice: nowIso(), optionValueIds: [spicyId] }],
+      }),
+    );
+    expect((await sql<{ n: number }[]>`select count(*)::int as n from table_sessions where id = ${seat}`)[0]!.n).toBe(1);
+  });
+
+  it('13. an offer at only the SECOND store is copied to that store and not to the first', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, withdrawn, created_by) values (${f.orgId}, ${o.store2}, ${o.unli.ids.Sweet!}, 'store', '2.50', false, ${f.personId})`;
+    await merge(f);
+    expect(await offersOfName(f, 'Sweet')).toEqual([{ store_id: o.store2, channel: 'store', price_delta: '2.50' }]);
+  });
+
+  it('14. two old values of one name with different price changes at a store: the PREVIEW lists it, the merge refuses in words and writes nothing', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    await insOptionOffer(f, o.unli.ids.Garlic!, '2.00');
+    await insOptionOffer(f, o.pork.ids.garlic!, '3.00');
+    const before = await sql<{ n: string }[]>`select count(*)::text as n from menu_option_groups where org_id = ${f.orgId}`;
+    const preview = await asOrg(f.orgId, (tx) => previewFlavourMerge(f.admin, tx));
+    const store = (await sql<{ name: string }[]>`select name from stores where id = ${f.storeId}`)[0]!.name;
+    expect(preview!.clashes).toEqual([{ name: 'Garlic', stores: [store] }]);
+    expect(preview!.names.find((n) => n.name === 'Garlic')!.offeredAt).toEqual([store]);
+    expect(await msg(merge(f))).toContain('Garlic has a different price change at ' + store);
+    expect((await sql<{ n: string }[]>`select count(*)::text as n from menu_option_groups where org_id = ${f.orgId}`)[0]).toEqual(before[0]);
+    expect(await offersOfName(f, 'Garlic')).toEqual([]);
+  });
+
+  it('15. the merge audit row keeps the deleted old links (target, group, min, max, allowed values) in its before', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    await merge(f);
+    const [row] = await sql<{ before: { removedLinks: { target: { kind: string; id: string }; groupId: string; min: number; max: number; allowedValueIds: string[] }[] } }[]>`
+      select before from audit_log where org_id = ${f.orgId} and action = 'menu.flavours_merged'`;
+    const links = row!.before.removedLinks;
+    expect(links).toHaveLength(2);
+    expect(links.find((l) => l.target.id === f.menu.unli.itemId)).toMatchObject({ target: { kind: 'item' }, groupId: o.unli.groupId, min: 1, max: 3 });
+    expect(links.find((l) => l.target.id === o.refill.itemId)).toMatchObject({ groupId: o.pork.groupId, min: 1, max: 1, allowedValueIds: [] });
+  });
+
+  it('16. setAllowedFlavours refuses an a-la-carte target, and forces 1 / 1 on a refill whatever min / max say', async () => {
+    const f = await fixture();
+    const l = await list(f);
+    const dish = await newItem(f, 'a_la_carte', 'Plain dish');
+    expect(await msg(allow(f, { menuItemId: dish.itemId, optionValueIds: [l.ids.Spicy!] }))).toMatch(/package or a refill/);
+    expect(await msg(allow(f, { variantId: dish.variantId, optionValueIds: [l.ids.Spicy!] }))).toMatch(/package or a refill/);
+    const refill = await refillItem(f);
+    const out = await allow(f, { menuItemId: refill.itemId, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!], min: 2, max: 3 });
+    expect(out).toMatchObject({ min: 1, max: 1 });
+  });
+
+  it('17. a link on the package ITEM applies to every variant; editing it at item level replaces it (no second link appears)', async () => {
+    const f = await fixture();
+    const l = await list(f);
+    await allow(f, { menuItemId: f.menu.unli.itemId, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!], min: 1, max: 2 });
+    await allow(f, { menuItemId: f.menu.unli.itemId, optionValueIds: [l.ids.Sweet!], min: 1, max: 1 });
+    const links = await sql<{ item: string | null; variant: string | null }[]>`select menu_item_id as item, variant_id as variant from menu_option_group_links where option_group_id = ${l.groupId}`;
+    expect(links).toEqual([{ item: f.menu.unli.itemId, variant: null }]);
+    await settle(f);
+    const [g] = await groupsOf(f, f.menu.unli.variantId);
+    expect(g!.values.map((v) => v.name)).toEqual(['Sweet']);
   });
 });
