@@ -7,7 +7,7 @@ import { CheckAllButtons } from '../src/components/forms/CheckAllButtons';
 import { capabilitiesForRoute } from '../src/lib/route-capability';
 import { flavoursLedBy } from '../src/app/pos/_refills/meats';
 import { refillTables } from '../src/app/pos/_refills/tables';
-import { flavourCardLevels } from '../src/app/menu/flavour-levels';
+import { flavourCardLevels, inheritingVariants } from '../src/app/menu/flavour-levels';
 
 /**
  * T-653 screens. Select all / Clear on the refills form and on both flavour cards (named for what they tick), the one flavour list's page is gated by manage_menu,
@@ -54,6 +54,18 @@ describe('T-653 Select all / Clear', () => {
     expect(flavourCardLevels('refill', true, false)).toEqual({ item: true, variants: false });
     expect(flavourCardLevels('refill', false, true)).toEqual({ item: false, variants: true });
     expect(flavourCardLevels('refill', false, false)).toEqual({ item: true, variants: false });
+  });
+
+  it('mixed case: a variant with no link of its own inherits the item link (rule I9): its card is read-only, the item card says which sizes it changes, a refill variant card has a heading', () => {
+    const variants = [{ id: 'a', label: 'Regular' }, { id: 'b', label: 'Large' }, { id: 'c', label: 'Mega' }];
+    expect(inheritingVariants(true, variants, new Set(['b'])).map((v) => v.id)).toEqual(['a', 'c']);
+    expect(inheritingVariants(false, variants, new Set(['b']))).toEqual([]);
+    expect(inheritingVariants(true, variants, new Set(['a', 'b', 'c']))).toEqual([]);
+    const page = read('items/[id]/page.tsx');
+    expect(page).toContain('Uses the package&apos;s flavours');
+    expect(page).toContain('Changes every size without its own flavours');
+    expect(page).toContain('inherited={inheritingIds.has(v.id) ? data.flavoursForItem : null}');
+    expect(page).toContain('(!isRefill || variantId !== null) && <h3');
   });
 });
 

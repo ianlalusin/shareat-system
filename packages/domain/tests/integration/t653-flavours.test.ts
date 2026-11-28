@@ -99,7 +99,7 @@ describe('T-653 - the database rules (migration 0292)', () => {
     const all = await groupsOf(f, f.menu.unli.variantId);
     expect(all).toHaveLength(1);
     expect(all[0]!.values.map((v) => v.name).sort()).toEqual(['Garlic', 'Plain', 'Spicy', 'Sweet']);
-    await allow(f, { variantId: f.menu.unli.variantId, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!] });
+    await allow(f, { variantId: f.menu.unli.variantId, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!], min: 1, max: 2 });
     const some = await groupsOf(f, f.menu.unli.variantId);
     expect(some[0]!.values.map((v) => v.name).sort()).toEqual(['Garlic', 'Spicy']);
   });
@@ -417,5 +417,97 @@ describe('T-653 audit fixes', () => {
     await settle(f);
     const [g] = await groupsOf(f, f.menu.unli.variantId);
     expect(g!.values.map((v) => v.name)).toEqual(['Sweet']);
+  });
+
+  /** The list already has a flavour of this name (no offers unless `held` says so); `retired` makes it a retired one. */
+  async function listWith(f: Fx, name: string, o: { retired?: boolean; held?: { storeId: string; delta: string }[] } = {}) {
+    await asOrg(f.orgId, (tx) => startFlavourList(f.admin, tx));
+    const v = await asOrg(f.orgId, (tx) => addFlavour(f.admin, { name }, tx));
+    for (const h of o.held ?? []) {
+      await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, withdrawn, created_by) values (${f.orgId}, ${h.storeId}, ${v.id}, 'store', ${h.delta}, false, ${f.personId})`;
+    }
+    if (o.retired) await sql`update menu_option_values set status = 'retired' where id = ${v.id}`;
+    return v.id;
+  }
+
+  it('18. REUSE: a list flavour of the same name with NO offers (added by addFlavour) gets the old values offers, and the preview said so', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    const id = await listWith(f, 'Spicy');
+    await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, withdrawn, created_by) values (${f.orgId}, ${o.store2}, ${o.unli.ids.Spicy!}, 'store', '2.50', false, ${f.personId})`;
+    await insOptionOffer(f, o.unli.ids.Spicy!, '5.00');
+    const store1 = (await sql<{ name: string }[]>`select name from stores where id = ${f.storeId}`)[0]!.name;
+    const preview = await asOrg(f.orgId, (tx) => previewFlavourMerge(f.admin, tx));
+    expect(preview!.names.find((n) => n.name === 'Spicy')).toMatchObject({ isNew: false, offeredAt: ['Second Store', store1].sort() });
+    const out = await merge(f);
+    expect(out.offersCopied).toBe(2);
+    expect(await listValueId(f, 'Spicy')).toBe(id);
+    expect(await offersOfName(f, 'Spicy')).toEqual(
+      [
+        { store_id: f.storeId, channel: 'store', price_delta: '5.00' },
+        { store_id: o.store2, channel: 'store', price_delta: '2.50' },
+      ].sort((a, b) => a.store_id.localeCompare(b.store_id)),
+    );
+  });
+
+  it('19. REUSE with a slot already held: it keeps its own offer there and gains only the missing store (no duplicate)', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    await listWith(f, 'Spicy', { held: [{ storeId: f.storeId, delta: '1.00' }] });
+    await insOptionOffer(f, o.unli.ids.Spicy!, '5.00');
+    await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, withdrawn, created_by) values (${f.orgId}, ${o.store2}, ${o.unli.ids.Spicy!}, 'store', '2.50', false, ${f.personId})`;
+    const out = await merge(f);
+    expect(out.offersCopied).toBe(1);
+    expect(await offersOfName(f, 'Spicy')).toEqual(
+      [
+        { store_id: f.storeId, channel: 'store', price_delta: '1.00' },
+        { store_id: o.store2, channel: 'store', price_delta: '2.50' },
+      ].sort((a, b) => a.store_id.localeCompare(b.store_id)),
+    );
+  });
+
+  it('20. REACTIVATE: a retired list flavour is brought back, keeps its held slot and gains only the missing one', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    const id = await listWith(f, 'Spicy', { retired: true, held: [{ storeId: f.storeId, delta: '1.00' }] });
+    await insOptionOffer(f, o.unli.ids.Spicy!, '5.00');
+    await sql`insert into menu_option_offers (org_id, store_id, option_value_id, channel, price_delta, withdrawn, created_by) values (${f.orgId}, ${o.store2}, ${o.unli.ids.Spicy!}, 'store', '2.50', false, ${f.personId})`;
+    const out = await merge(f);
+    expect(out.offersCopied).toBe(1);
+    expect((await sql<{ status: string }[]>`select status from menu_option_values where id = ${id}`)[0]!.status).toBe('active');
+    expect((await offersOfName(f, 'Spicy')).map((r) => r.price_delta).sort()).toEqual(['1.00', '2.50']);
+  });
+
+  it('21. a clash on a slot the list value already holds does not refuse the merge (that slot is never copied); a clash on a slot it lacks still does', async () => {
+    const f = await fixture();
+    const o = await oldValues(f);
+    await listWith(f, 'Garlic', { held: [{ storeId: f.storeId, delta: '1.00' }] });
+    await insOptionOffer(f, o.unli.ids.Garlic!, '2.00');
+    await insOptionOffer(f, o.pork.ids.garlic!, '3.00');
+    const preview = await asOrg(f.orgId, (tx) => previewFlavourMerge(f.admin, tx));
+    expect(preview!.clashes).toEqual([]);
+    const out = await merge(f);
+    expect(out.offersCopied).toBe(0);
+    expect(await offersOfName(f, 'Garlic')).toEqual([{ store_id: f.storeId, channel: 'store', price_delta: '1.00' }]);
+    // the same disagreement where the list value holds nothing at all is still a clash
+    const g = await fixture();
+    const p = await oldValues(g);
+    await listWith(g, 'Garlic');
+    await insOptionOffer(g, p.unli.ids.Garlic!, '2.00');
+    await insOptionOffer(g, p.pork.ids.garlic!, '3.00');
+    expect(await msg(merge(g))).toContain('Garlic has a different price change');
+  });
+
+  it('22. a package link needs min and max, and max cannot exceed the flavours allowed (in words); a refill still needs neither', async () => {
+    const f = await fixture();
+    const l = await list(f);
+    const v = f.menu.unli.variantId;
+    expect(await msg(allow(f, { variantId: v, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!] }))).toMatch(/fewest and the most/);
+    expect(await msg(allow(f, { variantId: v, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!], min: 1 }))).toMatch(/fewest and the most/);
+    expect(await msg(allow(f, { variantId: v, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!], min: 1, max: 3 }))).toMatch(/up to 3, but only 2 flavours are allowed/);
+    expect(Number((await sql<{ n: string }[]>`select count(*)::text as n from menu_option_group_links where variant_id = ${v}`)[0]!.n)).toBe(0);
+    await allow(f, { variantId: v, optionValueIds: [l.ids.Spicy!, l.ids.Garlic!], min: 1, max: 2 });
+    const refill = await refillItem(f);
+    expect(await allow(f, { menuItemId: refill.itemId, optionValueIds: [l.ids.Spicy!] })).toMatchObject({ min: 1, max: 1 });
   });
 });

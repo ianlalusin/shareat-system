@@ -10,3 +10,11 @@ export function flavourCardLevels(itemType: 'package' | 'refill', onItem: boolea
   const isRefill = itemType === 'refill';
   return { item: onItem || (isRefill && !variantLinked), variants: variantLinked || (!isRefill && !onItem) };
 }
+
+/**
+ * Both levels hold a link (a package with an item link AND some variant links): a variant with no link of its own INHERITS the item's (project.ts rule I9), so its card is read-only
+ * and says so, and the item card says which variants saving it changes. Returns the variants (in order) that inherit; empty unless the item itself is linked.
+ */
+export function inheritingVariants<T extends { id: string }>(onItem: boolean, variants: readonly T[], linkedVariantIds: ReadonlySet<string>): T[] {
+  return onItem ? variants.filter((v) => !linkedVariantIds.has(v.id)) : [];
+}

@@ -32,7 +32,7 @@ import {
 } from './actions';
 import { MENU_ITEM, MENU_OPTION_GROUP, MENU_OPTION_VALUE } from './typed-forms';
 import { PACKAGE_FLAVOUR_LIMITS } from '@shareat/domain';
-import { flavourCardLevels } from '../../flavour-levels';
+import { flavourCardLevels, inheritingVariants } from '../../flavour-levels';
 import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -346,6 +346,10 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
             const onItem = data.flavoursForItem?.linked === true;
             const variantLinked = data.variants.some((v) => data.flavoursByVariant.get(v.id)?.linked === true);
             const { item: showItem, variants: showVariants } = flavourCardLevels(item.itemType as 'package' | 'refill', onItem, variantLinked);
+            // Mixed case: a variant with no link of its own uses the item's (rule I9). Its card is read-only; the item card says which variants it changes.
+            const linkedIds = new Set(data.variants.filter((v) => data.flavoursByVariant.get(v.id)?.linked === true).map((v) => v.id));
+            const inheriting = showItem && showVariants ? inheritingVariants(onItem, data.variants, linkedIds) : [];
+            const inheritingIds = new Set(inheriting.map((v) => v.id));
             return (
               <>
                 {showItem && (
@@ -356,13 +360,29 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                     variantId={null}
                     isRefill={isRefill}
                     heading={isRefill ? item.name : 'Every variant'}
-                    note={isRefill ? undefined : 'These flavours are set on the whole package, so saving here changes every variant.'}
+                    note={
+                      isRefill
+                        ? undefined
+                        : showVariants
+                          ? `Changes every size without its own flavours${inheriting.length > 0 ? `: ${inheriting.map((v) => v.label ?? 'Default').join(', ')}` : ''}.`
+                          : 'These flavours are set on the whole package, so saving here changes every variant.'
+                    }
                     allowed={data.flavoursForItem}
                   />
                 )}
                 {showVariants &&
                   data.variants.map((v) => (
-                    <FlavourCard key={v.id} data={data} canManage={canManage} itemId={item.id} variantId={v.id} isRefill={isRefill} heading={v.label ?? 'Default'} allowed={data.flavoursByVariant.get(v.id) ?? null} />
+                    <FlavourCard
+                      key={v.id}
+                      data={data}
+                      canManage={canManage}
+                      itemId={item.id}
+                      variantId={v.id}
+                      isRefill={isRefill}
+                      heading={v.label ?? 'Default'}
+                      inherited={inheritingIds.has(v.id) ? data.flavoursForItem : null}
+                      allowed={data.flavoursByVariant.get(v.id) ?? null}
+                    />
                   ))}
               </>
             );
@@ -392,6 +412,7 @@ function FlavourCard({
   isRefill,
   heading,
   note,
+  inherited,
   allowed,
 }: {
   data: ItemPageData;
@@ -401,19 +422,27 @@ function FlavourCard({
   isRefill: boolean;
   heading: string;
   note?: string | undefined;
+  /** The item's link, when this variant has none of its own and so uses it: the card is read-only. */
+  inherited?: AllowedFlavours | null | undefined;
   allowed: AllowedFlavours | null;
 }) {
   const list = data.flavourList;
   const ticked = new Set(allowed?.linked ? (allowed.optionValueIds.length > 0 ? allowed.optionValueIds : (list ?? []).map((f) => f.id)) : []);
   const names = (list ?? []).filter((f) => ticked.has(f.id)).map((f) => f.name);
+  const inheritedNames = inherited?.linked ? (list ?? []).filter((f) => (inherited.optionValueIds.length > 0 ? inherited.optionValueIds.includes(f.id) : true)).map((f) => f.name) : [];
   // The stored limits are the selects' starting values (a package's own, else guests pick 1 to 3).
   const minAttrs = { defaultValue: String(allowed?.min ?? PACKAGE_FLAVOUR_LIMITS.min) };
   const maxAttrs = { defaultValue: String(allowed?.max ?? PACKAGE_FLAVOUR_LIMITS.max) };
   return (
     <div className="space-y-2">
-      {!isRefill && <h3 className="font-medium">{heading}</h3>}
+      {(!isRefill || variantId !== null) && <h3 className="font-medium">{heading}</h3>}
       {note && <p className="text-sm text-muted">{note}</p>}
-      {!canManage ? (
+      {inherited ? (
+        <p className="text-sm">
+          <span className="text-muted">Uses the package&apos;s flavours: </span>
+          {inheritedNames.length > 0 ? inheritedNames.join(', ') : 'No flavours.'}
+        </p>
+      ) : !canManage ? (
         <p className="text-sm">{names.length > 0 ? names.join(', ') : 'No flavours.'}</p>
       ) : list === null ? (
         <p className="text-sm text-muted">

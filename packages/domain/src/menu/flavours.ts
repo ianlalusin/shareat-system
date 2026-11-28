@@ -114,12 +114,16 @@ export interface SetAllowedFlavoursInput {
 export type SetAllowedFlavoursOutcome = { linked: boolean; optionValueIds: string[]; min: number | null; max: number | null; changed: boolean };
 
 /** The shape of the min / max a link may carry, as sentences. `count` is how many flavours are allowed. */
-function requireLimits(min: number | undefined, max: number | undefined, count: number): void {
+function requireLimits(min: number | undefined, max: number | undefined, count: number, needBoth: boolean): void {
+  if (needBoth && (min === undefined || max === undefined)) throw refuse('setAllowedFlavours: a package needs min and max.', 'Say the fewest and the most flavours a guest can pick for this package.');
   if (min !== undefined && (!Number.isInteger(min) || min < 0)) throw refuse('setAllowedFlavours: min must be a whole number from 0.', 'The fewest flavours must be 0 or more, in whole numbers.');
   if (max !== undefined && (!Number.isInteger(max) || max < 1)) throw refuse('setAllowedFlavours: max must be a whole number from 1.', 'The most flavours must be at least 1, in whole numbers.');
   if (min !== undefined && max !== undefined && max < min) throw refuse('setAllowedFlavours: max below min.', 'The most flavours cannot be below the fewest.');
   if (min !== undefined && min > count) {
     throw refuse('setAllowedFlavours: min above the flavours allowed.', `Guests must pick at least ${min}, but only ${count} flavour${count === 1 ? ' is' : 's are'} allowed. Allow more flavours or lower the minimum.`);
+  }
+  if (max !== undefined && max > count) {
+    throw refuse('setAllowedFlavours: max above the flavours allowed.', `Guests could pick up to ${max}, but only ${count} flavour${count === 1 ? ' is' : 's are'} allowed. Allow more flavours or lower the maximum.`);
   }
 }
 
@@ -179,7 +183,7 @@ export async function setAllowedFlavours(actor: Actor, input: SetAllowedFlavours
       return { linked: false, optionValueIds: [], min: null, max: null, changed: true };
     }
 
-    requireLimits(wantMin, wantMax, wanted.length);
+    requireLimits(wantMin, wantMax, wanted.length, !isRefill);
     const min = wantMin ?? null;
     const max = wantMax ?? null;
     let live = link;
@@ -258,11 +262,11 @@ type Channel = 'store' | 'online';
 interface FlavourPlan {
   key: string;
   name: string;
-  /** 'new': no value of this name on the list yet; 'reactivate': a retired one is brought back; 'reuse': already active (its offers are left alone). */
+  /** 'new': no value of this name on the list yet; 'reactivate': a retired one is brought back; 'reuse': already active. For reuse and reactivate only the slots the list value does not hold yet are copied. */
   mode: 'new' | 'reactivate' | 'reuse';
   /** Every store the OLD values are on sale at now (any channel), whether or not they are copied. */
   offeredStoreIds: string[];
-  /** What to put on the list value: per store and channel, the old price change. Empty for 'reuse'. */
+  /** What to put on the list value: per store and channel, the old price change, for the slots the list value does not already hold. */
   copies: { storeId: string; channel: Channel; priceDelta: string }[];
   /** Stores where the old values of this name have different price changes for one channel. */
   clashStoreIds: string[];
@@ -287,12 +291,13 @@ async function planMerge(trx: Tx, orgId: string, old: OldGroups, listValues: Map
   const oldOffers = await menuRepo.optionOffersInForceOfValues(trx, orgId, [...byKey.values()].flatMap((e) => e.ids), at);
   const keyOfId = new Map<string, string>();
   for (const [k, e] of byKey) for (const id of e.ids) keyOfId.set(id, k);
-  const reactivateIds: string[] = [];
+  // Slots the list value ALREADY holds (a reused or brought-back flavour): never copied over, and never a reason to refuse.
+  const heldIds: string[] = [];
   for (const k of byKey.keys()) {
     const v = listValues.get(k);
-    if (v && v.status !== 'active') reactivateIds.push(v.id);
+    if (v) heldIds.push(v.id);
   }
-  const held = new Set((await menuRepo.optionOffersInForceOfValues(trx, orgId, reactivateIds, at)).map((o) => `${o.optionValueId}|${o.storeId}|${o.channel}`));
+  const held = new Set((await menuRepo.optionOffersInForceOfValues(trx, orgId, heldIds, at)).map((o) => `${o.optionValueId}|${o.storeId}|${o.channel}`));
 
   const plans: FlavourPlan[] = [];
   for (const [k, e] of byKey) {
@@ -305,12 +310,12 @@ async function planMerge(trx: Tx, orgId: string, old: OldGroups, listValues: Map
       if (keyOfId.get(o.optionValueId) !== k) continue;
       stores.add(o.storeId);
       const slot = `${o.storeId}|${o.channel}`;
+      if (have && held.has(`${have.id}|${slot}`)) continue; // the list value keeps its own offer here: nothing is copied, so nothing can clash
       const seen = deltas.get(slot);
       if (seen && seen.priceDelta !== o.priceDelta) clash.add(o.storeId);
       else if (!seen) deltas.set(slot, { storeId: o.storeId, channel: o.channel as Channel, priceDelta: o.priceDelta });
     }
-    const copies = mode === 'reuse' ? [] : [...deltas.values()].filter((c) => !(mode === 'reactivate' && held.has(`${have!.id}|${c.storeId}|${c.channel}`)));
-    plans.push({ key: k, name: e.name, mode, offeredStoreIds: [...stores], copies, clashStoreIds: mode === 'reuse' ? [] : [...clash] });
+    plans.push({ key: k, name: e.name, mode, offeredStoreIds: [...stores], copies: [...deltas.values()], clashStoreIds: [...clash] });
   }
   return plans;
 }
