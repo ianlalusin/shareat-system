@@ -145,7 +145,7 @@ describe('menuToText (what the model reads about the menu)', () => {
     expect(menuToText(menu([]))).toMatch(/nothing on sale/);
   });
   it('the two tools take no arguments, so a model has no way to name a store [kills: a tool with a storeId parameter]', () => {
-    expect(SOCIAL_TOOLS.map((t) => t.name)).toEqual(['storeInfo', 'storeMenu']);
+    expect(SOCIAL_TOOLS.map((t) => t.name)).toEqual(['storeInfo', 'storeMenu', 'soldOutToday']); // T-654 S2 added soldOutToday
     for (const t of SOCIAL_TOOLS) expect(t.parameters).toEqual({ type: 'object', properties: {}, required: [] });
   });
   it('localNow names the weekday and the local time, and survives an unknown zone', () => {
