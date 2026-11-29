@@ -1,7 +1,7 @@
 # T-654: Facebook Messenger inbox with AI-drafted replies (S1) + "Sold out today" on the POS, read by the drafter (S2)
 
 **Owner:** builder (Sonnet), one slice per PR, in order. **Auditor:** Sonnet (security + authz on S1; POS + schema on S2). **Spec:** BOSS (Opus), 28 Nov 2026.
-**Migrations:** S1 = MIGRATION 0293, S2 = MIGRATION 0294 (reserved on the coord board). Depends on T-640 (AI hub, `packages/ai`, `ai_calls`) and T-641 (Ask ERP tool pattern), both on main.
+**Migrations:** S1 = MIGRATION 0296, S2 = MIGRATION 0294 (reserved on the coord board). Depends on T-640 (AI hub, `packages/ai`, `ai_calls`) and T-641 (Ask ERP tool pattern), both on main.
 
 ## Ian, 28 Nov 2026
 "can we add an agent here that answers on facebook, google and other online platforms chat comments etc? so the answer is realtime like if customer asks may pork po it will see if the store has pork available before answering?" → BOSS recommended a smaller first version (Facebook Messenger, one store, AI suggests, staff send; Sold out today switch on the POS as the truth for "may pork po") → Ian: "yes spec steps 1 and 2".
@@ -12,7 +12,7 @@
 - No per-store "sold out" flag exists in v1 or v2. Stock on hand (`stock-ledger.ts onHandByItemInStore`) is only as fresh as the last count/usage posting — NOT a live answer; never used for customer replies.
 - Website already links customers to `m.me/shareatlipa` / `m.me/shareatmalvar`.
 
-## S1 — Messenger inbox, AI drafts, staff send (MIGRATION 0293)
+## S1 — Messenger inbox, AI drafts, staff send (MIGRATION 0296)
 1. **Tables** (hand-authored per ADR-012 §5; classification + RLS registry entries; org-scoped, same-org FKs):
    - `social_channels`: org, store_id (the store this page answers for), platform CHECK in ('facebook') (text, room for 'instagram' later), external_page_id (unique per platform), page_name, page_token_enc + app_secret_enc + verify_token_enc (encrypted with the SAME scheme as `ai_provider_keys`, never returned to the browser, shown as "set ✓ / not set"), status ('active','paused'), created/updated by + at.
    - `social_conversations`: org, channel_id, external_user_id (PSID; unique per channel), display_name (nullable), last_inbound_at, window_ends_at (= last_inbound_at + 24h), status ('open','done'), assigned_person_id nullable.
@@ -48,7 +48,7 @@ census:write; tsc -p apps/erp + new package test files; impeccable for /inbox, /
 
 ## Build notes, S1 (Sonnet builder, 29 Nov 2026) — decisions and deviations
 
-- **Migration 0293** (0292 is T-653's on `feat/t653-flavours`; origin/main's head was 0291). Three tables + `social_channel_directory()` + the two capabilities in `log_break_glass_approval`.
+- **Migration 0296** (renumbered from 0293 because production already had 0295) (0292 is T-653's on `feat/t653-flavours`; origin/main's head was 0291). Three tables + `social_channel_directory()` + the two capabilities in `log_break_glass_approval`.
 - **The webhook finds its organisation without a session** through a SECURITY DEFINER function that returns no secret (`social_channel_directory()`), then reads the channel's ciphertexts under that organisation's own RLS. The POST is verified against EVERY connected page's app secret (a signature that matches none = 401, body never parsed); an entry is processed only for the page whose secret verified this body.
 - **No auth middleware exists to exclude the route from** (Next 16 `proxy.ts` here matches only the kiosk trees; every route authenticates itself). A census test pins that `/api/meta/webhook/route.ts` is the only file under `/api/meta`.
 - **System actor for the drafter:** a non-human `persons` row per org ("Messenger drafter (system)", kind terminal, no role, no credential), created on first use (same shape as the POS usage pull's author), so `ai_calls.person_id` is real. `callAi` gained `automated` (skips ONLY the per-person daily limit; switches, monthly cap and log apply); the callers census allows only `social/drafter.ts` to set it, and `authorizeSocialDraft` is its gate.

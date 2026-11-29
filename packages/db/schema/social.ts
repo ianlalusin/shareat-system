@@ -1,5 +1,5 @@
 /**
- * T-654 S1 (migration 0293, docs/tasks/654-social-inbox-and-sold-out.md) - the Messenger inbox: the pages we answer for, the customers talking to them, and the messages.
+ * T-654 S1 (migration 0296, docs/tasks/654-social-inbox-and-sold-out.md) - the Messenger inbox: the pages we answer for, the customers talking to them, and the messages.
  *
  *  - `social_channels`      one row per Facebook page we answer for, and the store it answers for. The page token, the app secret and the webhook verify token are stored
  *                           ENCRYPTED (the same AES-256-GCM scheme as `ai_provider_keys`, master key from the server env) and are never returned to a browser: the screen
@@ -11,7 +11,7 @@
  *
  * NOTE: ENABLE + FORCE ROW LEVEL SECURITY, the org-isolation policies, the CHECKs the builder cannot say (regex shapes, the window rule, the direction / kind / sender
  * pairs), the same-org composite FKs, the partial unique index on `external_message_id`, the column-level UPDATE grants, the absence of UPDATE on `social_messages` and the
- * SECURITY DEFINER `social_channel_directory()` (how an unauthenticated webhook finds its organisation with no secret in the result) are hand-added in migration 0293.
+ * SECURITY DEFINER `social_channel_directory()` (how an unauthenticated webhook finds its organisation with no secret in the result) are hand-added in migration 0296.
  */
 import { sql } from 'drizzle-orm';
 import { check, foreignKey, index, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';

@@ -1,5 +1,5 @@
 /**
- * The Messenger inbox: pages (channels), conversations and messages. T-654 S1 (docs/tasks/654-social-inbox-and-sold-out.md, migration 0293).
+ * The Messenger inbox: pages (channels), conversations and messages. T-654 S1 (docs/tasks/654-social-inbox-and-sold-out.md, migration 0296).
  *
  * SQL only, every read and write filtered by `org_id` (RLS backstops it). The domain (`packages/domain/src/social`) owns every rule, sentence, capability and audit row.
  * Nothing here authorizes.
