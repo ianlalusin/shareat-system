@@ -86,6 +86,7 @@ export function policyFromConfig(config: AttendanceConfigRow): DayPolicy {
     nightDiffEndHour: config.nightDiffEndHour,
     allowableBreakMinutes: toMinutes(config.defaultBreakHours),
     anchorWindowMinutes: config.anchorWindowMinutes,
+    timeMode: config.timeMode,
   };
 }
 

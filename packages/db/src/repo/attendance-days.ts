@@ -152,6 +152,10 @@ export interface ReviewDayRow extends AttendanceDayRow {
   hasHalfDayOverride: boolean;
   /** T-635 S2: a live `worked_as` correction stands on this day. */
   hasWorkedAs: boolean;
+  /** T-660: the config this day was judged under. `hours_first` days show the window the clock-out implied. */
+  timeMode: 'open' | 'fixed' | 'hours_first' | null;
+  /** T-660: whole-day minutes of that config, so a short whole day (computed < required) can be shown as "Short by X". */
+  requiredMinutes: number | null;
 }
 
 /**
@@ -175,7 +179,9 @@ const REVIEW_SELECT = sql`
   (adj_anchor.id is not null) as "hasStartAnchor",
   (adj_out.id is not null) as "hasEarlyOut",
   (adj_half.id is not null) as "hasHalfDayOverride",
-  (adj_wa.id is not null) as "hasWorkedAs"
+  (adj_wa.id is not null) as "hasWorkedAs",
+  cfg.time_mode as "timeMode",
+  round(cfg.required_hours_per_shift * 60)::int as "requiredMinutes"
 `;
 
 /**
@@ -187,6 +193,7 @@ const REVIEW_JOINS = sql`
   from attendance_days d
   join employments e on e.id = d.employment_id
   join persons p on p.id = e.person_id
+  left join store_attendance_config cfg on cfg.id = d.attendance_config_id
   left join attendance_adjustments adj_ot
     on adj_ot.employment_id = d.employment_id and adj_ot.shift_day = d.shift_day
    and adj_ot.kind = 'overtime_approved' and adj_ot.superseded_by_adjustment_id is null
