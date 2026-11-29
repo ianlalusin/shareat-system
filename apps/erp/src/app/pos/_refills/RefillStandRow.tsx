@@ -6,6 +6,7 @@
  * the row, stopping at both ends. The choice itself belongs to the caller (`selectedSessionId`).
  */
 import { useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import type { RefillTable } from './tables';
 
 const STAND = 'min-h-12 min-w-12 shrink-0 snap-start rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
@@ -42,10 +43,11 @@ export function RefillStandRow({ tables, selectedSessionId, onSelect }: { tables
             data-erp-size="free"
             aria-pressed={t.sessionId === selectedSessionId}
             aria-label={t.label}
+            title={t.label}
             className={`${STAND} ${t.sessionId === selectedSessionId ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink hover:bg-canvas'}`}
             onClick={() => choose(t.sessionId)}
           >
-            {t.standNumber}
+            <span className="block max-w-28 truncate">{standShortLabel({ number: t.standNumber, name: t.standName }) ?? t.standNumber}</span>
           </button>
         ))}
       </div>

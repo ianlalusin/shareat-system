@@ -49,6 +49,8 @@ vi.mock('../../src/lib/session', () => ({
 vi.mock('../../src/lib/page-access', () => ({
   requirePageAccess: async () => ({ actor: ACTOR_HOLDER.actor!, refusal: null }),
 }));
+// T-655: the store page now ends with the async "Selling at this store" area; these tests are about the rest of the page, and it has its own tests (t622 / t633 / t634).
+vi.mock('../../src/app/admin/stores/[id]/SellingSection', () => ({ SellingSection: () => null }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('@/components/shell/DetailLayout', () => ({
   DetailLayout: ({ summary, children }: { summary: unknown; children: unknown }) => [summary, children],

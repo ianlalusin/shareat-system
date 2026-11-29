@@ -71,6 +71,7 @@ export default async function SettingsPage() {
       <div className="lg:columns-2 lg:gap-4">
         <Section title="This store" held={held}>
           <SettingsRow href="/menu/hours" title="Menu hours" hint="The lunch and dinner hours a menu price can follow." writeCap="manage_store_settings" />
+          <SettingsRow href="/admin/stores" title="Tables, discounts and charges" also="Table names, Discounts, Charges" hint="Open a store to name its tables and set the discounts and charges the till offers there." writeCap="manage_stores" />
           <SettingsRow href="/kitchen" title="Kitchen stations" also="Kitchen setup" hint="Which kitchen station cooks each item." writeCap="manage_store_settings" />
           <SettingsRow
             href="/settings/sales-channels"
@@ -105,13 +106,11 @@ export default async function SettingsPage() {
         <Section title="Devices and connections" held={held}>
           <SettingsRow
             href="/settings/pos-tablet"
-            title="POS tablets and cash registers"
-            hint="Make this browser the store’s tablet, or cut off a lost one. Also sets each cash register’s tablet and printer."
+            title="POS tablets"
+            hint="Make this browser the store’s tablet, or cut off a lost one. Approval logins, locks and each cash register’s tablet and printer are here too."
             writeCap="pair_pos_tablet"
           />
           <SettingsRow href="/attendance/terminals" title="Clock terminals" hint="Register a clock terminal and enrol cards or fingerprints." writeCap="provision_clock_terminal" />
-          {/* S3: the sidebar no longer links this; the hub is its door. Registers refund-approval tablets, admin only (the route's own key IS the write key, so no View only). */}
-          <SettingsRow href="/admin/pos-tablets" title="POS tablet approvals" hint="Let a tablet ask a manager to approve refunds, clear a locked tablet, and manage cash registers." writeCap="provision_clock_terminal" />
           <SettingsRow href="/attendance/lane" title="Failed clock punches" also="Clock lane" hint="Punches that did not post, waiting for a manager to look." writeCap={['manage_attendance', 'provision_clock_terminal']} />
           <SettingsRow href="/settings/pos-link" title="Link to POS store" also="POS link" hint="Which POS store each store sells under." writeCap="manage_chart_of_accounts" />
         </Section>

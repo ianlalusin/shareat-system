@@ -97,7 +97,7 @@ describe('T-634 the charge actions, end to end', () => {
     await f.signedInAs(f.adminA);
 
     const a = await run(createChargeOptionAction, form({ storeId: f.storeA, name: 'Leftover', amount: '1,250.5', perUnit: 'on' }));
-    expect(a.path).toBe('/admin/pos-tablets');
+    expect(a.path).toBe(`/admin/stores/${f.storeA}`); // T-655: back to the store page
     expect(a.flash.error).toBeUndefined();
     expect(a.flash.ok).toBe('Added the charge Leftover for all stores. Switch it on at each store that uses it.');
     const [o] = await options(f);

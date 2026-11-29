@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePageAccess } from '../../../../lib/page-access';
-import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { Page, PageHeader } from '@/components/shell/Page';
 import { Banner, Button, FlashBanner } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { createRecipeAction } from '../../production/recipes/actions';
@@ -22,17 +21,15 @@ export default async function NewCookbookRecipePage({ searchParams }: { searchPa
 
   return (
     <Page density="table" className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">New cookbook recipe</h1>
-          <PageDescription className="mt-1">
-            A way of cooking a dish we do not stock. Every quantity is in the item&apos;s own unit (kg for a kg item). Nothing is made into stock from it.
-          </PageDescription>
-        </div>
-        <Link href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-          ← Cookbook
-        </Link>
-      </div>
+      <PageHeader
+        title="New cookbook recipe"
+        description="A way of cooking a dish we do not stock. Every quantity is in the item's own unit (kg for a kg item). Nothing is made into stock from it."
+        actions={
+          <Link href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            ← Cookbook
+          </Link>
+        }
+      />
 
       <FlashBanner flash={sp} />
 

@@ -96,6 +96,7 @@ export { buildV1BridgePayload, V1_BRIDGE_LAST_DATE, v1BridgeDateAllowed } from '
 export type { V1BridgeClose, V1BridgeTender, V1BridgePayload } from './v1-bridge-payload';
 export { exportPosData, POS_EXPORT_MAX_DAYS } from './data-export';
 export type { PosDataExport } from './data-export';
-export { upsertPosStand, addPosStands, retirePosStand, parseTableNumbers, TABLE_ADD_MAX, upsertPosDiscountPreset, retirePosDiscountPreset, checkPreset, checkChargePreset } from './store-setup';
+export { upsertPosStand, addPosStands, retirePosStand, renamePosStand, parseTableNumbers, TABLE_ADD_MAX, upsertPosDiscountPreset, retirePosDiscountPreset, checkPreset, checkChargePreset } from './store-setup';
 export { chargeKey, createChargeOption, updateChargeOption, setChargeOptionStatus, setStoreCharge } from './charge-options';
 export type { StandOutcome, AddTablesResult, PresetOutcome, PresetInput, CheckedPreset } from './store-setup';
+export { standLabel, standShortLabel, standLabelFromShort, TAKE_OUT_LABEL, STAND_NAME_MAX } from './stand-label';

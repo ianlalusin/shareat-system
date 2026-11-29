@@ -729,11 +729,24 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                         <Button type="submit" variant="secondary">
                           Save
                         </Button>
-                        <Button type="submit" name="withdraw" value="1" variant="ghost">
-                          Withdraw
-                        </Button>
                       </div>
                     </CheckedForm>
+                  )}
+                  {/* UX-P1b: Withdraw asks first, like the other four Withdraw buttons on this page. Its own form (a form cannot nest), posting the same action with withdraw=1. */}
+                  {canPrice && row && (
+                    <form action={setOptionPriceAction}>
+                      <input type="hidden" name="storeId" value={storeId} />
+                      <input type="hidden" name="optionValueId" value={o.id} />
+                      <input type="hidden" name="channel" value={ch} />
+                      <input type="hidden" name="withdraw" value="1" />
+                      <ConfirmDestructive
+                        tier="confirm"
+                        quiet
+                        label="Withdraw"
+                        name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}
+                        consequence={`Stops offering ${o.label} at the ${CHANNEL_LABEL[ch]} price. It is not offered there until you set a new price.`}
+                      />
+                    </form>
                   )}
                 </div>
               );

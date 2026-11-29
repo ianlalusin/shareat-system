@@ -18,7 +18,7 @@ import { copyStoreChoices } from './lib';
 /** The kinds of copy, for the browser window (a type only: the client file must not import the domain barrel). */
 export type CopyKindName = CopyKind;
 
-const PATH: Record<CopyKind, string> = { hours: '/menu/hours', prices: '/menu/prices', kitchen: '/kitchen', presets: '/admin/pos-tablets' };
+const PATH: Record<CopyKind, string> = { hours: '/menu/hours', prices: '/menu/prices', kitchen: '/kitchen', presets: '/admin/stores' };
 const CAPABILITY: Record<CopyKind, Capability> = { hours: 'manage_store_settings', prices: 'set_menu_price', kitchen: 'manage_store_settings', presets: 'manage_store_settings' };
 const isKind = (v: unknown): v is CopyKind => v === 'hours' || v === 'prices' || v === 'kitchen' || v === 'presets';
 
@@ -49,10 +49,11 @@ export async function previewCopyAction(input: { kind: string; sourceStoreId: st
 export async function copyFromStoreAction(fd: FormData): Promise<void> {
   const kind = str(fd, 'kind');
   if (!isKind(kind)) return await redirectWithFlash('/menu', {}, { error: 'Choose what to copy.' });
-  const here = PATH[kind];
-  const actor = await requireActor(here);
   const current = str(fd, 'storeId');
-  const nav = isUuid(current) ? { store: current } : {};
+  // T-655: the store's discounts are copied from the store's own page, so that is where it comes back to.
+  const here = kind === 'presets' && isUuid(current) ? `/admin/stores/${current}` : PATH[kind];
+  const actor = await requireActor(here);
+  const nav = kind === 'presets' ? {} : isUuid(current) ? { store: current } : {};
   const sourceStoreId = str(fd, 'sourceStoreId');
   const targets = [...new Set(fd.getAll('targetStoreId').filter((v): v is string => typeof v === 'string' && isUuid(v)))];
   if (!isUuid(sourceStoreId) || targets.length === 0) {

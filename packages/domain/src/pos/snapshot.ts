@@ -27,7 +27,7 @@ export interface PosSnapshot {
   body: {
     store: { storeId: string; /** T-601 S5: the store code the server puts in the receipt number; an older cached snapshot lacks it. */ code: string; name: string; mode: string; terminalNo: number; vatRegistered: boolean; receiptPaperMm: number; receiptCopies: number; /** T-585: who the receipt says issued it (legal name, TIN + branch, address, contact); an older cached snapshot lacks it. */ identity: ReceiptIdentity };
     menu: Awaited<ReturnType<typeof loadStoreMenu>>;
-    stands: { id: string; number: number }[];
+    stands: { id: string; number: number; /** T-655: the optional table name; an older cached snapshot lacks it. */ name: string | null }[];
     tenders: { id: string; name: string; kind: string }[];
     discountPresets: { id: string; name: string; valueType: string; value: string }[];
     /** T-627: the store's active charges (leftover, an extra griller), for the till's Add charge list. An older cached snapshot lacks it. */
@@ -69,7 +69,7 @@ export async function buildPosSnapshot(tx: Tx, input: { pairing: PosPairing }, d
   const body: PosSnapshot['body'] = {
     store: { storeId, code: storeRow?.code ?? '', name: storeRow?.name ?? '', mode: store.mode, terminalNo: terminal.terminalNo, receiptPaperMm: terminal.receiptPaperMm, receiptCopies: terminal.receiptCopies, vatRegistered: (await posV2Repo.getOrgTaxType(tx, orgId)) === 'vat', identity: receiptIdentityOf((await organizationsRepo.identityOf(tx, orgId)) ?? { name: '', legalName: null, tin: null }, storeRow ?? { tinBranchCode: null, address: null, contactNumber: null }) }, // T-528 R1: the tablet prices with the org's own VAT status
     menu,
-    stands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).map((s) => ({ id: s.id, number: s.number })),
+    stands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).map((s) => ({ id: s.id, number: s.number, name: s.name })),
     tenders: (await posV1Repo.listTendersByStore(tx, orgId, storeId)).filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
     discountPresets: (await posV2Repo.listActivePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, valueType: p.valueType, value: p.value })),
     chargePresets: (await posV2Repo.listActiveChargePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, amount: p.amount, perUnit: p.perUnit })),

@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePageAccess } from '../../../lib/page-access';
-import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
+import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, FlashBanner, LinkRow, RowLink } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { COOKBOOK_PATH, RECIPES_PATH, canManageRecipes, fmtQty, recipeList } from '../production/recipes/lib';
@@ -31,13 +30,10 @@ export default async function CookbookPage({ searchParams }: { searchParams: Pro
 
   return (
     <Page density="table" className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Cookbook</h1>
-          <PageDescription className="mt-1">
-            How to cook the dishes we serve but do not stock, like the fishcake: ingredients and method. Every store can read it. A sale of the dish takes its ingredients out of stock when the menu item points at its recipe. Only an admin changes a recipe.
-          </PageDescription>
-        </div>
+      <PageHeader
+        title="Cookbook"
+        description="How to cook the dishes we serve but do not stock, like the fishcake: ingredients and method. Every store can read it. A sale of the dish takes its ingredients out of stock when the menu item points at its recipe. Only an admin changes a recipe."
+        actions={
         <div className="flex flex-wrap items-center gap-4 text-sm">
           {canManage && (
             <Link href="/inventory/cookbook/new" className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 py-2.5 font-semibold text-white">
@@ -48,7 +44,8 @@ export default async function CookbookPage({ searchParams }: { searchParams: Pro
             Products we make
           </Link>
         </div>
-      </div>
+        }
+      />
 
       <FlashBanner flash={sp} />
 

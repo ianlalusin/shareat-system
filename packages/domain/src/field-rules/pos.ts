@@ -42,3 +42,8 @@ export const POS_LOBBY_WALKIN_RULES = defineFieldRules('pos.lobbyWalkIn', {
 export const POS_LOBBY_SEAT_RULES = defineFieldRules('pos.lobbySeat', {
   standLabel: { label: 'The stand', kind: 'text', max: 20, requires: 'Choose a stand (up to 20 characters).' },
 });
+
+/** T-655: a table's optional name as typed in the Tables section (the `pos_stands_name_check` CHECK: 1-20 characters when set; blank clears it). */
+export const POS_STAND_NAME_RULES = defineFieldRules('pos.standName', {
+  name: { label: 'The table name', optional: true, kind: 'text', max: 20, requires: 'The table name can be up to 20 characters.' },
+});

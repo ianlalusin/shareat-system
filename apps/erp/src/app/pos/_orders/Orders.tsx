@@ -5,6 +5,7 @@
  * turns every tap into ONE outbox event through `submitPosEvent` (enqueue, then ask for a send). Nothing is written straight to a server (A2, one path).
  * Only a paired store tablet may write (row 447); a phone reads. The store always comes from the shell, which takes it from the pairing first.
  */
+import { standLabel, standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
@@ -76,7 +77,7 @@ export function Orders() {
     return projectOrders({ openStands: stands, sessions: bodies }, applied, snapshot && menu ? { stands: snapshot.stands, menu } : null, ghosts);
   }, [stands, bodies, applied, snapshot, menu]);
   // T-529 R3: offline, a sent order also goes out on paper (one ticket per station). The tables' labels come from the view, which includes tables opened offline.
-  const printOutage = useOutagePrint(pos, () => Object.fromEntries(view.tiles.map((t) => [t.sessionId, t.standNumber !== null ? String(t.standNumber) : null])));
+  const printOutage = useOutagePrint(pos, () => Object.fromEntries(view.tiles.map((t) => [t.sessionId, standShortLabel({ number: t.standNumber, name: t.standName })])));
   const sessionOf = (e: PosEvent): string | null => {
     const p = e.payload as { sessionId?: unknown; lineId?: unknown };
     if (typeof p.sessionId === 'string') return p.sessionId;
@@ -208,7 +209,7 @@ export function Orders() {
   const tileOf = (id: string) => view.tiles.find((t) => t.sessionId === id);
   const labelOf = (id: string) => {
     const t = tileOf(id);
-    return t?.standNumber != null ? `Stand ${t.standNumber}` : 'Take-out';
+    return standLabel({ number: t?.standNumber, name: t?.standName });
   };
   const send = (o: OrderSend): Promise<string | null> => {
     if (!menu || !dialog) return Promise.resolve('The menu is not on this tablet yet.');

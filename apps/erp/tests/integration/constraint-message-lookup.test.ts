@@ -894,6 +894,23 @@ describe('T-193 government payments messages', () => {
   }
 });
 
+// T-655: the table-name partial unique index, provoked for real (the domain pre-check would refuse first, so this goes straight to SQL).
+describe('T-655 table names', () => {
+  it('pos_stands_store_active_name_key', async () => {
+    const code = uid('t655-stand');
+    const [o] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${o!.id}, 'Admin') returning id`;
+    const [st] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${o!.id}, ${uid('store')}, 'Store') returning id`;
+    const stand = (n: number, name: string) =>
+      sql`insert into pos_stands (org_id, store_id, number, name, created_by) values (${o!.id}, ${st!.id}, ${n}, ${name}, ${p!.id})`;
+    await stand(1, 'Garden 1');
+    const err = await provoke(() => stand(2, ' garden 1 '));
+    const row = record('pos_stands_store_active_name_key', err);
+    expect(row.constraintName).toBe('pos_stands_store_active_name_key');
+    expect(row.message).toBe(CONSTRAINT_MESSAGES.pos_stands_store_active_name_key);
+  });
+});
+
 it('sanity: every CONSTRAINT_MESSAGES key was exercised above', () => {
   const exercised = new Set(rows.map((r) => r.key));
   const missing = Object.keys(CONSTRAINT_MESSAGES).filter((k) => !exercised.has(k));
@@ -903,5 +920,5 @@ it('sanity: every CONSTRAINT_MESSAGES key was exercised above', () => {
   // T-193: 50 -> 53, three real statutory payment errors above.
   // T-502: 53 -> 72, fourteen real item-catalog errors plus five sub-category errors above (re-measured).
   // T-502 section 13 (A6): 72 -> 74, the two service-not-a-variation CHECK keys (re-measured).
-  expect(rows.length).toBe(78); // T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys)
+  expect(rows.length).toBe(79); // T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
 });

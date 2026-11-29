@@ -8,6 +8,7 @@
  * (`use-lobby-poll.ts`, every tab, so the `pos_seen_at` stamp keeps diners able to check in); every move is a Server Action (`../lobby/actions.ts`).
  * Same sheets, touch sizes and wording as the Reservations tab. Nothing here decides: the server judges every rule.
  */
+import { standLabel, standShortLabel, standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useState } from 'react';
 import { checkAll, nativeAttrs, POS_LOBBY_WALKIN_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, Dialog } from '@/components/ui';
@@ -189,14 +190,14 @@ export function Lobby() {
     } catch (err) {
       return err instanceof Error ? err.message : 'That could not be sent.';
     }
-    const out = await seatLobbyParty(seatDeps, { entryId: e.entryId, event, standLabel: String(stand.number) });
+    const out = await seatLobbyParty(seatDeps, { entryId: e.entryId, event, standLabel: standShortLabel({ number: stand.number, name: stand.name }) ?? String(stand.number) });
     setPending(readPending(storeId));
     refresh();
     if (out.kind === 'refused') return out.message;
-    if (out.kind === 'link-pending') setProblem(`${nameOf(e)} is at Stand ${stand.number}, but the lobby was not told: ${out.message}`);
+    if (out.kind === 'link-pending') setProblem(`${nameOf(e)} is at ${standLabel(stand)}, but the lobby was not told: ${out.message}`);
     else {
       setJustSeated((ids) => [...ids, e.entryId]);
-      setNotice(`${nameOf(e)} is seated at Stand ${stand.number}. Add the rest of the order on the Orders tab.`);
+      setNotice(`${nameOf(e)} is seated at ${standLabel(stand)}. Add the rest of the order on the Orders tab.`);
     }
     return null;
   };
@@ -281,7 +282,7 @@ export function Lobby() {
                   {e.phone || e.note || byHand.length > 0 ? (
                     <p className="text-base text-muted">{[e.phone, e.note, ...byHand].filter(Boolean).join(' · ')}</p>
                   ) : null}
-                  {stuck ? <p role="status" className="mt-1 text-base font-semibold text-warning-ink">{`${SEAT_LINK_NOT_SAVED} (Stand ${stuck.standLabel})`}</p> : null}
+                  {stuck ? <p role="status" className="mt-1 text-base font-semibold text-warning-ink">{`${SEAT_LINK_NOT_SAVED} (${standLabelFromShort(stuck.standLabel)})`}</p> : null}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {stuck ? (
                       <>

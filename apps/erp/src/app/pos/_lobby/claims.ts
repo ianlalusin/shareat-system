@@ -4,6 +4,7 @@
  * arrives in an argument. docs/tasks/644-lobby-in-erp-pos.md, S4. Ported as REQUIREMENTS from apps/pos (lobbyClaims.ts); the state rules live in `packages/domain/src/lobby/claims.ts`.
  * ⛔ A claim's name and ID number exist only in `OpenedClaimView`, the answer of the one "open" call, which the dialog keeps in its own memory. No list view, summary or log carries them.
  */
+import { standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { createPollGuard, type LobbyResult } from './logic';
 
 export type ClaimKind = 'senior' | 'pwd';
@@ -85,7 +86,7 @@ const DOT = '·';
 /** "4821 · Stand 7 · Senior · ****1187". Only these four fields are read; a masked field that is not ****last4 prints as ****. */
 export function claimLine(c: Pick<ClaimView, 'code' | 'standLabel' | 'kind' | 'idMasked'>): string {
   const parts = [c.code];
-  if (typeof c.standLabel === 'string' && c.standLabel.trim() !== '') parts.push(`Stand ${c.standLabel.trim()}`);
+  if (typeof c.standLabel === 'string' && c.standLabel.trim() !== '') parts.push(standLabelFromShort(c.standLabel));
   parts.push(c.kind === 'pwd' ? 'PWD' : 'Senior');
   parts.push(MASKED.test(c.idMasked) ? c.idMasked : '****');
   return parts.join(` ${DOT} `);

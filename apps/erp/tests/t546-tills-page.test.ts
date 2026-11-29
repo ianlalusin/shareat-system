@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * T-546 R4 (TESTER, written FIRST) - the Tills section of `/admin/pos-tablets`. docs/tasks/546-pos-terminal-printer-settings.md R4, R5 "Screen".
+ * T-546 R4 (TESTER, written FIRST) - the Tills section (T-655: now rendered by `/settings/pos-tablet`). docs/tasks/546-pos-terminal-printer-settings.md R4, R5 "Screen".
  * Data layer mocked, markup asserted. ASSUMED API:
  *   apps/erp/src/app/admin/pos-tablets/lib.ts   loadTills(actor, storeId) -> { terminals: [{ id, terminalNo, pairingId, pairingLabel, receiptPaperMm, receiptCopies }], freePairings: [{ id, label }] }
  *   apps/erp/src/app/admin/pos-tablets/actions.ts   createTillAction, linkTillAction, setTillPrinterAction (form actions; the integration file runs them for real)
@@ -12,7 +12,7 @@ const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
 const H: { allowed: boolean; tills: Record<string, unknown>; calls: number } = { allowed: true, tills: {}, calls: 0 };
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/pos-tablets', // T-582: Add a cash register is a FormModal, which reads the address
+  usePathname: () => '/settings/pos-tablet', // T-582: Add a cash register is a FormModal, which reads the address
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   notFound: () => { throw new Error('notFound'); },
@@ -23,8 +23,11 @@ vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'admin-1' }, refusal: H.allowed ? null : 'REFUSED' })),
 }));
 vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]) }));
+vi.mock('../src/app/expenses/lib', async () => ({ withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => unknown) => fn({})) }));
+vi.mock('@shareat/db', async (orig) => ({ ...(await orig<typeof import('@shareat/db')>()), posTabletPairingsRepo: { listForStores: vi.fn(async () => []) } }));
+vi.mock('../src/app/settings/pos-tablet/actions', () => ({ pairPosTabletAction: vi.fn(), unpairPosTabletAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({
-  registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(), savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(),
+  registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(), savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(), renameTableAction: vi.fn(),
 }));
 vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
   const actual = await orig<typeof import('../src/app/admin/pos-tablets/lib')>();
@@ -42,11 +45,11 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
 });
 
 beforeAll(async () => {
-  await import('../src/app/admin/pos-tablets/page');
+  await import('../src/app/settings/pos-tablet/page');
 }, 120_000);
 
 async function render(): Promise<string> {
-  const Page = (await import('../src/app/admin/pos-tablets/page')).default;
+  const Page = (await import('../src/app/settings/pos-tablet/page')).default;
   return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
 }
 const till = (over: Record<string, unknown> = {}) => ({ id: 'till-1', terminalNo: 1, pairingId: 'pair-1', pairingLabel: 'Counter tablet', receiptPaperMm: 58, receiptCopies: 1, ...over });
@@ -133,10 +136,10 @@ describe('R4 the Tills section', () => {
     expect(s).toMatch(/name="terminalId"[^>]*value="till-2"/);
   });
 
-  it('says there is one tablet per store, and how to replace it; its forms return to /admin/pos-tablets', async () => {
+  it('says there is one tablet per store, and how to replace it; its forms return to /settings/pos-tablet', async () => {
     const s = tillsSection(await render());
     expect(s).toContain('One tablet per store. To replace it, un-pair the old tablet first.');
-    expect(s).toMatch(/name="returnTo"[^>]*value="\/admin\/pos-tablets"/);
+    expect(s).toMatch(/name="returnTo"[^>]*value="\/settings\/pos-tablet"/);
   });
 
   it('no Delete: a till is never deleted', async () => {

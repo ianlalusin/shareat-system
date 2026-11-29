@@ -1,31 +1,66 @@
-import { POS_TABLE_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { POS_STAND_NAME_RULES, POS_TABLE_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { standLabel } from '@shareat/domain/pos/stand-label';
 import { CheckedForm } from '@/components/forms';
 import { Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
-import { addTablesAction, retireTableAction } from './actions';
+import { addTablesAction, renameTableAction, retireTableAction } from './actions';
 import type { TableView } from './lib';
 
 /**
- * T-633 (docs/tasks/633-tables-screen.md): the store's table numbers, the ones a cashier seats a party at on the till. Each store has its own.
- * Add takes one number or a range ("1-20") in one go; Retire picks one number and asks once. A retired number is never reused, so it is listed in a
- * collapsed "Retired" block rather than offered again. The numbers are plain chips (not controls), so a long list stays compact and never needs a
- * 44px target each; the two controls are Add and Retire. `canManage` (`manage_store_settings` at the store) only decides whether they are drawn;
- * the domain gates every write again.
+ * T-633 (docs/tasks/633-tables-screen.md) + T-655 (table names): the store's tables, the ones a cashier seats a party at on the till. Each store has its own.
+ * Add takes one number or a range ("1-20") in one go; Retire picks one table and asks once. A retired number is never reused, so it is listed in a collapsed "Retired" block.
+ * T-655: each active table is a row with its number, an inline Name box and Save, and Clear name; the name replaces "Stand N" on the tablet, kitchen slips and receipts.
+ * Rows are in number order. `canManage` (`manage_store_settings` at the store) only decides whether the controls are drawn; the domain gates every write again.
+ * Lives on the store's own page (Setup, Stores, a store, "Selling at this store"): it was on `/admin/pos-tablets`.
  */
-function Chips({ tables, muted }: { tables: TableView[]; muted?: boolean }) {
+function RetiredChips({ tables }: { tables: TableView[] }) {
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label={muted ? 'Retired table numbers' : 'Table numbers'}>
+    <ul className="flex flex-wrap gap-1.5" aria-label="Retired table numbers">
       {[...tables].sort((a, b) => a.number - b.number).map((t) => (
-        <li
-          key={t.id}
-          data-table
-          className={`inline-flex min-w-9 items-center justify-center rounded-full border px-2 py-0.5 text-sm tabular-nums ${
-            muted ? 'border-dashed border-surface-border text-muted line-through' : 'border-surface-border bg-surface font-medium text-ink'
-          }`}
-        >
+        <li key={t.id} data-table className="inline-flex min-w-9 items-center justify-center rounded-full border border-dashed border-surface-border px-2 py-0.5 text-sm tabular-nums text-muted line-through">
           {t.number}
         </li>
       ))}
     </ul>
+  );
+}
+
+function TableRow({ table, storeId, canManage }: { table: TableView; storeId: string; canManage: boolean }) {
+  return (
+    <li data-table className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+      <span className="w-14 shrink-0 text-lg font-semibold tabular-nums">{table.number}</span>
+      {canManage ? (
+        <>
+          <CheckedForm rules={POS_STAND_NAME_RULES} action={renameTableAction} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm">
+            <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="standId" value={table.id} />
+            <Field label="Name" width="name" rule={POS_STAND_NAME_RULES.name}>
+              <Input
+                {...nativeAttrs(POS_STAND_NAME_RULES.name)}
+                aria-label={`Name for table ${table.number}`}
+                defaultValue={table.name ?? ''}
+                placeholder={standLabel({ number: table.number })}
+                autoComplete="off"
+              />
+            </Field>
+            <Button type="submit" variant="secondary">
+              Save
+            </Button>
+          </CheckedForm>
+          {table.name ? (
+            <form action={renameTableAction}>
+              <input type="hidden" name="storeId" value={storeId} />
+              <input type="hidden" name="standId" value={table.id} />
+              <input type="hidden" name="name" value="" />
+              <Button type="submit" variant="secondary">
+                Clear name
+              </Button>
+            </form>
+          ) : null}
+        </>
+      ) : (
+        <span className="text-sm">{table.name ?? <span className="text-muted">No name</span>}</span>
+      )}
+    </li>
   );
 }
 
@@ -40,12 +75,13 @@ export function TablesSection({
   retired: TableView[];
   canManage: boolean;
 }) {
+  const sorted = [...active].sort((a, b) => a.number - b.number);
   return (
     <section data-tables className="space-y-3 rounded-lg border border-surface-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-medium">
+        <h3 className="font-medium">
           Tables <span className="font-normal text-muted">({active.length})</span>
-        </h2>
+        </h3>
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
             {active.length > 0 && (
@@ -53,12 +89,12 @@ export function TablesSection({
                 <form action={retireTableAction} className="space-y-3 text-sm">
                   <input type="hidden" name="storeId" value={store.id} />
                   <label className="flex flex-col gap-1">
-                    <span>Table number</span>
+                    <span>Table</span>
                     {/* No placeholder: a select starts on its first option (the lowest number), so it is never empty. `retirePosStand` checks the id again. */}
                     <Select name="standId">
-                      {[...active].sort((a, b) => a.number - b.number).map((t) => (
+                      {sorted.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.number}
+                          {t.name ? `${t.number} · ${standLabel({ number: t.number, name: t.name })}` : t.number}
                         </option>
                       ))}
                     </Select>
@@ -90,18 +126,22 @@ export function TablesSection({
         )}
       </div>
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
-        The table numbers a cashier at {store.name} can seat a party at. A change reaches the tablet after its next refresh.
+        The tables a cashier at {store.name} can seat a party at. A change reaches the tablet after its next refresh. Name is optional. Shown on the tablet, kitchen slips and receipts instead of the number.
       </p>
       {active.length === 0 ? (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">No tables at {store.name} yet.{canManage ? ' Add a range like 1-20.' : ''}</p>
       ) : (
-        <Chips tables={active} />
+        <ul aria-label="Tables" className="divide-y divide-surface-border">
+          {sorted.map((t) => (
+            <TableRow key={t.id} table={t} storeId={store.id} canManage={canManage} />
+          ))}
+        </ul>
       )}
       {retired.length > 0 && (
         <details className="text-xs text-neutral-500 dark:text-neutral-400">
           <summary className="inline-flex min-h-11 cursor-pointer items-center [@media(pointer:fine)]:min-h-8">Retired ({retired.length})</summary>
           <div className="mt-2">
-            <Chips tables={retired} muted />
+            <RetiredChips tables={retired} />
           </div>
         </details>
       )}

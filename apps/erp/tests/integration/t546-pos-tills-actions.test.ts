@@ -116,7 +116,7 @@ describe('the whole round trip as the store manager', () => {
     await f.signedInAs(f.managerA);
 
     const a = await run(createTillAction, form({ storeId: f.storeA, terminalNo: '1' }));
-    expect(a.path).toBe('/admin/pos-tablets');
+    expect(a.path).toBe('/settings/pos-tablet'); // T-655: the cash registers moved to the one tablets page
     expect(a.flash.ok, 'a sentence of success').toBe('Added cash register 1. Choose its tablet and printer below.'); // T-582: cash register, not till
     expect(a.flash.error).toBeUndefined();
     const [t] = await tills(f);
@@ -243,7 +243,7 @@ describe('from /settings/pos-tablet (the manager page)', () => {
     expect(c.path).toBe('/settings/pos-tablet');
     expect((await tills(f))[0]).toMatchObject({ pairing_id: f.tablet1, receipt_paper_mm: 80, receipt_copies: 3 });
     const odd = await run(setTillPrinterAction, form({ storeId: f.storeA, terminalId: t.id, receiptPaperMm: '58', receiptCopies: '1', returnTo: 'https://evil.example/x' }));
-    expect(odd.path).toBe('/admin/pos-tablets');
+    expect(odd.path).toBe('/settings/pos-tablet'); // T-655: returnTo is no longer read; always the one tablets page
   });
 
   it('a manager of ANOTHER store and a cashier are refused from that page too: nothing is written', async () => {
