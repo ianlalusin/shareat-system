@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
  * refill table source (`listRefillableTables`) carries the names chosen as `seatFlavours`. Real PostgreSQL (database name contains _test).
  * MUTANTS: test 1 goes red if `optionDelta` loses its required-group loop (0 accepted) or `n > group.maxSelections` (4 accepted); test 2 goes red if the repo's
  * `seatFlavours` select is removed or the domain stops merging it; test 3 goes red if the merge loop over a table's later package lines is dropped or the de-dupe is dropped;
+ * test 5 (T-653 follow-up, audit T643-F1) goes red if the repo's `role = 'flavours'` group filter is dropped from `seatFlavours` / `seatFlavourIds` (a Sauce pick would be listed as a flavour);
  * test 2 (menu order) also goes red if `order by sort_order` leaves the repo's `array_agg`; test 4 goes red if the repo's `kitchen_status <> 'cancelled'` join filter is dropped.
  */
 import { RefusalError } from '@shareat/db';
@@ -18,8 +19,8 @@ afterAll(closeAll);
 /** A multi 1..3 "Flavours" group on the Unli package item, four values at 0.00 (Spicy, Garlic, Sweet, Plain); `sortOrders` are their menu positions (default 0..3 = insertion order). */
 async function seatingFlavours(f: Fx, sortOrders: number[] = [0, 1, 2, 3]) {
   const [row] = await sql<{ id: string }[]>`
-    insert into menu_option_groups (org_id, name, selection_mode, min_selections, max_selections, status, created_by)
-    values (${f.orgId}, 'Flavours', 'multi', 1, 3, 'active', ${f.personId}) returning id`;
+    insert into menu_option_groups (org_id, name, selection_mode, role, min_selections, max_selections, status, created_by)
+    values (${f.orgId}, 'Flavours', 'multi', 'flavours', 1, 3, 'active', ${f.personId}) returning id`;
   await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, status, created_by) values (${f.orgId}, ${row!.id}, ${f.menu.unli.itemId}, 'active', ${f.personId})`;
   const ids: string[] = [];
   for (const [i, name] of ['Spicy', 'Garlic', 'Sweet', 'Plain'].entries()) {
@@ -136,5 +137,29 @@ describe('T-643 test 4 - a cancelled package line', () => {
     const out = await read(f);
     expect(out.tables.find((t) => t.sessionId === both)!.seatFlavours).toEqual(['Spicy']);
     expect(out.tables.find((t) => t.sessionId === only), 'no live package line, no row').toBeUndefined();
+  });
+});
+
+describe('T-643 test 5 - a package line with a second, non-flavour option group', () => {
+  const read = (f: Fx) => makeServer0240(f).then((server) => asOrg(f.orgId, (tx) => listRefillableTables(tx, server, { storeId: f.storeId })));
+
+  it('seatFlavours and seatFlavourIds carry only the flavours group picks, never a Sauce pick', async () => {
+    const f = await fixture();
+    const v = await seatingFlavours(f); // Spicy Garlic Sweet Plain (role flavours)
+    const [g] = await sql<{ id: string }[]>`
+      insert into menu_option_groups (org_id, name, selection_mode, role, min_selections, max_selections, status, created_by)
+      values (${f.orgId}, 'Sauce', 'single', 'choice', 0, 1, 'active', ${f.personId}) returning id`;
+    await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, status, created_by) values (${f.orgId}, ${g!.id}, ${f.menu.unli.itemId}, 'active', ${f.personId})`;
+    const [sauce] = await sql<{ id: string }[]>`
+      insert into menu_option_values (org_id, option_group_id, name, sort_order, status, created_by) values (${f.orgId}, ${g!.id}, 'Extra Hot Sauce', 0, 'active', ${f.personId}) returning id`;
+    await insOptionOffer(f, sauce!.id, '0.00');
+    const [last] = await sql<{ at: Date }[]>`select max(effective_from) as at from menu_option_offers where org_id = ${f.orgId}`;
+    while (Date.now() <= last!.at.getTime()) await new Promise((r) => setTimeout(r, 5));
+    const s = await seat(f, [v[0]!, sauce!.id]);
+    const [line] = await stored(s);
+    expect(line!.ids, 'the sauce pick is stored on the line (it is a real option)').toContain(sauce!.id);
+    const row = (await read(f)).tables.find((t) => t.sessionId === s)!;
+    expect(row.seatFlavours).toEqual(['Spicy']);
+    expect(row.seatFlavourIds).toEqual([v[0]!]);
   });
 });
