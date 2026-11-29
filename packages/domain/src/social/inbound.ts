@@ -13,12 +13,16 @@
 import { logger } from '@shareat/core/logger';
 import { socialRepo, withSystemOrgPrincipal } from '@shareat/db';
 import type { HubDeps } from '../ai/shared';
-import { openChannelSecrets } from './channels';
-import { parseWebhook, secretsEqual, signatureMatches, type InboundEvent } from './meta';
+import { openWebhookSecrets } from './channels';
+import { MAX_EVENT_AGE_MS, parseWebhook, secretsEqual, SIGNATURE_SHAPE, signatureMatches, type InboundEvent } from './meta';
 
 export interface WebhookDeps extends HubDeps {
   /** Test seam: the channel directory. Production reads `social_channel_directory()`. */
   readonly directory?: () => Promise<socialRepo.DirectoryRow[]>;
+  /** Test seam: the one read of every page's secrets (production: `socialRepo.webhookSecrets`). */
+  readonly readSecrets?: typeof socialRepo.webhookSecrets;
+  /** Test seam: the clock. */
+  readonly now?: () => Date;
 }
 
 export type HandshakeInput = { readonly mode: string | null; readonly token: string | null; readonly challenge: string | null };
@@ -29,13 +33,13 @@ const CHALLENGE = /^[A-Za-z0-9_-]{1,200}$/;
 
 export async function verifyWebhookHandshake(input: HandshakeInput, deps: WebhookDeps = {}): Promise<HandshakeResult> {
   if (input.mode !== 'subscribe' || !input.token || !input.challenge || !CHALLENGE.test(input.challenge)) return { ok: false };
-  const dir = await (deps.directory ?? socialRepo.channelDirectory)();
+  const dir = (await (deps.directory ?? socialRepo.channelDirectory)()).filter((c) => c.status === 'active');
+  const secrets = await openWebhookSecrets(dir, deps);
   let matched = false;
   for (const c of dir) {
-    if (c.status !== 'active') continue;
-    const secrets = await withSystemOrgPrincipal(c.orgId, (tx) => openChannelSecrets(tx, c.orgId, c.channelId, deps));
+    const s = secrets.get(c.channelId);
     // every active channel is compared, so the answer's timing does not say which one matched
-    if (secrets && secretsEqual(input.token, secrets.verifyToken)) matched = true;
+    if (s && secretsEqual(input.token, s.verifyToken)) matched = true;
   }
   return matched ? { ok: true, challenge: input.challenge } : { ok: false };
 }
@@ -49,15 +53,18 @@ export interface DraftRequest {
 export type WebhookOutcome =
   | { readonly status: 401 }
   | { readonly status: 400 }
-  | { readonly status: 200; readonly stored: number; readonly ignored: number; readonly drafts: readonly DraftRequest[] };
+  | { readonly status: 200; readonly stored: number; readonly ignored: number; readonly stale: number; readonly drafts: readonly DraftRequest[] };
 
 export async function receiveWebhook(raw: Buffer, signatureHeader: string | null, deps: WebhookDeps = {}): Promise<WebhookOutcome> {
-  // 1. the signature, against the raw bytes, before anything else is read
+  // 0. the cheapest reject: a header that is not `sha256=<64 hex>` is refused before the directory, a transaction or a decrypt is touched
+  if (signatureHeader === null || !SIGNATURE_SHAPE.test(signatureHeader)) return { status: 401 };
+  // 1. the signature, against the raw bytes, before anything else is read. All connected pages' secrets are read in ONE transaction.
   const dir = await (deps.directory ?? socialRepo.channelDirectory)();
+  const secrets = await openWebhookSecrets(dir, deps);
   const verified = new Map<string, socialRepo.DirectoryRow>();
   for (const c of dir) {
-    const secrets = await withSystemOrgPrincipal(c.orgId, (tx) => openChannelSecrets(tx, c.orgId, c.channelId, deps));
-    if (secrets && signatureMatches(raw, signatureHeader, secrets.appSecret)) verified.set(`${c.platform}:${c.externalPageId}`, c);
+    const s = secrets.get(c.channelId);
+    if (s && signatureMatches(raw, signatureHeader, s.appSecret)) verified.set(`${c.platform}:${c.externalPageId}`, c);
   }
   if (verified.size === 0) return { status: 401 };
 
@@ -67,7 +74,14 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
 
   const byChannel = new Map<string, { channel: socialRepo.DirectoryRow; events: InboundEvent[] }>();
   let ignored = 0;
+  let stale = 0;
+  const nowMs = (deps.now ?? (() => new Date()))().getTime();
   for (const e of events) {
+    // an event stamped more than 24 hours ago is a replay (Meta does not deliver late): not stored, only counted
+    if (nowMs - e.at.getTime() > MAX_EVENT_AGE_MS) {
+      stale++;
+      continue;
+    }
     const channel = verified.get(`facebook:${e.pageId}`);
     if (!channel || channel.status !== 'active') {
       ignored++;
@@ -87,7 +101,7 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
         // a retried delivery: nothing is written, and the conversation is not reopened
         if (await socialRepo.messageByExternalId(tx, channel.orgId, e.mid)) continue;
         // a timestamp from the future is clamped to now: the 24-hour window must never run past what Meta really allows
-        const at = e.at.getTime() > Date.now() ? new Date() : e.at;
+        const at = e.at.getTime() > nowMs ? new Date(nowMs) : e.at;
         const conv = await socialRepo.upsertConversationInbound(tx, { orgId: channel.orgId, channelId: channel.channelId, externalUserId: e.psid, at });
         const ins = await socialRepo.insertInboundMessage(tx, { orgId: channel.orgId, conversationId: conv.id, body: e.text, externalMessageId: e.mid, at });
         if (!ins.inserted) continue;
@@ -96,5 +110,6 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
       }
     });
   }
-  return { status: 200, stored, ignored, drafts: [...drafts.values()] };
+  if (stale > 0) logger.info({ stale }, 'social webhook: events older than 24 hours were ignored');
+  return { status: 200, stored, ignored, stale, drafts: [...drafts.values()] };
 }

@@ -99,6 +99,11 @@ describe('the inbox is reachable only through its capability', () => {
     expect(ROUTE_CAPABILITY['/settings/social']).toBe('manage_social_channels');
     expect(GROUPS.flatMap((g) => g.links).some((l) => l.href === '/inbox' && l.label === 'Inbox')).toBe(true);
   });
+  it('the conversation page shows an unconfirmed reply as such, and says why there is no AI draft when a limit was reached', () => {
+    const detail = read('app/inbox/[id]/page.tsx');
+    expect(detail).toContain("m.sendStatus === 'pending'");
+    expect(detail).toContain('view.draftNote');
+  });
   it('the conversation page asks the domain for the view (which checks the conversation\'s own store) and takes no store from the request', () => {
     const detail = read('app/inbox/[id]/page.tsx');
     expect(detail).toContain('getConversationView(');
@@ -111,6 +116,10 @@ describe('the inbox is reachable only through its capability', () => {
     const form = read('app/inbox/ReplyForm.tsx');
     expect(form).toContain('blockedReason');
     expect(form).toMatch(/<Button variant="primary" disabled>/);
+    // PR #399 audit: Send turns into a disabled "Sending…" button the moment the form is submitted (a second click cannot send a second copy)
+    expect(form).toMatch(/<SubmitButton variant="primary" pendingLabel="Sending…">/);
+    expect(read('components/feedback/SubmitButton.tsx')).toMatch(/useFormStatus/);
+    expect(read('components/feedback/SubmitButton.tsx')).toMatch(/disabled=\{state\.disabled/);
     expect(read('app/inbox/[id]/page.tsx')).toMatch(/<ConfirmDestructive tier="confirm" quiet label="Discard draft"/);
     expect(read('app/settings/social/page.tsx')).toMatch(/<ConfirmDestructive[\s\S]*label="Purge old messages now"/);
   });
@@ -134,7 +143,8 @@ describe('the repo reads a ciphertext in ONE place', () => {
     const repo = readFileSync(join(__dirname, '..', '..', '..', 'packages', 'db', 'src', 'repo', 'social.ts'), 'utf8').split('\r\n').join('\n').replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/export interface [A-Za-z]+ \{[^}]*\}/g, '');
     const chunks = repo.split(/\nexport (?:async )?function /).slice(1);
     const withEnc = chunks.filter((c) => /pageTokenEnc|appSecretEnc|verifyTokenEnc/.test(c)).map((c) => c.split('(')[0]);
-    expect(withEnc.sort()).toEqual(['getChannelSecrets', 'insertChannel', 'updateChannel']);
+    expect(withEnc.sort()).toEqual(['getChannelSecrets', 'insertChannel', 'updateChannel', 'webhookSecrets']); // PR #399 audit: webhookSecrets is the webhook door's ONE batched read of the app-secret and verify-token ciphertexts (never the page token)
+    expect(repo.slice(repo.indexOf('export async function webhookSecrets'), repo.indexOf('// Conversations and messages'))).not.toMatch(/pageTokenEnc/);
     const columns = repo.slice(repo.indexOf('const channelColumns'), repo.indexOf('};', repo.indexOf('const channelColumns')));
     expect(columns).not.toMatch(/Enc/);
   });

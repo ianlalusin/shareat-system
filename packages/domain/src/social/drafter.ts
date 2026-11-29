@@ -14,12 +14,16 @@
 import { logger } from '@shareat/core/logger';
 import { socialRepo, type Tx } from '@shareat/db';
 import type { ChatMessage } from '@shareat/ai';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { callAiWithTools } from '../ai/loop';
+import { ruleValue } from '../business-rules/rules';
 import type { HubDeps, TxRunner } from '../ai/shared';
 import { refuse } from '../shared/refusal';
 import { answerSocialTool, SOCIAL_TOOLS } from './drafter-tools';
 
 export const DRAFT_FEATURE = 'social.reply_draft';
+export const HOURLY_LIMIT_SENTENCE = 'No AI draft: the hourly limit was reached.';
+export const DAILY_LIMIT_SENTENCE = 'No AI draft: the daily limit for this page was reached.';
 const MAX_DRAFT_OUTPUT_TOKENS = 500;
 const TRANSCRIPT_MESSAGES = 12;
 
@@ -42,7 +46,7 @@ export async function authorizeSocialDraft(tx: Tx, orgId: string, conversationId
   return head;
 }
 
-export type SocialDraftOutcome = { readonly drafted: true; readonly draftId: string } | { readonly drafted: false; readonly reason: 'unavailable' | 'empty' | 'superseded' | 'paused' };
+export type SocialDraftOutcome = { readonly drafted: true; readonly draftId: string } | { readonly drafted: false; readonly reason: 'unavailable' | 'empty' | 'superseded' | 'paused' | 'already' | 'hourly_limit' | 'daily_limit' };
 
 export interface DraftDeps extends HubDeps {
   readonly now?: Date;
@@ -58,35 +62,63 @@ export function transcriptTurn(storeName: string, rows: readonly { direction: 'i
 }
 
 export async function draftReplyForConversation(run: TxRunner, orgId: string, conversationId: string, deps: DraftDeps = {}): Promise<SocialDraftOutcome> {
-  let prep: { head: socialRepo.ConversationHead; drafterId: string; rows: { direction: 'in' | 'out'; body: string }[]; latestId: string | null };
+  type Prep = { head: socialRepo.ConversationHead; drafterId: string; rows: { direction: 'in' | 'out'; body: string }[]; latestId: string | null; claimedId: string };
+  let prep: Prep | { stop: 'already' | 'hourly_limit' | 'daily_limit' };
   try {
-    prep = await run(async (tx) => {
+    prep = await run(async (tx): Promise<Prep | { stop: 'already' | 'hourly_limit' | 'daily_limit' }> => {
       const head = await authorizeSocialDraft(tx, orgId, conversationId);
+      // one draft per customer message: the latest customer message is claimed here, atomically; a message that already has a draft (or a refusal) is not drafted again
+      const claimed = await socialRepo.claimLatestInboundForDraft(tx, orgId, conversationId);
+      if (!claimed) return { stop: 'already' };
+      // the caps are business rules (no number is written here); over a cap the message stays with no draft and the inbox says why
+      const now = deps.now ?? new Date();
+      const day = toBusinessDate(now);
+      const perHour = (await ruleValue(tx, orgId, 'social.draft_cap_per_conversation_hour', day)).count();
+      const perDay = (await ruleValue(tx, orgId, 'social.draft_cap_per_channel_day', day)).count();
+      const made = await socialRepo.recentDraftCounts(tx, orgId, conversationId, head.channelId, now);
+      if (made.conversationLastHour >= perHour) {
+        await socialRepo.setDraftState(tx, orgId, claimed.id, 'hourly_limit');
+        return { stop: 'hourly_limit' };
+      }
+      if (made.channelLastDay >= perDay) {
+        await socialRepo.setDraftState(tx, orgId, claimed.id, 'daily_limit');
+        return { stop: 'daily_limit' };
+      }
       const drafterId = await socialRepo.systemDrafterId(tx, orgId);
       const rows = await socialRepo.recentMessages(tx, orgId, conversationId, TRANSCRIPT_MESSAGES);
       const latest = await socialRepo.latestInbound(tx, orgId, conversationId);
-      return { head, drafterId, rows, latestId: latest?.id ?? null };
+      return { head, drafterId, rows, latestId: latest?.id ?? null, claimedId: claimed.id };
     });
   } catch {
     return { drafted: false, reason: 'paused' };
   }
-  if (prep.rows.length === 0) return { drafted: false, reason: 'empty' };
+  if ('stop' in prep) return { drafted: false, reason: prep.stop };
+  const ready = prep;
+  const giveUp = async (reason: 'unavailable' | 'empty'): Promise<SocialDraftOutcome> => {
+    try {
+      await run((tx) => socialRepo.setDraftState(tx, orgId, ready.claimedId, 'failed'));
+    } catch {
+      // the state stays 'drafting': nothing else reads it but the claim, which is what stops a second draft
+    }
+    return { drafted: false, reason };
+  };
+  if (prep.rows.length === 0) return giveUp('empty');
 
   let text: string;
   try {
     const out = await callAiWithTools(
       run,
-      { personId: prep.drafterId, orgId },
+      { personId: ready.drafterId, orgId },
       {
         feature: DRAFT_FEATURE,
-        storeId: prep.head.storeId,
+        storeId: ready.head.storeId,
         system: DRAFT_SYSTEM_PROMPT,
-        messages: [transcriptTurn(prep.head.storeName, prep.rows)],
+        messages: [transcriptTurn(ready.head.storeName, ready.rows)],
         maxOutputTokens: MAX_DRAFT_OUTPUT_TOKENS,
         tools: SOCIAL_TOOLS,
         automated: true,
         // trusted keys: the organisation and store of the CHANNEL; whatever arguments the model sent are ignored
-        runTool: (call) => answerSocialTool(run, { orgId, storeId: prep.head.storeId, ...(deps.now ? { now: deps.now } : {}) }, call),
+        runTool: (call) => answerSocialTool(run, { orgId, storeId: ready.head.storeId, ...(deps.now ? { now: deps.now } : {}) }, call),
       },
       deps,
     );
@@ -94,16 +126,20 @@ export async function draftReplyForConversation(run: TxRunner, orgId: string, co
   } catch (err) {
     // ⛔ never the error's text and never the conversation: only that a draft was not made, and why in a word
     logger.warn({ conversationId, name: err instanceof Error ? err.name : 'error' }, 'social drafter: no draft made');
-    return { drafted: false, reason: 'unavailable' };
+    return giveUp('unavailable');
   }
-  if (text === '') return { drafted: false, reason: 'empty' };
+  if (text === '') return giveUp('empty');
   if (text.length > 2000) text = text.slice(0, 2000);
 
   return run(async (tx) => {
     // a newer customer message arrived while the model was thinking: its own drafter run will answer that one
     const latest = await socialRepo.latestInbound(tx, orgId, conversationId);
-    if ((latest?.id ?? null) !== prep.latestId) return { drafted: false as const, reason: 'superseded' as const };
+    if ((latest?.id ?? null) !== ready.latestId) {
+      await socialRepo.setDraftState(tx, orgId, ready.claimedId, 'failed');
+      return { drafted: false as const, reason: 'superseded' as const };
+    }
     const saved = await socialRepo.insertDraft(tx, { orgId, conversationId, body: text });
+    await socialRepo.setDraftState(tx, orgId, ready.claimedId, 'drafted');
     return { drafted: true as const, draftId: saved.id };
   });
 }

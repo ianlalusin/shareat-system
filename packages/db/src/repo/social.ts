@@ -175,6 +175,36 @@ export async function channelDirectory(): Promise<DirectoryRow[]> {
   });
 }
 
+export interface WebhookSecretRow {
+  channelId: string;
+  orgId: string;
+  appSecretEnc: string;
+  verifyTokenEnc: string;
+}
+
+/**
+ * The app-secret and verify-token ciphertexts of the given channels, read in ONE transaction (the organisation setting is switched inside it, so each organisation's rows are read
+ * under its own row level security): the webhook no longer opens one transaction per connected page for every delivery. ⛔ Webhook door only; the caller decrypts in memory.
+ */
+export async function webhookSecrets(channels: readonly { orgId: string; channelId: string }[]): Promise<WebhookSecretRow[]> {
+  if (channels.length === 0) return [];
+  const byOrg = new Map<string, string[]>();
+  for (const c of channels) byOrg.set(c.orgId, [...(byOrg.get(c.orgId) ?? []), c.channelId]);
+  return transaction(async (tx) => {
+    await tx.execute(sql`select set_config('role', ${APP_ROLE}, true), set_config('app.principal_kind', 'system', true)`);
+    const out: WebhookSecretRow[] = [];
+    for (const [orgId, ids] of byOrg) {
+      await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
+      const rows = await tx
+        .select({ channelId: socialChannels.id, orgId: socialChannels.orgId, appSecretEnc: socialChannels.appSecretEnc, verifyTokenEnc: socialChannels.verifyTokenEnc })
+        .from(socialChannels)
+        .where(and(eq(socialChannels.orgId, orgId), inArray(socialChannels.id, ids)));
+      out.push(...rows);
+    }
+    return out;
+  });
+}
+
 // -------------------------------------------------------------------------------------------------------------------
 // Conversations and messages
 // -------------------------------------------------------------------------------------------------------------------
@@ -225,24 +255,73 @@ export async function insertDraft(tx: Tx, input: { orgId: string; conversationId
   return { id: row!.id };
 }
 
-export async function insertSentMessage(
+/** True while a staff reply of this conversation is pending (inserted, Meta not yet answered or not yet confirmed in our database). */
+export async function pendingSendExists(tx: Tx, orgId: string, conversationId: string): Promise<boolean> {
+  const rows = await tx.execute(sql`select 1 from social_messages where org_id = ${orgId} and conversation_id = ${conversationId} and send_status = 'pending' limit 1`);
+  return rows.length > 0;
+}
+
+/**
+ * The pending 'out' row, inserted BEFORE the Graph call. The partial unique index `social_messages_one_pending_send_idx` makes a second pending reply of the same conversation
+ * impossible: returns null when one already exists (a second Send while one is in flight, or a retry after a failed confirmation write).
+ */
+export async function insertPendingSend(
   tx: Tx,
-  input: { orgId: string; conversationId: string; body: string; externalMessageId: string | null; sentByPersonId: string; sentAt: Date },
-): Promise<{ id: string }> {
-  const [row] = await tx
-    .insert(socialMessages)
-    .values({
-      orgId: input.orgId,
-      conversationId: input.conversationId,
-      direction: 'out',
-      kind: 'message',
-      body: input.body,
-      externalMessageId: input.externalMessageId,
-      sentByPersonId: input.sentByPersonId,
-      sentAt: input.sentAt,
-    })
-    .returning({ id: socialMessages.id });
-  return { id: row!.id };
+  input: { orgId: string; conversationId: string; body: string; sentByPersonId: string },
+): Promise<{ id: string } | null> {
+  const rows = await tx.execute(sql`
+    insert into social_messages (org_id, conversation_id, direction, kind, body, sent_by_person_id, send_status)
+    values (${input.orgId}, ${input.conversationId}, 'out', 'message', ${input.body}, ${input.sentByPersonId}, 'pending')
+    on conflict (org_id, conversation_id) where send_status = 'pending' do nothing
+    returning id`);
+  const row = rows[0] as { id: string } | undefined;
+  return row ? { id: row.id } : null;
+}
+
+export async function markSendSent(tx: Tx, orgId: string, messageId: string, externalMessageId: string | null, sentAt: Date): Promise<boolean> {
+  const rows = await tx.execute(sql`
+    update social_messages set send_status = 'sent', external_message_id = ${externalMessageId}, sent_at = ${sentAt.toISOString()}::timestamptz
+    where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' returning id`);
+  return rows.length > 0;
+}
+
+export async function markSendFailed(tx: Tx, orgId: string, messageId: string): Promise<void> {
+  await tx.execute(sql`update social_messages set send_status = 'failed' where org_id = ${orgId} and id = ${messageId} and send_status = 'pending'`);
+}
+
+/** Atomically claims the latest customer message for drafting: only when it has no draft state yet. Null when it was already claimed (a draft made, tried or refused for a limit). */
+export async function claimLatestInboundForDraft(tx: Tx, orgId: string, conversationId: string): Promise<{ id: string } | null> {
+  const rows = await tx.execute(sql`
+    update social_messages set draft_state = 'drafting'
+    where org_id = ${orgId} and id = (
+      select m.id from social_messages m where m.org_id = ${orgId} and m.conversation_id = ${conversationId} and m.direction = 'in' order by m.created_at desc, m.id desc limit 1
+    ) and draft_state is null returning id`);
+  const row = rows[0] as { id: string } | undefined;
+  return row ? { id: row.id } : null;
+}
+
+export async function setDraftState(tx: Tx, orgId: string, messageId: string, state: 'drafted' | 'failed' | 'hourly_limit' | 'daily_limit'): Promise<void> {
+  await tx.execute(sql`update social_messages set draft_state = ${state} where org_id = ${orgId} and id = ${messageId}`);
+}
+
+/** The drafts already made: in this conversation in the last hour, and on this channel (all its conversations) in the last 24 hours. */
+export async function recentDraftCounts(tx: Tx, orgId: string, conversationId: string, channelId: string, now: Date): Promise<{ conversationLastHour: number; channelLastDay: number }> {
+  const iso = now.toISOString();
+  const rows = await tx.execute(sql`
+    select count(*) filter (where m.conversation_id = ${conversationId} and m.created_at > ${iso}::timestamptz - interval '1 hour')::int as hour_n,
+           count(*)::int as day_n
+    from social_messages m join social_conversations c on c.id = m.conversation_id and c.org_id = m.org_id
+    where m.org_id = ${orgId} and m.kind = 'ai_draft' and c.channel_id = ${channelId} and m.created_at > ${iso}::timestamptz - interval '24 hours'`);
+  const r = rows[0] as { hour_n: number; day_n: number };
+  return { conversationLastHour: Number(r.hour_n), channelLastDay: Number(r.day_n) };
+}
+
+/** Why the newest customer message has no AI draft, when a limit was the reason; null otherwise. */
+export async function latestInboundLimitState(tx: Tx, orgId: string, conversationId: string): Promise<'hourly_limit' | 'daily_limit' | null> {
+  const rows = await tx.execute(sql`
+    select draft_state from social_messages where org_id = ${orgId} and conversation_id = ${conversationId} and direction = 'in' order by created_at desc, id desc limit 1`);
+  const s = (rows[0] as { draft_state: string | null } | undefined)?.draft_state ?? null;
+  return s === 'hourly_limit' || s === 'daily_limit' ? s : null;
 }
 
 export interface ConversationRow {
@@ -272,7 +351,7 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
     join stores s on s.id = ch.store_id
     left join lateral (
       select m.body, m.direction from social_messages m
-      where m.conversation_id = c.id and m.org_id = c.org_id and m.kind = 'message'
+      where m.conversation_id = c.id and m.org_id = c.org_id and m.kind = 'message' and (m.send_status is null or m.send_status = 'sent')
       order by m.created_at desc, m.id desc limit 1
     ) lm on true
     where c.org_id = ${orgId}
@@ -342,6 +421,8 @@ export interface MessageRow {
   body: string;
   sentByName: string | null;
   sentAt: Date | null;
+  /** For a staff reply: pending (not yet confirmed by Meta), or sent. A failed one is never listed. */
+  sendStatus: 'pending' | 'sent' | null;
   createdAt: Date;
 }
 
@@ -354,13 +435,15 @@ export async function listMessages(tx: Tx, orgId: string, conversationId: string
       body: socialMessages.body,
       sentByName: persons.displayName,
       sentAt: socialMessages.sentAt,
+      sendStatus: socialMessages.sendStatus,
       createdAt: socialMessages.createdAt,
     })
     .from(socialMessages)
     .leftJoin(persons, eq(persons.id, socialMessages.sentByPersonId))
-    .where(and(eq(socialMessages.orgId, orgId), eq(socialMessages.conversationId, conversationId)))
+    .where(and(eq(socialMessages.orgId, orgId), eq(socialMessages.conversationId, conversationId), sql`${socialMessages.sendStatus} is distinct from 'failed'`))
     .orderBy(asc(socialMessages.createdAt), asc(socialMessages.id))
-    .limit(500);
+    .limit(500)
+    .then((rows) => rows.map((r) => ({ ...r, sendStatus: r.sendStatus === 'failed' ? null : r.sendStatus })));
 }
 
 /** The newest AI draft that no later real reply from us follows, or null. */
@@ -368,7 +451,7 @@ export async function openDraft(tx: Tx, orgId: string, conversationId: string): 
   const rows = await tx.execute(sql`
     select d.id, d.body from social_messages d
     where d.org_id = ${orgId} and d.conversation_id = ${conversationId} and d.kind = 'ai_draft'
-      and not exists (select 1 from social_messages r where r.conversation_id = d.conversation_id and r.org_id = d.org_id and r.direction = 'out' and r.kind = 'message' and (r.created_at, r.id) > (d.created_at, d.id))
+      and not exists (select 1 from social_messages r where r.conversation_id = d.conversation_id and r.org_id = d.org_id and r.direction = 'out' and r.kind = 'message' and (r.send_status is null or r.send_status = 'sent') and (r.created_at, r.id) > (d.created_at, d.id))
     order by d.created_at desc, d.id desc limit 1`);
   const row = rows[0] as { id: string; body: string } | undefined;
   return row ?? null;
@@ -421,7 +504,7 @@ export async function recentMessages(tx: Tx, orgId: string, conversationId: stri
   const rows = await tx
     .select({ direction: socialMessages.direction, body: socialMessages.body })
     .from(socialMessages)
-    .where(and(eq(socialMessages.orgId, orgId), eq(socialMessages.conversationId, conversationId), eq(socialMessages.kind, 'message')))
+    .where(and(eq(socialMessages.orgId, orgId), eq(socialMessages.conversationId, conversationId), eq(socialMessages.kind, 'message'), sql`(${socialMessages.sendStatus} is null or ${socialMessages.sendStatus} = 'sent')`))
     .orderBy(desc(socialMessages.createdAt), desc(socialMessages.id))
     .limit(limit);
   return rows.reverse();

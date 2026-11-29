@@ -72,13 +72,17 @@ CREATE TABLE "social_messages" (
 	"external_message_id" text,
 	"sent_by_person_id" uuid,
 	"sent_at" timestamp with time zone,
+	"draft_state" text,
+	"send_status" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "social_messages_direction_check" CHECK ("direction" IN ('in', 'out')),
 	CONSTRAINT "social_messages_kind_check" CHECK ("kind" IN ('message', 'ai_draft')),
 	CONSTRAINT "social_messages_body_check" CHECK (char_length("body") BETWEEN 1 AND 2000),
+	CONSTRAINT "social_messages_draft_state_check" CHECK ("draft_state" IS NULL OR ("direction" = 'in' AND "draft_state" IN ('drafting', 'drafted', 'failed', 'hourly_limit', 'daily_limit'))),
+	CONSTRAINT "social_messages_send_status_check" CHECK ("send_status" IS NULL OR ("direction" = 'out' AND "kind" = 'message' AND "send_status" IN ('pending', 'sent', 'failed'))),
 	CONSTRAINT "social_messages_shape_check" CHECK (("direction" = 'in' AND "kind" = 'message' AND "sent_by_person_id" IS NULL AND "sent_at" IS NULL)
 		OR ("direction" = 'out' AND "kind" = 'ai_draft' AND "sent_by_person_id" IS NULL AND "sent_at" IS NULL)
-		OR ("direction" = 'out' AND "kind" = 'message' AND "sent_by_person_id" IS NOT NULL AND "sent_at" IS NOT NULL))
+		OR ("direction" = 'out' AND "kind" = 'message' AND "sent_by_person_id" IS NOT NULL AND (("send_status" IN ('pending', 'failed') AND "sent_at" IS NULL) OR ("send_status" IS DISTINCT FROM 'pending' AND "send_status" IS DISTINCT FROM 'failed' AND "sent_at" IS NOT NULL))))
 );
 --> statement-breakpoint
 ALTER TABLE "social_channels" ADD CONSTRAINT "social_channels_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "organizations" ("id") ON DELETE RESTRICT;
@@ -113,6 +117,8 @@ CREATE INDEX "social_conversations_org_status_idx" ON "social_conversations" ("o
 --> statement-breakpoint
 CREATE INDEX "social_messages_conversation_idx" ON "social_messages" ("org_id", "conversation_id", "created_at");
 --> statement-breakpoint
+CREATE UNIQUE INDEX "social_messages_one_pending_send_idx" ON "social_messages" ("org_id", "conversation_id") WHERE "send_status" = 'pending';
+--> statement-breakpoint
 CREATE UNIQUE INDEX "social_messages_external_unique" ON "social_messages" ("org_id", "external_message_id") WHERE "external_message_id" IS NOT NULL;
 --> statement-breakpoint
 ALTER TABLE "social_channels" ENABLE ROW LEVEL SECURITY;
@@ -140,6 +146,8 @@ GRANT UPDATE ("display_name", "last_inbound_at", "window_ends_at", "status", "as
 GRANT DELETE ON "social_conversations" TO "shareat_app";
 --> statement-breakpoint
 GRANT DELETE ON "social_messages" TO "shareat_app";
+--> statement-breakpoint
+GRANT UPDATE ("draft_state", "send_status", "external_message_id", "sent_at") ON "social_messages" TO "shareat_app";
 --> statement-breakpoint
 -- The webhook is unauthenticated: it knows only a page id (POST) or a verify token (GET), so it cannot name an organisation. This function lists the channels with NO secret in the
 -- result; the caller then opens the organisation's own transaction and reads the encrypted secrets under row level security. row_security = off makes any owner that RLS could filter

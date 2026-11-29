@@ -232,6 +232,26 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'social',
   },
+  'social.draft_cap_per_conversation_hour': {
+    label: 'Most AI draft replies for one customer in an hour',
+    help: 'The AI writes one draft for each new customer message. When one customer has already had this many drafts in the last hour, the next message is stored with no draft and the inbox says so. This keeps one chatty or hostile sender from running up the AI bill.',
+    unit: 'count',
+    default: '6',
+    min: '1',
+    max: '100',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'social',
+  },
+  'social.draft_cap_per_channel_day': {
+    label: 'Most AI draft replies for one Facebook page in a day',
+    help: 'Counted over the last 24 hours across all customers of the page. Once a page has had this many drafts, new messages are stored with no draft until the count falls again.',
+    unit: 'count',
+    default: '300',
+    min: '1',
+    max: '10000',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'social',
+  },
 } as const satisfies Record<string, RuleDefinition>;
 
 export type BusinessRuleKey = keyof typeof RULE_REGISTRY;

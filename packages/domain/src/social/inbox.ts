@@ -20,6 +20,7 @@ import { SOCIAL_REPLY_RULES } from '../field-rules/social';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { openChannelSecrets } from './channels';
+import { DAILY_LIMIT_SENTENCE, HOURLY_LIMIT_SENTENCE } from './drafter';
 import { sendMessengerText } from './meta';
 
 export const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -61,8 +62,11 @@ export interface ConversationView {
   readonly msLeft: number;
   /** Why Send is disabled, as a sentence; null when it is not. */
   readonly sendBlockedReason: string | null;
+  /** When the AI was not asked to draft because a limit was reached: the sentence to show instead of a draft. Null otherwise. */
+  readonly draftNote: string | null;
 }
 
+export const SEND_PENDING_SENTENCE = 'A reply to this customer is still being sent, or was sent but not confirmed here. Look at the conversation on Facebook before sending again.';
 export const WINDOW_CLOSED_SENTENCE = 'The 24-hour reply window has closed: Facebook only lets the page answer within 24 hours of the customer\'s last message, so this reply cannot be sent.';
 const PAUSED_SENTENCE = 'This page is paused, so replies are switched off. An admin can resume it in Settings > Inbox pages.';
 
@@ -71,7 +75,13 @@ export async function getConversationView(tx: Tx, actor: Actor, conversationId: 
   if (!head) throw gone(`social: conversation ${conversationId.slice(0, 40)} not in org`, 'conversation');
   // the store comes from the conversation's own channel, never from the request
   await authorize(tx, actor, 'reply_social_messages', { storeId: head.storeId });
-  const [messages, draft] = await Promise.all([socialRepo.listMessages(tx, actor.orgId, head.id), socialRepo.openDraft(tx, actor.orgId, head.id)]);
+  const [messages, openDraft, limit] = await Promise.all([
+    socialRepo.listMessages(tx, actor.orgId, head.id),
+    socialRepo.openDraft(tx, actor.orgId, head.id),
+    socialRepo.latestInboundLimitState(tx, actor.orgId, head.id),
+  ]);
+  // when the customer's newest message was refused a draft by a limit, an older draft answers an older question: it is not offered as this one's
+  const draft = limit === null ? openDraft : null;
   const w = windowState(head.windowEndsAt, now);
   return {
     head,
@@ -79,6 +89,7 @@ export async function getConversationView(tx: Tx, actor: Actor, conversationId: 
     draft,
     ...w,
     sendBlockedReason: head.channelStatus !== 'active' ? PAUSED_SENTENCE : w.windowOpen ? null : WINDOW_CLOSED_SENTENCE,
+    draftNote: draft ? null : limit === 'hourly_limit' ? HOURLY_LIMIT_SENTENCE : limit === 'daily_limit' ? DAILY_LIMIT_SENTENCE : null,
   };
 }
 
@@ -86,10 +97,16 @@ export interface SendDeps extends HubDeps {
   readonly now?: () => Date;
 }
 
-/** Sends a reply as the page and stores it as sent. Returns the stored message id. */
+/**
+ * Sends a reply as the page and stores it as sent. Returns the stored message id.
+ *
+ * Idempotent against a double click and a retry: a PENDING 'out' row is inserted (and committed) BEFORE the Graph call, and the partial unique index allows one pending reply per
+ * conversation. Meta's answer then marks it sent (with Meta's message id) or failed. If the write that marks it sent fails, the row stays pending, so a retry is refused instead of
+ * sending the customer a second copy.
+ */
 export async function sendReply(run: TxRunner, actor: Actor, input: { conversationId: string; body: string }, deps: SendDeps = {}): Promise<{ messageId: string }> {
   const now = deps.now ?? (() => new Date());
-  // 1. decide, in one transaction that is closed before the network is touched
+  // 1. decide and write the pending row, in one transaction that is closed before the network is touched
   const plan = await run(async (tx) => {
     const head = await socialRepo.getConversation(tx, actor.orgId, input.conversationId);
     if (!head) throw gone(`social: conversation ${input.conversationId.slice(0, 40)} not in org`, 'conversation');
@@ -99,32 +116,33 @@ export async function sendReply(run: TxRunner, actor: Actor, input: { conversati
     if (!windowState(head.windowEndsAt, now()).windowOpen) throw refuse('social: the 24-hour window has closed', WINDOW_CLOSED_SENTENCE);
     const secrets = await openChannelSecrets(tx, actor.orgId, head.channelId, deps);
     if (!secrets) throw refuse('social: the page token cannot be opened', 'This page cannot send right now: its token is missing or cannot be opened. An admin can paste it again in Settings > Inbox pages.');
-    return { head, body, pageToken: secrets.pageToken };
+    if (await socialRepo.pendingSendExists(tx, actor.orgId, head.id)) throw refuse('social: a reply is already pending', SEND_PENDING_SENTENCE);
+    const pending = await socialRepo.insertPendingSend(tx, { orgId: actor.orgId, conversationId: head.id, body, sentByPersonId: actor.personId });
+    if (!pending) throw refuse('social: a reply is already pending', SEND_PENDING_SENTENCE);
+    return { head, body, pageToken: secrets.pageToken, pendingId: pending.id };
   });
   // 2. the network, with no transaction open
   const sent = await sendMessengerText(deps.http ?? fetchHttpClient, { pageToken: plan.pageToken, psid: plan.head.externalUserId, text: plan.body });
-  if (!sent.ok) throw refuse('social: the Graph API refused the send', sent.reason);
-  // 3. store it
+  if (!sent.ok) {
+    // Meta refused: nothing reached the customer, so the pending row is marked failed (and a new Send is allowed)
+    await run((tx) => socialRepo.markSendFailed(tx, actor.orgId, plan.pendingId));
+    throw refuse('social: the Graph API refused the send', sent.reason);
+  }
+  // 3. confirm it. If this write fails the row stays pending: the next Send is refused, never repeated.
   return run(async (tx) => {
     await authorize(tx, actor, 'reply_social_messages', { storeId: plan.head.storeId });
-    const saved = await socialRepo.insertSentMessage(tx, {
-      orgId: actor.orgId,
-      conversationId: plan.head.id,
-      body: plan.body,
-      externalMessageId: sent.messageId,
-      sentByPersonId: actor.personId,
-      sentAt: now(),
-    });
+    const marked = await socialRepo.markSendSent(tx, actor.orgId, plan.pendingId, sent.messageId, now());
+    if (!marked) throw refuse('social: the pending reply is gone', SEND_PENDING_SENTENCE);
     await auditLogRepo.append(tx, actor.orgId, {
       actorPersonId: actor.personId,
       action: 'social_message.sent',
       storeId: plan.head.storeId,
-      entityId: saved.id,
+      entityId: plan.pendingId,
       before: null,
       after: { conversation: plan.head.id, length: plan.body.length },
       source: 'web',
     });
-    return { messageId: saved.id };
+    return { messageId: plan.pendingId };
   });
 }
 
