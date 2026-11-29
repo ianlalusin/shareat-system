@@ -7,6 +7,7 @@
  * time a 10 s countdown with a Stop button runs, then the song plays (a plain `<audio>`) and the server is told. If the browser refuses sound without a tap, a "Tap to play" bar
  * stays until the cashier taps it. Only request ids and times are kept in this tablet's local storage. Nothing here decides a rule: the server judges every move.
  */
+import { standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Dialog } from '@/components/ui';
 import { acceptBirthdayAction, declineBirthdayAction, listBirthdaysAction, markBirthdayPlayedAction } from '../lobby/actions';
@@ -154,7 +155,7 @@ export function BirthdayPrompt({ storeId, online }: { storeId: string | null; on
 
   const countdown = sched.countdown;
   const view = promptView({ hasRequest: current !== null, sheetOpen, mode });
-  const who = current ? [current.code, current.displayName, current.standLabel ? `Stand ${current.standLabel}` : null, current.celebrantName ? `for ${current.celebrantName}` : null].filter(Boolean).join(' · ') : '';
+  const who = current ? [current.code, current.displayName, current.standLabel ? standLabelFromShort(current.standLabel) : null, current.celebrantName ? `for ${current.celebrantName}` : null].filter(Boolean).join(' · ') : '';
 
   return (
     <>

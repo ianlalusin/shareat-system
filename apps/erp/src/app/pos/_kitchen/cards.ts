@@ -2,6 +2,7 @@
  * T-529 R1 - the Kitchen tab's cards as pure functions over the polled queue: one card per table, oldest first, lines oldest first, late when a line passes
  * ITS OWN station's SLA (read from the menu's stations, never a number in this file), refill lines tagged. No React, no clock: `nowMs` comes in.
  */
+import { standLabel } from '@shareat/domain/pos/stand-label';
 import type { MenuMetaStation } from './menu-meta';
 
 /** T-524 `listKitchenQueue` ticket (`packages/domain/src/pos/sale.ts`). */
@@ -9,6 +10,8 @@ export interface KitchenTicket {
   lineId: string;
   sessionId: string;
   standNumber: number | null;
+  /** T-655: the table's optional name; the card title is `standLabel`. */
+  standName?: string | null;
   sessionMode: string;
   kind: string;
   name: string;
@@ -66,7 +69,7 @@ export function buildKitchenCards(
       const takeOut = first.standNumber === null;
       return {
         sessionId: first.sessionId,
-        title: takeOut ? 'Take-out' : `Stand ${first.standNumber}`,
+        title: standLabel({ number: first.standNumber, name: first.standName }),
         standNumber: first.standNumber,
         takeOut,
         ageMinutes,

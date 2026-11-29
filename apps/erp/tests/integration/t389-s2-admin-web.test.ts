@@ -31,6 +31,8 @@ vi.mock('../../src/lib/session', () => ({
   requireActor: vi.fn(async () => h.actor),
   requireSession: vi.fn(async () => ({ actor: h.actor, sessionId: 'session-1', credentialKind: 'pin' as const, storeId: null, expiresAt: new Date('2099-01-01') })),
 }));
+// T-655: the store page now ends with the async "Selling at this store" area; these tests are about the rest of the page, and it has its own tests (t622 / t633 / t634).
+vi.mock('../../src/app/admin/stores/[id]/SellingSection', () => ({ SellingSection: () => null }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('@/components/forms', async (orig) => {
   const real = await orig<typeof import('@/components/forms')>();

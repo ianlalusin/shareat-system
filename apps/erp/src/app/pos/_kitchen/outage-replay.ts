@@ -7,6 +7,7 @@
  * never printed again by itself, it goes to the Reprint list for staff to choose. Both sets are pruned when the outbox drops an event. Plain logic: the device
  * store, the printer and the menu are injected (see `printOutageForEvent`).
  */
+import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { PRINT_FAILED_NOTE, printOutageForEvent, type OutageDeps, type OutageResult, type PrintJob } from './outage-print';
 
 export const OUTAGE_PRINTED_KEY = 'app.outagePrinted';
@@ -51,8 +52,8 @@ export async function printUnprinted(deps: OutageDeps, pending: readonly OutageE
   for (const e of todo) {
     const p = e.payload as { sessionId?: unknown; mode?: unknown; standId?: unknown };
     if (e.kind === 'stand.opened' && typeof p.sessionId === 'string') {
-      const n = p.mode === 'take_out' ? undefined : deps.stands.find((s) => s.id === p.standId)?.number;
-      tableLabels[p.sessionId] = n === undefined ? null : String(n);
+      const st = p.mode === 'take_out' ? undefined : deps.stands.find((s) => s.id === p.standId);
+      tableLabels[p.sessionId] = st === undefined ? null : standShortLabel({ number: st.number, name: st.name });
     }
   }
   const full = { ...deps, tableLabels };

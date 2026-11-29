@@ -5,6 +5,7 @@
  * Each one only collects choices; the container turns them into ONE outbox event and closes the dialog when the save worked. Tap, never type (row 371):
  * the one typed field is the optional note, or the optional take-out name, or the reason when the cashier picks "Other".
  */
+import { standLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { Dialog } from '@/components/ui';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
@@ -46,7 +47,7 @@ export interface SeatPrefill {
   byHand: string[];
 }
 
-export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill }: { mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
+export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, prefill }: { mode: OrderDialogMode; menu: MenuLike | null; stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[]; tiles: Tile[]; onClose: () => void; onSend: (o: OrderSend) => Promise<string | null>; at?: Date; prefill?: SeatPrefill }) {
   const [standId, setStandId] = useState<string | null>(null);
   const [heads, setHeads] = useState(prefill?.heads ?? START_HEADS);
   const [cart, setCart] = useState<CartLine[]>(prefill?.cart ?? []);
@@ -88,7 +89,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
   };
   const sendLabel = seat ? 'Start order · send to kitchen' : mode.kind === 'take_out' ? 'Send take-out order' : 'Send to kitchen';
   const pickedStand = stands.find((s) => s.id === standId);
-  const asideTitle = seat ? (pickedStand ? `Stand ${pickedStand.number} · new` : 'New order') : mode.kind === 'take_out' ? 'Take-out · new' : mode.label;
+  const asideTitle = seat ? (pickedStand ? `${standLabel(pickedStand)} · new` : 'New order') : mode.kind === 'take_out' ? 'Take-out · new' : mode.label;
   // The arrow keys walk the row from the stand that has focus, skipping stands in use and stopping at both ends.
   const walkStands = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -131,7 +132,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
                   disabled={s.inUse}
                   aria-disabled={s.inUse}
                   aria-pressed={s.id === standId}
-                  aria-label={s.inUse ? `Stand ${s.number}, in use` : `Stand ${s.number}`}
+                  aria-label={s.inUse ? `${standLabel(s)}, in use` : standLabel(s)}
                   className={`${STAND} ${s.inUse ? 'border-dashed border-surface-border bg-canvas text-muted' : s.id === standId ? 'border-ink bg-ink text-canvas' : idle}`}
                   onClick={() => setStandId(s.id)}
                 >

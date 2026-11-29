@@ -59,6 +59,8 @@ vi.mock('@/lib/flash', async (orig) => {
   const real = await orig<typeof import('../../src/lib/flash')>();
   return { ...real, withFlash: async (sp: Promise<object>) => (h.flash ? { ...(await sp), ...h.flash } : real.withFlash(sp as never)) };
 });
+// T-655: the store page now ends with the async "Selling at this store" area; these tests are about the rest of the page, and it has its own tests (t622 / t633 / t634).
+vi.mock('../../src/app/admin/stores/[id]/SellingSection', () => ({ SellingSection: () => null }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('@/components/shell/PageDescription', () => ({ PageDescription: () => null }));
 vi.mock('@/components/shell/DetailLayout', () => ({

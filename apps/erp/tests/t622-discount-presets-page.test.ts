@@ -2,14 +2,14 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * T-622 - the Discounts section of `/admin/pos-tablets` (docs/tasks/622-pos-discount-presets-screen.md). Data layer mocked, markup asserted.
+ * T-622 - the Discounts section (T-655: now rendered by SellingSection on the store page `/admin/stores/[id]`) (docs/tasks/622-pos-discount-presets-screen.md). Data layer mocked, markup asserted.
  * The list shows each active discount as "20%" or "off each"; Add, Change and Retire are drawn only for a person who may manage the store's settings.
  */
 const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
 const H: { discounts: { presets: unknown[]; canManage: boolean }; copy: unknown } = { discounts: { presets: [], canManage: true }, copy: null };
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/pos-tablets',
+  usePathname: () => '/admin/stores/store-1',
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   notFound: () => { throw new Error('notFound'); },
@@ -20,7 +20,7 @@ vi.mock('../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => 
 vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]) }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({
   registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(),
-  savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(),
+  savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(), renameTableAction: vi.fn(),
 }));
 vi.mock('../src/app/copy-from-store/actions', () => ({ copyFromStoreAction: vi.fn(), previewCopyAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
@@ -35,14 +35,14 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
 });
 
 beforeAll(async () => {
-  await import('../src/app/admin/pos-tablets/page');
+  await import('../src/app/admin/stores/[id]/SellingSection');
 }, 120_000);
 
 async function section(): Promise<string> {
-  const Page = (await import('../src/app/admin/pos-tablets/page')).default;
-  const html = renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
+  const { SellingSection } = await import('../src/app/admin/stores/[id]/SellingSection');
+  const html = renderToStaticMarkup((await SellingSection({ actor: { orgId: 'org-1', personId: 'admin-1' } as never, store: STORE, typedOf: () => null })) as never);
   const from = html.indexOf('data-discounts');
-  return html.slice(from, html.indexOf('data-tills'));
+  return html.slice(from, html.indexOf('data-charge-options')); // Discounts sit between Tables and the charge list
 }
 const outsideDialogs = (html: string): string => html.replace(/<dialog[\s\S]*?<\/dialog>/g, '');
 const rows = (html: string): string[] => html.match(/<li[^>]*data-preset[^>]*>[\s\S]*?<\/li>/g) ?? [];

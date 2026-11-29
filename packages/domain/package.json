@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./pos/price": "./src/pos/price.ts",
+    "./pos/stand-label": "./src/pos/stand-label.ts",
     "./menu/order": "./src/menu/order.ts",
     "./money-lines": "./src/shared/money-lines.ts",
     "./money-input": "./src/shared/money-input.ts",

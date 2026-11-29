@@ -20,6 +20,8 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { STORE_DETAILS, STORE_OPENING_DATE, STORE_POS_MODE, STORE_STOCK_MODEL } from '../typed-forms';
 import { PosModeForm } from './PosModeForm';
+import { SellingSection } from './SellingSection';
+import { CHARGE_OPTION_EDIT } from '../../pos-tablets/typed-forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { countOf } from '@shareat/core/sentence';
@@ -84,6 +86,8 @@ export default async function StoreDetailPage({
           Only an admin or super-admin can open or close a store. You can see this store in the
           list, but its readiness checklist and settings are not yours to read or change.
         </p>
+        <FlashBanner flash={sp} />
+        <SellingSection actor={actor} store={store} typedOf={(id) => typedFor(sp, CHARGE_OPTION_EDIT, id, actor.personId)} />
       </Page>
     );
   }
@@ -437,6 +441,8 @@ export default async function StoreDetailPage({
           </div>
         </div>
       </div>
+
+      <SellingSection actor={actor} store={store} typedOf={(id) => typedFor(sp, CHARGE_OPTION_EDIT, id, actor.personId)} />
 
       {store.isActive ? (
         <form

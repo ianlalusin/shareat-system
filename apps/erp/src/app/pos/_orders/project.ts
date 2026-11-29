@@ -5,6 +5,7 @@
  */
 import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
 import type { PosEvent, PosEventResult } from '@/lib/pos-device';
+import { standLabel } from '@shareat/domain/pos/stand-label';
 import { offlineFor } from '../_shell/status-pill';
 import { asStoreMenu, pendingPrice, storeAnswer, whenOf } from './menu-filter';
 
@@ -12,6 +13,8 @@ export interface ServerStand {
   sessionId: string;
   standId: string | null;
   standNumber: number | null;
+  /** T-655: the table's optional name (an older server list lacks it). */
+  standName?: string | null;
   mode: string;
   headsCashier: number;
   headsServer: number | null;
@@ -60,7 +63,7 @@ export interface OrdersServer {
   sessions: Record<string, SessionBody | undefined>;
 }
 export interface OrdersSnapshot {
-  stands: { id: string; number: number }[];
+  stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[];
   menu: StoreMenuV2 | ProjectedStoreMenu;
 }
 
@@ -68,6 +71,8 @@ export interface Tile {
   sessionId: string;
   standId: string | null;
   standNumber: number | null;
+  /** T-655: the table's optional name; the tile's label is `standLabel`. */
+  standName?: string | null;
   mode: string;
   headsCashier: number;
   headsServer: number | null;
@@ -232,6 +237,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
           sessionId,
           standId,
           standNumber: snapshot?.stands.find((s) => s.id === standId)?.number ?? null,
+          standName: snapshot?.stands.find((s) => s.id === standId)?.name ?? null,
           mode: str(p.mode) ?? 'dine_in',
           headsCashier: heads,
           headsServer: null,
@@ -311,8 +317,8 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
 }
 
 /** The seat dialog's stand grid: every snapshot stand in number order; one with a tile on it (a pending one too) cannot be tapped. */
-export function seatStandChoices(stands: readonly { id: string; number: number }[], tiles: readonly Tile[]): { id: string; number: number; inUse: boolean }[] {
-  return [...stands].sort((a, b) => a.number - b.number).map((s) => ({ id: s.id, number: s.number, inUse: tiles.some((t) => t.standId === s.id) }));
+export function seatStandChoices(stands: readonly { id: string; number: number; name?: string | null }[], tiles: readonly Tile[]): { id: string; number: number; name: string | null; inUse: boolean }[] {
+  return [...stands].sort((a, b) => a.number - b.number).map((s) => ({ id: s.id, number: s.number, name: s.name ?? null, inUse: tiles.some((t) => t.standId === s.id) }));
 }
 
 /** `warnMinutes` is the snapshot's `rules.tableWarnMinutes` (T-539 S3); null (a cached snapshot older than the rule) means no warning. Display only: it blocks nothing. */
@@ -331,7 +337,7 @@ export function refusalNotices(sent: readonly PosEvent[], results: readonly PosE
     const p = (event?.payload ?? {}) as Payload;
     const sessionId = str(p.sessionId) ?? Object.keys(view.sessions).find((id) => view.sessions[id]!.lines.some((l) => l.id === str(p.lineId)));
     const tile = view.tiles.find((t) => t.sessionId === sessionId);
-    const where = !tile ? 'A change' : tile.standNumber !== null ? `A change to Stand ${tile.standNumber}` : 'A change to Take-out';
+    const where = !tile ? 'A change' : `A change to ${standLabel({ number: tile.standNumber, name: tile.standName })}`;
     notices.push(`${where} was refused. A manager will see it.`);
   }
   return notices;

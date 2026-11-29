@@ -8,6 +8,7 @@
  * Creating, depositing, seating, cancelling and marking a no-show are outbox events (they work offline; the list is the snapshot with the outbox laid on top). Settling is an API
  * call: it needs the internet, and the manager's PIN goes straight into that one request and is cleared after every attempt. Nothing here decides: the server judges every rule.
  */
+import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useMemo, useState } from 'react';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, Dialog } from '@/components/ui';
@@ -291,7 +292,7 @@ export function Reservations() {
             <div className="flex flex-wrap gap-2">
               {stands.map((s) => (
                 <button key={s.id} type="button" className={`${CHOICE} ${sheet.r.standId === s.id ? chosen : idle}`} disabled={busy} onClick={() => saveSeat(sheet.r, s.id)}>
-                  {s.number}
+                  {standShortLabel({ number: s.number, name: s.name })}
                 </button>
               ))}
             </div>

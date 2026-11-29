@@ -20,6 +20,7 @@ import { refundRoutes, refundAmountsOfLine, refundNoOf } from './refund';
 import { priceSession, type PricedSession } from './price';
 import { isUniqueViolation, lockOpenSession } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
+import { standLabel } from './stand-label';
 import { DEPOSIT_ALREADY_USED, DEPOSIT_MORE_THAN_BILL, DEPOSIT_MORE_THAN_HELD, DEPOSIT_NOT_SEATED, DEPOSIT_NOT_THIS_TABLE } from './reservations';
 import {
   audit,
@@ -459,12 +460,12 @@ export async function listOpenStands(tx: Tx, actor: Actor, input: { storeId: str
   const rows = await posV2Repo.listOpenSessionsWithStand(tx, actor.orgId, input.storeId);
   return {
     stateVersion: await stateVersionOf(tx, actor, input.storeId),
-    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice })),
+    stands: rows.map((r) => ({ sessionId: r.session.id, standId: r.session.standId, standNumber: r.standNumber, standName: r.standName, mode: r.session.mode, headsCashier: r.session.headsCashier, headsServer: r.session.headsServer, openedAtDevice: r.session.openedAtDevice })),
   };
 }
 
 const ticket = (r: Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number]) => ({
-  lineId: r.line.id, sessionId: r.line.sessionId, standNumber: r.standNumber, sessionMode: r.sessionMode, kind: r.line.kind, name: r.line.name, qty: r.line.qty,
+  lineId: r.line.id, sessionId: r.line.sessionId, standNumber: r.standNumber, standName: r.standName, sessionMode: r.sessionMode, kind: r.line.kind, name: r.line.name, qty: r.line.qty,
   note: r.line.note, stationId: r.line.kitchenStationId, addedAtDevice: r.line.addedAtDevice, askedBy: r.askedBy,
 });
 
@@ -484,11 +485,11 @@ export async function listRefillableTables(tx: Tx, actor: Actor, input: { storeI
   const at = { storeId: input.storeId };
   if (!(await can(tx, actor, 'request_pos_refill', at)) && !(await can(tx, actor, 'confirm_pos_heads', at))) await authorize(tx, actor, 'request_pos_refill', at);
   // One row per table. A table may hold more than one package variant: `packageVariantIds` has every one (first line first), `packageVariantId` is the first.
-  const byTable = new Map<string, { sessionId: string; standNumber: number; packageVariantId: string; packageVariantIds: string[]; seatFlavours: string[]; seatFlavourIds: string[]; headsCashier: number; headsServer: number | null }>();
+  const byTable = new Map<string, { sessionId: string; standNumber: number; standName: string | null; packageVariantId: string; packageVariantIds: string[]; seatFlavours: string[]; seatFlavourIds: string[]; headsCashier: number; headsServer: number | null }>();
   for (const r of await posV2Repo.listRefillableTables(tx, actor.orgId, input.storeId)) {
     if (r.packageVariantId === null) continue;
     const have = byTable.get(r.sessionId);
-    if (!have) byTable.set(r.sessionId, { sessionId: r.sessionId, standNumber: r.standNumber, packageVariantId: r.packageVariantId, packageVariantIds: [r.packageVariantId], seatFlavours: addFlavours([], r.seatFlavours), seatFlavourIds: [...new Set(r.seatFlavourIds)], headsCashier: r.headsCashier, headsServer: r.headsServer });
+    if (!have) byTable.set(r.sessionId, { sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName, packageVariantId: r.packageVariantId, packageVariantIds: [r.packageVariantId], seatFlavours: addFlavours([], r.seatFlavours), seatFlavourIds: [...new Set(r.seatFlavourIds)], headsCashier: r.headsCashier, headsServer: r.headsServer });
     else {
       if (!have.packageVariantIds.includes(r.packageVariantId)) have.packageVariantIds.push(r.packageVariantId);
       addFlavours(have.seatFlavours, r.seatFlavours);
@@ -576,7 +577,7 @@ async function receiptsView(tx: Tx, actor: Actor, storeId: string, rows: Awaited
         chargesLeft: String(fromCentavos(toCentavos(money(r.chargeTotal)) - refunds.filter((x) => x.parentReceiptId === r.receiptId).reduce((a, x) => a + toCentavos(money(x.chargesAmount)), 0n))),
         terminalNo: r.terminalNo,
         receiptNo: `${storeCode}-${pad(r.terminalNo, 2)}-${pad(r.terminalSeq, 6)}`,
-        table: r.standNumber === null ? 'Take-out' : `Stand ${r.standNumber}`,
+        table: standLabel({ number: r.standNumber, name: r.standName }),
         // With corrections, the methods now holding money; otherwise the receipt's own methods, as before.
         tenders: mine.length === 0 ? (r.tenders ?? '') : [...nets.keys()].map((id) => tenderName.get(id) ?? 'Unknown tender').sort().join(' + '),
         corrected: mine.length > 0,

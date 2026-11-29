@@ -147,6 +147,8 @@ export function normaliseDeviceId(raw: string): string {
 export interface TableView {
   readonly id: string;
   readonly number: number;
+  /** T-655: the optional name shown on the tablet, slips and receipts instead of the number. */
+  readonly name: string | null;
 }
 
 /**
@@ -156,7 +158,7 @@ export interface TableView {
 export async function loadTables(actor: Actor, storeId: string): Promise<{ active: TableView[]; retired: TableView[]; canManage: boolean }> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     const rows = await posStoreSetupRepo.listStands(tx, actor.orgId, storeId);
-    const view = (r: (typeof rows)[number]): TableView => ({ id: r.id, number: r.number });
+    const view = (r: (typeof rows)[number]): TableView => ({ id: r.id, number: r.number, name: r.name ?? null });
     return {
       canManage: await can(tx, actor, 'manage_store_settings', { storeId }),
       active: rows.filter((r) => r.status === 'active').sort((a, b) => a.number - b.number).map(view),
