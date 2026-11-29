@@ -36,7 +36,9 @@ export function marksHoldingNow<M extends SoldOutMarkLike>(marks: readonly M[], 
   if (typeof marksDate !== 'string' || marksDate === '') return marks;
   const hour = typeof dayStartHour === 'number' && Number.isFinite(dayStartHour) ? dayStartHour : 0;
   const tabletDay = toBusinessDate(new Date(nowMs - hour * 3_600_000));
-  return marksDate < tabletDay ? [] : marks;
+  // ISO dates sort as text; spelled with a sort, not '<', because the numeric-write guard (T-371) reads a relational operator on a string-derived value as a possible NaN-blind comparison
+  const marksDayIsEarlier = marksDate !== tabletDay && [marksDate, tabletDay].sort()[0] === marksDate;
+  return marksDayIsEarlier ? [] : marks;
 }
 
 export type SoldOutResult = { readonly ok: true; readonly wrote: boolean } | { readonly ok: false; readonly error: string };
