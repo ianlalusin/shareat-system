@@ -18,9 +18,18 @@ describe('pos-shell-build.yml (T-532 S3)', () => {
     expect(text).toContain('node scripts/apk-signing-gate.mjs');
     for (const s of ['ANDROID_KEYSTORE_BASE64', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']) expect(text).toContain(`secrets.${s}`);
   });
-  it('the release steps need signing == release; the artifact is pos-shell-<run>.apk', () => {
+  it('the release steps need signing == release; the artifact is <target>-shell-<run>.apk (T-661: pos and erp legs)', () => {
     expect(text).toMatch(/Assemble release APK\n\s+if: steps\.gate\.outputs\.signing == 'release'/);
-    expect(text).toContain('name: pos-shell-${{ github.run_number }}.apk');
+    expect(text).toContain('name: ${{ matrix.target }}-shell-${{ github.run_number }}.apk');
+    expect(text).toContain('target: pos, app_id: net.shareat.erppos');
+    expect(text).toContain('target: erp, app_id: net.shareat.erp2');
+    expect(text).toContain('SHELL_TARGET: ${{ matrix.target }}');
+    expect(text).toContain('fail-fast: false');
+    // concurrency lives on the job (matrix is not visible at workflow level) and names the target
+    expect(text).toMatch(/
+    concurrency:
+      group: pos-shell-.*matrix\.target/);
+    expect(text).not.toMatch(/^concurrency:/m);
   });
   it('runs on a GitHub-hosted runner, never the self-hosted one', () => {
     expect(text).toContain('runs-on: ubuntu-latest');
