@@ -13,7 +13,8 @@ import { describe, expect, it } from 'vitest';
  */
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..', '..');
 const ENTRY_POINTS = new Set(['callAi', 'callAiWithTools']);
-const GATES = new Set(['authorize', 'authorizeHub', 'authorizeOrgLevel', 'loadAndAuthorize', 'requirePageAccess']);
+// T-654: `authorizeSocialDraft` is the gate of a feature NO PERSON asks (the Messenger drafter answers a customer): it proves the channel is active and in the organisation the system acts for.
+const GATES = new Set(['authorize', 'authorizeHub', 'authorizeOrgLevel', 'loadAndAuthorize', 'requirePageAccess', 'authorizeSocialDraft']);
 
 function callersWithoutGate(source: string, file: string): string[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.ES2022, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
@@ -82,6 +83,24 @@ describe('T-640 every caller of callAi authorizes first', () => {
  * a feature that set it on a first call would never be limited. So no source file outside packages/domain/src/ai may set it.
  */
 const SETS_CONTINUATION = /\bcontinuation\s*:/;
+/**
+ * T-654: `automated` on `AiCallInput` skips the person's daily limit for a feature no person asks. Only the social drafter (packages/domain/src/social/drafter.ts) may set it.
+ */
+const SETS_AUTOMATED = /\bautomated\s*:/;
+describe('T-654 only the social drafter may set `automated`', () => {
+  it('no source file outside packages/domain/src/ai and the drafter sets it [kills: a feature that opts itself out of the daily limit]', () => {
+    const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
+      .split('\0')
+      .filter((f) => /^(apps\/[^/]+\/src|packages\/[^/]+\/src|scripts)\/.*\.tsx?$/.test(f) && !f.startsWith('packages/domain/src/ai/') && f !== 'packages/domain/src/social/drafter.ts' && !f.includes('/tests/'));
+    expect(files.filter((f) => SETS_AUTOMATED.test(readFileSync(join(ROOT, f), 'utf8')))).toEqual([]);
+  });
+  it('control: the drafter does set it, so the pattern is not blind [kills: a pattern that matches nothing]', () => {
+    expect(SETS_AUTOMATED.test(readFileSync(join(ROOT, 'packages/domain/src/social/drafter.ts'), 'utf8'))).toBe(true);
+    expect(SETS_AUTOMATED.test('callAiWithTools(run, actor, { feature: x, automated: true })')).toBe(true);
+    expect(SETS_AUTOMATED.test('callAiWithTools(run, actor, { feature: x })')).toBe(false);
+  });
+});
+
 describe('T-641 only the tool loop may set `continuation`', () => {
   it('no source file outside packages/domain/src/ai sets it [kills: a feature that opts itself out of the daily limit]', () => {
     const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })

@@ -6,7 +6,7 @@
  * Thin adapters: the store rides in the path and a hidden field, money stays TEXT, and the gate (`set_menu_price` at the store) lives INSIDE
  * the domain switches, which run each switch in one transaction. A switch never sends the client clock: it takes effect now.
  */
-import { assertFieldRules, switchOptionValue, switchVariantOff, switchVariantOn, type SwitchPrice } from '@shareat/domain';
+import { assertFieldRules, clearSoldOut, switchOptionValue, switchVariantOff, switchVariantOn, type SwitchPrice } from '@shareat/domain';
 import { authorize, can } from '@shareat/auth';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES } from '@shareat/domain/field-rules';
 import { refuse } from '@shareat/db';
@@ -92,4 +92,20 @@ export async function flavourAction(fd: FormData): Promise<void> {
     return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
   }
   return await redirectWithFlash(path, {}, { ok: on ? 'Flavour saved.' : 'Flavour switched off.' });
+}
+
+/**
+ * T-654 S2 - "Available again": puts one sold-out mark back on sale for today. The store rides in a hidden field, and the gate (`record_sale` AT THAT STORE) lives INSIDE the domain function;
+ * the form only says which item (and size) to put back.
+ */
+export async function clearSoldOutAction(fd: FormData): Promise<void> {
+  const actor = await requireActor('/menu');
+  const storeId = str(fd, 'storeId');
+  if (!isUuid(storeId)) return await redirectWithFlash('/menu', {}, { error: CHOOSE_STORE });
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => clearSoldOut(tx, actor, { storeId, menuItemId: str(fd, 'menuItemId'), variantId: str(fd, 'variantId') || null }));
+  } catch (err) {
+    return await redirectWithFlash(pathOf(storeId), {}, { error: menuErrorMessage(err) });
+  }
+  return await redirectWithFlash(pathOf(storeId), {}, { ok: 'It is available again. Every POS tablet shows it within seconds.' });
 }

@@ -32,6 +32,8 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // T-211 — `/` used to be the Phase 0 scaffold; it's the dashboard now, so it earns a nav
       // entry of its own rather than relying solely on the "Shareat" logo link.
       { href: '/', label: 'Dashboard' },
+      // T-654 S1: customers writing to the Facebook pages. Shown to whoever may answer for a store (`reply_social_messages`).
+      { href: '/inbox', label: 'Inbox' },
       { href: '/sales-days', label: 'Sales days' },
       // ⭐ DEF-137 — `recordChannelSettlement` shipped 2026-08-28 with no screen and no nav entry,
       // so the `1220` receivable every verified Foodpanda/Grab day raises had nothing that ever

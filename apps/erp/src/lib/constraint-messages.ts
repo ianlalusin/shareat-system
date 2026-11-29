@@ -82,7 +82,7 @@ export const CONSTRAINT_MESSAGES: Record<string, string> = {
   store_attendance_config_payout_days_range_check: 'Payout days must each be between 1 and 31.',
   store_attendance_config_anchor_window_check: 'The anchor window must be between 0 and 60 minutes.',
   store_attendance_config_night_window_check: 'Night-differential start and end hours must be 0–23.',
-  store_attendance_config_time_mode_check: 'Time mode must be "open", "fixed" or "hours_first".',
+  store_attendance_config_time_mode_check: 'Choose how attendance is judged: open, fixed shift grid, or hours first.',
   store_attendance_config_late_policy_check:
     'Late policy must be "record_only", "charge_per_minute", or "infraction".',
 

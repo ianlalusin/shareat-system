@@ -1,0 +1,230 @@
+/**
+ * The Facebook pages the inbox answers for. T-654 S1 (docs/tasks/654-social-inbox-and-sold-out.md).
+ *
+ * Connect and edit take a transaction RUNNER, not a transaction: they open one to authorize and validate, close it, ask Facebook (no transaction is open across the network), and
+ * open another to write. Every function is gated by `authorize(... 'manage_social_channels')` as its FIRST statement (admin and super admin, org scope), BEFORE any field check.
+ * Every write is audited against its own entity, and no audit row, message or return value ever holds a secret: only the page, the store and WHICH secrets were replaced.
+ *
+ *  - The page token, the app secret and the verify token are encrypted (AES-256-GCM, master key from the server env, the same scheme as the AI hub's keys) before they reach the
+ *    repo. Each ciphertext is bound to its organisation, channel and field: a copy in another row, or another field, fails to open.
+ *  - Nothing here returns a secret to a caller. The screen shows "set / not set"; the only code that opens a ciphertext is `openChannelSecrets`, inside this folder.
+ */
+import { randomUUID } from 'node:crypto';
+import { authorize, type Actor } from '@shareat/auth';
+import { auditLogRepo, socialRepo, type Tx } from '@shareat/db';
+import { decryptSecret, encryptSecret } from '@shareat/ai';
+import { masterKeyOf, requireMasterKey, type HubDeps, type TxRunner } from '../ai/shared';
+import { SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES } from '../field-rules/social';
+import { assertFieldRules } from '../shared/field-rules-assert';
+import { fetchHttpClient } from '@shareat/ai';
+import { gone, refuse } from '../shared/refusal';
+import { fetchPageIdForToken } from './meta';
+
+export const PAGE_CANNOT_BE_CONNECTED = 'This page cannot be connected.';
+
+export type SecretField = 'page_token' | 'app_secret' | 'verify_token';
+
+/** What an envelope is bound to. */
+export function secretContext(orgId: string, channelId: string, field: SecretField): string {
+  return `shareat-social:${orgId}:${channelId}:${field}`;
+}
+
+export interface SocialChannelView extends socialRepo.ChannelView {
+  /** Always true once a channel exists (the columns are NOT NULL); the screen says "set". The values themselves are never returned. */
+  readonly secretsSet: true;
+}
+
+export async function listSocialChannels(tx: Tx, actor: Actor): Promise<SocialChannelView[]> {
+  await authorize(tx, actor, 'manage_social_channels', {});
+  return (await socialRepo.listChannels(tx, actor.orgId)).map((c) => ({ ...c, secretsSet: true as const }));
+}
+
+const TOKEN_NOT_FOR_PAGE = 'Facebook says this token is not for that page. Check the page id and paste a token made for that page.';
+
+/** Asks Facebook which page a token belongs to; refuses unless it is `pageId`. Called with NO transaction open. */
+async function assertTokenOwnsPage(deps: HubDeps, token: string, pageId: string): Promise<void> {
+  const owned = await fetchPageIdForToken(deps.http ?? fetchHttpClient, token);
+  if (owned === null || owned !== pageId) throw refuse('social: the page token does not belong to the page id', TOKEN_NOT_FOR_PAGE);
+}
+
+export async function connectSocialChannel(
+  run: TxRunner,
+  actor: Actor,
+  input: { storeId: string; pageId: string; pageName: string; pageToken: string; appSecret: string; verifyToken: string },
+  deps: HubDeps = {},
+): Promise<{ channelId: string }> {
+  // 1. authorize and validate, then close the transaction before the network is touched
+  const { v, store, master } = await run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    const v = assertFieldRules(SOCIAL_CHANNEL_RULES, { pageId: input.pageId, pageName: input.pageName, pageToken: input.pageToken, appSecret: input.appSecret, verifyToken: input.verifyToken });
+    const store = await socialRepo.storeInOrg(tx, actor.orgId, input.storeId);
+    if (!store) throw gone(`social: store ${input.storeId.slice(0, 40)} not in org`, 'store');
+    return { v, store, master: requireMasterKey(deps) };
+  });
+  // 2. the token must be THIS page's own: asked of Facebook first, so nobody can probe which page ids are connected here or elsewhere without holding the page's token
+  await assertTokenOwnsPage(deps, v.pageToken ?? '', v.pageId ?? '');
+  // 3. write
+  return run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    if (await socialRepo.pageIdTaken(tx, 'facebook', v.pageId ?? '')) {
+      // the same sentence whoever holds the page: it does not say the page exists elsewhere
+      throw refuse('social: the page id is not available', PAGE_CANNOT_BE_CONNECTED);
+    }
+    const channelId = randomUUID();
+    let saved: { id: string };
+    try {
+      saved = await socialRepo.insertChannel(tx, {
+        id: channelId,
+        orgId: actor.orgId,
+        storeId: store.id,
+        platform: 'facebook',
+        externalPageId: v.pageId ?? '',
+        pageName: v.pageName ?? '',
+        pageTokenEnc: encryptSecret(v.pageToken ?? '', master, secretContext(actor.orgId, channelId, 'page_token')),
+        appSecretEnc: encryptSecret(v.appSecret ?? '', master, secretContext(actor.orgId, channelId, 'app_secret')),
+        verifyTokenEnc: encryptSecret(v.verifyToken ?? '', master, secretContext(actor.orgId, channelId, 'verify_token')),
+        createdBy: actor.personId,
+      });
+    } catch {
+      // ⛔ not the driver's error: its message carries the query and its parameters (the ciphertexts), and error text reaches a log and a screen
+      throw refuse('social: saving the channel failed', 'The page could not be saved just now. Try again; if it keeps failing, tell whoever looks after the system.');
+    }
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'social_channel.connected',
+      storeId: null,
+      entityId: saved.id,
+      before: null,
+      after: { platform: 'facebook', pageId: v.pageId, pageName: v.pageName, store: store.id, secretsSet: ['page_token', 'app_secret', 'verify_token'] },
+      source: 'web',
+    });
+    return { channelId: saved.id };
+  });
+}
+
+/** Change the page name and/or replace secrets. A blank secret box leaves that secret as it is. A NEW page token is checked against Facebook (it must be this page's own). */
+export async function editSocialChannel(
+  run: TxRunner,
+  actor: Actor,
+  input: { channelId: string; pageName: string; pageToken?: string; appSecret?: string; verifyToken?: string },
+  deps: HubDeps = {},
+): Promise<{ replaced: SecretField[] }> {
+  // 1. authorize and validate, then close the transaction before the network is touched
+  const { v, pageId } = await run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    const v = assertFieldRules(SOCIAL_CHANNEL_EDIT_RULES, { pageName: input.pageName, pageToken: input.pageToken ?? '', appSecret: input.appSecret ?? '', verifyToken: input.verifyToken ?? '' });
+    const before = await socialRepo.getChannel(tx, actor.orgId, input.channelId);
+    if (!before) throw gone(`social: channel ${input.channelId.slice(0, 40)} not in org`, 'Facebook page');
+    return { v, pageId: before.externalPageId };
+  });
+  // 2. a new page token must belong to this page (the same check as connecting), asked with no transaction open
+  if (v.pageToken) await assertTokenOwnsPage(deps, v.pageToken, pageId);
+  // 3. write
+  return run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    const before = await socialRepo.getChannel(tx, actor.orgId, input.channelId);
+    if (!before) throw gone(`social: channel ${input.channelId.slice(0, 40)} not in org`, 'Facebook page');
+    const patch: { pageName: string; pageTokenEnc?: string; appSecretEnc?: string; verifyTokenEnc?: string } = { pageName: v.pageName ?? before.pageName };
+    const replaced: SecretField[] = [];
+    const typed = Object.values({ a: v.pageToken, b: v.appSecret, c: v.verifyToken }).some((x) => x !== null && x !== undefined);
+    const master = typed ? requireMasterKey(deps) : null;
+    if (master && v.pageToken) {
+      patch.pageTokenEnc = encryptSecret(v.pageToken, master, secretContext(actor.orgId, before.id, 'page_token'));
+      replaced.push('page_token');
+    }
+    if (master && v.appSecret) {
+      patch.appSecretEnc = encryptSecret(v.appSecret, master, secretContext(actor.orgId, before.id, 'app_secret'));
+      replaced.push('app_secret');
+    }
+    if (master && v.verifyToken) {
+      patch.verifyTokenEnc = encryptSecret(v.verifyToken, master, secretContext(actor.orgId, before.id, 'verify_token'));
+      replaced.push('verify_token');
+    }
+    try {
+      await socialRepo.updateChannel(tx, actor.orgId, before.id, patch, actor.personId);
+    } catch {
+      throw refuse('social: updating the channel failed', 'The page could not be saved just now. Try again; if it keeps failing, tell whoever looks after the system.');
+    }
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'social_channel.updated',
+      storeId: null,
+      entityId: before.id,
+      before: { pageName: before.pageName },
+      after: { pageName: patch.pageName, secretsReplaced: replaced },
+      source: 'web',
+    });
+    return { replaced };
+  });
+}
+
+export async function setSocialChannelStatus(tx: Tx, actor: Actor, input: { channelId: string; status: string }): Promise<void> {
+  await authorize(tx, actor, 'manage_social_channels', {});
+  if (input.status !== 'active' && input.status !== 'paused') throw refuse('social: status must be active or paused', 'Choose Active or Paused.');
+  const before = await socialRepo.getChannel(tx, actor.orgId, input.channelId);
+  if (!before) throw gone(`social: channel ${input.channelId.slice(0, 40)} not in org`, 'Facebook page');
+  if (before.status === input.status) return;
+  await socialRepo.updateChannel(tx, actor.orgId, before.id, { status: input.status }, actor.personId);
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'social_channel.status_set',
+    storeId: null,
+    entityId: before.id,
+    before: { status: before.status },
+    after: { status: input.status },
+    source: 'web',
+  });
+}
+
+/**
+ * The ONLY place a channel's ciphertexts are opened. Returns plaintext secrets to the webhook door and the sender, inside this package; never exported from the package index.
+ * Null when the channel does not exist in this organisation or a ciphertext cannot be opened (a wrong server key, or a changed row): the caller treats both as "cannot use".
+ */
+export async function openChannelSecrets(
+  tx: Tx,
+  orgId: string,
+  channelId: string,
+  deps: HubDeps = {},
+): Promise<{ pageToken: string; appSecret: string; verifyToken: string } | null> {
+  const enc = await socialRepo.getChannelSecrets(tx, orgId, channelId);
+  if (!enc) return null;
+  const master = requireMasterKey(deps);
+  try {
+    return {
+      pageToken: decryptSecret(enc.pageTokenEnc, master, secretContext(orgId, channelId, 'page_token')),
+      appSecret: decryptSecret(enc.appSecretEnc, master, secretContext(orgId, channelId, 'app_secret')),
+      verifyToken: decryptSecret(enc.verifyTokenEnc, master, secretContext(orgId, channelId, 'verify_token')),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The webhook's secrets for a set of channels, read in ONE transaction and opened in memory (the webhook used to open one transaction per connected page). A channel whose
+ * ciphertext cannot be opened is simply absent from the result.
+ */
+export async function openWebhookSecrets(
+  rows: readonly { orgId: string; channelId: string }[],
+  deps: HubDeps & { readonly readSecrets?: typeof socialRepo.webhookSecrets } = {},
+): Promise<Map<string, { appSecret: string; verifyToken: string }>> {
+  const out = new Map<string, { appSecret: string; verifyToken: string }>();
+  if (rows.length === 0) return out;
+  const master = requireMasterKey(deps);
+  for (const r of await (deps.readSecrets ?? socialRepo.webhookSecrets)(rows)) {
+    try {
+      out.set(r.channelId, {
+        appSecret: decryptSecret(r.appSecretEnc, master, secretContext(r.orgId, r.channelId, 'app_secret')),
+        verifyToken: decryptSecret(r.verifyTokenEnc, master, secretContext(r.orgId, r.channelId, 'verify_token')),
+      });
+    } catch {
+      // a ciphertext that cannot be opened: that page cannot verify anything
+    }
+  }
+  return out;
+}
+
+/** Whether the server can encrypt and open channel secrets (the same master key as the AI hub). The screen warns when it is not. */
+export function socialSecretsReady(deps: HubDeps = {}): boolean {
+  return masterKeyOf(deps).state === 'ok';
+}

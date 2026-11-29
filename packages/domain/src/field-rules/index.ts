@@ -42,3 +42,4 @@ export * from './ask-erp'; // T-641
 export * from './documents';
 export * from './slicer-pay';
 export * from './ai-hub';
+export * from './social'; // T-654

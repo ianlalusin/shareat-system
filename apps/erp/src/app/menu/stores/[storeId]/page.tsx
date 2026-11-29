@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
 import { can } from '@shareat/auth';
-import { loadStoreSells, type SellsItem, type SellsSlot, type SellsVariant } from '@shareat/domain';
+import { listSoldOutToday, loadStoreSells, type SellsItem, type SellsSlot, type SellsVariant, type SoldOutLine } from '@shareat/domain';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
@@ -11,8 +11,9 @@ import { FilterRow } from '@/components/FilterRow';
 import { NAV_LINK } from '@/components/action-link';
 import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
-import { flavourAction, switchOffAction, switchOnAction } from './actions';
+import { clearSoldOutAction, flavourAction, switchOffAction, switchOnAction } from './actions';
 
 export const metadata = { title: 'What a store sells - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -54,10 +55,12 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
     // Presentation only: the domain gates every write. A dayparted price is a super admin's to create or remove (T-510 R8).
     const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
     const canKitchen = await can(tx, actor, 'manage_store_settings', { storeId: store.id });
-    return { stores, store, data, canPrice, canPair, canKitchen };
+    // T-654 S2: today's sold-out marks, for a person who sells at this store (the domain gate is `record_sale` here).
+    const soldOut: SoldOutLine[] = (await can(tx, actor, 'record_sale', { storeId: store.id })) ? await listSoldOutToday(tx, actor, { storeId: store.id }) : [];
+    return { stores, store, data, canPrice, canPair, canKitchen, soldOut };
   });
   if (!loaded) notFound();
-  const { stores, store, data, canPrice, canPair, canKitchen } = loaded;
+  const { stores, store, data, canPrice, canPair, canKitchen, soldOut } = loaded;
 
   const show: Show = SHOWS.find((s) => s === sp.show) ?? 'all';
   const on = data.items.filter((i) => i.on).length;
@@ -92,6 +95,30 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
             ),
           )}
         </nav>
+      )}
+
+      {soldOut.length > 0 && (
+        <section className="space-y-2" aria-labelledby="sold-out-h">
+          <h2 id="sold-out-h" className="text-lg font-semibold">
+            Sold out today
+          </h2>
+          <p className="text-sm text-muted">Marked on the POS for today only. Tomorrow they are on sale again by themselves; press Available again to put one back sooner.</p>
+          <ul className="divide-y divide-surface-border rounded-[14px] border border-surface-border">
+            {soldOut.map((s) => (
+              <li key={`${s.menuItemId}:${s.variantId ?? 'all'}`} className="flex flex-wrap items-center gap-3 p-3">
+                <span className="min-w-0 flex-1 font-medium">{s.variantLabel ? `${s.itemName} (${s.variantLabel} size only)` : s.itemName}</span>
+                <form action={clearSoldOutAction}>
+                  <input type="hidden" name="storeId" value={s.storeId} />
+                  <input type="hidden" name="menuItemId" value={s.menuItemId} />
+                  <input type="hidden" name="variantId" value={s.variantId ?? ''} />
+                  <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
+                    Available again
+                  </SubmitButton>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <p className="text-sm tabular-nums">

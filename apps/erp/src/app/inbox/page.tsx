@@ -1,0 +1,79 @@
+import Link from 'next/link';
+import { listInbox } from '@shareat/domain';
+import { requirePageAccess } from '../../lib/page-access';
+import { withFlash } from '../../lib/flash';
+import { withOrgPrincipal } from '../expenses/lib';
+import { customerLabel, windowLabel } from './lib';
+import { Page } from '@/components/shell/Page';
+import { Badge, EmptyState, FlashBanner } from '@/components/ui';
+
+export const metadata = { title: 'Inbox — Shareat System' };
+export const dynamic = 'force-dynamic';
+
+interface SearchParams {
+  ok?: string;
+  error?: string;
+  status?: string;
+}
+
+const FILTERS: readonly (readonly ['open' | 'done' | 'all', string])[] = [
+  ['open', 'Open'],
+  ['done', 'Done'],
+  ['all', 'All'],
+];
+
+/**
+ * `/inbox`. T-654 S1 (docs/tasks/654-social-inbox-and-sold-out.md). The customers writing to the connected Facebook pages, for the stores the person may answer for
+ * (`reply_social_messages`, a store capability: the domain lists only the stores where the person holds it).
+ */
+export default async function InboxPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = await withFlash(searchParams);
+  const { actor, refusal } = await requirePageAccess('/inbox');
+  if (refusal) return refusal;
+  const status = sp.status === 'done' || sp.status === 'all' ? sp.status : 'open';
+  const rows = await withOrgPrincipal(actor.orgId, (tx) => listInbox(tx, actor, { status }));
+
+  return (
+    <Page density="table" className="space-y-6" title="Inbox" description="Messages from customers on Facebook Messenger. An AI draft is suggested when it can be; nothing is sent until you press Send. Facebook lets us reply only within 24 hours of the customer's last message.">
+      <FlashBanner flash={sp} />
+      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Show conversations">
+        {FILTERS.map(([key, label]) => (
+          <Link
+            key={key}
+            href={`/inbox?status=${key}`}
+            aria-current={key === status ? 'page' : undefined}
+            className={
+              key === status
+                ? 'inline-flex min-h-11 items-center rounded-md border border-neutral-900 px-3 py-1 font-medium dark:border-neutral-100'
+                : 'inline-flex min-h-11 items-center rounded-md border border-transparent px-3 py-1 text-neutral-600 hover:border-neutral-300 dark:text-neutral-400'
+            }
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {rows.length === 0 ? (
+        <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : 'Nothing to show here.'} />
+      ) : (
+        <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/inbox/${r.id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 p-3 hover:bg-surface-muted">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{customerLabel(r.displayName, r.externalUserId)}</span>
+                  <span className="block truncate text-sm text-muted">
+                    {r.lastDirection === 'out' ? 'You: ' : ''}
+                    {r.lastBody ?? 'No message yet'}
+                  </span>
+                </span>
+                <span className="text-sm text-muted">{r.storeName}</span>
+                <Badge tone={r.windowOpen ? (r.msLeft < 3 * 60 * 60 * 1000 ? 'warning' : 'success') : 'closed'} label={windowLabel(r.windowOpen, r.msLeft)} />
+                {r.status === 'done' && <Badge tone="closed" label="Done" />}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Page>
+  );
+}

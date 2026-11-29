@@ -255,6 +255,23 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'T-640. The log of every model call (who, feature, tokens, cost, the prompt hash). Pilot activity: the spend it counts is this month and this day only, and a purge only resets the usage report. It holds no prompt text and no key.',
   },
+  menu_sold_out: {
+    class: 'purge',
+    reason: 'T-654 S2. "Sold out today" marks: one row per store, item (or size) and business day, set by staff on the POS. Pilot activity: a mark only means something on its own business date, so a purge loses nothing that matters on 2 January.',
+  },
+  social_channels: {
+    class: 'keep',
+    reason:
+      'T-654. The Facebook pages we answer for, each tied to a store, with the page token, app secret and verify token stored encrypted. Configuration an admin typed in, not pilot activity: purging it would silence the inbox on 2 January until someone reconnected the pages.',
+  },
+  social_conversations: {
+    class: 'purge',
+    reason: 'T-654. One row per customer talking to a page: who wrote, when the 24-hour reply window ends, whether it is done. Pilot activity (it holds a Meta page-scoped id and at most a display name); a purge only empties the inbox.',
+  },
+  social_messages: {
+    class: 'purge',
+    reason: 'T-654. What customers wrote and what staff and the AI drafter replied. Pilot activity, and customer text: kept only for the retention period (social.message_retention_days) and purged at cutover with the conversations it belongs to.',
+  },
   document_kinds: {
     class: 'keep',
     reason:

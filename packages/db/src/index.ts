@@ -435,3 +435,5 @@ export * as expenseItemsRepo from './repo/expense-items';
 
 // T-640 - the AI hub: keys (ciphertext never listed), models, settings, store switches and the call log.
 export * as aiHubRepo from './repo/ai-hub';
+export * as socialRepo from './repo/social';
+export * as soldOutRepo from './repo/menu-sold-out';

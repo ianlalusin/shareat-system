@@ -391,6 +391,22 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-640. The log of an organisation's model calls: who asked, what it cost, the prompt hash. Org-scoped: another organisation reading it would learn who uses AI for what and how much it spends.",
   },
+  menu_sold_out: {
+    scope: 'org_column',
+    reason: "T-654 S2. An organisation's per-store, per-day sold-out marks on its menu. Org-scoped: one organisation must never read or set another's.",
+  },
+  social_channels: {
+    scope: 'org_column',
+    reason: "T-654. An organisation's connected Facebook pages and their encrypted secrets. Org-scoped: one organisation must never read, let alone use, another's page token (the webhook finds its organisation through the secret-free social_channel_directory() function).",
+  },
+  social_conversations: {
+    scope: 'org_column',
+    reason: "T-654. The customers talking to an organisation's pages. Org-scoped: customer identifiers must not cross organisations.",
+  },
+  social_messages: {
+    scope: 'org_column',
+    reason: "T-654. What customers wrote to an organisation's pages and what was replied. Org-scoped: customer text must not cross organisations.",
+  },
   document_kinds: {
     scope: 'org_column',
     reason: "T-637: an organisation's own list of document kinds (Certificate of employment, Memo, ...). Org-scoped: one organisation's kinds are not another's.",

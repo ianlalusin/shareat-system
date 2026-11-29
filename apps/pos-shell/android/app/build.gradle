@@ -1,10 +1,15 @@
 apply plugin: 'com.android.application'
 
+// T-661: one source, two apps. CI passes -PappId / -PappName (POS default). namespace stays net.shareat.erppos (Java package).
+def shellAppName = project.hasProperty('appName') ? project.property('appName') : "SharEat POS"
+
 android {
     namespace "net.shareat.erppos"
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "net.shareat.erppos"
+        applicationId project.hasProperty('appId') ? project.property('appId') : "net.shareat.erppos"
+        resValue "string", "app_name", shellAppName
+        resValue "string", "title_activity_main", shellAppName
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // versionCode/Name are overridable from the build command so CI can bump
@@ -37,6 +42,8 @@ android {
         emulator {
             initWith debug
             applicationIdSuffix '.emulator'
+            resValue "string", "app_name", shellAppName + " TEST"
+            resValue "string", "title_activity_main", shellAppName + " TEST"
             matchingFallbacks = ['debug']
             signingConfig signingConfigs.debug
         }

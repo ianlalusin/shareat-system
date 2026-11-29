@@ -1,0 +1,126 @@
+import { headers } from 'next/headers';
+import { listSocialChannels, socialSecretsReady, type SocialChannelView } from '@shareat/domain';
+import { requirePageAccess } from '../../../lib/page-access';
+import { withFlash } from '../../../lib/flash';
+import { listStores, withOrgPrincipal } from '../../expenses/lib';
+import { ConnectChannelForm, EditChannelForm } from './ChannelForms';
+import { purgeMessagesAction, setChannelStatusAction } from './actions';
+import { Page } from '@/components/shell/Page';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Badge, Banner, Card, ConfirmDestructive, FlashBanner } from '@/components/ui';
+
+export const metadata = { title: 'Inbox pages — Shareat System' };
+export const dynamic = 'force-dynamic';
+
+/**
+ * `/settings/social`. T-654 S1 (docs/tasks/654-social-inbox-and-sold-out.md). Admin only (`manage_social_channels`).
+ *
+ * The Facebook pages the Messenger inbox answers for, each tied to one store. ⛔ This page never receives a token or a secret: the read model has none, and each connected page shows
+ * "set" for the three secrets. The webhook address is what the admin pastes into Meta (with the verify token they chose); the setup notes are docs/runbooks/meta-messenger-setup.md.
+ */
+export default async function SocialSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+  const sp = await withFlash(searchParams);
+  const { actor, refusal } = await requirePageAccess('/settings/social');
+  if (refusal) return refusal;
+  const [channels, stores] = await Promise.all([withOrgPrincipal(actor.orgId, (tx) => listSocialChannels(tx, actor)), listStores(actor.orgId)]);
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'your-erp-address';
+  const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
+  const webhookUrl = `${proto}://${host}/api/meta/webhook`;
+
+  return (
+    <Page
+      density="table"
+      className="space-y-8"
+      title="Inbox pages"
+      description="The Facebook pages whose Messenger messages arrive in the Inbox, and the store each one answers for. Nothing is ever sent without a person pressing Send."
+    >
+      <FlashBanner flash={sp} />
+      {!socialSecretsReady() && (
+        <Banner tone="warning">
+          <strong>The server has no usable encryption key yet</strong>, so page secrets cannot be saved or used. Ask whoever runs the server to set <code>AI_KEYS_MASTER_KEY</code> (the same key the AI hub uses), then try again.
+        </Banner>
+      )}
+
+      <section className="space-y-3" aria-labelledby="webhook-h">
+        <h2 id="webhook-h" className="text-lg font-semibold">
+          Webhook address
+        </h2>
+        <p className="text-sm text-muted">Paste this address into the Messenger settings of your Meta app, with the verify token you chose for the page, and subscribe to the field <code>messages</code>.</p>
+        <p className="break-all rounded-xl border border-surface-border bg-surface-muted p-3 font-mono text-sm">{webhookUrl}</p>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="pages-h">
+        <h2 id="pages-h" className="text-lg font-semibold">
+          Connected pages
+        </h2>
+        {channels.length === 0 ? (
+          <p className="text-sm text-muted">No page is connected yet. Connect one below.</p>
+        ) : (
+          <div className="space-y-3">
+            {channels.map((c) => (
+              <ChannelCard key={c.id} c={c} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="space-y-3" aria-labelledby="connect-h">
+        <h2 id="connect-h" className="text-lg font-semibold">
+          Connect a page
+        </h2>
+        <p className="text-sm text-muted">The secrets are encrypted before they are saved and are never shown again. To change one later, press Edit on the page and type the new value.</p>
+        <Card>
+          <ConnectChannelForm stores={stores.map((s) => ({ id: s.id, name: s.name }))} />
+        </Card>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="retention-h">
+        <h2 id="retention-h" className="text-lg font-semibold">
+          Old messages
+        </h2>
+        <p className="text-sm text-muted">
+          Customer messages are kept for the number of days set in Business rules (Customer messages). This button deletes the older ones now, and any conversation left empty.
+        </p>
+        <form action={purgeMessagesAction}>
+          <ConfirmDestructive
+            tier="confirm"
+            quiet
+            label="Purge old messages now"
+            consequence="Messages older than the retention period are deleted for good, and so are conversations left with no messages. This cannot be undone."
+          />
+        </form>
+      </section>
+    </Page>
+  );
+}
+
+function ChannelCard({ c }: { c: SocialChannelView }) {
+  const paused = c.status === 'paused';
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-base font-medium">{c.pageName}</h3>
+        <Badge tone={paused ? 'closed' : 'success'} label={paused ? 'Paused' : 'Active'} />
+        <span className="text-sm text-muted">
+          Answers for {c.storeName} · page id {c.externalPageId}
+        </span>
+      </div>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        <li>Page token: set ✓</li>
+        <li>App secret: set ✓</li>
+        <li>Verify token: set ✓</li>
+      </ul>
+      <div className="flex flex-wrap items-start gap-2">
+        <form action={setChannelStatusAction}>
+          <input type="hidden" name="channelId" value={c.id} />
+          <input type="hidden" name="status" value={paused ? 'active' : 'paused'} />
+          <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
+            {paused ? 'Resume' : 'Pause'}
+          </SubmitButton>
+        </form>
+        <EditChannelForm channelId={c.id} pageName={c.pageName} />
+      </div>
+    </Card>
+  );
+}

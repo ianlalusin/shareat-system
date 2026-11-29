@@ -118,7 +118,7 @@ export interface BusinessRuleItem {
   readonly label: string;
   readonly help: string;
   readonly unit: RuleUnit;
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social';
   readonly min: string;
   readonly max: string;
   /** The value in force today (Manila), as text. A rule with no row shows its starting value. */
