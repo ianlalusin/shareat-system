@@ -1,12 +1,12 @@
 /**
- * T-654 S2 (migration 0294, docs/tasks/654-social-inbox-and-sold-out.md) - "Sold out today" on the POS.
+ * T-654 S2 (migration 0297, docs/tasks/654-social-inbox-and-sold-out.md) - "Sold out today" on the POS.
  *
  * One row says: at this store, this menu item (or one size of it) is sold out for THIS business day. It applies only to its `business_date`: nothing is cleared at day end and
  * tomorrow's menu is simply a new business date with no row (no cron). `cleared_at` set means staff pressed "Available again" before the day ended.
  *
  * NOTE: ENABLE + FORCE ROW LEVEL SECURITY, the org-isolation policy, the same-org composite FKs, the cleared-pair CHECK, the partial UNIQUE INDEX on
  * (store, item, COALESCE(variant, the nil uuid), business_date) WHERE cleared_at IS NULL (an expression index drizzle cannot say: "one ACTIVE row per store, item, size and day", the
- * whole item being variant NULL) and the column-level UPDATE grant (cleared_*) are hand-added in migration 0294. No DELETE is granted: a sold-out mark is a fact about a day.
+ * whole item being variant NULL) and the column-level UPDATE grant (cleared_*) are hand-added in migration 0297. No DELETE is granted: a sold-out mark is a fact about a day.
  */
 import { sql } from 'drizzle-orm';
 import { check, date, foreignKey, index, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
@@ -42,7 +42,7 @@ export const menuSoldOut = pgTable(
   (t) => [
     unique('menu_sold_out_org_id_unique').on(t.orgId, t.id),
     index('menu_sold_out_store_date_idx').on(t.storeId, t.businessDate),
-    // NOTE: menu_sold_out_active_unique UNIQUE (store_id, menu_item_id, COALESCE(variant_id, nil uuid), business_date) WHERE cleared_at IS NULL, hand-added in migration 0294.
+    // NOTE: menu_sold_out_active_unique UNIQUE (store_id, menu_item_id, COALESCE(variant_id, nil uuid), business_date) WHERE cleared_at IS NULL, hand-added in migration 0297.
     check('menu_sold_out_cleared_pair_check', sql`(${t.clearedAt} is null) = (${t.clearedByPersonId} is null)`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'menu_sold_out_store_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.menuItemId], foreignColumns: [menuItems.orgId, menuItems.id], name: 'menu_sold_out_item_same_org_fk' }).onDelete('restrict'),

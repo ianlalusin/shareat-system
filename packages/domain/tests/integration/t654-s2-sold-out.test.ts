@@ -1,5 +1,5 @@
 /**
- * T-654 S2 - "Sold out today" against real Postgres (migration 0294).
+ * T-654 S2 - "Sold out today" against real Postgres (migration 0297).
  *
  * MUTANTS (each goes red): the sold-out check removed from `addLines` (the server-refuses test); the same from `requestRefill` (the refill-pill test); `bumpStateVersion` removed from
  * mark or clear (the state-version test); `businessDate` taken as a fixed string instead of the store's day (the tomorrow test); the partial unique index dropped (the one-active-row test);

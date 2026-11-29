@@ -1,5 +1,5 @@
--- 0293 - T-654 S1: the Messenger inbox. docs/tasks/654-social-inbox-and-sold-out.md; hand-authored per ADR-012 s5.
--- Journal idx 293: 0292 is T-653's (feat/t653-flavours); "when" = 0291's + 86400000 x 2 (one day per index).
+-- 0296 - T-654 S1: the Messenger inbox. docs/tasks/654-social-inbox-and-sold-out.md; hand-authored per ADR-012 s5.
+-- Journal idx 296: renumbered from 0293 (production already had 0295 applied; a lower `when` would be skipped). "when" = 0295's 1811561507084 + 86400000 = 1811647907084.
 --
 -- WHAT IT ADDS
 --   social_channels      one row per Facebook page we answer for, and the store it answers for. The page token, app secret and webhook verify token are stored ENCRYPTED

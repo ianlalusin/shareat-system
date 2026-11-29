@@ -1,5 +1,5 @@
 /**
- * "Sold out today": the per-store, per-business-day marks. T-654 S2 (docs/tasks/654-social-inbox-and-sold-out.md, migration 0294).
+ * "Sold out today": the per-store, per-business-day marks. T-654 S2 (docs/tasks/654-social-inbox-and-sold-out.md, migration 0297).
  *
  * SQL only, every read and write filtered by `org_id` (RLS backstops it). The domain (`packages/domain/src/pos/sold-out.ts`) owns the rules, the capability, the business date, the sentences
  * and the audit rows. Nothing here authorizes.

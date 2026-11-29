@@ -1,5 +1,5 @@
--- 0294 - T-654 S2: "Sold out today" on the POS. docs/tasks/654-social-inbox-and-sold-out.md; hand-authored per ADR-012 s5.
--- Journal idx 294: 0293 is T-654 S1's (the Messenger inbox, same branch lineage); "when" = 0293's + 86400000 (one day per index).
+-- 0297 - T-654 S2: "Sold out today" on the POS. docs/tasks/654-social-inbox-and-sold-out.md; hand-authored per ADR-012 s5.
+-- Journal idx 297: renumbered from 0294 (production already had 0295 applied; a lower `when` would be skipped). "when" = 0296's 1811647907084 + 86400000 = 1811734307084. 0296 is T-654 S1's (the Messenger inbox).
 --
 -- WHAT IT ADDS
 --   menu_sold_out   one row = at this store, this menu item (variant NULL) or one size of it is sold out for ONE business day (`business_date`). It never needs clearing at day end:

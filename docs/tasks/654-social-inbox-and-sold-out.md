@@ -1,7 +1,7 @@
 # T-654: Facebook Messenger inbox with AI-drafted replies (S1) + "Sold out today" on the POS, read by the drafter (S2)
 
 **Owner:** builder (Sonnet), one slice per PR, in order. **Auditor:** Sonnet (security + authz on S1; POS + schema on S2). **Spec:** BOSS (Opus), 28 Nov 2026.
-**Migrations:** S1 = MIGRATION 0293, S2 = MIGRATION 0294 (reserved on the coord board). Depends on T-640 (AI hub, `packages/ai`, `ai_calls`) and T-641 (Ask ERP tool pattern), both on main.
+**Migrations:** S1 = MIGRATION 0296, S2 = MIGRATION 0297 (reserved on the coord board). Depends on T-640 (AI hub, `packages/ai`, `ai_calls`) and T-641 (Ask ERP tool pattern), both on main.
 
 ## Ian, 28 Nov 2026
 "can we add an agent here that answers on facebook, google and other online platforms chat comments etc? so the answer is realtime like if customer asks may pork po it will see if the store has pork available before answering?" → BOSS recommended a smaller first version (Facebook Messenger, one store, AI suggests, staff send; Sold out today switch on the POS as the truth for "may pork po") → Ian: "yes spec steps 1 and 2".
@@ -12,7 +12,7 @@
 - No per-store "sold out" flag exists in v1 or v2. Stock on hand (`stock-ledger.ts onHandByItemInStore`) is only as fresh as the last count/usage posting — NOT a live answer; never used for customer replies.
 - Website already links customers to `m.me/shareatlipa` / `m.me/shareatmalvar`.
 
-## S1 — Messenger inbox, AI drafts, staff send (MIGRATION 0293)
+## S1 — Messenger inbox, AI drafts, staff send (MIGRATION 0296)
 1. **Tables** (hand-authored per ADR-012 §5; classification + RLS registry entries; org-scoped, same-org FKs):
    - `social_channels`: org, store_id (the store this page answers for), platform CHECK in ('facebook') (text, room for 'instagram' later), external_page_id (unique per platform), page_name, page_token_enc + app_secret_enc + verify_token_enc (encrypted with the SAME scheme as `ai_provider_keys`, never returned to the browser, shown as "set ✓ / not set"), status ('active','paused'), created/updated by + at.
    - `social_conversations`: org, channel_id, external_user_id (PSID; unique per channel), display_name (nullable), last_inbound_at, window_ends_at (= last_inbound_at + 24h), status ('open','done'), assigned_person_id nullable.
@@ -34,7 +34,7 @@
 
 Tests (each with a mutant that goes red): bad/missing signature → 401 and nothing stored; verify handshake wrong token → 403; duplicate webhook delivery stores one row; unknown page ignored; another store's conversation refused for a store-scoped replier; Send after 24h refused in DOMAIN (not just UI); secrets never in any loader/props output (scan); draft tool receives the channel's store even when the model asks for another; AI switched off (org or store) → no draft, inbox still works; Graph send mocked (no network in tests). Census guards (touch targets, t412 for Discard/Purge confirms, field rules, PAGES.md row, audit catalogue).
 
-## S2 — "Sold out today" on the POS, read by the drafter (MIGRATION 0294)
+## S2 — "Sold out today" on the POS, read by the drafter (MIGRATION 0297)
 1. **Table** `menu_sold_out`: org, store_id, menu_item_id, variant_id nullable (null = the whole item), business_date (the store's business day, house helper), set_by_person_id, set_at, cleared_by/at nullable. Partial unique: one active (cleared_at null) row per (store, item, variant, business_date). It applies only to its business_date: nothing to clear at day end, tomorrow is automatically available (no cron).
 2. **Domain** `markSoldOut(actor, {storeId, menuItemId, variantId?})` / `clearSoldOut(...)`: authorize (POS cashier capability that already allows taking orders at that store, or a manager), audit row each, bump whatever the POS state poll uses (`state_version`, not the 5-minute snapshot) so every tablet greys the item within one poll.
 3. **POS** (apps/erp/src/app/pos): long-press or a "⋯" on a menu tile / size / refill pill → "Sold out today" (and "Available again"). Sold-out tiles show greyed with "Sold out"; adding them is refused in the picker AND in the server order check (`domain/pos/order.ts`), with a plain sentence. Refill pills (pork, beef…) included — that is the "may pork po" case.
@@ -48,7 +48,7 @@ census:write; tsc -p apps/erp + new package test files; impeccable for /inbox, /
 
 ## Build notes, S1 (Sonnet builder, 29 Nov 2026) — decisions and deviations
 
-- **Migration 0293** (0292 is T-653's on `feat/t653-flavours`; origin/main's head was 0291). Three tables + `social_channel_directory()` + the two capabilities in `log_break_glass_approval`.
+- **Migration 0296** (renumbered from 0293 because production already had 0295) (0292 is T-653's on `feat/t653-flavours`; origin/main's head was 0291). Three tables + `social_channel_directory()` + the two capabilities in `log_break_glass_approval`.
 - **The webhook finds its organisation without a session** through a SECURITY DEFINER function that returns no secret (`social_channel_directory()`), then reads the channel's ciphertexts under that organisation's own RLS. The POST is verified against EVERY connected page's app secret (a signature that matches none = 401, body never parsed); an entry is processed only for the page whose secret verified this body.
 - **No auth middleware exists to exclude the route from** (Next 16 `proxy.ts` here matches only the kiosk trees; every route authenticates itself). A census test pins that `/api/meta/webhook/route.ts` is the only file under `/api/meta`.
 - **System actor for the drafter:** a non-human `persons` row per org ("Messenger drafter (system)", kind terminal, no role, no credential), created on first use (same shape as the POS usage pull's author), so `ai_calls.person_id` is real. `callAi` gained `automated` (skips ONLY the per-person daily limit; switches, monthly cap and log apply); the callers census allows only `social/drafter.ts` to set it, and `authorizeSocialDraft` is its gate.
@@ -61,7 +61,7 @@ census:write; tsc -p apps/erp + new package test files; impeccable for /inbox, /
 
 ## Build notes, S2 (Sonnet builder, 29 Nov 2026)
 
-- **Migration 0294** (`menu_sold_out`): one row = a store, a menu item (variant NULL = the whole item) or one size, and ONE business date. Partial unique index on (store, item, COALESCE(variant, nil uuid), business_date) WHERE cleared_at IS NULL. UPDATE grant on `cleared_*` only, no DELETE. Same-org composite FKs. Classified `purge`; RLS registered.
+- **Migration 0297** (renumbered from 0294 because production already had 0295) (`menu_sold_out`): one row = a store, a menu item (variant NULL = the whole item) or one size, and ONE business date. Partial unique index on (store, item, COALESCE(variant, nil uuid), business_date) WHERE cleared_at IS NULL. UPDATE grant on `cleared_*` only, no DELETE. Same-org composite FKs. Classified `purge`; RLS registered.
 - **No new capability**: marking and clearing need `record_sale` at the store (cashiers by position, managers and admins by role). The tablet shows the control only to a person who holds it, on the paired tablet, online; the server re-judges everything.
 - **Business date** is `businessDateOf` (the POS day: starts at `pos.business_day_start_hour`, never earlier than the day after the last Z). A mark only counts on its own date, so nothing is cleared at day end and tomorrow needs no job. `Available again` clears early.
 - **The poll**: marking and clearing bump `pos_stores.state_version`, so the 3-second poll fetches the new `soldOut` list (for a person who sells or asks for refills); the snapshot carries the list too, for an offline tablet. The tablet greys the tile ("Sold out"), keeps it on the grid, and the picker leaves a marked size out of the size choice.
