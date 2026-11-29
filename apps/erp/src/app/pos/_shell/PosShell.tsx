@@ -26,6 +26,7 @@ import { statusPillLabel, statusPillShort } from './status-pill';
 import { tabCount, visibleTabs } from './tabs';
 import { useDeviceSync } from './use-device-sync';
 import { useMenuClock } from './use-menu-clock';
+import { marksHoldingNow } from './sold-out-client';
 import { usePosState } from './use-pos-state';
 import { useUpdateGate } from './use-update-gate';
 import { useOfflineXSlip } from './use-offline-xslip';
@@ -183,6 +184,10 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     kitchenQueue: state.body?.kitchenQueue ?? null,
     refillQueue: state.body?.refillQueue ?? null,
     refillTables: state.body?.refillTables ?? null,
+    // the poll's list while it answers, the cached snapshot's otherwise; either is dropped when it belongs to a business day the tablet's own clock has left behind
+    soldOut: state.body?.soldOut
+      ? marksHoldingNow(state.body.soldOut, state.body.soldOutDate, clockAt ?? Date.now(), sync.ordersSnapshot?.businessDayStartHour)
+      : marksHoldingNow(sync.ordersSnapshot?.soldOut ?? [], sync.ordersSnapshot?.soldOutBusinessDate, clockAt ?? Date.now(), sync.ordersSnapshot?.businessDayStartHour),
     held: caps,
     stateVersion: state.body?.stateVersion ?? null,
     pendingEvents: sync.pendingEvents,

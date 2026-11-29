@@ -1,7 +1,7 @@
 # T-654: Facebook Messenger inbox with AI-drafted replies (S1) + "Sold out today" on the POS, read by the drafter (S2)
 
 **Owner:** builder (Sonnet), one slice per PR, in order. **Auditor:** Sonnet (security + authz on S1; POS + schema on S2). **Spec:** BOSS (Opus), 28 Nov 2026.
-**Migrations:** S1 = MIGRATION 0296, S2 = MIGRATION 0294 (reserved on the coord board). Depends on T-640 (AI hub, `packages/ai`, `ai_calls`) and T-641 (Ask ERP tool pattern), both on main.
+**Migrations:** S1 = MIGRATION 0296, S2 = MIGRATION 0297 (reserved on the coord board). Depends on T-640 (AI hub, `packages/ai`, `ai_calls`) and T-641 (Ask ERP tool pattern), both on main.
 
 ## Ian, 28 Nov 2026
 "can we add an agent here that answers on facebook, google and other online platforms chat comments etc? so the answer is realtime like if customer asks may pork po it will see if the store has pork available before answering?" → BOSS recommended a smaller first version (Facebook Messenger, one store, AI suggests, staff send; Sold out today switch on the POS as the truth for "may pork po") → Ian: "yes spec steps 1 and 2".
@@ -34,7 +34,7 @@
 
 Tests (each with a mutant that goes red): bad/missing signature → 401 and nothing stored; verify handshake wrong token → 403; duplicate webhook delivery stores one row; unknown page ignored; another store's conversation refused for a store-scoped replier; Send after 24h refused in DOMAIN (not just UI); secrets never in any loader/props output (scan); draft tool receives the channel's store even when the model asks for another; AI switched off (org or store) → no draft, inbox still works; Graph send mocked (no network in tests). Census guards (touch targets, t412 for Discard/Purge confirms, field rules, PAGES.md row, audit catalogue).
 
-## S2 — "Sold out today" on the POS, read by the drafter (MIGRATION 0294)
+## S2 — "Sold out today" on the POS, read by the drafter (MIGRATION 0297)
 1. **Table** `menu_sold_out`: org, store_id, menu_item_id, variant_id nullable (null = the whole item), business_date (the store's business day, house helper), set_by_person_id, set_at, cleared_by/at nullable. Partial unique: one active (cleared_at null) row per (store, item, variant, business_date). It applies only to its business_date: nothing to clear at day end, tomorrow is automatically available (no cron).
 2. **Domain** `markSoldOut(actor, {storeId, menuItemId, variantId?})` / `clearSoldOut(...)`: authorize (POS cashier capability that already allows taking orders at that store, or a manager), audit row each, bump whatever the POS state poll uses (`state_version`, not the 5-minute snapshot) so every tablet greys the item within one poll.
 3. **POS** (apps/erp/src/app/pos): long-press or a "⋯" on a menu tile / size / refill pill → "Sold out today" (and "Available again"). Sold-out tiles show greyed with "Sold out"; adding them is refused in the picker AND in the server order check (`domain/pos/order.ts`), with a plain sentence. Refill pills (pork, beef…) included — that is the "may pork po" case.
@@ -58,3 +58,15 @@ census:write; tsc -p apps/erp + new package test files; impeccable for /inbox, /
 - **Retention** is the business rule `social.message_retention_days` (default 180, 7 to 3650) in the closed registry. No scheduled job exists to hang the purge on (`scheduler` runs per-org financial jobs), so the purge is a domain function + the admin button "Purge old messages now" (audited, counts only).
 - Display name: the webhook payload carries no name and the profile call needs a Meta permission we do not have; the inbox shows "Customer ····1234" (last 4 of the page-scoped id). A later slice can fetch the name.
 - Browser checks and impeccable passes were not possible headless; tablet-first layout is single-column below `lg`.
+
+## Build notes, S2 (Sonnet builder, 29 Nov 2026)
+
+- **Migration 0297** (renumbered from 0294 because production already had 0295) (`menu_sold_out`): one row = a store, a menu item (variant NULL = the whole item) or one size, and ONE business date. Partial unique index on (store, item, COALESCE(variant, nil uuid), business_date) WHERE cleared_at IS NULL. UPDATE grant on `cleared_*` only, no DELETE. Same-org composite FKs. Classified `purge`; RLS registered.
+- **No new capability**: marking and clearing need `record_sale` at the store (cashiers by position, managers and admins by role). The tablet shows the control only to a person who holds it, on the paired tablet, online; the server re-judges everything.
+- **Business date** is `businessDateOf` (the POS day: starts at `pos.business_day_start_hour`, never earlier than the day after the last Z). A mark only counts on its own date, so nothing is cleared at day end and tomorrow needs no job. `Available again` clears early.
+- **The poll**: marking and clearing bump `pos_stores.state_version`, so the 3-second poll fetches the new `soldOut` list (for a person who sells or asks for refills); the snapshot carries the list too, for an offline tablet. The tablet greys the tile ("Sold out"), keeps it on the grid, and the picker leaves a marked size out of the size choice.
+- **Server refusal**: `addLines` and `requestRefill` refuse a marked item with "X is sold out today." (a size mark refuses that size only; a whole-item mark every size). An order a tablet queued offline for an item marked meanwhile is refused at replay with the same sentence.
+- **POS control**: a "⋯" button on each tile (and each refill row) and a 600 ms long press on a tile open "Sold out today / Available again" for the whole item and, for an item with several sizes, each size. It POSTs `/api/pos/sold-out` (the store is the pairing's), online only; a mark is never queued on one tablet.
+- **ERP**: `/menu/stores/[storeId]` lists today's marks with "Available again" (the same domain function).
+- **Drafter**: tool `soldOutToday` (no arguments; the store is the channel's) returns names only ("Pork belly (all sizes)"), never a quantity; the prompt tells the model to check `storeMenu` AND `soldOutToday` and to suggest an alternative from the same category.
+- Not verified headless: the look of the "⋯" control and the long press on a real tablet (browser/impeccable pass), and a two-tablet greying within one poll.

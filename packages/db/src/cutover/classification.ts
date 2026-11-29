@@ -255,6 +255,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'T-640. The log of every model call (who, feature, tokens, cost, the prompt hash). Pilot activity: the spend it counts is this month and this day only, and a purge only resets the usage report. It holds no prompt text and no key.',
   },
+  menu_sold_out: {
+    class: 'purge',
+    reason: 'T-654 S2. "Sold out today" marks: one row per store, item (or size) and business day, set by staff on the POS. Pilot activity: a mark only means something on its own business date, so a purge loses nothing that matters on 2 January.',
+  },
   social_channels: {
     class: 'keep',
     reason:
