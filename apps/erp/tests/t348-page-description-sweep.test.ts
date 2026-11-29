@@ -193,7 +193,9 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 120 -> 119, T-637: /documents/templates moved onto <Page title description actions> (its call site left app/), and the new editor screen passes its prose to the same header, so the net change is -1; measured by walking app/.
     // 119 -> 84, T-652: the top-row sweep moved 35 header descriptions onto <PageHeader title description actions> (sticky header), whose own <PageDescription> lives in Page.tsx; measured by walking app/.
     // 84 -> 85, T-651 (merged): /menu/arrange carries its <PageDescription>; measured by walking app/.
-    // 85 -> 88, T-650 S3 (the Cookbook's three pages carried a <PageDescription>) -> 85 again, T-650 audit: they moved into <PageHeader description>, like production/recipes. Measured by walking app/.
+    // 85 -> 88, T-650 S3: the Cookbook's three pages (list, new, [id]) each carry a <PageDescription>; measured by walking app/.
+    // 85 -> 86 -> 85, T-653: /menu/flavours first carried its own <PageDescription>, then moved onto <PageHeader title description actions> (sticky header), so the net change is 0; measured by walking app/.
+    // 88 -> 85, T-650 audit: the Cookbook's three pages moved into <PageHeader description>, like production/recipes; measured by walking app/.
     expect(count).toBe(85);
   });
 });

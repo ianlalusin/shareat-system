@@ -20,6 +20,7 @@ import {
   editOptionValue,
   linkOptionGroup,
   setDepletionRule,
+  setAllowedFlavours,
   setPackageRefills,
   unlinkOptionGroup,
 } from '@shareat/domain';
@@ -254,6 +255,29 @@ export async function unlinkOptionGroupAction(fd: FormData): Promise<void> {
     return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
   }
   return await redirectWithFlash(path, {}, { ok: 'Option group removed.' });
+}
+
+/**
+ * T-653: REPLACES the flavours one link allows (a package variant's own, or the item's: every variant of a package, or a refill item) with the ticked ones, and, for a package, how many
+ * guests pick. None ticked removes the link (no flavours), never "all". A refill is always exactly one: the domain forces it, so the form does not send a min or max for one.
+ */
+export async function setAllowedFlavoursAction(fd: FormData): Promise<void> {
+  const { path, valid } = where(fd);
+  const actor = await requireActor(path);
+  if (!valid) return await redirectWithFlash(path, {}, { error: OPEN_FIRST });
+  try {
+    const optionValueIds = fd.getAll('optionValueIds').filter((v): v is string => typeof v === 'string' && v !== '');
+    const variantId = opt(fd, 'packageVariantId');
+    const min = wholeNumber(fd, 'min', 'The fewest flavours');
+    const max = wholeNumber(fd, 'max', 'The most flavours');
+    const limits = { ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) };
+    const target = variantId ? { variantId } : { menuItemId: requireId(fd, 'menuItemId', 'Choose a refill item.') };
+    const clean = { ...target, optionValueIds, ...limits };
+    await withOrgPrincipal(actor.orgId, (tx) => setAllowedFlavours(actor, clean, tx));
+  } catch (err) {
+    return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
+  }
+  return await redirectWithFlash(path, {}, { ok: 'Flavours saved.' });
 }
 
 /** REPLACES the package's refills with the ticked ones. None ticked means no refills, never "all". */
