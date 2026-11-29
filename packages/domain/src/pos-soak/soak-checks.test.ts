@@ -100,7 +100,7 @@ describe('evaluateSoakChecks', () => {
 
   it('the failed rows carry the screen that fixes them, where one exists', () => {
     const rows = run({ terminalLinked: false, mode: 'off' });
-    expect(rows.find((c) => c.code === 'terminal_link')!.href).toBe('/admin/pos-tablets');
+    expect(rows.find((c) => c.code === 'terminal_link')!.href).toBe('/settings/pos-tablet');
     expect(rows.find((c) => c.code === 'test_mode')!.href).toBe(`/admin/stores/${STORE}`);
   });
 });

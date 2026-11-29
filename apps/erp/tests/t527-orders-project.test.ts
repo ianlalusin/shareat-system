@@ -14,7 +14,7 @@
  *     ProjectedLine    = { id, name, qty, unitPrice: string|null, kitchenStatus: string, note: string|null, optionNames: string[], pending: boolean, cancelled: boolean }
  *       (a pending line's unitPrice is the DISPLAY price: menu amount + option deltas, as a decimal string like "260.00")
  *   Tiles are ordered by openedAtDevice, oldest first. Lines keep server order, pending lines are appended in outbox order.
- *   seatStandChoices(snapshotStands, tiles): { id: string; number: number; inUse: boolean }[]   ordered by number; inUse = some tile holds that stand (pending ones too)
+ *   seatStandChoices(snapshotStands, tiles): { id: string; number: number; name: string | null; inUse: boolean }[]   (T-655: name is null unless the table is named) ordered by number; inUse = some tile holds that stand (pending ones too)
  *   tileClock(openedAtDevice: string, nowMs: number, warnMinutes: number | null): { minutes: number; label: string; warn: boolean }   label like the offline pill ("45m", "1h 29m"); warn only PAST the snapshot's tableWarnMinutes (T-539 S3: third argument, null = never)
  *   refusalNotices(sent: PosEvent[], results: PosEventResult[], view: ReturnType<typeof projectOrders>): string[]
  *       one sentence per QUARANTINED result, naming the stand: "A change to Stand 4 was refused. A manager will see it." (view = computed BEFORE the events left the outbox)
@@ -218,9 +218,9 @@ describe('projectOrders - removed events, merging and never inventing', () => {
     const { projectOrders, seatStandChoices } = await load();
     const view = projectOrders(SERVER, [standOpened(C, IDS.stand4)], SNAPSHOT);
     expect(seatStandChoices(SNAPSHOT.stands, view.tiles)).toEqual([
-      { id: IDS.stand4, number: 4, inUse: true }, // only a PENDING event holds it
-      { id: IDS.stand5, number: 5, inUse: true },
-      { id: IDS.stand7, number: 7, inUse: true },
+      { id: IDS.stand4, number: 4, name: null, inUse: true }, // only a PENDING event holds it
+      { id: IDS.stand5, number: 5, name: null, inUse: true },
+      { id: IDS.stand7, number: 7, name: null, inUse: true },
     ]);
     const free = seatStandChoices(SNAPSHOT.stands, projectOrders({ openStands: [], sessions: {} }, [], SNAPSHOT).tiles);
     expect(free.map((s: { number: number; inUse: boolean }) => [s.number, s.inUse])).toEqual([[4, false], [5, false], [7, false]]);

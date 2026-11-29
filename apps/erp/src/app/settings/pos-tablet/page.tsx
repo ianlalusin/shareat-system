@@ -4,14 +4,15 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { staffStoresFor } from '../../staff/lib';
+import { ApprovalLoginsSection } from './ApprovalLoginsSection';
 import { pairPosTabletAction, unpairPosTabletAction } from './actions';
 import { PendingSalesFence } from './PendingSalesFence';
-import { loadTills } from '../../admin/pos-tablets/lib';
+import { loadPosTablets, loadTills } from '../../admin/pos-tablets/lib';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { Page } from '@/components/shell/Page';
 import { Banner, Button, ConfirmDestructive, FlashBanner, Input } from '@/components/ui';
 
-export const metadata = { title: 'POS tablet — Shareat System' };
+export const metadata = { title: 'POS tablets — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
@@ -48,15 +49,19 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
   // T-546: each store's tills, for the stores this person may pair at (the read authorizes at the store itself).
   const tillsByStore = new Map<string, Awaited<ReturnType<typeof loadTills>>>();
   for (const s of stores) tillsByStore.set(s.id, await loadTills(actor, s.id));
+  // T-655: the approval logins (was /admin/pos-tablets) show for a store only when the viewer holds provision_clock_terminal there (an admin does; a manager does not).
+  const approvalStoreIds = new Set((await staffStoresFor(actor, ['provision_clock_terminal'])).map((s) => s.id));
+  const approvalByStore = new Map<string, Awaited<ReturnType<typeof loadPosTablets>>>();
+  for (const s of stores) if (approvalStoreIds.has(s.id)) approvalByStore.set(s.id, await loadPosTablets(actor, s.id));
 
   return (
     <Page
       density="table"
-      title="POS tablet"
+      title="POS tablets"
       description={
         <>
-          Set a store&apos;s counter tablet up once. After that, staff sign in on it with their Employee ID and PIN only. To pair, open this page
-          on the tablet itself.
+          Pair a store&apos;s counter tablet once; after that, staff sign in on it with their Employee ID and PIN only. To pair, open this page
+          on the tablet itself. Approval logins and cash registers are here too. Tables, discounts and charges are on each store&apos;s own page.
         </>
       }
     >
@@ -136,6 +141,7 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
                 </details>
               )}
             </section>
+            {approvalByStore.get(s.id) ? <ApprovalLoginsSection store={s} data={approvalByStore.get(s.id)!} /> : null}
             {tills ? <TillsSection store={s} tills={tills} returnTo="/settings/pos-tablet" /> : null}
           </div>
         );

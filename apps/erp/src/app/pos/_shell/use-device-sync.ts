@@ -22,7 +22,7 @@ export type { OfflineActor, SnapshotPaymentPart };
 
 /** What the Orders tab reads from the cached snapshot (T-527): the stand list and the menu. */
 export interface SnapshotOrdersPart {
-  stands: { id: string; number: number }[];
+  stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[];
   menu: unknown;
   /** T-559: when the menu next changes (a 304 keeps this fresh from `x-next-change-at`); drives the shell's menu clock and a snapshot re-fetch at that time. */
   nextChangeAt?: string | null;

@@ -10,6 +10,8 @@ import { auditLogRepo, posStoreSetupRepo, posV2Repo, type Tx } from '@shareat/db
 import { authorize, type Actor } from '@shareat/auth';
 import { compare, money, type Money } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
+import { assertFieldRules } from '../shared/field-rules-assert';
+import { POS_STAND_NAME_RULES } from '../field-rules/pos';
 import { CHARGE_UNIT_AMOUNT_MAX, CHARGE_UNIT_AMOUNT_MAX_SENTENCE, uuidInput, wholeNumber } from './shared';
 
 const CAPABILITY = 'manage_store_settings' as const;
@@ -130,6 +132,45 @@ export async function retirePosStand(tx: Tx, actor: Actor, input: { storeId: str
   });
   await bump(tx, actor.orgId, storeId);
   return { outcome: 'retired', number: stand.number };
+}
+
+/**
+ * T-655: give a table a name, change it, or clear it (null / blank). Authorize FIRST (same capability as adding a table, at the store). The name is a label only, so it is allowed
+ * while a bill is open. Refused, in words: a retired table, and a name another ACTIVE table at this store already has (any case). Same name -> writes nothing. Audit `pos.stand_renamed`
+ * with before/after; the snapshot's state version bumps so tablets fetch the new name.
+ */
+export async function renamePosStand(
+  tx: Tx,
+  actor: Actor,
+  input: { storeId: string; standId: string; name: unknown },
+): Promise<{ outcome: 'renamed' | 'cleared' | 'unchanged'; number: number; name: string | null }> {
+  const storeId = uuidInput(input.storeId, 'That store');
+  await authorize(tx, actor, CAPABILITY, { storeId });
+  const standId = uuidInput(input.standId, 'That table');
+  const name = assertFieldRules(POS_STAND_NAME_RULES, { name: typeof input.name === 'string' ? input.name : '' }).name ?? null;
+  const stand = await posV2Repo.getStand(tx, actor.orgId, storeId, standId);
+  if (!stand) throw refuse(`renamePosStand: stand ${standId} not at store ${storeId}`, 'That table does not exist at this store.');
+  if (stand.status === 'retired') throw refuse(`renamePosStand: stand ${standId} is retired`, `Table ${stand.number} is retired. A retired table cannot be renamed.`);
+  const before = stand.name ?? null;
+  if (before === name) return { outcome: 'unchanged', number: stand.number, name };
+  if (name !== null) {
+    const clash = await posStoreSetupRepo.otherStandCalled(tx, actor.orgId, storeId, name, standId);
+    if (clash !== undefined) throw refuse(`renamePosStand: "${name}" is taken at store ${storeId}`, `Another table here is already called ${name}.`);
+  }
+  if (!(await posStoreSetupRepo.setStandName(tx, actor.orgId, storeId, standId, name))) {
+    throw refuse(`renamePosStand: stand ${standId} not active`, `Table ${stand.number} is retired. A retired table cannot be renamed.`);
+  }
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'pos.stand_renamed',
+    storeId,
+    entityId: standId,
+    before: { name: before },
+    after: { name },
+    source: 'web',
+  });
+  await bump(tx, actor.orgId, storeId);
+  return { outcome: name === null ? 'cleared' : 'renamed', number: stand.number, name };
 }
 
 export type PresetOutcome = 'created' | 'updated' | 'unchanged';

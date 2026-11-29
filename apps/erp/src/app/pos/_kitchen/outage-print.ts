@@ -4,6 +4,7 @@
  * The device store, the printer and the menu are injected, so this is plain logic with no browser in it. A print failure never loses the order (it is
  * already saved): the paper comes back as a job the screen offers to Reprint.
  */
+import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { formatKitchenTicket, formatRefillSlip } from '@/lib/pos-print';
 import type { KitchenTicketView, PrintLayout } from '@/lib/pos-print';
 import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
@@ -31,7 +32,7 @@ type MetaSet = <T>(key: string, value: T) => Promise<void>;
 export interface OutageDeps {
   online: boolean;
   menu: MenuLike;
-  stands: { id: string; number: number }[];
+  stands: { id: string; number: number; /** T-655: the optional table name. */ name?: string | null }[];
   /** Null when the cached snapshot does not carry the till number yet: the ticket then prints `K-—` and uses no counter. */
   terminalNo: number | null;
   layout: PrintLayout;
@@ -113,7 +114,7 @@ export async function printOutageForEvent(deps: OutageDeps, event: { kind: strin
     event.kind === 'stand.opened'
       ? p.mode === 'take_out' || typeof p.standId !== 'string'
         ? null
-        : String(deps.stands.find((s) => s.id === p.standId)?.number ?? '-')
+        : (() => { const st = deps.stands.find((s) => s.id === p.standId); return st ? (standShortLabel({ number: st.number, name: st.name }) ?? '-') : '-'; })()
       : ((typeof p.sessionId === 'string' ? deps.tableLabels[p.sessionId] : null) ?? null);
   const known = new Set(menu.stations.map((s) => s.id));
   const byStation = new Map<string | null, KitchenTicketView['items']>();

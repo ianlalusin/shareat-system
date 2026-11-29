@@ -5,6 +5,7 @@
  * server's phone, confirm a table's head count. Refills carry no price. On the store TABLET a refill goes through the outbox (`refill.requested`), so it
  * works offline and prints one slip when it does; on a PHONE it is a Server Action and needs the internet. Every write is judged again by the domain.
  */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
 import { enqueue } from '@/lib/pos-device';
@@ -166,7 +167,7 @@ export function Refills() {
             <ul className="divide-y divide-surface-border overflow-hidden rounded-2xl border border-surface-border bg-surface">
               {rows.map((r) => (
                 <li key={r.key} className="flex items-center gap-3 px-4 py-2">
-                  <span className="w-14 shrink-0 text-lg font-bold">{r.standLabel.replace('Stand ', '')}</span>
+                  <span className="w-14 max-w-32 shrink-0 truncate text-lg font-bold">{r.standLabel.replace(/^Stand /, '')}</span>
                   <div className="min-w-0 flex-1 py-1">
                     <p className="text-base">{r.itemsText}</p>
                     <p className="text-sm text-muted">

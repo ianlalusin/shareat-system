@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { add, money, type Money } from '@shareat/core/money';
 import { authorize, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
+import { standLabel } from './stand-label';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
@@ -291,9 +292,9 @@ export async function openStand(tx: Tx, actor: Actor, input: OpenStandInput): Pr
   if (standId) {
     const stand = await posV2Repo.getStand(tx, actor.orgId, input.storeId, standId);
     if (!stand) throw gone(`pos: stand ${standId} not found`, 'stand');
-    if (stand.status !== 'active') throw refuse('pos: stand retired', `Stand ${stand.number} is not in use any more.`);
+    if (stand.status !== 'active') throw refuse('pos: stand retired', `${standLabel(stand)} is not in use any more.`);
     const busy = (await posV2Repo.listOpenSessions(tx, actor.orgId, input.storeId)).some((s) => s.standId === standId);
-    if (busy) throw refuse('pos: stand in use', `Stand ${stand.number} is already in use.`);
+    if (busy) throw refuse('pos: stand in use', `${standLabel(stand)} is already in use.`);
   }
   try {
     await posV2Repo.insertSession(tx, { id: sessionId, orgId: actor.orgId, storeId: input.storeId, standId, mode: input.mode, headsCashier: heads, openedBy: actor.personId, openedAtDevice: at, openedOnPairingId: pairingId! });

@@ -41,6 +41,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 type Row = { section: string; label: string; href: string; also?: string };
 const ROWS: Row[] = [
   { section: 'This store', label: 'Menu hours', href: '/menu/hours' },
+  { section: 'This store', label: 'Tables, discounts and charges', href: '/admin/stores', also: 'Table names, Discounts, Charges' }, // T-655
   { section: 'This store', label: 'Kitchen stations', href: '/kitchen', also: 'Kitchen setup' },
   { section: 'This store', label: 'Sales channels (walk-in, Grab, Foodpanda)', href: '/settings/sales-channels' },
   { section: 'This store', label: 'Wastage Monitor', href: '/settings/wastage-monitor' },
@@ -57,9 +58,8 @@ const ROWS: Row[] = [
   { section: 'Company', label: 'Stores', href: '/admin/stores' },
   { section: 'People and access', label: 'Users and roles', href: '/admin/users' },
   { section: 'People and access', label: 'Position access defaults', href: '/admin/access-defaults' },
-  { section: 'Devices and connections', label: 'POS tablets and cash registers', href: '/settings/pos-tablet' },
+  { section: 'Devices and connections', label: 'POS tablets', href: '/settings/pos-tablet' },
   { section: 'Devices and connections', label: 'Clock terminals', href: '/attendance/terminals' },
-  { section: 'Devices and connections', label: 'POS tablet approvals', href: '/admin/pos-tablets' },
   { section: 'Devices and connections', label: 'Failed clock punches', href: '/attendance/lane', also: 'Clock lane' },
   { section: 'Devices and connections', label: 'Link to POS store', href: '/settings/pos-link', also: 'POS link' },
 ];
@@ -92,8 +92,9 @@ describe('T-587 S1 hub - admin sees everything, in four sections', () => {
     for (const r of ROWS) {
       const i = SECTIONS.indexOf(r.section);
       const end = i + 1 < SECTIONS.length ? at[i + 1]! : html.length;
-      const pos = html.indexOf(`href="${r.href}"`);
-      expect(pos > at[i]! && pos < end, `${r.label} under ${r.section}`).toBe(true);
+      // T-655: /admin/stores is linked twice (the "Tables, discounts and charges" row and "Stores"), so look inside the section, not for the first match.
+      const inSection = html.slice(at[i]!, end);
+      expect(inSection.includes(`href="${r.href}"`), `${r.label} under ${r.section}`).toBe(true);
     }
   });
 
@@ -124,7 +125,6 @@ describe('T-587 S1 hub - a store manager sees only what the route map lets a man
     '/admin/stores',
     '/admin/users',
     '/admin/access-defaults',
-    '/admin/pos-tablets',
     '/settings/business-rules',
     '/settings/usage-tolerance',
     '/settings/pos-link',
