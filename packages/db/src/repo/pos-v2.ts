@@ -651,6 +651,8 @@ export interface ReceiptListRow {
   mode: 'dine_in' | 'take_out';
   /** The stand number, or null for take-out. */
   standNumber: number | null;
+  /** T-655: the table's optional name. */
+  standName: string | null;
   /** The tender names joined with ' + ' ('Cash + GCash'), or null for a receipt with no payment row. */
   tenders: string | null;
 }
@@ -677,6 +679,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       offline: posSalesReceipts.offline,
       mode: tableSessions.mode,
       standNumber: posStands.number,
+      standName: posStands.name,
       tenders: sql<string | null>`string_agg(distinct ${tenders.name}, ' + ' order by ${tenders.name})`,
     })
     .from(posSalesReceipts)
@@ -709,6 +712,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       posSalesReceipts.offline,
       tableSessions.mode,
       posStands.number,
+      posStands.name,
     )
     .orderBy(desc(posSalesReceipts.issuedAtDevice), desc(posSalesReceipts.id));
   return rows as ReceiptListRow[];
@@ -717,7 +721,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
 /** Open sessions with their stand number (the floor view). */
 export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: string) {
   return tx
-    .select({ session: tableSessions, standNumber: posStands.number })
+    .select({ session: tableSessions, standNumber: posStands.number, standName: posStands.name })
     .from(tableSessions)
     .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
     .where(and(eq(tableSessions.orgId, orgId), eq(tableSessions.storeId, storeId), eq(tableSessions.status, 'open')))
@@ -727,7 +731,7 @@ export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: 
 /** Session lines of a store still queued (kitchen), optionally one station, optionally only refills; voided sessions left out. */
 export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o: { stationId?: string; refillsOnly?: boolean } = {}) {
   return tx
-    .select({ line: tableSessionLines, standNumber: posStands.number, sessionMode: tableSessions.mode, askedBy: persons.displayName })
+    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
     .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
@@ -751,6 +755,7 @@ export async function listRefillableTables(tx: Tx, orgId: string, storeId: strin
     .select({
       sessionId: tableSessions.id,
       standNumber: posStands.number,
+      standName: posStands.name,
       headsCashier: tableSessions.headsCashier,
       headsServer: tableSessions.headsServer,
       packageVariantId: tableSessionLines.menuItemVariantId,

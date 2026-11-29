@@ -2,6 +2,7 @@
  * T-529 R2 - the left side of refill.png: the refill lines not yet served, one row per REQUEST (the lines of one table added at the same moment),
  * oldest first. Only `refill` tickets: a dish is never in this list. Pure; `nowMs` comes in.
  */
+import { standLabel } from '@shareat/domain/pos/stand-label';
 import { byId, type KitchenTicket } from '../_kitchen/cards';
 
 export interface RefillRow {
@@ -31,7 +32,7 @@ export function buildRefillRows(tickets: readonly KitchenTicket[], nowMs: number
     return {
       key,
       sessionId: first.sessionId,
-      standLabel: first.standNumber === null ? 'Take-out' : `Stand ${first.standNumber}`,
+      standLabel: standLabel({ number: first.standNumber, name: first.standName }),
       itemsText: lines.map((l) => `${l.qty} × ${l.name}`).join(' · '),
       askedMinutes,
       askedLabel: `${askedMinutes} min`,

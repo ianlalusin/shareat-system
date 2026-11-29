@@ -5,6 +5,7 @@
  * not printed at the moment it was sent. Whenever the tablet is offline, every pending outbox order or refill that has not been printed is printed
  * now (`printUnprinted`; `app.outagePrinted` makes it once per event, across switches and reloads). It also forgets the seqs the outbox has dropped.
  */
+import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useRef } from 'react';
 import type { PosEvent } from '@/lib/pos-device';
 import { getMeta, setMeta } from '@/lib/pos-device';
@@ -27,7 +28,7 @@ export function useOutageReplay(i: { paired: boolean; online: boolean; snapshot:
   }, [paired, loaded, pending]);
   useEffect(() => {
     if (!paired || online || !loaded || pending.length === 0) return;
-    const labels = Object.fromEntries(((openStands ?? []) as { sessionId: string; standNumber: number | null }[]).map((s) => [s.sessionId, s.standNumber === null ? null : String(s.standNumber)]));
+    const labels = Object.fromEntries(((openStands ?? []) as { sessionId: string; standNumber: number | null; standName?: string | null }[]).map((s) => [s.sessionId, standShortLabel({ number: s.standNumber, name: s.standName })]));
     const deps = outageDeps({ online, snapshot, tableLabels: labels });
     if (!deps) return;
     void printUnprinted(deps, pending)

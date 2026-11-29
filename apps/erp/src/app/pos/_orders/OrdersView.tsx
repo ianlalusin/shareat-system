@@ -6,6 +6,7 @@
  * `readOnly` (a phone or a kitchen browser, row 447) draws the tiles and the panel with NO Seat, Take-out, Add, heads or cancel control.
  * Money is shown only as qty x unit price for the eye: the bill and its total are the Payment screen's (T-528). Tokens only; every control is 3rem or taller and opts out of the compact rule.
  */
+import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
 import { Badge } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
@@ -44,7 +45,7 @@ const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-
 const PAY = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const TILE = 'flex min-h-24 w-full flex-col gap-1 rounded-2xl border bg-surface p-4 text-left hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
-const standLabel = (t: Tile): string => (t.standNumber !== null ? `Stand ${t.standNumber}` : 'Take-out');
+const standLabel = (t: Tile): string => standLabelOf({ number: t.standNumber, name: t.standName });
 const headsText = (t: Tile): string =>
   t.mode === 'take_out' ? 'Take-out' : `${t.headsCashier} heads${t.headsServer !== null && t.headsServer !== t.headsCashier ? ` (server counted ${t.headsServer})` : ''}`;
 

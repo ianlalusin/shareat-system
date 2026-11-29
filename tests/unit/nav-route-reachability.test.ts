@@ -152,6 +152,8 @@ function linkGraph(): Map<string, Set<string>> {
  * manager never be given a link to this?* — not *"it was easier than linking it"*.
  */
 const UNLINKED_BY_DESIGN: Record<string, string> = {
+  '/admin/pos-tablets':
+    'T-655: a permanent redirect to /settings/pos-tablet, kept only so old links and bookmarks keep working. Nothing links to it on purpose; the hub row is POS tablets.',
   '/clock':
     'The terminal kiosk. Opened on a provisioned device, and bible §5.2 forbids it touching the ' +
     'server at all — it must never sit in a menu a signed-in manager sees.',

@@ -97,7 +97,7 @@ describe('the Discounts screen actions, end to end', () => {
     await f.signedInAs(f.managerA);
 
     const a = await run(savePresetAction, form({ storeId: f.storeA, name: 'Staff meal', valueType: 'percent', value: '20' }));
-    expect(a.path).toBe('/admin/pos-tablets');
+    expect(a.path).toBe(`/admin/stores/${f.storeA}`); // T-655: back to the store page
     expect(a.flash.error).toBeUndefined();
     expect(a.flash.ok).toMatch(/^Added the discount Staff meal\./);
     // a grouped peso amount (the number box groups thousands) is read as the plain amount

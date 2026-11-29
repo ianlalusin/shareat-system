@@ -1,15 +1,17 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * T-633 - the Tables section of `/admin/pos-tablets` (docs/tasks/633-tables-screen.md). Data layer mocked, markup asserted.
+ * T-633 - the Tables section (T-655: now rendered by SellingSection on the store page `/admin/stores/[id]`; each table is a row with a Name box) (docs/tasks/633-tables-screen.md). Data layer mocked, markup asserted.
  * Active table numbers as chips in numeric order, retired ones in a collapsed block, Add and Retire only for a person who may manage the store's settings.
  */
 const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
 const H: { tables: { active: { id: string; number: number }[]; retired: { id: string; number: number }[]; canManage: boolean } } = { tables: { active: [], retired: [], canManage: true } };
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/pos-tablets',
+  usePathname: () => '/admin/stores/store-1',
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   notFound: () => { throw new Error('notFound'); },
@@ -20,7 +22,7 @@ vi.mock('../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => 
 vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]) }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({
   registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(),
-  savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(),
+  savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(), renameTableAction: vi.fn(),
 }));
 vi.mock('../src/app/copy-from-store/actions', () => ({ copyFromStoreAction: vi.fn(), previewCopyAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
@@ -38,24 +40,20 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
 });
 
 beforeAll(async () => {
-  await import('../src/app/admin/pos-tablets/page');
-}, 120_000);
-
-
-beforeAll(async () => {
-  await import('../src/app/admin/pos-tablets/page');
+  await import('../src/app/admin/stores/[id]/SellingSection');
 }, 120_000);
 
 async function page(): Promise<string> {
-  const Page = (await import('../src/app/admin/pos-tablets/page')).default;
-  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
+  const { SellingSection } = await import('../src/app/admin/stores/[id]/SellingSection');
+  return renderToStaticMarkup((await SellingSection({ actor: { orgId: 'org-1', personId: 'admin-1' } as never, store: STORE, typedOf: () => null })) as never);
 }
 async function section(): Promise<string> {
   const html = await page();
-  return html.slice(html.indexOf('data-tables'), html.indexOf('data-tills'));
+  return html.slice(html.indexOf('data-tables'), html.indexOf('data-discounts'));
 }
 const outsideDialogs = (html: string): string => html.replace(/<dialog[\s\S]*?<\/dialog>/g, '');
-const chipNumbers = (html: string): number[] => [...html.matchAll(/<li[^>]*data-table[^>]*>(\d+)<\/li>/g)].map((m) => Number(m[1]));
+// T-655: an active table is a row (the number in a span, then the Name box); a retired one is still a chip
+const chipNumbers = (html: string): number[] => [...html.matchAll(/<li[^>]*data-table[^>]*>(?:<span[^>]*>)?(\d+)/g)].map((m) => Number(m[1]));
 
 beforeEach(() => {
   H.tables = {
@@ -66,10 +64,36 @@ beforeEach(() => {
 });
 
 describe('T-633 the Tables section', () => {
-  it('sits after Charges and before Tills on the page', async () => {
+  it('is the first block of Selling at this store, before Discounts and Charges; the old tablets page no longer carries it', async () => {
     const html = await page();
-    expect(html.indexOf('data-charges')).toBeLessThan(html.indexOf('data-tables'));
-    expect(html.indexOf('data-tables')).toBeLessThan(html.indexOf('data-tills'));
+    expect(html).toContain('Selling at this store');
+    expect(html.indexOf('data-tables')).toBeLessThan(html.indexOf('data-discounts'));
+    expect(html.indexOf('data-tables')).toBeLessThan(html.indexOf('data-charges='));
+    expect(html).not.toContain('data-tills');
+    expect(readFileSync(join(__dirname, '../src/app/admin/stores/[id]/page.tsx'), 'utf8')).toContain('<SellingSection');
+    expect(readFileSync(join(__dirname, '../src/app/admin/pos-tablets/page.tsx'), 'utf8')).not.toContain('TablesSection');
+  });
+
+  it('T-655: each active table is a row in number order with its own Name box, Save, and Clear name only when it has a name', async () => {
+    H.tables = { active: [{ id: 't-1', number: 1, name: 'Window' }, { id: 't-2', number: 2, name: null }], retired: [], canManage: true } as never;
+    const html = await section();
+    const rows = html.match(/<li[^>]*data-table[^>]*>[\s\S]*?<\/li>/g) ?? [];
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('value="Window"');
+    expect(rows[0]).toContain('Clear name');
+    expect(rows[1]).not.toContain('Clear name');
+    for (const r of rows) {
+      expect(r).toContain('aria-label="Save"'); // the Save button is an icon button
+      expect(r).toMatch(/name="standId"/);
+    }
+  });
+
+  it('T-655: without manage_store_settings the name is shown as text, with no Name box', async () => {
+    H.tables = { active: [{ id: 't-1', number: 1, name: 'Window' }], retired: [], canManage: false } as never;
+    const html = await section();
+    expect(html).toContain('Window');
+    expect(html).not.toContain('Name for table');
+    expect(html).not.toContain('Clear name');
   });
 
   it('lists the active numbers as chips in numeric order, with the count', async () => {
