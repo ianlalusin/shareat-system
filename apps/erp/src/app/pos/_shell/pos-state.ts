@@ -11,6 +11,8 @@ export interface PosStateBody {
   refillTables?: unknown[] | null;
   /** T-654 S2: today's sold-out marks of the store (the live list; every tablet greys the item within one poll). null for a person who neither sells nor asks for refills; absent from an older server. */
   soldOut?: { menuItemId: string; variantId: string | null }[] | null;
+  /** T-654 S2: the business day `soldOut` was made for (null when soldOut is; absent from an older server). */
+  soldOutDate?: string | null;
 }
 export interface PosState {
   body: PosStateBody | null;

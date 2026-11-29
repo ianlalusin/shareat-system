@@ -29,10 +29,11 @@ export function isSoldOut(marks: readonly SoldOutKey[], menuItemId: string, vari
   return marks.some((m) => m.menuItemId === menuItemId && (m.variantId === null || (variantId !== null && variantId !== undefined && m.variantId === variantId)));
 }
 
-/** The active marks of the store for its current business day. No authorization: the callers (the POS order path, the tablet's snapshot and poll, the drafter's tool) have their own. */
-export async function soldOutToday(tx: Tx, orgId: string, storeId: string, deps?: PosDeps): Promise<{ businessDate: string; marks: SoldOutKey[] }> {
-  const businessDate = await businessDateOf(tx, orgId, storeId, deps);
-  const rows = await soldOutRepo.activeMarks(tx, orgId, storeId, businessDate);
+/** The active marks of the store for its current business day (or, with `at`, for the day of that moment and the marks standing then). No authorization: the callers (the POS order path, the tablet's snapshot and poll, the drafter's tool) have their own. */
+export async function soldOutToday(tx: Tx, orgId: string, storeId: string, deps?: PosDeps, at?: Date): Promise<{ businessDate: string; marks: SoldOutKey[] }> {
+  // `at` is the moment of the EVENT (a sale's device time): the day it falls on, and only the marks set by then. Without it, the server's now.
+  const businessDate = await businessDateOf(tx, orgId, storeId, deps, at);
+  const rows = await soldOutRepo.activeMarks(tx, orgId, storeId, businessDate, at);
   return { businessDate, marks: rows.map((r) => ({ menuItemId: r.menuItemId, variantId: r.variantId })) };
 }
 
@@ -58,6 +59,8 @@ export async function markSoldOut(
   const businessDate = await businessDateOf(tx, actor.orgId, input.storeId, deps);
   if (await soldOutRepo.findActive(tx, actor.orgId, input.storeId, target.item.id, target.variantId, businessDate)) return { wrote: false, businessDate };
   const saved = await soldOutRepo.insertMark(tx, { orgId: actor.orgId, storeId: input.storeId, menuItemId: target.item.id, variantId: target.variantId, businessDate, setByPersonId: actor.personId });
+  // a second tablet marked the same thing at the same moment: it is marked, nothing more to write or announce
+  if (!saved) return { wrote: false, businessDate };
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'menu.sold_out_set',

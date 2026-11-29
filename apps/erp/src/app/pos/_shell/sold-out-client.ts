@@ -4,6 +4,8 @@
  *
  * The server decides everything (the store is the pairing's, `record_sale` is judged there, the business day is the store's): nothing here is trusted.
  */
+import { toBusinessDate } from '@shareat/core/datetime';
+
 export interface SoldOutMarkLike {
   readonly menuItemId: string;
   /** null = the whole item. */
@@ -15,6 +17,26 @@ export function markState(marks: readonly SoldOutMarkLike[], menuItemId: string,
   if (marks.some((m) => m.menuItemId === menuItemId && m.variantId === null)) return 'whole';
   if (variantId === null) return marks.some((m) => m.menuItemId === menuItemId) ? 'size' : 'none';
   return marks.some((m) => m.menuItemId === menuItemId && m.variantId === variantId) ? 'size' : 'none';
+}
+
+/**
+ * True when a line of this item and size cannot be sold: the whole item is marked, or this exact size is. The SAME rule as the server's `isSoldOut` (a mark on one size never blocks another).
+ * `variantId` null/undefined means the item's default size, which the caller resolves.
+ */
+export function blocksVariant(marks: readonly SoldOutMarkLike[], menuItemId: string, variantId: string | null | undefined): boolean {
+  return marks.some((m) => m.menuItemId === menuItemId && (m.variantId === null || (variantId !== null && variantId !== undefined && m.variantId === variantId)));
+}
+
+/**
+ * The marks that still hold on the tablet's own clock. A list is made for ONE business day (`marksDate`); when the tablet's business day (its clock minus the day-start hour, on the
+ * Manila calendar) is already a LATER one, yesterday's list is ignored: the next poll or snapshot brings today's. A list with no date (an older server) is trusted as it was; a list dated
+ * AHEAD of the clock (a day close moved the store to the next date early) is kept. This also covers the offline cache: a snapshot cached last night does not grey a dish this morning.
+ */
+export function marksHoldingNow<M extends SoldOutMarkLike>(marks: readonly M[], marksDate: string | null | undefined, nowMs: number, dayStartHour: number | null | undefined): readonly M[] {
+  if (typeof marksDate !== 'string' || marksDate === '') return marks;
+  const hour = typeof dayStartHour === 'number' && Number.isFinite(dayStartHour) ? dayStartHour : 0;
+  const tabletDay = toBusinessDate(new Date(nowMs - hour * 3_600_000));
+  return marksDate < tabletDay ? [] : marks;
 }
 
 export type SoldOutResult = { readonly ok: true; readonly wrote: boolean } | { readonly ok: false; readonly error: string };

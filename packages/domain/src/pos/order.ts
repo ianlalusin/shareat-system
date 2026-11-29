@@ -206,8 +206,8 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, ctx.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));
   const written: posV2Repo.NewSessionLine[] = [];
   let fresh = 0;
-  // T-654 S2: what the store marked sold out for today, read once for the whole batch (and only when there is something new to write).
-  let sold: Awaited<ReturnType<typeof soldOutToday>> | null = null;
+  // T-654 S2: what the store had marked sold out AT THE MOMENT OF EACH LINE (its own device time), read once per distinct moment (and only for a line that is new).
+  const soldAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
   for (const s of shaped) {
     const prior = existing.get(s.lineId);
     if (prior) {
@@ -220,7 +220,9 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     const asOf = await menus.at(s.at);
     const { item, variant, offer } = offerFor(asOf.menu, s.l.menuItemId, s.l.variantId);
     // T-654 S2: sold out today at this store (the whole item, or this size): refused here, so a tablet with a stale menu cannot sell it. The tablet greys it from the state poll.
-    sold ??= await soldOutToday(tx, actor.orgId, ctx.storeId);
+    // judged at the line's own time (`s.at`): an offline sale made before the mark and replayed after it still lands, on its own day; a sale after the mark is refused
+    let sold = soldAt.get(s.at.getTime());
+    if (!sold) soldAt.set(s.at.getTime(), (sold = await soldOutToday(tx, actor.orgId, ctx.storeId, undefined, s.at)));
     if (isSoldOut(sold.marks, item.id, variant.id)) throw refuse('pos: sold out today', soldOutSentence(item.name));
     if (item.itemType === 'refill') throw refuse('pos: refill via addLines', `${item.name} is a refill: ask for it from the refill screen.`);
     if (item.itemType === 'package' && session.mode !== 'dine_in') throw refuse('pos: package on take-out', 'A package can only be sold to a table, not take-out.');
@@ -519,7 +521,7 @@ export async function requestRefill(
   const packageVariants = new Set(live.filter((l) => l.kind === 'package').map((l) => l.menuItemVariantId));
   const menus = new MenuAt(tx, actor.orgId, input.storeId);
   const rows: posV2Repo.NewSessionLine[] = [];
-  let soldRefills: Awaited<ReturnType<typeof soldOutToday>> | null = null;
+  const soldRefillsAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
   for (const s of shaped) {
     const prior = existing.get(s.lineId);
     if (prior) {
@@ -533,7 +535,8 @@ export async function requestRefill(
     const { item, variant } = offerFor(menu, s.l.menuItemId, undefined);
     if (item.itemType !== 'refill' || !allowed.has(item.id)) throw refuse('pos: not a refill of the package', `${item.name} is not a refill of this table's package.`);
     // T-654 S2: a meat marked sold out today ("may pork po") cannot be asked for: refused here as well as greyed on the Refills screen.
-    soldRefills ??= await soldOutToday(tx, actor.orgId, input.storeId);
+    let soldRefills = soldRefillsAt.get(s.at.getTime());
+    if (!soldRefills) soldRefillsAt.set(s.at.getTime(), (soldRefills = await soldOutToday(tx, actor.orgId, input.storeId, undefined, s.at)));
     if (isSoldOut(soldRefills.marks, item.id, variant.id)) throw refuse('pos: refill sold out today', soldOutSentence(item.name));
     const chosen = refillFlavour(item, variant, s.l.optionValueIds);
     const flavourNames = variant.optionGroups.flatMap((g) => g.values.filter((v) => chosen.includes(v.id)).map((v) => v.name));

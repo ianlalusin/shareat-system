@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { peso } from '@/lib/format';
-import { asStoreMenu, closedPackages, closedPackagesText, displayUnitPrice, goneLines, groupHint, isOptionChoiceValid, needsChoiceSheet, orderableVariants, pickerCatalog, type MenuLike, type PickerItem, type Variant } from './menu-filter';
+import { asStoreMenu, closedPackages, closedPackagesText, displayUnitPrice, goneLines, soldOutLines, groupHint, isOptionChoiceValid, needsChoiceSheet, orderableVariants, pickerCatalog, type MenuLike, type PickerItem, type Variant } from './menu-filter';
 import { POS_NOTICE_DISMISS_MS } from '../_shell/constants';
 import { usePos } from '../_shell/pos-context';
 import { SoldOutControl } from '../_shell/SoldOutControl';
@@ -172,6 +172,8 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
   const setSheet = (item: PickerItem | null) => setSheetId(item?.id ?? null);
   // A package already picked whose window has since closed comes off the order, and the cashier is told (refills and a la carte lines are not judged).
   const gone = useMemo(() => goneLines(cart, menu, clock), [cart, menu, clock]);
+  // T-654 S2: a line whose item (or size) was marked sold out after it went into the cart is flagged and taken off before Send, with a plain sentence.
+  const soldGone = useMemo(() => soldOutLines(cart, menu, marks), [cart, menu, marks]);
   // The note dismisses itself (and goes with the panel when it closes: this state lives in the picker).
   useEffect(() => {
     if (note === null) return;
@@ -185,6 +187,13 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
     onChange(cart.filter((l) => !gone.includes(l)));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fires when the clock closes a window, not on every parent render
   }, [gone]);
+  useEffect(() => {
+    if (soldGone.length === 0) return;
+    const names = [...new Set(soldGone.map((l) => items.find((i) => i.id === l.itemId)?.name ?? 'An item'))];
+    setNote(`${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} sold out today, so ${names.length === 1 ? 'it was' : 'they were'} taken off the order.`);
+    onChange(cart.filter((l) => !soldGone.includes(l) && !gone.includes(l)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires when a mark arrives, not on every parent render
+  }, [soldGone]);
   const countOf = (itemId: string) => cart.filter((l) => l.itemId === itemId).reduce((n, l) => n + (items.find((i) => i.id === itemId)?.itemType === 'package' ? (heads ?? 1) : l.qty), 0);
 
   const add = (line: CartLine) => {
@@ -234,7 +243,9 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
                       data-erp-size="free"
                       disabled={!item.orderable}
                       aria-disabled={!item.orderable}
-                      className={`${ITEM} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
+                      className={`${ITEM} ${canMark ? 'select-none pb-14 [-webkit-touch-callout:none]' : ''} ${item.orderable ? idle : 'border-dashed border-surface-border bg-canvas text-muted'}`}
+                      // a long press opens the sold-out panel: the browser's own context menu (Android/Chrome fire it on a long press) must not open on top of it
+                      onContextMenu={canMark ? (e) => e.preventDefault() : undefined}
                       onClick={() => (press.current.fired ? (press.current.fired = false) : tap(item))}
                       onPointerDown={canMark ? () => (press.current.fired = false, press.current.timer = setTimeout(() => ((press.current.fired = true), setMarkFor(item.id)), LONG_PRESS_MS)) : undefined}
                       onPointerUp={() => press.current.timer && clearTimeout(press.current.timer)}

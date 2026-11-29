@@ -132,6 +132,20 @@ export function goneLines<L extends { itemId: string; variantId?: string }>(cart
   });
 }
 
+/**
+ * T-654 S2: cart lines of an item (or size) the store has marked sold out since the line was added. The cashier is told in plain words and the line comes off before Send; the server
+ * refuses it anyway. A line with no size is the item's default size, the same as the server reads it.
+ */
+export function soldOutLines<L extends { itemId: string; variantId?: string }>(cart: readonly L[], menu: StoreMenuV2 | ProjectedStoreMenu, soldOut: readonly { menuItemId: string; variantId: string | null }[]): L[] {
+  if (soldOut.length === 0) return [];
+  const m = asStoreMenu(menu);
+  return cart.filter((l) => {
+    const item = m.items.find((i) => i.id === l.itemId);
+    const variantId = l.variantId ?? item?.variants.find((x) => x.isDefault)?.id ?? item?.variants[0]?.id ?? null;
+    return soldOut.some((s) => s.menuItemId === l.itemId && (s.variantId === null || (variantId !== null && s.variantId === variantId)));
+  });
+}
+
 /** The variants the cashier can pick between: a sold-out size is not offered. */
 export const orderableVariants = (item: PickerItem): ProjectedVariant[] => [...item.variants].filter((v) => !item.soldOutVariantIds.includes(v.id) && storeAnswer(v, item.when).orderable).sort(compareVariantOrder);
 

@@ -12,7 +12,7 @@ import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { newDeviceId } from '../_orders/ids';
 import { usePos } from '../_shell/pos-context';
 import { SoldOutControl } from '../_shell/SoldOutControl';
-import { markState } from '../_shell/sold-out-client';
+import { blocksVariant } from '../_shell/sold-out-client';
 import type { KitchenTicket } from '../_kitchen/cards';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useMenuMeta } from '../_kitchen/use-menu-meta';
@@ -206,7 +206,7 @@ export function Refills() {
                 <ul className="space-y-1" aria-label={`Meats for ${table.label}`}>
                   {meats.map((m) => {
                     // T-654 S2: a meat the store marked sold out today ("may pork po") cannot be asked for: greyed here, and refused by the server too.
-                    const sold = markState(pos.soldOut ?? [], m.itemId, null) !== 'none';
+                    const sold = blocksVariant(pos.soldOut ?? [], m.itemId, m.defaultVariantId);
                     return (
                     <li key={m.itemId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1">
                       <span className={`min-w-0 text-base ${sold ? 'text-muted line-through' : ''}`}>

@@ -11,6 +11,8 @@ export interface RefillMeat {
   name: string;
   flavours: { id: string; name: string }[];
   flavourRequired: boolean;
+  /** The size a refill request is made at (the server resolves the default size too): a sold-out mark greys the meat only when it is whole-item or on THIS size. */
+  defaultVariantId: string | null;
 }
 
 export function refillMeats(menu: MenuLike, packageVariantId: string): RefillMeat[] {
@@ -20,9 +22,10 @@ export function refillMeats(menu: MenuLike, packageVariantId: string): RefillMea
   return (variant?.refillItemIds ?? []).flatMap((itemId) => {
     const item = items.get(itemId);
     if (item === undefined) return [];
-    const groups = (item.variants.find((v) => v.isDefault) ?? item.variants[0])?.optionGroups ?? [];
+    const defaultVariant = item.variants.find((v) => v.isDefault) ?? item.variants[0];
+    const groups = defaultVariant?.optionGroups ?? [];
     const onSale = groups.map((g) => ({ min: g.minSelections, values: g.values.filter((v) => v.channels.store.orderable) })).filter((g) => g.values.length > 0);
-    return [{ itemId, name: item.name, flavours: onSale.flatMap((g) => g.values.map((v) => ({ id: v.id, name: v.name }))), flavourRequired: onSale.some((g) => g.min > 0) }];
+    return [{ itemId, name: item.name, flavours: onSale.flatMap((g) => g.values.map((v) => ({ id: v.id, name: v.name }))), flavourRequired: onSale.some((g) => g.min > 0), defaultVariantId: defaultVariant?.id ?? null }];
   });
 }
 
