@@ -58,7 +58,9 @@ export async function discardDraftAction(fd: FormData): Promise<void> {
 export async function resolvePendingAction(fd: FormData): Promise<void> {
   const actor = await requireActor(LIST);
   const id = str(fd, 'conversationId');
-  const outcome = str(fd, 'outcome') === 'sent' ? 'sent' : 'not_sent';
+  const raw = str(fd, 'outcome');
+  if (raw !== 'sent' && raw !== 'not_sent') return await redirectWithFlash(pageOf(id), {}, { error: 'Choose whether the reply reached Facebook or not.' });
+  const outcome: 'sent' | 'not_sent' = raw;
   try {
     await withOrgPrincipal(actor.orgId, (tx) => resolvePendingSend(tx, actor, { conversationId: id, outcome }));
   } catch (err) {

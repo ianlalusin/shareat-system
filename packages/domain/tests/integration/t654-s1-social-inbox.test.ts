@@ -289,7 +289,7 @@ describe('T-654 S1 the inbox: stores, the 24-hour window, sending', () => {
       expect(e instanceof RefusalError, `expected a refusal, got ${String((e as Error | null)?.message)}`).toBe(true);
       return (e as RefusalError).userMessage as string;
     };
-    const s1 = await sentence({ status: 500, body: { error: { message: `Invalid OAuth access token ${c.secrets.pageToken}`, code: 1 } } });
+    const s1 = await sentence({ status: 400, body: { error: { message: `Invalid OAuth access token ${c.secrets.pageToken}`, code: 1 } } });
     expect(s1).toMatch(/did not accept/);
     expect(s1).not.toContain(c.secrets.pageToken);
     expect(await sentence({ status: 400, body: { error: { message: 'x', code: 190 } } })).toMatch(/refused the page token/);
@@ -769,7 +769,7 @@ describe('T-654 S1 audit: Send cannot double-send', () => {
     const w = await world('failed-retry');
     const c = await connect(w, w.storeA);
     const conv = await inbound(w, c, 'hi');
-    const bad = await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Try one' }, { ...deps, http: fakeGraph({ status: 500, body: {} }).http }).then(() => null, (e: unknown) => e);
+    const bad = await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Try one' }, { ...deps, http: fakeGraph({ status: 400, body: {} }).http }).then(() => null, (e: unknown) => e);
     expect(bad instanceof RefusalError).toBe(true);
     expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['failed']);
     const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
@@ -782,6 +782,8 @@ describe('T-654 S1 audit: Send cannot double-send', () => {
 
 describe('T-654 S1 re-audit: an unconfirmed send, settled by a person', () => {
   const outRows = (orgId: string) => sql<{ id: string; send_status: string; external_message_id: string | null; sent_at: Date | null }[]>`select id, send_status, external_message_id, sent_at from social_messages where org_id = ${orgId} and direction = 'out' and kind = 'message' order by created_at, id`;
+  /** Makes every pending reply of the org older than the 60 seconds a person must wait before settling it by hand (the age is judged by the database clock). */
+  const ageOut = (orgId: string) => sql`update social_messages set created_at = now() - interval '2 minutes' where org_id = ${orgId} and send_status = 'pending'`;
   const timesOut: HttpClient = async () => {
     throw new Error('timeout after 15000ms');
   };
@@ -816,7 +818,7 @@ describe('T-654 S1 re-audit: an unconfirmed send, settled by a person', () => {
     };
     const warn = vi.spyOn(logger, 'warn');
     try {
-      const e = await sendReply(flaky, w.manager, { conversationId: conv, body: 'a private reply text' }, { ...deps, http: fakeGraph({ status: 500, body: {} }).http }).then(() => null, (x: unknown) => x);
+      const e = await sendReply(flaky, w.manager, { conversationId: conv, body: 'a private reply text' }, { ...deps, http: fakeGraph({ status: 400, body: {} }).http }).then(() => null, (x: unknown) => x);
       expect(e instanceof RefusalError).toBe(true);
       expect((e as RefusalError).userMessage).toMatch(/could not confirm/);
       expect(String((e as RefusalError).userMessage)).not.toMatch(/deadlock|SECRETLEAK/);
@@ -835,6 +837,7 @@ describe('T-654 S1 re-audit: an unconfirmed send, settled by a person', () => {
     const conv = await inbound(w, c, 'hi');
     const run = runnerFor(w.orgId);
     await sendReply(run, w.manager, { conversationId: conv, body: 'One' }, { ...deps, http: timesOut }).catch(() => null);
+    await ageOut(w.orgId);
     const at = new Date('2030-01-02T03:04:05.000Z');
     expect(await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'sent' }, at))).toEqual({ resolved: 'sent' });
     const [one] = await outRows(w.orgId);
@@ -844,6 +847,7 @@ describe('T-654 S1 re-audit: an unconfirmed send, settled by a person', () => {
     expect(none instanceof RefusalError).toBe(true);
     // a second reply stuck pending, settled as NOT sent
     await sendReply(run, w.manager, { conversationId: conv, body: 'Two' }, { ...deps, http: timesOut }).catch(() => null);
+    await ageOut(w.orgId);
     expect(await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'not_sent' }))).toEqual({ resolved: 'not_sent' });
     expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['sent', 'failed']);
     const ok = await sendReply(run, w.manager, { conversationId: conv, body: 'Three' }, { ...deps, http: fakeGraph({ status: 200, body: { message_id: 'm3' } }).http });
@@ -853,11 +857,69 @@ describe('T-654 S1 re-audit: an unconfirmed send, settled by a person', () => {
     expect(JSON.stringify(audits)).not.toMatch(/One|Two/);
   });
 
+  it('a reply younger than 60 seconds cannot be settled and the page shows no buttons; older, it can [kills: a resolve of a send still in flight; a button shown for a young reply]', async () => {
+    const w = await world('resolve-young');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'One' }, { ...deps, http: timesOut }).catch(() => null);
+    for (const outcome of ['sent', 'not_sent'] as const) {
+      const e = await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome })).then(() => null, (x: unknown) => x);
+      expect(e instanceof RefusalError).toBe(true);
+      expect((e as RefusalError).userMessage).toBe('This reply is still being sent. Wait a minute, then check again.');
+    }
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['pending']);
+    const young = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
+    expect([young.hasPendingSend, young.pendingSendSettleable]).toEqual([true, false]);
+    // 59 seconds is still too young; the age is the database's, not the app clock's (a far-future app clock changes nothing)
+    await sql`update social_messages set created_at = now() - interval '59 seconds' where org_id = ${w.orgId} and send_status = 'pending'`;
+    const far = new Date(Date.now() + 86_400_000);
+    await expect(asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'not_sent' }, far))).rejects.toBeInstanceOf(RefusalError);
+    await ageOut(w.orgId);
+    const old = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
+    expect(old.pendingSendSettleable).toBe(true);
+    expect(await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'not_sent' }))).toEqual({ resolved: 'not_sent' });
+  });
+
+  it('when a person settled the row while the send was still in flight, the confirming write logs it and the send counts as done [kills: "pending reply is gone" shown to the user]', async () => {
+    const w = await world('resolve-race');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    const settleMidFlight: HttpClient = async () => {
+      await ageOut(w.orgId);
+      await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'not_sent' }));
+      return { status: 200, body: JSON.stringify({ message_id: 'm-late' }) };
+    };
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      const r = await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'a private reply text' }, { ...deps, http: settleMidFlight });
+      expect(r.messageId).toBeTruthy();
+      expect(warn).toHaveBeenCalled();
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('a private reply text');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('a 5xx, or a 2xx with no readable id, leaves the row pending (ambiguous) while a 4xx marks it failed [kills: a 5xx treated as nothing sent]', async () => {
+    for (const [tag, reply, status] of [
+      ['amb-500', { status: 500, body: {} }, 'pending'],
+      ['amb-2xx', { status: 200, body: {} }, 'pending'],
+      ['amb-400', { status: 400, body: {} }, 'failed'],
+    ] as const) {
+      const w = await world(tag);
+      const c = await connect(w, w.storeA);
+      const conv = await inbound(w, c, 'hi');
+      await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'x' }, { ...deps, http: fakeGraph(reply).http }).catch(() => null);
+      expect((await outRows(w.orgId)).map((r) => r.send_status), tag).toEqual([status]);
+    }
+  });
+
   it('resolving is refused without reply_social_messages at the conversation own store [kills: a resolve without the capability or at the wrong store]', async () => {
     const w = await world('resolve-auth');
     const c = await connect(w, w.storeA);
     const conv = await inbound(w, c, 'hi');
     await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'One' }, { ...deps, http: timesOut }).catch(() => null);
+    await ageOut(w.orgId);
     await expect(asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.staff, { conversationId: conv, outcome: 'sent' }))).rejects.toBeInstanceOf(AuthorizationError);
     // a manager of another organisation cannot even see it
     await expect(asOrg(w.other.orgId, (tx) => resolvePendingSend(tx, w.other.manager, { conversationId: conv, outcome: 'sent' }))).rejects.toThrow();

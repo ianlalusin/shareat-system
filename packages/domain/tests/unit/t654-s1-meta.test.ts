@@ -107,6 +107,14 @@ describe('sendMessengerText', () => {
         expect(r.reason).not.toMatch(/recipient|Param/);
       }
     }
+    const unconfirmed = 'We could not confirm this reply reached Facebook. Check the chat on Facebook, then mark it below.';
+    for (const [status, body] of [[500, { error: { code: 1 } }], [503, {}], [200, {}], [200, 'not an object'], [200, { message_id: '' }]] as const) {
+      expect(await sendMessengerText(fake(status, body).http, input), String(status)).toEqual({ ok: false, reason: unconfirmed, ambiguous: true });
+    }
+    const garbled: HttpClient = async () => ({ status: 200, body: '<html>' });
+    expect(await sendMessengerText(garbled, input)).toEqual({ ok: false, reason: unconfirmed, ambiguous: true });
+    const four = await sendMessengerText(fake(400, { error: { code: 100 } }).http, input);
+    expect(four.ok === false && four.ambiguous).toBeFalsy();
     const throwing: HttpClient = async () => {
       throw new Error(`socket hang up ${input.pageToken}`);
     };

@@ -79,7 +79,12 @@ export default async function ConversationPage({ params, searchParams }: { param
         <h2 id="reply-h" className="text-lg font-semibold">
           Reply
         </h2>
-        {view.hasPendingSend && (
+        {view.hasPendingSend && !view.pendingSendSettleable && (
+          <p className="text-sm text-muted" role="status">
+            Sending…
+          </p>
+        )}
+        {view.hasPendingSend && view.pendingSendSettleable && (
           <div className="space-y-3 rounded-lg border border-surface-border p-4" role="group" aria-label="Unconfirmed reply">
             <p className="text-sm">We could not confirm this reply reached Facebook. Check the chat on Facebook, then mark it below.</p>
             <div className="flex flex-wrap items-center gap-3">
