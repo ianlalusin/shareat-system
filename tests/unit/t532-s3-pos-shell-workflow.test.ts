@@ -26,9 +26,7 @@ describe('pos-shell-build.yml (T-532 S3)', () => {
     expect(text).toContain('SHELL_TARGET: ${{ matrix.target }}');
     expect(text).toContain('fail-fast: false');
     // concurrency lives on the job (matrix is not visible at workflow level) and names the target
-    expect(text).toMatch(/
-    concurrency:
-      group: pos-shell-.*matrix\.target/);
+    expect(text).toMatch(/\n    concurrency:\n      group: pos-shell-.*matrix\.target/);
     expect(text).not.toMatch(/^concurrency:/m);
   });
   it('runs on a GitHub-hosted runner, never the self-hosted one', () => {
