@@ -35,7 +35,7 @@ const add = (f: Fx, sessionId: string, item: { itemId: string; variantId: string
   );
 /** `size: true` marks the item's `variantId` only; otherwise the WHOLE item is marked (the fixture's items carry a variantId, which must not turn a whole-item mark into a size mark). */
 type Target = { itemId: string; variantId?: string | null; size?: true };
-const mark = (f: Fx, item: Target, who: Fx['counter'] = f.counter, storeId = f.storeId, deps = RATES) =>
+const mark = (f: Fx, item: Target, who: Fx['counter'] = f.counter, storeId = f.storeId, deps: typeof RATES & { now?: () => Date } = RATES) =>
   asOrg(f.orgId, (tx) => markSoldOut(tx, who, { storeId, menuItemId: item.itemId, variantId: item.size ? (item.variantId ?? null) : null }, deps));
 const clear = (f: Fx, item: Target, who: Fx['counter'] = f.counter, storeId = f.storeId) =>
   asOrg(f.orgId, (tx) => clearSoldOut(tx, who, { storeId, menuItemId: item.itemId, variantId: item.size ? (item.variantId ?? null) : null }, RATES));
@@ -256,10 +256,10 @@ describe('T-654 S2 audit: a sale is judged by what was marked when it was made',
     const sessionId = await openTable(f);
     const base = { storeId: f.storeId, pairingId: f.pairingId, sessionId };
     const lineAt = (item: { itemId: string; variantId: string }, when: Date) => ({ lineId: uuid(), menuItemId: item.itemId, variantId: item.variantId, qty: 1, addedAtDevice: when.toISOString() });
-    await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.pork, at(2))] }, { ...RATES, now: () => at(10) })); // before the mark: lands
-    const refused = await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.pork, at(8))] }, { ...RATES, now: () => at(10) })).then(() => null, (e: unknown) => e);
+    await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.pork, at(2))] })); // before the mark: lands
+    const refused = await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.pork, at(8))] })).then(() => null, (e: unknown) => e);
     expect(refused instanceof RefusalError && refused.userMessage).toBe('Pork belly is sold out today.');
-    await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.cola, at(8))] }, { ...RATES, now: () => at(10) }));
+    await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.cola, at(8))] }));
   });
 
   it('soldOutToday(at) reads the business day OF that moment, not the day the server happens to be on when it is asked [kills: the date taken from the server now]', async () => {
