@@ -26,16 +26,15 @@ function str(fd: FormData, name: string): string {
 export async function connectChannelAction(fd: FormData): Promise<void> {
   const actor = await requireActor(ROUTE);
   try {
-    await withOrgPrincipal(actor.orgId, (tx) =>
-      connectSocialChannel(tx, actor, {
-        storeId: str(fd, 'storeId'),
-        pageId: str(fd, 'pageId'),
-        pageName: str(fd, 'pageName'),
-        pageToken: String(fd.get('pageToken') ?? ''),
-        appSecret: String(fd.get('appSecret') ?? ''),
-        verifyToken: String(fd.get('verifyToken') ?? ''),
-      }),
-    );
+    // the domain owns the transactions: it must not hold one open across the call to Facebook
+    await connectSocialChannel((fn) => withOrgPrincipal(actor.orgId, fn), actor, {
+      storeId: str(fd, 'storeId'),
+      pageId: str(fd, 'pageId'),
+      pageName: str(fd, 'pageName'),
+      pageToken: String(fd.get('pageToken') ?? ''),
+      appSecret: String(fd.get('appSecret') ?? ''),
+      verifyToken: String(fd.get('verifyToken') ?? ''),
+    });
   } catch (err) {
     return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
   }
@@ -47,15 +46,13 @@ export async function editChannelAction(fd: FormData): Promise<void> {
   const actor = await requireActor(ROUTE);
   let replaced: string[];
   try {
-    ({ replaced } = await withOrgPrincipal(actor.orgId, (tx) =>
-      editSocialChannel(tx, actor, {
-        channelId: str(fd, 'channel'),
-        pageName: str(fd, 'pageName'),
-        pageToken: String(fd.get('pageToken') ?? ''),
-        appSecret: String(fd.get('appSecret') ?? ''),
-        verifyToken: String(fd.get('verifyToken') ?? ''),
-      }),
-    ));
+    ({ replaced } = await editSocialChannel((fn) => withOrgPrincipal(actor.orgId, fn), actor, {
+      channelId: str(fd, 'channel'),
+      pageName: str(fd, 'pageName'),
+      pageToken: String(fd.get('pageToken') ?? ''),
+      appSecret: String(fd.get('appSecret') ?? ''),
+      verifyToken: String(fd.get('verifyToken') ?? ''),
+    }));
   } catch (err) {
     return await redirectWithFlash(ROUTE, {}, { error: errorMessage(err) });
   }

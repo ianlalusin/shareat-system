@@ -289,6 +289,22 @@ export async function markSendFailed(tx: Tx, orgId: string, messageId: string): 
   await tx.execute(sql`update social_messages set send_status = 'failed' where org_id = ${orgId} and id = ${messageId} and send_status = 'pending'`);
 }
 
+/** The pending send of a conversation, if any (a stuck one: a person decides whether it reached Facebook). */
+export async function pendingSend(tx: Tx, orgId: string, conversationId: string): Promise<{ id: string } | null> {
+  const rows = await tx.execute(sql`select id from social_messages where org_id = ${orgId} and conversation_id = ${conversationId} and direction = 'out' and send_status = 'pending' limit 1`);
+  const row = rows[0] as { id: string } | undefined;
+  return row ? { id: row.id } : null;
+}
+
+/** Marks a stuck pending send as the person decided: 'sent' (it reached Facebook) or 'failed' (it did not). False when it was no longer pending. */
+export async function resolvePending(tx: Tx, orgId: string, messageId: string, outcome: 'sent' | 'failed', at: Date): Promise<boolean> {
+  const rows =
+    outcome === 'sent'
+      ? await tx.execute(sql`update social_messages set send_status = 'sent', sent_at = ${at.toISOString()}::timestamptz where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' returning id`)
+      : await tx.execute(sql`update social_messages set send_status = 'failed' where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' returning id`);
+  return rows.length > 0;
+}
+
 /** Atomically claims the latest customer message for drafting: only when it has no draft state yet. Null when it was already claimed (a draft made, tried or refused for a limit). */
 export async function claimLatestInboundForDraft(tx: Tx, orgId: string, conversationId: string): Promise<{ id: string } | null> {
   const rows = await tx.execute(sql`
@@ -304,14 +320,19 @@ export async function setDraftState(tx: Tx, orgId: string, messageId: string, st
   await tx.execute(sql`update social_messages set draft_state = ${state} where org_id = ${orgId} and id = ${messageId}`);
 }
 
-/** The drafts already made: in this conversation in the last hour, and on this channel (all its conversations) in the last 24 hours. */
-export async function recentDraftCounts(tx: Tx, orgId: string, conversationId: string, channelId: string, now: Date): Promise<{ conversationLastHour: number; channelLastDay: number }> {
+/**
+ * The draft ATTEMPTS already made: customer messages whose draft_state is drafting, drafted or failed, in this conversation in the last hour and on this channel in the last 24 hours.
+ * Counted by attempt (a model call was made or started), not by stored ai_draft rows, so a superseded, failed or empty call still spends the cap. The message being claimed right now
+ * (`exceptMessageId`, already 'drafting') is not counted against itself; a message refused for a limit never called the model and is not counted.
+ */
+export async function recentDraftCounts(tx: Tx, orgId: string, conversationId: string, channelId: string, now: Date, exceptMessageId: string): Promise<{ conversationLastHour: number; channelLastDay: number }> {
   const iso = now.toISOString();
   const rows = await tx.execute(sql`
     select count(*) filter (where m.conversation_id = ${conversationId} and m.created_at > ${iso}::timestamptz - interval '1 hour')::int as hour_n,
            count(*)::int as day_n
     from social_messages m join social_conversations c on c.id = m.conversation_id and c.org_id = m.org_id
-    where m.org_id = ${orgId} and m.kind = 'ai_draft' and c.channel_id = ${channelId} and m.created_at > ${iso}::timestamptz - interval '24 hours'`);
+    where m.org_id = ${orgId} and m.direction = 'in' and m.draft_state in ('drafting', 'drafted', 'failed') and m.id <> ${exceptMessageId}
+      and c.channel_id = ${channelId} and m.created_at > ${iso}::timestamptz - interval '24 hours'`);
   const r = rows[0] as { hour_n: number; day_n: number };
   return { conversationLastHour: Number(r.hour_n), channelLastDay: Number(r.day_n) };
 }

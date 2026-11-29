@@ -75,7 +75,7 @@ export async function draftReplyForConversation(run: TxRunner, orgId: string, co
       const day = toBusinessDate(now);
       const perHour = (await ruleValue(tx, orgId, 'social.draft_cap_per_conversation_hour', day)).count();
       const perDay = (await ruleValue(tx, orgId, 'social.draft_cap_per_channel_day', day)).count();
-      const made = await socialRepo.recentDraftCounts(tx, orgId, conversationId, head.channelId, now);
+      const made = await socialRepo.recentDraftCounts(tx, orgId, conversationId, head.channelId, now, claimed.id);
       if (made.conversationLastHour >= perHour) {
         await socialRepo.setDraftState(tx, orgId, claimed.id, 'hourly_limit');
         return { stop: 'hourly_limit' };

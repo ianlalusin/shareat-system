@@ -166,6 +166,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-654 S1: the retention purge (counts only; org scope).
   // T-654 S1: a staff member discarded an AI draft (entity = the deleted draft's id; the text is NOT in the payload). Store-scoped.
   def('social_message.discarded', 'customer', 'low', 'store', 'social_messages', 'T-654'),
+  // T-654 S1 re-audit: a person settled a reply stuck pending as "it reached Facebook" (sent) or "it did not" (failed). Entity = the social_messages row; no text. Store-scoped.
+  def('social_message.send_resolved', 'customer', 'normal', 'store', 'social_messages', 'T-654'),
   def('social_message.purged', 'data', 'normal', 'org', 'social_messages', 'T-654', ADMIN),
   def('document.issued', 'staff', 'normal', 'either', 'issued_documents', 'T-584'),
   def('document.revised', 'staff', 'high', 'either', 'issued_documents', 'T-584'),

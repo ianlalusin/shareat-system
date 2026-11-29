@@ -109,7 +109,16 @@ export async function fetchPageIdForToken(http: HttpClient, pageToken: string): 
   }
 }
 
-export type SendOutcome = { readonly ok: true; readonly messageId: string | null } | { readonly ok: false; readonly reason: string };
+/**
+ * `ok:false` with `ambiguous: true` means the request may have reached Facebook (a timeout or a network error after the request was sent): the caller must NOT treat it as "nothing was
+ * sent", and must not allow an automatic retry. Without `ambiguous`, Facebook answered with a refusal, so nothing was sent.
+ */
+export type SendOutcome =
+  | { readonly ok: true; readonly messageId: string | null }
+  | { readonly ok: false; readonly reason: string; readonly ambiguous?: false }
+  | { readonly ok: false; readonly reason: string; readonly ambiguous: true };
+
+export const SEND_UNCONFIRMED = 'We could not confirm this reply reached Facebook. Check the chat on Facebook, then mark it below.';
 
 const SEND_FAILED = 'Facebook did not accept the message, so nothing was sent. Try again in a moment; if it keeps failing, tell whoever looks after the system.';
 const TOKEN_REJECTED = 'Facebook refused the page token, so nothing was sent. An admin needs to paste a new page token in Settings > Inbox pages.';
@@ -126,7 +135,8 @@ export async function sendMessengerText(http: HttpClient, input: { pageToken: st
       timeoutMs: 15_000,
     });
   } catch {
-    return { ok: false, reason: SEND_FAILED };
+    // a timeout or a dropped connection: Facebook may well have received and delivered it
+    return { ok: false, reason: SEND_UNCONFIRMED, ambiguous: true };
   }
   let parsed: unknown = null;
   try {

@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import postgres from 'postgres';
 
 /**
@@ -32,6 +32,7 @@ import {
   listSocialChannels,
   purgeOldMessages,
   receiveWebhook,
+  resolvePendingSend,
   saveAiSettings,
   sendReply,
   setBusinessRule,
@@ -40,6 +41,7 @@ import {
   verifyWebhookHandshake,
 } from '@shareat/domain';
 import { toBusinessDate } from '@shareat/core/datetime';
+import { logger } from '@shareat/core/logger';
 import { MASTER, asOrg, makeWorld, readyHub, runnerFor, scripted, toolTexts, type Turn, type World } from './t641-ask-world';
 
 const sql = postgres(url, { max: 6 });
@@ -76,7 +78,7 @@ async function connect(w: World, storeId: string, who: World['admin'] = w.admin)
   const s = secrets();
   const pageId = uniquePageId();
   pageOfToken.set(s.pageToken, pageId);
-  const r = await asOrg(w.orgId, (tx) => connectSocialChannel(tx, who, { storeId, pageId, pageName: `Page ${pageId.slice(-4)}`, pageToken: s.pageToken, appSecret: s.appSecret, verifyToken: s.verifyToken }, deps));
+  const r = await connectSocialChannel(runnerFor(w.orgId), who, { storeId, pageId, pageName: `Page ${pageId.slice(-4)}`, pageToken: s.pageToken, appSecret: s.appSecret, verifyToken: s.verifyToken }, deps);
   return { id: r.channelId, pageId, storeId, secrets: s };
 }
 async function world(tag: string): Promise<World> {
@@ -324,20 +326,20 @@ describe('T-654 S1 the inbox: stores, the 24-hour window, sending', () => {
     const c = await connect(w, w.storeA);
     const s = secrets();
     const attempt = (who: World['admin']) =>
-      asOrg(w.orgId, (tx) => connectSocialChannel(tx, who, { storeId: w.storeA, pageId: uniquePageId(), pageName: 'X', pageToken: s.pageToken, appSecret: s.appSecret, verifyToken: s.verifyToken }, deps));
+      connectSocialChannel(runnerFor(w.orgId), who, { storeId: w.storeA, pageId: uniquePageId(), pageName: 'X', pageToken: s.pageToken, appSecret: s.appSecret, verifyToken: s.verifyToken }, deps);
     await expect(attempt(w.manager)).rejects.toBeInstanceOf(AuthorizationError);
     await expect(attempt(w.staff)).rejects.toBeInstanceOf(AuthorizationError);
-    await expect(asOrg(w.orgId, (tx) => editSocialChannel(tx, w.manager, { channelId: c.id, pageName: 'Hacked' }, deps))).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(editSocialChannel(runnerFor(w.orgId), w.manager, { channelId: c.id, pageName: 'Hacked' }, deps)).rejects.toBeInstanceOf(AuthorizationError);
     await expect(asOrg(w.orgId, (tx) => setSocialChannelStatus(tx, w.manager, { channelId: c.id, status: 'paused' }))).rejects.toBeInstanceOf(AuthorizationError);
     await expect(asOrg(w.orgId, (tx) => purgeOldMessages(tx, w.manager))).rejects.toBeInstanceOf(AuthorizationError);
     await expect(asOrg(w.orgId, (tx) => listSocialChannels(tx, w.manager))).rejects.toBeInstanceOf(AuthorizationError);
     // a blank secret box keeps the secret (the webhook still verifies with the OLD app secret); a typed one replaces it
-    const keep = await asOrg(w.orgId, (tx) => editSocialChannel(tx, w.admin, { channelId: c.id, pageName: 'Renamed' }, deps));
+    const keep = await editSocialChannel(runnerFor(w.orgId), w.admin, { channelId: c.id, pageName: 'Renamed' }, deps);
     expect(keep.replaced).toEqual([]);
     const raw = body(c.pageId, [{ text: 'still verifies' }]);
     expect((await receiveWebhook(raw, sign(raw, c.secrets.appSecret), deps)).status).toBe(200);
     const fresh = secrets();
-    const swap = await asOrg(w.orgId, (tx) => editSocialChannel(tx, w.admin, { channelId: c.id, pageName: 'Renamed', appSecret: fresh.appSecret }, deps));
+    const swap = await editSocialChannel(runnerFor(w.orgId), w.admin, { channelId: c.id, pageName: 'Renamed', appSecret: fresh.appSecret }, deps);
     expect(swap.replaced).toEqual(['app_secret']);
     const raw2 = body(c.pageId, [{ text: 'old secret' }]);
     expect((await receiveWebhook(raw2, sign(raw2, c.secrets.appSecret), deps)).status).toBe(401);
@@ -639,7 +641,7 @@ describe('T-654 S1 audit: the drafter cost and storage caps', () => {
 
 describe('T-654 S1 audit: a page is connected only with its own token', () => {
   const attempt = (w: World, input: Parameters<typeof connectSocialChannel>[2], d: Parameters<typeof connectSocialChannel>[3] = deps) =>
-    asOrg(w.orgId, (tx) => connectSocialChannel(tx, w.admin, input, d)).then(() => null, (e: unknown) => e);
+    connectSocialChannel(runnerFor(w.orgId), w.admin, input, d).then(() => null, (e: unknown) => e);
 
   it('a token that belongs to another page, an unknown token, or a failing Graph call is refused and nothing is saved [kills: a connect that trusts the typed page id]', async () => {
     const w = await world('own');
@@ -775,5 +777,177 @@ describe('T-654 S1 audit: Send cannot double-send', () => {
     const good = await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Try two' }, { ...deps, http: fakeGraph({ status: 200, body: { message_id: 'ok-1' } }).http });
     expect(good.messageId).toBeTruthy();
     expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['failed', 'sent']);
+  });
+});
+
+describe('T-654 S1 re-audit: an unconfirmed send, settled by a person', () => {
+  const outRows = (orgId: string) => sql<{ id: string; send_status: string; external_message_id: string | null; sent_at: Date | null }[]>`select id, send_status, external_message_id, sent_at from social_messages where org_id = ${orgId} and direction = 'out' and kind = 'message' order by created_at, id`;
+  const timesOut: HttpClient = async () => {
+    throw new Error('timeout after 15000ms');
+  };
+
+  it('a Graph timeout or network error leaves the row PENDING with the "could not confirm" sentence, and a second Send is refused: no double send [kills: a timeout reported as "nothing was sent"]', async () => {
+    const w = await world('ambig');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    const run = runnerFor(w.orgId);
+    const first = await sendReply(run, w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: timesOut }).then(() => null, (e: unknown) => e);
+    expect(first instanceof RefusalError).toBe(true);
+    expect((first as RefusalError).userMessage).toBe('We could not confirm this reply reached Facebook. Check the chat on Facebook, then mark it below.');
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['pending']);
+    const g = fakeGraph({ status: 200, body: { message_id: 'm-again' } });
+    const second = await sendReply(run, w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: g.http }).then(() => null, (e: unknown) => e);
+    expect((second as RefusalError).userMessage).toMatch(/Look at the conversation on Facebook/);
+    expect(g.calls).toHaveLength(0);
+    const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
+    expect(view.hasPendingSend).toBe(true);
+  });
+
+  it('when marking a refused send as failed itself throws, the row stays pending, the sentence is plain, and neither the sentence nor the log holds the DB error or the customer text [kills: a raw DB error on screen; a log with the reply]', async () => {
+    const w = await world('markfail');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    const real = runnerFor(w.orgId);
+    let n = 0;
+    const flaky: typeof real = (fn) => {
+      n++;
+      if (n === 2) return Promise.reject(new Error('deadlock detected on social_messages SECRETLEAK'));
+      return real(fn);
+    };
+    const warn = vi.spyOn(logger, 'warn');
+    try {
+      const e = await sendReply(flaky, w.manager, { conversationId: conv, body: 'a private reply text' }, { ...deps, http: fakeGraph({ status: 500, body: {} }).http }).then(() => null, (x: unknown) => x);
+      expect(e instanceof RefusalError).toBe(true);
+      expect((e as RefusalError).userMessage).toMatch(/could not confirm/);
+      expect(String((e as RefusalError).userMessage)).not.toMatch(/deadlock|SECRETLEAK/);
+      expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['pending']);
+      const logged = JSON.stringify(warn.mock.calls);
+      expect(logged).not.toContain('a private reply text');
+      expect(logged).not.toContain('SECRETLEAK');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('"It reached Facebook" sets sent with a time, "It did not reach Facebook" sets failed and Send works again; both are audited; nothing pending is refused [kills: a resolve that does not change the row; an unaudited resolve]', async () => {
+    const w = await world('resolve');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    const run = runnerFor(w.orgId);
+    await sendReply(run, w.manager, { conversationId: conv, body: 'One' }, { ...deps, http: timesOut }).catch(() => null);
+    const at = new Date('2030-01-02T03:04:05.000Z');
+    expect(await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'sent' }, at))).toEqual({ resolved: 'sent' });
+    const [one] = await outRows(w.orgId);
+    expect([one!.send_status, one!.sent_at?.toISOString()]).toEqual(['sent', at.toISOString()]);
+    // nothing is pending now
+    const none = await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'sent' })).then(() => null, (e: unknown) => e);
+    expect(none instanceof RefusalError).toBe(true);
+    // a second reply stuck pending, settled as NOT sent
+    await sendReply(run, w.manager, { conversationId: conv, body: 'Two' }, { ...deps, http: timesOut }).catch(() => null);
+    expect(await asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.manager, { conversationId: conv, outcome: 'not_sent' }))).toEqual({ resolved: 'not_sent' });
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['sent', 'failed']);
+    const ok = await sendReply(run, w.manager, { conversationId: conv, body: 'Three' }, { ...deps, http: fakeGraph({ status: 200, body: { message_id: 'm3' } }).http });
+    expect(ok.messageId).toBeTruthy();
+    const audits = await sql<{ entity_id: string; before: unknown; after: unknown }[]>`select entity_id, before, after from audit_log where org_id = ${w.orgId} and action = 'social_message.send_resolved' order by occurred_at, id`;
+    expect(audits.map((a) => (a.after as { sendStatus: string }).sendStatus)).toEqual(['sent', 'failed']);
+    expect(JSON.stringify(audits)).not.toMatch(/One|Two/);
+  });
+
+  it('resolving is refused without reply_social_messages at the conversation own store [kills: a resolve without the capability or at the wrong store]', async () => {
+    const w = await world('resolve-auth');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'One' }, { ...deps, http: timesOut }).catch(() => null);
+    await expect(asOrg(w.orgId, (tx) => resolvePendingSend(tx, w.staff, { conversationId: conv, outcome: 'sent' }))).rejects.toBeInstanceOf(AuthorizationError);
+    // a manager of another organisation cannot even see it
+    await expect(asOrg(w.other.orgId, (tx) => resolvePendingSend(tx, w.other.manager, { conversationId: conv, outcome: 'sent' }))).rejects.toThrow();
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['pending']);
+  });
+});
+
+describe('T-654 S1 re-audit: the draft caps count attempts', () => {
+  const today = () => toBusinessDate(new Date());
+  const setRule = (w: World, key: string, value: string) => asOrg(w.orgId, (tx) => setBusinessRule(tx, w.admin, { key, value, effectiveFrom: today(), reason: 'test cap' } as never));
+  const down: HttpClient = async () => ({ status: 500, body: '{}' });
+
+  it('failed and empty model calls spend the hourly cap, though no ai_draft row was stored [kills: a cap that counts stored drafts only]', async () => {
+    const w = await world('attempts');
+    const c = await connect(w, w.storeA);
+    await setRule(w, 'social.draft_cap_per_conversation_hour', '2');
+    const conv = await inbound(w, c, 'one');
+    const draft = (http: HttpClient) => draftReplyForConversation(runnerFor(w.orgId), w.orgId, conv, { masterKey: MASTER, http });
+    expect(await draft(down)).toEqual({ drafted: false, reason: 'unavailable' });
+    await inbound(w, c, 'two');
+    expect(await draft(scripted([{ text: '' }]).http)).toEqual({ drafted: false, reason: 'empty' });
+    await inbound(w, c, 'three');
+    const s = scripted([{ text: 'Hi po!' }]);
+    expect(await draft(s.http)).toEqual({ drafted: false, reason: 'hourly_limit' });
+    expect(s.count()).toBe(0);
+    expect(Number((await sql<{ n: string }[]>`select count(*)::text as n from social_messages where org_id = ${w.orgId} and kind = 'ai_draft'`)[0]!.n)).toBe(0);
+  });
+
+  it('the daily cap counts attempts across the page too [kills: a daily cap on stored drafts]', async () => {
+    const w = await world('attempts-day');
+    const c = await connect(w, w.storeA);
+    await setRule(w, 'social.draft_cap_per_channel_day', '2');
+    const a = await inbound(w, c, 'q1', '9101');
+    const b = await inbound(w, c, 'q2', '9102');
+    const d = await inbound(w, c, 'q3', '9103');
+    const run = (conv: string, http: HttpClient) => draftReplyForConversation(runnerFor(w.orgId), w.orgId, conv, { masterKey: MASTER, http });
+    expect((await run(a, down)).drafted).toBe(false);
+    expect((await run(b, down)).drafted).toBe(false);
+    const s = scripted([{ text: 'Hi po!' }]);
+    expect(await run(d, s.http)).toEqual({ drafted: false, reason: 'daily_limit' });
+    expect(s.count()).toBe(0);
+  });
+});
+
+describe('T-654 S1 re-audit: connect and edit check the page token with no transaction open', () => {
+  const idleInTx = async (): Promise<number> =>
+    Number((await sql<{ n: string }[]>`select count(*)::text as n from pg_stat_activity where datname = current_database() and state like 'idle in transaction%' and pid <> pg_backend_pid()`)[0]!.n);
+
+  it('the Graph call happens with no database transaction open, for connect and for edit [kills: the Graph call inside the transaction]', async () => {
+    const w = await world('notx');
+    const seen: number[] = [];
+    const watching: HttpClient = async (req) => {
+      seen.push(await idleInTx());
+      return meGraph(req);
+    };
+    const s = secrets();
+    const pageId = uniquePageId();
+    pageOfToken.set(s.pageToken, pageId);
+    const made = await connectSocialChannel(runnerFor(w.orgId), w.admin, { storeId: w.storeA, pageId, pageName: 'P', ...s }, { ...deps, http: watching });
+    const fresh = secrets();
+    pageOfToken.set(fresh.pageToken, pageId);
+    await editSocialChannel(runnerFor(w.orgId), w.admin, { channelId: made.channelId, pageName: 'P2', pageToken: fresh.pageToken }, { ...deps, http: watching });
+    expect(seen).toEqual([0, 0]);
+  });
+
+  it('editing with a NEW page token runs the same ownership check: another page token, an unknown one or a failing Graph is refused and nothing changes; the right one replaces [kills: an edit that stores any token]', async () => {
+    const w = await world('edit-own');
+    const c = await connect(w, w.storeA);
+    const other = secrets();
+    pageOfToken.set(other.pageToken, uniquePageId()); // a real token, for ANOTHER page
+    const run = runnerFor(w.orgId);
+    for (const pageToken of [other.pageToken, 'EAAG-never-minted-token-1234567890']) {
+      const e = await editSocialChannel(run, w.admin, { channelId: c.id, pageName: 'Hijack', pageToken }, deps).then(() => null, (x: unknown) => x);
+      expect(e instanceof RefusalError).toBe(true);
+      expect((e as RefusalError).userMessage).toMatch(/not for that page/);
+    }
+    const down: HttpClient = async () => {
+      throw new Error('network down');
+    };
+    expect((await editSocialChannel(run, w.admin, { channelId: c.id, pageName: 'Hijack', pageToken: secrets().pageToken }, { ...deps, http: down }).then(() => null, (x: unknown) => x)) instanceof RefusalError).toBe(true);
+    const [still] = await sql<{ page_name: string }[]>`select page_name from social_channels where id = ${c.id}`;
+    expect(still!.page_name).not.toBe('Hijack');
+    // a name-only edit needs no Graph call at all
+    const none: HttpClient = async () => {
+      throw new Error('must not be called');
+    };
+    expect((await editSocialChannel(run, w.admin, { channelId: c.id, pageName: 'Renamed' }, { ...deps, http: none })).replaced).toEqual([]);
+    // the page own new token replaces
+    const mine = secrets();
+    pageOfToken.set(mine.pageToken, c.pageId);
+    expect((await editSocialChannel(run, w.admin, { channelId: c.id, pageName: 'Renamed', pageToken: mine.pageToken }, deps)).replaced).toEqual(['page_token']);
   });
 });

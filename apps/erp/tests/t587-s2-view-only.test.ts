@@ -101,13 +101,13 @@ beforeEach(() => {
 });
 
 describe('T-587 S2 - the View only pill, one test per row', () => {
-  it('there is one entry per hub row (23 rows, 22 distinct routes), so no row is left untested', () => {
+  it('there is one entry per hub row (24 rows, 23 distinct routes), so no row is left untested', () => {
     const src = read(`${A}/settings/page.tsx`);
     const hubHrefs = [...src.matchAll(/<SettingsRow\s+href="([^"]+)"/g)].map((m) => m[1]);
     expect([...new Set(hubHrefs)].sort()).toEqual([...HREFS].sort());
     // T-640: 22 -> 23 (+/settings/ai-hub). T-655: 23 -> 23 rows (POS tablet approvals out, "Tables, discounts and charges" in); that new row shares /admin/stores with "Stores", so 22 distinct routes.
-    expect(hubHrefs.length).toBe(23);
-    expect(HREFS.length).toBe(22);
+    expect(hubHrefs.length).toBe(24); // T-654: 23 -> 24 (+/settings/social)
+    expect(HREFS.length).toBe(23); // T-654: 22 -> 23 (+/settings/social)
   });
 
   it.each(HREFS)('%s: without its write capability the row is View only (hidden when the route needs that same word); with it, no pill', async (href) => {

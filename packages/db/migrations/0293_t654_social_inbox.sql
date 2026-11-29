@@ -12,7 +12,7 @@
 --   capabilities manage_social_channels (org, admin) and reply_social_messages (store, manager; staff grantable): log_break_glass_approval re-created with the list (T-398 S6 pin).
 --
 -- GRANTS (ADR-012 s5 4a): social_channels UPDATE (name, secrets, status, updated_*); social_conversations UPDATE (the live columns) + DELETE (the retention purge);
--- social_messages DELETE (the retention purge) and NO UPDATE: a message is never edited. RLS ENABLE + FORCE and one org_isolation policy through app_current_org() on every table.
+-- social_messages DELETE (the retention purge) and UPDATE on FOUR columns only (draft_state, send_status, external_message_id, sent_at): a message's text is never edited. RLS ENABLE + FORCE and one org_isolation policy through app_current_org() on every table.
 -- LOCK BUDGET: lock_timeout 5s first; three new tables, one function, one CREATE OR REPLACE. Nothing existing is altered. No seed, no backfill (the new capabilities are held through
 -- the matrix, not person grants).
 
