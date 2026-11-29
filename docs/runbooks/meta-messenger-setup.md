@@ -58,7 +58,7 @@ From a personal Facebook account that is **not** an admin of the page, send the 
 
 - **24-hour rule.** Facebook lets the page reply only within 24 hours of the customer's last message. The inbox shows "Reply within 3h 12m" and "Window closed"; Send is off once it closes. A new message from the customer reopens the window.
 - **Pause.** Settings > Inbox pages > **Pause** makes the ERP ignore new messages from that page (nothing is stored, drafted or sent) until you **Resume**.
-- **Keeping messages.** Customer messages are kept 180 days by default (Business rules > Customer messages). **Purge old messages now** on the same page deletes the older ones.
+- **Keeping messages.** Customer messages are kept 180 days by default (Business rules > Customer messages). **Purge old messages now** on the same page deletes the older ones. ⚠️ The house has no scheduled or maintenance runner (the server's only start-up hook installs the file store), so nothing purges on its own: someone presses the button. A scheduled purge belongs with whatever runner is built first.
 - **Not covered yet:** comments on posts, Instagram, Google, Grab/Foodpanda, automatic sending, taking orders or payments in chat, and any stock figure. The AI only knows the store's name, address, phone and today's menu with prices.
 - **If a token stops working** (Facebook shows an error under the reply box), generate a new page token (step 2) and paste it with **Edit**.
 - **Rotating the app secret** in Meta: paste the new one with **Edit** at the same moment, or deliveries from Meta will be refused until you do.

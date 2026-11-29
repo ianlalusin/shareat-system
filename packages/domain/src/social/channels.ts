@@ -15,7 +15,11 @@ import { decryptSecret, encryptSecret } from '@shareat/ai';
 import { masterKeyOf, requireMasterKey, type HubDeps } from '../ai/shared';
 import { SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES } from '../field-rules/social';
 import { assertFieldRules } from '../shared/field-rules-assert';
+import { fetchHttpClient } from '@shareat/ai';
 import { gone, refuse } from '../shared/refusal';
+import { fetchPageIdForToken } from './meta';
+
+export const PAGE_CANNOT_BE_CONNECTED = 'This page cannot be connected.';
 
 export type SecretField = 'page_token' | 'app_secret' | 'verify_token';
 
@@ -45,8 +49,14 @@ export async function connectSocialChannel(
   const store = await socialRepo.storeInOrg(tx, actor.orgId, input.storeId);
   if (!store) throw gone(`social: store ${input.storeId.slice(0, 40)} not in org`, 'store');
   const master = requireMasterKey(deps);
+  // the token must be THIS page's own: asked of Facebook first, so nobody can probe which page ids are connected here or elsewhere without holding the page's token
+  const owned = await fetchPageIdForToken(deps.http ?? fetchHttpClient, v.pageToken ?? '');
+  if (owned === null || owned !== v.pageId) {
+    throw refuse('social: the page token does not belong to the page id', 'Facebook says this token is not for that page. Check the page id and paste a token made for that page.');
+  }
   if (await socialRepo.pageIdTaken(tx, 'facebook', v.pageId ?? '')) {
-    throw refuse('social: the page id is already connected', 'That Facebook page is already connected. Open it in the list below to change it.');
+    // the same sentence whoever holds the page: it does not say the page exists elsewhere
+    throw refuse('social: the page id is not available', PAGE_CANNOT_BE_CONNECTED);
   }
   const channelId = randomUUID();
   let saved: { id: string };
@@ -163,6 +173,30 @@ export async function openChannelSecrets(
   } catch {
     return null;
   }
+}
+
+/**
+ * The webhook's secrets for a set of channels, read in ONE transaction and opened in memory (the webhook used to open one transaction per connected page). A channel whose
+ * ciphertext cannot be opened is simply absent from the result.
+ */
+export async function openWebhookSecrets(
+  rows: readonly { orgId: string; channelId: string }[],
+  deps: HubDeps & { readonly readSecrets?: typeof socialRepo.webhookSecrets } = {},
+): Promise<Map<string, { appSecret: string; verifyToken: string }>> {
+  const out = new Map<string, { appSecret: string; verifyToken: string }>();
+  if (rows.length === 0) return out;
+  const master = requireMasterKey(deps);
+  for (const r of await (deps.readSecrets ?? socialRepo.webhookSecrets)(rows)) {
+    try {
+      out.set(r.channelId, {
+        appSecret: decryptSecret(r.appSecretEnc, master, secretContext(r.orgId, r.channelId, 'app_secret')),
+        verifyToken: decryptSecret(r.verifyTokenEnc, master, secretContext(r.orgId, r.channelId, 'verify_token')),
+      });
+    } catch {
+      // a ciphertext that cannot be opened: that page cannot verify anything
+    }
+  }
+  return out;
 }
 
 /** Whether the server can encrypt and open channel secrets (the same master key as the AI hub). The screen warns when it is not. */

@@ -34,10 +34,12 @@ import {
   receiveWebhook,
   saveAiSettings,
   sendReply,
+  setBusinessRule,
   setConversationDone,
   setSocialChannelStatus,
   verifyWebhookHandshake,
 } from '@shareat/domain';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { MASTER, asOrg, makeWorld, readyHub, runnerFor, scripted, toolTexts, type Turn, type World } from './t641-ask-world';
 
 const sql = postgres(url, { max: 6 });
@@ -46,7 +48,17 @@ afterAll(async () => {
   await sql.end({ timeout: 5 });
 });
 
-const deps = { masterKey: MASTER };
+// Graph is faked everywhere: GET /me?fields=id answers with the page id a token was minted for (registered by connect()); nothing touches the network.
+const pageOfToken = new Map<string, string>();
+const meGraph: HttpClient = async (req) => {
+  if (req.method === 'GET' && req.url.includes('/me?fields=id')) {
+    const token = (req.headers.authorization ?? '').replace('Bearer ', '');
+    const id = pageOfToken.get(token);
+    return id ? { status: 200, body: JSON.stringify({ id }) } : { status: 400, body: JSON.stringify({ error: { code: 190 } }) };
+  }
+  return { status: 500, body: '{}' };
+};
+const deps = { masterKey: MASTER, http: meGraph };
 let seq = 0;
 const secrets = () => {
   const n = `${Date.now()}-${++seq}`;
@@ -63,6 +75,7 @@ interface Chan {
 async function connect(w: World, storeId: string, who: World['admin'] = w.admin): Promise<Chan> {
   const s = secrets();
   const pageId = uniquePageId();
+  pageOfToken.set(s.pageToken, pageId);
   const r = await asOrg(w.orgId, (tx) => connectSocialChannel(tx, who, { storeId, pageId, pageName: `Page ${pageId.slice(-4)}`, pageToken: s.pageToken, appSecret: s.appSecret, verifyToken: s.verifyToken }, deps));
   return { id: r.channelId, pageId, storeId, secrets: s };
 }
@@ -94,7 +107,8 @@ function body(pageId: string, events: { psid?: string; text?: string; mid?: stri
 }
 const sign = (raw: Buffer, secret: string): string => `sha256=${createHmac('sha256', secret).update(raw).digest('hex')}`;
 const countMessages = async (orgId: string): Promise<number> => Number((await sql<{ n: string }[]>`select count(*)::text as n from social_messages where org_id = ${orgId}`)[0]!.n);
-const messageRows = (orgId: string) => sql<{ direction: string; kind: string; body: string; external_message_id: string | null }[]>`select direction, kind, body, external_message_id from social_messages where org_id = ${orgId} order by created_at, id`;
+const messageRows = (orgId: string) => sql<{ direction: string; kind: string; body: string; external_message_id: string | null }[]>`select direction, kind, body, external_message_id from social_messages where org_id = ${orgId} and send_status is distinct from 'failed' order by created_at, id`;
+const failedRows = (orgId: string) => sql<{ body: string }[]>`select body from social_messages where org_id = ${orgId} and send_status = 'failed'`;
 
 describe('T-654 S1 the webhook: signature, handshake, idempotence', () => {
   it('a bad or missing signature is refused 401 and NOTHING is stored [kills: a webhook that stores before it verifies]', async () => {
@@ -280,7 +294,8 @@ describe('T-654 S1 the inbox: stores, the 24-hour window, sending', () => {
     expect(await sentence({ status: 400, body: { error: { message: 'x', code: 10, error_subcode: 2018278 } } })).toMatch(/24-hour/);
     expect(await sentence({ status: 200, body: { message_id: 'm' } }, '   ')).toMatch(/1 to 2000/);
     const outs = (await messageRows(w.orgId)).filter((m) => m.direction === 'out');
-    expect(outs).toEqual([]);
+    expect(outs).toEqual([]); // nothing was stored as sent: a refused send leaves only a row marked failed, which no screen lists
+    expect((await failedRows(w.orgId)).length).toBe(3);
   });
 
   it('a paused page cannot send; secrets are never in any reader output [kills: a send through a paused page; a list that selects the ciphertext]', async () => {
@@ -459,9 +474,10 @@ describe('T-654 S1 retention', () => {
   it('the purge deletes messages older than social.message_retention_days (default 180) and the conversations left empty, keeps newer ones, audits counts only, and is admin only [kills: a purge that ignores the rule or deletes a live conversation]', async () => {
     const w = await world('purge');
     const c = await connect(w, w.storeA);
-    const old = await inbound(w, c, 'ancient customer text', '7771111', Date.now() - 200 * 24 * 60 * 60 * 1000);
+    const old = await inbound(w, c, 'ancient customer text', '7771111');
     const fresh = await inbound(w, c, 'recent customer text', '7772222');
     await sql`update social_messages set created_at = now() - interval '200 days' where org_id = ${w.orgId} and conversation_id = ${old}`;
+    await sql`update social_conversations set last_inbound_at = now() - interval '200 days', window_ends_at = now() - interval '199 days' where id = ${old}`;
     await expect(asOrg(w.orgId, (tx) => purgeOldMessages(tx, w.manager))).rejects.toBeInstanceOf(AuthorizationError);
     const r = await asOrg(w.orgId, (tx) => purgeOldMessages(tx, w.admin));
     expect(r).toEqual({ messages: 1, conversations: 1, days: 180 });
@@ -471,5 +487,293 @@ describe('T-654 S1 retention', () => {
     const [aud] = await sql<{ after: unknown }[]>`select after from audit_log where org_id = ${w.orgId} and action = 'social_message.purged'`;
     expect(aud!.after).toEqual({ days: 180, messages: 1, conversations: 1 });
     expect(JSON.stringify(aud)).not.toContain('customer text');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// PR #399 security audit fixes. MUTANTS (each goes red): the header-shape check removed or moved after the directory read (cheap-reject test); the secrets read once per channel
+// instead of once (one-read test); the draft claim removed (one-draft test); a cap ignored or hard-coded (cap tests); the 24-hour event-age check removed (stale test); the
+// Graph /me ownership check removed or compared loosely (ownership test); the page-taken sentence naming the page (taken test); the pending row not inserted before the Graph
+// call, or the unique index dropped (double-send tests); a failed send left pending (retry-after-failure test).
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+describe('T-654 S1 audit: the webhook rejects cheaply, reads secrets once, drops stale events', () => {
+  it('a missing or malformed signature header is a 401 BEFORE the directory, a transaction or a decrypt [kills: a reject placed after the channel read]', async () => {
+    let directoryCalls = 0;
+    let secretCalls = 0;
+    const spy = {
+      ...deps,
+      directory: async () => {
+        directoryCalls++;
+        return [];
+      },
+      readSecrets: async () => {
+        secretCalls++;
+        return [];
+      },
+    };
+    const raw = Buffer.from('{"object":"page","entry":[]}');
+    for (const header of [null, '', 'sha256=abc', `sha256=${'g'.repeat(64)}`, `sha256=${'A'.repeat(64)}`, `md5=${'a'.repeat(64)}`, `sha256=${'a'.repeat(65)}`]) {
+      expect((await receiveWebhook(raw, header, spy)).status, String(header)).toBe(401);
+    }
+    expect([directoryCalls, secretCalls]).toEqual([0, 0]);
+    // a well-formed header does go on to the read (and is then refused for not matching anything)
+    expect((await receiveWebhook(raw, `sha256=${'a'.repeat(64)}`, spy)).status).toBe(401);
+    expect(directoryCalls).toBe(1);
+  });
+
+  it('every connected page secrets are read in ONE call, however many pages and organisations [kills: one transaction per channel]', async () => {
+    const w1 = await world('one-read-a');
+    const w2 = await world('one-read-b');
+    const c1 = await connect(w1, w1.storeA);
+    const c2 = await connect(w1, w1.storeB);
+    const c3 = await connect(w2, w2.storeA);
+    let calls = 0;
+    const counting = {
+      ...deps,
+      readSecrets: async (rows: Parameters<typeof socialRepo.webhookSecrets>[0]) => {
+        calls++;
+        return socialRepo.webhookSecrets(rows);
+      },
+    };
+    const raw = body(c3.pageId, [{ text: 'hi from org two' }]);
+    const out = await receiveWebhook(raw, sign(raw, c3.secrets.appSecret), counting);
+    expect(out.status).toBe(200);
+    expect(calls).toBe(1);
+    const hs = await verifyWebhookHandshake({ mode: 'subscribe', token: c1.secrets.verifyToken, challenge: '42' }, counting);
+    expect(hs.ok).toBe(true);
+    expect(calls).toBe(2);
+    expect(c2.id).toBeTruthy();
+  });
+
+  it('an event stamped more than 24 hours ago is ignored and counted, never stored; one inside the window is stored [kills: a replayed old event stored and drafted]', async () => {
+    const w = await world('stale');
+    const c = await connect(w, w.storeA);
+    const raw = body(c.pageId, [
+      { text: 'ancient SECRET-OLD-TEXT', ts: Date.now() - 25 * 60 * 60 * 1000, psid: '8881' },
+      { text: 'recent enough', ts: Date.now() - 23 * 60 * 60 * 1000, psid: '8882' },
+    ]);
+    const out = await receiveWebhook(raw, sign(raw, c.secrets.appSecret), deps);
+    expect(out.status === 200 && [out.stored, out.stale]).toEqual([1, 1]);
+    expect((await messageRows(w.orgId)).map((m) => m.body)).toEqual(['recent enough']);
+  });
+});
+
+describe('T-654 S1 audit: the drafter cost and storage caps', () => {
+  const today = () => toBusinessDate(new Date());
+  const setRule = (w: World, key: string, value: string) => asOrg(w.orgId, (tx) => setBusinessRule(tx, w.admin, { key, value, effectiveFrom: today(), reason: 'test cap' } as never));
+  const draftOnce = (w: World, conv: string, s = turns([{ text: 'Hi po!' }])) => draftReplyForConversation(runnerFor(w.orgId), w.orgId, conv, { masterKey: MASTER, http: s.http });
+  const draftCount = async (w: World) => Number((await sql<{ n: string }[]>`select count(*)::text as n from social_messages where org_id = ${w.orgId} and kind = 'ai_draft'`)[0]!.n);
+
+  it('a customer message is drafted ONCE: a second run for the same latest message makes no model call and no second draft [kills: a drafter that drafts on every trigger]', async () => {
+    const w = await world('once');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'May pork po?');
+    const s = turns([{ text: 'Hi po!' }]);
+    expect((await draftOnce(w, conv, s)).drafted).toBe(true);
+    const again = await draftOnce(w, conv, s);
+    expect(again).toEqual({ drafted: false, reason: 'already' });
+    expect(s.count()).toBe(1);
+    expect(await draftCount(w)).toBe(1);
+    // a NEW customer message is drafted again
+    await inbound(w, c, 'and rice?');
+    expect((await draftOnce(w, conv, s)).drafted).toBe(true);
+    expect(await draftCount(w)).toBe(2);
+  });
+
+  it('over the hourly cap (a business rule, default 6) the message is stored with NO draft, the inbox says so, and no model call is made [kills: a cap ignored, hard-coded, or a refusal that stores nothing]', async () => {
+    const w = await world('hourly');
+    const c = await connect(w, w.storeA);
+    await setRule(w, 'social.draft_cap_per_conversation_hour', '2');
+    const conv = await inbound(w, c, 'one');
+    const s = turns([{ text: 'Hi po!' }]);
+    expect((await draftOnce(w, conv, s)).drafted).toBe(true);
+    await inbound(w, c, 'two');
+    expect((await draftOnce(w, conv, s)).drafted).toBe(true);
+    await inbound(w, c, 'three SPAMMED TEXT');
+    const third = await draftOnce(w, conv, s);
+    expect(third).toEqual({ drafted: false, reason: 'hourly_limit' });
+    expect(s.count()).toBe(2);
+    expect(await draftCount(w)).toBe(2);
+    // the customer third message is stored, and the conversation view says why there is no draft
+    expect((await messageRows(w.orgId)).filter((m) => m.direction === 'in').map((m) => m.body)).toEqual(['one', 'two', 'three SPAMMED TEXT']);
+    const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
+    expect(view.draft).toBeNull();
+    expect(view.draftNote).toBe('No AI draft: the hourly limit was reached.');
+    // raising the rule lets the NEXT message be drafted (the number is read from the rule, not written in code)
+    await setRule(w, 'social.draft_cap_per_conversation_hour', '3');
+    await inbound(w, c, 'four');
+    expect((await draftOnce(w, conv, s)).drafted).toBe(true);
+  });
+
+  it('the default hourly cap is 6: the seventh message in an hour has no draft [kills: a default that is not 6]', async () => {
+    const w = await world('hourly-default');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'm1');
+    const s = turns([{ text: 'Hi po!' }]);
+    const results: boolean[] = [];
+    for (let i = 1; i <= 7; i++) {
+      if (i > 1) await inbound(w, c, `m${i}`);
+      results.push((await draftOnce(w, conv, s)).drafted);
+    }
+    expect(results).toEqual([true, true, true, true, true, true, false]);
+  });
+
+  it('over the per-page daily cap (rule, default 300) a message of ANOTHER customer on that page has no draft either; another page is unaffected [kills: a daily cap that is per conversation or ignored]', async () => {
+    const w = await world('daily');
+    const a = await connect(w, w.storeA);
+    const b = await connect(w, w.storeB);
+    await setRule(w, 'social.draft_cap_per_channel_day', '2');
+    const s = turns([{ text: 'Hi po!' }]);
+    const c1 = await inbound(w, a, 'q1', '9001');
+    const c2 = await inbound(w, a, 'q2', '9002');
+    const c3 = await inbound(w, a, 'q3', '9003');
+    const other = await inbound(w, b, 'q on the other page', '9004');
+    expect((await draftOnce(w, c1, s)).drafted).toBe(true);
+    expect((await draftOnce(w, c2, s)).drafted).toBe(true);
+    expect(await draftOnce(w, c3, s)).toEqual({ drafted: false, reason: 'daily_limit' });
+    expect((await draftOnce(w, other, s)).drafted).toBe(true);
+    const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.admin, c3));
+    expect(view.draftNote).toBe('No AI draft: the daily limit for this page was reached.');
+  });
+});
+
+describe('T-654 S1 audit: a page is connected only with its own token', () => {
+  const attempt = (w: World, input: Parameters<typeof connectSocialChannel>[2], d: Parameters<typeof connectSocialChannel>[3] = deps) =>
+    asOrg(w.orgId, (tx) => connectSocialChannel(tx, w.admin, input, d)).then(() => null, (e: unknown) => e);
+
+  it('a token that belongs to another page, an unknown token, or a failing Graph call is refused and nothing is saved [kills: a connect that trusts the typed page id]', async () => {
+    const w = await world('own');
+    const s = secrets();
+    const mine = uniquePageId();
+    pageOfToken.set(s.pageToken, mine);
+    const typed = uniquePageId(); // not the page the token is for
+    const e1 = await attempt(w, { storeId: w.storeA, pageId: typed, pageName: 'Wrong id', ...s });
+    expect(e1 instanceof RefusalError).toBe(true);
+    expect((e1 as RefusalError).userMessage).toMatch(/not for that page/);
+    const e2 = await attempt(w, { storeId: w.storeA, pageId: mine, pageName: 'Unknown token', ...s, pageToken: 'EAAG-never-minted-token-1234567890' });
+    expect(e2 instanceof RefusalError).toBe(true);
+    const down: HttpClient = async () => {
+      throw new Error('network down');
+    };
+    const e3 = await attempt(w, { storeId: w.storeA, pageId: mine, pageName: 'Graph down', ...s }, { ...deps, http: down });
+    expect(e3 instanceof RefusalError).toBe(true);
+    expect((await sql`select id from social_channels where org_id = ${w.orgId}`).length).toBe(0);
+    // the right token for the right page connects
+    expect(await attempt(w, { storeId: w.storeA, pageId: mine, pageName: 'Right', ...s })).toBeNull();
+  });
+
+  it('the Graph check sends the token as a header on GET /me?fields=id and never in the URL [kills: a token leaked into a logged URL]', async () => {
+    const w = await world('own-wire');
+    const s = secrets();
+    const pageId = uniquePageId();
+    const seen: { url: string; method?: string; auth?: string }[] = [];
+    const http: HttpClient = async (req) => {
+      seen.push({ url: req.url, ...(req.method ? { method: req.method } : {}), ...(req.headers.authorization ? { auth: req.headers.authorization } : {}) });
+      return { status: 200, body: JSON.stringify({ id: pageId }) };
+    };
+    expect(await attempt(w, { storeId: w.storeA, pageId, pageName: 'Wire', ...s }, { ...deps, http })).toBeNull();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.method).toBe('GET');
+    expect(seen[0]!.url).toMatch(/\/me\?fields=id$/);
+    expect(seen[0]!.url).not.toContain(s.pageToken);
+    expect(seen[0]!.auth).toBe(`Bearer ${s.pageToken}`);
+  });
+
+  it('a page that is already connected (here or in another organisation) gets ONE sentence that does not say it exists elsewhere [kills: a message that reveals another org page]', async () => {
+    const w1 = await world('taken-a');
+    const w2 = await world('taken-b');
+    const first = await connect(w1, w1.storeA);
+    // a second org that genuinely holds a token for the same page id gets the same plain sentence as the same org
+    const s = secrets();
+    pageOfToken.set(s.pageToken, first.pageId);
+    const other = await attempt(w2, { storeId: w2.storeA, pageId: first.pageId, pageName: 'Dup', ...s });
+    const same = await attempt(w1, { storeId: w1.storeB, pageId: first.pageId, pageName: 'Dup', ...s });
+    for (const e of [other, same]) {
+      expect(e instanceof RefusalError).toBe(true);
+      expect((e as RefusalError).userMessage).toBe('This page cannot be connected.');
+      expect(JSON.stringify([(e as RefusalError).userMessage, (e as Error).message])).not.toMatch(/already|another|elsewhere|organi[sz]ation/i);
+    }
+    expect((await sql`select id from social_channels where org_id = ${w2.orgId}`).length).toBe(0);
+  });
+});
+
+describe('T-654 S1 audit: Send cannot double-send', () => {
+  const outRows = (orgId: string) => sql<{ send_status: string; external_message_id: string | null; sent_at: Date | null }[]>`select send_status, external_message_id, sent_at from social_messages where org_id = ${orgId} and direction = 'out' and kind = 'message' order by created_at, id`;
+
+  it('two Sends at the same moment reach Meta ONCE: the second is refused by the pending row [kills: no pending row before the Graph call, or a missing unique index]', async () => {
+    const w = await world('dbl');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    let sends = 0;
+    const slow: HttpClient = async () => {
+      sends++;
+      await new Promise((r) => setTimeout(r, 300));
+      return { status: 200, body: JSON.stringify({ message_id: 'mid-1' }) };
+    };
+    const results = await Promise.allSettled([
+      sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: slow }),
+      sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: slow }),
+    ]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const rejected = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(rejected.reason instanceof RefusalError).toBe(true);
+    expect((rejected.reason as RefusalError).userMessage).toMatch(/still being sent/);
+    expect(sends).toBe(1);
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['sent']);
+  });
+
+  it('the pending row exists while Meta is being called, and becomes sent with the Meta message id [kills: a row written only after the call]', async () => {
+    const w = await world('pend');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    let during: string[] = [];
+    const watching: HttpClient = async () => {
+      during = (await outRows(w.orgId)).map((r) => r.send_status);
+      return { status: 200, body: JSON.stringify({ message_id: 'mid-77' }) };
+    };
+    await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: watching });
+    expect(during).toEqual(['pending']);
+    const rows = await outRows(w.orgId);
+    expect(rows).toHaveLength(1);
+    expect([rows[0]!.send_status, rows[0]!.external_message_id, rows[0]!.sent_at !== null]).toEqual(['sent', 'mid-77', true]);
+  });
+
+  it('a failed DB write AFTER Meta accepted leaves the row pending, so a retry is refused and Meta is not called again [kills: a retry that double-sends]', async () => {
+    const w = await world('retry');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    const g = fakeGraph({ status: 200, body: { message_id: 'mid-9' } });
+    const real = runnerFor(w.orgId);
+    let n = 0;
+    const flaky: typeof real = (fn) => {
+      n++;
+      if (n === 2) return Promise.reject(new Error('connection lost while confirming'));
+      return real(fn);
+    };
+    const first = await sendReply(flaky, w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: g.http }).then(() => null, (e: unknown) => e);
+    expect(first).toBeInstanceOf(Error);
+    expect(g.calls).toHaveLength(1);
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['pending']);
+    const retry = await sendReply(real, w.manager, { conversationId: conv, body: 'Yes po!' }, { ...deps, http: g.http }).then(() => null, (e: unknown) => e);
+    expect(retry instanceof RefusalError).toBe(true);
+    expect((retry as RefusalError).userMessage).toMatch(/Look at the conversation on Facebook/);
+    expect(g.calls).toHaveLength(1);
+    // the screen lists the pending reply as "not confirmed", never as sent
+    const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
+    expect(view.messages.filter((m) => m.direction === 'out').map((m) => m.sendStatus)).toEqual(['pending']);
+  });
+
+  it('a send Meta REFUSES marks the row failed (not listed) and the next Send is allowed [kills: a failed send left pending forever]', async () => {
+    const w = await world('failed-retry');
+    const c = await connect(w, w.storeA);
+    const conv = await inbound(w, c, 'hi');
+    const bad = await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Try one' }, { ...deps, http: fakeGraph({ status: 500, body: {} }).http }).then(() => null, (e: unknown) => e);
+    expect(bad instanceof RefusalError).toBe(true);
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['failed']);
+    const view = await asOrg(w.orgId, (tx) => getConversationView(tx, w.manager, conv));
+    expect(view.messages.filter((m) => m.direction === 'out')).toEqual([]);
+    const good = await sendReply(runnerFor(w.orgId), w.manager, { conversationId: conv, body: 'Try two' }, { ...deps, http: fakeGraph({ status: 200, body: { message_id: 'ok-1' } }).http });
+    expect(good.messageId).toBeTruthy();
+    expect((await outRows(w.orgId)).map((r) => r.send_status)).toEqual(['failed', 'sent']);
   });
 });

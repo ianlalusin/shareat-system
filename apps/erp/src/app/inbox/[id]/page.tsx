@@ -68,7 +68,7 @@ export default async function ConversationPage({ params, searchParams }: { param
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
                 <p className={`mt-1 text-xs ${m.direction === 'out' ? 'text-white/80' : 'text-muted'}`}>
                   {m.direction === 'out' ? `${m.sentByName ?? 'Staff'} · ` : ''}
-                  {when(m.sentAt ?? m.createdAt)}
+                  {m.sendStatus === 'pending' ? 'Sending, not confirmed yet' : when(m.sentAt ?? m.createdAt)}
                 </p>
               </div>
             </li>
@@ -79,6 +79,7 @@ export default async function ConversationPage({ params, searchParams }: { param
         <h2 id="reply-h" className="text-lg font-semibold">
           Reply
         </h2>
+        {view.draft === null && view.draftNote !== null && <p className="text-sm text-muted">{view.draftNote}</p>}
         {view.draft !== null && <p className="text-sm text-muted">The AI drafted this reply. Check the facts, edit it, then press Send; or discard it.</p>}
         <ReplyForm conversationId={head.id} draft={view.draft?.body ?? ''} blockedReason={view.sendBlockedReason} />
         {view.draft !== null && (

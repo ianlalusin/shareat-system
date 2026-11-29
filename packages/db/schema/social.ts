@@ -22,6 +22,11 @@ import { stores } from './stores';
 export const SOCIAL_PLATFORMS = ['facebook'] as const;
 export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 
+export const SOCIAL_DRAFT_STATES = ['drafting', 'drafted', 'failed', 'hourly_limit', 'daily_limit'] as const;
+export type SocialDraftState = (typeof SOCIAL_DRAFT_STATES)[number];
+export const SOCIAL_SEND_STATUSES = ['pending', 'sent', 'failed'] as const;
+export type SocialSendStatus = (typeof SOCIAL_SEND_STATUSES)[number];
+
 export const socialChannels = pgTable(
   'social_channels',
   {
@@ -113,6 +118,10 @@ export const socialMessages = pgTable(
     externalMessageId: text('external_message_id'),
     sentByPersonId: uuid('sent_by_person_id'),
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    /** A customer message: where its AI draft stands (null = nothing tried yet). Never set on any other row. */
+    draftState: text('draft_state', { enum: SOCIAL_DRAFT_STATES }),
+    /** A staff reply: pending (inserted BEFORE the Graph call, so a retry cannot double-send), sent, or failed. Never set on any other row. */
+    sendStatus: text('send_status', { enum: SOCIAL_SEND_STATUSES }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -120,12 +129,15 @@ export const socialMessages = pgTable(
     uniqueIndex('social_messages_external_unique').on(t.orgId, t.externalMessageId).where(sql`${t.externalMessageId} is not null`),
     check('social_messages_direction_check', sql`${t.direction} in ('in', 'out')`),
     check('social_messages_kind_check', sql`${t.kind} in ('message', 'ai_draft')`),
+    check('social_messages_draft_state_check', sql`${t.draftState} is null or (${t.direction} = 'in' and ${t.draftState} in ('drafting', 'drafted', 'failed', 'hourly_limit', 'daily_limit'))`),
+    check('social_messages_send_status_check', sql`${t.sendStatus} is null or (${t.direction} = 'out' and ${t.kind} = 'message' and ${t.sendStatus} in ('pending', 'sent', 'failed'))`),
+    uniqueIndex('social_messages_one_pending_send_idx').on(t.orgId, t.conversationId).where(sql`${t.sendStatus} = 'pending'`),
     check('social_messages_body_check', sql`char_length(${t.body}) between 1 and 2000`),
     check(
       'social_messages_shape_check',
       sql`(${t.direction} = 'in' and ${t.kind} = 'message' and ${t.sentByPersonId} is null and ${t.sentAt} is null)
         or (${t.direction} = 'out' and ${t.kind} = 'ai_draft' and ${t.sentByPersonId} is null and ${t.sentAt} is null)
-        or (${t.direction} = 'out' and ${t.kind} = 'message' and ${t.sentByPersonId} is not null and ${t.sentAt} is not null)`,
+        or (${t.direction} = 'out' and ${t.kind} = 'message' and ${t.sentByPersonId} is not null and (((${t.sendStatus} = 'pending' or ${t.sendStatus} = 'failed') and ${t.sentAt} is null) or (${t.sendStatus} is distinct from 'pending' and ${t.sendStatus} is distinct from 'failed' and ${t.sentAt} is not null)))`,
     ),
     foreignKey({ columns: [t.orgId, t.conversationId], foreignColumns: [socialConversations.orgId, socialConversations.id], name: 'social_messages_conversation_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.sentByPersonId], foreignColumns: [persons.orgId, persons.id], name: 'social_messages_sent_by_same_org_fk' }).onDelete('restrict'),

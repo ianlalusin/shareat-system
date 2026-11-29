@@ -17,6 +17,12 @@ export const GRAPH_VERSION = 'v21.0';
 export const MAX_WEBHOOK_BYTES = 256 * 1024;
 export const MAX_MESSAGE_CHARS = 2000;
 
+/** The only shape a signature header may have. Checked BEFORE any database read, so a request with no valid-looking header costs nothing. */
+export const SIGNATURE_SHAPE = /^sha256=[0-9a-f]{64}$/;
+
+/** An event older than this is not stored (Meta retries for a day at most; an older timestamp is a replay). */
+export const MAX_EVENT_AGE_MS = 24 * 60 * 60 * 1000;
+
 /** True when `header` is `sha256=<hex>` and the hex is the HMAC-SHA256 of `raw` under `appSecret`. Constant time; any other shape is false. */
 export function signatureMatches(raw: Buffer | string, header: string | null | undefined, appSecret: string): boolean {
   if (!header || !header.startsWith('sha256=')) return false;
@@ -80,6 +86,27 @@ export function parseWebhook(raw: Buffer | string): InboundEvent[] | null {
     }
   }
   return out;
+}
+
+/**
+ * GET /me?fields=id with a PAGE token answers with that page's own id. A connect form uses it to prove the token belongs to the page id typed next to it.
+ * Returns the id, or null on any failure; nothing from Meta's reply (it can echo a token) is kept or shown.
+ */
+export async function fetchPageIdForToken(http: HttpClient, pageToken: string): Promise<string | null> {
+  try {
+    const res = await http({
+      url: `https://graph.facebook.com/${GRAPH_VERSION}/me?fields=id`,
+      method: 'GET',
+      headers: { authorization: `Bearer ${pageToken}` },
+      body: '',
+      timeoutMs: 15_000,
+    });
+    if (res.status < 200 || res.status >= 300) return null;
+    const parsed: unknown = JSON.parse(res.body);
+    return isObj(parsed) && typeof parsed.id === 'string' && /^[0-9]{5,30}$/.test(parsed.id) ? parsed.id : null;
+  } catch {
+    return null;
+  }
 }
 
 export type SendOutcome = { readonly ok: true; readonly messageId: string | null } | { readonly ok: false; readonly reason: string };

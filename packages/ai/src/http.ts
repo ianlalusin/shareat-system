@@ -9,6 +9,8 @@ export interface HttpRequest {
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
   readonly timeoutMs: number;
+  /** POST unless said otherwise. A GET sends no body. */
+  readonly method?: 'GET' | 'POST';
 }
 export interface HttpResponse {
   readonly status: number;
@@ -48,7 +50,7 @@ export const fetchHttpClient: HttpClient = async (req) => {
   const timer = setTimeout(() => ctl.abort(), req.timeoutMs);
   try {
     // `redirect: 'error'`: a provider never redirects an API call, and following one would send the key header to wherever it points
-    const res = await fetch(req.url, { method: 'POST', headers: { ...req.headers }, body: req.body, signal: ctl.signal, redirect: 'error' });
+    const res = await fetch(req.url, { method: req.method ?? 'POST', headers: { ...req.headers }, ...((req.method ?? 'POST') === 'POST' ? { body: req.body } : {}), signal: ctl.signal, redirect: 'error' });
     return { status: res.status, body: await readCappedBody(res) };
   } catch (e) {
     if (e instanceof AiProviderError) throw e;

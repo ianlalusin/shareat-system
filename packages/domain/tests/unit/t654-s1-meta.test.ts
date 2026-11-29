@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { HttpClient } from '@shareat/ai';
-import { parseWebhook, secretsEqual, sendMessengerText, signatureMatches } from '../../src/social/meta';
+import { fetchPageIdForToken, MAX_EVENT_AGE_MS, parseWebhook, SIGNATURE_SHAPE, secretsEqual, sendMessengerText, signatureMatches } from '../../src/social/meta';
 import { menuToText, localNow, SOCIAL_TOOLS } from '../../src/social/drafter-tools';
 import { DRAFT_SYSTEM_PROMPT, transcriptTurn } from '../../src/social/drafter';
 import { windowState } from '../../src/social/inbox';
@@ -198,5 +198,39 @@ describe('the field rules never repeat a secret', () => {
     expect(checkAll(SOCIAL_REPLY_RULES, { body: 'Hi po' }).ok).toBe(true);
     expect(checkAll(SOCIAL_REPLY_RULES, { body: '   ' }).ok).toBe(false);
     expect(checkAll(SOCIAL_REPLY_RULES, { body: 'x'.repeat(2001) }).ok).toBe(false);
+  });
+});
+
+describe('PR #399 audit: the cheap reject shape, the event age, the page-id probe', () => {
+  it('SIGNATURE_SHAPE accepts only sha256= and exactly 64 lowercase hex characters [kills: a shape check that lets a short, long or upper-case header through to the database]', () => {
+    expect(SIGNATURE_SHAPE.test('sha256=' + 'a'.repeat(64))).toBe(true);
+    expect(SIGNATURE_SHAPE.test('sha256=' + '0123456789abcdef'.repeat(4))).toBe(true);
+    for (const bad of ['', 'sha256=', 'sha256=' + 'a'.repeat(63), 'sha256=' + 'a'.repeat(65), 'sha256=' + 'A'.repeat(64), 'sha256=' + 'g'.repeat(64), 'md5=' + 'a'.repeat(64), ' sha256=' + 'a'.repeat(64), 'sha256=' + 'a'.repeat(64) + '\n']) {
+      expect(SIGNATURE_SHAPE.test(bad), JSON.stringify(bad)).toBe(false);
+    }
+  });
+  it('an event older than 24 hours is stale; the limit is exactly one day [kills: a limit that is not 24 hours]', () => {
+    expect(MAX_EVENT_AGE_MS).toBe(24 * 60 * 60 * 1000);
+  });
+  it('fetchPageIdForToken is a GET of /me?fields=id with the token in the Authorization header, and returns only a well-formed id [kills: a token in the URL, a POST, or an id taken from anywhere]', async () => {
+    const seen: { url: string; method?: string; headers: Readonly<Record<string, string>> }[] = [];
+    const ok: HttpClient = async (req) => {
+      seen.push({ url: req.url, ...(req.method ? { method: req.method } : {}), headers: req.headers });
+      return { status: 200, body: JSON.stringify({ id: '112233445566' }) };
+    };
+    expect(await fetchPageIdForToken(ok, 'EAAG-secret-token')).toBe('112233445566');
+    expect(seen[0]!.method).toBe('GET');
+    expect(seen[0]!.url).toMatch(/graph\.facebook\.com\/v[0-9.]+\/me\?fields=id$/);
+    expect(seen[0]!.url).not.toContain('EAAG-secret-token');
+    expect(seen[0]!.headers.authorization).toBe('Bearer EAAG-secret-token');
+    const reply = (status: number, body: unknown): HttpClient => async () => ({ status, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    expect(await fetchPageIdForToken(reply(200, { id: 'not-a-page-id' }), 't')).toBeNull();
+    expect(await fetchPageIdForToken(reply(200, { id: 123456789 }), 't')).toBeNull();
+    expect(await fetchPageIdForToken(reply(200, '<html>'), 't')).toBeNull();
+    expect(await fetchPageIdForToken(reply(400, { error: { code: 190, message: 'bad token EAAG-secret-token' } }), 't')).toBeNull();
+    const down: HttpClient = async () => {
+      throw new Error('network down EAAG-secret-token');
+    };
+    expect(await fetchPageIdForToken(down, 't')).toBeNull();
   });
 });
