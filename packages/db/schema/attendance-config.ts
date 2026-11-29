@@ -79,7 +79,7 @@ export type PayrollPeriodType = (typeof PAYROLL_PERIOD_TYPES)[number];
 export const OVERTIME_MODES = ['multiplier', 'fixed'] as const;
 export type OvertimeMode = (typeof OVERTIME_MODES)[number];
 
-export const TIME_MODES = ['open', 'fixed'] as const;
+export const TIME_MODES = ['open', 'fixed', 'hours_first'] as const;
 export type TimeMode = (typeof TIME_MODES)[number];
 
 export const storeAttendanceConfig = pgTable(
@@ -293,7 +293,7 @@ export const storeAttendanceConfig = pgTable(
       .where(sql`${t.supersededAt} is null`),
     uniqueIndex('store_attendance_config_store_effective_unique').on(t.storeId, t.effectiveFrom),
 
-    check('store_attendance_config_time_mode_check', sql`${t.timeMode} in ('open','fixed')`),
+    check('store_attendance_config_time_mode_check', sql`${t.timeMode} in ('open','fixed','hours_first')`),
     check('store_attendance_config_late_policy_check', sql`${t.latePolicy} in ('record_only','charge_per_minute','infraction')`),
     check(
       'store_attendance_config_night_window_check',
