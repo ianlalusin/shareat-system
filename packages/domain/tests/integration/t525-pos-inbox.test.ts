@@ -1002,7 +1002,7 @@ describe('R7 - the snapshot (domain: buildPosSnapshot)', () => {
   it('contains exactly the R7 keys, in a body that survives JSON (no bigint)', async () => {
     const f = await fixture();
     const s = await snapshot(f);
-    expect(Object.keys(s.body).sort()).toEqual(['businessDate', 'chargePresets', 'device', 'discountPresets', 'menu', 'reservations', 'rules', 'soldOut', 'staff', 'stands', 'store', 'tenders']); // T-627 added chargePresets; T-628 added reservations; T-654 S2 added soldOut
+    expect(Object.keys(s.body).sort()).toEqual(['businessDate', 'chargePresets', 'device', 'discountPresets', 'menu', 'reservations', 'rules', 'soldOut', 'soldOutBusinessDate', 'staff', 'stands', 'store', 'tenders']); // T-627 added chargePresets; T-628 added reservations; T-654 S2 added soldOut + soldOutBusinessDate (the day the marks belong to)
     expect(() => JSON.stringify(s.body)).not.toThrow();
     expect(s.etag).toMatch(/^"[0-9a-f]{64}"$/);
   });

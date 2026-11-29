@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { StoreMenuV2 } from '@shareat/domain';
-import { orderableVariants, pickerCatalog } from '../src/app/pos/_orders/menu-filter';
-import { markState, postSoldOut } from '../src/app/pos/_shell/sold-out-client';
+import { orderableVariants, pickerCatalog, soldOutLines } from '../src/app/pos/_orders/menu-filter';
+import { refillMeats } from '../src/app/pos/_refills/meats';
+import { blocksVariant, markState, marksHoldingNow, postSoldOut } from '../src/app/pos/_shell/sold-out-client';
 import { reducePosState, initialPosState, type PosStateBody } from '../src/app/pos/_shell/pos-state';
 
 /**
@@ -139,5 +140,98 @@ describe('the screens and the route', () => {
     expect(page).toContain('Available again');
     const actions = read('app/menu/stores/[storeId]/actions.ts');
     expect(actions).toContain('clearSoldOut(tx, actor');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// PR #400 POS audit fixes (tablet side). MUTANTS (each goes red): `soldOutLines` returning nothing or judging only the whole item; `marksHoldingNow` keeping yesterday's list (or dropping a
+// list dated ahead of the clock, or an undated one); the refill pill greyed on ANY size mark (`markState`) instead of `blocksVariant`; the picker's context menu not prevented; the tile
+// without room under its price for the control; the poll/snapshot date not read by the shell.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+describe('a cart line that goes sold out is taken off before Send, with a plain sentence', () => {
+  const cart = [
+    { itemId: 'pork', variantId: 'pork-s', qty: 1 },
+    { itemId: 'pork', variantId: 'pork-l', qty: 1 },
+    { itemId: 'cola', qty: 2 },
+  ];
+  it('flags the lines of a whole-item mark, only the marked size for a size mark, resolves a line with no size to the default size, and flags nothing with no marks [kills: a cart that keeps selling a sold-out line]', () => {
+    expect(soldOutLines(cart, MENU, [])).toEqual([]);
+    expect(soldOutLines(cart, MENU, [{ menuItemId: 'pork', variantId: null }]).map((l) => `${l.itemId}/${l.variantId}`)).toEqual(['pork/pork-s', 'pork/pork-l']);
+    expect(soldOutLines(cart, MENU, [{ menuItemId: 'pork', variantId: 'pork-l' }]).map((l) => `${l.itemId}/${l.variantId}`)).toEqual(['pork/pork-l']);
+    expect(soldOutLines(cart, MENU, [{ menuItemId: 'cola', variantId: 'cola-v' }]).map((l) => l.itemId)).toEqual(['cola']); // the line has no size: it is the default size
+    expect(soldOutLines(cart, MENU, [{ menuItemId: 'rice', variantId: null }])).toEqual([]);
+  });
+  it('the picker removes them and says so in one sentence [kills: a picker that only greys the grid]', () => {
+    const picker = read('app/pos/_orders/MenuPicker.tsx');
+    expect(picker).toContain('soldOutLines(cart, menu, marks)');
+    expect(picker).toMatch(/sold out today, so \$\{names\.length === 1 \? 'it was' : 'they were'\} taken off the order/);
+    expect(picker).toMatch(/onChange\(cart\.filter\(\(l\) => !soldGone\.includes\(l\)/);
+  });
+});
+
+describe('the business day rolls over on the tablet', () => {
+  const marks = [{ menuItemId: 'pork', variantId: null }];
+  // 2026-11-29 12:00 Manila with a 4 o'clock day start is business day 2026-11-29
+  const noon = new Date('2026-11-29T12:00:00+08:00').getTime();
+  it('keeps a list for today, drops a list from an earlier day, keeps one dated ahead, and trusts an undated one [kills: yesterday\'s mark greying today\'s menu]', () => {
+    expect(marksHoldingNow(marks, '2026-11-29', noon, 4)).toBe(marks);
+    expect(marksHoldingNow(marks, '2026-11-28', noon, 4)).toEqual([]);
+    expect(marksHoldingNow(marks, '2026-11-30', noon, 4)).toBe(marks); // a Z close moved the store on early
+    expect(marksHoldingNow(marks, undefined, noon, 4)).toBe(marks);
+    expect(marksHoldingNow(marks, null, noon, 4)).toBe(marks);
+  });
+  it('uses the store\'s day-start hour: at 02:00 the day is still yesterday\'s [kills: a midnight rollover]', () => {
+    const twoAm = new Date('2026-11-29T02:00:00+08:00').getTime();
+    expect(marksHoldingNow(marks, '2026-11-28', twoAm, 4)).toBe(marks); // still business day 28
+    expect(marksHoldingNow(marks, '2026-11-28', twoAm, 0)).toEqual([]); // a midnight day would already be the 29th
+  });
+  it('the shell applies it to the poll AND to the cached snapshot, and both carry the date [kills: an offline cache that greys a dish a day later]', () => {
+    const shell = read('app/pos/_shell/PosShell.tsx');
+    expect(shell).toMatch(/marksHoldingNow\(state\.body\.soldOut, state\.body\.soldOutDate,/);
+    expect(shell).toMatch(/marksHoldingNow\(sync\.ordersSnapshot\?\.soldOut \?\? \[\], sync\.ordersSnapshot\?\.soldOutBusinessDate,/);
+    const sync = read('app/pos/_shell/use-device-sync.ts');
+    expect(sync).toContain('soldOutBusinessDate');
+    expect(sync).toContain('businessDayStartHour');
+    expect(read('app/pos/_shell/pos-state.ts')).toContain('soldOutDate');
+  });
+});
+
+describe('the refill pill greys only what the server would refuse', () => {
+  it('blocksVariant: the whole item, or exactly the size asked for; a mark on another size does not block [kills: any size mark greying the meat]', () => {
+    const whole = [{ menuItemId: 'm', variantId: null }];
+    const large = [{ menuItemId: 'm', variantId: 'v-large' }];
+    expect(blocksVariant(whole, 'm', 'v-default')).toBe(true);
+    expect(blocksVariant(large, 'm', 'v-large')).toBe(true);
+    expect(blocksVariant(large, 'm', 'v-default')).toBe(false);
+    expect(blocksVariant(large, 'm', null)).toBe(false);
+    expect(blocksVariant(large, 'other', 'v-large')).toBe(false);
+    expect(blocksVariant([], 'm', 'v-default')).toBe(false);
+  });
+  it('the meat carries its default size, and Refills judges by it, not by markState [kills: the old "any mark greys it"]', () => {
+    const withRefill = {
+      ...MENU,
+      items: [
+        ...MENU.items,
+        { id: 'rice', categoryId: 'c1', name: 'Rice refill', description: null, itemType: 'refill', soldALaCarte: false, soldInPackageSession: true, dinerOrderable: false, sortOrder: 2, stationId: null, variants: [variant('rice-s', 'Small', true), variant('rice-l', 'Large', false)] },
+        { id: 'pkg', categoryId: 'c1', name: 'Unli', description: null, itemType: 'package', soldALaCarte: false, soldInPackageSession: false, dinerOrderable: false, sortOrder: 3, stationId: null, variants: [{ ...variant('pkg-v', null, true), refillItemIds: ['rice'] }] },
+      ],
+    } as unknown as StoreMenuV2;
+    expect(refillMeats(withRefill, 'pkg-v').map((m) => [m.itemId, m.defaultVariantId])).toEqual([['rice', 'rice-s']]);
+    const refills = read('app/pos/_refills/Refills.tsx');
+    expect(refills).toContain('blocksVariant(pos.soldOut ?? [], m.itemId, m.defaultVariantId)');
+    expect(refills).not.toMatch(/markState\(pos\.soldOut/);
+  });
+});
+
+describe('the long press and the control on a narrow tile', () => {
+  const picker = read('app/pos/_orders/MenuPicker.tsx');
+  it('the browser\'s own context menu is blocked on a tile the cashier can long-press, so it cannot open over the sold-out panel [kills: a long press that opens the Android menu]', () => {
+    expect(picker).toMatch(/onContextMenu=\{canMark \? \(e\) => e\.preventDefault\(\) : undefined\}/);
+    expect(picker).toContain('select-none');
+  });
+  it('the tile keeps room under its price for the control so the two never overlap [kills: a control that covers the price]', () => {
+    expect(picker).toMatch(/canMark \? 'select-none pb-14/);
+    const control = read('app/pos/_shell/SoldOutControl.tsx');
+    expect(control).toContain('min-h-12'); // the 48 px control that pb-14 (56 px) makes room for
   });
 });

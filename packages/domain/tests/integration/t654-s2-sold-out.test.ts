@@ -10,10 +10,12 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { AuthorizationError } from '@shareat/auth';
 import { RefusalError } from '@shareat/db';
 import { addLines, clearSoldOut, isSoldOut, listSoldOutToday, markSoldOut, openStand, requestRefill, soldOutToday } from '../../src/pos';
-import { buildPosSnapshot } from '../../src/pos/snapshot';
+import { applyPosEvents } from '../../src/pos/inbox';
+import { buildPosSnapshot, readPosState } from '../../src/pos/snapshot';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { answerSocialTool } from '../../src/social/drafter-tools';
 import { insRule } from '../../../db/tests/integration/_fixtures/t401-menu';
-import { asOrg, closeAll, DAY, fixture, makeServer0240, newStand, nowIso, RATES, sql, uuid, type Fx } from './_fixtures/t525-pos';
+import { asOrg, closeAll, DAY, ev, fixture, makeServer0240, newStand, nowIso, RATES, signedIn, sql, standOpenedPayload, uuid, type Fx } from './_fixtures/t525-pos';
 
 afterAll(closeAll);
 
@@ -211,5 +213,102 @@ describe('T-654 S2 - the drafter tool', () => {
     // clearing it empties A's answer
     await clear(f, f.menu.pork);
     expect(await call(f.storeId)).toBe('Nothing is marked sold out today at this store.');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// PR #400 POS audit fixes. MUTANTS (each goes red): `soldOutToday` called without the line's own time (the replay test: an offline sale made before the mark is refused); the
+// `set_at <= at` filter removed or inverted (the replay-after-mark test); the refill path left on the server's now; `ON CONFLICT DO NOTHING` replaced by a plain insert (the race test);
+// `soldOutDate` / `soldOutBusinessDate` not sent (the date test).
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+describe('T-654 S2 audit: a sale is judged by what was marked when it was made', () => {
+  // Device times are seconds after the fixture was made (the menu is read as-of the event's time, so no event may predate the fixture); the mark's set_at is moved to +5 s by hand.
+  const SEC = 1000;
+  const markedAt = async (f: Fx, item: Target, at: Date) => {
+    await mark(f, item, f.counter, f.storeId, { ...RATES, now: () => at });
+    await sql`update menu_sold_out set set_at = ${at.toISOString()}::timestamptz where org_id = ${f.orgId} and menu_item_id = ${item.itemId} and cleared_at is null`;
+  };
+  const linesEvent = (f: Fx, seq: number, sessionId: string, item: { itemId: string; variantId: string }, at: Date) =>
+    ev(seq, 'lines.added', f.counterId, { sessionId, lines: [{ lineId: uuid(), menuItemId: item.itemId, variantId: item.variantId, qty: 1, addedAtDevice: at.toISOString() }] }, at);
+  const open = (f: Fx, seq: number, sessionId: string, at: Date) => ev(seq, 'stand.opened', f.counterId, { ...standOpenedPayload(sessionId, f.stand7), openedAtDevice: at.toISOString() }, at);
+
+  it('through the inbox: a sale made BEFORE the mark while offline, replayed after it, is ACCEPTED; a sale made after the mark is refused [kills: a late replay judged by the server\'s now]', async () => {
+    const f = await fixture();
+    const t0 = Date.now();
+    const at = (sec: number) => new Date(t0 + sec * SEC);
+    await signedIn(f, f.counterId); // the person check of the inbox: a PIN sign-in on this tablet
+    await markedAt(f, f.menu.pork, at(5)); // marked 5 s in
+    const replayAt = { ...RATES, now: () => at(10) }; // the tablet reaches the server 10 s in, after the mark
+    const sessionId = uuid();
+    const out = await applyPosEvents({ pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId }, events: [open(f, 1, sessionId, at(1)), linesEvent(f, 2, sessionId, f.menu.pork, at(2))] }, replayAt);
+    expect(out.results.map((r) => r.status), JSON.stringify(out.results)).toEqual(['applied', 'applied']);
+    // a sale 8 s in, after the 5 s mark: refused, in the plain sentence, and kept for a manager
+    const after = await applyPosEvents({ pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId }, events: [linesEvent(f, 3, sessionId, f.menu.pork, at(8))] }, replayAt);
+    expect(after.results.map((r) => r.status)).toEqual(['quarantined']);
+    expect(after.results[0]!.error).toContain('Pork belly is sold out today.');
+  });
+
+  it('addLines judges each line by its own device time; another item never marked is untouched [kills: soldOutToday without the line\'s time]', async () => {
+    const f = await fixture();
+    const t0 = Date.now();
+    const at = (sec: number) => new Date(t0 + sec * SEC);
+    await markedAt(f, f.menu.pork, at(5));
+    const sessionId = await openTable(f);
+    const base = { storeId: f.storeId, pairingId: f.pairingId, sessionId };
+    const lineAt = (item: { itemId: string; variantId: string }, when: Date) => ({ lineId: uuid(), menuItemId: item.itemId, variantId: item.variantId, qty: 1, addedAtDevice: when.toISOString() });
+    await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.pork, at(2))] }, { ...RATES, now: () => at(10) })); // before the mark: lands
+    const refused = await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.pork, at(8))] }, { ...RATES, now: () => at(10) })).then(() => null, (e: unknown) => e);
+    expect(refused instanceof RefusalError && refused.userMessage).toBe('Pork belly is sold out today.');
+    await asOrg(f.orgId, (tx) => addLines(tx, f.counter, { ...base, lines: [lineAt(f.menu.cola, at(8))] }, { ...RATES, now: () => at(10) }));
+  });
+
+  it('soldOutToday(at) reads the business day OF that moment, not the day the server happens to be on when it is asked [kills: the date taken from the server now]', async () => {
+    const f = await fixture();
+    const t0 = Date.now();
+    await markedAt(f, f.menu.pork, new Date(t0 + 5000));
+    const twoDaysOn = { ...RATES, now: () => new Date(t0 + 2 * DAY) };
+    const own = await asOrg(f.orgId, (tx) => soldOutToday(tx, f.orgId, f.storeId, twoDaysOn, new Date(t0 + 10_000)));
+    expect(own.marks).toEqual([{ menuItemId: f.menu.pork.itemId, variantId: null }]);
+    // asked for "today" two days on: a different business day, nothing marked
+    expect((await asOrg(f.orgId, (tx) => soldOutToday(tx, f.orgId, f.storeId, twoDaysOn))).marks).toEqual([]);
+  });
+
+  it('requestRefill is judged at the request\'s own time too [kills: the refill path left on the server\'s now]', async () => {
+    const f = await fixture();
+    const t0 = Date.now();
+    const at = (sec: number) => new Date(t0 + sec * SEC);
+    const server = await makeServer0240(f);
+    const sessionId = await openTable(f);
+    await markedAt(f, f.menu.refillRice, at(5));
+    const ask = (when: Date) => asOrg(f.orgId, (tx) => requestRefill(tx, server, { storeId: f.storeId, pairingId: null, sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: when.toISOString() }] }));
+    expect((await ask(at(2))).wrote).toBe(true); // asked for before the mark
+    const err = await ask(at(8)).then(() => null, (e: unknown) => e);
+    expect(err instanceof RefusalError && err.userMessage).toBe('Rice refill is sold out today.');
+  });
+});
+
+describe('T-654 S2 audit: the mark race and the business day on the wire', () => {
+  it('two tablets marking the same item at the same moment: one writes, the other is a plain "already marked", never an error [kills: a plain insert that throws 23505]', async () => {
+    const f = await fixture();
+    const results = await Promise.allSettled([mark(f, f.menu.pork), mark(f, f.menu.pork, f.manager), mark(f, f.menu.pork, f.admin)]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled']);
+    const wrote = results.map((r) => (r as PromiseFulfilledResult<{ wrote: boolean }>).value.wrote);
+    expect(wrote.filter(Boolean)).toHaveLength(1);
+    expect(await rows(f)).toHaveLength(1);
+    const aud = await sql`select id from audit_log where org_id = ${f.orgId} and action = 'menu.sold_out_set'`;
+    expect(aud).toHaveLength(1); // the loser audited and bumped nothing
+  });
+
+  it('the snapshot and the state poll both say WHICH business day their marks belong to [kills: marks with no date]', async () => {
+    const f = await fixture();
+    await mark(f, f.menu.pork);
+    const today = (await asOrg(f.orgId, (tx) => soldOutToday(tx, f.orgId, f.storeId, RATES))).businessDate;
+    const snap = await asOrg(f.orgId, (tx) => buildPosSnapshot(tx, { pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId } }, RATES));
+    expect((snap.body as unknown as { soldOutBusinessDate: string }).soldOutBusinessDate).toBe(today);
+    const poll = await readPosState(f.counter, { storeId: f.storeId, since: -1 });
+    expect(poll.status).toBe('ok');
+    if (poll.status !== 'ok') return;
+    expect(poll.body.soldOutDate).toBe(today);
+    expect(poll.body.soldOut).toEqual([{ menuItemId: f.menu.pork.itemId, variantId: null }]);
   });
 });
