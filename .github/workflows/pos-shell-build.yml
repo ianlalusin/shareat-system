@@ -1,6 +1,7 @@
 name: POS shell build
 
 # T-532 S3: a signed release APK of apps/pos-shell (the Android shell that opens https://erp2.shareat.net/pos).
+# T-661: a matrix builds two APKs from the same source: pos (net.shareat.erppos) and erp (net.shareat.erp2, opens erp2.shareat.net).
 # Runs on changes under apps/pos-shell/** and on manual dispatch. Separate from ci.yml and app-build.yml on purpose:
 # the shell has no web build (its webDir is one static page), and ci.yml is untouched.
 # GitHub-hosted runner, never the self-hosted one that runs `verify`. Never built on a droplet.
@@ -18,14 +19,20 @@ on:
       - 'scripts/apk-signing-gate.mjs'
   workflow_dispatch:
 
-concurrency:
-  group: pos-shell-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: build pos-shell
+    name: build ${{ matrix.target }}-shell
     runs-on: ubuntu-latest
+    # job level, not workflow level: only a job can see `matrix`, and each target must cancel only its own older run.
+    concurrency:
+      group: pos-shell-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: pos, app_id: net.shareat.erppos, app_name: SharEat POS }
+          - { target: erp, app_id: net.shareat.erp2, app_name: SharEat ERP }
     steps:
       - uses: actions/checkout@v4
 
@@ -62,12 +69,14 @@ jobs:
       - name: Capacitor sync
         working-directory: apps/pos-shell
         run: npx cap sync android
+        env:
+          SHELL_TARGET: ${{ matrix.target }}
 
       # No secrets: still prove the project compiles, so a broken shell is caught on every PR.
       - name: Assemble debug APK (unsigned check)
         if: steps.gate.outputs.signing != 'release'
         working-directory: apps/pos-shell/android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleDebug -PappId=${{ matrix.app_id }} "-PappName=${{ matrix.app_name }}"
 
       - name: Decode keystore
         if: steps.gate.outputs.signing == 'release'
@@ -78,7 +87,7 @@ jobs:
       - name: Assemble release APK
         if: steps.gate.outputs.signing == 'release'
         working-directory: apps/pos-shell/android
-        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.1.${{ github.run_number }}
+        run: ./gradlew assembleRelease -PversionCode=${{ github.run_number }} -PversionName=0.1.${{ github.run_number }} -PappId=${{ matrix.app_id }} "-PappName=${{ matrix.app_name }}"
         env:
           RELEASE_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -88,5 +97,5 @@ jobs:
         if: steps.gate.outputs.signing == 'release'
         uses: actions/upload-artifact@v4
         with:
-          name: pos-shell-${{ github.run_number }}.apk
+          name: ${{ matrix.target }}-shell-${{ github.run_number }}.apk
           path: apps/pos-shell/android/app/build/outputs/apk/release/*.apk
