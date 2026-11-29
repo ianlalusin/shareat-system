@@ -104,6 +104,15 @@ describe('the inbox is reachable only through its capability', () => {
     expect(detail).toContain("m.sendStatus === 'pending'");
     expect(detail).toContain('view.draftNote');
   });
+  it('the page shows "Sending…" instead of the two buttons until the reply is old enough, and the action accepts only sent or not_sent [kills: buttons on a young reply; an unknown outcome turned into not_sent]', () => {
+    const detail = read('app/inbox/[id]/page.tsx');
+    expect(detail).toMatch(/view\.hasPendingSend && !view\.pendingSendSettleable/);
+    expect(detail).toMatch(/view\.hasPendingSend && view\.pendingSendSettleable/);
+    expect(detail).toContain('Sending…');
+    const actions = read('app/inbox/actions.ts');
+    expect(actions).toContain("raw !== 'sent' && raw !== 'not_sent'");
+    expect(actions).not.toMatch(/=== 'sent' \? 'sent' : 'not_sent'/);
+  });
   it('the conversation page asks the domain for the view (which checks the conversation\'s own store) and takes no store from the request', () => {
     const detail = read('app/inbox/[id]/page.tsx');
     expect(detail).toContain('getConversationView(');

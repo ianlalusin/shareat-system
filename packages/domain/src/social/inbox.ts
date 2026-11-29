@@ -65,10 +65,13 @@ export interface ConversationView {
   readonly sendBlockedReason: string | null;
   /** True while a reply is pending (not confirmed): the page offers "It reached Facebook" / "It did not reach Facebook". */
   readonly hasPendingSend: boolean;
+  /** True once the pending reply is older than 60 seconds (database clock): only then may a person settle it. */
+  readonly pendingSendSettleable: boolean;
   /** When the AI was not asked to draft because a limit was reached: the sentence to show instead of a draft. Null otherwise. */
   readonly draftNote: string | null;
 }
 
+export const SEND_STILL_SENDING_SENTENCE = 'This reply is still being sent. Wait a minute, then check again.';
 export const SEND_PENDING_SENTENCE = 'A reply to this customer is still being sent, or was sent but not confirmed here. Look at the conversation on Facebook before sending again.';
 export const WINDOW_CLOSED_SENTENCE = 'The 24-hour reply window has closed: Facebook only lets the page answer within 24 hours of the customer\'s last message, so this reply cannot be sent.';
 const PAUSED_SENTENCE = 'This page is paused, so replies are switched off. An admin can resume it in Settings > Inbox pages.';
@@ -78,10 +81,11 @@ export async function getConversationView(tx: Tx, actor: Actor, conversationId: 
   if (!head) throw gone(`social: conversation ${conversationId.slice(0, 40)} not in org`, 'conversation');
   // the store comes from the conversation's own channel, never from the request
   await authorize(tx, actor, 'reply_social_messages', { storeId: head.storeId });
-  const [messages, openDraft, limit] = await Promise.all([
+  const [messages, openDraft, limit, pendingRow] = await Promise.all([
     socialRepo.listMessages(tx, actor.orgId, head.id),
     socialRepo.openDraft(tx, actor.orgId, head.id),
     socialRepo.latestInboundLimitState(tx, actor.orgId, head.id),
+    socialRepo.pendingSend(tx, actor.orgId, head.id),
   ]);
   // when the customer's newest message was refused a draft by a limit, an older draft answers an older question: it is not offered as this one's
   const draft = limit === null ? openDraft : null;
@@ -92,6 +96,7 @@ export async function getConversationView(tx: Tx, actor: Actor, conversationId: 
     draft,
     ...w,
     hasPendingSend: messages.some((m) => m.direction === 'out' && m.sendStatus === 'pending'),
+    pendingSendSettleable: pendingRow?.settleable === true,
     sendBlockedReason: head.channelStatus !== 'active' ? PAUSED_SENTENCE : w.windowOpen ? null : WINDOW_CLOSED_SENTENCE,
     draftNote: draft ? null : limit === 'hourly_limit' ? HOURLY_LIMIT_SENTENCE : limit === 'daily_limit' ? DAILY_LIMIT_SENTENCE : null,
   };
@@ -146,7 +151,11 @@ export async function sendReply(run: TxRunner, actor: Actor, input: { conversati
   return run(async (tx) => {
     await authorize(tx, actor, 'reply_social_messages', { storeId: plan.head.storeId });
     const marked = await socialRepo.markSendSent(tx, actor.orgId, plan.pendingId, sent.messageId, now());
-    if (!marked) throw refuse('social: the pending reply is gone', SEND_PENDING_SENTENCE);
+    if (!marked) {
+      // a person already settled this row by hand: the send is done as far as the user is concerned. No customer text in the log.
+      logger.warn({ conversationId: plan.head.id, pendingId: plan.pendingId }, 'social inbox: the pending reply was already settled by hand when the send confirmed');
+      return { messageId: plan.pendingId };
+    }
     await auditLogRepo.append(tx, actor.orgId, {
       actorPersonId: actor.personId,
       action: 'social_message.sent',
@@ -176,6 +185,7 @@ export async function resolvePendingSend(
   if (input.outcome !== 'sent' && input.outcome !== 'not_sent') throw refuse('social: outcome must be sent or not_sent', 'Choose whether the reply reached Facebook or not.');
   const pending = await socialRepo.pendingSend(tx, actor.orgId, head.id);
   if (!pending) throw refuse('social: no reply is pending', 'There is no unconfirmed reply to settle here.');
+  if (!pending.settleable) throw refuse('social: the pending reply is younger than 60 seconds', SEND_STILL_SENDING_SENTENCE);
   const done = await socialRepo.resolvePending(tx, actor.orgId, pending.id, input.outcome === 'sent' ? 'sent' : 'failed', now);
   if (!done) throw refuse('social: no reply is pending', 'There is no unconfirmed reply to settle here.');
   await auditLogRepo.append(tx, actor.orgId, {

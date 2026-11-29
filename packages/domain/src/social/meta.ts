@@ -144,9 +144,11 @@ export async function sendMessengerText(http: HttpClient, input: { pageToken: st
   } catch {
     parsed = null;
   }
-  if (res.status >= 200 && res.status < 300 && isObj(parsed) && !isObj(parsed.error)) {
-    return { ok: true, messageId: typeof parsed.message_id === 'string' ? parsed.message_id.slice(0, 400) : null };
+  if (res.status >= 200 && res.status < 300 && isObj(parsed) && !isObj(parsed.error) && typeof parsed.message_id === 'string' && parsed.message_id !== '') {
+    return { ok: true, messageId: parsed.message_id.slice(0, 400) };
   }
+  // a 5xx, or a 2xx we cannot read or that carries no message id: Facebook may have delivered it. Only a 4xx is a definite refusal.
+  if (res.status >= 500 || (res.status >= 200 && res.status < 300 && !(isObj(parsed) && isObj(parsed.error)))) return { ok: false, reason: SEND_UNCONFIRMED, ambiguous: true };
   const err = isObj(parsed) && isObj(parsed.error) ? parsed.error : null;
   const code = err && typeof err.code === 'number' ? err.code : null;
   const sub = err && typeof err.error_subcode === 'number' ? err.error_subcode : null;

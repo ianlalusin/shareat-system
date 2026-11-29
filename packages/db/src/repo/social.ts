@@ -289,19 +289,25 @@ export async function markSendFailed(tx: Tx, orgId: string, messageId: string): 
   await tx.execute(sql`update social_messages set send_status = 'failed' where org_id = ${orgId} and id = ${messageId} and send_status = 'pending'`);
 }
 
-/** The pending send of a conversation, if any (a stuck one: a person decides whether it reached Facebook). */
-export async function pendingSend(tx: Tx, orgId: string, conversationId: string): Promise<{ id: string } | null> {
-  const rows = await tx.execute(sql`select id from social_messages where org_id = ${orgId} and conversation_id = ${conversationId} and direction = 'out' and send_status = 'pending' limit 1`);
-  const row = rows[0] as { id: string } | undefined;
-  return row ? { id: row.id } : null;
+/** A pending reply is only settled by hand once it is older than this: a younger one may still be on its way to Facebook. Judged in SQL with now(), never the app clock. */
+export const PENDING_SETTLE_AFTER_SECONDS = 60;
+
+/** The pending send of a conversation, if any. `settleable` is true once the row is older than 60 seconds (by the database clock): a younger one may still be in flight. */
+export async function pendingSend(tx: Tx, orgId: string, conversationId: string): Promise<{ id: string; settleable: boolean } | null> {
+  const rows = await tx.execute(sql`
+    select id, created_at <= now() - make_interval(secs => ${PENDING_SETTLE_AFTER_SECONDS}) as settleable
+    from social_messages where org_id = ${orgId} and conversation_id = ${conversationId} and direction = 'out' and send_status = 'pending' limit 1`);
+  const row = rows[0] as { id: string; settleable: boolean } | undefined;
+  return row ? { id: row.id, settleable: row.settleable === true } : null;
 }
 
-/** Marks a stuck pending send as the person decided: 'sent' (it reached Facebook) or 'failed' (it did not). False when it was no longer pending. */
+/** Marks a stuck pending send as the person decided: 'sent' (it reached Facebook) or 'failed' (it did not). False when it was no longer pending, or is not yet 60 seconds old (checked here too, in SQL). */
 export async function resolvePending(tx: Tx, orgId: string, messageId: string, outcome: 'sent' | 'failed', at: Date): Promise<boolean> {
+  const aged = sql`created_at <= now() - make_interval(secs => ${PENDING_SETTLE_AFTER_SECONDS})`;
   const rows =
     outcome === 'sent'
-      ? await tx.execute(sql`update social_messages set send_status = 'sent', sent_at = ${at.toISOString()}::timestamptz where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' returning id`)
-      : await tx.execute(sql`update social_messages set send_status = 'failed' where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' returning id`);
+      ? await tx.execute(sql`update social_messages set send_status = 'sent', sent_at = ${at.toISOString()}::timestamptz where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' and ${aged} returning id`)
+      : await tx.execute(sql`update social_messages set send_status = 'failed' where org_id = ${orgId} and id = ${messageId} and send_status = 'pending' and ${aged} returning id`);
   return rows.length > 0;
 }
 
