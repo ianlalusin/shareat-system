@@ -32,7 +32,7 @@ import {
 } from './actions';
 import { MENU_ITEM, MENU_OPTION_GROUP, MENU_OPTION_VALUE } from './typed-forms';
 import { PACKAGE_FLAVOUR_LIMITS } from '@shareat/domain';
-import { flavourCardLevels, inheritingVariants } from '../../flavour-levels';
+import { flavourCardLevels, flavourPickChoices, inheritingVariants } from '../../flavour-levels';
 import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -430,9 +430,10 @@ function FlavourCard({
   const ticked = new Set(allowed?.linked ? (allowed.optionValueIds.length > 0 ? allowed.optionValueIds : (list ?? []).map((f) => f.id)) : []);
   const names = (list ?? []).filter((f) => ticked.has(f.id)).map((f) => f.name);
   const inheritedNames = inherited?.linked ? (list ?? []).filter((f) => (inherited.optionValueIds.length > 0 ? inherited.optionValueIds.includes(f.id) : true)).map((f) => f.name) : [];
-  // The stored limits are the selects' starting values (a package's own, else guests pick 1 to 3).
-  const minAttrs = { defaultValue: String(allowed?.min ?? PACKAGE_FLAVOUR_LIMITS.min) };
-  const maxAttrs = { defaultValue: String(allowed?.max ?? PACKAGE_FLAVOUR_LIMITS.max) };
+  // The stored limits are the selects' starting values (a package's own, else guests pick 1 to 3), never above the flavours ticked (the server refuses that).
+  const pick = flavourPickChoices(allowed ? { min: allowed.min, max: allowed.max } : null, ticked.size, PACKAGE_FLAVOUR_LIMITS);
+  const minAttrs = { defaultValue: String(pick.min) };
+  const maxAttrs = { defaultValue: String(pick.max) };
   return (
     <div className="space-y-2">
       {(!isRefill || variantId !== null) && <h3 className="font-medium">{heading}</h3>}
@@ -472,7 +473,7 @@ function FlavourCard({
             <FormGrid>
               <Field label="Guests pick at least" className="text-sm">
                 <Select name="min" {...minAttrs} className="w-full">
-                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                  {pick.minChoices.map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
@@ -481,7 +482,7 @@ function FlavourCard({
               </Field>
               <Field label="Guests pick at most" className="text-sm">
                 <Select name="max" {...maxAttrs} className="w-full">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  {pick.maxChoices.map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
@@ -490,6 +491,7 @@ function FlavourCard({
               </Field>
             </FormGrid>
           )}
+          {!isRefill && <p className="text-sm text-muted">The numbers offered here follow the flavours ticked when the page loaded. Tick more flavours, Save, then raise how many guests can pick.</p>}
           <p className="text-sm text-muted">
             {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
           </p>

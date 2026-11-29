@@ -55,7 +55,7 @@ import {
   type TableSessionRow,
 } from '../../schema/pos-v2';
 import { employments } from '../../schema/employment';
-import { menuOptionValues } from '../../schema/menu';
+import { menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
 import { tenders } from '../../schema/pos-v1';
@@ -749,7 +749,7 @@ export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o:
     .orderBy(asc(tableSessionLines.addedAtDevice), asc(tableSessionLines.id));
 }
 
-/** T-529: the open dine-in tables holding a live package line (the refill picker), one row per package line, by stand number. T-643: `seatFlavours` = the names of the line's chosen options, in menu order. */
+/** T-529: the open dine-in tables holding a live package line (the refill picker), one row per package line, by stand number. T-643: `seatFlavours` = the names of the line's chosen FLAVOUR options (T-653 follow-up: only values of a `role = 'flavours'` group, never another option group's pick), in menu order. */
 export async function listRefillableTables(tx: Tx, orgId: string, storeId: string) {
   return tx
     .select({
@@ -760,8 +760,8 @@ export async function listRefillableTables(tx: Tx, orgId: string, storeId: strin
       headsServer: tableSessions.headsServer,
       packageVariantId: tableSessionLines.menuItemVariantId,
       /** T-653: the ids of the same options, in the same order: with ONE flavour list, a package's pick and a refill's pill are the same value row. */
-      seatFlavourIds: sql<string[]>`coalesce((select array_agg(${menuOptionValues.id}::text order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds})), '{}'::text[])`,
-      seatFlavours: sql<string[]>`coalesce((select array_agg(${menuOptionValues.name} order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds})), '{}'::text[])`,
+      seatFlavourIds: sql<string[]>`coalesce((select array_agg(${menuOptionValues.id}::text order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds}) and ${menuOptionValues.optionGroupId} in (select ${menuOptionGroups.id} from ${menuOptionGroups} where ${menuOptionGroups.orgId} = ${tableSessionLines.orgId} and ${menuOptionGroups.role} = 'flavours')), '{}'::text[])`,
+      seatFlavours: sql<string[]>`coalesce((select array_agg(${menuOptionValues.name} order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds}) and ${menuOptionValues.optionGroupId} in (select ${menuOptionGroups.id} from ${menuOptionGroups} where ${menuOptionGroups.orgId} = ${tableSessionLines.orgId} and ${menuOptionGroups.role} = 'flavours')), '{}'::text[])`,
     })
     .from(tableSessions)
     .innerJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
