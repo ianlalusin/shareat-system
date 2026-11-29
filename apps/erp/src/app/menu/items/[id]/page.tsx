@@ -7,7 +7,7 @@ import { withFlash, type FlashFields } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
-import { CheckedForm, EditableRecord } from '@/components/forms';
+import { CheckAllButtons, CheckedForm, EditableRecord } from '@/components/forms';
 import {
   MENU_DEPLETION_RULES,
   MENU_ITEM_EDIT_RULES,
@@ -25,12 +25,15 @@ import {
   editOptionGroupAction,
   editOptionValueAction,
   linkOptionGroupAction,
+  setAllowedFlavoursAction,
   setDepletionRuleAction,
   setPackageRefillsAction,
   unlinkOptionGroupAction,
 } from './actions';
 import { MENU_ITEM, MENU_OPTION_GROUP, MENU_OPTION_VALUE } from './typed-forms';
-import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
+import { PACKAGE_FLAVOUR_LIMITS } from '@shareat/domain';
+import { flavourCardLevels, inheritingVariants } from '../../flavour-levels';
+import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Menu item - Shareat System' };
@@ -322,6 +325,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                     {data.refillChoices.map((r) => (
                       <Checkbox key={r.id} name="refillItemIds" value={r.id} defaultChecked={ticked.has(r.id)} label={r.name} />
                     ))}
+                    <CheckAllButtons name="refillItemIds" subject={`refills for ${v.label ?? 'Default'}`} />
                     <Button type="submit" variant="secondary">
                       Save
                     </Button>
@@ -332,12 +336,169 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
           })}
         </section>
       )}
+
+      {(item.itemType === 'package' || item.itemType === 'refill') && (
+        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+          <h2 className="text-lg font-semibold">{item.itemType === 'package' ? 'Flavours this package allows' : 'Flavours this refill allows'}</h2>
+          {(() => {
+            // The link is edited at the level where it exists: on the item (every variant) or per variant. Nothing set yet: a package is set per variant, a refill on the item.
+            const isRefill = item.itemType === 'refill';
+            const onItem = data.flavoursForItem?.linked === true;
+            const variantLinked = data.variants.some((v) => data.flavoursByVariant.get(v.id)?.linked === true);
+            const { item: showItem, variants: showVariants } = flavourCardLevels(item.itemType as 'package' | 'refill', onItem, variantLinked);
+            // Mixed case: a variant with no link of its own uses the item's (rule I9). Its card is read-only; the item card says which variants it changes.
+            const linkedIds = new Set(data.variants.filter((v) => data.flavoursByVariant.get(v.id)?.linked === true).map((v) => v.id));
+            const inheriting = showItem && showVariants ? inheritingVariants(onItem, data.variants, linkedIds) : [];
+            const inheritingIds = new Set(inheriting.map((v) => v.id));
+            return (
+              <>
+                {showItem && (
+                  <FlavourCard
+                    data={data}
+                    canManage={canManage}
+                    itemId={item.id}
+                    variantId={null}
+                    isRefill={isRefill}
+                    heading={isRefill ? item.name : 'Every variant'}
+                    note={
+                      isRefill
+                        ? undefined
+                        : showVariants
+                          ? `Changes every size without its own flavours${inheriting.length > 0 ? `: ${inheriting.map((v) => v.label ?? 'Default').join(', ')}` : ''}.`
+                          : 'These flavours are set on the whole package, so saving here changes every variant.'
+                    }
+                    allowed={data.flavoursForItem}
+                  />
+                )}
+                {showVariants &&
+                  data.variants.map((v) => (
+                    <FlavourCard
+                      key={v.id}
+                      data={data}
+                      canManage={canManage}
+                      itemId={item.id}
+                      variantId={v.id}
+                      isRefill={isRefill}
+                      heading={v.label ?? 'Default'}
+                      inherited={inheritingIds.has(v.id) ? data.flavoursForItem : null}
+                      allowed={data.flavoursByVariant.get(v.id) ?? null}
+                    />
+                  ))}
+              </>
+            );
+          })()}
+        </section>
+      )}
         </div>
         <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
       <OptionGroups data={data} canManage={canManage} sp={sp} actorId={actor.personId} />
         </div>
       </div>
     </Page>
+  );
+}
+
+/**
+ * T-653: the flavours one package variant (or one refill item) allows, ticked from THE flavour list. Select all / Clear tick the boxes on the page; Save sends the ticks.
+ * A package picks 1 to 3 by default (the boxes below); a refill always picks exactly one (not shown; the domain forces it). The card edits the link where it exists: variantId null
+ * means the link on the ITEM (every variant of a package, or the refill item), a variant id means that variant's own link. Ticked boxes are the flavours the link allows; a link
+ * that allows every flavour shows every box ticked, and one that does not exist shows none.
+ */
+function FlavourCard({
+  data,
+  canManage,
+  itemId,
+  variantId,
+  isRefill,
+  heading,
+  note,
+  inherited,
+  allowed,
+}: {
+  data: ItemPageData;
+  canManage: boolean;
+  itemId: string;
+  variantId: string | null;
+  isRefill: boolean;
+  heading: string;
+  note?: string | undefined;
+  /** The item's link, when this variant has none of its own and so uses it: the card is read-only. */
+  inherited?: AllowedFlavours | null | undefined;
+  allowed: AllowedFlavours | null;
+}) {
+  const list = data.flavourList;
+  const ticked = new Set(allowed?.linked ? (allowed.optionValueIds.length > 0 ? allowed.optionValueIds : (list ?? []).map((f) => f.id)) : []);
+  const names = (list ?? []).filter((f) => ticked.has(f.id)).map((f) => f.name);
+  const inheritedNames = inherited?.linked ? (list ?? []).filter((f) => (inherited.optionValueIds.length > 0 ? inherited.optionValueIds.includes(f.id) : true)).map((f) => f.name) : [];
+  // The stored limits are the selects' starting values (a package's own, else guests pick 1 to 3).
+  const minAttrs = { defaultValue: String(allowed?.min ?? PACKAGE_FLAVOUR_LIMITS.min) };
+  const maxAttrs = { defaultValue: String(allowed?.max ?? PACKAGE_FLAVOUR_LIMITS.max) };
+  return (
+    <div className="space-y-2">
+      {(!isRefill || variantId !== null) && <h3 className="font-medium">{heading}</h3>}
+      {note && <p className="text-sm text-muted">{note}</p>}
+      {inherited ? (
+        <p className="text-sm">
+          <span className="text-muted">Uses the package&apos;s flavours: </span>
+          {inheritedNames.length > 0 ? inheritedNames.join(', ') : 'No flavours.'}
+        </p>
+      ) : !canManage ? (
+        <p className="text-sm">{names.length > 0 ? names.join(', ') : 'No flavours.'}</p>
+      ) : list === null ? (
+        <p className="text-sm text-muted">
+          You have not started your flavour list yet.{' '}
+          <Link href="/menu/flavours" className={NAV_LINK}>
+            Start your flavour list
+          </Link>
+        </p>
+      ) : list.length === 0 ? (
+        <p className="text-sm text-muted">
+          The flavour list is empty.{' '}
+          <Link href="/menu/flavours" className={NAV_LINK}>
+            Add flavours
+          </Link>
+        </p>
+      ) : (
+        <form action={setAllowedFlavoursAction} className="space-y-3">
+          <input type="hidden" name="menuItemId" value={itemId} />
+          {variantId !== null && <input type="hidden" name="packageVariantId" value={variantId} />}
+          <div className="flex flex-wrap items-center gap-4">
+            {list.map((f) => (
+              <Checkbox key={f.id} name="optionValueIds" value={f.id} defaultChecked={ticked.has(f.id)} label={f.name} />
+            ))}
+            <CheckAllButtons name="optionValueIds" subject={`flavours for ${heading}`} />
+          </div>
+          {!isRefill && (
+            <FormGrid>
+              <Field label="Guests pick at least" className="text-sm">
+                <Select name="min" {...minAttrs} className="w-full">
+                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="Guests pick at most" className="text-sm">
+                <Select name="max" {...maxAttrs} className="w-full">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </FormGrid>
+          )}
+          <p className="text-sm text-muted">
+            {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
+          </p>
+          <Button type="submit" variant="secondary">
+            Save
+          </Button>
+        </form>
+      )}
+    </div>
   );
 }
 
