@@ -208,7 +208,8 @@ export async function editRecipe(tx: Tx, actor: Actor, input: EditRecipeInput): 
   await authorize(tx, actor, 'manage_recipes', {});
   const existing = await productionRepo.getRecipe(tx, actor.orgId, input.recipeId);
   if (!existing) return refusal(NOT_FOUND);
-  const checked = await checkRecipe(tx, actor.orgId, input, existing.id, existing.purpose);
+  // T-650 S2 (audit): a method is a cookbook thing; for a product recipe the STORED purpose decides, so a stray method in the input is ignored, never saved.
+  const checked = await checkRecipe(tx, actor.orgId, existing.purpose === 'kitchen' ? input : { ...input, method: undefined }, existing.id, existing.purpose);
   if (!checked.ok) return checked;
 
   // E1: an unfinished cook was worked out from the current ratios.

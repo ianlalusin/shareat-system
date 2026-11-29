@@ -27,7 +27,7 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { testItemCode } from './_fixtures/item-code';
 import { closeDb, transaction, APP_ROLE, productionRepo, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
-import { cookLabourFor, createProductionDraft, createRecipe, editRecipe, postProduction, seedCanonicalPositions, quantity } from '@shareat/domain';
+import { cookLabourFor, createProductionDraft, createRecipe, editPostedProduction, editRecipe, postProduction, seedCanonicalPositions, quantity } from '@shareat/domain';
 import { receiveDelivery } from '../../src/deliveries/receive';
 import { quantity as qty } from '../../src/stock/quantity';
 
@@ -276,5 +276,67 @@ describe('T-650 S2 - standard labour per batch', () => {
     expect(blank.ok).toBe(true);
     // the CHECK underneath refuses a negative even when the domain is bypassed
     await expect(sql`update production_recipes set standard_labour_cost = -1 where org_id = ${f.orgId}`).rejects.toMatchObject({ code: '23514' });
+  });
+});
+
+describe('T-650 S2 audit - editing a posted cook, history, and a stray method', () => {
+  async function postedCook(f: F, store: F['lipa'], recipeId: string, made: string, labourCost?: string) {
+    const r = await cook(f, store, recipeId, made, labourCost);
+    if (!r.ok) throw new Error(r.reason);
+    const p = await asOrg(f.orgId, (tx) => postProduction(tx, f.admin, { recordId: r.recordId }));
+    if (!p.ok) throw new Error(p.reason);
+    return r.recordId;
+  }
+  const editCook = (f: F, recordId: string, made: string, labourCost?: string) =>
+    asOrg(f.orgId, (tx) =>
+      editPostedProduction(tx, f.admin, { recordId, inputs: [], outputs: [{ itemId: f.sauce, quantity: made, unit: 'kg' }], ...(labourCost !== undefined ? { labourCost } : {}) }),
+    );
+
+  it('14. a cook edit with the labour box BLANK re-takes the standard for the new quantity when the stored labour was the standard of the old one (5 kg = 100.00 -> 7.5 kg = 150.00)', async () => {
+    const f = await fixture('a1');
+    const id = await recipe(f, { standardLabourCost: '100.00' });
+    const rec = await postedCook(f, f.lipa, id, '5');
+    expect(await labourOf(rec)).toBe('100.00');
+    const e = await editCook(f, rec, '7.5');
+    expect(e.ok, e.ok ? '' : e.reason).toBe(true);
+    expect(await labourOf(rec)).toBe('150.00');
+  });
+
+  it('15. a TYPED figure is never overwritten: typed 12.50 stays 12.50 on a blank edit; a typed figure on the edit wins over the standard', async () => {
+    const f = await fixture('a2');
+    const id = await recipe(f, { standardLabourCost: '100.00' });
+    const rec = await postedCook(f, f.lipa, id, '5', '12.50');
+    expect((await editCook(f, rec, '7.5')).ok).toBe(true);
+    expect(await labourOf(rec)).toBe('12.50');
+    const rec2 = await postedCook(f, f.lipa, id, '5');
+    expect((await editCook(f, rec2, '7.5', '33.00')).ok).toBe(true);
+    expect(await labourOf(rec2)).toBe('33.00');
+    // a typed figure that happens to differ from the old standard is kept even with a recipe standard in force
+    const rec3 = await postedCook(f, f.lipa, id, '5', '0.00');
+    expect((await editCook(f, rec3, '10')).ok).toBe(true);
+    expect(await labourOf(rec3)).toBe('0.00');
+  });
+
+  it('16. history stays editable: a cook made at a store the recipe is NOW limited to others can still be edited', async () => {
+    const f = await fixture('a3');
+    const id = await recipe(f);
+    const rec = await postedCook(f, f.bauan, id, '5');
+    await sql`insert into production_recipe_stores (org_id, recipe_id, store_id) values (${f.orgId}, ${id}, ${f.lipa.id})`;
+    const e = await editCook(f, rec, '6');
+    expect(e.ok, e.ok ? '' : e.reason).toBe(true);
+    // ...but a NEW cook at Bauan is still refused
+    const again = await cook(f, f.bauan, id, '5');
+    expect(!again.ok && again.reason).toBe(`Only Lipa make ${names.get(id)}.`);
+  });
+
+  it('17. editRecipe on a PRODUCT recipe ignores a stray method (the stored purpose decides): saved, and no method is stored', async () => {
+    const f = await fixture('a4');
+    const id = await recipe(f);
+    const e = await asOrg(f.orgId, (tx) =>
+      editRecipe(tx, f.admin, { recipeId: id, name: uid('Sauce'), outputItemId: f.sauce, outputQuantity: '5', lines: [{ itemId: f.tomato, quantity: '10' }], method: 'Boil it for an hour' }),
+    );
+    expect(e.ok, e.ok ? '' : e.reason).toBe(true);
+    const [row] = await sql<{ method: string | null }[]>`select method from production_recipes where id = ${id}`;
+    expect(row!.method).toBeNull();
   });
 });

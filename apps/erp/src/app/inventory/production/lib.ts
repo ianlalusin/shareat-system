@@ -6,7 +6,7 @@
 import { itemsRepo, productionRepo, stockUsageRepo } from '@shareat/db';
 import { cookLabourFor, sliceLabourView } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
-import { quantity } from '@shareat/domain';
+import { convertUnit, quantity } from '@shareat/domain';
 import { peso } from '../../../lib/format';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
 
@@ -142,7 +142,10 @@ export async function productionRecordDetail(actor: Actor, id: string): Promise<
       const recipe = await productionRepo.getRecipe(tx, orgId, record.recipeId);
       const made = outputsForLabour[0];
       if (recipe?.standardLabourCost && made) {
-        const std = cookLabourFor(recipe.standardLabourCost, recipe.outputQuantity, quantity(made.quantity));
+        // The note compares the stored labour with the CURRENT recipe standard (shortcut: no snapshot flag; upgrade path: a stored labour_source column).
+        // The draft scales by the output in the recipe's base unit, so convert the same way here.
+        const madeBase = convertUnit(quantity(made.quantity), made.unit, itemsById.get(made.itemId)?.baseUnit ?? made.unit) ?? quantity(made.quantity);
+        const std = cookLabourFor(recipe.standardLabourCost, recipe.outputQuantity, madeBase);
         if (std && record.labourCost === std.pay) cookNote = `Labour: ${peso(std.pay)} from the recipe (${std.batches} ${std.batches === '1' ? 'batch' : 'batches'} × ${peso(recipe.standardLabourCost)})`;
       }
     }
