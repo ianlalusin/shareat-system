@@ -48,6 +48,13 @@ export interface AiCallInput {
    * ⛔ INTERNAL to the tool loop (loop.ts): a feature that set it would skip its own daily limit. The callers census (t640-callai-callers.test.ts) fails any file outside this folder that sets it.
    */
   continuation?: boolean;
+  /**
+   * T-654: true for a feature that no person asks (the Messenger drafter answers a customer, run as the org's system person). It skips ONLY the per-person daily limit (a machine is not one
+   * person asking 30 questions); the switches, the monthly cap, the reservation and the log apply in full.
+   * ⛔ INTERNAL to the social drafter (packages/domain/src/social/drafter.ts): a feature that set it would skip its own daily limit. The callers census (t640-callai-callers.test.ts) fails any
+   * other file that sets it.
+   */
+  automated?: boolean;
 }
 
 export interface AiCallOutput {
@@ -88,7 +95,7 @@ async function plan(tx: Tx, actor: Actor, input: AiCallInput, deps: HubDeps, req
   const spent = await aiHubRepo.spendThisMonthMicro(tx, actor.orgId);
   assertUnderCap(settings, spent);
   const admin = isAdministrative((await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role);
-  if (!admin && !input.continuation) {
+  if (!admin && !input.continuation && !input.automated) {
     const used = await aiHubRepo.answeredToday(tx, actor.orgId, actor.personId);
     if (used >= settings.dailyLimitPerPerson) {
       throw refuse(

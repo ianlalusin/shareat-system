@@ -65,6 +65,9 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Send': 'T-654 S1 (NEEDS BOSS APPROVAL): sends the typed reply to a customer on Facebook Messenger as the page (outward-facing and irreversible; refused in the domain after the 24-hour window; audited social_message.sent). Not data entry.',
+  'It reached Facebook': 'T-654 S1 re-audit (NEEDS BOSS APPROVAL): a person records that a reply stuck "not confirmed" did reach the customer on Facebook (audited). Its pair "It did not reach Facebook" is a ConfirmDestructive.',
+  'Mark done': 'T-654 S1 (NEEDS BOSS APPROVAL): moves an inbox conversation to done (a status change; a new customer message reopens it). The same button reads Reopen on a done conversation.',
   'Add flavour': 'T-653: adds one flavour to the one flavour list (a new row; audited menu_option_value_create)',
   'Rename': 'T-653: renames one flavour of the one flavour list (audited menu_option_value_edit)',
   'Bring back': 'T-653: brings a retired flavour back onto the flavour list (a status move; audited menu_option_value_edit)',

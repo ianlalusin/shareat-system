@@ -1793,6 +1793,13 @@
       "when": 1811561507084,
       "tag": "0295_t655_table_names",
       "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1811647907084,
+      "tag": "0296_t654_social_inbox",
+      "breakpoints": true
     }
   ]
 }
