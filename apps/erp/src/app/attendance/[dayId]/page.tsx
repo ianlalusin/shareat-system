@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../lib/page-access';
-import { asClock, asHours, loadDay } from '../lib';
+import { asClock, asHours, hoursFirstFacts, loadDay } from '../lib';
 import type { DayReviewDetail } from '../lib';
 import {
   approveEarlyOutAction,
@@ -95,6 +95,7 @@ export default async function AttendanceDayPage({
           {asHours(day.computedMinutes)} paid{day.isHalfDay ? ' (half day)' : ''} ·{' '}
           {day.pendingOtMinutes > 0 ? `${asHours(day.pendingOtMinutes)} overtime recorded` : 'no overtime'} ·
           status <strong>{statusLabel(day.status)}</strong>
+          {hoursFirstFacts(day).length > 0 && <> · shift {hoursFirstFacts(day).join(' · ')}</>}
         </PageDescription>
       </div>
 

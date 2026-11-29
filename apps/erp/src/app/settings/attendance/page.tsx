@@ -10,11 +10,13 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ATTENDANCE_POLICY } from './typed-forms';
+import { HOURS_FIRST_GRID_NOTE, decisionPointMinutes, formatDecisionPoint, showStartGrid } from './hours-first';
 
 export const metadata = { title: 'Attendance & payroll settings — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 const OVERTIME_WORDS = { multiplier: 'Times the hourly rate', fixed: 'Flat pesos per hour' } as const;
+const TIME_MODE_WORDS = { open: 'Open, free clock in and out', fixed: 'Fixed, posted shift grid', hours_first: 'Hours first, the shift is read from the clock-out' } as const;
 const LATE_WORDS = { record_only: 'Recorded only, no money', charge_per_minute: 'Charged per minute', infraction: 'Points only, no money' } as const;
 const PERIOD_WORDS = { monthly: 'Monthly', semi_monthly: 'Twice a month', weekly: 'Weekly' } as const;
 
@@ -24,7 +26,8 @@ function policySummary(cfg: NonNullable<Awaited<ReturnType<typeof liveConfigFor>
   return [
     { label: 'Live since', value: formatBusinessDayLong(cfg.effectiveFrom) },
     { label: 'Required hours per shift', value: `${cfg.requiredHoursPerShift} h (half day ${cfg.halfDayHours} h)` },
-    { label: 'Time mode', value: cfg.timeMode === 'open' ? 'Open, free clock in and out' : 'Fixed, posted shift grid' },
+    ...(cfg.timeMode === 'hours_first' ? [{ label: 'A day counts as whole from', value: formatDecisionPoint(decisionPointMinutes(cfg.halfDayHours, cfg.requiredHoursPerShift)) }] : []),
+    { label: 'Time mode', value: TIME_MODE_WORDS[cfg.timeMode] },
     { label: 'Overtime', value: cfg.overtimeMode === 'fixed' ? `${OVERTIME_WORDS.fixed}: ${cfg.overtimeFixedHourly ?? '-'}` : `${OVERTIME_WORDS.multiplier}: ${cfg.overtimeMultiplier}` },
     { label: 'Night differential', value: cfg.nightDiffEnabled ? `${cfg.nightDiffMultiplier} x, from ${cfg.nightDiffStartHour}:00 to ${cfg.nightDiffEndHour}:00` : 'Off' },
     { label: 'Holiday multipliers', value: `Regular ${cfg.holidayRegularMultiplier}, special non-working ${cfg.holidaySpecialNonWorkingMultiplier}, special working ${cfg.holidaySpecialWorkingMultiplier}` },
@@ -134,13 +137,29 @@ export default async function AttendanceSettingsPage({
           <Group title="Shift & capture">
             <NumField label="Required hours / shift" name="requiredHoursPerShift" defaultValue={cfg.requiredHoursPerShift} />
             <NumField label="Half-day hours" name="halfDayHours" defaultValue={cfg.halfDayHours} />
-            <TextField
-              label="Allowed shift-start hours"
-              name="allowedShiftStartHours"
-              defaultValue={cfg.allowedShiftStartHours.join(',')}
-              hint="Comma-separated, 0–23, e.g. 9,10,11,14"
-            />
-            <IntField label="Anchor window (min)" name="anchorWindowMinutes" defaultValue={cfg.anchorWindowMinutes} />
+            {showStartGrid(cfg.timeMode) ? (
+              <>
+                <TextField
+                  label="Allowed shift-start hours"
+                  name="allowedShiftStartHours"
+                  defaultValue={cfg.allowedShiftStartHours.join(',')}
+                  hint="Comma-separated, 0–23, e.g. 9,10,11,14"
+                />
+                <IntField label="Anchor window (min)" name="anchorWindowMinutes" defaultValue={cfg.anchorWindowMinutes} />
+              </>
+            ) : (
+              <>
+                {/* Kept in the form so saving does not blank them; the screen simply stops asking. */}
+                <input type="hidden" name="allowedShiftStartHours" defaultValue={cfg.allowedShiftStartHours.join(',')} />
+                <input type="hidden" name="anchorWindowMinutes" defaultValue={cfg.anchorWindowMinutes} />
+                <p className="col-span-full text-sm text-neutral-600 dark:text-neutral-400" data-testid="hours-first-grid-note">
+                  {HOURS_FIRST_GRID_NOTE}
+                </p>
+                <p className="col-span-full text-sm" data-testid="hours-first-decision-point">
+                  <strong>{formatDecisionPoint(decisionPointMinutes(cfg.halfDayHours, cfg.requiredHoursPerShift))}</strong>: from here a day counts as whole. Below it, and from {cfg.halfDayHours} h, it is a half day.
+                </p>
+              </>
+            )}
             <SelectField
               label="Time mode"
               name="timeMode"
@@ -148,6 +167,7 @@ export default async function AttendanceSettingsPage({
               options={[
                 ['open', 'Open: free clock in and out'],
                 ['fixed', 'Fixed: posted shift grid'],
+                ['hours_first', 'Hours first: no start times, the shift is read from the clock-out'],
               ]}
             />
             <NumField label="Default work hours" name="defaultWorkHours" defaultValue={cfg.defaultWorkHours} />

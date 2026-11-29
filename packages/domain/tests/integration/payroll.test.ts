@@ -724,3 +724,58 @@ describe('⛔ DEF-111 — a zero-credit day, and the overtime that must survive 
     expect(Number(row!.diff)).toBe(0);
   });
 });
+
+// =====================================================================================
+
+describe('T-660 - hours-first days reach payroll only as approved OT, and lateness is never deducted', () => {
+  async function rated(hint: string) {
+    const f = await fixture(hint);
+    await asOrg(f.orgId, (tx) =>
+      setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '540.00', effectiveFrom: '2026-01-01' }));
+    return f;
+  }
+
+  it('pending OT the app raised (early arrival 50) pays nothing until a manager approves it, then pays the approved part only', async () => {
+    const f = await rated('t660ot');
+    await addDay(f, '2026-01-05', { ot: 50 });
+    const before = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    expect(before.slips[0]!.otPay).toBe('0.00');
+
+    await approveOt(f, '2026-01-05', 50);
+    const after = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    expect(after.slips[0]!.otPay).not.toBe('0.00');
+  });
+
+  it('an approval can never pay more than the day recorded: approving 300 against 50 pending pays the 50', async () => {
+    const f = await rated('t660cap');
+    await addDay(f, '2026-01-05', { ot: 50 });
+    await approveOt(f, '2026-01-05', 300);
+    const capped = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+
+    const g = await rated('t660cap2');
+    await addDay(g, '2026-01-05', { ot: 50 });
+    await approveOt(g, '2026-01-05', 50);
+    const exact = await asOrg(g.orgId, (tx) => previewPayRun(tx, g.admin, { storeId: g.storeId, ...period }));
+    expect(capped.slips[0]!.otPay).toBe(exact.slips[0]!.otPay);
+  });
+
+  it('a manager decision of zero on pending OT pays nothing', async () => {
+    const f = await rated('t660zero');
+    await addDay(f, '2026-01-05', { ot: 110 });
+    await approveOt(f, '2026-01-05', 0);
+    const p = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    expect(p.slips[0]!.otPay).toBe('0.00');
+  });
+
+  it('late minutes are recorded and never deducted: a whole day 10 minutes late pays the full daily rate', async () => {
+    const f = await rated('t660late');
+    const dayId = await addDay(f, '2026-01-05', { computedMinutes: 530 });
+    await sql`update attendance_days set late_minutes = 10, late_chargeable_minutes = 10 where id = ${dayId}`;
+    const g = await rated('t660ontime');
+    await addDay(g, '2026-01-05', { computedMinutes: 540 });
+    const late = await asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+    const onTime = await asOrg(g.orgId, (tx) => previewPayRun(tx, g.admin, { storeId: g.storeId, ...period }));
+    expect(late.slips[0]!.basicPay).toBe(onTime.slips[0]!.basicPay);
+    expect(late.slips[0]!.basicPay).toBe('540.00');
+  });
+});
