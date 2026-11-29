@@ -68,7 +68,7 @@ export function evaluateSoakChecks(pre: PreflightResult, x: SoakExtra): SoakChec
   add('menu_dayparts', 'Lunch and dinner windows', x.menu.hours !== undefined, 'No lunch/dinner windows are set; one price applies all day.', '/menu/hours');
   add('stands_presets', 'Stands and discount presets', !flagged('no_stands') && !flagged('no_discount_presets'), 'Load the stands and discount presets (pos:load-setup).', null);
   add('tablet_till', 'Tablet paired and linked to a till', !flagged('no_linked_till'), 'Pair the tablet and link it to a till.', '/settings/pos-tablet');
-  add('terminal_link', 'Tablet registered for manager approvals', x.terminalLinked, 'The tablet is not registered for manager approvals, so the end-of-day close will fail.', '/admin/pos-tablets');
+  add('terminal_link', 'Tablet registered for manager approvals', x.terminalLinked, 'The tablet is not registered for manager approvals, so the end-of-day close will fail.', '/settings/pos-tablet');
   add('approver', 'Someone besides the cashier can approve the close', hasSeparateApprover(x.approvers, x.sellers), "Nobody but the cashier can approve the close. Give a manager 'approve a POS refund or correction' and a PIN.", '/admin/users');
   add('rules', 'Business rules saved, line PIN on', !flagged('rules_not_seeded') && x.pinRuleOn, "Save the business rules, and turn on 'manager PIN for line actions'.", '/settings/business-rules');
   add('test_mode', 'Store is in TEST mode', x.mode === 'test', 'The store is not in TEST mode.', `/admin/stores/${id}`);

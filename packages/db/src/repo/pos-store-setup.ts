@@ -41,6 +41,26 @@ export async function retireStand(tx: Tx, orgId: string, storeId: string, standI
   return rows.length > 0;
 }
 
+/** T-655: set (or clear, with null) an ACTIVE stand's name; returns the row, or undefined when the stand is not active at this store. A duplicate active name is refused by the unique index (23505), which the domain turns into a sentence first. */
+export async function setStandName(tx: Tx, orgId: string, storeId: string, standId: string, name: string | null): Promise<PosStandRow | undefined> {
+  const [row] = await tx
+    .update(posStands)
+    .set({ name, updatedAt: new Date() })
+    .where(and(eq(posStands.id, standId), eq(posStands.orgId, orgId), eq(posStands.storeId, storeId), eq(posStands.status, 'active')))
+    .returning();
+  return row;
+}
+
+/** T-655: another ACTIVE stand at this store already called this (case-insensitive, trimmed)? Returns its number so the sentence can say which table. */
+export async function otherStandCalled(tx: Tx, orgId: string, storeId: string, name: string, exceptStandId: string): Promise<number | undefined> {
+  const [row] = await tx
+    .select({ number: posStands.number })
+    .from(posStands)
+    .where(and(eq(posStands.orgId, orgId), eq(posStands.storeId, storeId), eq(posStands.status, 'active'), sql`lower(btrim(${posStands.name})) = lower(btrim(${name}))`, sql`${posStands.id} <> ${exceptStandId}`))
+    .limit(1);
+  return row?.number;
+}
+
 /** T-633: does a table session at this stand still have an open bill? */
 export async function standHasOpenSession(tx: Tx, orgId: string, storeId: string, standId: string): Promise<boolean> {
   const rows = await tx

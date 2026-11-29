@@ -38,8 +38,10 @@ function lines(fd: FormData): { itemId: string; quantity: string }[] {
 }
 
 /** T-650 S2: the "Made at" boxes that were ticked (none ticked = every store) and the labour-per-batch box (blank = none). */
-function madeAt(fd: FormData): { storeIds: string[]; standardLabourCost: string } {
-  return { storeIds: fd.getAll('storeId').filter((v): v is string => typeof v === 'string' && v.trim() !== '').map((v) => v.trim()), standardLabourCost: str(fd, 'standardLabourCost') };
+function madeAt(fd: FormData): { storeIds?: string[]; standardLabourCost: string } {
+  const storeIds = fd.getAll('storeId').filter((v): v is string => typeof v === 'string' && v.trim() !== '').map((v) => v.trim());
+  // T-650 S2 (audit): no store ticked -> storeIds is NOT sent, so the existing "Made at" limit is left as it is (an empty list would otherwise be read as a change).
+  return { ...(storeIds.length > 0 ? { storeIds } : {}), standardLabourCost: str(fd, 'standardLabourCost') };
 }
 
 async function attempt(orgId: string, run: (tx: Tx) => Promise<RecipeOutcome>): Promise<{ ok: true; recipeId: string } | { ok: false; error: string }> {

@@ -99,6 +99,8 @@ function routeOf(file: string): string {
  * screen of that shape *inside* the app; these three are outside it.
  */
 const OWNS_ITS_LAYOUT: Record<string, string> = {
+  '/admin/pos-tablets':
+    'T-655: a permanent redirect to /settings/pos-tablet. It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
   '/sign-in':
     'Pre-session. A centred card on a full-height viewport, with no shell around it — it sets ' +
     'min-h-screen and centres itself, which is not a density question.',

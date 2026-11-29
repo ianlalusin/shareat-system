@@ -1,7 +1,8 @@
 /**
  * The Facebook pages the inbox answers for. T-654 S1 (docs/tasks/654-social-inbox-and-sold-out.md).
  *
- * Every function is gated by `authorize(... 'manage_social_channels')` as its FIRST statement (admin and super admin, org scope), BEFORE any field check.
+ * Connect and edit take a transaction RUNNER, not a transaction: they open one to authorize and validate, close it, ask Facebook (no transaction is open across the network), and
+ * open another to write. Every function is gated by `authorize(... 'manage_social_channels')` as its FIRST statement (admin and super admin, org scope), BEFORE any field check.
  * Every write is audited against its own entity, and no audit row, message or return value ever holds a secret: only the page, the store and WHICH secrets were replaced.
  *
  *  - The page token, the app secret and the verify token are encrypted (AES-256-GCM, master key from the server env, the same scheme as the AI hub's keys) before they reach the
@@ -12,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, socialRepo, type Tx } from '@shareat/db';
 import { decryptSecret, encryptSecret } from '@shareat/ai';
-import { masterKeyOf, requireMasterKey, type HubDeps } from '../ai/shared';
+import { masterKeyOf, requireMasterKey, type HubDeps, type TxRunner } from '../ai/shared';
 import { SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES } from '../field-rules/social';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { fetchHttpClient } from '@shareat/ai';
@@ -38,99 +39,123 @@ export async function listSocialChannels(tx: Tx, actor: Actor): Promise<SocialCh
   return (await socialRepo.listChannels(tx, actor.orgId)).map((c) => ({ ...c, secretsSet: true as const }));
 }
 
+const TOKEN_NOT_FOR_PAGE = 'Facebook says this token is not for that page. Check the page id and paste a token made for that page.';
+
+/** Asks Facebook which page a token belongs to; refuses unless it is `pageId`. Called with NO transaction open. */
+async function assertTokenOwnsPage(deps: HubDeps, token: string, pageId: string): Promise<void> {
+  const owned = await fetchPageIdForToken(deps.http ?? fetchHttpClient, token);
+  if (owned === null || owned !== pageId) throw refuse('social: the page token does not belong to the page id', TOKEN_NOT_FOR_PAGE);
+}
+
 export async function connectSocialChannel(
-  tx: Tx,
+  run: TxRunner,
   actor: Actor,
   input: { storeId: string; pageId: string; pageName: string; pageToken: string; appSecret: string; verifyToken: string },
   deps: HubDeps = {},
 ): Promise<{ channelId: string }> {
-  await authorize(tx, actor, 'manage_social_channels', {});
-  const v = assertFieldRules(SOCIAL_CHANNEL_RULES, { pageId: input.pageId, pageName: input.pageName, pageToken: input.pageToken, appSecret: input.appSecret, verifyToken: input.verifyToken });
-  const store = await socialRepo.storeInOrg(tx, actor.orgId, input.storeId);
-  if (!store) throw gone(`social: store ${input.storeId.slice(0, 40)} not in org`, 'store');
-  const master = requireMasterKey(deps);
-  // the token must be THIS page's own: asked of Facebook first, so nobody can probe which page ids are connected here or elsewhere without holding the page's token
-  const owned = await fetchPageIdForToken(deps.http ?? fetchHttpClient, v.pageToken ?? '');
-  if (owned === null || owned !== v.pageId) {
-    throw refuse('social: the page token does not belong to the page id', 'Facebook says this token is not for that page. Check the page id and paste a token made for that page.');
-  }
-  if (await socialRepo.pageIdTaken(tx, 'facebook', v.pageId ?? '')) {
-    // the same sentence whoever holds the page: it does not say the page exists elsewhere
-    throw refuse('social: the page id is not available', PAGE_CANNOT_BE_CONNECTED);
-  }
-  const channelId = randomUUID();
-  let saved: { id: string };
-  try {
-    saved = await socialRepo.insertChannel(tx, {
-      id: channelId,
-      orgId: actor.orgId,
-      storeId: store.id,
-      platform: 'facebook',
-      externalPageId: v.pageId ?? '',
-      pageName: v.pageName ?? '',
-      pageTokenEnc: encryptSecret(v.pageToken ?? '', master, secretContext(actor.orgId, channelId, 'page_token')),
-      appSecretEnc: encryptSecret(v.appSecret ?? '', master, secretContext(actor.orgId, channelId, 'app_secret')),
-      verifyTokenEnc: encryptSecret(v.verifyToken ?? '', master, secretContext(actor.orgId, channelId, 'verify_token')),
-      createdBy: actor.personId,
-    });
-  } catch {
-    // ⛔ not the driver's error: its message carries the query and its parameters (the ciphertexts), and error text reaches a log and a screen
-    throw refuse('social: saving the channel failed', 'The page could not be saved just now. Try again; if it keeps failing, tell whoever looks after the system.');
-  }
-  await auditLogRepo.append(tx, actor.orgId, {
-    actorPersonId: actor.personId,
-    action: 'social_channel.connected',
-    storeId: null,
-    entityId: saved.id,
-    before: null,
-    after: { platform: 'facebook', pageId: v.pageId, pageName: v.pageName, store: store.id, secretsSet: ['page_token', 'app_secret', 'verify_token'] },
-    source: 'web',
+  // 1. authorize and validate, then close the transaction before the network is touched
+  const { v, store, master } = await run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    const v = assertFieldRules(SOCIAL_CHANNEL_RULES, { pageId: input.pageId, pageName: input.pageName, pageToken: input.pageToken, appSecret: input.appSecret, verifyToken: input.verifyToken });
+    const store = await socialRepo.storeInOrg(tx, actor.orgId, input.storeId);
+    if (!store) throw gone(`social: store ${input.storeId.slice(0, 40)} not in org`, 'store');
+    return { v, store, master: requireMasterKey(deps) };
   });
-  return { channelId: saved.id };
+  // 2. the token must be THIS page's own: asked of Facebook first, so nobody can probe which page ids are connected here or elsewhere without holding the page's token
+  await assertTokenOwnsPage(deps, v.pageToken ?? '', v.pageId ?? '');
+  // 3. write
+  return run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    if (await socialRepo.pageIdTaken(tx, 'facebook', v.pageId ?? '')) {
+      // the same sentence whoever holds the page: it does not say the page exists elsewhere
+      throw refuse('social: the page id is not available', PAGE_CANNOT_BE_CONNECTED);
+    }
+    const channelId = randomUUID();
+    let saved: { id: string };
+    try {
+      saved = await socialRepo.insertChannel(tx, {
+        id: channelId,
+        orgId: actor.orgId,
+        storeId: store.id,
+        platform: 'facebook',
+        externalPageId: v.pageId ?? '',
+        pageName: v.pageName ?? '',
+        pageTokenEnc: encryptSecret(v.pageToken ?? '', master, secretContext(actor.orgId, channelId, 'page_token')),
+        appSecretEnc: encryptSecret(v.appSecret ?? '', master, secretContext(actor.orgId, channelId, 'app_secret')),
+        verifyTokenEnc: encryptSecret(v.verifyToken ?? '', master, secretContext(actor.orgId, channelId, 'verify_token')),
+        createdBy: actor.personId,
+      });
+    } catch {
+      // ⛔ not the driver's error: its message carries the query and its parameters (the ciphertexts), and error text reaches a log and a screen
+      throw refuse('social: saving the channel failed', 'The page could not be saved just now. Try again; if it keeps failing, tell whoever looks after the system.');
+    }
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'social_channel.connected',
+      storeId: null,
+      entityId: saved.id,
+      before: null,
+      after: { platform: 'facebook', pageId: v.pageId, pageName: v.pageName, store: store.id, secretsSet: ['page_token', 'app_secret', 'verify_token'] },
+      source: 'web',
+    });
+    return { channelId: saved.id };
+  });
 }
 
-/** Change the page name and/or replace secrets. A blank secret box leaves that secret as it is. */
+/** Change the page name and/or replace secrets. A blank secret box leaves that secret as it is. A NEW page token is checked against Facebook (it must be this page's own). */
 export async function editSocialChannel(
-  tx: Tx,
+  run: TxRunner,
   actor: Actor,
   input: { channelId: string; pageName: string; pageToken?: string; appSecret?: string; verifyToken?: string },
   deps: HubDeps = {},
 ): Promise<{ replaced: SecretField[] }> {
-  await authorize(tx, actor, 'manage_social_channels', {});
-  const v = assertFieldRules(SOCIAL_CHANNEL_EDIT_RULES, { pageName: input.pageName, pageToken: input.pageToken ?? '', appSecret: input.appSecret ?? '', verifyToken: input.verifyToken ?? '' });
-  const before = await socialRepo.getChannel(tx, actor.orgId, input.channelId);
-  if (!before) throw gone(`social: channel ${input.channelId.slice(0, 40)} not in org`, 'Facebook page');
-  const patch: { pageName: string; pageTokenEnc?: string; appSecretEnc?: string; verifyTokenEnc?: string } = { pageName: v.pageName ?? before.pageName };
-  const replaced: SecretField[] = [];
-  const typed = Object.values({ a: v.pageToken, b: v.appSecret, c: v.verifyToken }).some((x) => x !== null && x !== undefined);
-  const master = typed ? requireMasterKey(deps) : null;
-  if (master && v.pageToken) {
-    patch.pageTokenEnc = encryptSecret(v.pageToken, master, secretContext(actor.orgId, before.id, 'page_token'));
-    replaced.push('page_token');
-  }
-  if (master && v.appSecret) {
-    patch.appSecretEnc = encryptSecret(v.appSecret, master, secretContext(actor.orgId, before.id, 'app_secret'));
-    replaced.push('app_secret');
-  }
-  if (master && v.verifyToken) {
-    patch.verifyTokenEnc = encryptSecret(v.verifyToken, master, secretContext(actor.orgId, before.id, 'verify_token'));
-    replaced.push('verify_token');
-  }
-  try {
-    await socialRepo.updateChannel(tx, actor.orgId, before.id, patch, actor.personId);
-  } catch {
-    throw refuse('social: updating the channel failed', 'The page could not be saved just now. Try again; if it keeps failing, tell whoever looks after the system.');
-  }
-  await auditLogRepo.append(tx, actor.orgId, {
-    actorPersonId: actor.personId,
-    action: 'social_channel.updated',
-    storeId: null,
-    entityId: before.id,
-    before: { pageName: before.pageName },
-    after: { pageName: patch.pageName, secretsReplaced: replaced },
-    source: 'web',
+  // 1. authorize and validate, then close the transaction before the network is touched
+  const { v, pageId } = await run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    const v = assertFieldRules(SOCIAL_CHANNEL_EDIT_RULES, { pageName: input.pageName, pageToken: input.pageToken ?? '', appSecret: input.appSecret ?? '', verifyToken: input.verifyToken ?? '' });
+    const before = await socialRepo.getChannel(tx, actor.orgId, input.channelId);
+    if (!before) throw gone(`social: channel ${input.channelId.slice(0, 40)} not in org`, 'Facebook page');
+    return { v, pageId: before.externalPageId };
   });
-  return { replaced };
+  // 2. a new page token must belong to this page (the same check as connecting), asked with no transaction open
+  if (v.pageToken) await assertTokenOwnsPage(deps, v.pageToken, pageId);
+  // 3. write
+  return run(async (tx) => {
+    await authorize(tx, actor, 'manage_social_channels', {});
+    const before = await socialRepo.getChannel(tx, actor.orgId, input.channelId);
+    if (!before) throw gone(`social: channel ${input.channelId.slice(0, 40)} not in org`, 'Facebook page');
+    const patch: { pageName: string; pageTokenEnc?: string; appSecretEnc?: string; verifyTokenEnc?: string } = { pageName: v.pageName ?? before.pageName };
+    const replaced: SecretField[] = [];
+    const typed = Object.values({ a: v.pageToken, b: v.appSecret, c: v.verifyToken }).some((x) => x !== null && x !== undefined);
+    const master = typed ? requireMasterKey(deps) : null;
+    if (master && v.pageToken) {
+      patch.pageTokenEnc = encryptSecret(v.pageToken, master, secretContext(actor.orgId, before.id, 'page_token'));
+      replaced.push('page_token');
+    }
+    if (master && v.appSecret) {
+      patch.appSecretEnc = encryptSecret(v.appSecret, master, secretContext(actor.orgId, before.id, 'app_secret'));
+      replaced.push('app_secret');
+    }
+    if (master && v.verifyToken) {
+      patch.verifyTokenEnc = encryptSecret(v.verifyToken, master, secretContext(actor.orgId, before.id, 'verify_token'));
+      replaced.push('verify_token');
+    }
+    try {
+      await socialRepo.updateChannel(tx, actor.orgId, before.id, patch, actor.personId);
+    } catch {
+      throw refuse('social: updating the channel failed', 'The page could not be saved just now. Try again; if it keeps failing, tell whoever looks after the system.');
+    }
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'social_channel.updated',
+      storeId: null,
+      entityId: before.id,
+      before: { pageName: before.pageName },
+      after: { pageName: patch.pageName, secretsReplaced: replaced },
+      source: 'web',
+    });
+    return { replaced };
+  });
 }
 
 export async function setSocialChannelStatus(tx: Tx, actor: Actor, input: { channelId: string; status: string }): Promise<void> {

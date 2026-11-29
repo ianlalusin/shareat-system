@@ -55,7 +55,7 @@ import {
   type TableSessionRow,
 } from '../../schema/pos-v2';
 import { employments } from '../../schema/employment';
-import { menuOptionValues } from '../../schema/menu';
+import { menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
 import { tenders } from '../../schema/pos-v1';
@@ -651,6 +651,8 @@ export interface ReceiptListRow {
   mode: 'dine_in' | 'take_out';
   /** The stand number, or null for take-out. */
   standNumber: number | null;
+  /** T-655: the table's optional name. */
+  standName: string | null;
   /** The tender names joined with ' + ' ('Cash + GCash'), or null for a receipt with no payment row. */
   tenders: string | null;
 }
@@ -677,6 +679,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       offline: posSalesReceipts.offline,
       mode: tableSessions.mode,
       standNumber: posStands.number,
+      standName: posStands.name,
       tenders: sql<string | null>`string_agg(distinct ${tenders.name}, ' + ' order by ${tenders.name})`,
     })
     .from(posSalesReceipts)
@@ -709,6 +712,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       posSalesReceipts.offline,
       tableSessions.mode,
       posStands.number,
+      posStands.name,
     )
     .orderBy(desc(posSalesReceipts.issuedAtDevice), desc(posSalesReceipts.id));
   return rows as ReceiptListRow[];
@@ -717,7 +721,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
 /** Open sessions with their stand number (the floor view). */
 export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: string) {
   return tx
-    .select({ session: tableSessions, standNumber: posStands.number })
+    .select({ session: tableSessions, standNumber: posStands.number, standName: posStands.name })
     .from(tableSessions)
     .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
     .where(and(eq(tableSessions.orgId, orgId), eq(tableSessions.storeId, storeId), eq(tableSessions.status, 'open')))
@@ -727,7 +731,7 @@ export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: 
 /** Session lines of a store still queued (kitchen), optionally one station, optionally only refills; voided sessions left out. */
 export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o: { stationId?: string; refillsOnly?: boolean } = {}) {
   return tx
-    .select({ line: tableSessionLines, standNumber: posStands.number, sessionMode: tableSessions.mode, askedBy: persons.displayName })
+    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
     .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
@@ -745,18 +749,19 @@ export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o:
     .orderBy(asc(tableSessionLines.addedAtDevice), asc(tableSessionLines.id));
 }
 
-/** T-529: the open dine-in tables holding a live package line (the refill picker), one row per package line, by stand number. T-643: `seatFlavours` = the names of the line's chosen options, in menu order. */
+/** T-529: the open dine-in tables holding a live package line (the refill picker), one row per package line, by stand number. T-643: `seatFlavours` = the names of the line's chosen FLAVOUR options (T-653 follow-up: only values of a `role = 'flavours'` group, never another option group's pick), in menu order. */
 export async function listRefillableTables(tx: Tx, orgId: string, storeId: string) {
   return tx
     .select({
       sessionId: tableSessions.id,
       standNumber: posStands.number,
+      standName: posStands.name,
       headsCashier: tableSessions.headsCashier,
       headsServer: tableSessions.headsServer,
       packageVariantId: tableSessionLines.menuItemVariantId,
       /** T-653: the ids of the same options, in the same order: with ONE flavour list, a package's pick and a refill's pill are the same value row. */
-      seatFlavourIds: sql<string[]>`coalesce((select array_agg(${menuOptionValues.id}::text order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds})), '{}'::text[])`,
-      seatFlavours: sql<string[]>`coalesce((select array_agg(${menuOptionValues.name} order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds})), '{}'::text[])`,
+      seatFlavourIds: sql<string[]>`coalesce((select array_agg(${menuOptionValues.id}::text order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds}) and ${menuOptionValues.optionGroupId} in (select ${menuOptionGroups.id} from ${menuOptionGroups} where ${menuOptionGroups.orgId} = ${tableSessionLines.orgId} and ${menuOptionGroups.role} = 'flavours')), '{}'::text[])`,
+      seatFlavours: sql<string[]>`coalesce((select array_agg(${menuOptionValues.name} order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds}) and ${menuOptionValues.optionGroupId} in (select ${menuOptionGroups.id} from ${menuOptionGroups} where ${menuOptionGroups.orgId} = ${tableSessionLines.orgId} and ${menuOptionGroups.role} = 'flavours')), '{}'::text[])`,
     })
     .from(tableSessions)
     .innerJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))

@@ -133,6 +133,8 @@ export const posStands = pgTable(
     orgId: orgIdCol(),
     storeId: storeIdCol(),
     number: smallint('number').notNull(),
+    /** T-655 (migration 0295): the optional table name ("Garden 1"), 1 to 20 characters, unique among a store's ACTIVE tables. Shown instead of the number on the tablet, slips and receipts. */
+    name: text('name'),
     status: text('status', { enum: POS_STAND_STATUSES }).notNull().default('active'),
     createdBy: personCol('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -144,6 +146,10 @@ export const posStands = pgTable(
     unique('pos_stands_store_id_id_unique').on(t.storeId, t.id),
     check('pos_stands_number_check', sql`${t.number} between 1 and 999`),
     check('pos_stands_status_check', sql`${t.status} in ('active','retired')`),
+    check('pos_stands_name_check', sql`${t.name} is null or length(btrim(${t.name})) between 1 and 20`),
+    // NOTE: the expression index below is hand-added in migration 0295 (lower(btrim(name)) is an expression Drizzle cannot diff reliably).
+    // T-655: an ACTIVE table's name is unique within its store, case-insensitively (a retired table's name is free again). Hand-authored in 0295.
+    uniqueIndex('pos_stands_store_active_name_key').on(t.storeId, sql`lower(btrim(${t.name}))`).where(sql`${t.name} is not null and ${t.status} = 'active'`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_stands_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.createdBy], foreignColumns: [persons.orgId, persons.id], name: 'pos_stands_created_by_same_org_fk' }).onDelete('restrict'),
   ],

@@ -169,6 +169,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-654 S2: staff marked a menu item (or one size) sold out for the store's business day, or put it back. Store-scoped; payload carries ids, the business date and the item name, no person data.
   def('menu.sold_out_set', 'menu_price', 'normal', 'store', 'menu_sold_out', 'T-654'),
   def('menu.sold_out_cleared', 'menu_price', 'normal', 'store', 'menu_sold_out', 'T-654'),
+  // T-654 S1 re-audit: a person settled a reply stuck pending as "it reached Facebook" (sent) or "it did not" (failed). Entity = the social_messages row; no text. Store-scoped.
+  def('social_message.send_resolved', 'customer', 'normal', 'store', 'social_messages', 'T-654'),
   def('social_message.purged', 'data', 'normal', 'org', 'social_messages', 'T-654', ADMIN),
   def('document.issued', 'staff', 'normal', 'either', 'issued_documents', 'T-584'),
   def('document.revised', 'staff', 'high', 'either', 'issued_documents', 'T-584'),
@@ -281,6 +283,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.charge_preset_retired', 'settings', 'normal', 'store', 'pos_charge_presets', 'T-627'),
   // T-633: a table number retired from the ERP Tables section (entity = the pos_stands row; before/after = number and status). The row is kept and the number is never reused.
   def('pos.stand_retired', 'settings', 'normal', 'store', 'pos_stands', 'T-633'),
+  // T-655: a table's name set, changed or cleared from the Tables section (entity = the pos_stands row; before/after = { name }). Only a label: the number never changes.
+  def('pos.stand_renamed', 'settings', 'normal', 'store', 'pos_stands', 'T-655'),
   // T-627: a charge put on / taken off a table at the till (entity = the table_session_charges row). Money: it changes what the table owes. Payloads carry the name, unit amount and quantity.
   def('pos.charge_added', 'money', 'normal', 'store', 'table_session_charges', 'T-627'),
   def('pos.charge_removed', 'money', 'normal', 'store', 'table_session_charges', 'T-627'),

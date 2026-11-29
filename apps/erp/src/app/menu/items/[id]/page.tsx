@@ -32,7 +32,7 @@ import {
 } from './actions';
 import { MENU_ITEM, MENU_OPTION_GROUP, MENU_OPTION_VALUE } from './typed-forms';
 import { PACKAGE_FLAVOUR_LIMITS } from '@shareat/domain';
-import { flavourCardLevels, inheritingVariants } from '../../flavour-levels';
+import { flavourCardLevels, flavourPickChoices, inheritingVariants } from '../../flavour-levels';
 import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -107,9 +107,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
 
 
       {/* T-652: ONE grid; DOM order is the phone order (details, prices, variants, refills, option groups). From lg the narrow cards sit LEFT and the
-          wide ones RIGHT, with Prices by store first in the wide column. Rows are `auto 1fr auto auto`: Prices spans rows 1-2, so its height lands on the flexible row 2 and Refills sits right under Item details (no gap); an empty cell is `empty:hidden`, so it adds no phone gap (Ian, 28 Nov 2026: "move the prices per store card to the right so it is wider"). */}
-      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-3 lg:grid-rows-[auto_1fr_auto_auto]">
-        <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-1">
+          wide ones RIGHT, with Prices by store first in the wide column. Two independent float stacks (left: details, refills; right: prices, variants, option groups), each `clear`ing only its own side, so the right column never waits for the left one (no gap under Prices when Item details is taller). An empty cell is `empty:hidden`, so it adds no phone gap (Ian, 28 Nov 2026: "move the prices per store card to the right so it is wider"). */}
+      <div className="min-w-0 lg:flow-root">
+        <div className="min-w-0 mb-6 empty:hidden lg:float-left lg:clear-left lg:w-[calc((100%-1.5rem)/3)]">
       {canManage && (
         <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Item details</h2>
@@ -156,7 +156,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </section>
       )}
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
       <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Prices by store</h2>
         {data.offers.length === 0 ? (
@@ -194,7 +194,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </p>
       </section>
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-start-3">
+        <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Variants and stock use</h2>
@@ -305,7 +305,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         })}
       </section>
         </div>
-        <div className="min-w-0 empty:hidden lg:col-start-1 lg:row-start-2">
+        <div className="min-w-0 mb-6 empty:hidden lg:float-left lg:clear-left lg:w-[calc((100%-1.5rem)/3)]">
       {item.itemType === 'package' && (
         <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Refills this package allows</h2>
@@ -390,7 +390,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </section>
       )}
         </div>
-        <div className="min-w-0 lg:col-span-2 lg:col-start-2 lg:row-start-4">
+        <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
       <OptionGroups data={data} canManage={canManage} sp={sp} actorId={actor.personId} />
         </div>
       </div>
@@ -430,9 +430,10 @@ function FlavourCard({
   const ticked = new Set(allowed?.linked ? (allowed.optionValueIds.length > 0 ? allowed.optionValueIds : (list ?? []).map((f) => f.id)) : []);
   const names = (list ?? []).filter((f) => ticked.has(f.id)).map((f) => f.name);
   const inheritedNames = inherited?.linked ? (list ?? []).filter((f) => (inherited.optionValueIds.length > 0 ? inherited.optionValueIds.includes(f.id) : true)).map((f) => f.name) : [];
-  // The stored limits are the selects' starting values (a package's own, else guests pick 1 to 3).
-  const minAttrs = { defaultValue: String(allowed?.min ?? PACKAGE_FLAVOUR_LIMITS.min) };
-  const maxAttrs = { defaultValue: String(allowed?.max ?? PACKAGE_FLAVOUR_LIMITS.max) };
+  // The stored limits are the selects' starting values (a package's own, else guests pick 1 to 3), never above the flavours ticked (the server refuses that).
+  const pick = flavourPickChoices(allowed ? { min: allowed.min, max: allowed.max } : null, ticked.size, PACKAGE_FLAVOUR_LIMITS);
+  const minAttrs = { defaultValue: String(pick.min) };
+  const maxAttrs = { defaultValue: String(pick.max) };
   return (
     <div className="space-y-2">
       {(!isRefill || variantId !== null) && <h3 className="font-medium">{heading}</h3>}
@@ -472,7 +473,7 @@ function FlavourCard({
             <FormGrid>
               <Field label="Guests pick at least" className="text-sm">
                 <Select name="min" {...minAttrs} className="w-full">
-                  {[0, 1, 2, 3, 4, 5].map((n) => (
+                  {pick.minChoices.map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
@@ -481,7 +482,7 @@ function FlavourCard({
               </Field>
               <Field label="Guests pick at most" className="text-sm">
                 <Select name="max" {...maxAttrs} className="w-full">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                  {pick.maxChoices.map((n) => (
                     <option key={n} value={n}>
                       {n}
                     </option>
@@ -490,6 +491,7 @@ function FlavourCard({
               </Field>
             </FormGrid>
           )}
+          {!isRefill && <p className="text-sm text-muted">The numbers offered here follow the flavours ticked when the page loaded. Tick more flavours, Save, then raise how many guests can pick.</p>}
           <p className="text-sm text-muted">
             {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
           </p>

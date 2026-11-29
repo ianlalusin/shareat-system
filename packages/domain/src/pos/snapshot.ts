@@ -32,7 +32,7 @@ export interface PosSnapshot {
     soldOut: { menuItemId: string; variantId: string | null }[];
     /** The business day these marks belong to (a tablet whose own clock is on a later day ignores them). */
     soldOutBusinessDate: string;
-    stands: { id: string; number: number }[];
+    stands: { id: string; number: number; /** T-655: the optional table name; an older cached snapshot lacks it. */ name: string | null }[];
     tenders: { id: string; name: string; kind: string }[];
     discountPresets: { id: string; name: string; valueType: string; value: string }[];
     /** T-627: the store's active charges (leftover, an extra griller), for the till's Add charge list. An older cached snapshot lacks it. */
@@ -78,7 +78,7 @@ export async function buildPosSnapshot(tx: Tx, input: { pairing: PosPairing }, d
       const s = await soldOutToday(tx, orgId, storeId, deps);
       return { soldOut: s.marks.map((m) => ({ menuItemId: m.menuItemId, variantId: m.variantId })), soldOutBusinessDate: s.businessDate };
     })()),
-    stands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).map((s) => ({ id: s.id, number: s.number })),
+    stands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).map((s) => ({ id: s.id, number: s.number, name: s.name })),
     tenders: (await posV1Repo.listTendersByStore(tx, orgId, storeId)).filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
     discountPresets: (await posV2Repo.listActivePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, valueType: p.valueType, value: p.value })),
     chargePresets: (await posV2Repo.listActiveChargePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, amount: p.amount, perUnit: p.perUnit })),

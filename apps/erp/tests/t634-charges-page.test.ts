@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * T-634 - "Charges (all stores)" (the org's one list) and the store's Charges switches on `/admin/pos-tablets` (docs/tasks/634-central-charges.md).
+ * T-634 - "Charges (all stores)" (the org's one list) and the store's Charges switches on the store page (T-655: SellingSection on `/admin/stores/[id]`; docs/tasks/634-central-charges.md).
  * Data layer mocked, markup asserted. Replaces T-627's per-store add / change / retire page test.
  */
 const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
@@ -13,7 +13,7 @@ const H: { master: { options: Opt[]; canManage: boolean }; store: { rows: { opti
 };
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/admin/pos-tablets',
+  usePathname: () => '/admin/stores/store-1',
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   notFound: () => { throw new Error('notFound'); },
@@ -24,7 +24,7 @@ vi.mock('../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => 
 vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]) }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({
   registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(),
-  savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(),
+  savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(), renameTableAction: vi.fn(),
 }));
 vi.mock('../src/app/copy-from-store/actions', () => ({ copyFromStoreAction: vi.fn(), previewCopyAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
@@ -43,16 +43,16 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
 
 
 beforeAll(async () => {
-  await import('../src/app/admin/pos-tablets/page');
+  await import('../src/app/admin/stores/[id]/SellingSection');
 }, 120_000);
 
 async function page(): Promise<string> {
-  const Page = (await import('../src/app/admin/pos-tablets/page')).default;
-  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
+  const { SellingSection } = await import('../src/app/admin/stores/[id]/SellingSection');
+  return renderToStaticMarkup((await SellingSection({ actor: { orgId: 'org-1', personId: 'admin-1' } as never, store: STORE, typedOf: () => null })) as never);
 }
 const between = (html: string, from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
-const master = async () => between(await page(), 'data-charge-options', 'name="store"');
-const storeSection = async () => between(await page(), 'data-charges', 'data-tills');
+const master = async () => between(await page(), 'data-charge-options', 'data-charges=');
+const storeSection = async () => (await page()).slice((await page()).indexOf('data-charges='));
 const outsideDialogs = (html: string): string => html.replace(/<dialog[\s\S]*?<\/dialog>/g, '');
 const rowsOf = (html: string, attr: string): string[] => html.match(new RegExp(`<tr[^>]*${attr}[^>]*>[\\s\\S]*?<\\/tr>`, 'g')) ?? [];
 
@@ -66,9 +66,9 @@ beforeEach(() => {
 });
 
 describe('T-634 Charges (all stores): the org list', () => {
-  it('sits above the store picker and the store sections', async () => {
+  it('sits above the store sections (T-655: the store picker is gone, the store page is the store)', async () => {
     const html = await page();
-    expect(html.indexOf('data-charge-options')).toBeLessThan(html.indexOf('name="store"'));
+    expect(html).not.toContain('name="store"');
     expect(html.indexOf('data-charge-options')).toBeLessThan(html.indexOf('data-charges='));
   });
 

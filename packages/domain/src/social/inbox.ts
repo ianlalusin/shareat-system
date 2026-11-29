@@ -21,7 +21,8 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { gone, refuse } from '../shared/refusal';
 import { openChannelSecrets } from './channels';
 import { DAILY_LIMIT_SENTENCE, HOURLY_LIMIT_SENTENCE } from './drafter';
-import { sendMessengerText } from './meta';
+import { logger } from '@shareat/core/logger';
+import { SEND_UNCONFIRMED, sendMessengerText } from './meta';
 
 export const WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -62,6 +63,8 @@ export interface ConversationView {
   readonly msLeft: number;
   /** Why Send is disabled, as a sentence; null when it is not. */
   readonly sendBlockedReason: string | null;
+  /** True while a reply is pending (not confirmed): the page offers "It reached Facebook" / "It did not reach Facebook". */
+  readonly hasPendingSend: boolean;
   /** When the AI was not asked to draft because a limit was reached: the sentence to show instead of a draft. Null otherwise. */
   readonly draftNote: string | null;
 }
@@ -88,6 +91,7 @@ export async function getConversationView(tx: Tx, actor: Actor, conversationId: 
     messages,
     draft,
     ...w,
+    hasPendingSend: messages.some((m) => m.direction === 'out' && m.sendStatus === 'pending'),
     sendBlockedReason: head.channelStatus !== 'active' ? PAUSED_SENTENCE : w.windowOpen ? null : WINDOW_CLOSED_SENTENCE,
     draftNote: draft ? null : limit === 'hourly_limit' ? HOURLY_LIMIT_SENTENCE : limit === 'daily_limit' ? DAILY_LIMIT_SENTENCE : null,
   };
@@ -124,8 +128,18 @@ export async function sendReply(run: TxRunner, actor: Actor, input: { conversati
   // 2. the network, with no transaction open
   const sent = await sendMessengerText(deps.http ?? fetchHttpClient, { pageToken: plan.pageToken, psid: plan.head.externalUserId, text: plan.body });
   if (!sent.ok) {
+    if (sent.ambiguous) {
+      // a timeout or a dropped connection: the message may have reached the customer. The row STAYS pending (a new Send is refused, so no second copy goes out) and a person decides.
+      throw refuse('social: the Graph API did not answer, the send is unconfirmed', sent.reason);
+    }
     // Meta refused: nothing reached the customer, so the pending row is marked failed (and a new Send is allowed)
-    await run((tx) => socialRepo.markSendFailed(tx, actor.orgId, plan.pendingId));
+    try {
+      await run((tx) => socialRepo.markSendFailed(tx, actor.orgId, plan.pendingId));
+    } catch {
+      // ⛔ no customer text and no driver error in the log. The row stays pending: the person is told to check Facebook and mark it.
+      logger.warn({ conversationId: plan.head.id, pendingId: plan.pendingId }, 'social inbox: a refused send could not be marked failed; left pending');
+      throw refuse('social: a refused send could not be marked failed', SEND_UNCONFIRMED);
+    }
     throw refuse('social: the Graph API refused the send', sent.reason);
   }
   // 3. confirm it. If this write fails the row stays pending: the next Send is refused, never repeated.
@@ -144,6 +158,36 @@ export async function sendReply(run: TxRunner, actor: Actor, input: { conversati
     });
     return { messageId: plan.pendingId };
   });
+}
+
+/**
+ * A person settles a reply that is stuck pending (Facebook did not answer, or the confirming write failed): it reached Facebook ('sent') or it did not ('not_sent'). Store-scoped like the
+ * other inbox actions, audited, and refused when nothing is pending. 'not_sent' lets the person send again; 'sent' records it as sent now (Meta's message id is unknown).
+ */
+export async function resolvePendingSend(
+  tx: Tx,
+  actor: Actor,
+  input: { conversationId: string; outcome: 'sent' | 'not_sent' },
+  now: Date = new Date(),
+): Promise<{ resolved: 'sent' | 'not_sent' }> {
+  const head = await socialRepo.getConversation(tx, actor.orgId, input.conversationId);
+  if (!head) throw gone(`social: conversation ${input.conversationId.slice(0, 40)} not in org`, 'conversation');
+  await authorize(tx, actor, 'reply_social_messages', { storeId: head.storeId });
+  if (input.outcome !== 'sent' && input.outcome !== 'not_sent') throw refuse('social: outcome must be sent or not_sent', 'Choose whether the reply reached Facebook or not.');
+  const pending = await socialRepo.pendingSend(tx, actor.orgId, head.id);
+  if (!pending) throw refuse('social: no reply is pending', 'There is no unconfirmed reply to settle here.');
+  const done = await socialRepo.resolvePending(tx, actor.orgId, pending.id, input.outcome === 'sent' ? 'sent' : 'failed', now);
+  if (!done) throw refuse('social: no reply is pending', 'There is no unconfirmed reply to settle here.');
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'social_message.send_resolved',
+    storeId: head.storeId,
+    entityId: pending.id,
+    before: { sendStatus: 'pending' },
+    after: { conversation: head.id, sendStatus: input.outcome === 'sent' ? 'sent' : 'failed' },
+    source: 'web',
+  });
+  return { resolved: input.outcome };
 }
 
 export async function setConversationDone(tx: Tx, actor: Actor, input: { conversationId: string; done: boolean }): Promise<void> {

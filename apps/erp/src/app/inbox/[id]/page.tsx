@@ -5,7 +5,7 @@ import { getConversationView } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { withOrgPrincipal } from '../../expenses/lib';
-import { discardDraftAction, setDoneAction } from '../actions';
+import { discardDraftAction, resolvePendingAction, setDoneAction } from '../actions';
 import { customerLabel, windowLabel } from '../lib';
 import { ReplyForm } from '../ReplyForm';
 import { Page } from '@/components/shell/Page';
@@ -79,6 +79,25 @@ export default async function ConversationPage({ params, searchParams }: { param
         <h2 id="reply-h" className="text-lg font-semibold">
           Reply
         </h2>
+        {view.hasPendingSend && (
+          <div className="space-y-3 rounded-lg border border-surface-border p-4" role="group" aria-label="Unconfirmed reply">
+            <p className="text-sm">We could not confirm this reply reached Facebook. Check the chat on Facebook, then mark it below.</p>
+            <div className="flex flex-wrap items-center gap-3">
+              <form action={resolvePendingAction}>
+                <input type="hidden" name="conversationId" value={head.id} />
+                <input type="hidden" name="outcome" value="sent" />
+                <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
+                  It reached Facebook
+                </SubmitButton>
+              </form>
+              <form action={resolvePendingAction}>
+                <input type="hidden" name="conversationId" value={head.id} />
+                <input type="hidden" name="outcome" value="not_sent" />
+                <ConfirmDestructive tier="confirm" quiet label="It did not reach Facebook" consequence="The reply is recorded as not sent, and you can send it again. If it did reach the customer, they will get it twice." />
+              </form>
+            </div>
+          </div>
+        )}
         {view.draft === null && view.draftNote !== null && <p className="text-sm text-muted">{view.draftNote}</p>}
         {view.draft !== null && <p className="text-sm text-muted">The AI drafted this reply. Check the facts, edit it, then press Send; or discard it.</p>}
         <ReplyForm conversationId={head.id} draft={view.draft?.body ?? ''} blockedReason={view.sendBlockedReason} />

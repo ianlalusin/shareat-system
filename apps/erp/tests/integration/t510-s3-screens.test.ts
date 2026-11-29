@@ -14,6 +14,8 @@ import { asOrg, cast, expectAccessRefused, expectSentenceError, fd, plain, rawIt
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', async () => (await import('../helpers/flash-jar-core')).nextNavigationMock());
 vi.mock('../../src/lib/session', async () => (await import('./t401-s4-common')).sessionMock());
+// T-655: the store page now ends with the async "Selling at this store" area; these tests are about the rest of the page, and it has its own tests (t622 / t633 / t634).
+vi.mock('../../src/app/admin/stores/[id]/SellingSection', () => ({ SellingSection: () => null }));
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 
 afterAll(async () => {

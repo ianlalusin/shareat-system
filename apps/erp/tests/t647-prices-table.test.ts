@@ -45,7 +45,9 @@ const withdrawOk = (source: string): boolean =>
   source.includes('name={`Withdraw the ${CHANNEL_SHORT[channel]} price for ${label}`}') &&
   source.includes("name={`Withdraw the ${info?.name ?? ''} price`}") &&
   source.includes('name={`Withdraw the ${label} price`}') &&
-  (source.match(/<ConfirmDestructive\s+tier="confirm"\s+quiet\s+label="Withdraw"/g) ?? []).length === 3;
+  (source.match(/<ConfirmDestructive\s+tier="confirm"\s+quiet\s+label="Withdraw"/g) ?? []).length === 4 &&
+  // UX-P1b: the option-price Withdraw asks first too (its own form, same action, withdraw=1)
+  source.includes("name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}");
 const statusOk = (source: string): boolean =>
   // a withdrawn / no-price status is plain text beside a small "Set price", never a pill
   source.includes('const isStatus = row !== undefined && (row.withdrawn ||') &&

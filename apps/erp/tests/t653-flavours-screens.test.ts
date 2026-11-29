@@ -7,7 +7,7 @@ import { CheckAllButtons } from '../src/components/forms/CheckAllButtons';
 import { capabilitiesForRoute } from '../src/lib/route-capability';
 import { flavoursLedBy } from '../src/app/pos/_refills/meats';
 import { refillTables } from '../src/app/pos/_refills/tables';
-import { flavourCardLevels, inheritingVariants } from '../src/app/menu/flavour-levels';
+import { flavourCardLevels, flavourPickChoices, inheritingVariants } from '../src/app/menu/flavour-levels';
 
 /**
  * T-653 screens. Select all / Clear on the refills form and on both flavour cards (named for what they tick), the one flavour list's page is gated by manage_menu,
@@ -108,5 +108,31 @@ describe('T-653 the refill pills lead with the table\'s pick', () => {
     expect(t).toMatchObject({ seatFlavours: ['Sweet'], seatFlavourIds: ['c'] });
     const [u] = refillTables([{ sessionId: 's', standNumber: 3, packageVariantId: 'pv' }]);
     expect(u).toMatchObject({ seatFlavours: [], seatFlavourIds: [] });
+  });
+});
+
+/**
+ * T-653 follow-up (audit): the package card's "Guests pick at most" starts at min(stored most, flavours ticked), so ticking 2 flavours no longer opens at 3 and fails on Save.
+ * MUTANTS (each red): `Math.min(... , n)` dropped from `max` (the 2-ticked cases); the `min <= max` clamp dropped (the stored-min-3 case); the selects back on fixed 0..5 / 1..10 lists (the page pin).
+ */
+describe('T-653 follow-up: guests-pick defaults follow the ticked flavours', () => {
+  const LIM = { min: 1, max: 3 };
+  it('no stored limits: the most is min(3, ticked); the choices stop at the ticked count', () => {
+    expect(flavourPickChoices(null, 2, LIM)).toMatchObject({ min: 1, max: 2, maxChoices: [1, 2], minChoices: [0, 1, 2] });
+    expect(flavourPickChoices(null, 5, LIM)).toMatchObject({ min: 1, max: 3, maxChoices: [1, 2, 3, 4, 5] });
+    expect(flavourPickChoices(null, 1, LIM)).toMatchObject({ min: 1, max: 1, maxChoices: [1] });
+  });
+  it('a stored most above the ticked count is clamped; a stored min above the most is pulled down; nothing ticked keeps 1 to 3', () => {
+    expect(flavourPickChoices({ min: 1, max: 3 }, 2, LIM).max).toBe(2);
+    expect(flavourPickChoices({ min: 3, max: 3 }, 2, LIM)).toMatchObject({ min: 2, max: 2 });
+    expect(flavourPickChoices({ min: 1, max: 2 }, 5, LIM).max).toBe(2);
+    expect(flavourPickChoices(null, 0, LIM)).toMatchObject({ min: 1, max: 3, maxChoices: [1, 2, 3] });
+  });
+  it('the package card builds its selects from the helper, not fixed lists', () => {
+    const page = read('items/[id]/page.tsx');
+    expect(page).toContain('flavourPickChoices(');
+    expect(page).toContain('pick.maxChoices.map');
+    expect(page).toContain('pick.minChoices.map');
+    expect(page).not.toContain('[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map');
   });
 });

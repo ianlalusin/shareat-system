@@ -5,6 +5,6 @@ export { verifyWebhookHandshake, receiveWebhook } from './inbound';
 export type { WebhookDeps, WebhookOutcome, HandshakeResult, DraftRequest } from './inbound';
 export { draftReplyForConversation, DRAFT_FEATURE } from './drafter';
 export type { SocialDraftOutcome } from './drafter';
-export { listInbox, getConversationView, sendReply, setConversationDone, discardDraft, purgeOldMessages, windowState, WINDOW_CLOSED_SENTENCE, WINDOW_MS } from './inbox';
+export { listInbox, getConversationView, sendReply, resolvePendingSend, setConversationDone, discardDraft, purgeOldMessages, windowState, WINDOW_CLOSED_SENTENCE, WINDOW_MS } from './inbox';
 export type { InboxRow, ConversationView, SendDeps } from './inbox';
 export { MAX_WEBHOOK_BYTES } from './meta';
