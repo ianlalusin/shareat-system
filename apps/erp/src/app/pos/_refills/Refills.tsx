@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { newDeviceId } from '../_orders/ids';
@@ -53,7 +54,7 @@ export function Refills() {
   const rawTables = (pos?.refillTables ?? null) as (RefillTableSource & HeadsSource)[] | null;
   const tables = useMemo(() => refillTables(rawTables ?? []), [rawTables]);
   const tickets = (pos?.refillQueue ?? null) as KitchenTicket[] | null;
-  const labels = () => Object.fromEntries(tables.map((t) => [t.sessionId, String(t.standNumber)]));
+  const labels = () => Object.fromEntries(tables.map((t) => [t.sessionId, standShortLabel({ number: t.standNumber, name: t.standName }) ?? String(t.standNumber)]));
   const printOutage = useOutagePrint(pos, labels);
 
   useEffect(() => {

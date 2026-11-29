@@ -28,6 +28,14 @@ export function standShortLabel(s: StandLabelInput): string | null {
   return name !== '' ? name : String(s.number);
 }
 
+/** The sentence when a typed name could be mistaken for a table number or the default "Stand N" label, else null. A short form that is all digits reads back as a number; one starting "Stand " is stripped by the refill list. */
+export function standNameProblem(name: string): string | null {
+  const t = name.trim();
+  if (/^\d+$/.test(t)) return 'Use a name with letters, like Garden 1.';
+  if (/^stand\s/i.test(t)) return 'Do not start a name with "Stand". Use a name like Garden 1.';
+  return null;
+}
+
 /** Turns a stored short form back into the full label: a bare number (what the lobby stored before names existed) reads "Stand 7"; anything else is a name and reads as it is. */
 export function standLabelFromShort(short: string): string {
   const t = short.trim();

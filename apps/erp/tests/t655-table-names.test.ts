@@ -10,6 +10,8 @@ import { buildKitchenCards } from '../src/app/pos/_kitchen/cards';
 import { buildRefillRows } from '../src/app/pos/_refills/queue';
 import { refillTables } from '../src/app/pos/_refills/tables';
 import { headsRows } from '../src/app/pos/_refills/heads';
+import { standNameProblem } from '../../../packages/domain/src/pos/stand-label';
+import { CONSTRAINT_MESSAGES } from '../src/lib/constraint-messages';
 import { seatStandChoices } from '../src/app/pos/_orders/project';
 
 const ROOT = join(__dirname, '..', '..', '..');
@@ -120,5 +122,44 @@ describe('T-655 where the sections live', () => {
     expect(hub).toMatch(/title="Tables, discounts and charges"/);
     expect(hub).not.toMatch(/POS tablet approvals/);
     expect(hub).not.toMatch(/\/admin\/pos-tablets/);
+  });
+});
+
+describe('T-655 PR #401 audit fixes', () => {
+  it('no POS screen builds a label with String(...standNumber) (only as the fallback after standShortLabel); the refill labels and picker use standShortLabel', () => {
+    const hits: string[] = [];
+    for (const f of walk(join(ROOT, 'apps/erp/src/app/pos'))) {
+      const text = readFileSync(f, 'utf8');
+      const bare = text.split('\n').filter((l) => l.includes('String(') && l.includes('standNumber') && !l.includes('standShortLabel('));
+      if (bare.length > 0) hits.push(f.replace(ROOT, ''));
+    }
+    expect(hits).toEqual([]);
+    const short = 'standShortLabel({ number: t.standNumber, name: t.standName })';
+    expect(read('apps/erp/src/app/pos/_refills/Refills.tsx')).toContain(short);
+    const row = read('apps/erp/src/app/pos/_refills/RefillStandRow.tsx');
+    expect(row).toContain(short);
+    expect(row).toContain('truncate');
+    expect(row).toContain('title={t.label}');
+  });
+  it('the picker row carries the name', () => {
+    expect(refillTables([{ sessionId: 's1', standNumber: 7, standName: 'Garden 1', packageVariantId: 'v1' }])[0]!.standName).toBe('Garden 1');
+  });
+  it('a name that is all digits, or starts with "Stand ", is refused', () => {
+    expect(standNameProblem('5')).toBe('Use a name with letters, like Garden 1.');
+    expect(standNameProblem('Stand Garden')).not.toBeNull();
+    expect(standNameProblem('stand 3')).not.toBeNull();
+    expect(standNameProblem('Garden 1')).toBeNull();
+    expect(standNameProblem('Standing Bar')).toBeNull();
+  });
+  it('a concurrent duplicate rename gets a sentence, not a dump', () => {
+    expect(CONSTRAINT_MESSAGES['pos_stands_store_active_name_key']).toBe('Another table here already has that name.');
+  });
+  it('the pos-tablet page: approval-login history is "Earlier approval logins"; approval sections follow provision_clock_terminal', () => {
+    const sec = read('apps/erp/src/app/settings/pos-tablet/ApprovalLoginsSection.tsx');
+    expect(sec).toContain('Earlier approval logins (');
+    expect(sec).not.toContain('Earlier tablets');
+    const page = read('apps/erp/src/app/settings/pos-tablet/page.tsx');
+    expect(page).toContain('for (const s of approvalStores) approvalByStore.set');
+    expect(page).toContain('approvalOnly.map');
   });
 });

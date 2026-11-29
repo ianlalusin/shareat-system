@@ -11,6 +11,7 @@ import { authorize, type Actor } from '@shareat/auth';
 import { compare, money, type Money } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
+import { standNameProblem } from './stand-label';
 import { POS_STAND_NAME_RULES } from '../field-rules/pos';
 import { CHARGE_UNIT_AMOUNT_MAX, CHARGE_UNIT_AMOUNT_MAX_SENTENCE, uuidInput, wholeNumber } from './shared';
 
@@ -148,6 +149,8 @@ export async function renamePosStand(
   await authorize(tx, actor, CAPABILITY, { storeId });
   const standId = uuidInput(input.standId, 'That table');
   const name = assertFieldRules(POS_STAND_NAME_RULES, { name: typeof input.name === 'string' ? input.name : '' }).name ?? null;
+  const problem = name === null ? null : standNameProblem(name);
+  if (problem !== null) throw refuse('renamePosStand: name not allowed', problem);
   const stand = await posV2Repo.getStand(tx, actor.orgId, storeId, standId);
   if (!stand) throw refuse(`renamePosStand: stand ${standId} not at store ${storeId}`, 'That table does not exist at this store.');
   if (stand.status === 'retired') throw refuse(`renamePosStand: stand ${standId} is retired`, `Table ${stand.number} is retired. A retired table cannot be renamed.`);

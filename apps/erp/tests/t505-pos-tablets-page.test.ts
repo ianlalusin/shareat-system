@@ -109,7 +109,7 @@ describe('P9 and the page states', () => {
     expect(html).toContain('...beda');
     expect(html).toContain('Revoke tablet link');
     expect(html).toMatch(/This replaces the tablet ending \.\.\.beda/);
-    expect(html).toContain('Earlier tablets (1)');
+    expect(html).toContain('Earlier approval logins (1)');
     expect(html).not.toContain('5561b32b-3c27-42a4-b80a-193f3d0abeda</span>');
   });
 

@@ -22,6 +22,16 @@ async function addStand(f: Fx, storeId: string, number: number, status = 'active
 }
 
 describe('T-655 rename a table', () => {
+  it('refuses a name that is all digits or starts with "Stand " (any case), in words', async () => {
+    const f = await fixture();
+    expect(await userMessage(rename(f, f.admin, f.stand7, '5'))).toBe('Use a name with letters, like Garden 1.');
+    expect(await userMessage(rename(f, f.admin, f.stand7, ' 12 '))).toBe('Use a name with letters, like Garden 1.');
+    expect(await userMessage(rename(f, f.admin, f.stand7, 'Stand Garden'))).toMatch(/Do not start a name with "Stand"/);
+    expect(await userMessage(rename(f, f.admin, f.stand7, 'STAND 9'))).toMatch(/Do not start a name with "Stand"/);
+    expect(await nameOf(f.stand7)).toBeNull();
+    expect((await rename(f, f.admin, f.stand7, 'Standing Bar')).outcome).toBe('renamed');
+  });
+
   it('sets, changes and clears a name; trims it; audits before/after; bumps the state version; the snapshot carries the name and its ETag changes', async () => {
     const f = await fixture();
     const snap0 = await snapshotOf(f);

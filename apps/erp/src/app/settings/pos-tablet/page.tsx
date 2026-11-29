@@ -50,9 +50,11 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
   const tillsByStore = new Map<string, Awaited<ReturnType<typeof loadTills>>>();
   for (const s of stores) tillsByStore.set(s.id, await loadTills(actor, s.id));
   // T-655: the approval logins (was /admin/pos-tablets) show for a store only when the viewer holds provision_clock_terminal there (an admin does; a manager does not).
-  const approvalStoreIds = new Set((await staffStoresFor(actor, ['provision_clock_terminal'])).map((s) => s.id));
+  const approvalStores = await staffStoresFor(actor, ['provision_clock_terminal']);
   const approvalByStore = new Map<string, Awaited<ReturnType<typeof loadPosTablets>>>();
-  for (const s of stores) if (approvalStoreIds.has(s.id)) approvalByStore.set(s.id, await loadPosTablets(actor, s.id));
+  for (const s of approvalStores) approvalByStore.set(s.id, await loadPosTablets(actor, s.id));
+  const pairingIds = new Set(stores.map((s) => s.id));
+  const approvalOnly = approvalStores.filter((s) => !pairingIds.has(s.id));
 
   return (
     <Page
@@ -68,7 +70,7 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
 
       <FlashBanner flash={sp} />
 
-      {stores.length === 0 && (
+      {stores.length === 0 && approvalStores.length === 0 && (
         <Banner tone="warning">You do not manage any store, so there is no tablet here for you to pair.</Banner>
       )}
 
@@ -146,6 +148,11 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
           </div>
         );
       })}
+      {approvalOnly.map((s) => (
+        <div key={s.id} className="space-y-4">
+          <ApprovalLoginsSection store={s} data={approvalByStore.get(s.id)!} />
+        </div>
+      ))}
     </Page>
   );
 }

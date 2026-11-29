@@ -162,7 +162,7 @@ export function ApprovalLoginsSection({ store, data }: { store: { id: string; na
       )}
       {revoked.length > 0 && (
         <details className="text-xs text-neutral-500 dark:text-neutral-400">
-          <summary className="inline-flex min-h-6 cursor-pointer items-center">Earlier tablets ({revoked.length})</summary>
+          <summary className="inline-flex min-h-6 cursor-pointer items-center">Earlier approval logins ({revoked.length})</summary>
           <ul className="mt-2 space-y-1">
             {revoked.map((r) => (
               <li key={r.id}>

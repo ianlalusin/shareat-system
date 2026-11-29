@@ -21,6 +21,7 @@ export interface RefillTableSource {
 export interface RefillTable {
   sessionId: string;
   standNumber: number;
+  standName: string | null;
   label: string;
   packageVariantId: string;
   /** Present when the server listed every package on the table; the picker offers the meats of ALL of them. */
@@ -37,7 +38,7 @@ export function refillTables(rows: readonly RefillTableSource[], packageVariantB
     const packageVariantId = packageVariantBySession ? packageVariantBySession[r.sessionId] : r.packageVariantId;
     if (r.mode === 'take_out' || r.standNumber === null || !packageVariantId) continue;
     const all = !packageVariantBySession && r.packageVariantIds && r.packageVariantIds.length > 0 ? { packageVariantIds: r.packageVariantIds } : {};
-    out.push({ sessionId: r.sessionId, standNumber: r.standNumber, label: standLabel({ number: r.standNumber, name: r.standName }), packageVariantId, seatFlavours: r.seatFlavours ?? [], seatFlavourIds: r.seatFlavourIds ?? [], ...all });
+    out.push({ sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName ?? null, label: standLabel({ number: r.standNumber, name: r.standName }), packageVariantId, seatFlavours: r.seatFlavours ?? [], seatFlavourIds: r.seatFlavourIds ?? [], ...all });
   }
   return out.sort((a, b) => a.standNumber - b.standNumber);
 }
