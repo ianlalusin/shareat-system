@@ -70,20 +70,21 @@ describe('T-652 rule 3 - item page: Prices by store in the wide column, before V
   });
   it('Prices by store sits in a wide (col-span-2, right) cell, first row, and Item details in the narrow left cell', () => {
     expect(prices).toBeLessThan(variants);
-    expect(wrapperOf(prices)).toContain('lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-1');
-    expect(wrapperOf(h2('Item details'))).toContain('lg:col-start-1');
-    expect(wrapperOf(h2('Item details'))).not.toContain('lg:col-span-2');
+    expect(wrapperOf(prices)).toContain('lg:float-right lg:clear-right');
+    expect(wrapperOf(h2('Item details'))).toContain('lg:float-left lg:clear-left');
+    expect(wrapperOf(h2('Item details'))).not.toContain('lg:float-right');
   });
 });
 
-describe('T-652 F5 - item page grid has no gap under Item details and no empty-cell gap on phones', () => {
+describe('T-652 F5 - item page right column has no gap when Item details is taller and no empty-cell gap on phones', () => {
   const page = read('app/menu/items/[id]/page.tsx');
-  it('rows are auto / 1fr / auto / auto, Prices spans rows 1-2 (flexible row absorbs its height), Refills sits in row 2 under Item details', () => {
-    expect(page).toContain('lg:grid-cols-3 lg:grid-rows-[auto_1fr_auto_auto]');
-    expect(page).toMatch(/empty:hidden lg:col-start-1 lg:row-start-1/);
-    expect(page).toMatch(/empty:hidden lg:col-start-1 lg:row-start-2/);
-    expect(page).toContain('lg:col-span-2 lg:col-start-2 lg:row-start-3');
-    expect(page).toContain('lg:col-span-2 lg:col-start-2 lg:row-start-4');
+  it('two independent stacks: left cells clear only left, right cells clear only right, no shared grid rows', () => {
+    expect(page).not.toMatch(/lg:grid-rows-|lg:row-start-|lg:row-span-/);
+    expect(page.match(/lg:float-left lg:clear-left/g)?.length).toBe(2);
+    expect(page.match(/lg:float-right lg:clear-right/g)?.length).toBe(3);
+    expect(page).toContain('lg:flow-root');
+    expect(page).not.toMatch(/lg:float-left[^"]*lg:clear-right|lg:float-right[^"]*lg:clear-left/);
+    expect(page.match(/empty:hidden lg:float-left/g)?.length).toBe(2);
   });
 });
 
