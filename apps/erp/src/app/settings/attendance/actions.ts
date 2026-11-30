@@ -47,7 +47,7 @@ export async function updateAttendanceConfigAction(formData: FormData): Promise<
     | 'semi_monthly'
     | 'weekly';
   const payoutMode = (str(formData, 'payoutMode') || 'lag') as 'lag' | 'fixed_days';
-  const timeMode = (str(formData, 'timeMode') || 'open') as 'open' | 'fixed';
+  const timeMode = (str(formData, 'timeMode') || 'open') as 'open' | 'fixed' | 'hours_first';
 
   try {
     const changes: ConfigChangesInput = {
@@ -86,6 +86,7 @@ export async function updateAttendanceConfigAction(formData: FormData): Promise<
       lateGraceMinutes: str(formData, 'lateGraceMinutes'),
       earlyOutGraceMinutes: str(formData, 'earlyOutGraceMinutes'),
       undertimeGraceMinutes: str(formData, 'undertimeGraceMinutes'),
+      shortConfirmThresholdMinutes: str(formData, 'shortConfirmThresholdMinutes'),
 
       payrollPeriodType,
       semiMonthlyCutoffDay: str(formData, 'semiMonthlyCutoffDay'),

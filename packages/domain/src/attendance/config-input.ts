@@ -168,6 +168,7 @@ export type ConfigChangesInput = Omit<
   | 'lateGraceMinutes'
   | 'earlyOutGraceMinutes'
   | 'undertimeGraceMinutes'
+  | 'shortConfirmThresholdMinutes'
   | 'semiMonthlyCutoffDay'
   | 'payoutLagDays'
   | 'maxShiftHours'
@@ -182,6 +183,7 @@ export type ConfigChangesInput = Omit<
   lateGraceMinutes?: number | string;
   earlyOutGraceMinutes?: number | string;
   undertimeGraceMinutes?: number | string;
+  shortConfirmThresholdMinutes?: number | string;
   semiMonthlyCutoffDay?: number | string;
   payoutLagDays?: number | string;
   maxShiftHours?: number | string;
@@ -209,6 +211,7 @@ type IntKey =
   | 'lateGraceMinutes'
   | 'earlyOutGraceMinutes'
   | 'undertimeGraceMinutes'
+  | 'shortConfirmThresholdMinutes'
   | 'semiMonthlyCutoffDay'
   | 'payoutLagDays'
   | 'maxShiftHours';
@@ -249,6 +252,7 @@ const FIELD_TABLE: readonly FieldRow[] = [
   { kind: 'int', key: 'lateGraceMinutes', label: 'The late grace minutes', min: 0 },
   { kind: 'int', key: 'earlyOutGraceMinutes', label: 'The early-out grace minutes', min: 0 },
   { kind: 'int', key: 'undertimeGraceMinutes', label: 'The undertime grace minutes', min: 0 },
+  { kind: 'int', key: 'shortConfirmThresholdMinutes', label: 'The short time a manager must confirm', min: 0, max: 240 },
   { kind: 'int', key: 'semiMonthlyCutoffDay', label: 'The semi-monthly cutoff day', min: 1, max: 27 },
   { kind: 'int', key: 'payoutLagDays', label: 'The payout lag days', min: 0, max: 31 },
   { kind: 'intOrNull', key: 'autoClockOutHour', label: 'The auto clock-out hour', min: 0, max: 23 },

@@ -53,6 +53,8 @@ export interface AttendanceConfigRow {
   lateGraceMinutes: number;
   earlyOutGraceMinutes: number;
   undertimeGraceMinutes: number;
+  /** T-660 amendment (Ian, 30 Nov 2026): a whole day short by this many minutes or fewer needs a manager's call; longer is deducted automatically. */
+  shortConfirmThresholdMinutes: number;
 
   latePolicy: LatePolicy;
   lateChargePerMinute: string;

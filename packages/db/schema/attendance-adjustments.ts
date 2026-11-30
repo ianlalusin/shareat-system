@@ -68,6 +68,8 @@ export const ADJUSTMENT_KINDS = [
   'overtime_approved',
   /** T-635 S2. A manager's correction of what the person worked as that day (slicer or regular). Overrides what the clock-in said. */
   'worked_as',
+  /** T-660 amendment (Ian, 30 Nov 2026). A manager's call on a short whole day within the store's confirm threshold: 'deduct' the short minutes, or 'approved' (an early out they approve; pays full). */
+  'short_decision',
 ] as const;
 export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
 
@@ -108,6 +110,9 @@ export const attendanceAdjustments = pgTable(
     /** T-635 S2. `worked_as` only: 'regular' or 'slicer'. */
     workedAs: text('worked_as', { enum: WORKED_AS }),
 
+    /** T-660 amendment. `short_decision` only: 'deduct' or 'approved'. */
+    shortDecision: text('short_decision', { enum: ['deduct', 'approved'] }),
+
     reason: text('reason'),
 
     /**
@@ -137,7 +142,7 @@ export const attendanceAdjustments = pgTable(
     index('attendance_adjustments_employment_day_idx').on(t.employmentId, t.shiftDay),
     index('attendance_adjustments_store_day_idx').on(t.storeId, t.shiftDay),
 
-    check('attendance_adjustments_kind_check', sql`${t.kind} in ('start_anchor','early_out_approved','half_day_override','verify','void','overtime_approved','worked_as')`),
+    check('attendance_adjustments_kind_check', sql`${t.kind} in ('start_anchor','early_out_approved','half_day_override','verify','void','overtime_approved','worked_as','short_decision')`),
     check(
       'attendance_adjustments_reason_required_check',
       sql`${t.kind} not in ('void','half_day_override') or ${t.reason} is not null`,
@@ -147,17 +152,19 @@ export const attendanceAdjustments = pgTable(
       'attendance_adjustments_payload_shape_check',
       sql`
         (${t.kind} = 'start_anchor' and ${t.chosenAnchorMinute} is not null
-           and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null)
+           and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null and ${t.shortDecision} is null)
         or (${t.kind} = 'early_out_approved' and ${t.effectiveOutMinute} is not null
-           and ${t.chosenAnchorMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null)
+           and ${t.chosenAnchorMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null and ${t.shortDecision} is null)
         or (${t.kind} = 'half_day_override' and ${t.isHalfDay} in ('true','false')
-           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null)
+           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null and ${t.shortDecision} is null)
         or (${t.kind} = 'overtime_approved' and ${t.approvedOtMinutes} is not null and ${t.approvedOtMinutes} >= 0
-           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.workedAs} is null)
+           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.workedAs} is null and ${t.shortDecision} is null)
         or (${t.kind} = 'worked_as' and ${t.workedAs} in ('regular','slicer')
-           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null)
+           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.shortDecision} is null)
+        or (${t.kind} = 'short_decision' and ${t.shortDecision} in ('deduct','approved')
+           and ${t.chosenAnchorMinute} is null and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null)
         or (${t.kind} in ('verify','void') and ${t.chosenAnchorMinute} is null
-           and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null)
+           and ${t.effectiveOutMinute} is null and ${t.isHalfDay} is null and ${t.approvedOtMinutes} is null and ${t.workedAs} is null and ${t.shortDecision} is null)
       `,
     ),
     check('attendance_adjustments_no_self_supersede_check', sql`${t.supersededByAdjustmentId} is null or ${t.supersededByAdjustmentId} <> ${t.id}`),

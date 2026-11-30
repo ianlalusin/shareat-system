@@ -72,6 +72,7 @@ function typedBase(storeId: string): Record<string, string> {
     lateGraceMinutes: '0',
     earlyOutGraceMinutes: '0',
     undertimeGraceMinutes: '0',
+    shortConfirmThresholdMinutes: '30',
     payrollPeriodType: 'semi_monthly',
     semiMonthlyCutoffDay: '15',
     payoutMode: 'fixed_days',
@@ -105,7 +106,7 @@ const policy: FormCase<BaseCtx> = {
   },
   refusal: /take effect after the current one/,
   fields: () => {
-    expect(Object.keys(ALLOWED_VALUES), 'sanity: 32 submitted allow-listed names').toHaveLength(32);
+    expect(Object.keys(ALLOWED_VALUES), 'sanity: 33 submitted allow-listed names').toHaveLength(33);
     return { ...ALLOWED_VALUES };
   },
   changed: {

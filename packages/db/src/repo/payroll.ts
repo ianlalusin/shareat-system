@@ -417,6 +417,8 @@ export interface PayableDay {
   holidayType: 'regular' | 'special_non_working' | 'special_working' | null;
   /** T-635 S2: a `slicer` day pays nothing from the daily rate (its earnings are the slicer pay). */
   workedAs: 'regular' | 'slicer';
+  /** T-660 amendment: minutes of a short whole day payroll deducts at the person's minute rate. 0 when nothing is short or a manager approved the early out. */
+  shortDeductMinutes: number;
   /**
    * ⛔ **The overtime a manager has APPROVED**, not the overtime worked.
    *
@@ -450,6 +452,8 @@ export async function payableDays(
            d.holiday_minutes           as "holidayMinutes",
            d.holiday_type              as "holidayType",
            d.worked_as                 as "workedAs",
+           -- T-660 amendment: a short whole day is deducted unless a manager approved the early out. An undecided day within the threshold is status needs_review (not selected below), so it never pays.
+           case when d.short_decision = 'approved' and d.short_minutes <= coalesce(cfg.short_confirm_threshold_minutes, 30) then 0 else d.short_minutes end as "shortDeductMinutes",
            adj.approved_ot_minutes     as "approvedOtMinutes"
     from attendance_days d
     -- ⭐ The LIVE overtime approval for this day, if a manager has made one. Superseded rows are
@@ -459,11 +463,14 @@ export async function payableDays(
      and adj.shift_day = d.shift_day
      and adj.kind = 'overtime_approved'
      and adj.superseded_by_adjustment_id is null
+    left join store_attendance_config cfg on cfg.id = d.attendance_config_id
     where d.org_id = ${orgId}
       and d.store_id = ${input.storeId}
       and d.shift_day between ${input.from} and ${input.to}
       and d.status in ('computed', 'verified')
       and d.frozen_at is null
+      -- T-660 audit: a short within the day's threshold with no decision is still open, whatever the status says (defence in depth beside the verify refusal).
+      and not (d.short_minutes > 0 and d.short_decision is null and d.short_minutes <= coalesce(cfg.short_confirm_threshold_minutes, 30))
     order by d.employment_id, d.shift_day
   `);
   return rows as unknown as PayableDay[];

@@ -21,11 +21,15 @@ export interface AttendanceAdjustmentRow {
   approvedOtMinutes: number | null;
   /** T-635 S2. `worked_as` only. */
   workedAs: WorkedAs | null;
+  /** T-660 amendment. `short_decision` only: 'deduct' or 'approved'. */
+  shortDecision: 'deduct' | 'approved' | null;
   supersededByAdjustmentId: string | null;
   createdAt: Date;
 }
 
-export type InsertAdjustmentInput = Omit<AttendanceAdjustmentRow, 'createdAt' | 'supersededByAdjustmentId' | 'workedAs'> & {
+export type InsertAdjustmentInput = Omit<AttendanceAdjustmentRow, 'createdAt' | 'supersededByAdjustmentId' | 'workedAs' | 'shortDecision'> & {
+  /** T-660 amendment: only a `short_decision` adjustment carries it. */
+  shortDecision?: 'deduct' | 'approved' | null;
   /** T-635 S2: only a `worked_as` adjustment carries it. */
   workedAs?: WorkedAs | null;
 };

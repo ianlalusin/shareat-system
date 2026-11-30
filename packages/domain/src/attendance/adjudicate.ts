@@ -50,6 +50,8 @@ const BLOCKING_ANOMALIES = new Set([
   'late_event_arrival',
   // DEF-088 — credited far more than the time present. Never auto-payable.
   'implausible_span',
+  // T-660 amendment: a short whole day within the store's confirm threshold waits for "Deduct" / "Approve early out". Re-derived on every recompute, so a decision clears it.
+  'short_needs_decision',
 ]);
 
 /**
@@ -86,6 +88,8 @@ export function policyFromConfig(config: AttendanceConfigRow): DayPolicy {
     nightDiffEndHour: config.nightDiffEndHour,
     allowableBreakMinutes: toMinutes(config.defaultBreakHours),
     anchorWindowMinutes: config.anchorWindowMinutes,
+    timeMode: config.timeMode,
+    shortConfirmThresholdMinutes: config.shortConfirmThresholdMinutes,
   };
 }
 
@@ -187,7 +191,11 @@ export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<Att
     // ⭐ T-635 S2: DERIVED every time, from the punches plus the live decisions, so a recompute can never overwrite it with a stale value. A manager's `worked_as`
     // decision wins; otherwise the day's first clock-in decides; a punch with no choice (an old queued event) is regular.
     workedAs: adjustments.workedAs ?? ins[0]?.workedAs ?? 'regular',
-    status: resolveStatus(result.anomalies, punches, existing?.status, adjustments.managerDecision),
+    // T-660 amendment: DERIVED like workedAs. The decision only means anything while the day is short.
+    shortMinutes: result.shortMinutes ?? 0,
+    // A short beyond the day's threshold is deducted automatically, so a decision made while it was within the threshold (then a punch correction made it longer) is stale and must not survive.
+    shortDecision: (result.shortMinutes ?? 0) > 0 && (result.shortMinutes ?? 0) <= config.shortConfirmThresholdMinutes ? (adjustments.shortDecision ?? null) : null,
+    status: resolveStatus(result.anomalies, punches, existing?.status, adjustments.managerDecision, existing?.anomalies),
     anomalies: result.anomalies,
     explain: result.explain,
     computedFromPunchCount: punches.length,
@@ -220,6 +228,7 @@ function resolveStatus(
   punches: readonly AttendancePunchRow[],
   previous: AttendanceDayStatus | undefined,
   managerDecision: 'verified' | 'voided' | undefined,
+  previousAnomalies: readonly string[] | undefined,
 ): AttendanceDayStatus {
   // ⛔ **DEF-115 — the manager's live decision decides, and it OUTRANKS everything below.**
   //
@@ -232,7 +241,10 @@ function resolveStatus(
   // superseding or removing the decision now lets the day fall back to its computed status,
   // instead of a status that could never be undone once set.
   if (managerDecision) return managerDecision;
-  if (previous === 'needs_review') return 'needs_review';
+  // T-660 amendment: `needs_review` is sticky EXCEPT when the only thing that ever held the day was the short-day decision, which is itself re-derived on every
+  // recompute - otherwise "Deduct" / "Approve early out" could never release it.
+  const heldOnlyByShort = previousAnomalies !== undefined && previousAnomalies.length > 0 && previousAnomalies.every((a) => a === 'short_needs_decision');
+  if (previous === 'needs_review' && !heldOnlyByShort) return 'needs_review';
 
   if (anomalies.some((a) => BLOCKING_ANOMALIES.has(a))) {
     // An in with no out yet, and nothing else wrong, is a shift still running rather than a problem.
@@ -284,6 +296,7 @@ export async function toDayAdjustments(
       out.halfDayOverride = a.isHalfDay === 'true';
     }
     if (a.kind === 'worked_as' && a.workedAs !== null) out.workedAs = a.workedAs;
+    if (a.kind === 'short_decision' && a.shortDecision !== null) out.shortDecision = a.shortDecision;
     // ⛔ DEF-115. A void OUTRANKS a verify: the two cannot both stand as live decisions today,
     // but if that ever changes, "discard this day" is the safer of the two to honour.
     if (a.kind === 'void') out.managerDecision = 'voided';

@@ -7,7 +7,7 @@
  * ⚠️ **Every peso goes through `@shareat/core/money`**, which is exact bigint centavo arithmetic
  * with round-half-up. Bible §6 bans floats for money, and a payslip is the last place to start.
  */
-import { ZERO, add, compare, compareDecimal, decimal, money, multiply, multiplyByFraction, type Money } from '@shareat/core/money';
+import { ZERO, add, compare, compareDecimal, decimal, money, multiply, multiplyByFraction, subtract, type Money } from '@shareat/core/money';
 
 /**
  * ⭐ **Minutes become hours on a HALF-HOUR LADDER, rounded at 25 and 50.**
@@ -62,6 +62,11 @@ export interface DayInput {
   nightDiffMinutes: number;
   holidayMinutes: number;
   computedMinutes: number;
+  /**
+   * T-660 amendment (Ian, 30 Nov 2026). Minutes a short whole day is deducted: the day's `shortMinutes`, or 0 when a manager approved the early out.
+   * Taken from THIS day's basic pay at the person's minute rate (daily rate / whole-day minutes) - only minutes not worked, never more than the day's own pay (Art. 88).
+   */
+  shortDeductMinutes?: number;
   /** ⭐ Which KIND of holiday, so the right multiplier applies. Null on an ordinary day. */
   holidayType: 'regular' | 'special_non_working' | 'special_working' | null;
   /** The daily rate in force ON THIS DAY. ⭐ Resolved per day, so a mid-period raise pays both. */
@@ -104,7 +109,11 @@ export interface ComputedPay {
   otMinutes: number;
   nightDiffMinutes: number;
   holidayMinutes: number;
+  /** Already net of the short-day deduction (see `DayInput.shortDeductMinutes`). */
   basicPay: Money;
+  /** T-660 amendment: what the short-day deductions took out of `basicPay`, and the minutes behind it. */
+  shortDeductPay: Money;
+  shortDeductMinutes: number;
   otPay: Money;
   nightDiffPay: Money;
   holidayPay: Money;
@@ -174,6 +183,8 @@ export function computePay(days: DayInput[], m: Multipliers): ComputedPay {
   let nightDiffMinutes = 0;
   let holidayMinutes = 0;
   let basicPay = ZERO;
+  let shortDeductPay = ZERO;
+  let shortDeductMinutes = 0;
   let otPay = ZERO;
   let nightDiffPay = ZERO;
   let holidayPay = ZERO;
@@ -188,7 +199,17 @@ export function computePay(days: DayInput[], m: Multipliers): ComputedPay {
     nightDiffMinutes += day.nightDiffMinutes;
     holidayMinutes += day.holidayMinutes;
 
-    basicPay = add(basicPay, multiply(rate, factor(units)));
+    const dayBasic = multiply(rate, factor(units));
+    let dayDeduct = ZERO;
+    const shortMin = day.shortDeductMinutes ?? 0;
+    if (shortMin > 0 && !shiftIsMisconfigured && units > 0) {
+      // minute rate = daily rate / (whole-day hours x 60); `required` is in hundredths of an hour, so minutes x 100 / (required x 60). One rounding, capped at the day's own pay.
+      const raw = multiplyByFraction(rate, BigInt(shortMin) * 100n, required * 60n);
+      dayDeduct = compare(raw, dayBasic) > 0 ? dayBasic : raw;
+      shortDeductMinutes += shortMin;
+    }
+    shortDeductPay = add(shortDeductPay, dayDeduct);
+    basicPay = add(basicPay, subtract(dayBasic, dayDeduct));
 
     // ⚠️ Guard the divisor. A store configured with 0 required hours would otherwise turn every
     // premium into Infinity, and the CHECK constraints would reject the payslip with a message
@@ -239,6 +260,8 @@ export function computePay(days: DayInput[], m: Multipliers): ComputedPay {
     nightDiffMinutes,
     holidayMinutes,
     basicPay,
+    shortDeductPay,
+    shortDeductMinutes,
     otPay,
     nightDiffPay,
     holidayPay,

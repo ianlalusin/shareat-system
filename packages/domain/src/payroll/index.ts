@@ -145,7 +145,11 @@ export interface PayslipDraft {
   otMinutes: number;
   nightDiffMinutes: number;
   holidayMinutes: number;
+  /** Net of the short-day deduction below (T-660 amendment). */
   basicPay: Money;
+  /** T-660 amendment (Ian, 30 Nov 2026): what short whole days took out of `basicPay`, and the minutes behind it. Shown, not stored separately. */
+  shortDeductPay: Money;
+  shortDeductMinutes: number;
   otPay: Money;
   nightDiffPay: Money;
   holidayPay: Money;
@@ -364,6 +368,7 @@ async function buildPreview(
           nightDiffMinutes: d.nightDiffMinutes,
           holidayMinutes: d.holidayMinutes,
           computedMinutes: d.computedMinutes,
+          shortDeductMinutes: d.shortDeductMinutes,
           holidayType: d.holidayType,
           dailyRate: rate.amount,
         });

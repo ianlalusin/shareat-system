@@ -147,6 +147,14 @@ export const attendanceDays = pgTable(
      */
     workedAs: text('worked_as', { enum: WORKED_AS }).notNull().default('regular'),
 
+    /**
+     * T-660 amendment (migration 0298; Ian, 30 Nov 2026). DERIVED on every recompute, never hand-set. `shortMinutes` = the whole-day hours minus the minutes worked on a short whole day
+     * (hours_first only; 0 otherwise). `shortDecision` = the live `short_decision` adjustment: null (nobody decided), 'deduct' or 'approved' (an early out the manager approved: paid full).
+     * Payroll deducts `shortMinutes` at the person's minute rate unless the decision is 'approved'.
+     */
+    shortMinutes: integer('short_minutes').notNull().default(0),
+    shortDecision: text('short_decision', { enum: ['deduct', 'approved'] }),
+
     status: text('status', { enum: ATTENDANCE_DAY_STATUSES }).notNull(),
     anomalies: text('anomalies').array().notNull().default(sql`'{}'::text[]`),
     /** Why it came out this way, in sentences. A payroll dispute is answered by reading it. */
@@ -174,7 +182,8 @@ export const attendanceDays = pgTable(
     index('attendance_days_status_idx').on(t.storeId, t.status),
     index('attendance_days_config_idx').on(t.attendanceConfigId),
 
-    check('attendance_days_worked_as_check', sql`${t.workedAs} in ('regular','slicer')`),
+    check('attendance_days_short_check', sql`${t.shortMinutes} >= 0 and (${t.shortDecision} is null or ${t.shortDecision} in ('deduct','approved'))`),
+    check('attendance_days_worked_as_check',sql`${t.workedAs} in ('regular','slicer')`),
     check('attendance_days_status_check', sql`${t.status} in ('open','computed','needs_review','verified','voided')`),
     check('attendance_days_anchor_mode_check', sql`${t.anchorMode} in ('exact','previous','next','unallowed')`),
     check('attendance_days_holiday_type_check', sql`${t.holidayType} is null or ${t.holidayType} in ('regular','special_non_working','special_working')`),

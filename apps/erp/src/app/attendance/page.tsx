@@ -4,6 +4,7 @@ import { storePageScope } from '../../lib/store-scope';
 import {
   REVIEW_REASON_TEXT,
   asHours,
+  hoursFirstFacts,
   defaultRange,
   loadLeaveGrid,
   loadQueue,
@@ -154,6 +155,7 @@ export default async function AttendanceReviewPage({
                 <Th>Day</Th>
                 <Th>Person</Th>
                 <Th numeric>Paid</Th>
+                <Th>Shift</Th>
                 <Th numeric>Overtime</Th>
                 <Th>Status</Th>
               </tr>
@@ -263,6 +265,7 @@ function RosterRow({ day }: { day: ReviewDayRow }) {
         {asHours(day.computedMinutes)}
         {day.isHalfDay ? ' ½' : ''}
       </NumTd>
+      <Td>{hoursFirstFacts(day).join(' · ') || '—'}</Td>
       <NumTd>
         {day.pendingOtMinutes === 0
           ? '—'

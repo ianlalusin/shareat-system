@@ -62,7 +62,9 @@ export type Anomaly =
    * entire reason a human is being asked — and a name that presumes the answer is the defect this
    * flag exists to prevent.
    */
-  | 'half_day_near_full';
+  | 'half_day_near_full'
+  /** T-660 amendment: a short whole day within the store's confirm threshold, waiting for a manager's "Deduct" / "Approve early out". Blocks pay until decided. */
+  | 'short_needs_decision';
 
 /** Everything the computation reads. Values, never a database — which is what makes it testable. */
 export interface DayPolicy {
@@ -89,6 +91,16 @@ export interface DayPolicy {
   allowableBreakMinutes: number;
   /** T-157b: how far a clock-in may be from an allowed hour and still count as aiming for it. */
   anchorWindowMinutes: number;
+  /**
+   * T-660: `hours_first` = no start-hour grid judges anyone; the shift is read back from the clock-out.
+   * Absent, `open` or `fixed` = the anchor rules, unchanged.
+   */
+  timeMode?: 'open' | 'fixed' | 'hours_first';
+  /**
+   * T-660 amendment (Ian, 30 Nov 2026), hours_first only. A whole day short by this many minutes or fewer waits for a manager's "Deduct" / "Approve early out";
+   * a longer short is deducted automatically. Absent = 30 (the column default).
+   */
+  shortConfirmThresholdMinutes?: number;
 }
 
 /** A punch, reduced to what the arithmetic needs. */
@@ -119,6 +131,8 @@ export interface DayAdjustments {
   managerDecision?: 'verified' | 'voided';
   /** T-635 S2: a manager's `worked_as` correction. The pure computation ignores it; `adjudicateDay` stores it on the day, over what the clock-in said. */
   workedAs?: 'regular' | 'slicer';
+  /** T-660 amendment: the manager's call on a short whole day within the store's confirm threshold. */
+  shortDecision?: 'deduct' | 'approved';
 }
 
 export interface DayComputation {
@@ -144,6 +158,12 @@ export interface DayComputation {
   /** Why it came out this way, in plain sentences. v1 calls this `explain` and it earns its place:
    *  a payroll dispute is answered by reading it rather than by re-running the code. */
   explain: string[];
+  /** T-660 (hours_first only). `whole - worked` on a short whole day. Not stored; the review row derives it. */
+  shortMinutes?: number;
+  /** T-660. Minutes in before the window start; raised as pending OT. */
+  earlyArrivalMinutes?: number;
+  /** T-660. Minutes out after the window end; raised as pending OT. */
+  afterEndMinutes?: number;
 }
 
 /** 72h — see `punches.ts`. Here it only raises a flag; it never rejects. */
@@ -384,6 +404,209 @@ export function nightDiffMinutesInWindow(
 
 // -------------------------------------------------------------------------------------
 
+const fmtClock = (minuteFromShiftStart: number): string => {
+  const total = (((minuteFromShiftStart + 5 * 60) % DAY_MIN) + DAY_MIN) % DAY_MIN; // the shift day starts at 05:00
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+const fmtHm = (rawMinutes: number): string => {
+  const minutes = Math.floor(rawMinutes); // T-660 amendment: a derived midpoint such as 6 h 22.5 min displays as whole minutes
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+};
+
+/**
+ * ⭐ **T-660 — hours-first attendance.** Ian, 29 Nov 2026: *"we record the time staff clock in, we don't decide if he's early
+ * or late yet … record the time he went out, then compute if he completed a half day or whole day, and if so compute if he's
+ * late or early on his clock in."*
+ *
+ * Pure integer minutes. `worked` = first in → last out, less breaks beyond the allowance. Under the half-day hours: no day.
+ * From the half day up to the MIDPOINT of the half and whole hours (derived, never a setting): a half day. At or above it: a
+ * whole day. The window is then read back: `end` = the clock-out snapped to the NEAREST whole hour (a tie goes earlier),
+ * `start` = end − day hours. Late, early arrival, early out and after-end are judged against that window only.
+ *
+ * ⛔ Nothing here deducts pay. Late minutes are RECORDED; pending OT pays only once a manager approves it. Pending OT is
+ * stored as raw minutes (payroll applies its own half-hour ladder to the APPROVED figure).
+ */
+function computeHoursFirst(p: {
+  policy: DayPolicy;
+  paidStart: number;
+  paidEndRaw: number;
+  rawStart: number;
+  rawEnd: number;
+  breakMinutes: number;
+  adjustments: DayAdjustments;
+  anomalies: Anomaly[];
+  explain: string[];
+}): DayComputation {
+  const { policy, paidStart, paidEndRaw, rawStart, rawEnd, breakMinutes, adjustments, anomalies, explain } = p;
+  const whole = policy.requiredMinutes;
+  const half = policy.halfDayMinutes;
+  const midpoint = (half + whole) / 2;
+
+  const breakOverMinutes = Math.max(0, breakMinutes - policy.allowableBreakMinutes);
+  if (breakOverMinutes > 0) {
+    explain.push(
+      `Break ${breakMinutes}m against a ${policy.allowableBreakMinutes}m paid allowance — ${breakOverMinutes}m not counted as worked.`,
+    );
+  }
+  const worked = Math.max(0, paidEndRaw - paidStart - breakOverMinutes);
+
+  const base: DayComputation = {
+    anchorMinute: null,
+    anchorMode: 'exact',
+    endMinute: null,
+    computedMinutes: 0,
+    isHalfDay: false,
+    cappedAtRequired: false,
+    lateMinutes: 0,
+    lateChargeableMinutes: 0,
+    earlyOutMinutes: 0,
+    undertimeForgivenMinutes: 0,
+    breakMinutes,
+    allowableBreakMinutes: policy.allowableBreakMinutes,
+    breakOverMinutes,
+    nightDiffMinutes: 0,
+    pendingOtMinutes: 0,
+    anomalies,
+    explain,
+    shortMinutes: 0,
+    earlyArrivalMinutes: 0,
+    afterEndMinutes: 0,
+  };
+
+  if (worked < half) {
+    let pendingOtMinutes = 0;
+    if (worked < MINIMUM_CREDITABLE_MINUTES) {
+      explain.push(`Only ${worked}m — under the ${MINIMUM_CREDITABLE_MINUTES}-minute minimum, so it is not counted at all.`);
+    } else {
+      pendingOtMinutes = worked;
+      explain.push(
+        `${fmtHm(worked)} worked is under the ${fmtHm(half)} half day, so no day is counted — ${fmtHm(worked)} is raised as ` +
+          'PENDING overtime for a manager to approve.',
+      );
+    }
+    return finishHoursFirst({ ...base, pendingOtMinutes }, policy, rawStart, rawEnd);
+  }
+
+  const wholeDay = worked >= midpoint;
+  const dayMinutes = wholeDay ? whole : half;
+
+  // end = clock-out snapped to the NEAREST whole hour; a tie (:30) goes to the EARLIER hour.
+  const floored = Math.floor(paidEndRaw / 60) * 60;
+  const end = paidEndRaw - floored > 30 ? floored + 60 : floored;
+  const start = end - dayMinutes;
+
+  const short = wholeDay ? Math.max(0, whole - worked) : 0;
+  let lateMinutes = 0;
+  let earlyOutMinutes = 0;
+  let earlyArrivalMinutes = 0;
+  let afterEndMinutes = 0;
+  let pendingOtMinutes = 0;
+
+  if (short > 0) {
+    // A short whole day always shows "Short by X". The split is shown only when it adds up to X exactly.
+    if (paidStart >= start && paidEndRaw <= end) {
+      lateMinutes = paidStart - start;
+      earlyOutMinutes = end - paidEndRaw;
+    }
+  } else {
+    lateMinutes = Math.max(0, paidStart - start);
+    earlyArrivalMinutes = Math.max(0, start - paidStart);
+    earlyOutMinutes = Math.max(0, end - paidEndRaw);
+    afterEndMinutes = Math.max(0, paidEndRaw - end);
+    // T-660 amendment (BOSS 30 Nov): overtime never exceeds the real excess over the day hours, so paid minutes never exceed worked.
+    pendingOtMinutes = Math.min(earlyArrivalMinutes + afterEndMinutes, Math.max(0, worked - dayMinutes));
+  }
+
+  explain.push(
+    `${wholeDay ? 'Whole day' : 'Half day'}, ${fmtClock(start)}–${fmtClock(end)}.` +
+      (lateMinutes > 0 ? ` ${fmtHm(lateMinutes)} late.` : '') +
+      (earlyArrivalMinutes > 0 ? ` In ${fmtHm(earlyArrivalMinutes)} before the window — raised as PENDING overtime.` : '') +
+      (earlyOutMinutes > 0 ? ` Out ${fmtHm(earlyOutMinutes)} early.` : '') +
+      (afterEndMinutes > 0 ? ` Out ${fmtHm(afterEndMinutes)} after the window — raised as PENDING overtime.` : '') +
+      (short > 0 ? ` Short by ${fmtHm(short)}.` : '') +
+      (!wholeDay && worked > half ? ` A whole day counts from ${fmtHm(midpoint)}.` : ''),
+  );
+  if (pendingOtMinutes > 0) explain.push('Pending overtime pays only once a manager approves it.');
+
+  let isHalfDay = !wholeDay;
+  if (adjustments.halfDayOverride !== undefined && adjustments.halfDayOverride !== isHalfDay) {
+    isHalfDay = adjustments.halfDayOverride;
+    explain.push(`Half-day status set to ${isHalfDay} by a manager override.`);
+  }
+
+  // T-660 amendment (Ian, 30 Nov 2026): short <= the store's threshold -> a manager decides; short > threshold -> deducted automatically (Art. 88: only minutes not worked).
+  // A day a manager turned into a half day is not also short of the whole day.
+  const shortFinal = isHalfDay ? 0 : short;
+  const threshold = policy.shortConfirmThresholdMinutes ?? 30;
+  if (shortFinal > 0) {
+    if (shortFinal > threshold) {
+      explain.push(`Short by ${fmtHm(shortFinal)}, more than the ${fmtHm(threshold)} the store lets a manager confirm: ${fmtHm(shortFinal)} is deducted from the day's pay.`);
+    } else if (adjustments.shortDecision === 'approved') {
+      explain.push(`Short by ${fmtHm(shortFinal)}: a manager approved the early out, so the day is paid in full.`);
+    } else if (adjustments.shortDecision === 'deduct') {
+      explain.push(`Short by ${fmtHm(shortFinal)}: a manager chose to deduct it from the day's pay.`);
+    } else {
+      anomalies.push('short_needs_decision');
+      explain.push(`Short by ${fmtHm(shortFinal)}, within the ${fmtHm(threshold)} the store lets a manager confirm: a manager chooses "Deduct" or "Approve early out". The day is not paid until then.`);
+    }
+  }
+
+  return finishHoursFirst(
+    {
+      ...base,
+      anchorMinute: start,
+      endMinute: end,
+      computedMinutes: wholeDay ? Math.min(worked, whole) : half,
+      isHalfDay,
+      cappedAtRequired: wholeDay && worked > whole,
+      lateMinutes,
+      lateChargeableMinutes: Math.max(0, lateMinutes - policy.lateGraceMinutes),
+      earlyOutMinutes,
+      pendingOtMinutes,
+      shortMinutes: shortFinal,
+      earlyArrivalMinutes,
+      afterEndMinutes,
+    },
+    policy,
+    rawStart,
+    rawEnd,
+    { from: Math.max(paidStart, start), to: Math.min(paidEndRaw, end) },
+  );
+}
+
+/**
+ * Night differential over the PAID window only — [max(in, start), min(out, end)] — less any break time over the allowance
+ * (T-660 amendment, BOSS 30 Nov). Pending OT minutes outside the window never earn it. Plus the DEF-088 presence guard.
+ */
+function finishHoursFirst(
+  c: DayComputation,
+  policy: DayPolicy,
+  rawStart: number,
+  rawEnd: number,
+  paidWindow?: { from: number; to: number },
+): DayComputation {
+  const present = Math.max(0, rawEnd - rawStart);
+  const claimed = c.computedMinutes + c.pendingOtMinutes;
+  if (claimed > 0 && claimed > present * MAX_CREDIT_TO_PRESENCE_RATIO) {
+    c.anomalies.push('implausible_span');
+    c.explain.push(
+      `Present for ${present}m but claiming ${claimed}m — more than ${MAX_CREDIT_TO_PRESENCE_RATIO}x. A manager must confirm this day.`,
+    );
+  }
+  const nightDiffMinutes =
+    policy.nightDiffEnabled && c.computedMinutes > 0 && paidWindow
+      ? Math.max(
+          0,
+          nightDiffMinutesInWindow(paidWindow.from, paidWindow.to, policy.nightDiffStartHour, policy.nightDiffEndHour) -
+            c.breakOverMinutes,
+        )
+      : 0;
+  return { ...c, nightDiffMinutes };
+}
+
 /**
  * Adjudicate one shift day. **Pure** — values in, values out, no database, no clock.
  *
@@ -516,6 +739,11 @@ export function computeDay(params: {
         'letting the pair reorder itself into a fictitious shift.',
     );
     return empty();
+  }
+
+  // ---- T-660: hours-first reads the shift back from the clock-out ------------------------
+  if (policy.timeMode === 'hours_first') {
+    return computeHoursFirst({ policy, paidStart, paidEndRaw, rawStart, rawEnd, breakMinutes, adjustments, anomalies, explain });
   }
 
   // ---- Step 2: the start anchor ------------------------------------------------------

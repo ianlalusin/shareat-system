@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../lib/page-access';
-import { asClock, asHours, loadDay } from '../lib';
+import { asClock, asHours, hoursFirstFacts, loadDay } from '../lib';
 import type { DayReviewDetail } from '../lib';
 import {
   approveEarlyOutAction,
+  decideShortDayAction,
   approveOvertimeAction,
   overrideHalfDayAction,
   setStartAnchorAction,
@@ -39,6 +40,7 @@ const ANOMALY_LABEL: Record<string, string> = {
   late_event_arrival: 'A punch reached the server more than 72h late',
   inverted_window: 'Clock-out is before clock-in',
   implausible_span: 'Credited far more time than the person was present',
+  short_needs_decision: 'Short of the whole-day hours: choose Deduct or Approve early out',
   half_day_near_full:
     'Credited a half day, but worked closer to a FULL day — confirm whether the undertime was permitted',
 };
@@ -95,6 +97,7 @@ export default async function AttendanceDayPage({
           {asHours(day.computedMinutes)} paid{day.isHalfDay ? ' (half day)' : ''} ·{' '}
           {day.pendingOtMinutes > 0 ? `${asHours(day.pendingOtMinutes)} overtime recorded` : 'no overtime'} ·
           status <strong>{statusLabel(day.status)}</strong>
+          {hoursFirstFacts(day).length > 0 && <> · shift {hoursFirstFacts(day).join(' · ')}</>}
         </PageDescription>
       </div>
 
@@ -109,6 +112,7 @@ export default async function AttendanceDayPage({
         <Evidence detail={detail} />
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">Decisions</h2>
+          <ShortDay day={day} locked={locked} />
           <Overtime day={day} locked={locked} />
           <StartAnchor day={day} locked={locked} />
           <EarlyOut day={day} locked={locked} />
@@ -281,6 +285,48 @@ function StartAnchor({ day, locked }: { day: Day; locked: boolean }) {
         </Button>
       </div>
     </CheckedForm>
+  );
+}
+
+/**
+ * T-660 amendment (Ian, 30 Nov 2026). A whole day that is short of the whole-day hours by no more than the store's confirm limit waits here for one of two calls:
+ * Deduct (the short minutes come off that day's pay) or Approve early out (paid in full). A longer short is deducted automatically, so there is nothing to click.
+ */
+function ShortDay({ day, locked }: { day: Day; locked: boolean }) {
+  if (day.shortMinutes <= 0) return null;
+  const limit = day.shortConfirmThresholdMinutes ?? 0;
+  const needsCall = day.shortMinutes <= limit;
+  return (
+    <form action={decideShortDayAction} className={`${CARD} space-y-2`} data-testid="short-day-card">
+      <Ident day={day} />
+      <h3 className="text-sm font-medium">
+        Short by {asHours(day.shortMinutes)}
+        {day.shortDecision !== null && (
+          <span className="ml-2 text-xs font-normal text-success">
+            {day.shortDecision === 'approved' ? 'early out approved: paid in full' : 'deducted'}
+          </span>
+        )}
+      </h3>
+      {needsCall ? (
+        <p className="text-xs text-neutral-500">
+          The store lets a manager confirm a short of {asHours(limit)} or less. <strong>Deduct</strong> takes the {asHours(day.shortMinutes)} off this day&apos;s pay. <strong>Approve early out</strong> pays the day in full. The day is not paid until you choose.
+        </p>
+      ) : (
+        <p className="text-xs text-neutral-500">
+          This is more than the {asHours(limit)} a manager may confirm, so {asHours(day.shortMinutes)} is deducted from this day&apos;s pay automatically.
+        </p>
+      )}
+      {needsCall && (
+        <div className="flex flex-wrap items-end gap-2">
+          <Button type="submit" name="shortDecision" value="deduct" variant={day.shortDecision === 'deduct' ? 'primary' : 'secondary'} disabled={locked}>
+            Deduct
+          </Button>
+          <Button type="submit" name="shortDecision" value="approved" variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} disabled={locked}>
+            Approve early out
+          </Button>
+        </div>
+      )}
+    </form>
   );
 }
 

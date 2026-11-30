@@ -20,6 +20,7 @@ import { parseWholeNumberInput } from '../shared/whole-number-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES } from '../field-rules/attendance';
 import { adjudicateDay } from './adjudicate';
+import { getConfigForShiftDay } from './config';
 import { type DayAdjustments, type DayPolicy } from './compute-day';
 import { parseShiftDay, shiftDayOffsetMsForHour, type RawShiftDay, type ShiftDay } from './shift-day';
 
@@ -41,6 +42,8 @@ export interface RecordAdjustmentInput {
   approvedOtMinutes?: number | string;
   /** T-635 S2: `worked_as` only. What the person worked as that day; overrides what the clock-in said. */
   workedAs?: WorkedAs | string;
+  /** T-660 amendment: `short_decision` only. 'deduct' takes the short minutes from the day's pay; 'approved' is an early out the manager approves (paid full). */
+  shortDecision?: 'deduct' | 'approved' | string;
   reason?: string;
   /** The verified session the decision was made under. From `resolveActor` (§7.1). */
   sessionId: string;
@@ -195,6 +198,13 @@ export async function recordAdjustment(
   }
 
   if (input.kind === 'verify') {
+    // T-660 amendment: an open short-day decision must be made by a manager first; verifying must not settle it by default (payroll would deduct without anyone choosing).
+    if (existingDay && existingDay.shortMinutes > 0 && existingDay.shortDecision === null) {
+      const vcfg = await getConfigForShiftDay(tx, { storeId: employment.storeId, day: shiftDay });
+      if (existingDay.shortMinutes <= vcfg.shortConfirmThresholdMinutes) {
+        throw new AdjustmentError('Choose Deduct or Approve early out for the short time first.');
+      }
+    }
     // ⚠️ A day with an unaddressed anomaly cannot be verified. Otherwise "verified" means only that
     // somebody clicked, which is worse than no sign-off at all because it looks like one.
     if (existingDay && existingDay.anomalies.length > 0) {
@@ -213,6 +223,24 @@ export async function recordAdjustment(
     }
     if (input.workedAs === 'slicer' && !(await productionRepo.slicerEmploymentOn(tx, employment.orgId, employment.personId, employment.storeId, shiftDay))) {
       throw new AdjustmentError('That person does not hold the Slicer position at this store on that day, so the day cannot be marked as a slicer day. Give them the position first.');
+    }
+  }
+
+  // T-660 amendment (Ian, 30 Nov 2026): the call on a short whole day. Only the two words; only on a day that is short; and only within the store's confirm threshold
+  // (a longer short is deducted automatically, so there is nothing to confirm).
+  if (input.kind === 'short_decision') {
+    if (input.shortDecision !== 'deduct' && input.shortDecision !== 'approved') {
+      throw new AdjustmentError('Choose "Deduct" or "Approve early out".');
+    }
+    if (!existingDay || existingDay.shortMinutes <= 0) {
+      throw new AdjustmentError('This day is not short of the whole-day hours, so there is nothing to deduct or approve.');
+    }
+    const cfg = await getConfigForShiftDay(tx, { storeId: employment.storeId, day: shiftDay });
+    if (existingDay.shortMinutes > cfg.shortConfirmThresholdMinutes) {
+      throw new AdjustmentError(
+        `This day is short by ${existingDay.shortMinutes} minutes, more than the ${cfg.shortConfirmThresholdMinutes} minutes the store lets a manager confirm, so it is deducted automatically. ` +
+          'An administrator can raise the limit in the attendance settings for days from a later date.',
+      );
     }
   }
 
@@ -246,6 +274,7 @@ export async function recordAdjustment(
     isHalfDay: input.isHalfDay === undefined ? null : String(input.isHalfDay),
     approvedOtMinutes: parsed.approvedOtMinutes ?? null,
     workedAs: input.kind === 'worked_as' ? (input.workedAs as WorkedAs) : null,
+    shortDecision: input.kind === 'short_decision' ? (input.shortDecision as 'deduct' | 'approved') : null,
     reason: input.reason ?? null,
     decidedBySessionId: input.sessionId,
     decidedByPersonId: actor.personId,

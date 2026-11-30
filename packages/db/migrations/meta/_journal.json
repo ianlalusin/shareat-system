@@ -1807,6 +1807,13 @@
       "when": 1811734307084,
       "tag": "0297_t654_menu_sold_out",
       "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1811820707084,
+      "tag": "0298_t660_hours_first_time_mode",
+      "breakpoints": true
     }
   ]
 }

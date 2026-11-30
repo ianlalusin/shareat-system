@@ -79,7 +79,7 @@ export type PayrollPeriodType = (typeof PAYROLL_PERIOD_TYPES)[number];
 export const OVERTIME_MODES = ['multiplier', 'fixed'] as const;
 export type OvertimeMode = (typeof OVERTIME_MODES)[number];
 
-export const TIME_MODES = ['open', 'fixed'] as const;
+export const TIME_MODES = ['open', 'fixed', 'hours_first'] as const;
 export type TimeMode = (typeof TIME_MODES)[number];
 
 export const storeAttendanceConfig = pgTable(
@@ -244,6 +244,11 @@ export const storeAttendanceConfig = pgTable(
     /** A policy credit against the day's REQUIRED total — not the same thing as the one above,
      *  and applied BEFORE the short-shift rule so the two never fight over one day. */
     undertimeGraceMinutes: integer('undertime_grace_minutes').notNull().default(0),
+    /**
+     * T-660 amendment (migration 0298; Ian, 30 Nov 2026). hours_first only: a whole day short of the whole-day hours by this many minutes or fewer needs a manager to
+     * choose "Deduct" or "Approve early out"; a longer short is deducted automatically. Effective-dated with the rest of the row.
+     */
+    shortConfirmThresholdMinutes: integer('short_confirm_threshold_minutes').notNull().default(30),
 
     // ---- Late policy -----------------------------------------------------------------
     latePolicy: text('late_policy', { enum: LATE_POLICIES }).notNull().default('record_only'),
@@ -293,7 +298,7 @@ export const storeAttendanceConfig = pgTable(
       .where(sql`${t.supersededAt} is null`),
     uniqueIndex('store_attendance_config_store_effective_unique').on(t.storeId, t.effectiveFrom),
 
-    check('store_attendance_config_time_mode_check', sql`${t.timeMode} in ('open','fixed')`),
+    check('store_attendance_config_time_mode_check', sql`${t.timeMode} in ('open','fixed','hours_first')`),
     check('store_attendance_config_late_policy_check', sql`${t.latePolicy} in ('record_only','charge_per_minute','infraction')`),
     check(
       'store_attendance_config_night_window_check',
@@ -356,6 +361,7 @@ export const storeAttendanceConfig = pgTable(
           and ${t.holidaySpecialWorkingMultiplier} >= 1`,
     ),
     check('store_attendance_config_anchor_window_check', sql`${t.anchorWindowMinutes} >= 0 and ${t.anchorWindowMinutes} <= 60`),
+    check('store_attendance_config_short_confirm_threshold_check', sql`${t.shortConfirmThresholdMinutes} >= 0 and ${t.shortConfirmThresholdMinutes} <= 240`),
     check(
       'store_attendance_config_grace_non_negative_check',
       sql`${t.lateGraceMinutes} >= 0 and ${t.earlyOutGraceMinutes} >= 0 and ${t.undertimeGraceMinutes} >= 0`,
