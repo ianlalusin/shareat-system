@@ -53,9 +53,9 @@ describe('T-633 add tables', () => {
   it('bad input, a reversed range and more than 200 are refused in words and add none', async () => {
     const f = await fixture();
     const before = await standsAt(f);
-    expect(await userMessage(add(f, f.admin, 'ten'))).toBe('Type one table number, like 5, or a range, like 1-20.');
-    expect(await userMessage(add(f, f.admin, '20-1'))).toBe('The range 20-1 goes backwards. Put the smaller number first, like 1-20.');
-    expect(await userMessage(add(f, f.admin, '1-201'))).toBe('You can add at most 200 tables at a time. 1-201 is 201 tables.');
+    expect(await userMessage(add(f, f.admin, 'ten'))).toBe('Type one table number, like 5, or a range, like 1 to 20.');
+    expect(await userMessage(add(f, f.admin, '20-1'))).toBe('The range 20 to 1 goes backwards. Put the smaller number first, like 1 to 20.');
+    expect(await userMessage(add(f, f.admin, '1-201'))).toBe('You can add at most 200 tables at a time. 1 to 201 is 201 tables.');
     expect(await standsAt(f)).toEqual(before);
   });
 

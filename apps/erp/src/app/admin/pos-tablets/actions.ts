@@ -283,7 +283,7 @@ export async function setStoreChargeAction(fd: FormData): Promise<void> {
 }
 
 /**
- * T-633: add one table number or a range ("1-20") at the store. Authorize first, then the form's rule; `addPosStands` authorizes again, parses, and adds every
+ * T-633: add one table number or a range ("1 to 20") at the store. Authorize first, then the form's rule; `addPosStands` authorizes again, parses, and adds every
  * number in this ONE transaction (a refusal adds none). Safe to repeat: a number already there is counted, not added twice; a retired one stays retired.
  */
 export async function addTablesAction(fd: FormData): Promise<void> {
