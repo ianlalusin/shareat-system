@@ -22,7 +22,7 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 import { AuthorizationError } from '@shareat/auth';
 import { closeDb, RefusalError } from '@shareat/db';
 import type { HttpClient } from '@shareat/ai';
-import { canCopyAppSecrets, connectSocialChannel, receiveWebhook, sendReply, setConversationDone, setSocialChannelStatus } from '@shareat/domain';
+import { canCopyAppSecrets, connectSocialChannel, inboxPulse, receiveWebhook, sendReply, setConversationDone, setSocialChannelStatus } from '@shareat/domain';
 import { MASTER, asOrg, makeWorld, readyHub, runnerFor, type World } from './t641-ask-world';
 
 const sql = postgres(url, { max: 4 });
@@ -174,3 +174,45 @@ describe('T-665 S0 connect another page with page id + token only', () => {
   });
 });
 
+describe('T-665 S0b the inbox pulse', () => {
+  it('counts open conversations waiting for an answer, only for the person\'s own stores; a person with no store gets nothing [kills: no store filter; no capability check]', async () => {
+    const w = await world('pulse');
+    const a = await connectFull(w, w.storeA, 'Page A');
+    const b = await connectCopy(w, w.storeB, 'Page B');
+    const empty = await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager));
+    expect(empty).toEqual({ latestInboundAt: null, unanswered: 0 });
+    const convA1 = await inbound(a, 'A one', '5550001', a.s.appSecret);
+    await inbound(a, 'A two', '5550002', a.s.appSecret);
+    await inbound(b, 'B one', '5550003', a.s.appSecret);
+    const mine = await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager));
+    expect(mine!.unanswered).toBe(2);
+    expect((await asOrg(w.orgId, (tx) => inboxPulse(tx, w.managerBoth)))!.unanswered).toBe(3);
+    expect(await asOrg(w.orgId, (tx) => inboxPulse(tx, w.staff))).toBeNull();
+    // no message text anywhere in it
+    expect(JSON.stringify(mine)).not.toMatch(/A one|A two|B one/);
+    // answering one: the count drops [kills: unanswered counting answered conversations]
+    const graph: HttpClient = async () => ({ status: 200, body: JSON.stringify({ recipient_id: '5550001', message_id: `m_out_${Date.now()}` }) });
+    await sendReply(runnerFor(w.orgId), w.manager, { conversationId: convA1, body: 'Hello po' }, { ...deps, http: graph });
+    expect((await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.unanswered).toBe(1);
+    // marking one done drops it too
+    const other = (await sql<{ id: string }[]>`select id from social_conversations where org_id = ${w.orgId} and external_user_id = '5550002'`)[0]!.id;
+    await asOrg(w.orgId, (tx) => setConversationDone(tx, w.manager, { conversationId: other, done: true }));
+    expect((await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.unanswered).toBe(0);
+  });
+
+  it('the newest customer-message time moves when a new message arrives, and store B\'s message does not move store A\'s time [kills: a time from an older row or from another store]', async () => {
+    const w = await world('time');
+    const a = await connectFull(w, w.storeA, 'Page A');
+    const b = await connectCopy(w, w.storeB, 'Page B');
+    await inbound(a, 'first', '6660001', a.s.appSecret);
+    const t1 = (await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.latestInboundAt;
+    expect(t1).not.toBeNull();
+    await new Promise((r) => setTimeout(r, 15));
+    await inbound(b, 'other store', '6660002', a.s.appSecret);
+    expect((await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.latestInboundAt).toBe(t1);
+    await new Promise((r) => setTimeout(r, 15));
+    await inbound(a, 'second', '6660003', a.s.appSecret);
+    const t2 = (await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.latestInboundAt;
+    expect(new Date(t2!).getTime()).toBeGreaterThan(new Date(t1!).getTime());
+  });
+});

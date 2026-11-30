@@ -414,6 +414,27 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
   }));
 }
 
+/**
+ * T-665 S0b: the inbox pulse for the given stores: the newest customer message time over ALL their conversations, and how many OPEN conversations wait for an answer (the last real
+ * message is the customer's). Counts and a time only; no message text.
+ */
+export async function inboxPulse(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<{ latestInboundAt: Date | null; unanswered: number }> {
+  if (storeIds.length === 0) return { latestInboundAt: null, unanswered: 0 };
+  const rows = await tx.execute(sql`
+    select max(c.last_inbound_at) as latest,
+           count(*) filter (where c.status = 'open' and coalesce(lm.direction, 'in') = 'in')::int as unanswered
+    from social_conversations c
+    join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id
+    left join lateral (
+      select m.direction from social_messages m
+      where m.conversation_id = c.id and m.org_id = c.org_id and m.kind = 'message' and (m.send_status is null or m.send_status = 'sent')
+      order by m.created_at desc, m.id desc limit 1
+    ) lm on true
+    where c.org_id = ${orgId} and ch.store_id in (${sql.join(storeIds.map((id) => sql`${id}`), sql`, `)})`);
+  const r = rows[0] as { latest: string | Date | null; unanswered: number | string } | undefined;
+  return { latestInboundAt: r?.latest ? new Date(r.latest) : null, unanswered: Number(r?.unanswered ?? 0) };
+}
+
 export interface ConversationHead {
   id: string;
   orgId: string;
