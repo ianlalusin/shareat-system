@@ -7,7 +7,7 @@
  * `quietSummary`: an untouched empty box does not print "To save, fix the field marked above".
  */
 import { useState } from 'react';
-import { SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SOCIAL_CHANNEL_COPY_RULES, SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Button, Field, Input, Select } from '@/components/ui';
@@ -18,7 +18,43 @@ export interface StoreChoice {
   readonly name: string;
 }
 
-export function ConnectChannelForm({ stores }: { stores: readonly StoreChoice[] }) {
+/**
+ * T-665 S0: `copySecrets` is true when the org already has a working page: the Meta app's secret and verify token are the same for every page, so the form asks only Store, Page name,
+ * Page id and Page token and the server copies the other two from that page (never sent to this browser). The first page of an org gets the full form. Two forms, not one with a
+ * conditional rule set: each `<CheckedForm rules={...}>` names one rule set (the T-440 guard reads it as an identifier).
+ */
+export function ConnectChannelForm({ stores, copySecrets = false }: { stores: readonly StoreChoice[]; copySecrets?: boolean }) {
+  if (copySecrets) {
+    return (
+      <CheckedForm rules={SOCIAL_CHANNEL_COPY_RULES} action={connectChannelAction} quietSummary className="space-y-3" autoComplete="off">
+      <Field label="Store this page answers for">
+        <Select name="storeId" defaultValue="" className="w-full">
+          <option value="" disabled>
+            Choose a store
+          </option>
+          {stores.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Page name (for the screen)" rule={SOCIAL_CHANNEL_COPY_RULES.pageName}>
+        <Input {...nativeAttrs(SOCIAL_CHANNEL_COPY_RULES.pageName)} className="w-full" />
+      </Field>
+      <Field label="Facebook page id" rule={SOCIAL_CHANNEL_COPY_RULES.pageId}>
+        <Input {...nativeAttrs(SOCIAL_CHANNEL_COPY_RULES.pageId)} inputMode="numeric" className="w-full" />
+      </Field>
+      <Field label="Page token (from Meta)" rule={SOCIAL_CHANNEL_COPY_RULES.pageToken}>
+        <Input {...nativeAttrs(SOCIAL_CHANNEL_COPY_RULES.pageToken)} type="password" autoComplete="off" spellCheck={false} className="w-full" />
+      </Field>
+        <p className="text-sm text-muted">The app secret and verify token are copied from a page that already works (Meta uses the same ones for every page).</p>
+      <SubmitButton variant="primary" pendingLabel="Connecting…">
+        Save
+      </SubmitButton>
+      </CheckedForm>
+    );
+  }
   return (
     <CheckedForm rules={SOCIAL_CHANNEL_RULES} action={connectChannelAction} quietSummary className="space-y-3" autoComplete="off">
       <Field label="Store this page answers for">
@@ -72,6 +108,7 @@ export function EditChannelForm({ channelId, pageName }: { channelId: string; pa
         <Input {...nativeAttrs(SOCIAL_CHANNEL_EDIT_RULES.pageName)} defaultValue={pageName} className="w-full" />
       </Field>
       <p className="text-sm text-muted">A secret box left empty keeps the secret that is saved. Type in a box only to replace that secret.</p>
+      <p className="text-sm text-muted">Changing the app secret or verify token here changes it for this page only; Meta uses one secret for every page.</p>
       <Field label="New page token" rule={SOCIAL_CHANNEL_EDIT_RULES.pageToken}>
         <Input {...nativeAttrs(SOCIAL_CHANNEL_EDIT_RULES.pageToken)} type="password" autoComplete="off" spellCheck={false} className="w-full" />
       </Field>

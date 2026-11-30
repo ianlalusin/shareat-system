@@ -7,6 +7,7 @@ import { withFlash } from '../../../lib/flash';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { discardDraftAction, resolvePendingAction, setDoneAction } from '../actions';
 import { customerLabel, windowLabel } from '../lib';
+import { InboxLive } from '../InboxLive';
 import { ReplyForm } from '../ReplyForm';
 import { Page } from '@/components/shell/Page';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -59,6 +60,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       }
     >
       <FlashBanner flash={sp} />
+      <InboxLive />
       <ol className="space-y-3" aria-label="Messages">
         {view.messages
           .filter((m) => m.kind === 'message')
