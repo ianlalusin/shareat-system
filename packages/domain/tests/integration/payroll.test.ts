@@ -102,17 +102,17 @@ type Fixture = Awaited<ReturnType<typeof fixture>>;
 async function addDay(
   f: Fixture,
   shiftDay: string,
-  over: Partial<{ status: string; isHalfDay: boolean; computedMinutes: number; ot: number; nd: number; hol: number; holType: string }> = {},
+  over: Partial<{ status: string; isHalfDay: boolean; computedMinutes: number; ot: number; nd: number; hol: number; holType: string; short: number; shortDecision: string | null }> = {},
 ) {
   const [d] = await sql<{ id: string }[]>`
     insert into attendance_days
       (org_id, store_id, person_id, employment_id, shift_day, attendance_config_id, anchor_mode,
        status, computed_minutes, is_half_day, pending_ot_minutes, night_diff_minutes,
-       holiday_minutes, is_holiday, holiday_type)
+       holiday_minutes, is_holiday, holiday_type, short_minutes, short_decision)
     values (${f.orgId}, ${f.storeId}, ${f.workerId}, ${f.employmentId}, ${shiftDay}, ${f.configId},
             'exact', ${over.status ?? 'verified'}, ${over.computedMinutes ?? 540},
             ${over.isHalfDay ?? false}, ${over.ot ?? 0}, ${over.nd ?? 0}, ${over.hol ?? 0},
-            ${over.holType ? true : false}, ${over.holType ?? null})
+            ${over.holType ? true : false}, ${over.holType ?? null}, ${over.short ?? 0}, ${over.shortDecision ?? null})
     returning id`;
   return d!.id;
 }
@@ -777,5 +777,68 @@ describe('T-660 - hours-first days reach payroll only as approved OT, and latene
     const onTime = await asOrg(g.orgId, (tx) => previewPayRun(tx, g.admin, { storeId: g.storeId, ...period }));
     expect(late.slips[0]!.basicPay).toBe(onTime.slips[0]!.basicPay);
     expect(late.slips[0]!.basicPay).toBe('540.00');
+  });
+});
+
+// =====================================================================================
+
+describe('T-660 amendment (Ian, 30 Nov) - a short whole day is deducted at the minute rate unless a manager approved the early out', () => {
+  // 540.00 a day over 9 required hours = 1.00 a minute, so the pesos read as the minutes.
+  async function rated(hint: string) {
+    const f = await fixture(hint);
+    await asOrg(f.orgId, (tx) =>
+      setPayRate(tx, f.admin, { employmentId: f.employmentId, storeId: f.storeId, basis: 'daily', amount: '540.00', effectiveFrom: '2026-01-01' }));
+    return f;
+  }
+  const preview = (f: Fixture) => asOrg(f.orgId, (tx) => previewPayRun(tx, f.admin, { storeId: f.storeId, ...period }));
+
+  it('undecided (within the threshold): the day is held in review, not paid, and counted', async () => {
+    const f = await rated('t660shortu');
+    await addDay(f, '2026-01-05', { status: 'needs_review', computedMinutes: 520, short: 20, shortDecision: null });
+    const p = await preview(f);
+    expect(p.needsReviewDays).toBe(1);
+    expect(p.slips).toHaveLength(0);
+  });
+
+  it('Deduct: 20 minutes short comes off the day: 540.00 becomes 520.00', async () => {
+    const f = await rated('t660shortd');
+    await addDay(f, '2026-01-05', { status: 'computed', computedMinutes: 520, short: 20, shortDecision: 'deduct' });
+    const p = await preview(f);
+    expect(p.slips[0]!.basicPay).toBe('520.00');
+    expect(p.slips[0]!.shortDeductMinutes).toBe(20);
+    expect(p.slips[0]!.shortDeductPay).toBe('20.00');
+    expect(p.slips[0]!.grossPay).toBe('520.00');
+  });
+
+  it('Approve early out: the same short day pays the full 540.00', async () => {
+    const f = await rated('t660shorta');
+    await addDay(f, '2026-01-05', { status: 'computed', computedMinutes: 520, short: 20, shortDecision: 'approved' });
+    const p = await preview(f);
+    expect(p.slips[0]!.basicPay).toBe('540.00');
+    expect(p.slips[0]!.shortDeductMinutes).toBe(0);
+  });
+
+  it('1 h 50 short with no decision at all (over the threshold) is deducted automatically: 540.00 becomes 430.00', async () => {
+    const f = await rated('t660shortauto');
+    await addDay(f, '2026-01-05', { status: 'computed', computedMinutes: 430, short: 110, shortDecision: null });
+    const p = await preview(f);
+    expect(p.needsReviewDays).toBe(0);
+    expect(p.slips[0]!.basicPay).toBe('430.00');
+  });
+
+  it('a day that is not short is untouched, and the deduction is per day: two short days add up', async () => {
+    const f = await rated('t660shorttwo');
+    await addDay(f, '2026-01-05', { status: 'computed', computedMinutes: 540 });
+    await addDay(f, '2026-01-06', { status: 'computed', computedMinutes: 510, short: 30, shortDecision: 'deduct' });
+    await addDay(f, '2026-01-07', { status: 'computed', computedMinutes: 450, short: 90, shortDecision: null });
+    const p = await preview(f);
+    expect(p.slips[0]!.basicPay).toBe(String((540 * 3 - 30 - 90).toFixed(2)));
+  });
+
+  it('the deduction is only minutes not worked and never more than the day: a rate-priced day cannot go below zero', async () => {
+    const f = await rated('t660shortcap');
+    await addDay(f, '2026-01-05', { status: 'computed', computedMinutes: 10, short: 700, shortDecision: null });
+    const p = await preview(f);
+    expect(Number(p.slips[0]!.basicPay)).toBeGreaterThanOrEqual(0);
   });
 });

@@ -44,6 +44,10 @@ export interface AttendanceDayRow {
   pendingOtMinutes: number;
   /** T-635 S2: derived on every recompute (first clock-in punch, or a live `worked_as` adjustment). */
   workedAs: WorkedAs;
+  /** T-660 amendment: whole-day hours minus worked on a short whole day (hours_first); derived on every recompute. */
+  shortMinutes: number;
+  /** T-660 amendment: the live `short_decision` adjustment (null = undecided). Payroll deducts `shortMinutes` unless this is 'approved'. */
+  shortDecision: 'deduct' | 'approved' | null;
   status: AttendanceDayStatus;
   anomalies: string[];
   explain: string[];
@@ -105,6 +109,8 @@ export async function upsertDay(tx: Tx, input: UpsertDayInput): Promise<Attendan
         holidayMinutes: input.holidayMinutes,
         pendingOtMinutes: input.pendingOtMinutes,
         workedAs: input.workedAs,
+        shortMinutes: input.shortMinutes,
+        shortDecision: input.shortDecision,
         status: input.status,
         anomalies: input.anomalies,
         explain: input.explain,
@@ -156,6 +162,8 @@ export interface ReviewDayRow extends AttendanceDayRow {
   timeMode: 'open' | 'fixed' | 'hours_first' | null;
   /** T-660: whole-day minutes of that config, so a short whole day (computed < required) can be shown as "Short by X". */
   requiredMinutes: number | null;
+  /** T-660 amendment: that config's confirm threshold. A short whole day within it waits for a manager's "Deduct" / "Approve early out"; beyond it is deducted automatically. */
+  shortConfirmThresholdMinutes: number | null;
 }
 
 /**
@@ -166,7 +174,9 @@ export type ReviewReason =
   | 'needs_review'
   | 'open'
   | 'unapproved_overtime'
-  | 'held_zero_credit';
+  | 'held_zero_credit'
+  /** T-660 amendment: a short whole day within the store's confirm threshold, waiting for "Deduct" or "Approve early out". */
+  | 'short_needs_decision';
 
 export interface QueuedDay extends ReviewDayRow {
   reasons: ReviewReason[];
@@ -181,7 +191,8 @@ const REVIEW_SELECT = sql`
   (adj_half.id is not null) as "hasHalfDayOverride",
   (adj_wa.id is not null) as "hasWorkedAs",
   cfg.time_mode as "timeMode",
-  round(cfg.required_hours_per_shift * 60)::int as "requiredMinutes"
+  round(cfg.required_hours_per_shift * 60)::int as "requiredMinutes",
+  cfg.short_confirm_threshold_minutes as "shortConfirmThresholdMinutes"
 `;
 
 /**
@@ -256,7 +267,10 @@ export async function reviewQueue(
 
   return camelDays(rows).map((d) => {
     const reasons: ReviewReason[] = [];
-    if (d.status === 'needs_review') reasons.push('needs_review');
+    // T-660 amendment: a day held ONLY by the short-day decision is reported as that, in the manager's words, not as a bare "flagged".
+    const onlyShort = d.anomalies.length > 0 && d.anomalies.every((a) => a === 'short_needs_decision');
+    if (d.status === 'needs_review' && !onlyShort) reasons.push('needs_review');
+    if (d.anomalies.includes('short_needs_decision')) reasons.push('short_needs_decision');
     if (d.status === 'open') reasons.push('open');
     // ⭐ Held is reported INSTEAD of plain unapproved overtime when the day credits nothing:
     // both are true, but "this day pays nothing at all until you decide" is the sharper fact.

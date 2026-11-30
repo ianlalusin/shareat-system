@@ -18,11 +18,13 @@ if (!isTestDatabaseUrl(url)) {
   throw new Error(`Refusing to run against ${redactDbUrl(url)} - name must contain "_test".`);
 }
 
-import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
-import type { Actor } from '@shareat/auth';
+import { APP_ROLE, closeDb, payrollRepo, transaction, type Tx } from '@shareat/db';
+import { AuthorizationError, type Actor } from '@shareat/auth';
 import {
   addShiftDays,
   adjudicateDay,
+  attendanceReviewQueue,
+  recordAdjustment,
   createEmployment,
   recordPunch,
   seedAttendanceConfig,
@@ -104,7 +106,8 @@ describe('T-660 - the mode switch is effective-dated', () => {
     await punchAt(f, atOn(YESTERDAY, 21), 'out');
     const after = await judge(f, YESTERDAY);
     expect(after.anomalies).not.toContain('start_not_allowed');
-    expect(after).toMatchObject({ isHalfDay: false, lateMinutes: 10, computedMinutes: 530, pendingOtMinutes: 0, status: 'computed' });
+    // 10 minutes short is within the default 30-minute threshold, so a manager decides (Ian, 30 Nov).
+    expect(after).toMatchObject({ isHalfDay: false, lateMinutes: 10, computedMinutes: 530, shortMinutes: 10, pendingOtMinutes: 0, status: 'needs_review' });
     expect((after.explain as string[]).join(' ')).toContain('Whole day, 12:00 PM–9:00 PM. 10 min late.');
 
     // Re-judging the earlier day after the switch does not change it: its config is the one in force on its own date.
@@ -137,5 +140,139 @@ describe('T-660 - the database knows the new mode', () => {
       insert into store_attendance_config (org_id, store_id, effective_from, time_mode)
       values (${f.orgId}, ${bare!.id}, '2026-03-01', 'hours_first') returning time_mode`;
     expect(row!.time_mode).toBe('hours_first');
+  });
+});
+
+// ---- T-660 amendment (Ian, 30 Nov 2026): a short whole day and the store's confirm threshold ---------------------------------
+
+async function hfFixture(hint: string, threshold?: number) {
+  const f = await fixture(hint);
+  await asOrg(f.orgId, (tx) =>
+    supersedeConfig(tx, f.admin, {
+      storeId: f.storeId,
+      effectiveFrom: DAY_BEFORE,
+      changes: { timeMode: 'hours_first', ...(threshold === undefined ? {} : { shortConfirmThresholdMinutes: threshold }) },
+    }),
+  );
+  const [cred] = await sql<{ id: string }[]>`
+    insert into person_credentials (person_id, kind, store_id, secret_hash, lookup_hash)
+    values (${f.admin.personId}, 'pin', ${f.storeId}, ${uid('h')}, ${uid('l')}) returning id`;
+  const [s] = await sql<{ id: string }[]>`
+    insert into sessions (token_hash, person_id, credential_id, credential_kind, store_id, expires_at)
+    values (${uid('t')}, ${f.admin.personId}, ${cred!.id}, 'pin', ${f.storeId}, now() + interval '12 hours') returning id`;
+  return { ...f, sessionId: s!.id };
+}
+type HfFixture = Awaited<ReturnType<typeof hfFixture>>;
+
+const decideShort = (f: HfFixture, day: typeof YESTERDAY, shortDecision: string, actor: Actor = f.admin) =>
+  asOrg(f.orgId, (tx) =>
+    recordAdjustment(tx, actor, { employmentId: f.employment.id, shiftDay: day, kind: 'short_decision', shortDecision, sessionId: f.sessionId }),
+  );
+const payable = (f: HfFixture, day: typeof YESTERDAY) =>
+  asOrg(f.orgId, (tx) => payrollRepo.payableDays(tx, f.orgId, { storeId: f.storeId, from: day, to: day }));
+const dayRow = async (f: HfFixture, day: typeof YESTERDAY) => {
+  const [r] = await sql<{ status: string; short_minutes: number; short_decision: string | null; anomalies: string[] }[]>`
+    select status, short_minutes, short_decision, anomalies from attendance_days where employment_id = ${f.employment.id} and shift_day = ${day}`;
+  return r!;
+};
+
+describe('T-660 amendment - short within the threshold waits for a manager, and the decision reaches payroll', () => {
+  it('20 min short (threshold 30): held in review and in the queue; Deduct releases it with 20 to deduct; Approve early out pays full', async () => {
+    const f = await hfFixture('short20');
+    await punchAt(f, atOn(YESTERDAY, 12, 10), 'in');
+    await punchAt(f, atOn(YESTERDAY, 20, 50), 'out');
+    const d = await judge(f, YESTERDAY);
+    expect(d).toMatchObject({ status: 'needs_review', shortMinutes: 20, shortDecision: null });
+    expect(d.anomalies).toEqual(['short_needs_decision']);
+    expect(await payable(f, YESTERDAY)).toHaveLength(0);
+    const queue = await asOrg(f.orgId, (tx) => attendanceReviewQueue(tx, f.admin, { storeId: f.storeId, from: YESTERDAY, to: YESTERDAY }));
+    expect(queue).toHaveLength(1);
+    expect(queue[0]!.reasons).toContain('short_needs_decision');
+    expect(queue[0]!.reasons).not.toContain('needs_review');
+
+    await decideShort(f, YESTERDAY, 'deduct');
+    expect(await dayRow(f, YESTERDAY)).toMatchObject({ status: 'computed', short_minutes: 20, short_decision: 'deduct', anomalies: [] });
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: 20 });
+    const queue2 = await asOrg(f.orgId, (tx) => attendanceReviewQueue(tx, f.admin, { storeId: f.storeId, from: YESTERDAY, to: YESTERDAY }));
+    expect(queue2.flatMap((q) => q.reasons)).not.toContain('short_needs_decision');
+
+    // Changing the call supersedes it (audited): the earlier row is kept, the live one is the new word.
+    await decideShort(f, YESTERDAY, 'approved');
+    expect(await dayRow(f, YESTERDAY)).toMatchObject({ status: 'computed', short_decision: 'approved' });
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: 0 });
+    const rows = await sql<{ short_decision: string; superseded_by_adjustment_id: string | null; decided_by_person_id: string }[]>`
+      select short_decision, superseded_by_adjustment_id, decided_by_person_id from attendance_adjustments
+       where employment_id = ${f.employment.id} and shift_day = ${YESTERDAY} and kind = 'short_decision' order by created_at`;
+    expect(rows.map((r) => r.short_decision)).toEqual(['deduct', 'approved']);
+    expect(rows[0]!.superseded_by_adjustment_id).not.toBeNull();
+    expect(rows[1]!.superseded_by_adjustment_id).toBeNull();
+    expect(rows[1]!.decided_by_person_id).toBe(f.admin.personId);
+  });
+
+  it('1 h 50 short: deducted automatically, no decision asked, payable at once; a decision on it is refused in plain words', async () => {
+    const f = await hfFixture('short110');
+    await punchAt(f, atOn(YESTERDAY, 12, 10), 'in');
+    await punchAt(f, atOn(YESTERDAY, 19, 20), 'out');
+    const d = await judge(f, YESTERDAY);
+    expect(d).toMatchObject({ status: 'computed', shortMinutes: 110, shortDecision: null });
+    expect(d.anomalies).toEqual([]);
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: 110 });
+    await expect(decideShort(f, YESTERDAY, 'approved')).rejects.toThrow(/deducted automatically/);
+  });
+
+  it('a decision is refused without the capability, on a day that is not short, and with a made-up word', async () => {
+    const f = await hfFixture('shortgate');
+    await punchAt(f, atOn(YESTERDAY, 12, 10), 'in');
+    await punchAt(f, atOn(YESTERDAY, 20, 50), 'out');
+    await judge(f, YESTERDAY);
+    // The worker (a staff member with no attendance capability) cannot decide it.
+    const staff: Actor = { personId: f.employment.personId, orgId: f.orgId };
+    await expect(decideShort(f, YESTERDAY, 'approved', staff)).rejects.toBeInstanceOf(AuthorizationError);
+    expect((await dayRow(f, YESTERDAY)).short_decision).toBeNull();
+    await expect(decideShort(f, YESTERDAY, 'maybe')).rejects.toThrow(/Deduct.*Approve early out/);
+
+    const g = await hfFixture('shortfull');
+    await punchAt(g, atOn(YESTERDAY, 12), 'in');
+    await punchAt(g, atOn(YESTERDAY, 21), 'out');
+    await judge(g, YESTERDAY);
+    await expect(decideShort(g, YESTERDAY, 'deduct')).rejects.toThrow(/not short/);
+  });
+
+  it('the threshold is effective-dated: a change from YESTERDAY judges that day, and the day before keeps the old threshold', async () => {
+    const f = await hfFixture('shortdated', 30);
+    await punchAt(f, atOn(DAY_BEFORE, 12, 10), 'in');
+    await punchAt(f, atOn(DAY_BEFORE, 20, 50), 'out');
+    const before = await judge(f, DAY_BEFORE);
+    expect(before.status).toBe('needs_review');
+
+    await asOrg(f.orgId, (tx) =>
+      supersedeConfig(tx, f.admin, { storeId: f.storeId, effectiveFrom: YESTERDAY, changes: { shortConfirmThresholdMinutes: 10 } }),
+    );
+    await punchAt(f, atOn(YESTERDAY, 12, 10), 'in');
+    await punchAt(f, atOn(YESTERDAY, 20, 50), 'out');
+    const after = await judge(f, YESTERDAY);
+    expect(after).toMatchObject({ status: 'computed', shortMinutes: 20 });
+    expect(after.anomalies).toEqual([]);
+
+    const again = await judge(f, DAY_BEFORE);
+    expect(again.status).toBe('needs_review');
+    expect(again.attendanceConfigId).toBe(before.attendanceConfigId);
+  });
+
+  it('the setting is held at 0..240 by the database and by the screen parser', async () => {
+    const f = await hfFixture('shortrange');
+    await expect(
+      asOrg(f.orgId, (tx) => supersedeConfig(tx, f.admin, { storeId: f.storeId, effectiveFrom: YESTERDAY, changes: { shortConfirmThresholdMinutes: '241' } })),
+    ).rejects.toThrow(/confirm/i);
+    const [bare] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('bare')}, 'Bare') returning id`;
+    await expect(sql`
+      insert into store_attendance_config (org_id, store_id, effective_from, short_confirm_threshold_minutes)
+      values (${f.orgId}, ${bare!.id}, '2026-03-01', 241)`).rejects.toThrow(/store_attendance_config_short_confirm_threshold_check/);
+    const [ok] = await sql<{ t: number }[]>`
+      insert into store_attendance_config (org_id, store_id, effective_from, short_confirm_threshold_minutes)
+      values (${f.orgId}, ${bare!.id}, '2026-03-01', 0) returning short_confirm_threshold_minutes as t`;
+    expect(ok!.t).toBe(0);
+    const [def] = await sql<{ t: number }[]>`select short_confirm_threshold_minutes as t from store_attendance_config where store_id = ${f.storeId} and effective_from = '2026-01-01'`;
+    expect(def!.t).toBe(30);
   });
 });

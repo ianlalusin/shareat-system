@@ -41,6 +41,7 @@ export const ATTENDANCE_POLICY = defineTypedForm({
     'payrollPeriodType',
     'requiredHoursPerShift',
     'semiMonthlyCutoffDay',
+    'shortConfirmThresholdMinutes',
     'shortShiftHalfDayOt',
     'timeMode',
     'undertimeGraceMinutes',

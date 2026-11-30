@@ -65,6 +65,8 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Deduct': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager decides a short whole day within the store confirm threshold: the short minutes come off that day pay (an attendance adjustment, audited with who and when; refused in the domain without manage_attendance at the store). Its pair is Approve early out.',
+  'Approve early out': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager approves an early out on a short whole day within the store confirm threshold, so the day is paid in full (an attendance adjustment, audited; refused in the domain without manage_attendance at the store). Its pair is Deduct.',
   'Available again': 'T-654 S2 (NEEDS BOSS APPROVAL): puts one "sold out today" mark back on sale at a store (it ends a one-day mark early; audited menu.sold_out_cleared; refused in the domain unless the person sells at that store). Not data entry.',
   'Send': 'T-654 S1 (NEEDS BOSS APPROVAL): sends the typed reply to a customer on Facebook Messenger as the page (outward-facing and irreversible; refused in the domain after the 24-hour window; audited social_message.sent). Not data entry.',
   'It reached Facebook': 'T-654 S1 re-audit (NEEDS BOSS APPROVAL): a person records that a reply stuck "not confirmed" did reach the customer on Facebook (audited). Its pair "It did not reach Facebook" is a ConfirmDestructive.',

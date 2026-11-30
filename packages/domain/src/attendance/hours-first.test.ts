@@ -51,8 +51,24 @@ describe('T-660 the worked-examples table', () => {
   it('12:10 to 22:00: whole day, window 13-22, early arrival 50 raised as pending OT', () => {
     expect(day(t(12, 10), t(22))).toMatchObject({ isHalfDay: false, computedMinutes: 540, shortMinutes: 0, anchorMinute: t(13), endMinute: t(22), lateMinutes: 0, earlyArrivalMinutes: 50, pendingOtMinutes: 50 });
   });
-  it('12:10 to 21:40: window 13-22, early arrival 50 as pending OT, early out 20', () => {
-    expect(day(t(12, 10), t(21, 40))).toMatchObject({ isHalfDay: false, shortMinutes: 0, anchorMinute: t(13), endMinute: t(22), earlyArrivalMinutes: 50, pendingOtMinutes: 50, earlyOutMinutes: 20, lateMinutes: 0 });
+  it('12:10 to 21:40: window 13-22, early arrival 50, early out 20, pending OT only the 30 really worked past the 9 hours', () => {
+    expect(day(t(12, 10), t(21, 40))).toMatchObject({ isHalfDay: false, shortMinutes: 0, anchorMinute: t(13), endMinute: t(22), earlyArrivalMinutes: 50, pendingOtMinutes: 30, earlyOutMinutes: 20, lateMinutes: 0 });
+  });
+  it('12:30 to 21:30 (exactly 9:00 worked): no pending OT, whatever the early arrival', () => {
+    expect(day(t(12, 30), t(21, 30))).toMatchObject({ isHalfDay: false, shortMinutes: 0, endMinute: t(21), earlyArrivalMinutes: 0, lateMinutes: 30, pendingOtMinutes: 0 });
+  });
+  it('12:35 to 21:35 (exactly 9:00 worked): window 13-22, early arrival 25 and early out 25 cancel, pending OT 0', () => {
+    expect(day(t(12, 35), t(21, 35))).toMatchObject({ isHalfDay: false, shortMinutes: 0, anchorMinute: t(13), endMinute: t(22), earlyArrivalMinutes: 25, earlyOutMinutes: 25, pendingOtMinutes: 0 });
+  });
+  it('11:00 to 22:00 with a 2 h break (1 h over the allowance): 10 h worked, pending OT 60 not the 120 of early arrival', () => {
+    const r = day(t(11), t(22), {}, [
+      { occurredAt: at(t(14)), intent: 'break_start', arrivalLagMs: 0 },
+      { occurredAt: at(t(16)), intent: 'break_end', arrivalLagMs: 0 },
+    ]);
+    expect(r).toMatchObject({ isHalfDay: false, breakOverMinutes: 60, earlyArrivalMinutes: 120, pendingOtMinutes: 60 });
+  });
+  it('a half day has the same cap: 12:10 to 18:40 worked 6:30, window 14-19, early arrival 110 but only 90 past the 5 hours', () => {
+    expect(day(t(12, 10), t(18, 40))).toMatchObject({ isHalfDay: true, anchorMinute: t(14), endMinute: t(19), earlyArrivalMinutes: 110, earlyOutMinutes: 20, pendingOtMinutes: 90 });
   });
   it('12:10 to 20:50: short 20, window 12-21, late 10, early out 10 (adds up to the 20 short)', () => {
     const r = day(t(12, 10), t(20, 50));
@@ -70,9 +86,9 @@ describe('T-660 the worked-examples table', () => {
   it('12:10 to 16:00: no day, 3:50 pending OT', () => {
     expect(day(t(12, 10), t(16))).toMatchObject({ computedMinutes: 0, isHalfDay: false, pendingOtMinutes: 230, anchorMinute: null });
   });
-  it('22:00 to 07:00 next day: whole day across midnight, night differential 22-06', () => {
-    const r = day(t(22), t(31));
-    expect(r).toMatchObject({ isHalfDay: false, computedMinutes: 540, shortMinutes: 0, anchorMinute: t(22), endMinute: t(31), lateMinutes: 0, nightDiffMinutes: 480 });
+  it('23:00 to 04:00 next day: a half day across midnight, anchored to the clock-in day, night differential 23-04', () => {
+    const r = day(t(23), t(28));
+    expect(r).toMatchObject({ isHalfDay: true, computedMinutes: 300, shortMinutes: 0, anchorMinute: t(23), endMinute: t(28), lateMinutes: 0, nightDiffMinutes: 300 });
   });
 });
 
@@ -129,5 +145,97 @@ describe('T-660 the grid stops judging anyone, and other modes are untouched', (
   });
   it('credited minutes never exceed the whole-day hours however long they stayed', () => {
     expect(day(t(10), t(22)).computedMinutes).toBe(540);
+  });
+});
+
+describe('T-660 amendment: night differential only inside the paid window', () => {
+  it('13:00 to 22:29 earns no night differential: the window is 13-22 and the 29 minutes after it are unapproved OT', () => {
+    expect(day(t(13), t(22, 29))).toMatchObject({ endMinute: t(22), afterEndMinutes: 29, pendingOtMinutes: 29, nightDiffMinutes: 0 });
+  });
+  it('13:00 to 23:20: the window ends 23:00, so only 22-23 counts (60), not the 20 min of OT past it', () => {
+    const r = day(t(13), t(23, 20));
+    expect(r).toMatchObject({ anchorMinute: t(14), endMinute: t(23), earlyArrivalMinutes: 60, afterEndMinutes: 20, nightDiffMinutes: 60 });
+  });
+  it('early arrival before the window start earns nothing even if it were night: 21:00 to 06:00 is a 9 h day, all of 22-06 counts (8 h)', () => {
+    expect(day(t(21), t(30))).toMatchObject({ computedMinutes: 540, nightDiffMinutes: 480 });
+  });
+  it('night time over the break allowance is taken off: 15:00 to 01:00 with a 2 h break leaves 120 night minutes, not 180', () => {
+    const r = day(t(15), t(25), {}, [
+      { occurredAt: at(t(18)), intent: 'break_start', arrivalLagMs: 0 },
+      { occurredAt: at(t(20)), intent: 'break_end', arrivalLagMs: 0 },
+    ]);
+    expect(r).toMatchObject({ breakOverMinutes: 60, endMinute: t(25), nightDiffMinutes: 120 });
+  });
+  it('a real night day: 18:00 to 03:00 (9 h) earns 22-03 = 300', () => {
+    expect(day(t(18), t(27))).toMatchObject({ isHalfDay: false, computedMinutes: 540, nightDiffMinutes: 300 });
+  });
+  it('switched off, nothing', () => {
+    expect(day(t(18), t(27), { nightDiffEnabled: false }).nightDiffMinutes).toBe(0);
+  });
+});
+
+describe('T-660 amendment: the midpoint is shown in whole minutes', () => {
+  it('half 5 h, whole 7 h 45: the midpoint 6 h 22.5 is written 6 h 22 min', () => {
+    const r = day(t(12), t(18), { halfDayMinutes: 300, requiredMinutes: 465 });
+    const text = r.explain.join(' ');
+    expect(r.isHalfDay).toBe(true);
+    expect(text).toContain('A whole day counts from 6 h 22 min.');
+    expect(text).not.toContain('22.5');
+  });
+});
+
+describe('T-660 amendment: a short whole day and the store threshold (Ian, 30 Nov)', () => {
+  it('20 min short with the default threshold 30 waits for a manager: shortMinutes 20, short_needs_decision', () => {
+    const r = day(t(12, 10), t(20, 50));
+    expect(r).toMatchObject({ isHalfDay: false, shortMinutes: 20 });
+    expect(r.anomalies).toContain('short_needs_decision');
+    expect(r.explain.join(' ')).toContain('Deduct');
+  });
+  it('exactly the threshold still waits (30 short, threshold 30); one minute over is deducted automatically', () => {
+    expect(day(t(12), t(20, 30), { shortConfirmThresholdMinutes: 30 }).anomalies).toContain('short_needs_decision');
+    const over = day(t(12), t(20, 29), { shortConfirmThresholdMinutes: 30 });
+    expect(over.shortMinutes).toBe(31);
+    expect(over.anomalies).not.toContain('short_needs_decision');
+  });
+  it('1 h 50 short is deducted with no decision asked', () => {
+    const r = day(t(12, 10), t(19, 20));
+    expect(r.shortMinutes).toBe(110);
+    expect(r.anomalies).not.toContain('short_needs_decision');
+  });
+  it('the threshold is the store setting: 0 asks nobody, 60 asks about 50', () => {
+    expect(day(t(12, 10), t(20, 50), { shortConfirmThresholdMinutes: 0 }).anomalies).not.toContain('short_needs_decision');
+    expect(day(t(12), t(20, 10), { shortConfirmThresholdMinutes: 60 }).anomalies).toContain('short_needs_decision');
+  });
+  it('a manager decision clears the question either way and the short minutes stay', () => {
+    for (const shortDecision of ['deduct', 'approved'] as const) {
+      const r = computeDay({
+        shiftDay: DAY,
+        punches: [
+          { occurredAt: at(t(12, 10)), intent: 'in', arrivalLagMs: 0 },
+          { occurredAt: at(t(20, 50)), intent: 'out', arrivalLagMs: 0 },
+        ],
+        policy: policy(),
+        adjustments: { shortDecision },
+      });
+      expect(r.anomalies).not.toContain('short_needs_decision');
+      expect(r.shortMinutes).toBe(20);
+    }
+  });
+  it('a day a manager turned into a half day is not also short', () => {
+    const r = computeDay({
+      shiftDay: DAY,
+      punches: [
+        { occurredAt: at(t(12, 10)), intent: 'in', arrivalLagMs: 0 },
+        { occurredAt: at(t(20, 50)), intent: 'out', arrivalLagMs: 0 },
+      ],
+      policy: policy(),
+      adjustments: { halfDayOverride: true },
+    });
+    expect(r.shortMinutes).toBe(0);
+    expect(r.anomalies).not.toContain('short_needs_decision');
+  });
+  it('a full or half day is never short', () => {
+    expect(day(t(12), t(21)).shortMinutes).toBe(0);
+    expect(day(t(12), t(18)).shortMinutes).toBe(0);
   });
 });

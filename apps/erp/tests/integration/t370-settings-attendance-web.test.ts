@@ -120,6 +120,7 @@ function form(f: Fixture, overrides: Record<string, string> = {}): FormData {
   fd.set('lateGraceMinutes', '0');
   fd.set('earlyOutGraceMinutes', '0');
   fd.set('undertimeGraceMinutes', '0');
+  fd.set('shortConfirmThresholdMinutes', '30');
   fd.set('payrollPeriodType', 'semi_monthly');
   fd.set('semiMonthlyCutoffDay', '15');
   fd.set('payoutMode', 'fixed_days');

@@ -62,7 +62,9 @@ export type Anomaly =
    * entire reason a human is being asked — and a name that presumes the answer is the defect this
    * flag exists to prevent.
    */
-  | 'half_day_near_full';
+  | 'half_day_near_full'
+  /** T-660 amendment: a short whole day within the store's confirm threshold, waiting for a manager's "Deduct" / "Approve early out". Blocks pay until decided. */
+  | 'short_needs_decision';
 
 /** Everything the computation reads. Values, never a database — which is what makes it testable. */
 export interface DayPolicy {
@@ -94,6 +96,11 @@ export interface DayPolicy {
    * Absent, `open` or `fixed` = the anchor rules, unchanged.
    */
   timeMode?: 'open' | 'fixed' | 'hours_first';
+  /**
+   * T-660 amendment (Ian, 30 Nov 2026), hours_first only. A whole day short by this many minutes or fewer waits for a manager's "Deduct" / "Approve early out";
+   * a longer short is deducted automatically. Absent = 30 (the column default).
+   */
+  shortConfirmThresholdMinutes?: number;
 }
 
 /** A punch, reduced to what the arithmetic needs. */
@@ -124,6 +131,8 @@ export interface DayAdjustments {
   managerDecision?: 'verified' | 'voided';
   /** T-635 S2: a manager's `worked_as` correction. The pure computation ignores it; `adjudicateDay` stores it on the day, over what the clock-in said. */
   workedAs?: 'regular' | 'slicer';
+  /** T-660 amendment: the manager's call on a short whole day within the store's confirm threshold. */
+  shortDecision?: 'deduct' | 'approved';
 }
 
 export interface DayComputation {
@@ -402,8 +411,10 @@ const fmtClock = (minuteFromShiftStart: number): string => {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
-const fmtHm = (minutes: number): string =>
-  minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+const fmtHm = (rawMinutes: number): string => {
+  const minutes = Math.floor(rawMinutes); // T-660 amendment: a derived midpoint such as 6 h 22.5 min displays as whole minutes
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+};
 
 /**
  * ⭐ **T-660 — hours-first attendance.** Ian, 29 Nov 2026: *"we record the time staff clock in, we don't decide if he's early
@@ -505,7 +516,8 @@ function computeHoursFirst(p: {
     earlyArrivalMinutes = Math.max(0, start - paidStart);
     earlyOutMinutes = Math.max(0, end - paidEndRaw);
     afterEndMinutes = Math.max(0, paidEndRaw - end);
-    pendingOtMinutes = earlyArrivalMinutes + afterEndMinutes;
+    // T-660 amendment (BOSS 30 Nov): overtime never exceeds the real excess over the day hours, so paid minutes never exceed worked.
+    pendingOtMinutes = Math.min(earlyArrivalMinutes + afterEndMinutes, Math.max(0, worked - dayMinutes));
   }
 
   explain.push(
@@ -525,6 +537,23 @@ function computeHoursFirst(p: {
     explain.push(`Half-day status set to ${isHalfDay} by a manager override.`);
   }
 
+  // T-660 amendment (Ian, 30 Nov 2026): short <= the store's threshold -> a manager decides; short > threshold -> deducted automatically (Art. 88: only minutes not worked).
+  // A day a manager turned into a half day is not also short of the whole day.
+  const shortFinal = isHalfDay ? 0 : short;
+  const threshold = policy.shortConfirmThresholdMinutes ?? 30;
+  if (shortFinal > 0) {
+    if (shortFinal > threshold) {
+      explain.push(`Short by ${fmtHm(shortFinal)}, more than the ${fmtHm(threshold)} the store lets a manager confirm: ${fmtHm(shortFinal)} is deducted from the day's pay.`);
+    } else if (adjustments.shortDecision === 'approved') {
+      explain.push(`Short by ${fmtHm(shortFinal)}: a manager approved the early out, so the day is paid in full.`);
+    } else if (adjustments.shortDecision === 'deduct') {
+      explain.push(`Short by ${fmtHm(shortFinal)}: a manager chose to deduct it from the day's pay.`);
+    } else {
+      anomalies.push('short_needs_decision');
+      explain.push(`Short by ${fmtHm(shortFinal)}, within the ${fmtHm(threshold)} the store lets a manager confirm: a manager chooses "Deduct" or "Approve early out". The day is not paid until then.`);
+    }
+  }
+
   return finishHoursFirst(
     {
       ...base,
@@ -537,18 +566,28 @@ function computeHoursFirst(p: {
       lateChargeableMinutes: Math.max(0, lateMinutes - policy.lateGraceMinutes),
       earlyOutMinutes,
       pendingOtMinutes,
-      shortMinutes: short,
+      shortMinutes: shortFinal,
       earlyArrivalMinutes,
       afterEndMinutes,
     },
     policy,
     rawStart,
     rawEnd,
+    { from: Math.max(paidStart, start), to: Math.min(paidEndRaw, end) },
   );
 }
 
-/** Night differential over the ACTUAL clocked time, plus the DEF-088 presence guard (credited + pending vs time present). */
-function finishHoursFirst(c: DayComputation, policy: DayPolicy, rawStart: number, rawEnd: number): DayComputation {
+/**
+ * Night differential over the PAID window only — [max(in, start), min(out, end)] — less any break time over the allowance
+ * (T-660 amendment, BOSS 30 Nov). Pending OT minutes outside the window never earn it. Plus the DEF-088 presence guard.
+ */
+function finishHoursFirst(
+  c: DayComputation,
+  policy: DayPolicy,
+  rawStart: number,
+  rawEnd: number,
+  paidWindow?: { from: number; to: number },
+): DayComputation {
   const present = Math.max(0, rawEnd - rawStart);
   const claimed = c.computedMinutes + c.pendingOtMinutes;
   if (claimed > 0 && claimed > present * MAX_CREDIT_TO_PRESENCE_RATIO) {
@@ -558,8 +597,12 @@ function finishHoursFirst(c: DayComputation, policy: DayPolicy, rawStart: number
     );
   }
   const nightDiffMinutes =
-    policy.nightDiffEnabled && c.computedMinutes > 0
-      ? nightDiffMinutesInWindow(rawStart, rawEnd, policy.nightDiffStartHour, policy.nightDiffEndHour)
+    policy.nightDiffEnabled && c.computedMinutes > 0 && paidWindow
+      ? Math.max(
+          0,
+          nightDiffMinutesInWindow(paidWindow.from, paidWindow.to, policy.nightDiffStartHour, policy.nightDiffEndHour) -
+            c.breakOverMinutes,
+        )
       : 0;
   return { ...c, nightDiffMinutes };
 }

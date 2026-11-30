@@ -35,7 +35,7 @@ function str(fd: FormData, key: string): string {
   return typeof v === 'string' ? v.trim() : '';
 }
 
-type Kind = 'start_anchor' | 'early_out_approved' | 'half_day_override' | 'overtime_approved' | 'worked_as' | 'verify' | 'void';
+type Kind = 'start_anchor' | 'early_out_approved' | 'half_day_override' | 'overtime_approved' | 'worked_as' | 'short_decision' | 'verify' | 'void';
 
 /**
  * ⚠️ Returns the service's own message. These refusals are written to be read by a manager —
@@ -127,6 +127,12 @@ export async function setWorkedAsAction(formData: FormData): Promise<void> {
     (fd) => ({ kind: 'worked_as', workedAs: str(fd, 'workedAs'), reason: str(fd, 'reason') || undefined }),
   );
   return await redirectWithFlash(`/attendance/${r.dayId}`, {}, r.error ? { error: r.error } : { ok: 'Saved. A slicer day pays nothing from the daily rate (the slicer pay is the earnings); a regular day pays the rate.' });
+}
+
+/** T-660 amendment (Ian, 30 Nov 2026): a short whole day within the store's confirm limit. Audited as an adjustment (who, when, superseding the last); the day recomputes. */
+export async function decideShortDayAction(formData: FormData): Promise<void> {
+  const r = await decide(formData, (fd) => ({ kind: 'short_decision', shortDecision: str(fd, 'shortDecision') }));
+  return await redirectWithFlash(`/attendance/${r.dayId}`, {}, r.error ? { error: r.error } : { ok: 'Saved. A deducted short comes off this day’s pay; an approved early out pays the day in full.' });
 }
 
 export async function verifyDayAction(formData: FormData): Promise<void> {

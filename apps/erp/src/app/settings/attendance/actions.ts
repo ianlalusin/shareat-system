@@ -86,6 +86,7 @@ export async function updateAttendanceConfigAction(formData: FormData): Promise<
       lateGraceMinutes: str(formData, 'lateGraceMinutes'),
       earlyOutGraceMinutes: str(formData, 'earlyOutGraceMinutes'),
       undertimeGraceMinutes: str(formData, 'undertimeGraceMinutes'),
+      shortConfirmThresholdMinutes: str(formData, 'shortConfirmThresholdMinutes'),
 
       payrollPeriodType,
       semiMonthlyCutoffDay: str(formData, 'semiMonthlyCutoffDay'),

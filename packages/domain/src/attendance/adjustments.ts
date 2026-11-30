@@ -20,6 +20,7 @@ import { parseWholeNumberInput } from '../shared/whole-number-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { ATTENDANCE_EARLY_OUT_RULES, ATTENDANCE_OVERTIME_RULES, ATTENDANCE_START_ANCHOR_RULES } from '../field-rules/attendance';
 import { adjudicateDay } from './adjudicate';
+import { getConfigForShiftDay } from './config';
 import { type DayAdjustments, type DayPolicy } from './compute-day';
 import { parseShiftDay, shiftDayOffsetMsForHour, type RawShiftDay, type ShiftDay } from './shift-day';
 
@@ -41,6 +42,8 @@ export interface RecordAdjustmentInput {
   approvedOtMinutes?: number | string;
   /** T-635 S2: `worked_as` only. What the person worked as that day; overrides what the clock-in said. */
   workedAs?: WorkedAs | string;
+  /** T-660 amendment: `short_decision` only. 'deduct' takes the short minutes from the day's pay; 'approved' is an early out the manager approves (paid full). */
+  shortDecision?: 'deduct' | 'approved' | string;
   reason?: string;
   /** The verified session the decision was made under. From `resolveActor` (§7.1). */
   sessionId: string;
@@ -216,6 +219,24 @@ export async function recordAdjustment(
     }
   }
 
+  // T-660 amendment (Ian, 30 Nov 2026): the call on a short whole day. Only the two words; only on a day that is short; and only within the store's confirm threshold
+  // (a longer short is deducted automatically, so there is nothing to confirm).
+  if (input.kind === 'short_decision') {
+    if (input.shortDecision !== 'deduct' && input.shortDecision !== 'approved') {
+      throw new AdjustmentError('Choose "Deduct" or "Approve early out".');
+    }
+    if (!existingDay || existingDay.shortMinutes <= 0) {
+      throw new AdjustmentError('This day is not short of the whole-day hours, so there is nothing to deduct or approve.');
+    }
+    const cfg = await getConfigForShiftDay(tx, { storeId: employment.storeId, day: shiftDay });
+    if (existingDay.shortMinutes > cfg.shortConfirmThresholdMinutes) {
+      throw new AdjustmentError(
+        `This day is short by ${existingDay.shortMinutes} minutes, more than the ${cfg.shortConfirmThresholdMinutes} minutes the store lets a manager confirm, so it is deducted automatically. ` +
+          'An administrator can raise the limit in the attendance settings for days from a later date.',
+      );
+    }
+  }
+
   const live = await attendanceAdjustmentsRepo.listLive(tx, {
     employmentId: input.employmentId,
     shiftDay,
@@ -246,6 +267,7 @@ export async function recordAdjustment(
     isHalfDay: input.isHalfDay === undefined ? null : String(input.isHalfDay),
     approvedOtMinutes: parsed.approvedOtMinutes ?? null,
     workedAs: input.kind === 'worked_as' ? (input.workedAs as WorkedAs) : null,
+    shortDecision: input.kind === 'short_decision' ? (input.shortDecision as 'deduct' | 'approved') : null,
     reason: input.reason ?? null,
     decidedBySessionId: input.sessionId,
     decidedByPersonId: actor.personId,

@@ -23,6 +23,10 @@ describe('T-660 settings: the start-hour grid hides in hours_first only', () => 
     expect(formatDecisionPoint(decisionPointMinutes('4.5', '9'))).toBe('6 h 45');
   });
 
+  it('the decision point is shown in whole minutes: 5 h and 7 h 45 give 6 h 22, never 6 h 22.5', () => {
+    expect(formatDecisionPoint(decisionPointMinutes('5', '7.75'))).toBe('6 h 22');
+  });
+
   it('the page asks showStartGrid, keeps the two grid values in hidden inputs, and says why with one line', () => {
     const page = readFileSync(new URL('../src/app/settings/attendance/page.tsx', import.meta.url), 'utf8');
     expect(page).toContain('showStartGrid(cfg.timeMode)');
@@ -31,6 +35,28 @@ describe('T-660 settings: the start-hour grid hides in hours_first only', () => 
     expect(page).toContain('HOURS_FIRST_GRID_NOTE');
     expect(page).toContain('hours_first');
     expect(HOURS_FIRST_GRID_NOTE.length).toBeGreaterThan(20);
+  });
+});
+
+describe('T-660 amendment: the short-day threshold field and the two review actions (Ian, 30 Nov)', () => {
+  it('the settings screen has the threshold field, kept when a refused save is retyped, and it is sent by the action', () => {
+    const page = readFileSync(new URL('../src/app/settings/attendance/page.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('label="Short time a manager must confirm (minutes)"');
+    expect(page).toContain('name="shortConfirmThresholdMinutes"');
+    const actions = readFileSync(new URL('../src/app/settings/attendance/actions.ts', import.meta.url), 'utf8');
+    expect(actions).toContain("shortConfirmThresholdMinutes: str(formData, 'shortConfirmThresholdMinutes')");
+    const typed = readFileSync(new URL('../src/app/settings/attendance/typed-forms.ts', import.meta.url), 'utf8');
+    expect(typed).toContain("'shortConfirmThresholdMinutes'");
+  });
+
+  it('the day page offers Deduct and Approve early out through one action that sends the chosen word', () => {
+    const page = readFileSync(new URL('../src/app/attendance/[dayId]/page.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('decideShortDayAction');
+    expect(page).toContain('name="shortDecision" value="deduct"');
+    expect(page).toContain('name="shortDecision" value="approved"');
+    expect(page).toContain('Approve early out');
+    const actions = readFileSync(new URL('../src/app/attendance/[dayId]/actions.ts', import.meta.url), 'utf8');
+    expect(actions).toContain("kind: 'short_decision', shortDecision: str(fd, 'shortDecision')");
   });
 });
 

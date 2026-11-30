@@ -32,6 +32,7 @@ function policySummary(cfg: NonNullable<Awaited<ReturnType<typeof liveConfigFor>
     { label: 'Night differential', value: cfg.nightDiffEnabled ? `${cfg.nightDiffMultiplier} x, from ${cfg.nightDiffStartHour}:00 to ${cfg.nightDiffEndHour}:00` : 'Off' },
     { label: 'Holiday multipliers', value: `Regular ${cfg.holidayRegularMultiplier}, special non-working ${cfg.holidaySpecialNonWorkingMultiplier}, special working ${cfg.holidaySpecialWorkingMultiplier}` },
     { label: 'Late policy', value: `${LATE_WORDS[cfg.latePolicy]}${cfg.latePolicy === 'charge_per_minute' ? ` (${cfg.lateChargePerMinute} a minute)` : ''}, ${cfg.lateGraceMinutes} min grace` },
+    ...(cfg.timeMode === 'hours_first' ? [{ label: 'Short day a manager must confirm', value: `${cfg.shortConfirmThresholdMinutes} min or less` }] : []),
     { label: 'Pay periods', value: `${PERIOD_WORDS[cfg.payrollPeriodType]}${cfg.payrollPeriodType === 'semi_monthly' ? `, cut-off day ${cfg.semiMonthlyCutoffDay}` : ''}` },
     { label: 'Payout', value: fixedPay ? `On day ${cfg.payoutDays.join(' and ')} of the month` : `${cfg.payoutLagDays} days after the period ends` },
     { label: 'Auto clock-out', value: cfg.autoClockOutHour === null ? 'Never' : `${cfg.autoClockOutHour}:00` },
@@ -237,6 +238,12 @@ export default async function AttendanceSettingsPage({
             <IntField label="Late grace (min)" name="lateGraceMinutes" defaultValue={cfg.lateGraceMinutes} />
             <IntField label="Early-out grace (min)" name="earlyOutGraceMinutes" defaultValue={cfg.earlyOutGraceMinutes} />
             <IntField label="Undertime grace (min)" name="undertimeGraceMinutes" defaultValue={cfg.undertimeGraceMinutes} />
+            <IntField
+              label="Short time a manager must confirm (minutes)"
+              name="shortConfirmThresholdMinutes"
+              defaultValue={cfg.shortConfirmThresholdMinutes}
+              hint="Hours-first mode. A whole day short by this many minutes or fewer waits for a manager to choose Deduct or Approve early out. A longer short is deducted automatically. 0 to 240."
+            />
           </Group>
 
           <Group title="Pay periods">

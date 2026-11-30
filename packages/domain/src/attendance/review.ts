@@ -32,6 +32,8 @@ export const REVIEW_REASON_TEXT: Record<ReviewReason, string> = {
   open: 'Clocked in with no clock-out — either a shift still running, or a missed tap.',
   unapproved_overtime:
     'Overtime was recorded and nobody has decided it. It is not paid until you do.',
+  short_needs_decision:
+    'Short of the whole-day hours by less than the store’s confirm limit. Choose Deduct or Approve early out. The day is not paid until you do.',
   held_zero_credit:
     'Too short to credit a day at all, so the whole stint is waiting as overtime. ' +
     'The pay run HOLDS this day — it is not paid and not frozen — until you decide.',

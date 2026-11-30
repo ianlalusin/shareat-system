@@ -247,6 +247,7 @@ describe('T-271 — store_attendance_config (18 checks)', () => {
     ['store_attendance_config_anchor_window_check', { anchor_window_minutes: 100 }],
     ['store_attendance_config_night_window_check', { night_diff_start_hour: 25 }],
     ['store_attendance_config_time_mode_check', { time_mode: 'bogus' }],
+    ['store_attendance_config_short_confirm_threshold_check', { short_confirm_threshold_minutes: 241 }],
     ['store_attendance_config_late_policy_check', { late_policy: 'bogus' }],
   ];
 
@@ -920,5 +921,5 @@ it('sanity: every CONSTRAINT_MESSAGES key was exercised above', () => {
   // T-193: 50 -> 53, three real statutory payment errors above.
   // T-502: 53 -> 72, fourteen real item-catalog errors plus five sub-category errors above (re-measured).
   // T-502 section 13 (A6): 72 -> 74, the two service-not-a-variation CHECK keys (re-measured).
-  expect(rows.length).toBe(79); // T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
+  expect(rows.length).toBe(80); // T-660 amendment: +store_attendance_config_short_confirm_threshold_check; T-598 DEF-507 suppliers_org_name_key; T-502 S4: +items_org_name_key; T-592: +2 (the two sales_channels store-code keys); T-655: +pos_stands_store_active_name_key
 });
