@@ -8,3 +8,5 @@ export type { SocialDraftOutcome } from './drafter';
 export { listInbox, getConversationView, sendReply, resolvePendingSend, setConversationDone, discardDraft, purgeOldMessages, windowState, WINDOW_CLOSED_SENTENCE, WINDOW_MS } from './inbox';
 export type { InboxRow, ConversationView, SendDeps } from './inbox';
 export { MAX_WEBHOOK_BYTES } from './meta';
+export { recentWebhookDeliveries, describeWebhookDelivery, WEBHOOK_HEALTH_CAP } from './webhook-health';
+export type { WebhookDelivery, WebhookOutcomeKind } from './webhook-health';

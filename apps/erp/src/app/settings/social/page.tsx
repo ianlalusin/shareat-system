@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
-import { listSocialChannels, socialSecretsReady, type SocialChannelView } from '@shareat/domain';
+import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { describeWebhookDelivery, listSocialChannels, recentWebhookDeliveries, socialSecretsReady, type SocialChannelView } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { listStores, withOrgPrincipal } from '../../expenses/lib';
@@ -27,6 +28,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'your-erp-address';
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
   const webhookUrl = `${proto}://${host}/api/meta/webhook`;
+  const deliveries = recentWebhookDeliveries();
 
   return (
     <Page
@@ -48,6 +50,26 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         </h2>
         <p className="text-sm text-muted">Paste this address into the Messenger settings of your Meta app, with the verify token you chose for the page, and subscribe to the field <code>messages</code>.</p>
         <p className="break-all rounded-xl border border-surface-border bg-surface-muted p-3 font-mono text-sm">{webhookUrl}</p>
+      </section>
+
+      <section className="space-y-3" aria-labelledby="deliveries-h">
+        <h2 id="deliveries-h" className="text-lg font-semibold">
+          Recent deliveries from Facebook
+        </h2>
+        {deliveries.length === 0 ? (
+          <p className="text-sm text-muted">Nothing has arrived from Facebook since the server last started. If you sent a test message, check the webhook subscription in Meta.</p>
+        ) : (
+          <Card>
+            <ul className="divide-y divide-surface-border text-sm">
+              {deliveries.map((d, i) => (
+                <li key={i} className="flex flex-wrap gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+                  <span className="text-muted">{formatBusinessDateTime(d.at, { dateStyle: 'medium', timeStyle: 'medium' })}</span>
+                  <span>{describeWebhookDelivery(d)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </section>
 
       <section className="space-y-3" aria-labelledby="pages-h">
