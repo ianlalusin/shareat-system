@@ -43,6 +43,8 @@ export {
   resolveTerminalIdentity,
   /** T-464 - the paired POS tablet (bible row 382). */
   resolvePosTablet,
+  /** T-667 S2 - live / dead-with-reason / null, for the sign-in screen. */
+  resolvePosTabletState,
   signInWithStaffCodeAndPin,
   signInOnPairedTablet,
   TABLET_NOT_PAIRED,
@@ -64,7 +66,7 @@ export {
    *  because three of `verifyPin`'s four `false` returns happen before it does. */
   DUMMY_SCRYPT_HASH,
 } from './sessions';
-export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity } from './sessions';
+export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity, PosTabletState, PosTabletDeadReason } from './sessions';
 export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode } from './tablet-employee-id';
 export { pairPosTablet, unpairPosTablet, POS_TABLET_COOKIE } from './pos-tablet';
 /** T-412 - the server-side admin-PIN check behind every Tier P destructive action. */
