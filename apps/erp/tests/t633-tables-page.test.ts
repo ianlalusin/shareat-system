@@ -117,7 +117,7 @@ describe('T-633 the Tables section', () => {
     expect(outsideDialogs(html)).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>(?:<[^>]+>)*Add tables<\/button>/);
     expect(outsideDialogs(html)).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>(?:<[^>]+>)*Retire a table<\/button>/);
     expect(html).toContain('name="numbers"');
-    expect(html).toContain('placeholder="1-20"');
+    expect(html).toContain('placeholder="1 to 20"');
     for (const n of [1, 2, 3, 10]) expect(html).toContain(`value="t-${n}"`);
   });
 
@@ -137,7 +137,7 @@ describe('T-633 the Tables section', () => {
   it('says so plainly when the store has no tables yet', async () => {
     H.tables = { active: [], retired: [], canManage: true };
     const html = await section();
-    expect(html).toContain('No tables at SharEat Lipa yet. Add a range like 1-20.');
+    expect(html).toContain('No tables at SharEat Lipa yet. Add a range like 1 to 20.');
     expect(html).not.toContain('Retire a table');
   });
 });
