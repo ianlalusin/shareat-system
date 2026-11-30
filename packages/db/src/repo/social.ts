@@ -117,6 +117,17 @@ export async function getChannelSecrets(tx: Tx, orgId: string, channelId: string
   return row ?? null;
 }
 
+/** The oldest ACTIVE channel of the org (ties by id): the one whose app secret and verify token a further page copies (T-665 S0). Names only; no ciphertext is read here. */
+export async function oldestActiveChannel(tx: Tx, orgId: string): Promise<{ id: string; pageName: string } | null> {
+  const [row] = await tx
+    .select({ id: socialChannels.id, pageName: socialChannels.pageName })
+    .from(socialChannels)
+    .where(and(eq(socialChannels.orgId, orgId), eq(socialChannels.status, 'active')))
+    .orderBy(asc(socialChannels.createdAt), asc(socialChannels.id))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function storeInOrg(tx: Tx, orgId: string, storeId: string): Promise<{ id: string; name: string } | null> {
   const [row] = await tx.select({ id: stores.id, name: stores.name }).from(stores).where(and(eq(stores.orgId, orgId), eq(stores.id, storeId)));
   return row ?? null;
