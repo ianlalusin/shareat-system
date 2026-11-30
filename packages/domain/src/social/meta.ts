@@ -8,10 +8,11 @@
  *  - `sendMessengerText`: the Graph API Send call (`messaging_type: RESPONSE`), through an injectable HTTP client. The page token travels in the Authorization header, never in the
  *    URL, and no error text from Meta is ever shown (it can echo a token): a failure becomes one plain sentence.
  *
- * ⛔ Nothing in this file logs, and nothing puts a secret or a customer's text into an error.
+ * ⛔ Only `fetchPageIdForToken` logs (status, numeric codes, cause code); nothing puts a secret, Meta's reply text or a customer's text into a log or an error.
  */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import type { HttpClient } from '@shareat/ai';
+import { AiProviderError, type HttpClient } from '@shareat/ai';
+import { logger } from '@shareat/core/logger';
 
 export const GRAPH_VERSION = 'v21.0';
 export const MAX_WEBHOOK_BYTES = 256 * 1024;
@@ -90,23 +91,49 @@ export function parseWebhook(raw: Buffer | string): InboundEvent[] | null {
 
 /**
  * GET /me?fields=id with a PAGE token answers with that page's own id. A connect form uses it to prove the token belongs to the page id typed next to it.
- * Returns the id, or null on any failure; nothing from Meta's reply (it can echo a token) is kept or shown.
+ * Returns the id, or WHY it failed: unreachable / refused (HTTP status and Meta's numeric codes only) / unreadable reply. One warn line per failure. Meta's message text (it can
+ * echo a token) is never kept, shown or logged, and neither is the token.
  */
-export async function fetchPageIdForToken(http: HttpClient, pageToken: string): Promise<string | null> {
+export type PageIdResult =
+  | { readonly ok: true; readonly pageId: string }
+  | { readonly ok: false; readonly kind: 'unreachable'; readonly reason: string }
+  | { readonly ok: false; readonly kind: 'refused'; readonly status: number; readonly code?: number; readonly subcode?: number }
+  | { readonly ok: false; readonly kind: 'bad_reply' };
+
+const intOf = (v: unknown): number | undefined => (typeof v === 'number' && Number.isInteger(v) ? v : undefined);
+
+export async function fetchPageIdForToken(http: HttpClient, pageToken: string): Promise<PageIdResult> {
+  let res;
   try {
-    const res = await http({
+    res = await http({
       url: `https://graph.facebook.com/${GRAPH_VERSION}/me?fields=id`,
       method: 'GET',
       headers: { authorization: `Bearer ${pageToken}` },
       body: '',
       timeoutMs: 15_000,
     });
-    if (res.status < 200 || res.status >= 300) return null;
-    const parsed: unknown = JSON.parse(res.body);
-    return isObj(parsed) && typeof parsed.id === 'string' && /^[0-9]{5,30}$/.test(parsed.id) ? parsed.id : null;
-  } catch {
-    return null;
+  } catch (e) {
+    const ai = e instanceof AiProviderError ? e : null;
+    const reason = ai?.causeCode ?? (ai?.kind === 'timeout' ? 'timeout' : 'network error');
+    logger.warn({ kind: 'unreachable', reason }, 'social: page check could not reach Facebook');
+    return { ok: false, kind: 'unreachable', reason };
   }
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(res.body);
+  } catch {
+    parsed = null;
+  }
+  if (res.status < 200 || res.status >= 300) {
+    const err = isObj(parsed) && isObj(parsed.error) ? parsed.error : null;
+    const code = intOf(err?.code);
+    const subcode = intOf(err?.error_subcode);
+    logger.warn({ kind: 'refused', status: res.status, code, subcode }, 'social: Facebook refused the page check');
+    return { ok: false, kind: 'refused', status: res.status, ...(code !== undefined ? { code } : {}), ...(subcode !== undefined ? { subcode } : {}) };
+  }
+  if (isObj(parsed) && typeof parsed.id === 'string' && /^[0-9]{5,30}$/.test(parsed.id)) return { ok: true, pageId: parsed.id };
+  logger.warn({ kind: 'bad_reply', status: res.status }, 'social: Facebook sent an unreadable page check reply');
+  return { ok: false, kind: 'bad_reply' };
 }
 
 /**

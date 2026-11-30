@@ -651,14 +651,17 @@ describe('T-654 S1 audit: a page is connected only with its own token', () => {
     const typed = uniquePageId(); // not the page the token is for
     const e1 = await attempt(w, { storeId: w.storeA, pageId: typed, pageName: 'Wrong id', ...s });
     expect(e1 instanceof RefusalError).toBe(true);
-    expect((e1 as RefusalError).userMessage).toMatch(/not for that page/);
+    expect((e1 as RefusalError).userMessage).toContain('belongs to another Facebook page (id ' + mine + ')');
+    expect((e1 as RefusalError).userMessage).toContain('Paste the token made for page ' + typed);
     const e2 = await attempt(w, { storeId: w.storeA, pageId: mine, pageName: 'Unknown token', ...s, pageToken: 'EAAG-never-minted-token-1234567890' });
     expect(e2 instanceof RefusalError).toBe(true);
+    expect((e2 as RefusalError).userMessage).toContain('Facebook refused this token (error 190)');
     const down: HttpClient = async () => {
       throw new Error('network down');
     };
     const e3 = await attempt(w, { storeId: w.storeA, pageId: mine, pageName: 'Graph down', ...s }, { ...deps, http: down });
     expect(e3 instanceof RefusalError).toBe(true);
+    expect((e3 as RefusalError).userMessage).toContain('could not reach Facebook (reason: network error)');
     expect((await sql`select id from social_channels where org_id = ${w.orgId}`).length).toBe(0);
     // the right token for the right page connects
     expect(await attempt(w, { storeId: w.storeA, pageId: mine, pageName: 'Right', ...s })).toBeNull();
@@ -994,7 +997,7 @@ describe('T-654 S1 re-audit: connect and edit check the page token with no trans
     for (const pageToken of [other.pageToken, 'EAAG-never-minted-token-1234567890']) {
       const e = await editSocialChannel(run, w.admin, { channelId: c.id, pageName: 'Hijack', pageToken }, deps).then(() => null, (x: unknown) => x);
       expect(e instanceof RefusalError).toBe(true);
-      expect((e as RefusalError).userMessage).toMatch(/not for that page/);
+      expect((e as RefusalError).userMessage).toMatch(/belongs to another Facebook page|Facebook refused this token/);
     }
     const down: HttpClient = async () => {
       throw new Error('network down');
