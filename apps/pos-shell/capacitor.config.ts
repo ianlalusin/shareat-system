@@ -17,6 +17,8 @@ const config: CapacitorConfig = {
   appId: t.appId,
   appName: t.appName,
   webDir: 'www',
+  // T-667 S1: the page can tell which app it runs in ("ShareatShell/pos" or "ShareatShell/erp"); advisory only, never authorization.
+  appendUserAgent: `ShareatShell/${target}`,
   server: emulator
     ? { url: `http://10.0.2.2:9008${t.path}`, cleartext: true, allowNavigation: ['10.0.2.2'] }
     : { url: `https://erp2.shareat.net${t.path === '/' ? '' : t.path}`, allowNavigation: ['erp2.shareat.net'] },

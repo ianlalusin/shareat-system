@@ -36,7 +36,7 @@ describe('pos-shell (T-532 S2)', () => {
   it('T-661: an unknown SHELL_TARGET throws instead of falling back', async () => {
     await expect(config(undefined, 'bogus')).rejects.toThrow(/SHELL_TARGET/);
   });
-  it('Android project: erppos package, printer plugin registered, no v1 plugin, no camera', () => {
+  it('Android project: erppos package, printer plugin registered, no v1 plugin; camera permission only as the T-667 S1 ride-along', () => {
     const java = 'android/app/src/main/java/net/shareat/erppos/';
     expect(read(`${java}MainActivity.java`)).toContain('registerPlugin(ThermalPrinterPlugin.class)');
     expect(read(`${java}MainActivity.java`)).not.toContain('Birthday');
@@ -44,7 +44,7 @@ describe('pos-shell (T-532 S2)', () => {
     expect(read('android/app/build.gradle')).toContain('"net.shareat.erppos"');
     const manifest = read('android/app/src/main/AndroidManifest.xml');
     expect(manifest).toContain('BLUETOOTH_CONNECT');
-    expect(manifest).not.toContain('permission.CAMERA');
+    expect(manifest).toContain('android.permission.CAMERA');
   });
   it('the emulator flavour allows cleartext for 10.0.2.2/localhost only; the release guard blocks a 10.0.2.2 config', () => {
     expect(read('android/app/src/emulator/res/xml/emulator_network_security.xml')).toContain('<base-config cleartextTrafficPermitted="false" />');

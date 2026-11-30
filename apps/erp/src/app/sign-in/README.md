@@ -10,10 +10,11 @@ Parent blueprint: [up one directory](../README.md).
 
 - [lib.ts](./lib.ts) — `NOT_LINKED_MESSAGE`, `safeNext`, `VerifiedSignInOutcome`, `resolveVerifiedSignIn`.
 - [EmailSignInForm.tsx](./EmailSignInForm.tsx) — `EmailSignInForm`.
-- [ForgetDeadPairing.tsx](./ForgetDeadPairing.tsx) — `ForgetDeadPairing`.
+- [OldStoreSignIn.tsx](./OldStoreSignIn.tsx) — `OldStoreSignIn` (T-667 S2: the old store sign-in as one small link; S9 removes it).
+- [tablet-copy.ts](./tablet-copy.ts) — `TABLET_SETUP_HREF`, `deadTabletSentence`.
 - [TabletSignInForm.tsx](./TabletSignInForm.tsx) — `TabletSignInForm`.
 - [TerminalSignInForm.tsx](./TerminalSignInForm.tsx) — `firebaseSignInMessage`, `TerminalSignInForm`.
-- [actions.ts](./actions.ts) — `verifyTerminalAction`, `signInWithTerminalPinAction`, `signInWithTabletPinAction`, `forgetDeadPosTabletAction`, `signInWithEmailAction`, `signOutAction`.
+- [actions.ts](./actions.ts) — `verifyTerminalAction`, `signInWithTerminalPinAction`, `signInWithTabletPinAction`, `signInWithEmailAction`, `signOutAction`.
 - [firebase-client.ts](./firebase-client.ts) — `signInFirebase`.
 
 ## Invariants

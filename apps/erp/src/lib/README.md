@@ -18,7 +18,7 @@ Parent blueprint: [up one directory](../README.md).
 - [flash.ts](./flash.ts) — `flashCookieName`, `FLASH_KEYS`, `FlashKey`, `STAMP_WORDS`, `StampWord`, `KEEP_KEYS`, `KeepKey`, `NavKey`, `Nav`, `TypedFlash`, `TypedDropped`, `Flash`, `FlashFields`, `FlashPayload`.
 - [money-lines](./money-lines/README.md) — Server preparation of wallet and open-float payloads for the shared money-lines control.
 - [terminal](./terminal/README.md) — Browser-only Firebase initialization and the attendance mirror/inbox lane.
-- [session.ts](./session.ts) — `setSessionCookie`, `clearSessionCookie`, `setPosTabletCookie`, `readPosTabletToken`, `clearPosTabletCookie`, `readSessionToken`, `currentSession`, `requireSession`, `requireActor`, `SetupIdentity`, `SETUP_IDENTITY_TTL_MS` (targeted follow-up inspection).
+- [session.ts](./session.ts) — `setSessionCookie`, `clearSessionCookie`, `setPosTabletCookie`, `readPosTabletToken`, `readSessionToken`, `currentSession`, `requireSession`, `requireActor`, `SetupIdentity`, `SETUP_IDENTITY_TTL_MS` (targeted follow-up inspection).
 
 ## Invariants
 

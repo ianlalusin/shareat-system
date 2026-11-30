@@ -567,6 +567,38 @@ export async function resolvePosTablet(tx: Tx | null, token: string | null | und
   return authTransaction(run);
 }
 
+/** Why a tablet cookie no longer works (T-667 S2). `replaced` = another tablet or browser took its place; `removed` = a manager removed it; `unused` = 30 days idle. */
+export type PosTabletDeadReason = 'replaced' | 'removed' | 'unused';
+
+export type PosTabletState =
+  | { readonly kind: 'live'; readonly pairing: PosTabletIdentity }
+  /** ⛔ A dead tablet carries its label and reason ONLY - no org, store or pairing id ever leaves this function for a dead row. */
+  | { readonly kind: 'dead'; readonly dead: PosTabletDeadReason; readonly label: string };
+
+/** Revoke reasons written by `pos-tablet.ts` that mean "something took this tablet's place"; any other revoke is a manager removing it. */
+function deadReasonOf(revokeReason: string | null): PosTabletDeadReason {
+  if (revokeReason === null) return 'unused'; // not revoked, so only the 30-day idle rule can have killed it
+  return revokeReason.startsWith('replaced') || revokeReason.startsWith('this browser was paired') ? 'replaced' : 'removed';
+}
+
+/**
+ * ⭐ T-667 S2 / bible row 382 - the sign-in screen's pre-sign-in lookup: a tablet cookie's token -> live | dead (with why) | null.
+ * Same file, same table and same auth door as `resolvePosTablet` (one extra read by digest, no live filter), so the door's closed caller list
+ * is unchanged. Unknown or malformed token -> null. Writes nothing. The cookie is NEVER cleared because of what this returns: a dead cookie is
+ * harmless and tablet set-up overwrites it.
+ */
+export async function resolvePosTabletState(tx: Tx | null, token: string | null | undefined): Promise<PosTabletState | null> {
+  if (!token || !TABLET_TOKEN_SHAPE.test(token)) return null;
+  const run = async (trx: Tx): Promise<PosTabletState | null> => {
+    const p = await posTabletPairingsRepo.findByTokenHash(trx, posTabletTokenHash(token));
+    if (!p) return null;
+    if (p.live) return { kind: 'live', pairing: { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } };
+    return { kind: 'dead', dead: deadReasonOf(p.revokeReason), label: p.label };
+  };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
 /** One flat sentence for every Employee ID + PIN failure: wrong PIN, unknown code, a code with no PIN, a malformed entry, a person who may not sign in here. */
 export const BAD_ID_OR_PIN = 'Sign-in failed: that Employee ID and PIN do not match.';
 
