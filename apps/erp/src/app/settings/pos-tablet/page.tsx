@@ -111,8 +111,9 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
 
               <div className="space-y-1 text-sm">
                 <h3 className="font-medium">{live ? 'Set up a different tablet' : 'Set up a tablet'}</h3>
+                <Link href="/tablet-setup" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Set up this tablet</Link>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Open <Link href="/tablet-setup" className="font-medium underline underline-offset-2">Set up this tablet</Link> on the tablet itself, signed in with your email. {live ? `This replaces '${live.label}'. ` : ''}A tablet that is already set up cannot be set up again until it is removed here.
+                  Open it on the tablet itself, signed in with your email. {live ? `This replaces '${live.label}'. ` : ''}A tablet that is already set up cannot be set up again until it is removed here.
                 </p>
               </div>
 
