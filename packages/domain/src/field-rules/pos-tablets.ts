@@ -55,7 +55,7 @@ export const POS_CHARGE_AMOUNT_RULES = defineFieldRules('posTablets.chargeAmount
  * "backwards" and the 200-at-once cap, each in its own sentence.
  */
 export const POS_TABLE_ADD_RULES = defineFieldRules('posTablets.addTables', {
-  numbers: { label: 'Table numbers', kind: 'text', min: 1, max: 11, requires: 'Type one table number, like 5, or a range, like 1-20.' },
+  numbers: { label: 'Table numbers', kind: 'text', min: 1, max: 11, requires: 'Type one table number, like 5, or a range, like 1 to 20.' },
 });
 
 /** T-667 S3: setting a tablet up (`setUpStoreTablet` checks the same 1 to 60 characters again through `pairPosTablet` and owns the sentence). The retyped name when replacing is compared by the server, so it carries no rule. */

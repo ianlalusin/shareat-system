@@ -86,6 +86,14 @@ describe('parseTableNumbers (pure)', () => {
     expect(parseTableNumbers(' 3 – 5 ')).toEqual([3, 4, 5]);
   });
 
+  it('"to" is a range too, in any case, with or without spaces: "1 to 10", "1 TO 3", "1to3"', () => {
+    expect(parseTableNumbers('1 to 10')).toEqual(Array.from({ length: 10 }, (_, i) => i + 1));
+    expect(parseTableNumbers('1 TO 3')).toEqual([1, 2, 3]);
+    expect(parseTableNumbers('1to3')).toEqual([1, 2, 3]);
+    expect(parseTableNumbers('1-3')).toEqual([1, 2, 3]);
+    expect(sentence(() => parseTableNumbers('1 to'))).toBe('Type one table number, like 5, or a range, like 1 to 20.');
+  });
+
   it('"5" is the one number 5; "9-9" is also just 9', () => {
     expect(parseTableNumbers('5')).toEqual([5]);
     expect(parseTableNumbers('9-9')).toEqual([9]);
@@ -93,12 +101,12 @@ describe('parseTableNumbers (pure)', () => {
 
   it('bad input is refused in words', () => {
     for (const bad of ['', 'ten', '1-', '-3', '1,2', '1-2-3', '5a', '1.5', 12 as unknown as string, undefined as unknown as string]) {
-      expect(sentence(() => parseTableNumbers(bad)), String(bad)).toBe('Type one table number, like 5, or a range, like 1-20.');
+      expect(sentence(() => parseTableNumbers(bad)), String(bad)).toBe('Type one table number, like 5, or a range, like 1 to 20.');
     }
   });
 
   it('a reversed range is refused, naming the right way round', () => {
-    expect(sentence(() => parseTableNumbers('20-1'))).toBe('The range 20-1 goes backwards. Put the smaller number first, like 1-20.');
+    expect(sentence(() => parseTableNumbers('20-1'))).toBe('The range 20 to 1 goes backwards. Put the smaller number first, like 1 to 20.');
   });
 
   it('numbers outside 1 to 999 are refused', () => {
@@ -110,8 +118,8 @@ describe('parseTableNumbers (pure)', () => {
   it('at most 200 per submit: 200 is fine, 201 is refused with the count', () => {
     expect(TABLE_ADD_MAX).toBe(200);
     expect(parseTableNumbers('1-200')).toHaveLength(200);
-    expect(sentence(() => parseTableNumbers('1-201'))).toBe('You can add at most 200 tables at a time. 1-201 is 201 tables.');
-    expect(sentence(() => parseTableNumbers('100-999'))).toBe('You can add at most 200 tables at a time. 100-999 is 900 tables.');
+    expect(sentence(() => parseTableNumbers('1-201'))).toBe('You can add at most 200 tables at a time. 1 to 201 is 201 tables.');
+    expect(sentence(() => parseTableNumbers('100-999'))).toBe('You can add at most 200 tables at a time. 100 to 999 is 900 tables.');
   });
 });
 
