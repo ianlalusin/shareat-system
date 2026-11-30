@@ -37,6 +37,13 @@ export const SOCIAL_CHANNEL_RULES = defineFieldRules('social.connectChannel', {
   },
 });
 
+/** T-665 S0: a further page of an org that already has a working one: only the page's own three facts. The app secret and verify token belong to the Meta app and are copied server-side. */
+export const SOCIAL_CHANNEL_COPY_RULES = defineFieldRules('social.connectChannelCopy', {
+  pageId: SOCIAL_CHANNEL_RULES.pageId,
+  pageName: SOCIAL_CHANNEL_RULES.pageName,
+  pageToken: SOCIAL_CHANNEL_RULES.pageToken,
+});
+
 /** Replace secrets on a connected page: each is optional (left blank = unchanged), but one that is typed must have the same shape as when connecting. */
 export const SOCIAL_CHANNEL_EDIT_RULES = defineFieldRules('social.editChannel', {
   pageName: { label: 'The page name', kind: 'text', min: 1, max: 120, plainText: true, requires: 'Give the page a name of 1 to 120 characters, for example "Shareat Lipa".' },

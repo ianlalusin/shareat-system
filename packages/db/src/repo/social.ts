@@ -117,6 +117,17 @@ export async function getChannelSecrets(tx: Tx, orgId: string, channelId: string
   return row ?? null;
 }
 
+/** The oldest ACTIVE channel of the org (ties by id): the one whose app secret and verify token a further page copies (T-665 S0). Names only; no ciphertext is read here. */
+export async function oldestActiveChannel(tx: Tx, orgId: string): Promise<{ id: string; pageName: string } | null> {
+  const [row] = await tx
+    .select({ id: socialChannels.id, pageName: socialChannels.pageName })
+    .from(socialChannels)
+    .where(and(eq(socialChannels.orgId, orgId), eq(socialChannels.status, 'active')))
+    .orderBy(asc(socialChannels.createdAt), asc(socialChannels.id))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function storeInOrg(tx: Tx, orgId: string, storeId: string): Promise<{ id: string; name: string } | null> {
   const [row] = await tx.select({ id: stores.id, name: stores.name }).from(stores).where(and(eq(stores.orgId, orgId), eq(stores.id, storeId)));
   return row ?? null;
@@ -401,6 +412,35 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
     lastBody: (r.last_body as string | null) ?? null,
     lastDirection: (r.last_direction as 'in' | 'out' | null) ?? null,
   }));
+}
+
+/**
+ * T-665 S0b: the inbox pulse for the given stores: the newest customer message time over ALL their conversations, and how many OPEN conversations wait for an answer (the last real
+ * message is the customer's). Counts and a time only; no message text.
+ */
+export async function inboxPulse(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<{ latestInboundAt: Date | null; unanswered: number }> {
+  if (storeIds.length === 0) return { latestInboundAt: null, unanswered: 0 };
+  const stores = sql.join(storeIds.map((id) => sql`${id}`), sql`, `);
+  // the newest customer-message time over ALL the stores' conversations: conversation rows only, never the message history
+  const latestRows = await tx.execute(sql`
+    select max(c.last_inbound_at) as latest
+    from social_conversations c
+    join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id
+    where c.org_id = ${orgId} and ch.store_id in (${stores})`);
+  // the lateral look at the last real message runs for OPEN conversations only; a done one is never counted
+  const waitingRows = await tx.execute(sql`
+    select count(*) filter (where coalesce(lm.direction, 'in') = 'in')::int as unanswered
+    from social_conversations c
+    join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id
+    left join lateral (
+      select m.direction from social_messages m
+      where m.conversation_id = c.id and m.org_id = c.org_id and m.kind = 'message' and (m.send_status is null or m.send_status = 'sent')
+      order by m.created_at desc, m.id desc limit 1
+    ) lm on true
+    where c.org_id = ${orgId} and c.status = 'open' and ch.store_id in (${stores})`);
+  const latest = (latestRows[0] as { latest: string | Date | null } | undefined)?.latest;
+  const waiting = (waitingRows[0] as { unanswered: number | string } | undefined)?.unanswered;
+  return { latestInboundAt: latest ? new Date(latest) : null, unanswered: Number(waiting ?? 0) };
 }
 
 export interface ConversationHead {
