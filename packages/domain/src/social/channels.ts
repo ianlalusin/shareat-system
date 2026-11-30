@@ -18,7 +18,7 @@ import { SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES } from '../field-rules/
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { fetchHttpClient } from '@shareat/ai';
 import { gone, refuse } from '../shared/refusal';
-import { fetchPageIdForToken } from './meta';
+import { fetchPageIdForToken, type PageIdResult } from './meta';
 
 export const PAGE_CANNOT_BE_CONNECTED = 'This page cannot be connected.';
 
@@ -39,12 +39,20 @@ export async function listSocialChannels(tx: Tx, actor: Actor): Promise<SocialCh
   return (await socialRepo.listChannels(tx, actor.orgId)).map((c) => ({ ...c, secretsSet: true as const }));
 }
 
-const TOKEN_NOT_FOR_PAGE = 'Facebook says this token is not for that page. Check the page id and paste a token made for that page.';
+/** The sentence for each way the page check can fail. Plain words; nothing from Meta's reply text, never a token. Page ids and Meta's numeric codes are not secret. */
+function pageCheckSentence(r: Exclude<PageIdResult, { ok: true }>): string {
+  if (r.kind === 'unreachable') return `Our server could not reach Facebook (reason: ${r.reason}). Nothing was saved. Tell whoever looks after the system.`;
+  if (r.kind === 'refused') return `Facebook refused this token (error ${r.code ?? r.status}${r.subcode !== undefined ? `/${r.subcode}` : ''}). Generate a new token for this page in Meta and paste it again.`;
+  return 'Facebook sent an answer we could not read. Nothing was saved. Try again in a minute.';
+}
 
-/** Asks Facebook which page a token belongs to; refuses unless it is `pageId`. Called with NO transaction open. */
+/** Asks Facebook which page a token belongs to; refuses unless it is `pageId`, and says which way it failed. Called with NO transaction open. */
 async function assertTokenOwnsPage(deps: HubDeps, token: string, pageId: string): Promise<void> {
-  const owned = await fetchPageIdForToken(deps.http ?? fetchHttpClient, token);
-  if (owned === null || owned !== pageId) throw refuse('social: the page token does not belong to the page id', TOKEN_NOT_FOR_PAGE);
+  const r = await fetchPageIdForToken(deps.http ?? fetchHttpClient, token);
+  if (!r.ok) throw refuse(`social: page check failed (${r.kind})`, pageCheckSentence(r));
+  if (r.pageId !== pageId) {
+    throw refuse('social: the page token does not belong to the page id', `This token belongs to another Facebook page (id ${r.pageId}). Paste the token made for page ${pageId}.`);
+  }
 }
 
 export async function connectSocialChannel(

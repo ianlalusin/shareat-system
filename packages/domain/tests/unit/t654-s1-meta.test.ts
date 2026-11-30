@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type { HttpClient } from '@shareat/ai';
+import { AiProviderError, fetchHttpClient, type HttpClient } from '@shareat/ai';
 import { fetchPageIdForToken, MAX_EVENT_AGE_MS, parseWebhook, SIGNATURE_SHAPE, secretsEqual, sendMessengerText, signatureMatches } from '../../src/social/meta';
 import { menuToText, localNow, SOCIAL_TOOLS } from '../../src/social/drafter-tools';
 import { DRAFT_SYSTEM_PROMPT, transcriptTurn } from '../../src/social/drafter';
@@ -202,6 +202,14 @@ describe('the field rules never repeat a secret', () => {
       if (!r.ok) for (const v of Object.values(bad)) expect(r.requirement).not.toContain(v);
     }
   });
+  it('a verify token with a symbol is refused in plain words that name the allowed characters and do not echo the value [kills: the old vague sentence]', () => {
+    const r = checkAll(SOCIAL_CHANNEL_RULES, { ...connect, verifyToken: 'shareat@lipa!' });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.requirement).toContain('Use only letters, numbers, dot (.), dash (-) or underscore (_), 8 to 100 characters. No spaces and no symbols like @ ! #.');
+      expect(r.requirement).not.toContain('shareat@lipa');
+    }
+  });
   it('the reply is 1 to 2000 characters', () => {
     expect(checkAll(SOCIAL_REPLY_RULES, { body: 'Hi po' }).ok).toBe(true);
     expect(checkAll(SOCIAL_REPLY_RULES, { body: '   ' }).ok).toBe(false);
@@ -226,19 +234,51 @@ describe('PR #399 audit: the cheap reject shape, the event age, the page-id prob
       seen.push({ url: req.url, ...(req.method ? { method: req.method } : {}), headers: req.headers });
       return { status: 200, body: JSON.stringify({ id: '112233445566' }) };
     };
-    expect(await fetchPageIdForToken(ok, 'EAAG-secret-token')).toBe('112233445566');
+    expect(await fetchPageIdForToken(ok, 'EAAG-secret-token')).toEqual({ ok: true, pageId: '112233445566' });
     expect(seen[0]!.method).toBe('GET');
     expect(seen[0]!.url).toMatch(/graph\.facebook\.com\/v[0-9.]+\/me\?fields=id$/);
     expect(seen[0]!.url).not.toContain('EAAG-secret-token');
     expect(seen[0]!.headers.authorization).toBe('Bearer EAAG-secret-token');
     const reply = (status: number, body: unknown): HttpClient => async () => ({ status, body: typeof body === 'string' ? body : JSON.stringify(body) });
-    expect(await fetchPageIdForToken(reply(200, { id: 'not-a-page-id' }), 't')).toBeNull();
-    expect(await fetchPageIdForToken(reply(200, { id: 123456789 }), 't')).toBeNull();
-    expect(await fetchPageIdForToken(reply(200, '<html>'), 't')).toBeNull();
-    expect(await fetchPageIdForToken(reply(400, { error: { code: 190, message: 'bad token EAAG-secret-token' } }), 't')).toBeNull();
-    const down: HttpClient = async () => {
-      throw new Error('network down EAAG-secret-token');
+    expect(await fetchPageIdForToken(reply(200, { id: 'not-a-page-id' }), 't')).toEqual({ ok: false, kind: 'bad_reply' });
+    expect(await fetchPageIdForToken(reply(200, { id: 123456789 }), 't')).toEqual({ ok: false, kind: 'bad_reply' });
+    expect(await fetchPageIdForToken(reply(200, '<html>'), 't')).toEqual({ ok: false, kind: 'bad_reply' });
+  });
+  it('fetchPageIdForToken: a refusal carries the HTTP status and Meta\'s numeric codes only, never Meta\'s message [kills: Meta text or a token in the result]', async () => {
+    const reply = (status: number, body: unknown): HttpClient => async () => ({ status, body: typeof body === 'string' ? body : JSON.stringify(body) });
+    const r = await fetchPageIdForToken(reply(400, { error: { code: 190, error_subcode: 463, message: 'bad token EAAG-secret-token' } }), 't');
+    expect(r).toEqual({ ok: false, kind: 'refused', status: 400, code: 190, subcode: 463 });
+    expect(JSON.stringify(r)).not.toContain('EAAG-secret-token');
+    expect(await fetchPageIdForToken(reply(400, { error: { code: 190, message: 'x' } }), 't')).toEqual({ ok: false, kind: 'refused', status: 400, code: 190 });
+    // a non-numeric code is dropped; a body that is not JSON still reports the status
+    expect(await fetchPageIdForToken(reply(500, { error: { code: 'EAAG-secret-token' } }), 't')).toEqual({ ok: false, kind: 'refused', status: 500 });
+    expect(await fetchPageIdForToken(reply(502, '<html>EAAG-secret-token</html>'), 't')).toEqual({ ok: false, kind: 'refused', status: 502 });
+  });
+  it('fetchPageIdForToken: a network failure is "unreachable" with the plain cause code, or "timeout"; any other throw says "network error" [kills: a message or a free-text cause shown]', async () => {
+    const boom = (e: unknown): HttpClient => async () => {
+      throw e;
     };
-    expect(await fetchPageIdForToken(down, 't')).toBeNull();
+    expect(await fetchPageIdForToken(boom(new AiProviderError('network', undefined, 'ENETUNREACH')), 't')).toEqual({ ok: false, kind: 'unreachable', reason: 'ENETUNREACH' });
+    expect(await fetchPageIdForToken(boom(new AiProviderError('timeout')), 't')).toEqual({ ok: false, kind: 'unreachable', reason: 'timeout' });
+    expect(await fetchPageIdForToken(boom(new AiProviderError('network', undefined, 'bad code with EAAG-secret-token')), 't')).toEqual({ ok: false, kind: 'unreachable', reason: 'network error' });
+    expect(await fetchPageIdForToken(boom(new Error('network down EAAG-secret-token')), 't')).toEqual({ ok: false, kind: 'unreachable', reason: 'network error' });
+  });
+  it('fetchHttpClient carries a safe cause code from fetch and never the message [kills: dropping the cause, or keeping a free-text one]', async () => {
+    const real = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => {
+        throw new TypeError('fetch failed with EAAG-secret-token', { cause: { code: 'UND_ERR_CONNECT_TIMEOUT', message: 'secret' } });
+      }) as typeof fetch;
+      const e1 = await fetchHttpClient({ url: 'https://graph.facebook.com/x', headers: {}, body: '', timeoutMs: 1000, method: 'GET' }).then(() => null, (x: unknown) => x);
+      expect(e1 instanceof AiProviderError && e1.kind === 'network' && e1.causeCode === 'UND_ERR_CONNECT_TIMEOUT').toBe(true);
+      expect((e1 as Error).message).not.toContain('EAAG');
+      globalThis.fetch = (async () => {
+        throw new TypeError('fetch failed', { cause: { code: 'not a plain code' } });
+      }) as typeof fetch;
+      const e2 = await fetchHttpClient({ url: 'https://graph.facebook.com/x', headers: {}, body: '', timeoutMs: 1000, method: 'GET' }).then(() => null, (x: unknown) => x);
+      expect(e2 instanceof AiProviderError && e2.causeCode === undefined).toBe(true);
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 });

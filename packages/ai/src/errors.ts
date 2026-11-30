@@ -7,11 +7,14 @@ export type AiErrorKind = 'timeout' | 'network' | 'rate_limit' | 'server' | 'aut
 export class AiProviderError extends Error {
   readonly kind: AiErrorKind;
   readonly status: number | undefined;
-  constructor(kind: AiErrorKind, status?: number) {
+  /** A plain network error identifier (ENOTFOUND, ETIMEDOUT ...), never a message. Kept only when it matches ^[A-Z0-9_]{2,40}$. */
+  readonly causeCode: string | undefined;
+  constructor(kind: AiErrorKind, status?: number, causeCode?: string) {
     super(status === undefined ? `ai provider: ${kind}` : `ai provider: ${kind} (${status})`);
     this.name = 'AiProviderError';
     this.kind = kind;
     this.status = status;
+    this.causeCode = causeCode !== undefined && /^[A-Z0-9_]{2,40}$/.test(causeCode) ? causeCode : undefined;
   }
 }
 

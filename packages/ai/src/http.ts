@@ -55,7 +55,9 @@ export const fetchHttpClient: HttpClient = async (req) => {
   } catch (e) {
     if (e instanceof AiProviderError) throw e;
     // Deliberately no `e.message`: nothing about the request (its headers hold the key) may reach a log.
-    throw new AiProviderError(ctl.signal.aborted ? 'timeout' : 'network');
+    // `e.cause.code` is a plain identifier like ENOTFOUND; AiProviderError keeps it only if it is shaped like one.
+    const code = (e as { cause?: { code?: unknown } } | null)?.cause?.code;
+    throw new AiProviderError(ctl.signal.aborted ? 'timeout' : 'network', undefined, typeof code === 'string' ? code : undefined);
   } finally {
     clearTimeout(timer);
   }

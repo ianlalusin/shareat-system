@@ -33,7 +33,7 @@ export const SOCIAL_CHANNEL_RULES = defineFieldRules('social.connectChannel', {
     kind: 'pattern',
     pattern: '^[A-Za-z0-9._-]{8,100}$',
     patternSays: 'letters, digits, dot, dash and underscore, 8 to 100 of them',
-    requires: 'Make up a verify token of 8 to 100 characters: letters, digits, dot, dash or underscore. Paste the same one into Meta.',
+    requires: 'Use only letters, numbers, dot (.), dash (-) or underscore (_), 8 to 100 characters. No spaces and no symbols like @ ! #. Paste the same one into Meta.',
   },
 });
 
@@ -62,7 +62,7 @@ export const SOCIAL_CHANNEL_EDIT_RULES = defineFieldRules('social.editChannel', 
     kind: 'pattern',
     pattern: '^[A-Za-z0-9._-]{8,100}$',
     patternSays: 'letters, digits, dot, dash and underscore, 8 to 100 of them',
-    requires: 'Make up a verify token of 8 to 100 characters: letters, digits, dot, dash or underscore. Paste the same one into Meta.',
+    requires: 'Use only letters, numbers, dot (.), dash (-) or underscore (_), 8 to 100 characters. No spaces and no symbols like @ ! #. Paste the same one into Meta.',
   },
 });
 
