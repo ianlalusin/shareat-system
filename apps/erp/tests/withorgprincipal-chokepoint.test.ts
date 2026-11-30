@@ -173,7 +173,8 @@ const ALLOWLISTED_UNWRAPPED_NULL_TX_SITES: ReadonlySet<string> = new Set([
   'app/sign-in/page.tsx:resolvePosTabletState',
   // T-525 - the three POS v2 doors (/api/pos/*) resolve the paired tablet from its cookie through the same pre-sign-in lookup: it DISCOVERS the org and store, so there is no `actor.orgId` yet.
   'lib/pos-api.ts:resolvePosTablet',
-  'app/settings/pos-tablet/actions.ts:signOut',
+  'app/tablet-setup/actions.ts:signOut', // T-667 S3: was app/settings/pos-tablet/actions.ts (the set-up action moved)
+  'app/tablet-setup/page.tsx:resolvePosTabletState', // T-667 S3: a tablet that is already set up is told so before any session exists (same lookup as the sign-in page)
   'app/sign-in/lib.ts:signInWithFirebase',
   'lib/session.ts:resolveActor',
 ]);

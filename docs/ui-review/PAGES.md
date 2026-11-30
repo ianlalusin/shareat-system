@@ -204,3 +204,4 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /inventory/cookbook | apps/erp/src/app/inventory/cookbook/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /inventory/cookbook/[id] | apps/erp/src/app/inventory/cookbook/[id]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /menu/flavours | apps/erp/src/app/menu/flavours/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /tablet-setup | apps/erp/src/app/tablet-setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
