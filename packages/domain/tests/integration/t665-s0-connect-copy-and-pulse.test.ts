@@ -215,4 +215,19 @@ describe('T-665 S0b the inbox pulse', () => {
     const t2 = (await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!.latestInboundAt;
     expect(new Date(t2!).getTime()).toBeGreaterThan(new Date(t1!).getTime());
   });
+
+  it('a DONE conversation is not counted as waiting but its message time still moves the newest time [kills: counting done conversations; the time taken from open ones only]', async () => {
+    const w = await world('doneTime');
+    const a = await connectFull(w, w.storeA, 'Page A');
+    await inbound(a, 'open one', '7770001', a.s.appSecret);
+    await new Promise((r) => setTimeout(r, 15));
+    await inbound(a, 'will be done', '7770002', a.s.appSecret);
+    const before = (await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!;
+    expect(before.unanswered).toBe(2);
+    const done = (await sql<{ id: string }[]>`select id from social_conversations where org_id = ${w.orgId} and external_user_id = '7770002'`)[0]!.id;
+    await asOrg(w.orgId, (tx) => setConversationDone(tx, w.manager, { conversationId: done, done: true }));
+    const after = (await asOrg(w.orgId, (tx) => inboxPulse(tx, w.manager)))!;
+    expect(after.unanswered).toBe(1);
+    expect(after.latestInboundAt).toEqual(before.latestInboundAt); // the newest message was in the done conversation
+  });
 });

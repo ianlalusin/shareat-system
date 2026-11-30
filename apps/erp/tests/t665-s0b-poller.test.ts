@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createPulsePoller, titleFor, type Pulse } from '../src/app/inbox/pulse-poller';
+import { createPulsePoller, fetchPulseFromServer, fetchPulseShared, PulseAuthError, titleFor, type Pulse } from '../src/app/inbox/pulse-poller';
 
 /**
  * T-665 S0 + S0b - the poller (pure, fake timers) and the screens as source tests. The behaviour against a database is in
  * packages/domain/tests/integration/t665-s0-connect-copy-and-pulse.test.ts.
  * MUTANTS (each goes red): a refresh on every answer; no refresh on a change; polling while hidden; the first answer counted as a change; two asks in flight at once; the title
- * not showing the count; the route without no-store / 401 / 403; the sidebar badge not on the Inbox link; the connect form still asking for secrets when a copy is possible; the edit
+ * not showing the count; the route without no-store / 401 / 403; the sidebar badge not on the Inbox link; polling on after a 401/403; a fetch without a timeout; the sidebar asking on its own while the page poller's answer is fresh; the connect form still asking for secrets when a copy is possible; the edit
  * form without the one-secret-for-every-page note.
  */
 const SRC = join(__dirname, '..', 'src');
@@ -119,6 +119,61 @@ describe('the pulse poller', () => {
   });
 });
 
+describe('the pulse ask (S0b audit fixes)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('stops polling for good after a refused ask (401/403: session ended) [kills: polling on after a 401]', async () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const poller = createPulsePoller({
+      fetchPulse: async () => {
+        calls++;
+        throw new PulseAuthError('401');
+      },
+      intervalMs: 10_000,
+      isVisible: () => true,
+    });
+    poller.start();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(calls).toBe(1);
+    await poller.tick();
+    poller.start();
+    expect(calls).toBe(1);
+  });
+
+  it('the server ask turns 401 and 403 into a refusal, and carries an 8 s timeout signal [kills: no timeout; a 401 treated as a plain miss]', async () => {
+    for (const status of [401, 403]) {
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status })));
+      await expect(fetchPulseFromServer()).rejects.toBeInstanceOf(PulseAuthError);
+    }
+    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ latestInboundAt: 't1', unanswered: 2 }) }));
+    vi.stubGlobal('fetch', f);
+    expect(await fetchPulseFromServer()).toEqual({ latestInboundAt: 't1', unanswered: 2 });
+    const init = (f.mock.calls[0] as unknown as [string, RequestInit])[1];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    const spy = vi.spyOn(AbortSignal, 'timeout');
+    await fetchPulseFromServer();
+    expect(spy).toHaveBeenCalledWith(8000);
+  });
+
+  it('the sidebar reuses the fresh page-poller answer and asks on its own only when it is stale [kills: two requests per tab]', async () => {
+    vi.useFakeTimers();
+    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ latestInboundAt: 't1', unanswered: 4 }) }));
+    vi.stubGlobal('fetch', f);
+    await fetchPulseFromServer(); // the page poller's ask
+    expect(f).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await fetchPulseShared()).toEqual({ latestInboundAt: 't1', unanswered: 4 });
+    expect(f).toHaveBeenCalledTimes(1); // reused
+    await vi.advanceTimersByTimeAsync(20_000); // the page poller is gone: stale
+    await fetchPulseShared();
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('the screens', () => {
   it('the pulse route is private, refuses without a session (401) and without the capability (403), and never caches [kills: a missing status or cache header]', () => {
     const route = read('app/api/inbox/pulse/route.ts');
@@ -149,6 +204,15 @@ describe('the screens', () => {
     const badge = read('components/shell/InboxCount.tsx');
     expect(badge).toContain('SIDEBAR_POLL_MS = 30_000');
     expect(badge).toContain('if (n <= 0) return null');
+    expect(badge).toContain('fetchPulse: fetchPulseShared'); // [kills: the sidebar asking on its own]
+  });
+
+  it('the pulse query counts OPEN conversations only and takes the newest time without touching the message history [kills: the lateral join running for done conversations]', () => {
+    const repo = readFileSync(join(__dirname, '..', '..', '..', 'packages', 'db', 'src', 'repo', 'social.ts'), 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
+    const fn = repo.slice(repo.indexOf('export async function inboxPulse'), repo.indexOf('export interface ConversationHead'));
+    expect(fn).toContain("where c.org_id = ${orgId} and c.status = 'open' and ch.store_id in");
+    const latest = fn.slice(fn.indexOf('const latestRows'), fn.indexOf('const waitingRows'));
+    expect(latest).not.toContain('social_messages');
   });
 
   it('connecting a further page asks only store, name, id and token; the first page keeps the full form; edit explains the one shared secret [kills: secret boxes shown when a copy is possible]', () => {

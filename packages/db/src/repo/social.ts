@@ -420,9 +420,16 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
  */
 export async function inboxPulse(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<{ latestInboundAt: Date | null; unanswered: number }> {
   if (storeIds.length === 0) return { latestInboundAt: null, unanswered: 0 };
-  const rows = await tx.execute(sql`
-    select max(c.last_inbound_at) as latest,
-           count(*) filter (where c.status = 'open' and coalesce(lm.direction, 'in') = 'in')::int as unanswered
+  const stores = sql.join(storeIds.map((id) => sql`${id}`), sql`, `);
+  // the newest customer-message time over ALL the stores' conversations: conversation rows only, never the message history
+  const latestRows = await tx.execute(sql`
+    select max(c.last_inbound_at) as latest
+    from social_conversations c
+    join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id
+    where c.org_id = ${orgId} and ch.store_id in (${stores})`);
+  // the lateral look at the last real message runs for OPEN conversations only; a done one is never counted
+  const waitingRows = await tx.execute(sql`
+    select count(*) filter (where coalesce(lm.direction, 'in') = 'in')::int as unanswered
     from social_conversations c
     join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id
     left join lateral (
@@ -430,9 +437,10 @@ export async function inboxPulse(tx: Tx, orgId: string, storeIds: readonly strin
       where m.conversation_id = c.id and m.org_id = c.org_id and m.kind = 'message' and (m.send_status is null or m.send_status = 'sent')
       order by m.created_at desc, m.id desc limit 1
     ) lm on true
-    where c.org_id = ${orgId} and ch.store_id in (${sql.join(storeIds.map((id) => sql`${id}`), sql`, `)})`);
-  const r = rows[0] as { latest: string | Date | null; unanswered: number | string } | undefined;
-  return { latestInboundAt: r?.latest ? new Date(r.latest) : null, unanswered: Number(r?.unanswered ?? 0) };
+    where c.org_id = ${orgId} and c.status = 'open' and ch.store_id in (${stores})`);
+  const latest = (latestRows[0] as { latest: string | Date | null } | undefined)?.latest;
+  const waiting = (waitingRows[0] as { unanswered: number | string } | undefined)?.unanswered;
+  return { latestInboundAt: latest ? new Date(latest) : null, unanswered: Number(waiting ?? 0) };
 }
 
 export interface ConversationHead {
