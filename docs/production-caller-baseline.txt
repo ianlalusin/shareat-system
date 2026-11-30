@@ -1,6 +1,7 @@
 GET
 POST
 __setPhase5AvailableForTests
+acknowledgeFaceNotice
 acknowledgementHistory
 activateTerminal
 addUsageLine
@@ -23,6 +24,7 @@ confirmTradeOrder
 convertSpecimen
 countedVariances
 currentBusinessDate
+currentFaceNotice
 customerCreditBalance
 customerReturnableQuantity
 datesInWeek
@@ -34,7 +36,9 @@ editPostedProductionAction
 elevateManager
 endShift
 enhancePhoneTables
+enrolFace
 expectedAccumulated
+faceStatus
 finalizeSections
 findCurrentDocument
 findLiveOfKind
@@ -82,12 +86,14 @@ posV1SoldItemsBody
 positionsBySupplier
 previewDrawingClose
 proxy
+publishFaceNotice
 pullHolds
 purgeComplete
 realSourceTypesForSpecName
 recentRuns
 reconcileSupplier
 recordClientEvents
+recordPunchFace
 remainingFor
 remainingOf
 removeUsageLine
@@ -100,8 +106,10 @@ retireMenuItem
 retireMenuVariant
 returnableQuantity
 reverseOwnerEntry
+revokeFace
 revokeRoleById
 rlsScopeOf
+rollAutoTemplate
 runAnalyze
 runCapture
 runLoad
@@ -130,5 +138,6 @@ upsertCategoryLife
 upsertPolicy
 upsertPosItemMap
 validateFingerprintTemplates
+verifyFacePunch
 voidShift
 withPrincipal
