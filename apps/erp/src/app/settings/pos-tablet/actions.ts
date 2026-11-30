@@ -3,14 +3,15 @@
 /**
  * Server actions for `/settings/pos-tablet`. T-464, docs/tasks/464-pos-tablet-sign-in.md s2.
  *
- * ⛔ No rule is re-implemented here. `pairPosTablet` / `unpairPosTablet` call `authorize(tx, actor, 'pair_pos_tablet', { storeId })`
+ * T-667 S3: setting a tablet up moved to `/tablet-setup` (`tablet-setup/actions.ts`); this file keeps only Un-pair.
+ *
+ * ⛔ No rule is re-implemented here. `unpairPosTablet` calls `authorize(tx, actor, 'pair_pos_tablet', { storeId })`
  * as their own first statement and own every refusal sentence; these actions read the form, call them, and show the sentence.
- * The store, label and pairing id are the ONLY things read from the form; the capability is checked at the store the server resolves.
+ * The pairing id and the retyped name are the ONLY things read from the form; the capability is checked at the store the server resolves.
  */
-import { redirect } from 'next/navigation';
-import { authorize, signOut, pairPosTablet, unpairPosTablet } from '@shareat/auth';
+import { authorize, unpairPosTablet } from '@shareat/auth';
 import { posTabletPairingsRepo, refuse } from '@shareat/db';
-import { requireActor, readSessionToken, clearSessionCookie, setPosTabletCookie, readPosTabletToken } from '../../../lib/session';
+import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
 import { retypeRefusalError } from '@/lib/destructive';
@@ -22,31 +23,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
   return typeof v === 'string' ? v.trim() : '';
-}
-
-/**
- * Pair THIS browser as the store's POS tablet. On success: the cookie holding the new secret is set, the manager's own session is
- * ended (the tablet must land on the Employee ID screen, not stay signed in as them) and the browser is sent to `/sign-in`.
- * Pairing a store that already has a tablet replaces it: the old one is revoked and its sessions end, in the same transaction.
- *
- * ⚠️ `redirect()` is called after the `try` (it throws to signal), as the sign-in actions do.
- */
-export async function pairPosTabletAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/settings/pos-tablet');
-  const storeId = str(fd, 'storeId');
-  const label = str(fd, 'label');
-  const previousToken = await readPosTabletToken();
-  let token: string;
-  try {
-    ({ token } = await withOrgPrincipal(actor.orgId, (tx) => pairPosTablet(tx, actor, { storeId, label, previousToken })));
-  } catch (err) {
-    return await redirectWithFlash('/settings/pos-tablet', {}, { error: errorMessage(err) });
-  }
-  await setPosTabletCookie(token);
-  const session = await readSessionToken();
-  if (session) await signOut(null, session);
-  await clearSessionCookie();
-  redirect('/sign-in');
 }
 
 /**

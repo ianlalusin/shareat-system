@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { posTabletPairingsRepo } from '@shareat/db';
 import { requirePageAccess } from '../../../lib/page-access';
@@ -5,12 +6,12 @@ import { withFlash } from '../../../lib/flash';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { staffStoresFor } from '../../staff/lib';
 import { ApprovalLoginsSection } from './ApprovalLoginsSection';
-import { pairPosTabletAction, unpairPosTabletAction } from './actions';
+import { unpairPosTabletAction } from './actions';
 import { PendingSalesFence } from './PendingSalesFence';
 import { loadPosTablets, loadTills } from '../../admin/pos-tablets/lib';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { Page } from '@/components/shell/Page';
-import { Banner, Button, ConfirmDestructive, FlashBanner, Input } from '@/components/ui';
+import { Banner, ConfirmDestructive, FlashBanner } from '@/components/ui';
 
 export const metadata = { title: 'POS tablets — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -105,30 +106,16 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
                   </form>
                 </div>
               ) : (
-                <p className="text-sm text-neutral-500 dark:text-neutral-400">No tablet is paired yet.</p>
+                <p className="text-sm text-neutral-500 dark:text-neutral-400">No tablet is set up yet.</p>
               )}
 
-              <form action={pairPosTabletAction} className="space-y-3 text-sm">
-                <PendingSalesFence>
-                  <h3 className="font-medium">{live ? 'Pair a different tablet' : 'Pair this tablet'}</h3>
-                  <input type="hidden" name="storeId" value={s.id} />
-                  {live && (
-                    <Banner tone="warning">
-                      This replaces the current POS tablet &lsquo;{live.label}&rsquo;. It is signed out and stops working.
-                    </Banner>
-                  )}
-                  <label className="flex flex-col gap-1">
-                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Name for this tablet</span>
-                    <Input name="label" placeholder="Front counter" />
-                  </label>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    You will be signed out here, and this browser becomes the {s.name} tablet.
-                  </p>
-                  <Button type="submit" variant="primary">
-                    Pair this tablet
-                  </Button>
-                </PendingSalesFence>
-              </form>
+              <div className="space-y-1 text-sm">
+                <h3 className="font-medium">{live ? 'Set up a different tablet' : 'Set up a tablet'}</h3>
+                <Link href="/tablet-setup" className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">Set up this tablet</Link>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                  Open it on the tablet itself, signed in with your email. {live ? `This replaces '${live.label}'. ` : ''}A tablet that is already set up cannot be set up again until it is removed here.
+                </p>
+              </div>
 
               {past.length > 0 && (
                 <details className="text-xs text-neutral-500 dark:text-neutral-400">

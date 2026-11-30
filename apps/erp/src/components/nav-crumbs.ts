@@ -189,6 +189,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/staff/[employmentId]/credentials',
   '/staff/hire',
   '/statutory-discounts',
+  '/tablet-setup',
   '/till',
   '/trade/orders',
   '/trade/orders/[id]',
