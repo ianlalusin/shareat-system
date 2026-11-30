@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1832` 13. Decision log
-- `1833–1852` 14. Amendment protocol
-- `1853–1857` 15. Engineering standards — the industry practices this project follows
-  - `1858–1863` 15.1 Build order: walking skeleton first
-  - `1864–1875` 15.2 Golden-master testing — the most important practice here
-  - `1876–1884` 15.3 Strangler Fig, not big-bang cutover
-  - `1885–1889` 15.4 No dual-write
-  - `1890–1898` 15.5 Expand/contract migrations
-  - `1899–1907` 15.6 Observability from day zero, not later
-  - `1908–1912` 15.7 CI gates
-  - `1913–1917` 15.8 Backups and a tested restore
-  - `1918–1922` 15.9 Twelve-Factor config
-  - `1923–1930` 15.10 Append-only ledgers — but not event sourcing
-  - `1931–1935` 15.11 Defence in depth
-  - `1936–1964` 15.12 Skills are lenses, not assurance
-  - `1965–1971` 15.13 Reconciliation is a permanent feature
-- `1972–1976` 16. The accounting spine
-  - `1977–2008` 16.0 What we are actually fixing — the diagnosis
-  - `2009–2052` 16.1 The ten invariants — non-negotiable
-  - `2053–2067` 16.2 The oracle: how "correct" is tested
-  - `2068–2089` 16.3 The model — header + lines, not legs
-  - `2090–2109` 16.4 Deliberately simpler than ERPNext
-  - `2110–2179` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2180–2204` 16.6 What v1 already gets right — preserve the intent
-  - `2205–2226` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2227–2241` 16.8 What v1's accounting already gets right
-  - `2242–2285` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2286–2336` 16.10 Posting patterns — one canonical pattern per business event
-  - `2337–2369` 16.11 Inventory's accounting integration
+- `1350–1833` 13. Decision log
+- `1834–1853` 14. Amendment protocol
+- `1854–1858` 15. Engineering standards — the industry practices this project follows
+  - `1859–1864` 15.1 Build order: walking skeleton first
+  - `1865–1876` 15.2 Golden-master testing — the most important practice here
+  - `1877–1885` 15.3 Strangler Fig, not big-bang cutover
+  - `1886–1890` 15.4 No dual-write
+  - `1891–1899` 15.5 Expand/contract migrations
+  - `1900–1908` 15.6 Observability from day zero, not later
+  - `1909–1913` 15.7 CI gates
+  - `1914–1918` 15.8 Backups and a tested restore
+  - `1919–1923` 15.9 Twelve-Factor config
+  - `1924–1931` 15.10 Append-only ledgers — but not event sourcing
+  - `1932–1936` 15.11 Defence in depth
+  - `1937–1965` 15.12 Skills are lenses, not assurance
+  - `1966–1972` 15.13 Reconciliation is a permanent feature
+- `1973–1977` 16. The accounting spine
+  - `1978–2009` 16.0 What we are actually fixing — the diagnosis
+  - `2010–2053` 16.1 The ten invariants — non-negotiable
+  - `2054–2068` 16.2 The oracle: how "correct" is tested
+  - `2069–2090` 16.3 The model — header + lines, not legs
+  - `2091–2110` 16.4 Deliberately simpler than ERPNext
+  - `2111–2180` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2181–2205` 16.6 What v1 already gets right — preserve the intent
+  - `2206–2227` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2228–2242` 16.8 What v1's accounting already gets right
+  - `2243–2286` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2287–2337` 16.10 Posting patterns — one canonical pattern per business event
+  - `2338–2370` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1829,6 +1829,7 @@ just a patch.**
 | 496 | 2026-11-22 | **A PROMOTION RESETS THE PIN: WHEN A PERSON IS RAISED TO MANAGER OR ADMIN THEIR OLD PIN STOPS WORKING AND THEIR SESSIONS END; A LATERAL OR LOWER CHANGE KEEPS IT.** Ian, 22 Nov: "yes" (DEF-920). Spec T-619, building. | A cashier's PIN is often known to others. | Yes. |
 | 497 | 2026-11-19 | **WORKING PRACTICE: BOSS PUSHES BUILDERS' FINISHED BRANCHES ITSELF (NEVER MAIN, NEVER FORCE), AND BOTH PCs ARE KEPT BUSY. THE DELL PC (192.168.1.2, SSH KEY FROM THE LAPTOP, ITS OWN LOCAL TEST DB) TAKES ONE BUILDER AND THE LAPTOP ONE.** Ian, 19-21 Nov: "push them yourself", "keep both pcs busy", "keep building the pos too". | Subagent pushes are refused by the permission check; more build capacity under the 90% memory cap. | Yes. |
 | 498 | 2026-11-29 | **HOURS-FIRST ATTENDANCE (T-660): A STORE MAY STOP USING THE START-HOUR GRID — THE APP RECORDS THE CLOCK-IN, READS THE SHIFT BACK FROM THE CLOCK-OUT, AND ONLY THEN JUDGES LATE OR EARLY.** | Ian, 29 Nov 2026: *"instead of app expecting a fix time for sign in and out it will auto adjust … the only settings needed is how many hours to be half day and how many hours to be whole day … we record the time staff clock in, we don't decide if he's early or late yet … record the time he went out, then compute if he completed a half day or whole day, and if so compute if he's late or early on his clock in."* Then: *"late is decided once the app computes total hours. if wholeday is 9 hours and the worker works from 12:10 to 9pm it means he is late, but if he's out is 10pm it means he is early for his 1pm in."* Then: *"compute for middle of half day and whole day to decide if he take OT in halfday or short for whole day … until that read as halfday with OT. btw OT is only paid when approved. every OT, automatically or manually logged, gets manually approved before reflecting to payroll."* **Ian's two answers, 29 Nov:** the decision point is *"Exactly halfway (7:00)"* (5 h and 9 h), and a whole day under the whole-day hours shows **"Short by X"**. **Decisions.** (1) A NEW `store_attendance_config.time_mode` value `hours_first` (MIGRATION 0298 re-adds the CHECK as `open`, `fixed`, `hours_first`); `open` and `fixed` keep their meaning and are not reused (BOSS ruling). Default stays `open`; Ian switches a store on the attendance settings screen; effective-dated like the rest of the config, so a past day is never re-judged. (2) In `hours_first` the grid (`allowedShiftStartHours`, `anchorWindowMinutes`, the advisory `start_not_allowed`) stops judging anyone. It manufactured false lateness at Lipa (no 12–14 in its grid; 42% of punches off it, DEF-086/087). Per-person schedules stay rejected (Ian 4 Aug / 20 Aug; phase-4 §7 invariant 1). (3) `computeDay`: worked = first in → last out less breaks beyond the allowance; under the half-day hours no day (an hour or more is pending OT); half-day hours up to the MIDPOINT `(half + whole) / 2` a half day, the rest pending OT; the midpoint and above a whole day. Derived, never a setting. (4) Window: `end` = clock-out snapped to the NEAREST whole hour (a tie goes to the earlier), `start` = end − day hours. Late = in after start; early arrival (in before start) and after-end are pending OT; early out = out before end. A short whole day shows `shortMinutes` = whole − worked, and the late / early-out split only when in ≥ start and out ≤ end (then they add up to the short exactly); otherwise only "Short by X". Credited minutes never exceed the day hours. Night differential runs over the actual clocked time. (5) **OT is paid only once a manager approves it, whether the app logged it or a manager did** — unchanged (row 178; approved capped at pending), proven again by tests. (6) Late minutes are RECORDED and never deducted by this task; deduction stays the store's late policy ("no work, no pay"). Pending OT is stored in raw minutes in this mode (the worked-examples table shows 50 and 110); payroll applies its own half-hour ladder to the approved figure. Spec: the T-660 spec of 29 Nov 2026. | Yes: a store is switched back to `open` by a new config row; the 0298 CHECK stays additive. |
+| 499 | 2026-11-30 | **HOURS-FIRST AMENDMENT (T-660, PR #404): OVERTIME NEVER EXCEEDS THE REAL EXCESS, NIGHT DIFFERENTIAL ONLY INSIDE THE PAID WINDOW, AND A SHORT WHOLE DAY IS DEDUCTED UNLESS A MANAGER APPROVES THE EARLY OUT — WITHIN A STORE THRESHOLD.** | After the Sonnet audit of PR #404 and two answers from Ian on 30 Nov 2026. Ian, on a day that is short of the whole-day hours: *"sometimes we approve early out ... put a configurable threshold like if store set 30 mins as threshold short hour of 30 mins would need manual confirmation if to deduct or not"* — his answer to the worked example: **short ≤ threshold → a manager decides "Deduct" or "Approve early out" (pay full); short > threshold → deducted automatically, no click.** **Decisions.** (1) BOSS ruling: `pendingOt = min(earlyArrival + afterEnd, max(0, worked − dayMinutes))` on whole and half days, so paid minutes never exceed worked minutes (12:10–21:40 is pending OT 30, not 50; an exact 9:00 is 0). (2) BOSS ruling: night differential counts 22:00–06:00 only inside the paid window `[max(in, start), min(out, end)]`, less break time over the allowance; unapproved OT never earns it (13:00–22:29 earns none). (3) NEW `store_attendance_config.short_confirm_threshold_minutes` (default 30, CHECK 0–240; effective-dated like the rest of the row, on the settings screen as "Short time a manager must confirm (minutes)") and, on the day, `short_minutes` plus `short_decision` (null / `deduct` / `approved`, derived from a live `short_decision` adjustment: a new adjustment kind, audited and superseding like the others, gated by `manage_attendance` at the store). All in MIGRATION 0298. A short whole day within the threshold carries the blocking anomaly `short_needs_decision`: status `needs_review`, in the attendance review queue with the two actions, **not paid until decided**; a decision clears it (the sticky `needs_review` rule does not apply when the short decision was the only thing holding the day). A decision on a day short by MORE than the threshold is refused in plain words, because that day is deducted automatically. Payroll deducts the day's short minutes from that day's basic pay at the person's minute rate (daily rate ÷ whole-day minutes, capped at the day's own pay; Art. 88: only minutes not worked), unless the decision is `approved`. (4) Cross-midnight past 05:00 (22:00–07:00) is out of scope: the 05:00 shift-day boundary files the 07:00 punch on the next day, as before. Supported overnight = out before 05:00 (23:00–04:00 is a half day, 5:00 worked). (5) The decision point is displayed in whole minutes ("6 h 22 min", not "6 h 22.5 min"). Late minutes are still only recorded; what is deducted is the short, and a short day's late + early-out split is part of it. | Yes: set the threshold to 0 and every short day is deducted with no click; or a store goes back to `open`. |
 
 ## 14. Amendment protocol
 
