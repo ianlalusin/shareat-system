@@ -82,7 +82,7 @@ async function fixture(hint: string) {
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
-const punchAt = (f: Fixture, when: Date, intent: 'in' | 'out') =>
+const punchAt = (f: Fixture, when: Date, intent: 'in' | 'out' | 'break_start' | 'break_end') =>
   asOrg(f.orgId, (tx) =>
     recordPunch(tx, { clientPunchId: uid('cp'), employmentId: f.employment.id, occurredAt: when, method: 'qr', assertedIntent: intent, source: 'online' }),
   );
@@ -274,5 +274,43 @@ describe('T-660 amendment - short within the threshold waits for a manager, and 
     expect(ok!.t).toBe(0);
     const [def] = await sql<{ t: number }[]>`select short_confirm_threshold_minutes as t from store_attendance_config where store_id = ${f.storeId} and effective_from = '2026-01-01'`;
     expect(def!.t).toBe(30);
+  });
+});
+
+describe('T-660 audit fixes - a stale decision never beats the automatic deduction, and verify never settles an open short', () => {
+  it('approve at 20 min short, then a correction makes it 90 min short: the stale approval is dropped and payroll deducts 90', async () => {
+    const f = await hfFixture('stale');
+    await punchAt(f, atOn(YESTERDAY, 12, 10), 'in');
+    await punchAt(f, atOn(YESTERDAY, 20, 50), 'out');
+    await judge(f, YESTERDAY);
+    await decideShort(f, YESTERDAY, 'approved');
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: 0 });
+    // Correction: a 100-minute break is added, so the day is well over 30 minutes short (threshold 30).
+    await punchAt(f, atOn(YESTERDAY, 15, 0), 'break_start');
+    await punchAt(f, atOn(YESTERDAY, 16, 40), 'break_end');
+    await judge(f, YESTERDAY);
+    const d = await dayRow(f, YESTERDAY);
+    expect(d.short_minutes).toBeGreaterThan(30);
+    expect(d.short_decision).toBeNull();
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: d.short_minutes });
+    // Payroll alone does not honour a stored 'approved' beyond the threshold either.
+    await sql`update attendance_days set short_decision = 'approved' where employment_id = ${f.employment.id} and shift_day = ${YESTERDAY}`;
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: d.short_minutes });
+  });
+
+  it('verify is refused while a short is undecided, and a verified-but-undecided day stays out of the payroll run', async () => {
+    const f = await hfFixture('verifyshort');
+    await punchAt(f, atOn(YESTERDAY, 12, 10), 'in');
+    await punchAt(f, atOn(YESTERDAY, 20, 50), 'out');
+    await judge(f, YESTERDAY);
+    await expect(
+      asOrg(f.orgId, (tx) => recordAdjustment(tx, f.admin, { employmentId: f.employment.id, shiftDay: YESTERDAY, kind: 'verify', sessionId: f.sessionId })),
+    ).rejects.toThrow(/Choose Deduct or Approve early out for the short time first\./);
+    expect(await payable(f, YESTERDAY)).toHaveLength(0);
+    // Defence in depth: even a row that somehow reads verified with no decision is not paid.
+    await sql`update attendance_days set status = 'verified', anomalies = '{}' where employment_id = ${f.employment.id} and shift_day = ${YESTERDAY}`;
+    expect(await payable(f, YESTERDAY)).toHaveLength(0);
+    await decideShort(f, YESTERDAY, 'deduct');
+    expect((await payable(f, YESTERDAY))[0]).toMatchObject({ shortDeductMinutes: 20 });
   });
 });

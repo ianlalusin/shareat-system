@@ -198,6 +198,13 @@ export async function recordAdjustment(
   }
 
   if (input.kind === 'verify') {
+    // T-660 amendment: an open short-day decision must be made by a manager first; verifying must not settle it by default (payroll would deduct without anyone choosing).
+    if (existingDay && existingDay.shortMinutes > 0 && existingDay.shortDecision === null) {
+      const vcfg = await getConfigForShiftDay(tx, { storeId: employment.storeId, day: shiftDay });
+      if (existingDay.shortMinutes <= vcfg.shortConfirmThresholdMinutes) {
+        throw new AdjustmentError('Choose Deduct or Approve early out for the short time first.');
+      }
+    }
     // ⚠️ A day with an unaddressed anomaly cannot be verified. Otherwise "verified" means only that
     // somebody clicked, which is worse than no sign-off at all because it looks like one.
     if (existingDay && existingDay.anomalies.length > 0) {

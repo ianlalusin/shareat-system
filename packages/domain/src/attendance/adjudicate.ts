@@ -193,7 +193,8 @@ export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<Att
     workedAs: adjustments.workedAs ?? ins[0]?.workedAs ?? 'regular',
     // T-660 amendment: DERIVED like workedAs. The decision only means anything while the day is short.
     shortMinutes: result.shortMinutes ?? 0,
-    shortDecision: (result.shortMinutes ?? 0) > 0 ? (adjustments.shortDecision ?? null) : null,
+    // A short beyond the day's threshold is deducted automatically, so a decision made while it was within the threshold (then a punch correction made it longer) is stale and must not survive.
+    shortDecision: (result.shortMinutes ?? 0) > 0 && (result.shortMinutes ?? 0) <= config.shortConfirmThresholdMinutes ? (adjustments.shortDecision ?? null) : null,
     status: resolveStatus(result.anomalies, punches, existing?.status, adjustments.managerDecision, existing?.anomalies),
     anomalies: result.anomalies,
     explain: result.explain,
