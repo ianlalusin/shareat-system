@@ -12,7 +12,7 @@
 --   attendance_punch_faces    one row per face punch: photo (stored_files), embedding, best score, matched template, challenge facts, verdict, review, purge_after. Deleted by S3's retention purge.
 --   store_attendance_config.clock_mode   'scanner' (default) | 'face'. Lipa is switched on a screen, never by a migration. Rows are immutable and superseded; supersede spreads the row, so it carries forward.
 --   stored_files purpose 'punch_photo'   widened CHECK (0236 pattern: DROP, ADD NOT VALID, VALIDATE).
---   business_rule_values seed             attendance.face_match_threshold (percent, 60), attendance.face_photo_retention_days (90), attendance.face_auto_templates (5), attendance.face_challenge_seconds (8).
+--   four business rules (registry only, NO seed rows: the reader falls back to the default): attendance.face_match_threshold (percent, 60), attendance.face_photo_retention_days (90), attendance.face_auto_templates (5), attendance.face_challenge_seconds (8).
 -- GRANTS (ADR-012 s5 4a): notices and consents SELECT + INSERT only (immutable). templates UPDATE (embedding, revoked_*) - no DELETE. punch_faces UPDATE (review_*, photo_file_id, embedding) + DELETE (retention purge).
 -- RLS ENABLE + FORCE and one org_isolation policy per table through app_current_org().
 -- NO new capability: enrolling and revoking need manage_attendance at the store (the one that enrols cards and fingerprints today).
@@ -236,20 +236,9 @@ ALTER TABLE "stored_files" ADD CONSTRAINT "stored_files_purpose_check" CHECK ("p
 ALTER TABLE "stored_files" VALIDATE CONSTRAINT "stored_files_purpose_check";
 --> statement-breakpoint
 
--- 9. seeds. Data only: row_security off for the statements (business_rule_values is FORCEd), back on after.
+-- 9. the placeholder notice, version 1, for every existing org. Data only: row_security off for the statement (the table is FORCEd), back on after.
+-- The four attendance.face_* rules are NOT seeded on purpose (the T-639 expenses.* / T-654 social.* precedent): the reader falls back to the registry default until an admin changes one.
 SET LOCAL row_security = off;
---> statement-breakpoint
-INSERT INTO "business_rule_values" ("org_id", "key", "value", "effective_from", "set_by", "reason")
-SELECT o."id", 'attendance.face_match_threshold', 60::numeric, DATE '2000-01-01', NULL, 'Starting value' FROM "organizations" o;
---> statement-breakpoint
-INSERT INTO "business_rule_values" ("org_id", "key", "value", "effective_from", "set_by", "reason")
-SELECT o."id", 'attendance.face_photo_retention_days', 90::numeric, DATE '2000-01-01', NULL, 'Starting value' FROM "organizations" o;
---> statement-breakpoint
-INSERT INTO "business_rule_values" ("org_id", "key", "value", "effective_from", "set_by", "reason")
-SELECT o."id", 'attendance.face_auto_templates', 5::numeric, DATE '2000-01-01', NULL, 'Starting value' FROM "organizations" o;
---> statement-breakpoint
-INSERT INTO "business_rule_values" ("org_id", "key", "value", "effective_from", "set_by", "reason")
-SELECT o."id", 'attendance.face_challenge_seconds', 8::numeric, DATE '2000-01-01', NULL, 'Starting value' FROM "organizations" o;
 --> statement-breakpoint
 INSERT INTO "attendance_face_notices" ("org_id", "version", "body", "created_by")
 SELECT o."id", 1, 'DRAFT - TO BE REVIEWED BY YOUR PRIVACY OFFICER BEFORE USE. To record your time at work we take a photo of your face each time you clock in, and we keep a small numeric description of your face (not a picture) to check that the person clocking in is you. Photos are kept for a limited number of days and are seen only by managers who review attendance; every time a photo is opened it is recorded. You may refuse. If you do, your manager will approve your clock-in by hand, and nothing is held against you. You can ask at any time for your face data to be deleted.', NULL

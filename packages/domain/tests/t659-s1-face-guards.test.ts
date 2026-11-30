@@ -90,14 +90,8 @@ describe('the four rules', () => {
     expect(k['attendance.face_photo_retention_days']).toMatchObject({ unit: 'days', default: '90', namespace: 'attendance' });
     expect(k['attendance.face_auto_templates']).toMatchObject({ unit: 'count', default: '5', namespace: 'attendance' });
     expect(k['attendance.face_challenge_seconds']).toMatchObject({ unit: 'count', default: '8', namespace: 'attendance' });
+    // Unseeded on purpose (the T-639 / T-654 precedent): the reader falls back to the registry default, so no seed row can drift from it.
     const sql = readFileSync(join(__dirname, '..', '..', 'db', 'migrations', '0299_t659_face_clock_in.sql'), 'utf8');
-    for (const [key, v] of [
-      ['attendance.face_match_threshold', 60],
-      ['attendance.face_photo_retention_days', 90],
-      ['attendance.face_auto_templates', 5],
-      ['attendance.face_challenge_seconds', 8],
-    ] as const) {
-      expect(sql).toContain(`'${key}', ${v}::numeric`);
-    }
+    expect(sql).not.toMatch(/INSERT INTO "business_rule_values"/);
   });
 });
