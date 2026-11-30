@@ -112,7 +112,7 @@ export default async function SettingsPage() {
           />
           <SettingsRow href="/attendance/terminals" title="Clock terminals" hint="Register a clock terminal and enrol cards or fingerprints." writeCap="provision_clock_terminal" />
           <SettingsRow href="/attendance/lane" title="Failed clock punches" also="Clock lane" hint="Punches that did not post, waiting for a manager to look." writeCap={['manage_attendance', 'provision_clock_terminal']} />
-          <SettingsRow href="/settings/pos-link" title="Link to POS store" also="POS link" hint="Which POS store each store sells under." writeCap="manage_chart_of_accounts" />
+          <SettingsRow href="/settings/pos-link" title="Old POS (v1) link" also="POS link, v1 link" hint="For stores still on the old POS (version 1): which POS store each one sells under." writeCap="manage_chart_of_accounts" />
         </Section>
       </div>
 
