@@ -60,7 +60,7 @@ describe('Tills on /settings/pos-tablet', () => {
     expect(html).toContain('data-tills');
     expect(H.loadedFor).toEqual(['store-1']);
     expect(html).toContain('Cash register 1');
-    expect(html).toMatch(/name="returnTo"[^>]*value="\/settings\/pos-tablet"/);
+    expect(html).toMatch(/name="returnTo"[^>]*value="\/settings\/pos-tablet\?store=store-1"/);
     expect(html).not.toContain('value="/admin/pos-tablets"');
     expect(html).toContain('One tablet per store. To replace it, un-pair the old tablet first.');
   });
