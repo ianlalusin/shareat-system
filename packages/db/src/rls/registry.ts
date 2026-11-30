@@ -1066,6 +1066,24 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
       'clocked in and paid, and a template is biometric data about a named person.',
   },
 
+  // ---- T-659 S1: face clock-in (migration 0299) -------------------------------------------
+  attendance_face_notices: {
+    scope: 'org_column',
+    reason: 'The privacy notice text an org shows staff before a face is enrolled. Per-org: each business words its own notice.',
+  },
+  attendance_face_consents: {
+    scope: 'org_column',
+    reason: 'Who acknowledged the face notice and when. Per-org personal data about a named staffer.',
+  },
+  attendance_face_templates: {
+    scope: 'org_column',
+    reason: 'A face embedding against one person: biometric data about a named person, and server-only (bible s5.3). Per-org, emphatically.',
+  },
+  attendance_punch_faces: {
+    scope: 'org_column',
+    reason: 'One face punch: the selfie reference, the embedding, the score and the verdict. Biometric and attendance data about a named person; per-org.',
+  },
+
   // ---- T-182: the Lane B quarantine (Phase 4, lane B) -----------------------------------
   inbox_quarantine: {
     scope: 'org_column',

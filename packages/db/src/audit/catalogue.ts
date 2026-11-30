@@ -428,6 +428,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('credential.pin_reset_on_promotion', 'security', 'high', 'org', 'persons', 'T-619', { ...ADMIN, actor: 'either' }),
   // T-603 S1: a refused PIN set carries the employment's store, so it is store-scoped (an org-scoped row may not carry one).
   def('credential.pin_set_refused', 'security', 'high', 'store', 'persons', 'T-603', ADMIN),
+  // T-659 S1: face clock-in. Enrolled = three captures stored after the person acknowledged the notice with their own passcode; revoked = every live template wiped.
+  def('attendance.face_enrolled', 'security', 'high', 'store', 'persons', 'T-659', ADMIN),
+  def('attendance.face_revoked', 'security', 'high', 'store', 'persons', 'T-659', ADMIN),
+  def('attendance.face_notice_published', 'settings', 'normal', 'org', 'attendance_face_notices', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('manager.elevated', 'security', 'critical', 'org', 'persons', 'T-402', { ...ADMIN, actor: 'either' }),
