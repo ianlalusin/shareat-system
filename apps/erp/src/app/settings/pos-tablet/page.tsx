@@ -9,6 +9,7 @@ import { pairPosTabletAction, unpairPosTabletAction } from './actions';
 import { PendingSalesFence } from './PendingSalesFence';
 import { loadPosTablets, loadTills } from '../../admin/pos-tablets/lib';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
+import Link from 'next/link';
 import { Page } from '@/components/shell/Page';
 import { Banner, Button, ConfirmDestructive, FlashBanner, Input } from '@/components/ui';
 
@@ -16,6 +17,7 @@ export const metadata = { title: 'POS tablets — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
+  store?: string;
   ok?: string;
   error?: string;
 }
@@ -55,6 +57,9 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
   for (const s of approvalStores) approvalByStore.set(s.id, await loadPosTablets(actor, s.id));
   const pairingIds = new Set(stores.map((s) => s.id));
   const approvalOnly = approvalStores.filter((s) => !pairingIds.has(s.id));
+  // One tab per store; the chosen store rides in ?store= so a tab is a link that survives a reload.
+  const tabs = [...stores, ...approvalOnly];
+  const current = tabs.find((s) => s.id === sp.store) ?? tabs[0];
 
   return (
     <Page
@@ -74,7 +79,26 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
         <Banner tone="warning">You do not manage any store, so there is no tablet here for you to pair.</Banner>
       )}
 
-      {stores.map((s) => {
+      {tabs.length > 1 && (
+        <nav aria-label="Store" className="flex flex-wrap gap-2">
+          {tabs.map((s) => (
+            <Link
+              key={s.id}
+              href={`/settings/pos-tablet?store=${s.id}`}
+              aria-current={s.id === current?.id ? 'page' : undefined}
+              className={`inline-flex min-h-11 items-center rounded-lg border px-4 text-sm ${
+                s.id === current?.id
+                  ? 'border-neutral-900 bg-neutral-900 font-semibold text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
+                  : 'border-neutral-200 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900'
+              }`}
+            >
+              {s.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {stores.filter((s) => s.id === current?.id).map((s) => {
         const mine = rows.filter((r) => r.storeId === s.id);
         const live = mine.find((r) => !r.revokedAt);
         const past = mine.filter((r) => r.revokedAt);
@@ -144,11 +168,11 @@ export default async function PosTabletPage({ searchParams }: { searchParams: Pr
               )}
             </section>
             {approvalByStore.get(s.id) ? <ApprovalLoginsSection store={s} data={approvalByStore.get(s.id)!} /> : null}
-            {tills ? <TillsSection store={s} tills={tills} returnTo="/settings/pos-tablet" /> : null}
+            {tills ? <TillsSection store={s} tills={tills} returnTo={`/settings/pos-tablet?store=${s.id}`} /> : null}
           </div>
         );
       })}
-      {approvalOnly.map((s) => (
+      {approvalOnly.filter((s) => s.id === current?.id).map((s) => (
         <div key={s.id} className="space-y-4">
           <ApprovalLoginsSection store={s} data={approvalByStore.get(s.id)!} />
         </div>
