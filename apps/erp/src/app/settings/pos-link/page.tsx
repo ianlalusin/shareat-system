@@ -35,7 +35,7 @@ import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UN
 import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
-export const metadata = { title: 'Link to POS store — Shareat System' };
+export const metadata = { title: 'Old POS (v1) link — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
@@ -67,11 +67,12 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
   return (
     <Page
       density="table"
-      title="Link to POS store"
+      title="Old POS (v1) link"
       description={
         <>
-          Which POS store each store sells under. A linked store&apos;s sales days come from POS and cannot be typed;
-          a store that is not linked keeps typing them in.
+          Connects a store to its old POS (version 1): its daily sales are imported from there, and its setup can be
+          copied into POS version 2. Stores that only use POS version 2 do not need this. A linked store&apos;s sales
+          days come from POS and cannot be typed; a store that is not linked keeps typing them in.
         </>
       }
     >
@@ -154,7 +155,7 @@ function StoreCard({
       </summary>
 
       <div className="space-y-3 border-t border-surface-border px-4 py-4 text-sm">
-        <h3 className="font-medium">Link to POS</h3>
+        <h3 className="font-medium">Link to old POS</h3>
         {link ? (
           // A linked store's link is a saved record: locked until Edit (A0 L1).
           <EditableRecord
@@ -225,7 +226,7 @@ function StoreCard({
         ) : (
           // An unlinked store's link form is an add form: it ends in Save (A0 L4). T-448: it opens in a dialog.
           <div>
-          <FormModal trigger="Link to POS" title={`Link ${row.storeName} to POS`} size="md">
+          <FormModal trigger="Link to old POS" title={`Link ${row.storeName} to the old POS`} size="md">
           <CheckedForm rules={SETTINGS_POS_LINK_RULES} action={linkStoreToPosAction} className="space-y-3">
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="storeName" value={row.storeName} />
