@@ -1,31 +1,24 @@
-import { can, isStoreManagerOrAbove } from '@shareat/auth';
+import { can, isStoreManagerOrAbove, type Actor } from '@shareat/auth';
 import { accessRepo, organizationsRepo, personsRepo, posV1Repo, posV2Repo, storesRepo } from '@shareat/db';
 import { listDayCloses, listOpenConversions, receiptIdentityOf, xReading } from '@shareat/domain';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { formatZSlip } from '@/lib/pos-print';
+import { logger } from '@shareat/core/logger';
 import { Banner } from '@/components/ui';
 import { Page } from '@/components/shell/Page';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { printSettingsOf } from '../_payment/logic';
 import { TillView } from '../_till/TillView';
 import { zSlipView, type ReadingJson } from '../_till/slips';
+import { tillSentenceFor } from './refusal';
 import { effectiveStore, pairingInOrg, storeRefused } from '../lib';
 
 export const metadata = { title: 'Till — Shareat POS' };
 export const dynamic = 'force-dynamic';
 
-/**
- * T-531 R6: /pos/till needs `record_sale`. A requested `?storeId` must be a store this person holds it at (a layout cannot read searchParams).
- * The reading, the recent Zs and their v1 status are read here (server); the Close day (Z), Close day by day and Resend doors are online API calls made by TillView.
- * Only the store's own paired tablet has a till, so a phone sees the sentence instead of a reading. The drawer count stays on the ERP till screen (row 319).
- */
-export default async function PosTillPage({ searchParams }: { searchParams: Promise<{ storeId?: string }> }) {
-  const { actor, refusal } = await requirePageAccess('/pos/till');
-  if (refusal) return refusal;
-  const { storeId: requested } = await searchParams;
-  if (await storeRefused(actor, requested, 'record_sale')) return <StoreNotAvailable />;
-
-  const data = await withOrgPrincipal(actor.orgId, async (tx) => {
+/** The reads behind the page, in one org transaction. Throws the domain refusals; the page turns them into a sentence. */
+async function loadTill(actor: Actor, requested: string | undefined) {
+  return withOrgPrincipal(actor.orgId, async (tx) => {
     const pairing = await pairingInOrg(tx, actor);
     const { storeId } = effectiveStore(pairing, requested);
     if (!pairing || !storeId) return null;
@@ -44,6 +37,30 @@ export default async function PosTillPage({ searchParams }: { searchParams: Prom
     const mode = (await posV2Repo.getPosStore(tx, actor.orgId, storeId))?.mode; // T-601 S4: a TEST store prints TEST - NOT A SALE on its slips
     return { storeId, mode, reading, closes, conversions, tenders, receiptPaperMm: till?.receiptPaperMm === 80 ? (80 as const) : (58 as const), receiptCopies: till?.receiptCopies ?? 1, storeName: store?.name ?? 'Store', vatRegistered: taxType === 'vat', identity, cashierName: me?.displayName?.trim() || 'Signed in', isManager };
   });
+}
+
+/**
+ * T-531 R6: /pos/till needs `record_sale`. A requested `?storeId` must be a store this person holds it at (a layout cannot read searchParams).
+ * The reading, the recent Zs and their v1 status are read here (server); the Close day (Z), Close day by day and Resend doors are online API calls made by TillView.
+ * Only the store's own paired tablet has a till, so a phone sees the sentence instead of a reading. The drawer count stays on the ERP till screen (row 319).
+ */
+export default async function PosTillPage({ searchParams }: { searchParams: Promise<{ storeId?: string }> }) {
+  const { actor, refusal } = await requirePageAccess('/pos/till');
+  if (refusal) return refusal;
+  const { storeId: requested } = await searchParams;
+  if (await storeRefused(actor, requested, 'record_sale')) return <StoreNotAvailable />;
+
+  let data: Awaited<ReturnType<typeof loadTill>>;
+  try {
+    data = await loadTill(actor, requested);
+  } catch (err) {
+    logger.warn({ route: '/pos/till', errorName: err instanceof Error ? err.name : typeof err }, 'pos till: could not load');
+    return (
+      <Page density="table">
+        <Banner tone="warning">{tillSentenceFor(err)}</Banner>
+      </Page>
+    );
+  }
   if (!data) {
     return (
       <Page density="table">
