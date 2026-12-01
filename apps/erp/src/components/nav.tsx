@@ -99,8 +99,18 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/commissary/catalogue', label: 'Commissary catalogue' },
       { href: '/commissary/discrepancies', label: 'Transit discrepancies' },
       { href: '/items', label: 'Items' },
-      // T-401 S4 — what the stores sell: categories, items, variants, prices and item requests (one nav entry; /menu links the rest).
-      { href: '/menu', label: 'Menu' },
+    ],
+  },
+  {
+    // T-669 S1 (Ian, 30 Nov 2026: "one Menu group"): everything about what a store sells in one place. Items, prices and requests are /menu (T-401 S4),
+    // Tables are on each store's page (the picker is Stores), Kitchen stations is /kitchen. The old single 'Menu' entry under Inventory moved here as 'Items'.
+    label: 'Menu',
+    icon: 'menu',
+    links: [
+      { href: '/menu', label: 'Items' },
+      { href: '/menu/prices', label: 'Prices & menu hours' },
+      { href: '/admin/stores', label: 'Tables' },
+      { href: '/kitchen', label: 'Kitchen stations' },
     ],
   },
   {
