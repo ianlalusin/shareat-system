@@ -53,7 +53,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
       </p>
       {t.state === 'unused' ? <p className="text-sm text-warning">Staff cannot sign in on it. Set it up again on the tablet.</p> : null}
       <div className="flex flex-wrap gap-2">
-        <FormModal trigger="Rename" title={`Rename ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
+        <FormModal trigger={<><ActionIcon name="edit" size={16} />Rename</>} triggerIcon={null} title={`Rename ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
           <CheckedForm rules={TABLET_SETUP_RULES} action={renameTabletAction} className="space-y-3 text-sm">
             <input type="hidden" name="pairingId" value={t.id} />
             <Field label="Name for this tablet" width="name" rule={TABLET_SETUP_RULES.label}>
