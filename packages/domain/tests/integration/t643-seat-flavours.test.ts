@@ -131,7 +131,7 @@ describe('T-643 test 4 - a cancelled package line', () => {
     const both = await seatLines(f, [[v[0]!], [v[2]!]]); // Spicy | Sweet
     const only = await seat(f, [v[1]!]); // Garlic
     const cancel = (sessionId: string, name: string) =>
-      sql`update table_session_lines set kitchen_status = 'cancelled' where session_id = ${sessionId} and name like ${'%' + name}`;
+      sql`update table_session_lines set kitchen_status = 'cancelled', cancelled_qty = qty where session_id = ${sessionId} and name like ${'%' + name}`;
     await cancel(both, 'Sweet');
     await cancel(only, 'Garlic');
     const out = await read(f);

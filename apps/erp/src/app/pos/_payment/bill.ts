@@ -149,7 +149,10 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
   const billedBefore = i.body ? Math.max(i.body.session.headsCashier, i.body.session.headsServer ?? 0) : num((opened?.payload as Payload | undefined)?.headsCashier);
   if (headsEvents.length > 0 && (billedBefore === null || billedBefore !== billedNow)) {
     const packages = lines.filter((l) => l.kind === 'package');
-    const served = packages.some((l) => live.find((x) => x.id === l.lineId)?.kitchenStatus === 'served');
+    const served = packages.some((l) => {
+      const s = live.find((x) => x.id === l.lineId);
+      return s?.kitchenStatus === 'served' || (s?.servedQty ?? 0) > 0;
+    });
     const bundle = packages.find((l) => l.bundleHeads !== null && l.bundleHeads > 1);
     const synthetic = `pending-extra-heads-${i.sessionId}`;
     let dropped = false;

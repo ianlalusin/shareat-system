@@ -1821,6 +1821,13 @@
       "when": 1811907107084,
       "tag": "0299_t659_face_clock_in",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1812166307084,
+      "tag": "0302_t668_line_served_cancelled_qty",
+      "breakpoints": true
     }
   ]
 }
