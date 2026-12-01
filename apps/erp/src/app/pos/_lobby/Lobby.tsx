@@ -12,6 +12,7 @@ import { standLabel, standShortLabel, standLabelFromShort } from '@shareat/domai
 import { useEffect, useMemo, useState } from 'react';
 import { checkAll, nativeAttrs, POS_LOBBY_WALKIN_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, Dialog } from '@/components/ui';
+import { ActionIcon } from '@/components/ui/action-icons';
 import { enqueue, type PosEvent } from '@/lib/pos-device';
 import { newDeviceId } from '../_orders/ids';
 import type { MenuLike } from '../_orders/menu-filter';
@@ -44,6 +45,7 @@ const NO_EVENTS: PosEvent[] = [];
 export function Lobby() {
   const pos = usePos();
   const [digits, setDigits] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false); // the code keypad is shown only on demand
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -257,10 +259,35 @@ export function Lobby() {
 
           {entries.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <div className="flex min-h-12 items-center rounded-2xl border border-field-border bg-field px-4 text-xl tabular-nums tracking-widest text-ink" aria-label="Code search">
-                {digits || <span className="text-base tracking-normal text-muted">Tap the code</span>}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={SECONDARY} aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
+                  <ActionIcon name="search" size={16} />
+                  {digits ? `Code ${digits}` : 'Search by code'}
+                </button>
+                {digits ? (
+                  <button type="button" className={SECONDARY} aria-label="Clear the code filter" onClick={() => setDigits('')}>
+                    ✕
+                  </button>
+                ) : null}
               </div>
-              <Keypad onDigit={(d) => setDigits((v) => keypadPress(v, d))} onBack={() => setDigits((v) => keypadPress(v, 'back'))} onClear={() => setDigits('')} />
+              {searchOpen ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex min-h-12 items-center rounded-2xl border border-field-border bg-field px-4 text-xl tabular-nums tracking-widest text-ink" aria-label="Code search">
+                    {digits || <span className="text-base tracking-normal text-muted">Tap the code</span>}
+                  </div>
+                  <Keypad onDigit={(d) => setDigits((v) => keypadPress(v, d))} onBack={() => setDigits((v) => keypadPress(v, 'back'))} onClear={() => setDigits('')} />
+                  <button
+                    type="button"
+                    className={SECONDARY}
+                    onClick={() => {
+                      setDigits('');
+                      setSearchOpen(false);
+                    }}
+                  >
+                    Close
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
