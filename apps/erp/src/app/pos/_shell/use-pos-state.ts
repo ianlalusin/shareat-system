@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { POS_POLL_INTERVAL_MS } from './constants';
 import { initialPosState, pollPosState, type PosState } from './pos-state';
+import { fetchWithTimeout, posPollGate } from './poll-gate';
 
 /** T-527: the drain dispatches this on `document` after it removed events; the poll answers at once instead of waiting for its next beat. */
 export const POS_STATE_REFRESH_EVENT = 'pos-state-refresh';
@@ -22,21 +23,16 @@ export function usePosState(storeId: string | null): PosState {
     latest.current = initialPosState;
     setState(initialPosState);
     let stopped = false;
-    let inFlight = false;
-    const tick = async () => {
-      if (inFlight) return;
-      inFlight = true;
-      try {
-        const next = await pollPosState({ fetch: (...a) => fetch(...a), storeId, visibilityState: () => document.visibilityState }, latest.current);
+    // POS-FIX: the gate is module-level (poll-gate.ts), so a re-mount cannot start a second request while one is out, or fire within a second of the last.
+    const tick = (force = false, ignoreGap = false) =>
+      posPollGate.run(storeId, async () => {
+        const next = await pollPosState({ fetch: fetchWithTimeout((...a) => fetch(...a)), storeId, visibilityState: () => document.visibilityState }, latest.current);
         if (!stopped && next !== latest.current) setState(next);
-      } finally {
-        inFlight = false;
-      }
-    };
-    const onRefresh = (e: Event) => (e as CustomEvent<{ waits: Promise<unknown>[] }>).detail.waits.push(tick());
+      }, force, ignoreGap);
+    const onRefresh = (e: Event) => (e as CustomEvent<{ waits: Promise<unknown>[] }>).detail.waits.push(tick(true));
     document.addEventListener(POS_STATE_REFRESH_EVENT, onRefresh);
-    void tick();
-    const timer = setInterval(tick, POS_POLL_INTERVAL_MS);
+    void tick(false, true); // a remount must not leave the body null for the gap
+    const timer = setInterval(() => void tick(), POS_POLL_INTERVAL_MS);
     // Coming back to a visible tab refreshes at once instead of waiting for the next beat.
     const onVisible = () => document.visibilityState === 'visible' && void tick();
     document.addEventListener('visibilitychange', onVisible);
