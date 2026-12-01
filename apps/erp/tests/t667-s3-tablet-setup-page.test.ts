@@ -184,7 +184,7 @@ describe('setUpTabletAction', () => {
 
 describe('the old settings pair form is gone (a tablet is set up on the tablet)', () => {
   it('settings/pos-tablet has no pair action and no pair form; it points at "Set up this tablet"', () => {
-    const page = src('app/settings/pos-tablet/page.tsx');
+    const page = src('app/settings/tablets/StoreCard.tsx'); // T-667 S5: the page's cards (the old address is a redirect)
     const actions = src('app/settings/pos-tablet/actions.ts');
     expect(actions, 'mutant: the old action was restored (a second, ungated way to set a tablet up)').not.toMatch(/(?<!un)pairPosTabletAction/);
     expect(actions).not.toMatch(/(?<!un)pairPosTablet\(/);

@@ -438,8 +438,7 @@ async function applyOne(pairing: PosPairing, madeOn: PosMadeOn, e: PosEventIn, d
         await posV2Repo.insertPosEvent(tx, { ...r, status: 'quarantined', error: text });
         // A wrong manager PIN counts even though the event rolled back: charge the miss HERE, in the transaction that commits (once: the first charge rolled back with the event).
         if (err instanceof AuthenticationError) {
-          const terminalPersonId = await posV2Repo.getActiveTerminalPersonId(tx, orgId, storeId);
-          if (terminalPersonId) await recordPosApprovalMiss(tx, { orgId, terminalPersonId });
+          await recordPosApprovalMiss(tx, { orgId, cashierPersonId: e.personId });
         }
       });
     try {

@@ -128,10 +128,10 @@ describe('R3 posPreflight - each blocking item fires on its own', () => {
     expect(await codes(f)).toEqual({ ...NONE, blocking: ['no_record_sale_person', 'no_approver'] });
   });
 
-  it('no tablet registered for approvals (T-601 S6): no active pos_terminal_links row; a revoked one does not count', async () => {
+  it('T-667 S4: a store with no active pos_terminal_links row is NOT blocked - manager approvals need no set-up', async () => {
     const f = await ready();
     await sql`update pos_terminal_links set revoked_at = now(), revoked_by = ${f.adminId} where store_id = ${f.storeId}`;
-    expect(await codes(f)).toEqual({ ...NONE, blocking: ['no_terminal_link'] });
+    expect(await codes(f)).toEqual(NONE);
   });
 
   it('no approver (T-601 S6): a revoked PIN, a manager of another store, and a staff PIN do not count; the manager with a live PIN does', async () => {

@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { Dialog } from '@/components/ui';
 import { nativeAttrs, STAFF_PIN_RULES } from '@shareat/domain/field-rules';
-import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, CANCEL_REASONS } from '../_orders/payloads';
+import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, KITCHEN_CANCEL_REASONS } from '../_orders/payloads';
 import { PIN_LABEL } from '../_shell/line-approval';
 import { clampServeQty } from './cards';
 
@@ -92,7 +92,7 @@ export function CancelLineDialog({ name, left, needsPin, onClose, onConfirm }: {
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {CANCEL_REASONS.map((r) => (
+        {KITCHEN_CANCEL_REASONS.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? CHOSEN : IDLE}`} onClick={() => setPick(r)}>
             {r}
           </button>

@@ -67,13 +67,13 @@ export {
   DUMMY_SCRYPT_HASH,
 } from './sessions';
 export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity, PosTabletState, PosTabletDeadReason } from './sessions';
-export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode } from './tablet-employee-id';
+export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode, staffCodeToTabletEmployeeId } from './tablet-employee-id';
 export { pairPosTablet, unpairPosTablet, POS_TABLET_COOKIE } from './pos-tablet';
 /** T-412 - the server-side admin-PIN check behind every Tier P destructive action. */
 export { verifyAdminApproval, ADMIN_PIN_REFUSED } from './admin-approval';
 export type { AdminApprovalInput } from './admin-approval';
 /** T-424 - the POS v2 manager-PIN approval (refund, tender correction, unpaid-session void) and the terminal link it resolves through. */
-export { verifyPosManagerApproval, recordPosApprovalMiss, POS_APPROVAL_REFUSED, POS_APPROVAL_PIN_CAPPED, POS_TERMINAL_NOT_REGISTERED } from './pos-approval';
+export { verifyPosManagerApproval, recordPosApprovalMiss, POS_APPROVAL_REFUSED, POS_APPROVAL_PIN_CAPPED } from './pos-approval';
 export type { PosApprovalInput } from './pos-approval';
 export { verifySignerPin, SIGNER_PIN_REFUSED, SIGNER_PIN_CAPPED } from './signer-pin';
 export type { SignerPinInput } from './signer-pin';

@@ -9,7 +9,7 @@
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
-import { authorize, can, verifyPosManagerApproval, POS_TERMINAL_NOT_REGISTERED, type Actor } from '@shareat/auth';
+import { authorize, can, verifyPosManagerApproval, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -72,10 +72,8 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   if (!(await can(tx, actor, 'approve_pos_correction', { storeId: input.storeId }))) {
     if (offline) throw refuse('pos: void needs approval online', 'A manager must approve voiding a table, and that needs the internet.');
     if (!input.approval) throw refuse('pos: void needs approval', 'A manager must approve voiding a table. Ask for a manager PIN.');
-    // Audit F8: whose PIN bucket a wrong PIN charges is the store's own registered terminal (as pos-approval.ts resolves it), never a value the device names.
-    const terminalPersonId = await posV2Repo.getActiveTerminalPersonId(tx, actor.orgId, input.storeId);
-    if (!terminalPersonId) throw refuse('pos: no terminal link for the store', POS_TERMINAL_NOT_REGISTERED);
-    approverId = (await verifyPosManagerApproval(tx, { orgId: actor.orgId, erpStoreId: input.storeId, pin: input.approval.pin, terminalPersonId })).approverPersonId;
+    // T-667 S4 (audit F8): a wrong PIN charges the SIGNED-IN CASHIER (the actor), never a value the device names.
+    approverId = (await verifyPosManagerApproval(tx, { orgId: actor.orgId, erpStoreId: input.storeId, pin: input.approval.pin, cashierPersonId: actor.personId })).approverPersonId;
   }
 
   // Lines and discounts first: the database refuses to change them once the session is closed.

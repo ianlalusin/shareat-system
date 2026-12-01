@@ -49,7 +49,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { APP_ROLE, catalogueEntry, closeDb, RefusalError, transaction, type Tx } from '@shareat/db';
-import { AuthenticationError, AuthorizationError, CAPABILITY_MATRIX, CAPABILITY_SCOPE, hashPin, pinLookupHash, POS_APPROVAL_REFUSED, POS_TERMINAL_NOT_REGISTERED, type Actor } from '@shareat/auth';
+import { AuthenticationError, AuthorizationError, CAPABILITY_MATRIX, CAPABILITY_SCOPE, hashPin, pinLookupHash, POS_APPROVAL_REFUSED, type Actor } from '@shareat/auth';
 import { loadStoreMenu, setBusinessRule } from '@shareat/domain';
 import { addDays, toBusinessDate } from '@shareat/core/datetime';
 import { uuidv5 } from '../../src/pos/shared';
@@ -1124,16 +1124,21 @@ describe('R8 / test 8 - voidUnpaidSession (row 356)', () => {
     expect((await sessionRow(s.sessionId)).status).toBe('open');
   });
 
-  it('F8: the PIN bucket\'s terminal person comes from the store\'s terminal link: one named in the input is ignored; with no link the plain refusal', async () => {
+  it('F8 (T-667 S4): a person named in the input is ignored; a store with no approval login still approves; a wrong PIN is still refused', async () => {
     const f = await fixture();
     const a = await fullSession(f, 4);
     await voidIt(f, f.counter, a.sessionId, { approval: { pin: f.managerPin, terminalPersonId: uuid() } }); // a bogus id is ignored
     expect((await sessionRow(a.sessionId)).status).toBe('voided');
     const b = await fullSession(f, 4);
     await sql`update pos_terminal_links set revoked_at = now(), revoked_by = ${f.admin.personId} where store_id = ${f.storeId}`;
-    await expectRefusal(voidIt(f, f.counter, b.sessionId, { approval: { pin: f.managerPin } }), POS_TERMINAL_NOT_REGISTERED);
-    expect((await sessionRow(b.sessionId)).status).toBe('open');
+    await voidIt(f, f.counter, b.sessionId, { approval: { pin: f.managerPin } }); // no link: it approves now
+    expect((await sessionRow(b.sessionId)).status).toBe('voided');
+    const c = await fullSession(f, 4);
+    // The void runs in the caller's transaction, so a refused void rolls its miss back; the charge persists through the inbox (t525) and the NO_TX paths (t576, t424).
+    expect((await sessionRow(c.sessionId)).status).toBe('open');
+    await expectAuthn(voidIt(f, f.counter, c.sessionId, { approval: { pin: '000000' } }), POS_APPROVAL_REFUSED);
   });
+
 
   it('F6: a void already written is answered before the table is judged: the replay returns wrote false, with no second row and no counter bump', async () => {
     const f = await fixture();

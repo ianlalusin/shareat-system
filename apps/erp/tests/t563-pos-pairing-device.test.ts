@@ -130,7 +130,7 @@ describe('T-563 R5 - the pair and un-pair buttons are fenced while sales are uns
   });
 
   it('the un-pair form and the set-up form sit inside the fence', () => {
-    const page = readFileSync('apps/erp/src/app/settings/pos-tablet/page.tsx', 'utf8');
+    const page = readFileSync('apps/erp/src/app/settings/tablets/StoreCard.tsx', 'utf8');
     expect(page.match(/<PendingSalesFence>/g)?.length).toBe(1); // Un-pair; T-667 S3 moved the set-up form to /tablet-setup
     const setUp = readFileSync('apps/erp/src/app/tablet-setup/TabletSetupForm.tsx', 'utf8');
     expect(setUp.match(/<PendingSalesFence>/g)?.length).toBe(1);

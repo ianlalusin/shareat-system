@@ -14,7 +14,7 @@
  *  - A correction takes the Z's per-store lock and the receipt's row lock, so it can never slip in after the Z read the figures: the Z reads what it committed, or it is refused.
  *  - A wallet as the new method needs a reference number, as it did at payment. Online only (an API call, no outbox kind).
  */
-import { authorize, can, verifyPosManagerApproval, POS_TERMINAL_NOT_REGISTERED, type Actor } from '@shareat/auth';
+import { authorize, can, verifyPosManagerApproval, type Actor } from '@shareat/auth';
 import { compare, fromCentavos, money, toCentavos, ZERO } from '@shareat/core/money';
 import { advisoryLocksRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -69,14 +69,12 @@ export function tenderNetsAfterCorrections(payments: readonly { tenderId: string
 
 /**
  * The approver of a post-sale document (a correction, a refund): the signed-in person when they may approve here, else a manager's PIN. A wrong PIN is charged in its OWN
- * committed transaction (NO_TX), so it counts although the calling transaction is refused and rolls back; the tablet's own terminal bucket takes it, never a value the device names.
+ * committed transaction (NO_TX), so it counts although the calling transaction is refused and rolls back; the signed-in cashier's own bucket takes it, never a value the device names.
  */
 export async function postSaleApprover(tx: Tx, actor: Actor, storeId: string, pin: string | undefined): Promise<string> {
   if (await can(tx, actor, 'approve_pos_correction', { storeId })) return actor.personId;
   if (typeof pin !== 'string' || pin === '') throw refuse('pos: correction needs approval', CORRECTION_NEEDS_PIN);
-  const terminalPersonId = await posV2Repo.getActiveTerminalPersonId(tx, actor.orgId, storeId);
-  if (!terminalPersonId) throw refuse('pos: no terminal link for the store', POS_TERMINAL_NOT_REGISTERED);
-  return (await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: storeId, pin, terminalPersonId })).approverPersonId;
+  return (await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: storeId, pin, cashierPersonId: actor.personId })).approverPersonId;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

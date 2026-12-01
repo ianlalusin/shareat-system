@@ -133,6 +133,6 @@ describe('cancelLineAction', () => {
     const f = await fixture();
     const t = await table(f, 1);
     as(f.kitchen);
-    expect(await cancelLineAction({ storeId: f.storeId, lineId: t.cola, reason: 'Wrong item' })).toEqual({ ok: true, wrote: true });
+    expect(await cancelLineAction({ storeId: f.storeId, lineId: t.cola, reason: 'Wrong order' })).toEqual({ ok: true, wrote: true });
   });
 });

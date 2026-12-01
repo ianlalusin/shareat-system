@@ -163,10 +163,12 @@ describe('✗ Cancel', () => {
     ACT.cancelLine.mockResolvedValue({ ok: true, wrote: true });
     await show(kitchen());
     await click(lineBtn(PORK.lineId, 'Cancel'));
-    await click(dBtn(/Wrong item/));
+    for (const r of [/Out of stock/, /Customer request/, /Wrong order/]) expect(dBtn(r)).toBeTruthy();
+    expect(dBtn(/Duplicate/)).toBeUndefined();
+    await click(dBtn(/Wrong order/));
     await click(dBtn(/Cancel it/));
     await flush();
-    expect(ACT.cancelLine).toHaveBeenCalledWith({ storeId: STORE, lineId: PORK.lineId, reason: 'Wrong item' });
+    expect(ACT.cancelLine).toHaveBeenCalledWith({ storeId: STORE, lineId: PORK.lineId, reason: 'Wrong order' });
     expect(li(PORK.lineId)).toBeNull();
     expect(dialog()).toBeNull();
   });
@@ -175,7 +177,7 @@ describe('✗ Cancel', () => {
     ACT.cancelLine.mockResolvedValue({ ok: false, error: 'That line was already served and cannot be cancelled.' });
     await show(kitchen());
     await click(lineBtn(PORK.lineId, 'Cancel'));
-    await click(dBtn(/Duplicate/));
+    await click(dBtn(/Out of stock/));
     await click(dBtn(/Cancel it/));
     await flush();
     expect(dialog()?.textContent).toContain('already served');
@@ -189,7 +191,7 @@ describe('✗ Cancel', () => {
     await show(kitchen());
     await click(lineBtn(PORK.lineId, 'Cancel'));
     expect(dialog()?.querySelector('input[type="password"]')).toBeNull();
-    await click(dBtn(/Wrong item/));
+    await click(dBtn(/Wrong order/));
     await click(dBtn(/Cancel it/));
     await flush();
     expect(dialog()?.textContent).toContain('A manager PIN is needed');
@@ -199,7 +201,7 @@ describe('✗ Cancel', () => {
     await type(pin, '1234');
     await click(dBtn(/Cancel it/));
     await flush();
-    expect(ACT.cancelLine).toHaveBeenLastCalledWith({ storeId: STORE, lineId: PORK.lineId, reason: 'Wrong item', pin: '1234' });
+    expect(ACT.cancelLine).toHaveBeenLastCalledWith({ storeId: STORE, lineId: PORK.lineId, reason: 'Wrong order', pin: '1234' });
     expect(li(PORK.lineId)).toBeNull();
   });
 });

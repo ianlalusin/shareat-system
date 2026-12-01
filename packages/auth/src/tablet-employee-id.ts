@@ -13,6 +13,12 @@ export function parseTabletEmployeeId(typed: string): string | null {
   return TYPED.test(t) ? t : null;
 }
 
+/** The other way, for the Tablets page: `SE-007` -> `7` (what the person types on the tablet), or null when the badge code is not `SE-` and 1-3 digits (they use Manager sign-in). */
+export function staffCodeToTabletEmployeeId(staffCode: string): string | null {
+  const m = /^SE-([0-9]{1,3})$/.exec(staffCode.trim().toUpperCase());
+  return m ? String(Number(m[1])) : null;
+}
+
 /** `7` -> `SE-007` (the `allocateStaffCode` format, upper-case), or null when it is not 1-3 digits. */
 export function tabletEmployeeIdToStaffCode(typed: string): string | null {
   const digits = parseTabletEmployeeId(typed);

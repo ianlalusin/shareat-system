@@ -599,6 +599,10 @@ describe('R3 - a PIN never lands in a table', () => {
     const t = await tableWithPork(f, 1);
     const voidWith = (seq: number, pin: string) => ev(seq, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin } });
     for (let seq = 3; seq <= 6; seq++) expectQuarantined(await sendOne(f, voidWith(seq, '999999')), PIN_REFUSED);
+    // T-667 S4: the four misses are charged ONCE EACH to the signed-in cashier (the event's person), never to the manager and never nobody.
+    const missesOf = async (personId: string) => Number((await sql<{ n: number }[]>`select count(*)::int n from sign_in_attempts where org_id = ${f.orgId} and actor_person_id = ${personId} and kind = 'miss'`)[0]!.n);
+    expect(await missesOf(f.counterId), 'the held events charge the cashier, once each').toBe(4);
+    expect(await missesOf(f.managerId), 'the approver is never charged').toBe(0);
     expect((await sendOne(f, voidWith(7, managerPin))).status, 'four misses are under the cap of five: a double charge would have capped it').toBe('applied');
     expect((await sessionRow(t.sessionId))?.status).toBe('voided');
   });

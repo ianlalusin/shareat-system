@@ -35,8 +35,8 @@ import { keepTyping } from '../../../lib/keep-typing';
 import { CHARGE_OPTION_EDIT } from './typed-forms';
 import { addTablesSentence, deviceTail, normaliseDeviceId, revokeConfirmName } from './lib';
 
-/** T-655: the one tablets page (pair, approval logins, cash registers), and the store page where Tables, Discounts and Charges live. */
-const TABLET_PAGE = '/settings/pos-tablet';
+/** T-655: the one tablets page, and the store page where Tables, Discounts and Charges live. T-667 S5: the page is now `/settings/tablets` (the old address redirects). */
+const TABLET_PAGE = '/settings/tablets';
 const storePage = (storeId: string): string => (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(storeId) ? `/admin/stores/${storeId}` : '/admin/stores');
 /** T-655: the Tills section lives on the one tablets page only (it was on two pages before). */
 function tillPage(_fd: FormData): string {
@@ -104,7 +104,7 @@ export async function clearLockAction(fd: FormData): Promise<void> {
   let ok: string;
   try {
     const { cleared } = await withOrgPrincipal(actor.orgId, (tx) => resetApprovalPinCap(tx, actor, personId));
-    ok = cleared ? 'Lock cleared. Approvals on this tablet work again.' : 'That tablet was not locked.';
+    ok = cleared ? 'Lock cleared. This person can ask for manager approvals again.' : 'That person was not locked.';
   } catch (err) {
     return await redirectWithFlash(TABLET_PAGE, { store: storeId }, { error: errorMessage(err) });
   }
