@@ -100,7 +100,9 @@ function routeOf(file: string): string {
  */
 const OWNS_ITS_LAYOUT: Record<string, string> = {
   '/admin/pos-tablets':
-    'T-655: a permanent redirect to /settings/pos-tablet. It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
+    'T-655: a permanent redirect (T-667 S5: to /settings/tablets). It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
+  '/settings/pos-tablet':
+    'T-667 S5: a permanent redirect to /settings/tablets. It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
   '/sign-in':
     'Pre-session. A centred card on a full-height viewport, with no shell around it — it sets ' +
     'min-h-screen and centres itself, which is not a density question.',

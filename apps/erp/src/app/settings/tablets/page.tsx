@@ -1,0 +1,46 @@
+import { requirePageAccess } from '../../../lib/page-access';
+import { withFlash } from '../../../lib/flash';
+import { staffStoresFor } from '../../staff/lib';
+import { loadTabletsPage } from './lib';
+import { StoreCard } from './StoreCard';
+import { Page } from '@/components/shell/Page';
+import { Banner, FlashBanner } from '@/components/ui';
+
+export const metadata = { title: 'Tablets — Shareat System' };
+export const dynamic = 'force-dynamic';
+
+interface SearchParams {
+  ok?: string;
+  error?: string;
+}
+
+/**
+ * `/settings/tablets`. T-667 S5 (Ian, 30 Nov 2026: "1 page for everything about the tablet device"). Replaces `/settings/pos-tablet` and its approval logins.
+ *
+ * One card per store the viewer may set tablets up at (`pair_pos_tablet`, store-scoped): its tablets, who can sign in on them (Employee ID big, PIN
+ * status, Issue PIN), and how to add a tablet - which is always done ON the tablet, never from here. Cash registers and earlier tablets sit under Advanced.
+ * Every read is gated at its own store (see `lib.ts`); every write checks again at the store it resolves.
+ */
+export default async function TabletsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = await withFlash(searchParams);
+  const { actor, refusal } = await requirePageAccess('/settings/tablets');
+  if (refusal) return refusal;
+
+  const stores = await staffStoresFor(actor, ['pair_pos_tablet']);
+  const view = await loadTabletsPage(actor, stores);
+
+  return (
+    <Page
+      density="table"
+      title="Tablets"
+      description="The tablets that run the POS in each store, and who can sign in on them. Staff sign in with their Employee ID and PIN. A tablet is set up on the tablet itself."
+    >
+      <FlashBanner flash={sp} />
+      {view.stores.length === 0 ? (
+        <Banner tone="warning">You do not manage any store, so there is no tablet here for you to see.</Banner>
+      ) : (
+        view.stores.map((v) => <StoreCard key={v.store.id} view={v} canClearLock={view.canClearLock} viewerId={view.viewerId} />)
+      )}
+    </Page>
+  );
+}

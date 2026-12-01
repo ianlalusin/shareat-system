@@ -165,7 +165,7 @@ describe('unpairPosTabletAction', () => {
     expect(await liveCount(f.storeA)).toBe(1);
 
     const ok = await run(unpairPosTabletAction, form({ pairingId: p.id, confirmName: '  LIPA  counter ' }));
-    expect(ok.flash.ok).toMatch(/un-paired/i);
+    expect(ok.flash.ok).toMatch(/removed/i); // T-667 S5: "Tablet removed." (was "Tablet un-paired.")
     expect(await resolvePosTablet(null, p.cookie), 'the tablet\'s cookie is dead now').toBeNull();
     expect(await liveCount(f.storeA)).toBe(0);
     expect(await sql`select 1 from audit_log where org_id = ${f.orgId} and action = 'pos_tablet.unpaired'`).toHaveLength(1);

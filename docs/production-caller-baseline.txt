@@ -64,6 +64,7 @@ listPunchesForDay
 listRequestsForStore
 listRoster
 listWriteOffsForCharge
+loadPosTablets
 lobbyPartiesAhead
 markReviewed
 mintUniqueToken
@@ -88,6 +89,7 @@ realSourceTypesForSpecName
 recentRuns
 reconcileSupplier
 recordClientEvents
+registerTabletAction
 remainingFor
 remainingOf
 removeUsageLine
@@ -101,6 +103,7 @@ retireMenuVariant
 returnableQuantity
 reverseOwnerEntry
 revokeRoleById
+revokeTabletAction
 rlsScopeOf
 runAnalyze
 runCapture

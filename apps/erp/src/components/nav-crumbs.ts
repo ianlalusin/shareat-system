@@ -181,6 +181,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/organization',
   '/settings/pos-link',
   '/settings/pos-tablet',
+  '/settings/tablets',
   '/settings/sales-channels',
   '/settings/usage-tolerance',
   '/settings/wastage-monitor',

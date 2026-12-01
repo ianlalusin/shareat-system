@@ -206,12 +206,6 @@ export async function getStoreOrgId(tx: Tx, storeId: string): Promise<string | u
   return (res as unknown as { org_id: string }[])[0]?.org_id;
 }
 
-/** The terminal person of the store's ACTIVE terminal link (pos_terminal_links), or undefined: whose PIN bucket a manager-PIN approval charges. */
-export async function getActiveTerminalPersonId(tx: Tx, orgId: string, storeId: string): Promise<string | undefined> {
-  const res = await tx.execute(sql`select terminal_person_id from pos_terminal_links where org_id = ${orgId} and store_id = ${storeId} and revoked_at is null limit 1`);
-  return (res as unknown as { terminal_person_id: string }[])[0]?.terminal_person_id;
-}
-
 export async function getStoreCode(tx: Tx, orgId: string, storeId: string): Promise<string | undefined> {
   const res = await tx.execute(sql`select code from stores where id = ${storeId} and org_id = ${orgId}`);
   return (res as unknown as { code: string }[])[0]?.code;

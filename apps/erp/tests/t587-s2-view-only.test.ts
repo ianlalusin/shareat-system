@@ -67,7 +67,7 @@ const WRITE: Record<string, { caps: string[]; files: string[] }> = {
   '/admin/stores': { caps: ['manage_stores'], files: [`${D}/stores/service.ts`] },
   '/admin/users': { caps: ['manage_users'], files: [`${A}/admin/users/actions.ts`] },
   '/admin/access-defaults': { caps: ['grant_capability'], files: [`${D}/people/position-defaults.ts`] },
-  '/settings/pos-tablet': { caps: ['pair_pos_tablet'], files: [`${A}/settings/pos-tablet/actions.ts`] },
+  '/settings/tablets': { caps: ['pair_pos_tablet'], files: [`${A}/settings/pos-tablet/actions.ts`] }, // T-667 S5: the hub row moved to the one Tablets page; its Remove action is still in settings/pos-tablet/actions.ts
   '/attendance/terminals': { caps: ['provision_clock_terminal'], files: [`${D}/attendance/terminals.ts`] },
   '/attendance/lane': { caps: ['manage_attendance', 'provision_clock_terminal'], files: [`${D}/sync/health.ts`] },
   '/settings/pos-link': { caps: ['manage_chart_of_accounts'], files: [`${A}/settings/pos-link/actions.ts`] },

@@ -45,8 +45,6 @@ export interface PreflightFacts {
   /** Labels of the POS business rules that have no saved row for the organisation. */
   readonly rulesNotSeeded: readonly string[];
   readonly recordSalePeople: number;
-  /** An active `pos_terminal_links` row exists for the store (the tablet can ask for server approvals). */
-  readonly terminalLinked: boolean;
   /** Someone with a live PIN may approve a correction, and that someone is not the only seller (`hasSeparateApprover`). */
   readonly separateApprover: boolean;
   readonly keyFileConfigured: boolean;
@@ -108,7 +106,6 @@ export function evaluatePreflight(f: PreflightFacts): PreflightResult {
     block('rules_not_seeded', `These business rules have no saved value yet: ${f.rulesNotSeeded.join('; ')}. Save each one so the POS reads a real value, not a built-in default.`, '/settings/business-rules');
   }
   if (f.recordSalePeople === 0) block('no_record_sale_person', 'Nobody at this store is allowed to ring up sales. Add at least one cashier.', '/staff');
-  if (!f.terminalLinked) block('no_terminal_link', 'The tablet is not registered for manager approvals, so the end-of-day close will fail.', '/settings/pos-tablet');
   if (!f.separateApprover) block('no_approver', "Nobody but the cashier can approve the close. Give a manager 'approve a POS refund or correction' and a PIN.", '/admin/users');
   if (bridge && !f.keyFileConfigured) block('no_bridge_key_file', 'The setting POS_FIREBASE_SA_KEY_FILE is not set on the server, so the daily report to the old POS cannot be sent.', null);
   if (f.packagesOnSale === 0) block('no_packages_on_sale', 'This store has no packages on sale, so the tablet would have nothing to start a table with. Load the store menu from the old POS, or add and price the packages.', '/menu/prices');
@@ -182,7 +179,6 @@ export async function posPreflight(tx: Tx, actor: Actor, input: { storeId: strin
     tillsWithLivePairing: await posPreflightRepo.countTillsWithLivePairing(tx, orgId, storeId),
     rulesNotSeeded,
     recordSalePeople: sellers.length,
-    terminalLinked: (await posV2Repo.getActiveTerminalPersonId(tx, orgId, storeId)) !== undefined,
     separateApprover: hasSeparateApprover(approvers, sellers),
     keyFileConfigured: deps.keyFilePresent(),
     packagesOnSale: packages.length,

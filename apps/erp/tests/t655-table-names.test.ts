@@ -86,7 +86,7 @@ describe('T-655 the screens use the name', () => {
 });
 
 describe('T-655 where the sections live', () => {
-  const pages = (): string[] => walk(join(ROOT, 'apps/erp/src/app')).filter((f) => /[\\/]page\.tsx$/.test(f) || /SellingSection\.tsx$/.test(f));
+  const pages = (): string[] => walk(join(ROOT, 'apps/erp/src/app')).filter((f) => /[\\/]page\.tsx$/.test(f) || /(SellingSection|StoreCard)\.tsx$/.test(f)); // T-667 S5: the cash registers are drawn by the Tablets page card
   const importers = (name: string): string[] =>
     pages()
       .filter((f) => new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from`).test(readFileSync(f, 'utf8')))
@@ -95,13 +95,13 @@ describe('T-655 where the sections live', () => {
     expect(importers('TablesSection')).toEqual(['/apps/erp/src/app/admin/stores/[id]/SellingSection.tsx']);
     expect(importers('DiscountsSection')).toEqual(['/apps/erp/src/app/admin/stores/[id]/SellingSection.tsx']);
     expect(importers('ChargesSection')).toEqual(['/apps/erp/src/app/admin/stores/[id]/SellingSection.tsx']);
-    expect(importers('TillsSection')).toEqual(['/apps/erp/src/app/settings/pos-tablet/page.tsx']);
-    expect(importers('ApprovalLoginsSection')).toEqual(['/apps/erp/src/app/settings/pos-tablet/page.tsx']);
+    expect(importers('TillsSection')).toEqual(['/apps/erp/src/app/settings/tablets/StoreCard.tsx']); // T-667 S5
+    expect(importers('ApprovalLoginsSection')).toEqual([]); // T-667 S4: the section is deleted
   });
   it('the store page renders the Selling area; the old URL is a permanent redirect with no section', () => {
     expect(read('apps/erp/src/app/admin/stores/[id]/page.tsx')).toMatch(/<SellingSection /);
     const old = read('apps/erp/src/app/admin/pos-tablets/page.tsx');
-    expect(old).toMatch(/permanentRedirect\('\/settings\/pos-tablet'\)/);
+    expect(old).toMatch(/permanentRedirect\('\/settings\/tablets'\)/);
     expect(old).not.toMatch(/Section/);
   });
   it('the actions send the person to the page the section is on', () => {
@@ -111,14 +111,14 @@ describe('T-655 where the sections live', () => {
       expect(body(n), n).toMatch(/storePage\(storeId\)/);
       expect(body(n), n).not.toMatch(/TABLET_PAGE/);
     }
-    for (const n of ['registerTabletAction', 'revokeTabletAction', 'clearLockAction']) expect(body(n), n).toMatch(/TABLET_PAGE/);
+    for (const n of ['registerTabletAction', 'revokeTabletAction', 'clearLockAction']) expect(body(n), n).toMatch(/TABLET_PAGE/); // the actions stay until S9
   });
   it('the Tables section has a Name box with the field rules and Clear name; the hub has one POS tablets row and a Tables, discounts and charges row', () => {
     const t = read('apps/erp/src/app/admin/pos-tablets/TablesSection.tsx');
     expect(t).toMatch(/nativeAttrs\(POS_STAND_NAME_RULES\.name\)/);
     expect(t).toMatch(/Clear name/);
     const hub = read('apps/erp/src/app/settings/page.tsx');
-    expect(hub).toMatch(/href="\/settings\/pos-tablet"[\s\S]{0,80}title="POS tablets"/);
+    expect(hub).toMatch(/href="\/settings\/tablets"[\s\S]{0,80}title="Tablets"/);
     expect(hub).toMatch(/title="Tables, discounts and charges"/);
     expect(hub).not.toMatch(/POS tablet approvals/);
     expect(hub).not.toMatch(/\/admin\/pos-tablets/);
@@ -154,12 +154,8 @@ describe('T-655 PR #401 audit fixes', () => {
   it('a concurrent duplicate rename gets a sentence, not a dump', () => {
     expect(CONSTRAINT_MESSAGES['pos_stands_store_active_name_key']).toBe('Another table here already has that name.');
   });
-  it('the pos-tablet page: approval-login history is "Earlier approval logins"; approval sections follow provision_clock_terminal', () => {
-    const sec = read('apps/erp/src/app/settings/pos-tablet/ApprovalLoginsSection.tsx');
-    expect(sec).toContain('Earlier approval logins (');
-    expect(sec).not.toContain('Earlier tablets');
+  it('T-667 S4: the pos-tablet page no longer reads or draws approval logins', () => {
     const page = read('apps/erp/src/app/settings/pos-tablet/page.tsx');
-    expect(page).toContain('for (const s of approvalStores) approvalByStore.set');
-    expect(page).toContain('approvalOnly.map');
+    expect(page).not.toMatch(/ApprovalLoginsSection|approvalStores|loadPosTablets/);
   });
 });
