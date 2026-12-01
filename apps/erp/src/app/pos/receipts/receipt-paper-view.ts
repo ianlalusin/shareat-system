@@ -2,7 +2,7 @@
  * Opening a receipt: turns the saved figures (`ReceiptPaper`, from the server) into the view `formatReceipt` prints, the SAME text the tablet printed (marked REPRINT: it is a copy).
  * Nothing is computed here: figures go through as given; only the Manila-time text of the moment is made.
  */
-import type { ReceiptPaper } from '@shareat/domain';
+import { maskIdNumber, type ReceiptPaper } from '@shareat/domain';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { money } from '@shareat/core/money';
 import { formatReceipt, receiptHeaderOf } from '@/lib/pos-print';
@@ -45,3 +45,12 @@ export function receiptViewFromPaper(p: ReceiptPaper, ctx: RefundSlipContext): R
 }
 
 export const receiptLinesFromPaper = (p: ReceiptPaper, ctx: RefundSlipContext, layout: PrintLayout): string[] => formatReceipt(receiptViewFromPaper(p, ctx), layout);
+
+/**
+ * What the server sends to the browser: `paper` always has the senior/PWD ID numbers MASKED (last 4 only), for the screen. The full IDs travel ONLY as `printPaper`, and only to a paired tablet
+ * (the print path); an unpaired browser never receives a full ID.
+ */
+export function splitPaper(p: ReceiptPaper, paired: boolean): { paper: ReceiptPaper; printPaper?: ReceiptPaper } {
+  const paper: ReceiptPaper = { ...p, diners: p.diners.map((d) => ({ ...d, idNumber: maskIdNumber(d.idNumber) })) };
+  return paired ? { paper, printPaper: p } : { paper };
+}

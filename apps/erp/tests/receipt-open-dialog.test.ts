@@ -8,10 +8,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock('../src/app/pos/receipts/actions', () => ({ receiptPaperAction: vi.fn(), checkWalletPaymentAction: vi.fn() }));
+vi.mock('../src/app/pos/receipts/actions', () => ({ receiptPaperAction: vi.fn(), reprintReceiptAction: vi.fn(), checkWalletPaymentAction: vi.fn() }));
 
 import { ReceiptTable, type LoadPaper } from '../src/app/pos/receipts/ReceiptTable';
-import { receiptLinesFromPaper } from '../src/app/pos/receipts/receipt-paper-view';
+import { receiptLinesFromPaper, splitPaper } from '../src/app/pos/receipts/receipt-paper-view';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -36,6 +36,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 let host: HTMLDivElement;
 let root: Root;
 let loadPaper: ReturnType<typeof vi.fn<LoadPaper>>;
+let recordReprint: ReturnType<typeof vi.fn<(i: { storeId: string; receiptId: string; copies: number }) => Promise<{ ok: true } | { ok: false; error: string }>>>;
 let print: ReturnType<typeof vi.fn<(l: string[], o: { copies: number }) => Promise<'printed' | 'failed'>>>;
 beforeEach(() => {
   host = document.createElement('div');
@@ -43,6 +44,7 @@ beforeEach(() => {
   root = createRoot(host);
   loadPaper = vi.fn<LoadPaper>(async () => ({ ok: true, paper: PAPER }));
   print = vi.fn(async () => 'printed' as const);
+  recordReprint = vi.fn(async () => ({ ok: true as const }));
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -50,7 +52,7 @@ afterEach(async () => {
 });
 async function render(rows: unknown[], paired: boolean) {
   await act(async () => {
-    root.render(createElement(ReceiptTable as never, { label: 'Receipts', rows, paired, storeId: 'store-1', tenders: [{ id: 'cash-id', name: 'Cash', kind: 'cash' }, { id: 'g', name: 'GCash', kind: 'wallet' }], canApprove: true, context: CONTEXT, layout: LAYOUT, loadPaper, print } as never));
+    root.render(createElement(ReceiptTable as never, { label: 'Receipts', rows, paired, storeId: 'store-1', tenders: [{ id: 'cash-id', name: 'Cash', kind: 'cash' }, { id: 'g', name: 'GCash', kind: 'wallet' }], canApprove: true, context: CONTEXT, layout: LAYOUT, loadPaper, print, recordReprint } as never));
   });
 }
 const buttons = () => Array.from(document.querySelectorAll('button')) as HTMLButtonElement[];
@@ -132,5 +134,46 @@ describe('open a receipt from the Receipts list', () => {
     await settle();
     await act(async () => button('Reprint')!.click());
     expect(document.body.textContent).toContain('The receipt did not print.');
+  });
+
+  it('Reprint records the reprint FIRST, then prints; if the record fails the plain error shows and nothing prints [kills: print before audit, print after a failed audit]', async () => {
+    await render([row()], true);
+    await act(async () => button('Open receipt SL-01-000007')!.click());
+    await settle();
+    await act(async () => button('Reprint')!.click());
+    expect(recordReprint).toHaveBeenCalledWith({ storeId: 'store-1', receiptId: 'rcpt-1', copies: 1 });
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(recordReprint.mock.invocationCallOrder[0]!).toBeLessThan(print.mock.invocationCallOrder[0]!);
+    recordReprint.mockResolvedValueOnce({ ok: false, error: 'You cannot reprint here.' });
+    await act(async () => button('Reprint')!.click());
+    expect(document.body.textContent).toContain('You cannot reprint here.');
+    expect(print).toHaveBeenCalledTimes(1);
+  });
+
+  it('a stale-action error while loading says the page is out of date, not "check the internet" [kills: stale shown as offline]', async () => {
+    loadPaper.mockRejectedValueOnce(Object.assign(new Error('Failed to find Server Action "abc"'), { name: 'Error' }));
+    await render([row()], false);
+    await act(async () => button('Open receipt SL-01-000007')!.click());
+    await settle();
+    expect(document.body.textContent).toContain('out of date');
+    expect(document.body.textContent).not.toContain('Check the internet');
+  });
+
+  it('the screen shows the ID MASKED while the paired print payload has the full ID; unpaired never gets it [kills: full ID on screen, full ID to an unpaired browser]', async () => {
+    const withId = { ...PAPER, diners: [{ dinerNo: 1, kind: 'senior' as const, holderName: 'Lolita R.', idNumber: 'OSCA-12345678' }] };
+    const unpaired = splitPaper(withId as never, false);
+    expect(unpaired.printPaper).toBeUndefined();
+    expect(JSON.stringify(unpaired)).not.toContain('OSCA-12345678');
+    const paired = splitPaper(withId as never, true);
+    expect(JSON.stringify(paired.paper)).not.toContain('OSCA-12345678');
+    expect(paired.printPaper!.diners[0]!.idNumber).toBe('OSCA-12345678');
+    loadPaper.mockResolvedValueOnce({ ok: true, ...paired } as never);
+    await render([row()], true);
+    await act(async () => button('Open receipt SL-01-000007')!.click());
+    await settle();
+    expect(printed()).toContain('5678');
+    expect(printed()).not.toContain('OSCA-12345678');
+    await act(async () => button('Reprint')!.click());
+    expect((print.mock.calls[0]![0] as string[]).join(' ')).toContain('OSCA-12345678');
   });
 });

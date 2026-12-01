@@ -5,12 +5,13 @@
  * Needs `record_sale` at the store (the same as the list it opens from). A receipt of another store answers 'gone'.
  */
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
-import type { Actor } from '@shareat/auth';
+import { authorize, type Actor } from '@shareat/auth';
+import { logger } from '@shareat/core/logger';
 import { posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { gone } from '../shared/refusal';
 import { priceSession } from './price';
 import { standLabel } from './stand-label';
-import { businessDateAndRules, requireStoreScope, uuidInput, type PosDeps } from './shared';
+import { audit, businessDateAndRules, requireStoreScope, uuidInput, type PosDeps } from './shared';
 
 const pad = (n: number, w: number) => String(n).padStart(w, '0');
 
@@ -39,6 +40,7 @@ export interface ReceiptPaper {
 
 export async function receiptPaperOf(tx: Tx, actor: Actor, input: { storeId: string; receiptId: string }, deps?: PosDeps): Promise<ReceiptPaper> {
   await requireStoreScope(tx, actor, input.storeId);
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const orgId = actor.orgId;
   const receipt = await posV2Repo.getSalesReceipt(tx, orgId, input.storeId, uuidInput(input.receiptId, 'The receipt'));
   if (!receipt) throw gone('pos: receipt not found', 'receipt');
@@ -85,7 +87,9 @@ export async function receiptPaperOf(tx: Tx, actor: Actor, input: { storeId: str
       for (const pl of priced.lines) for (const d of pl.discounts) if (statutoryIds.has(d.discountId)) sc += toCentavos(d.discountAmount);
       vat = { ...priced.vat, scPwdDiscount: String(fromCentavos(sc)), vatPercentBasisPoints: Number(rules.vatPercentBasisPoints) };
     }
-  } catch {
+  } catch (err) {
+    // shortcut: the tax type is today's (getOrgTaxType), not the sale date's; store it on the receipt later.
+    logger.warn({ storeId: input.storeId, receiptId: receipt.id, name: err instanceof Error ? err.name : 'unknown', code: (err as { code?: unknown } | null)?.code }, 'receipt paper: the VAT split could not be rebuilt, the VAT block is left off');
     vat = null;
   }
 
@@ -118,4 +122,28 @@ export async function receiptPaperOf(tx: Tx, actor: Actor, input: { storeId: str
     offline: receipt.offline,
     vat,
   };
+}
+
+/** The ID on the SCREEN: only the last 4 characters, the rest dots. The full ID goes to paper only, from a paired tablet. */
+export function maskIdNumber(id: string): string {
+  const t = id.trim();
+  return t.length === 0 ? '' : `••••${t.slice(-4)}`;
+}
+
+/**
+ * Reprint audit (BOSS): who reprinted which receipt, how many copies. `record_sale` at the receipt's own store; the print happens only after this succeeds.
+ * Who and when come from the audit row itself.
+ */
+export async function recordReceiptReprint(tx: Tx, actor: Actor, input: { storeId: string; receiptId: string; copies: number; pairingId?: string | null }): Promise<{ receiptNo: string }> {
+  await requireStoreScope(tx, actor, input.storeId);
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const orgId = actor.orgId;
+  const receipt = await posV2Repo.getSalesReceipt(tx, orgId, input.storeId, uuidInput(input.receiptId, 'The receipt'));
+  if (!receipt) throw gone('pos: receipt not found', 'receipt');
+  const storeCode = (await posV2Repo.getStoreCode(tx, orgId, input.storeId)) ?? '';
+  const terminalNo = (await posV2Repo.getTerminalNoById(tx, orgId, receipt.terminalId)) ?? 0;
+  const receiptNo = `${storeCode}-${pad(terminalNo, 2)}-${pad(receipt.terminalSeq, 6)}`;
+  const copies = Number.isInteger(input.copies) && input.copies >= 1 && input.copies <= 5 ? input.copies : 1;
+  await audit(tx, actor, 'pos.receipt_reprinted', { storeId: input.storeId, entityId: receipt.id, pairingId: input.pairingId ?? null, at: new Date(), after: { receiptId: receipt.id, receiptNo, copies } });
+  return { receiptNo };
 }

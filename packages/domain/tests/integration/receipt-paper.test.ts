@@ -16,8 +16,8 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { RefusalError } from '@shareat/db';
-import { receiptPaperOf } from '../../src/pos';
-import { D1, asOrg, closeAll, manila, sell, uuid, world } from './_fixtures/t531-day-close';
+import { maskIdNumber, receiptPaperOf, recordReceiptReprint } from '../../src/pos';
+import { D1, asOrg, closeAll, manila, sell, sql, uuid, world } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
 
@@ -46,5 +46,37 @@ describe('receiptPaperOf', () => {
     const w = await world();
     const err = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.counter, { storeId: w.storeId, receiptId: uuid() })).then(() => null, (e: unknown) => e);
     expect(err).toBeInstanceOf(RefusalError);
+  });
+
+  it('a person at the store WITHOUT record_sale (kitchen only) is refused the paper and the reprint record [kills: no authorize(record_sale)]', async () => {
+    const w = await world();
+    const s = await sell(w, { at: manila(D1, '12:00'), items: [{ item: w.menu.pork, qty: 1 }], heads: 1, pay: [{ tenderId: w.cash, amount: '250.00' }] });
+    const paper = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(paper).toBe('refused');
+    const rec = await asOrg(w.orgId, (tx) => recordReceiptReprint(tx, w.kitchen, { storeId: w.storeId, receiptId: s.receiptId, copies: 1 })).then(() => 'written', () => 'refused');
+    expect(rec).toBe('refused');
+  });
+
+  it('a person of ANOTHER store is refused [kills: no store scope]', async () => {
+    const w = await world();
+    const s = await sell(w, { at: manila(D1, '12:00'), items: [{ item: w.menu.pork, qty: 1 }], heads: 1, pay: [{ tenderId: w.cash, amount: '250.00' }] });
+    const r = await asOrg(w.orgId, (tx) => receiptPaperOf(tx, w.managerOther, { storeId: w.storeId, receiptId: s.receiptId })).then(() => 'read', () => 'refused');
+    expect(r).toBe('refused');
+  });
+
+  it('a reprint writes ONE pos.receipt_reprinted audit row with the receipt id, number and copies [kills: no audit, wrong payload]', async () => {
+    const w = await world();
+    const s = await sell(w, { at: manila(D1, '12:00'), items: [{ item: w.menu.pork, qty: 1 }], heads: 1, pay: [{ tenderId: w.cash, amount: '250.00' }] });
+    const out = await asOrg(w.orgId, (tx) => recordReceiptReprint(tx, w.counter, { storeId: w.storeId, receiptId: s.receiptId, copies: 1 }));
+    const rows = await sql<{ actor_person_id: string; after: { receiptId: string; receiptNo: string; copies: number } }[]>`
+      select actor_person_id, after from audit_log where org_id = ${w.orgId} and action = 'pos.receipt_reprinted' and entity_id = ${s.receiptId}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.actor_person_id).toBe(w.counterId);
+    expect(rows[0]!.after).toEqual({ receiptId: s.receiptId, receiptNo: out.receiptNo, copies: 1 });
+  });
+
+  it('maskIdNumber keeps only the last 4 characters [kills: full ID on screen]', () => {
+    expect(maskIdNumber('OSCA-12345678')).toBe('••••5678');
+    expect(maskIdNumber('')).toBe('');
   });
 });

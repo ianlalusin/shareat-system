@@ -16,11 +16,13 @@ import type { PrintLayout } from '@/lib/pos-print/types';
 import { usePos } from '../_shell/pos-context';
 import { CorrectPayment } from './CorrectPayment';
 import { RefundReceipt } from './RefundReceipt';
-import { receiptPaperAction, type ReceiptPaperResult } from './actions';
+import { receiptPaperAction, reprintReceiptAction, type ReceiptPaperResult, type ReprintResult } from './actions';
+import { isStaleActionError, STALE_ACTION_SENTENCE } from '@/lib/stale-action';
 import { receiptLinesFromPaper } from './receipt-paper-view';
 import type { RefundSlipContext } from './refund-slip';
 
 export const RECEIPT_NEEDS_INTERNET = 'This needs the internet.';
+export const REPRINT_NOT_RECORDED = 'The reprint could not be recorded, so it was not printed. Try again.';
 export const REPRINT_FAILED = 'The receipt did not print. Tap Reprint again.';
 
 // Plain literals: the touch-target census reads them.
@@ -30,6 +32,7 @@ const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap
 type ListTodaysSalesReceipts = Awaited<ReturnType<typeof listTodaysSalesReceipts>>;
 type Row = ListTodaysSalesReceipts['receipts'][number];
 export type LoadPaper = (input: { storeId: string; receiptId: string }) => Promise<ReceiptPaperResult>;
+export type RecordReprint = (input: { storeId: string; receiptId: string; copies: number }) => Promise<ReprintResult>;
 export type PrintReceipt = (lines: string[], opts: { copies: number }) => Promise<PrintResult>;
 
 export interface ReceiptTableProps {
@@ -46,9 +49,10 @@ export interface ReceiptTableProps {
   /** Test doors. */
   loadPaper?: LoadPaper;
   print?: PrintReceipt;
+  recordReprint?: RecordReprint;
 }
 
-export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, canApprove, context, layout, loadPaper, print }: ReceiptTableProps) {
+export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, canApprove, context, layout, loadPaper, print, recordReprint }: ReceiptTableProps) {
   const [openId, setOpenId] = useState<string | null>(null);
   const open = rows.find((r) => r.receiptId === openId) ?? null;
   return (
@@ -87,14 +91,14 @@ export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, 
           ))}
         </tbody>
       </Table>
-      {open ? <ReceiptDialog key={open.receiptId} row={open} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={context} layout={layout} loadPaper={loadPaper} print={print} onClose={() => setOpenId(null)} /> : null}
+      {open ? <ReceiptDialog key={open.receiptId} row={open} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={context} layout={layout} loadPaper={loadPaper} print={print} recordReprint={recordReprint} onClose={() => setOpenId(null)} /> : null}
     </>
   );
 }
 
-type Shown = { state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; lines: string[] };
+type Shown = { state: 'loading' } | { state: 'error'; error: string } | { state: 'ready'; lines: string[]; printText: string[] };
 
-function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, layout, loadPaper, print, onClose }: Omit<ReceiptTableProps, 'label' | 'showDate' | 'rows'> & { row: Row; onClose: () => void }) {
+function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, layout, loadPaper, print, recordReprint, onClose }: Omit<ReceiptTableProps, 'label' | 'showDate' | 'rows'> & { row: Row; onClose: () => void }) {
   const online = usePos()?.online ?? true;
   const [shown, setShown] = useState<Shown>(() => (online ? { state: 'loading' } : { state: 'error', error: RECEIPT_NEEDS_INTERNET }));
   const [notice, setNotice] = useState<string | null>(null);
@@ -103,8 +107,8 @@ function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, lay
     if (!online) return;
     let live = true;
     void (loadPaper ?? receiptPaperAction)({ storeId, receiptId: row.receiptId }).then(
-      (a) => live && setShown(a.ok ? { state: 'ready', lines: receiptLinesFromPaper(a.paper, context, layout) } : { state: 'error', error: a.error }),
-      () => live && setShown({ state: 'error', error: 'The receipt could not be loaded. Check the internet and try again.' }),
+      (a) => live && setShown(a.ok ? { state: 'ready', lines: receiptLinesFromPaper(a.paper, context, layout), printText: receiptLinesFromPaper(a.printPaper ?? a.paper, context, layout) } : { state: 'error', error: a.error }),
+      (err: unknown) => live && setShown({ state: 'error', error: isStaleActionError(err) ? STALE_ACTION_SENTENCE : 'The receipt could not be loaded. Check the internet and try again.' }),
     );
     return () => {
       live = false;
@@ -113,7 +117,20 @@ function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, lay
   }, [row.receiptId]);
   const reprint = async () => {
     if (shown.state !== 'ready') return;
-    const result = await (print ?? printLines)(shown.lines, { copies: 1 });
+    // Audited first: if the record fails, show the plain error and print nothing.
+    let recorded: ReprintResult;
+    try {
+      recorded = await (recordReprint ?? reprintReceiptAction)({ storeId, receiptId: row.receiptId, copies: 1 });
+    } catch (err) {
+      setNotice(isStaleActionError(err) ? STALE_ACTION_SENTENCE : REPRINT_NOT_RECORDED);
+      return;
+    }
+    if (!recorded.ok) {
+      setNotice(recorded.error);
+      return;
+    }
+    // The paper gets the full ID numbers (a paired tablet only); the screen never had them.
+    const result = await (print ?? printLines)(shown.printText, { copies: 1 });
     setNotice(result === 'failed' ? REPRINT_FAILED : null);
   };
   return (
