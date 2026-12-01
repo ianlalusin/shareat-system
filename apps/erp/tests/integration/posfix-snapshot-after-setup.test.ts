@@ -4,11 +4,11 @@
  * sends, and runs the client's `isSnapshotBody` on it - for a store with odd staff and an odd menu.
  */
 import { afterAll, describe, expect, it } from 'vitest';
-import { setUpStoreTablet } from '../../src/pos/tablet-setup';
-import { buildPosSnapshot, readPosState } from '../../src/pos/snapshot';
-import { POS_NOT_SWITCHED_ON } from '../../src/pos/inbox';
-import { isSnapshotBody, snapshotRefusal } from '../../../../apps/erp/src/app/pos/_shell/snapshot-sync';
-import { asOrg, closeAll, fixture, makeStaff, RATES, sql, type Fx } from './_fixtures/t525-pos';
+import { setUpStoreTablet } from '../../../../packages/domain/src/pos/tablet-setup';
+import { buildPosSnapshot, readPosState } from '../../../../packages/domain/src/pos/snapshot';
+import { POS_NOT_SWITCHED_ON } from '../../../../packages/domain/src/pos/inbox';
+import { isSnapshotBody, snapshotRefusal } from '../../src/app/pos/_shell/snapshot-sync';
+import { asOrg, closeAll, fixture, makeStaff, RATES, sql, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
 
