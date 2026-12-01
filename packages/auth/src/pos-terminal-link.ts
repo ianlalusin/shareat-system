@@ -10,7 +10,8 @@
 import type { Tx } from '@shareat/db';
 import { posTerminalLinksRepo } from '@shareat/db';
 import { AuthenticationError } from './errors';
-import { POS_TERMINAL_NOT_REGISTERED } from './pos-approval';
+/** T-667 S4: no approval path reads this any more; it stays only for the dead resolver below until S9 deletes both. */
+export const POS_TERMINAL_NOT_REGISTERED = 'This tablet is not registered for approvals yet. Ask an administrator to register it.';
 
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

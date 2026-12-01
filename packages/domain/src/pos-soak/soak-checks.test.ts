@@ -21,7 +21,6 @@ const GREEN: SoakExtra = {
   storeId: STORE,
   menu: GREEN_MENU,
   mode: 'test',
-  terminalLinked: true,
   approvers: new Set(['manager']),
   sellers: ['cashier', 'manager'],
   pinRuleOn: true,
@@ -38,11 +37,11 @@ const without = (type: string): SoakMenu => ({ ...GREEN_MENU, items: GREEN_MENU.
 describe('evaluateSoakChecks', () => {
   it('a fully set-up store passes all 15, in order', () => {
     const checks = run();
-    expect(checks).toHaveLength(15);
+    expect(checks).toHaveLength(14);
     expect(checks.every((c) => c.ok)).toBe(true);
     expect(checks.map((c) => c.code)).toEqual([
       'menu_items', 'menu_packages', 'menu_refills', 'menu_flavours', 'kitchen_stations', 'menu_dayparts', 'stands_presets',
-      'tablet_till', 'terminal_link', 'approver', 'rules', 'test_mode', 'tenders', 'receipt_issuer', 'people',
+      'tablet_till', 'approver', 'rules', 'test_mode', 'tenders', 'receipt_issuer', 'people',
     ]);
   });
 
@@ -58,7 +57,6 @@ describe('evaluateSoakChecks', () => {
     ['stands_presets', {}, { blocking: [item('no_stands')], warnings: [] }],
     ['stands_presets', {}, { blocking: [], warnings: [item('no_discount_presets')] }],
     ['tablet_till', {}, { blocking: [item('no_linked_till')], warnings: [] }],
-    ['terminal_link', { terminalLinked: false }],
     ['approver', { approvers: new Set<string>() }],
     ['rules', { pinRuleOn: false }],
     ['rules', {}, { blocking: [item('rules_not_seeded')], warnings: [] }],
@@ -99,8 +97,8 @@ describe('evaluateSoakChecks', () => {
   });
 
   it('the failed rows carry the screen that fixes them, where one exists', () => {
-    const rows = run({ terminalLinked: false, mode: 'off' });
-    expect(rows.find((c) => c.code === 'terminal_link')!.href).toBe('/settings/pos-tablet');
+    const rows = run({ mode: 'off' });
+    expect(rows.find((c) => c.code === 'tablet_till')).toBeDefined();
     expect(rows.find((c) => c.code === 'test_mode')!.href).toBe(`/admin/stores/${STORE}`);
   });
 });

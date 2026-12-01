@@ -96,7 +96,7 @@ describe('T-655 where the sections live', () => {
     expect(importers('DiscountsSection')).toEqual(['/apps/erp/src/app/admin/stores/[id]/SellingSection.tsx']);
     expect(importers('ChargesSection')).toEqual(['/apps/erp/src/app/admin/stores/[id]/SellingSection.tsx']);
     expect(importers('TillsSection')).toEqual(['/apps/erp/src/app/settings/pos-tablet/page.tsx']);
-    expect(importers('ApprovalLoginsSection')).toEqual(['/apps/erp/src/app/settings/pos-tablet/page.tsx']);
+    expect(importers('ApprovalLoginsSection')).toEqual([]); // T-667 S4: the section is deleted
   });
   it('the store page renders the Selling area; the old URL is a permanent redirect with no section', () => {
     expect(read('apps/erp/src/app/admin/stores/[id]/page.tsx')).toMatch(/<SellingSection /);
@@ -111,7 +111,7 @@ describe('T-655 where the sections live', () => {
       expect(body(n), n).toMatch(/storePage\(storeId\)/);
       expect(body(n), n).not.toMatch(/TABLET_PAGE/);
     }
-    for (const n of ['registerTabletAction', 'revokeTabletAction', 'clearLockAction']) expect(body(n), n).toMatch(/TABLET_PAGE/);
+    for (const n of ['registerTabletAction', 'revokeTabletAction', 'clearLockAction']) expect(body(n), n).toMatch(/TABLET_PAGE/); // the actions stay until S9
   });
   it('the Tables section has a Name box with the field rules and Clear name; the hub has one POS tablets row and a Tables, discounts and charges row', () => {
     const t = read('apps/erp/src/app/admin/pos-tablets/TablesSection.tsx');
@@ -154,12 +154,8 @@ describe('T-655 PR #401 audit fixes', () => {
   it('a concurrent duplicate rename gets a sentence, not a dump', () => {
     expect(CONSTRAINT_MESSAGES['pos_stands_store_active_name_key']).toBe('Another table here already has that name.');
   });
-  it('the pos-tablet page: approval-login history is "Earlier approval logins"; approval sections follow provision_clock_terminal', () => {
-    const sec = read('apps/erp/src/app/settings/pos-tablet/ApprovalLoginsSection.tsx');
-    expect(sec).toContain('Earlier approval logins (');
-    expect(sec).not.toContain('Earlier tablets');
+  it('T-667 S4: the pos-tablet page no longer reads or draws approval logins', () => {
     const page = read('apps/erp/src/app/settings/pos-tablet/page.tsx');
-    expect(page).toContain('for (const s of approvalStores) approvalByStore.set');
-    expect(page).toContain('approvalOnly.map');
+    expect(page).not.toMatch(/ApprovalLoginsSection|approvalStores|loadPosTablets/);
   });
 });

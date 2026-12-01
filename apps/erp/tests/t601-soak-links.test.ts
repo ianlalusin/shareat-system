@@ -22,7 +22,6 @@ const ALL_WRONG: PreflightFacts = {
   tillsWithLivePairing: 0,
   rulesNotSeeded: ['VAT included in prices (%)'],
   recordSalePeople: 0,
-  terminalLinked: false,
   separateApprover: false,
   keyFileConfigured: false,
   packagesOnSale: 0,
@@ -37,7 +36,6 @@ const NOTHING_SET_UP: SoakExtra = {
   storeId: STORE,
   menu: { stations: [], items: [] },
   mode: 'off',
-  terminalLinked: false,
   approvers: new Set<string>(),
   sellers: [],
   pinRuleOn: false,
@@ -69,10 +67,10 @@ const links = [
 
 describe('T-601 - the Fix this links point at real pages', () => {
   it('the all-wrong store really fires every pre-flight item and fails every soak check (so the links below are the whole set)', () => {
-    expect(pre.blocking).toHaveLength(13);
+    expect(pre.blocking).toHaveLength(12);
     expect(pre.warnings).toHaveLength(4);
     expect(soak.filter((c) => !c.ok)).toHaveLength(soak.length);
-    expect(soak).toHaveLength(15);
+    expect(soak).toHaveLength(14);
   });
 
   it('every link target resolves to a page.tsx under apps/erp/src/app', () => {
