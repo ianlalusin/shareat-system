@@ -70,6 +70,9 @@ const alias = {
   // T-528 — the pure pricing leaf the POS tablet runs on the device; exact match before the bare name.
   '@shareat/domain/pos/price': `${root}packages/domain/src/pos/price.ts`,
   '@shareat/domain/pos/stand-label': `${root}packages/domain/src/pos/stand-label.ts`,
+  // T-670 - how a refill reads and when a refill is early: db-free leaves the POS tablet bundle imports; exact entries before the bare name.
+  '@shareat/domain/pos/refill-text': `${root}packages/domain/src/pos/refill-text.ts`,
+  '@shareat/domain/pos/refill-pacing': `${root}packages/domain/src/pos/refill-pacing.ts`,
   // T-651 - the menu order rule, a db-free leaf the POS tablet bundle imports; exact entry before the bare name.
   '@shareat/domain/menu/order': `${root}packages/domain/src/menu/order.ts`,
   '@shareat/domain': `${root}packages/domain/src/index.ts`,

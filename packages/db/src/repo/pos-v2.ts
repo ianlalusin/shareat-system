@@ -55,7 +55,7 @@ import {
   type TableSessionRow,
 } from '../../schema/pos-v2';
 import { employments } from '../../schema/employment';
-import { menuOptionGroups, menuOptionValues } from '../../schema/menu';
+import { menuItems, menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
 import { tenders } from '../../schema/pos-v1';
@@ -759,9 +759,10 @@ export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: 
 /** Session lines of a store still queued (kitchen), optionally one station, optionally only refills; voided sessions left out. */
 export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o: { stationId?: string; refillsOnly?: boolean } = {}) {
   return tx
-    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName })
+    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId))) // T-670: a refill SIDE keeps its quantity on the card
     .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
     .leftJoin(persons, and(eq(persons.orgId, tableSessionLines.orgId), eq(persons.id, tableSessionLines.addedBy)))
     .where(

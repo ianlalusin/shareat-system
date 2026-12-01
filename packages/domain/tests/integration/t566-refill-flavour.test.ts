@@ -96,7 +96,7 @@ describe('T-566 - a refill carries one flavour', () => {
     const f = await fixture();
     const x = await setup(f);
     expect(await ask(f, x, [row(x.refill.itemId, { optionValueIds: [x.bulgogi] })])).toEqual({ wrote: true });
-    expect(await refillRows(x.sessionId)).toEqual([{ name: 'Pork refill + Bulgogi', ids: [x.bulgogi], price: '0.00' }]);
+    expect(await refillRows(x.sessionId)).toEqual([{ name: 'Pork refill - Bulgogi', ids: [x.bulgogi], price: '0.00' }]);
   });
 
   it('replay: the same flavour is acknowledged, a different or missing one is refused', async () => {

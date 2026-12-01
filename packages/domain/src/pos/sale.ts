@@ -467,6 +467,8 @@ const ticket = (r: Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number]
   /** T-668: what is still to serve (a part-served line shows the rest); `orderedQty` is what the table asked for. */
   qty: r.line.qty - r.line.servedQty - r.line.cancelledQty, orderedQty: r.line.qty, servedQty: r.line.servedQty,
   note: r.line.note, stationId: r.line.kitchenStationId, addedAtDevice: r.line.addedAtDevice, askedBy: r.askedBy,
+  /** T-670: a refill of a side (rice, cheese) keeps its quantity on the card; a meat refill reads "Pork - Bulgogi" with none. */
+  isSide: r.refillIsSide === true,
 });
 
 /** T-643: append the names not already in `into`, ignoring case and spaces ("Garlic" and " garlic " are one flavour); the first spelling seen wins. */

@@ -18,7 +18,7 @@ import { listReservationsForTablet, type ReservationView } from './reservations'
 import { listKitchenQueue, listOpenStands, listRefillableTables, listRefillQueue } from './sale';
 import { businessDateOf, readRules, requireStoreScope, type PosDeps } from './shared';
 import { soldOutToday } from './sold-out';
-import { readPosOfflineRules } from '../business-rules/pos-rules';
+import { readPosOfflineRules, readRefillSideMax } from '../business-rules/pos-rules';
 
 /** The POS capabilities the tablet greys its buttons by (the closed list of R7's `staff`). */
 const POS_CAPABILITIES = ['record_sale', 'request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads', 'approve_pos_correction'] as const;
@@ -39,7 +39,7 @@ export interface PosSnapshot {
     chargePresets: { id: string; name: string; amount: string; perUnit: boolean }[];
     /** T-628: the store's reservations that still matter (booked, seated, and cancelled / no-show ones whose money is not settled) with the deposit held on each, so the tablet can list, seat and apply them offline. An older cached snapshot lacks it. */
     reservations: ReservationView[];
-    rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number; businessDayStartHour: number; tableWarnMinutes: number; /** T-558: display hint only (centavos); the tablet never enforces it. */ saleVarianceToleranceCentavos: number; /** T-576: the tablet asks for a manager PIN on a line cancel / line discount when true. */ requirePinLineActions: boolean; /** T-621: unsent offline sales (centavos) at or above which the till warns; display only. */ offlineUnsentWarnCentavos: number; /** T-621: whole hours offline between automatic offline X-slips. */ offlineXSlipHours: number };
+    rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number; businessDayStartHour: number; tableWarnMinutes: number; /** T-558: display hint only (centavos); the tablet never enforces it. */ saleVarianceToleranceCentavos: number; /** T-576: the tablet asks for a manager PIN on a line cancel / line discount when true. */ requirePinLineActions: boolean; /** T-621: unsent offline sales (centavos) at or above which the till warns; display only. */ offlineUnsentWarnCentavos: number; /** T-621: whole hours offline between automatic offline X-slips. */ offlineXSlipHours: number; /** T-670: the most of one side a refill request may ask for (pos.refill_side_max). */ refillSideMax: number };
     staff: { personId: string; displayName: string; employeeId: string; posCapabilities: string[] }[];
     device: { pairingId: string; lastSeq: number; lastTerminalSeq: number };
     businessDate: string;
@@ -92,6 +92,7 @@ export async function buildPosSnapshot(tx: Tx, input: { pairing: PosPairing }, d
       requirePinLineActions: rules.requirePinLineActions === true,
       offlineUnsentWarnCentavos: Number(offline.offlineUnsentWarnCentavos),
       offlineXSlipHours: offline.offlineXSlipHours,
+      refillSideMax: await readRefillSideMax(tx, orgId, businessDate),
     },
     staff,
     device: {

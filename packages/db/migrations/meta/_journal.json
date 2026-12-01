@@ -1828,6 +1828,13 @@
       "when": 1812166307084,
       "tag": "0302_t668_line_served_cancelled_qty",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1812598307084,
+      "tag": "0306_t670_refill_is_side",
+      "breakpoints": true
     }
   ]
 }

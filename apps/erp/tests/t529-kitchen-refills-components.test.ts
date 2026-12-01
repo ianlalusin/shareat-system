@@ -157,6 +157,8 @@ describe('Refills', () => {
   const TABLE = { sessionId: id(7201), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: null };
   const phone = (tables: unknown[] = [TABLE]) => ctx({ refillTables: tables, held: new Set(['request_pos_refill']) });
   const byLabel = (label: string) => host.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement;
+  // T-670: a meat is a toggle button named after it (selected = one); only a side has - / +.
+  const meat = (name: string) => [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button')].find((b) => b.textContent === name) as HTMLButtonElement;
   const send = () => [...host.querySelectorAll('button')].find((b) => /^Send refill/.test(b.textContent ?? ''))!;
   const ids = (call: number) => (ACT.requestRefill.mock.calls[call]![0] as { lines: { lineId: string }[] }).lines.map((l) => l.lineId);
 
@@ -164,9 +166,8 @@ describe('Refills', () => {
     ACT.requestRefill.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
     await show(phone(), createElement(Refills));
     await click(byLabel('Stand 7'));
-    await click(byLabel('More Pork belly'));
-    await click(byLabel('More Pork belly'));
-    await click(byLabel('More Chicken bulgogi'));
+    await click(meat('Pork belly'));
+    await click(meat('Chicken bulgogi'));
     await click(send());
     await flush();
     expect(alertText()).toContain('Check the internet');
@@ -176,7 +177,7 @@ describe('Refills', () => {
     expect(ids(0)).toHaveLength(2);
     expect(ids(1)).toEqual(ids(0)); // one set of lines on the server
     // a lost answer that did arrive at the server and then the person asks for the same meats again: a NEW request, new ids
-    await click(byLabel('More Pork belly'));
+    await click(meat('Pork belly'));
     await click(send());
     await flush();
     expect(ACT.requestRefill).toHaveBeenCalledTimes(3);
@@ -187,10 +188,10 @@ describe('Refills', () => {
     ACT.requestRefill.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
     await show(phone(), createElement(Refills));
     await click(byLabel('Stand 7'));
-    await click(byLabel('More Pork belly'));
+    await click(meat('Pork belly'));
     await click(send());
     await flush();
-    await click(byLabel('More Pork belly'));
+    await click(meat('Chicken bulgogi'));
     await click(send());
     await flush();
     expect(ids(1).some((x) => ids(0).includes(x))).toBe(false);
@@ -200,7 +201,7 @@ describe('Refills', () => {
     ACT.requestRefill.mockResolvedValue({ ok: false, error: "Pork belly is not a refill of this table's package." });
     await show(phone(), createElement(Refills));
     await click(byLabel('Stand 7'));
-    await click(byLabel('More Pork belly'));
+    await click(meat('Pork belly'));
     await click(send());
     await flush();
     expect(alertText()).toContain("not a refill of this table's package");
@@ -209,14 +210,14 @@ describe('Refills', () => {
   it('a table holding two packages offers the meats of BOTH, a shared meat once', async () => {
     await show(phone([{ ...TABLE, packageVariantIds: [VAR.unli, VAR.premium] }]), createElement(Refills));
     await click(byLabel('Stand 7'));
-    const names = [...host.querySelectorAll('ul[aria-label^="Meats for"] li > span:first-child')].map((s) => s.textContent).sort();
+    const names = [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button:first-child')].map((s) => s.textContent).sort();
     expect(names).toEqual(['Beef brisket', 'Chicken bulgogi', 'Lettuce', 'Pork belly']);
   });
 
   it('with one package only that package\'s meats show', async () => {
     await show(phone(), createElement(Refills));
     await click(byLabel('Stand 7'));
-    const names = [...host.querySelectorAll('ul[aria-label^="Meats for"] li > span:first-child')].map((s) => s.textContent).sort();
+    const names = [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button:first-child')].map((s) => s.textContent).sort();
     expect(names).toEqual(['Beef brisket', 'Chicken bulgogi', 'Pork belly']);
   });
 });

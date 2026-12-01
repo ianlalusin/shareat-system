@@ -911,10 +911,10 @@ describe('R5 / test 6 - refills', () => {
     const s = await fullSession(f, 4);
     const lineId = uuid();
     await asOrg(f.orgId, (tx) =>
-      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId, menuItemId: f.menu.refillPork.itemId, qty: 2, addedAtDevice: nowIso() }] }),
+      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId, menuItemId: f.menu.refillPork.itemId, qty: 1, addedAtDevice: nowIso() }] }),
     );
     const l = (await linesOf(s.sessionId)).find((x) => x.id === lineId)!;
-    expect(l).toMatchObject({ kind: 'refill', qty: 2, unit_price: '0.00', kitchen_status: 'queued', kitchen_station_id: f.grill });
+    expect(l).toMatchObject({ kind: 'refill', qty: 1, unit_price: '0.00', kitchen_status: 'queued', kitchen_station_id: f.grill });
     expect((await audits(f, 'pos.refill_requested')).length).toBe(1);
   });
 
@@ -1527,7 +1527,7 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     const added = await add(f, s.sessionId, [{ item: f.menu.unli, qty: 4 }, { item: f.menu.cola, qty: 1 }, { item: f.menu.cola, qty: 3 }]);
     await asOrg(f.orgId, (tx) => P.cancelLine(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, lineId: added.lineIds[1]!, reason: 'Customer changed mind' }));
     await asOrg(f.orgId, (tx) =>
-      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 2, addedAtDevice: nowIso() }] }),
+      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() }] }),
     );
     const input = await saleInput(f, s.sessionId); // 1796.00 + 240.00
     await complete(f, input);
@@ -1535,7 +1535,7 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     expect(lines.map((l) => [l.line_no, l.kind, l.qty, l.gross, l.net])).toEqual([
       [1, 'package', 4, '1796.00', '1796.00'],
       [2, 'item', 3, '240.00', '240.00'],
-      [3, 'refill', 2, '0.00', '0.00'],
+      [3, 'refill', 1, '0.00', '0.00'],
     ]);
     expect(await receiptOf(s.sessionId)).toMatchObject({ subtotal: '2036.00', total: '2036.00' });
   });
