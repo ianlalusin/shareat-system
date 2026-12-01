@@ -353,19 +353,51 @@ export async function getLinesByIds(tx: Tx, orgId: string, storeId: string, ids:
     .where(and(inArray(tableSessionLines.id, ids), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId)));
 }
 
-export async function markLineServed(tx: Tx, orgId: string, storeId: string, lineId: string, by: string, at: Date): Promise<void> {
-  await tx
+/**
+ * T-668: serve `qty` more of a line. One conditional UPDATE, so two taps racing over the last unit cannot both win: the loser changes no row and gets `false`.
+ * kitchen_status becomes 'served' only when served + cancelled reaches qty; served_at_device / served_by carry the LATEST serve.
+ */
+export async function markLineServed(tx: Tx, orgId: string, storeId: string, lineId: string, by: string, at: Date, qty: number): Promise<boolean> {
+  const rows = await tx
     .update(tableSessionLines)
-    .set({ kitchenStatus: 'served', servedBy: by, servedAtDevice: at })
-    .where(and(eq(tableSessionLines.id, lineId), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId)));
+    .set({
+      servedQty: sql`${tableSessionLines.servedQty} + ${qty}`,
+      kitchenStatus: sql`case when ${tableSessionLines.servedQty} + ${tableSessionLines.cancelledQty} + ${qty} = ${tableSessionLines.qty} then 'served' else 'queued' end`,
+      servedBy: by,
+      servedAtDevice: at,
+    })
+    .where(
+      and(
+        eq(tableSessionLines.id, lineId),
+        eq(tableSessionLines.orgId, orgId),
+        eq(tableSessionLines.storeId, storeId),
+        sql`${tableSessionLines.servedQty} + ${tableSessionLines.cancelledQty} + ${qty} <= ${tableSessionLines.qty}`,
+      ),
+    )
+    .returning({ id: tableSessionLines.id });
+  return rows.length === 1;
 }
 
+/**
+ * T-668: cancel what is still to serve on each line (qty - served_qty - cancelled_qty). A line nothing was served on becomes 'cancelled'; a part-served one
+ * keeps what was served (status 'served') and is billed for the served part only. A line with nothing left to cancel is not touched.
+ */
 export async function markLinesCancelled(tx: Tx, orgId: string, storeId: string, lineIds: string[]): Promise<void> {
   if (lineIds.length === 0) return;
   await tx
     .update(tableSessionLines)
-    .set({ kitchenStatus: 'cancelled' })
-    .where(and(inArray(tableSessionLines.id, lineIds), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId)));
+    .set({
+      cancelledQty: sql`${tableSessionLines.qty} - ${tableSessionLines.servedQty}`,
+      kitchenStatus: sql`case when ${tableSessionLines.servedQty} > 0 then 'served' else 'cancelled' end`,
+    })
+    .where(
+      and(
+        inArray(tableSessionLines.id, lineIds),
+        eq(tableSessionLines.orgId, orgId),
+        eq(tableSessionLines.storeId, storeId),
+        sql`${tableSessionLines.servedQty} + ${tableSessionLines.cancelledQty} < ${tableSessionLines.qty}`,
+      ),
+    );
 }
 
 export async function getPreset(tx: Tx, orgId: string, storeId: string, presetId: string): Promise<PosDiscountPresetRow | undefined> {

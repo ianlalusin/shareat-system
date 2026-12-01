@@ -441,7 +441,7 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
     stateVersion: store?.stateVersion ?? 0,
     session: { id: session.id, mode: session.mode, standId: session.standId, status: session.status, headsCashier: session.headsCashier, headsServer: session.headsServer },
     lines: lines.map((l) => ({
-      id: l.id, kind: l.kind, name: l.name, qty: l.qty, unitPrice: l.unitPrice, kitchenStatus: l.kitchenStatus, bundleHeads: l.bundleHeads,
+      id: l.id, kind: l.kind, name: l.name, qty: l.qty, unitPrice: l.unitPrice, kitchenStatus: l.kitchenStatus, servedQty: l.servedQty, bundleHeads: l.bundleHeads,
       menuItemId: l.menuItemId, note: l.note, addedAtDevice: l.addedAtDevice,
       discounts: l.discounts.map((d) => ({ id: d.id, kind: d.kind, valueType: d.valueType, value: money(d.value), qty: d.qty, dinerNo: d.dinerNo, presetId: d.presetId })),
     })),
@@ -465,7 +465,9 @@ export async function listOpenStands(tx: Tx, actor: Actor, input: { storeId: str
 }
 
 const ticket = (r: Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number]) => ({
-  lineId: r.line.id, sessionId: r.line.sessionId, standNumber: r.standNumber, standName: r.standName, sessionMode: r.sessionMode, kind: r.line.kind, name: r.line.name, qty: r.line.qty,
+  lineId: r.line.id, sessionId: r.line.sessionId, standNumber: r.standNumber, standName: r.standName, sessionMode: r.sessionMode, kind: r.line.kind, name: r.line.name,
+  /** T-668: what is still to serve (a part-served line shows the rest); `orderedQty` is what the table asked for. */
+  qty: r.line.qty - r.line.servedQty - r.line.cancelledQty, orderedQty: r.line.qty, servedQty: r.line.servedQty,
   note: r.line.note, stationId: r.line.kitchenStationId, addedAtDevice: r.line.addedAtDevice, askedBy: r.askedBy,
 });
 

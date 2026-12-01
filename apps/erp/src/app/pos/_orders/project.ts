@@ -27,6 +27,8 @@ export interface ServerLine {
   qty: number;
   unitPrice: string | null;
   kitchenStatus: string;
+  /** T-668: how many of `qty` the kitchen has served (an older body has none). `qty` is already what is charged (cancelled quantities are off it). */
+  servedQty?: number;
   bundleHeads: number | null;
   /** Added by T-527; an older body has neither. The `name` already carries the chosen options as the server wrote it. */
   menuItemId?: string;
@@ -93,6 +95,7 @@ export interface ProjectedLine {
   qty: number;
   unitPrice: string | null;
   kitchenStatus: string;
+  servedQty?: number;
   note: string | null;
   optionNames: string[];
   /** A pending event touches this line (added, cancelled, or a package line re-made by a heads change): the sending dot. */
@@ -156,6 +159,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
     qty: l.qty,
     unitPrice: l.unitPrice,
     kitchenStatus: l.kitchenStatus,
+    servedQty: l.servedQty ?? 0,
     note: l.note ?? null,
     optionNames: [],
     pending: false,
@@ -287,7 +291,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
     // (same place in the list); a SERVED one is kept and only the difference is added as a new line. A bundle's flat line is never rewritten.
     const billed = Math.max(w.headsCashier, w.headsServer ?? 0);
     if (w.bundles.size === 0 && packages.length > 0 && (w.headsPending || packages.some((l) => l.pending))) {
-      if (packages.some((l) => l.kitchenStatus === 'served')) {
+      if (packages.some((l) => l.kitchenStatus === 'served' || (l.servedQty ?? 0) > 0)) {
         const covered = packages.reduce((n, l) => n + l.qty, 0);
         if (w.headsPending && billed > covered) {
           const first = packages[0]!;

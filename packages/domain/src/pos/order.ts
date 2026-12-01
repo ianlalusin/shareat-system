@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { add, money, type Money } from '@shareat/core/money';
-import { authorize, type Actor } from '@shareat/auth';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { standLabel } from './stand-label';
 import { refuse, gone, RefusalError } from '../shared/refusal';
@@ -380,7 +380,7 @@ async function followHeads(tx: Tx, actor: Actor, ctx: { storeId: string; pairing
     throw refuse('pos: several packages', 'This table has more than one package. Void the stand or keep the heads.');
   }
   const covered = pkg.reduce((a, l) => a + (l.bundleHeads ?? l.qty), 0);
-  const served = pkg.some((l) => l.kitchenStatus === 'served');
+  const served = pkg.some((l) => l.kitchenStatus === 'served' || l.servedQty > 0);
   if (served && after < covered) throw refuse('pos: package served, heads decreased', PACKAGE_SERVED);
   // Audit F2: seniors and PWDs on the package are guests at the table: never more of them than the new heads.
   const statutoryOnPackage = pkg.flatMap((l) => l.discounts).filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
@@ -553,33 +553,85 @@ export async function requestRefill(
   return { wrote: true };
 }
 
-export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; servedAtDevice: string | Date }): Promise<{ wrote: boolean }> {
+/** T-668: what is still to serve on a line. */
+const toServe = (l: { qty: number; servedQty: number; cancelledQty: number }): number => l.qty - l.servedQty - l.cancelledQty;
+
+/**
+ * T-524 R5 + T-668: serve `qty` of a line (default: everything still to serve). Over-serving is refused in plain words; a line with nothing left to serve answers
+ * `wrote: false` (a double tap, a replay). The line is served for good once served + cancelled reaches its qty.
+ */
+export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; servedAtDevice: string | Date; qty?: number }): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'serve_pos_ticket', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const at = deviceTime(input.servedAtDevice, 'The serving time');
   const line = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
   if (!line) throw gone('pos: line not found', 'line');
-  if (line.kitchenStatus === 'served') return { wrote: false };
   if (line.kitchenStatus === 'cancelled') throw refuse('pos: line cancelled', 'That line was cancelled.');
-  await posV2Repo.markLineServed(tx, actor.orgId, input.storeId, line.id, actor.personId, at);
-  await audit(tx, actor, 'pos.line_served', { storeId: input.storeId, entityId: line.id, pairingId, at, before: { status: 'queued' }, after: { status: 'served', name: line.name, qty: line.qty } });
+  const left = toServe(line);
+  if (left <= 0) return { wrote: false };
+  const qty = input.qty === undefined ? left : wholeNumber(input.qty, { what: 'The number served', min: 1, max: 999 });
+  if (qty > left) throw refuse('pos: serve more than is left', `Only ${left} ${line.name} ${left === 1 ? 'is' : 'are'} left to serve.`);
+  if (!(await posV2Repo.markLineServed(tx, actor.orgId, input.storeId, line.id, actor.personId, at, qty))) {
+    // Another tap took the last of it between the read and the write.
+    throw refuse('pos: serve more than is left', `${line.name} was just served. Refresh the ticket.`);
+  }
+  await audit(tx, actor, 'pos.line_served', {
+    storeId: input.storeId, entityId: line.id, pairingId, at,
+    before: { status: line.kitchenStatus, servedQty: line.servedQty },
+    after: { status: line.servedQty + qty + line.cancelledQty === line.qty ? 'served' : 'queued', name: line.name, qty, servedQty: line.servedQty + qty },
+  });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
+  return { wrote: true };
+}
+
+/**
+ * Cancel what is still to serve on a line. Shared by the till (`cancelLine`) and the kitchen (`cancelLineRemaining`); the caller has authorized. The part already
+ * served stays on the bill ("Charge only what was served"); a line nothing was served on is cancelled whole, as it always was.
+ */
+async function cancelRemaining(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; lineId: string; reason: string; deps?: PosDeps; input: LineApprovalInput; kitchen: boolean }): Promise<{ wrote: boolean }> {
+  const { reason } = assertFieldRules(POS_REASON_RULES, { reason: o.reason });
+  const line = await posV2Repo.getLine(tx, actor.orgId, o.storeId, uuidInput(o.lineId, 'The line id'));
+  if (!line) throw gone('pos: line not found', 'line');
+  if (line.kitchenStatus === 'cancelled') return { wrote: false }; // Audit F6: a replay is answered before the table's state is judged
+  await lockOpenSession(tx, actor.orgId, o.storeId, line.sessionId);
+  const left = toServe(line);
+  if (left <= 0) throw refuse('pos: line served', 'That line was already served and cannot be cancelled.');
+  if (line.servedQty > 0) {
+    // A part-served line keeps its served part on the bill. A package's qty is the table's heads, which follow the heads count, not a cancel.
+    if (line.kind === 'package') throw refuse('pos: package part served', 'Part of this package was already served. Change the heads on the table instead.');
+    // A discount that covers more units than the served part would price a negative line: the till removes it first.
+    const covered = (await posV2Repo.listLineDiscounts(tx, actor.orgId, o.storeId, [line.id])).filter((d) => d.status === 'active').reduce((a, d) => a + d.qty, 0);
+    if (covered > line.servedQty) throw refuse('pos: discount covers more than served', `${line.name} has a discount on more than the ${line.servedQty} served. Remove the discount first.`);
+  } else if (o.kitchen && line.kind === 'package') {
+    throw refuse('pos: kitchen cannot cancel a package', 'A package is cancelled at the till, not in the kitchen.');
+  }
+  // T-576: with the rule on, a manager's PIN (or approval) is needed; off, this returns {} and nothing below changes.
+  const gate = await gateLineAction(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, sessionId: line.sessionId, lineIds: [line.id], action: 'line.cancelled', targetId: line.id, deps: o.deps, input: o.input });
+  await posV2Repo.markLinesCancelled(tx, actor.orgId, o.storeId, [line.id]);
+  await audit(tx, actor, 'pos.line_cancelled', {
+    storeId: o.storeId, entityId: line.id, pairingId: o.pairingId, at: new Date(),
+    before: { status: 'queued', name: line.name, qty: line.qty, servedQty: line.servedQty },
+    after: { status: line.servedQty > 0 ? 'served' : 'cancelled', reason, qty: left, cancelledQty: line.cancelledQty + left, ...(gate.approvedBy ? { approvedBy: gate.approvedBy } : {}) },
+  });
+  await posV2Repo.bumpStateVersion(tx, actor.orgId, o.storeId);
   return { wrote: true };
 }
 
 export async function cancelLine(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; reason: string } & LineApprovalInput, deps?: PosDeps): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
-  const { reason } = assertFieldRules(POS_REASON_RULES, { reason: input.reason });
-  const line = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
-  if (!line) throw gone('pos: line not found', 'line');
-  if (line.kitchenStatus === 'cancelled') return { wrote: false }; // Audit F6: a replay is answered before the table's state is judged
-  await lockOpenSession(tx, actor.orgId, input.storeId, line.sessionId);
-  if (line.kitchenStatus === 'served') throw refuse('pos: line served', 'That line was already served and cannot be cancelled.');
-  // T-576: with the rule on, a manager's PIN (or approval) is needed; off, this returns {} and nothing below changes.
-  const gate = await gateLineAction(tx, actor, { storeId: input.storeId, pairingId, sessionId: line.sessionId, lineIds: [line.id], action: 'line.cancelled', targetId: line.id, deps, input });
-  await posV2Repo.markLinesCancelled(tx, actor.orgId, input.storeId, [line.id]);
-  await audit(tx, actor, 'pos.line_cancelled', { storeId: input.storeId, entityId: line.id, pairingId, at: new Date(), before: { status: 'queued', name: line.name, qty: line.qty }, after: { status: 'cancelled', reason, ...(gate.approvedBy ? { approvedBy: gate.approvedBy } : {}) } });
-  await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
-  return { wrote: true };
+  return cancelRemaining(tx, actor, { storeId: input.storeId, pairingId, lineId: input.lineId, reason: input.reason, deps, input, kitchen: false });
 }
+
+/**
+ * T-668: the kitchen cancels what is still to serve on a line (Ian, 30 Nov 2026: "Kitchen staff, reason required"; "Charge only what was served"). Authorized by
+ * `serve_pos_ticket` (kitchen staff) OR `record_sale`; a kitchen browser has no pairing, so `pairingId` may be null. The store's manager-PIN setting for line actions
+ * applies exactly as at the till. A reason is required (the field rule's own sentence).
+ */
+export async function cancelLineRemaining(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; reason: string } & LineApprovalInput, deps?: PosDeps): Promise<{ wrote: boolean }> {
+  if (!(await can(tx, actor, 'serve_pos_ticket', { storeId: input.storeId }))) await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
+  return cancelRemaining(tx, actor, { storeId: input.storeId, pairingId, lineId: input.lineId, reason: input.reason, deps, input, kitchen: true });
+}
+
+
