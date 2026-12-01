@@ -122,7 +122,7 @@ export default async function MenuPricesPage({ searchParams }: { searchParams: P
   const q = readQ(sp.q); // T-645
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-3">
       <PageHeader title="Menu prices" description={<>
             What each variant sells for at one store, on the counter and online. A new price starts right now unless you pick a date and
             time (Manila time). An online price can follow the store price by a rule, so it moves when the store price moves.
@@ -156,7 +156,7 @@ export default async function MenuPricesPage({ searchParams }: { searchParams: P
           {canPrice && !canPair && data.slots.some((r) => r.daypartId !== null) && (
             <p className="text-sm text-muted">Only a super admin can change which prices belong to menu hours. You can still change a price.</p>
           )}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Link href={`/menu/stores/${store.id}`} className={NAV_LINK}>
               What this store sells: switch items on or off
             </Link>
@@ -189,8 +189,8 @@ function Grid({ data, storeId, canPrice, canPair, q, clearHref }: { data: Prices
       <SearchCount q={q} shown={shown} total={total} />
       {q && total > 0 && shown === 0 && <NoMatches q={q} clearHref={clearHref} />}
       {byCategory.filter(({ items }) => items.some((i) => variantsOf(i).length > 0)).map(({ c, items }) => (
-        <section key={c.id} className="space-y-3">
-          <h2 className="text-lg font-semibold">{c.name}</h2>
+        <section key={c.id} className="space-y-2">
+          <h2 className="text-base font-semibold">{c.name}</h2>
           {/* T-647: a table from lg up (each price is the button that opens its form); the cards below lg. */}
           <div className="hidden lg:block">
             <Table label={`${c.name} prices`}>
@@ -223,17 +223,17 @@ function Grid({ data, storeId, canPrice, canPair, q, clearHref }: { data: Prices
               </tbody>
             </Table>
           </div>
-          <div className="space-y-3 lg:hidden">
+          <div className="space-y-2 lg:hidden">
             {items.flatMap((i) =>
               variantsOf(i).map((v) => (
-                <div key={v.id} className="space-y-3 rounded-[14px] border border-surface-border p-4">
-                  <div className="flex flex-wrap items-baseline gap-3">
+                <div key={v.id} className="space-y-1 rounded-[14px] border border-surface-border px-3 py-2">
+                  <div className="flex flex-wrap items-baseline gap-x-3">
                     <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
                       {i.name}
                     </Link>
                     {v.label ? <span className="text-muted">{v.label}</span> : null}
                   </div>
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
                     {CHANNELS.map((ch) => (
                       <Panel key={ch} label={v.label ? `${i.name} ${v.label}` : i.name} data={data} storeId={storeId} canPrice={canPrice} canPair={canPair} variantId={v.id} channel={ch} itemType={i.itemType} />
                     ))}
@@ -530,7 +530,7 @@ function Panel({
           )}
         </div>
   );
-  const frame = cell ? 'flex flex-col items-end gap-2' : 'space-y-3 rounded-[10px] bg-canvas p-3';
+  const frame = cell ? 'flex flex-col items-end gap-1' : 'space-y-1.5 rounded-[10px] bg-canvas px-2 py-1.5';
   // OFF: only the switch, plus any future-dated price (so nothing is hidden). No "Not set", no Withdraw.
   if (!isOn) {
     return (
@@ -571,7 +571,7 @@ function Panel({
             const slotResolved =
               channel !== 'online' ? null : row?.id === slot.id ? resolvedText(row) : storeLive ? resolvedText({ ...slot, basis: basisOf(storeLive) }) : null;
             return (
-              <li key={slot.id} className="space-y-2 py-2 first:pt-0 last:pb-0">
+              <li key={slot.id} className="space-y-1 py-1 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-2">
@@ -678,20 +678,20 @@ function Panel({
 function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; storeId: string; canPrice: boolean }) {
   if (data.optionValues.length === 0) return null;
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Option prices</h2>
+    <section className="space-y-2">
+      <h2 className="text-base font-semibold">Option prices</h2>
       <p className="text-sm text-muted">
         What picking an option adds to (or, with a minus sign, takes off) the price. An option with no price here is not offered at this store.
       </p>
       {data.optionValues.map((o) => (
-        <div key={o.id} className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <div key={o.id} className="space-y-2 rounded-[14px] border border-surface-border px-3 py-2">
           <p className="font-medium">{o.label}</p>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-2 md:grid-cols-2">
             {CHANNELS.map((ch) => {
               const row = data.optionInForce.find((r) => r.optionValueId === o.id && r.channel === ch);
               const later = data.optionScheduled.filter((r) => r.optionValueId === o.id && r.channel === ch);
               return (
-                <div key={ch} className="space-y-3 rounded-[10px] bg-canvas p-3">
+                <div key={ch} className="space-y-2 rounded-[10px] bg-canvas p-2">
                   <h3 className="text-sm font-semibold">{CHANNEL_LABEL[ch]}</h3>
                   <span className={row ? 'font-medium tabular-nums' : 'text-muted'}>{row ? row.priceDelta : 'Not offered'}</span>
                   {later.map((s) => (
@@ -710,7 +710,7 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                     </div>
                   ))}
                   {canPrice && (
-                    <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={setOptionPriceAction} className="space-y-3">
+                    <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={setOptionPriceAction} className="space-y-2">
                       <input type="hidden" name="storeId" value={storeId} />
                       <input type="hidden" name="optionValueId" value={o.id} />
                       <input type="hidden" name="channel" value={ch} />
