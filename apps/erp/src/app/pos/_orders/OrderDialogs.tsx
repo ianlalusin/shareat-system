@@ -21,6 +21,8 @@ import type { LineApprovalMode } from '../_shell/line-approval';
 const START_HEADS = 2;
 
 // Plain literals: the touch-target census reads them.
+/** POS-FIX: the picker says Table (not Stand): "Table 1", or the table's own name when it has one. */
+const pickerLabel = (s: { number: number; name: string | null }): string => (s.name?.trim() ? `${s.number} · ${s.name.trim()}` : `Table ${s.number}`);
 const STAND = 'min-h-12 min-w-12 shrink-0 snap-start rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed';
 const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -117,8 +119,8 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           </button>
         </div>
         {seat ? (
-          <section aria-label="Stand" className="space-y-3">
-            <h3 className="text-sm font-semibold text-muted">Stand</h3>
+          <section aria-label="Table" className="space-y-3">
+            <h3 className="text-sm font-semibold text-muted">Table</h3>
             <div className="flex flex-nowrap gap-2 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]" onKeyDown={walkStands}>
               {seatStandChoices(stands, tiles).map((s) => (
                 <button
@@ -132,11 +134,11 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
                   disabled={s.inUse}
                   aria-disabled={s.inUse}
                   aria-pressed={s.id === standId}
-                  aria-label={s.inUse ? `${standLabel(s)}, in use` : standLabel(s)}
+                  aria-label={s.inUse ? `${pickerLabel(s)}, in use` : pickerLabel(s)}
                   className={`${STAND} ${s.inUse ? 'border-dashed border-surface-border bg-canvas text-muted' : s.id === standId ? 'border-ink bg-ink text-canvas' : idle}`}
                   onClick={() => setStandId(s.id)}
                 >
-                  {s.number}
+                  {s.name?.trim() ? `${s.number} · ${s.name.trim()}` : s.number}
                 </button>
               ))}
             </div>
