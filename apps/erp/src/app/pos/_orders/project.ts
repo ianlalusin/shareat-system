@@ -274,7 +274,13 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
         }
       }
       if (line) {
-        line.cancelled = true;
+        const served = line.servedQty ?? 0;
+        if (served > 0) {
+          // T-668: the server keeps the served part on the bill and cancels only the rest, so the tablet does the same: the line shrinks to what was served.
+          line.qty = Math.min(line.qty, served);
+        } else {
+          line.cancelled = true;
+        }
         line.pending = true;
       }
     }

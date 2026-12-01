@@ -590,10 +590,13 @@ export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; 
  */
 async function cancelRemaining(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; lineId: string; reason: string; deps?: PosDeps; input: LineApprovalInput; kitchen: boolean }): Promise<{ wrote: boolean }> {
   const { reason } = assertFieldRules(POS_REASON_RULES, { reason: o.reason });
-  const line = await posV2Repo.getLine(tx, actor.orgId, o.storeId, uuidInput(o.lineId, 'The line id'));
-  if (!line) throw gone('pos: line not found', 'line');
-  if (line.kitchenStatus === 'cancelled') return { wrote: false }; // Audit F6: a replay is answered before the table's state is judged
-  await lockOpenSession(tx, actor.orgId, o.storeId, line.sessionId);
+  const found = await posV2Repo.getLine(tx, actor.orgId, o.storeId, uuidInput(o.lineId, 'The line id'));
+  if (!found) throw gone('pos: line not found', 'line');
+  if (found.kitchenStatus === 'cancelled') return { wrote: false }; // Audit F6: a replay is answered before the table's state is judged
+  await lockOpenSession(tx, actor.orgId, o.storeId, found.sessionId);
+  // Lock the line and read it again: a serve racing this cancel has settled, so servedQty (the discount check, the audit quantity) is not stale.
+  const line = (await posV2Repo.getLine(tx, actor.orgId, o.storeId, found.id, { forUpdate: true })) ?? found;
+  if (line.kitchenStatus === 'cancelled') return { wrote: false };
   const left = toServe(line);
   if (left <= 0) throw refuse('pos: line served', 'That line was already served and cannot be cancelled.');
   if (line.servedQty > 0) {

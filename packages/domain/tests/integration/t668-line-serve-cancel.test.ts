@@ -256,6 +256,34 @@ describe('T-668 the store setting "a manager PIN for line actions" applies to th
   });
 });
 
+describe('T-668 audit - cancel locks the line before it reads the served part', () => {
+  it('a serve that commits while the cancel waits is seen: the audit quantity is what was left AFTER it, not before', async () => {
+    const f = await fixture();
+    const t = await table(f, 3);
+    await serve(f, t.lineId, 1);
+    const held = await sql.reserve();
+    try {
+      await held`begin`;
+      await held`select id from table_session_lines where id = ${t.lineId} for update`;
+      const cancelling = kitchenCancel(f, t.lineId);
+      let settled = false;
+      void cancelling.then(() => { settled = true; }, () => { settled = true; });
+      await new Promise((r) => setTimeout(r, 600));
+      expect(settled).toBe(false); // the cancel is waiting on the line lock
+      await held`update table_session_lines set served_qty = 2 where id = ${t.lineId}`; // a racing serve of one more
+      await held`commit`;
+      expect(await cancelling).toEqual({ wrote: true });
+    } finally {
+      await held`rollback`.catch(() => undefined);
+      held.release();
+    }
+    expect(await row(t.lineId)).toMatchObject({ served_qty: 2, cancelled_qty: 1, kitchen_status: 'served' });
+    const [a] = (await auditRows(f, 'pos.line_cancelled')).filter((x) => x.entity_id === t.lineId);
+    expect(a!.before).toMatchObject({ servedQty: 2 });
+    expect(a!.after).toMatchObject({ qty: 1, cancelledQty: 1 });
+  });
+});
+
 describe('T-668 the database guard (migration 0302)', () => {
   it('served_qty and cancelled_qty only go up (23514); the served and cancelled quantities may not exceed qty (23514); the status must follow the quantities (23514)', async () => {
     const f = await fixture();

@@ -477,6 +477,28 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'the credential that punches unnoticed.',
   },
 
+  // ---- T-659 S1: face clock-in (migration 0299) -------------------------------------------
+  attendance_face_notices: {
+    class: 'keep',
+    reason:
+      'The privacy notice versions staff have acknowledged. Consents point at them, and a consent without the text it acknowledged proves nothing.',
+  },
+  attendance_face_consents: {
+    class: 'keep',
+    reason:
+      'Who acknowledged which notice, with their own passcode, recorded by whom. A legal record about a person, not pilot activity; collecting every acknowledgement again on 1 January buys nothing. Kept with the templates that depend on it.',
+  },
+  attendance_face_templates: {
+    class: 'keep',
+    reason:
+      'Re-enrolling every staffer’s face on 1 January is a day of work that buys nothing (the same argument as attendance_credentials). ⚠️ Every template belonging to a person whose employment did NOT carry over must be revoked in the same pass: a live face for somebody who no longer works here is a credential that punches unnoticed. SERVER-ONLY (bible s5.3).',
+  },
+  attendance_punch_faces: {
+    class: 'purge',
+    reason:
+      'One row per pilot face punch, with its selfie reference and embedding. Purged with attendance_punches, which it hangs from (children first); the retention purge (S3) deletes these rows after 90 days anyway. The selfie objects go with the other pilot stored_files.',
+  },
+
   // ---- T-182: the Lane B quarantine (Phase 4, lane B) -----------------------------------
   inbox_quarantine: {
     class: 'purge',

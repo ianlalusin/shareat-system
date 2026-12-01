@@ -331,11 +331,13 @@ export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void>
   );
 }
 
-export async function getLine(tx: Tx, orgId: string, storeId: string, lineId: string): Promise<TableSessionLineRow | undefined> {
-  const [row] = await tx
+/** One line of the store; `forUpdate` locks it, so a racing serve or cancel waits and the caller reads the settled served/cancelled quantities. */
+export async function getLine(tx: Tx, orgId: string, storeId: string, lineId: string, o: { forUpdate?: boolean } = {}): Promise<TableSessionLineRow | undefined> {
+  const q = tx
     .select()
     .from(tableSessionLines)
     .where(and(eq(tableSessionLines.id, lineId), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId)));
+  const [row] = await (o.forUpdate ? q.for('update') : q);
   return row;
 }
 

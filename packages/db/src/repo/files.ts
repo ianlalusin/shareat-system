@@ -202,7 +202,7 @@ export async function lockUnclaimedUploads(tx: Tx, orgId: string, personId: stri
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Purposes whose files are read through their own guarded rule (signature, staff photo, leave proof). */
-export const GUARDED_PURPOSES: readonly FilePurpose[] = ['staff_signature', 'staff_photo', 'leave_document'];
+export const GUARDED_PURPOSES: readonly FilePurpose[] = ['staff_signature', 'staff_photo', 'leave_document', 'punch_photo'];
 
 export interface FileReference {
   table: string;
@@ -240,6 +240,8 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   ref('settlement_uploads', 'pdf_file_id', ['channel_settlement_file']),
   // T-519 S1 (migration 0236): the scan of the signed agreement. Only its own purpose.
   ref('staff_deduction_agreements', 'evidence_file_id', ['staff_deduction_agreement']),
+  // T-659 S1 (migration 0299): the selfie of a face punch. Only its own purpose.
+  ref('attendance_punch_faces', 'photo_file_id', ['punch_photo']),
 ];
 
 export interface ReferenceRow {
