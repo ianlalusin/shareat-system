@@ -140,6 +140,7 @@ export * as posV2Repo from './repo/pos-v2';
 export * as posPreflightRepo from './repo/pos-preflight';
 export * as posStoreSetupRepo from './repo/pos-store-setup';
 export * as posStoreModeRepo from './repo/pos-store-mode';
+export * as storeMenuSetupRepo from './repo/store-menu-setup';
 export * as moneyAccountsRepo from './repo/money-accounts';
 export * as moneyTransfersRepo from './repo/money-transfers';
 export * as prepaidRepo from './repo/prepaid';
