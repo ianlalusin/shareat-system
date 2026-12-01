@@ -17,7 +17,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { businessDayRange, parseBusinessDate } from '@shareat/core/datetime';
+import { addDays, businessDayRange, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { AuthorizationError } from '@shareat/auth';
 import { menuRepo } from '@shareat/db';
 import { setMenuOffer, withdrawMenuOffer, setOptionOffer } from '@shareat/domain';
@@ -116,24 +116,30 @@ describe('I2 -- the offer in force at t is the row with the greatest effective_f
     expect(got[`${b.valueId}/online`], 'offered at the counter, withheld online').toBeUndefined();
   });
 
-  it('DATETIME: the database stores the Manila-midnight instant it is handed as 2026-11-30T16:00:00Z, never a business date, and resolves it exactly at that instant (the "form parses the time as UTC" mutant belongs to S4)', async () => {
+  it('DATETIME: the database stores the Manila-midnight instant it is handed (the previous day 16:00Z), never a business date, and resolves it exactly at that instant (the "form parses the time as UTC" mutant belongs to S4)', async () => {
     const c = await cast('i2e');
     const { variantId } = await rawItem(c);
     await rawRule(c, variantId);
+    // Dec-1 fix: the offer must start in the FUTURE (the database refuses a back-dated one), so the day is derived from the real clock
+    // (the day after tomorrow in Manila) instead of the literal 1 Dec 2026 that became "the past" on 1 Dec.
+    const day = addDays(toBusinessDate(), 2);
+    const dayBefore = addDays(day, -1);
     // What the S4 price form hands the domain: the Manila midnight, from @shareat/core/datetime, as an instant.
-    const manilaMidnight = businessDayRange(parseBusinessDate('2026-12-01')).start;
-    expect(manilaMidnight.toISOString()).toBe('2026-11-30T16:00:00.000Z');
+    const manilaMidnight = businessDayRange(parseBusinessDate(day)).start;
+    // Independent of the helper: Manila is UTC+8 with no DST, so its midnight is 16:00Z the day before.
+    const isoUtc = `${dayBefore}T16:00:00`;
+    expect(manilaMidnight.toISOString()).toBe(`${isoUtc}.000Z`);
 
     const o = await asOrg(c.orgId, (tx) =>
       setMenuOffer(c.admin, { storeId: c.storeA, variantId, channel: 'store', amount: '150.00', effectiveFrom: manilaMidnight }, tx));
     const [stored] = await sql<{ iso: string }[]>`
       select to_char(effective_from at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as iso from menu_offers where id = ${o.id}`;
-    expect(stored!.iso).toBe('2026-11-30T16:00:00Z');
+    expect(stored!.iso).toBe(`${isoUtc}Z`);
 
     const amountAt = async (at: Date) => (await offeredAt(c, at)).find((r) => r.variantId === variantId && !r.withdrawn)?.amount;
-    expect(await amountAt(new Date('2026-11-30T15:59:59.999Z')), '23:59:59.999 Manila on 30 Nov: not yet').toBeUndefined();
-    expect(await amountAt(new Date('2026-11-30T16:00:00.000Z')), '00:00 Manila on 1 Dec: in force').toBe('150.00');
-    expect(await amountAt(new Date('2026-12-01T00:00:00.000Z')), '08:00 Manila on 1 Dec: still in force').toBe('150.00');
+    expect(await amountAt(new Date(manilaMidnight.getTime() - 1)), '23:59:59.999 Manila the day before: not yet').toBeUndefined();
+    expect(await amountAt(new Date(manilaMidnight.getTime())), '00:00 Manila on the day: in force').toBe('150.00');
+    expect(await amountAt(new Date(manilaMidnight.getTime() + 8 * HOUR)), '08:00 Manila on the day: still in force').toBe('150.00');
   });
 });
 
