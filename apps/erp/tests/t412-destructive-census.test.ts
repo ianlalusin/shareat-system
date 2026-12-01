@@ -387,6 +387,8 @@ describe('DEF-654: no destructive SERVER ACTION hides behind a non-danger button
     'app/attendance/leave/actions.ts#voidLeaveAction': 'T-436: voids a leave day; a day frozen to a pay run is refused (LEAVE_DAY_PAID), so no posted money moves',
     // 5 Nov 2026 (BOSS pre-approved census entry, T-511 S5b): puts a rejected settlement day back to waiting for a decision; administrator only, audited, posts nothing.
     'app/channel-settlements/review/actions.ts#reopenDayAction': 'T-511 S5b: moves a rejected staged day back to waiting for a decision; nothing is posted, nothing is paid',
+    // T-668 (NEEDS APPROVAL, listed in the report): the kitchen takes what is still to serve on a line off the bill; the table is unpaid (a paid or voided table refuses it, in the domain and in the database), so nothing is posted yet.
+    'app/pos/kitchen/actions.ts#cancelLineAction': 'T-668: cancels what is still to serve on a line of an UNPAID table (paid or voided is refused by the domain and the guard trigger); POS v2 posts at payment, so no posted money moves',
   };
   // Tier P by BRANCH: a select-driven form (no danger button, no ConfirmDestructive) whose action only forgives money on one
   // branch. It cannot be a row in `rows` (those are controls with a ConfirmDestructive); it is classified here and asserted below.

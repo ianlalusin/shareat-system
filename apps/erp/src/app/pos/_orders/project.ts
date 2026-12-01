@@ -159,7 +159,7 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
     qty: l.qty,
     unitPrice: l.unitPrice,
     kitchenStatus: l.kitchenStatus,
-    servedQty: l.servedQty ?? 0,
+    servedQty: l.servedQty,
     note: l.note ?? null,
     optionNames: [],
     pending: false,

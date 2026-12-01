@@ -629,7 +629,9 @@ export async function cancelLine(tx: Tx, actor: Actor, input: { storeId: string;
  * applies exactly as at the till. A reason is required (the field rule's own sentence).
  */
 export async function cancelLineRemaining(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; reason: string } & LineApprovalInput, deps?: PosDeps): Promise<{ wrote: boolean }> {
-  if (!(await can(tx, actor, 'serve_pos_ticket', { storeId: input.storeId }))) await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  // serve_pos_ticket OR record_sale: ask the first quietly, and let authorize() judge (and refuse with its own sentence) the one that applies.
+  const capability = (await can(tx, actor, 'serve_pos_ticket', { storeId: input.storeId })) ? 'serve_pos_ticket' : 'record_sale';
+  await authorize(tx, actor, capability, { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   return cancelRemaining(tx, actor, { storeId: input.storeId, pairingId, lineId: input.lineId, reason: input.reason, deps, input, kitchen: true });
 }
