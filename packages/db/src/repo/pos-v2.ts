@@ -2083,3 +2083,33 @@ export async function refillServedCounts(tx: Tx, orgId: string, storeId: string,
      order by l.session_id, i.name`)) as unknown as { session_id: string; menu_item_id: string; name: string; served_qty: number }[];
   return rows.map((r) => ({ sessionId: r.session_id, menuItemId: r.menu_item_id, name: r.name, servedQty: Number(r.served_qty) }));
 }
+
+/**
+ * T-670 S3: what the POS needs to WARN (never block) about refill pacing - the package and refill lines of every OPEN dine-in table, with when each was asked for and last
+ * served. Cancelled lines are left out. The domain folds these into one `pacing` per table.
+ */
+export async function refillPacingFacts(tx: Tx, orgId: string, storeId: string) {
+  return tx
+    .select({
+      sessionId: tableSessionLines.sessionId,
+      kind: tableSessionLines.kind,
+      menuItemId: tableSessionLines.menuItemId,
+      qty: tableSessionLines.qty,
+      servedQty: tableSessionLines.servedQty,
+      cancelledQty: tableSessionLines.cancelledQty,
+      addedAtDevice: tableSessionLines.addedAtDevice,
+      servedAtDevice: tableSessionLines.servedAtDevice,
+    })
+    .from(tableSessionLines)
+    .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .where(
+      and(
+        eq(tableSessionLines.orgId, orgId),
+        eq(tableSessionLines.storeId, storeId),
+        eq(tableSessions.status, 'open'),
+        eq(tableSessions.mode, 'dine_in'),
+        inArray(tableSessionLines.kind, ['package', 'refill']),
+        sql`${tableSessionLines.cancelledQty} < ${tableSessionLines.qty}`,
+      ),
+    );
+}

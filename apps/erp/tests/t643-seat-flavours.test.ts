@@ -177,6 +177,8 @@ describe('the Refills screen for a table with seating flavours', () => {
   });
   const show = (seat: string[]) => act(async () => root.render(createElement(PosContext.Provider, { value: ctx(seat) }, createElement(Refills))));
   const pills = (meat: string) => [...host.querySelectorAll(`[role="group"][aria-label^="Flavour for ${meat}"] button`)] as HTMLButtonElement[];
+  // T-670: a meat is a toggle button, and its flavour pills show once it is picked.
+  const meat = (name: string) => [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button')].find((b) => (b.textContent ?? '').startsWith(name)) as HTMLButtonElement;
   const sendBtn = () => [...host.querySelectorAll('button')].find((b) => /^Send refill/.test(b.textContent ?? '')) as HTMLButtonElement;
 
   // MUTANT: Refills renders `m.flavours` without flavoursLedBy; or the "Flavours:" line is removed.
@@ -184,6 +186,7 @@ describe('the Refills screen for a table with seating flavours', () => {
     await show(['Spicy', 'garlic ']);
     await click(by('Stand 7'));
     expect(host.textContent).toContain('Flavours: Spicy, garlic');
+    await click(meat('Pork belly'));
     const p = pills('Pork belly');
     expect(p.map((b) => (b.textContent ?? '').replace(/\s*· Table's pick/, ''))).toEqual(['Spicy', 'Garlic', 'Sweet']);
     expect(p[0]!.textContent).toContain("Table's pick");
@@ -196,10 +199,10 @@ describe('the Refills screen for a table with seating flavours', () => {
   it('never pre-selects and never removes a pill; Send is still blocked until the cashier picks one (the T-566 guard)', async () => {
     await show(['Spicy', 'Garlic']);
     await click(by('Stand 7'));
+    await click(meat('Pork belly'));
     const p = pills('Pork belly');
     expect(p).toHaveLength(3);
     expect(p.every((b) => b.getAttribute('aria-pressed') === 'false')).toBe(true);
-    await click(by('More Pork belly'));
     expect(sendBtn().disabled).toBe(true); // flavour required, none chosen
     await click(by("Flavour Spicy (table's pick), Pork belly"));
     expect(sendBtn().disabled).toBe(false);
@@ -215,6 +218,7 @@ describe('the Refills screen for a table with seating flavours', () => {
     await click(by('Stand 7'));
     expect(host.textContent).not.toContain('Flavours:');
     expect(host.textContent).not.toContain("Table's pick");
+    await click(meat('Pork belly'));
     expect(pills('Pork belly').map((b) => b.textContent)).toEqual(['Sweet', 'Spicy', 'Garlic']);
   });
 });

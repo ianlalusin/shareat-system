@@ -21,6 +21,8 @@ import { priceSession, type PricedSession } from './price';
 import { isUniqueViolation, lockOpenSession } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
+import { foldRefillPacing } from './refill-pacing';
+import { getRefillTimings } from './refill-timings';
 import { DEPOSIT_ALREADY_USED, DEPOSIT_MORE_THAN_BILL, DEPOSIT_MORE_THAN_HELD, DEPOSIT_NOT_SEATED, DEPOSIT_NOT_THIS_TABLE } from './reservations';
 import {
   audit,
@@ -498,7 +500,10 @@ export async function listRefillableTables(tx: Tx, actor: Actor, input: { storeI
       for (const id of r.seatFlavourIds) if (!have.seatFlavourIds.includes(id)) have.seatFlavourIds.push(id);
     }
   }
-  return { tables: [...byTable.values()] };
+  // T-670 S3 (Ian, 1 Dec 2026: "Warn staff, let them send"): each table carries its pacing facts and the store's timings so the Refills tab can WARN. Advisory: nothing here blocks or records anything.
+  const pacing = foldRefillPacing(await posV2Repo.refillPacingFacts(tx, actor.orgId, input.storeId));
+  const timings = await getRefillTimings(tx, actor.orgId, input.storeId, new Date());
+  return { tables: [...byTable.values()].map((t) => ({ ...t, pacing: pacing.get(t.sessionId) ?? null, timings })) };
 }
 
 export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: string; stationId?: string }) {

@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
+import { firstServingWarning, meatWarnings } from '@shareat/domain/pos/refill-pacing';
 import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { newDeviceId } from '../_orders/ids';
@@ -46,6 +47,8 @@ export function Refills() {
   const [qtys, setQtys] = useState<Record<string, number>>({});
   const [flavours, setFlavours] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
+  // T-670 S3: the pacing warning has been shown once before Send; the next tap sends ("Warn staff, let them send").
+  const [warned, setWarned] = useState(false);
   const [heads, setHeads] = useState<Record<string, number>>({});
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -91,6 +94,10 @@ export function Refills() {
   // The chosen flavour of a meat, only while the menu still offers it.
   const flavourOf = (m: (typeof meats)[number]) => m.flavours.find((f) => f.id === flavours[m.itemId])?.id ?? null;
   const needsFlavour = meats.some((m) => (qtys[m.itemId] ?? 0) > 0 && m.flavourRequired && flavourOf(m) === null);
+  // T-670 S3 (Ian, 1 Dec 2026: "Warn staff, let them send"): advisory pacing warnings from the table's facts and the store's timings. They never disable anything.
+  const warnFor = (m: (typeof meats)[number]): string[] => (!m.isSide && now > 0 && table?.timings ? meatWarnings(m.name, table.pacing ?? undefined, m.itemId, table.timings, now) : []);
+  const firstWarn = now > 0 && table?.timings ? firstServingWarning(table.pacing ?? undefined, table.timings, now) : null;
+  const pickedWarnings = [...(picked > 0 && firstWarn ? [firstWarn] : []), ...meats.filter((m) => (qtys[m.itemId] ?? 0) > 0).flatMap(warnFor)];
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
 
   // One meat (a toggle: selected = one) or one side (a - / + stepper up to the side maximum), with its flavour pills and an optional note once it is picked.
@@ -98,7 +105,8 @@ export function Refills() {
     // T-654 S2: a meat the store marked sold out today ("may pork po") cannot be asked for: greyed here, and refused by the server too.
     const sold = blocksVariant(pos.soldOut ?? [], m.itemId, m.defaultVariantId);
     const qty = qtys[m.itemId] ?? 0;
-    const reset = () => (pendingIds.current = []);
+    const reset = () => ((pendingIds.current = []), setWarned(false));
+    const warns = warnFor(m);
     return (
       <li key={m.itemId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
         {m.isSide ? (
@@ -110,6 +118,9 @@ export function Refills() {
           <button type="button" data-erp-size="free" aria-pressed={qty > 0} disabled={sold} className={`${CHIP} min-w-0 text-left text-base ${qty > 0 ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink hover:bg-canvas'} ${sold ? 'text-muted line-through' : ''}`} onClick={() => (reset(), setQtys((q) => ({ ...q, [m.itemId]: qty > 0 ? 0 : 1 })))}>
             {m.name}
             {sold ? <span className="ml-2 text-sm font-semibold no-underline">Sold out today</span> : null}
+            {warns.map((w) => (
+              <span key={w} className="block text-xs font-normal">{w}</span>
+            ))}
           </button>
         )}
         {(pos.held?.has('record_sale') ?? false) && pos.paired && pos.online ? <SoldOutControl itemId={m.itemId} itemName={m.name} marks={pos.soldOut ?? []} onNote={setProblem} /> : null}
@@ -175,6 +186,7 @@ export function Refills() {
         }
       }
       pendingIds.current = [];
+      setWarned(false);
       setQtys({});
       setFlavours({});
       setNotes({});
@@ -267,7 +279,7 @@ export function Refills() {
               ) : tables.length === 0 ? (
                 <p className="text-sm text-muted">No table with a package is open.</p>
               ) : (
-                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), pendingIds.current = [], setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
+                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), pendingIds.current = [], setWarned(false), setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
               )}
               {table ? (
                 <>
@@ -288,8 +300,15 @@ export function Refills() {
               ) : null}
               {needsFlavour ? <p className="text-sm text-muted">Choose a flavour for each meat that needs one.</p> : null}
               {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
-              <button type="button" data-erp-size="free" className={SEND} disabled={!table || picked === 0 || busy || needsFlavour} onClick={() => void send()}>
-                {table ? `Send refill · ${table.label}` : 'Pick a stand'}
+              {pickedWarnings.length > 0 ? (
+                <ul aria-label="Pacing warnings" className="space-y-0.5 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-ink">
+                  {pickedWarnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <button type="button" data-erp-size="free" className={SEND} disabled={!table || picked === 0 || busy || needsFlavour} onClick={() => (pickedWarnings.length > 0 && !warned ? setWarned(true) : void send())}>
+                {table ? `${pickedWarnings.length > 0 && warned ? 'Send anyway' : 'Send refill'} · ${table.label}` : 'Pick a stand'}
               </button>
             </div>
           ) : (

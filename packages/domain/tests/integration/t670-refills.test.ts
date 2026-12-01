@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { RefusalError } from '@shareat/db';
-import { addLines, listRefillQueue, openStand, requestRefill } from '../../src/pos';
+import { addLines, listRefillableTables, listRefillQueue, openStand, requestRefill, serveLine } from '../../src/pos';
 import { editMenuItem } from '../../src/menu';
 import { asOrg, closeAll, fixture, makeServer0240, newStand, nowIso, sql, uuid, type Fx } from './_fixtures/t525-pos';
 import { insOptionOffer, insRule, newItem, newOption } from '../../../db/tests/integration/_fixtures/t401-menu';
@@ -119,5 +119,49 @@ describe('T-670 S1 - one per meat, sides keep a quantity', () => {
     await setup(f);
     const err = await sql`update menu_items set refill_is_side = true where id = ${f.menu.pork.itemId}`.then(() => null, (e: unknown) => e);
     expect(String((err as Error | null)?.message)).toContain('menu_items_refill_side_check');
+  });
+});
+
+describe('T-670 S3 - the refill tables carry the pacing facts (advisory: nothing is blocked or recorded)', () => {
+  const tableOf = async (f: Fx, x: { sessionId: string; server: Fx['counter'] }) => {
+    const r = await asOrg(f.orgId, (tx) => listRefillableTables(tx, x.server, { storeId: f.storeId }));
+    return r.tables.find((t) => t.sessionId === x.sessionId)!;
+  };
+
+  it('a fresh table: the package is sent and not served, no meat has facts, and the store timings are there', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    const t = await tableOf(f, x);
+    expect(t.timings).toEqual({ cooldownSeconds: 60, stillInKitchenMinutes: 10, firstServingMinutes: 20 });
+    expect(t.pacing!.packageAddedAt).not.toBeNull();
+    expect(t.pacing!.packageServedAt).toBeNull();
+    expect(t.pacing!.meats).toEqual({});
+  });
+
+  it('a refill asked for is "in the kitchen"; once served it is "last served" and no longer waiting; serving the package fills the first serving', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    const l = row(x.refill.itemId);
+    await ask(f, x, [l]);
+    let t = await tableOf(f, x);
+    expect(t.pacing!.meats[x.refill.itemId]!.inKitchenSince).not.toBeNull();
+    expect(t.pacing!.meats[x.refill.itemId]!.lastServedAt).toBeNull();
+    await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: l.lineId, servedAtDevice: nowIso() }));
+    t = await tableOf(f, x);
+    expect(t.pacing!.meats[x.refill.itemId]!.inKitchenSince).toBeNull();
+    expect(t.pacing!.meats[x.refill.itemId]!.lastServedAt).not.toBeNull();
+    const [pkg] = await sql<{ id: string }[]>`select id from table_session_lines where session_id = ${x.sessionId} and kind = 'package'`;
+    await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: pkg!.id, servedAtDevice: nowIso() }));
+    expect((await tableOf(f, x)).pacing!.packageServedAt).not.toBeNull();
+  });
+
+  it('it is advisory: a refill asked for right after a serve is still written (the server records nothing new, blocks nothing)', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    const l = row(x.refill.itemId);
+    await ask(f, x, [l]);
+    await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: l.lineId, servedAtDevice: nowIso() }));
+    expect(await ask(f, x, [row(x.refill.itemId)])).toEqual({ wrote: true });
+    expect(await rows(x.sessionId)).toHaveLength(2);
   });
 });
