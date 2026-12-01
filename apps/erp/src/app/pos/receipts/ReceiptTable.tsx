@@ -8,7 +8,9 @@
 import { useEffect, useState } from 'react';
 import { money, add } from '@shareat/core/money';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { Dialog, ROW_LINK_STRETCH, Table, Td, NumTd, Th } from '@/components/ui';
+import { Dialog, Table, Td, NumTd, Th } from '@/components/ui';
+// Imported from the file itself (not the barrel) so the touch-target census can read the class statically.
+import { ROW_LINK_STRETCH } from '@/components/ui/Table';
 import { peso } from '@/lib/format';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import type { PrintLayout } from '@/lib/pos-print/types';
