@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { POS_POLL_INTERVAL_MS } from './constants';
 import { initialPosState, pollPosState, type PosState } from './pos-state';
-import { posPollGate } from './poll-gate';
+import { fetchWithTimeout, posPollGate } from './poll-gate';
 
 /** T-527: the drain dispatches this on `document` after it removed events; the poll answers at once instead of waiting for its next beat. */
 export const POS_STATE_REFRESH_EVENT = 'pos-state-refresh';
@@ -24,14 +24,14 @@ export function usePosState(storeId: string | null): PosState {
     setState(initialPosState);
     let stopped = false;
     // POS-FIX: the gate is module-level (poll-gate.ts), so a re-mount cannot start a second request while one is out, or fire within a second of the last.
-    const tick = (force = false) =>
+    const tick = (force = false, ignoreGap = false) =>
       posPollGate.run(storeId, async () => {
-        const next = await pollPosState({ fetch: (...a) => fetch(...a), storeId, visibilityState: () => document.visibilityState }, latest.current);
+        const next = await pollPosState({ fetch: fetchWithTimeout((...a) => fetch(...a)), storeId, visibilityState: () => document.visibilityState }, latest.current);
         if (!stopped && next !== latest.current) setState(next);
-      }, force);
+      }, force, ignoreGap);
     const onRefresh = (e: Event) => (e as CustomEvent<{ waits: Promise<unknown>[] }>).detail.waits.push(tick(true));
     document.addEventListener(POS_STATE_REFRESH_EVENT, onRefresh);
-    void tick();
+    void tick(false, true); // a remount must not leave the body null for the gap
     const timer = setInterval(() => void tick(), POS_POLL_INTERVAL_MS);
     // Coming back to a visible tab refreshes at once instead of waiting for the next beat.
     const onVisible = () => document.visibilityState === 'visible' && void tick();

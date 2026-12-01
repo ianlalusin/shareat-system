@@ -13,3 +13,9 @@ export function tillSentenceFor(err: unknown): string {
   }
   return TILL_COULD_NOT_LOAD;
 }
+
+/** POS-FIX: what to log for a Till load failure: null for a refusal (the plain sentence is the whole story), else the error's name and code (as pos-api.ts logs). */
+export function tillLogFields(err: unknown): { route: string; errorName: string; code: string | undefined } | null {
+  if (err instanceof RefusalError) return null;
+  return { route: '/pos/till', errorName: err instanceof Error ? err.name : typeof err, code: (err as { code?: string } | null)?.code };
+}

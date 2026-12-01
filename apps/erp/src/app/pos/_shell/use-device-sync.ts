@@ -13,8 +13,8 @@ import { heldSalesCount, nextHeldOrigins, sendableEvents } from './held-sales';
 import { POS_STATE_REFRESH_EVENT } from './use-pos-state';
 import { browserPromoteJar, promoteAfterTabletSignIn } from './pending-verifier';
 import { showNeedsInternetOnce } from './offline-band';
-import { armSnapshotRetry, shouldRetrySnapshot } from './snapshot-retry';
-import { refreshSnapshot, snapshotNextChangeAt, type SnapshotBody } from './snapshot-sync';
+import { armSnapshotRetry, guardOverlap, shouldRetrySnapshot } from './snapshot-retry';
+import { readSnapshotOrKeep, refreshSnapshot, snapshotNextChangeAt, type SnapshotBody } from './snapshot-sync';
 import { restoredOfflineActor, type OfflineActor } from './offline-actor';
 import { paymentPartOf, type SnapshotPaymentPart } from './payment-part';
 import type { SnapshotStaff } from './verifier-expiry';
@@ -188,15 +188,18 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     if (!paired) return;
     let stopped = false;
     let first = true;
-    const run = async () => {
+    const run = guardOverlap(async () => {
       const result = await refreshSnapshot({ fetch: (...a) => fetch(...a), nowMs: Date.now() });
       if (stopped) return;
       if (result.kind === 'unpaired') setUnpaired(true);
       setSnapshotReason(result.kind === 'failed' ? result.reason : null);
-      const snap = await readSnapshot().catch((err: unknown) => {
-        setSnapshotReason(`this tablet could not read its saved menu (${err instanceof Error ? err.name : 'Error'})`);
-        return null;
-      });
+      const read = await readSnapshotOrKeep(readSnapshot);
+      if (read.kept) {
+        // A transient read error must not blank a good in-memory menu (A6): keep the previous snapshot and usable, only record why.
+        setSnapshotReason(read.reason);
+        return;
+      }
+      const snap = read.snap;
       if (stopped) return;
       setSnapshot(snap);
       setUsable(isSnapshotUsable(snap, Date.now(), POS_OFFLINE_SNAPSHOT_MAX_AGE_MS));
@@ -204,7 +207,7 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
         first = false;
         await promoteAfterTabletSignIn({ storage: window.sessionStorage, jar: browserPromoteJar(), staff: staffOf(snap), personId, nowMs: Date.now() }).catch(() => undefined);
       }
-    };
+    });
     refreshRef.current = run;
     void run();
     const timer = setInterval(run, POS_SNAPSHOT_REFRESH_MS);

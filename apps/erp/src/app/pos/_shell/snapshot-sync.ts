@@ -3,6 +3,7 @@
  * who left the staff list; a 304 only stamps the fetch time; any failure keeps the cached copy exactly as it was (A6: never blank it).
  */
 import { bindPairing, resumeAbove, saveSnapshot, touchSnapshot, readSnapshot, type CachedSnapshot } from '@/lib/pos-device';
+import { fetchWithTimeout } from './poll-gate';
 import { expireRevokedVerifiers, type SnapshotStaff } from './verifier-expiry';
 
 export interface SnapshotBody {
@@ -79,7 +80,7 @@ export async function refreshSnapshot(deps: { fetch: typeof fetch; nowMs: number
     const cached = await readSnapshot();
     const headers = new Headers();
     if (cached?.etag) headers.set('if-none-match', cached.etag);
-    const res = await deps.fetch('/api/pos/snapshot', { credentials: 'same-origin', headers });
+    const res = await fetchWithTimeout(deps.fetch)('/api/pos/snapshot', { credentials: 'same-origin', headers });
     if (res.status === 304) {
       // T-559 R3: a boundary that changed nothing visible still moves the next-change time; without it the shell's timer would be dead.
       const next = res.headers.get('x-next-change-at');
@@ -100,6 +101,17 @@ export async function refreshSnapshot(deps: { fetch: typeof fetch; nowMs: number
     return { kind: 'updated' };
   } catch (err) {
     const name = err instanceof Error ? err.name : 'Error';
-    return fail(name === 'TypeError' ? 'the tablet could not reach the server' : `this tablet could not save the menu (${name})`);
+    return fail(name === 'TypeError' || name === 'TimeoutError' || name === 'AbortError' ? 'the tablet could not reach the server' : `this tablet could not save the menu (${name})`);
+  }
+}
+
+/**
+ * POS-FIX: the shell's cache read after a refresh. A read error is NOT "no snapshot": the caller keeps the menu it already holds (A6) and only records why.
+ */
+export async function readSnapshotOrKeep(read: () => Promise<CachedSnapshot | null>): Promise<{ kept: false; snap: CachedSnapshot | null } | { kept: true; reason: string }> {
+  try {
+    return { kept: false, snap: await read() };
+  } catch (err) {
+    return { kept: true, reason: `this tablet could not read its saved menu (${err instanceof Error ? err.name : 'Error'})` };
   }
 }

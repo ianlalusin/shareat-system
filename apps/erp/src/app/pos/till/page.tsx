@@ -10,7 +10,7 @@ import { withOrgPrincipal } from '../../expenses/lib';
 import { printSettingsOf } from '../_payment/logic';
 import { TillView } from '../_till/TillView';
 import { zSlipView, type ReadingJson } from '../_till/slips';
-import { tillSentenceFor } from './refusal';
+import { tillLogFields, tillSentenceFor } from './refusal';
 import { effectiveStore, pairingInOrg, storeRefused } from '../lib';
 
 export const metadata = { title: 'Till — Shareat POS' };
@@ -54,7 +54,8 @@ export default async function PosTillPage({ searchParams }: { searchParams: Prom
   try {
     data = await loadTill(actor, requested);
   } catch (err) {
-    logger.warn({ route: '/pos/till', errorName: err instanceof Error ? err.name : typeof err }, 'pos till: could not load');
+    const fields = tillLogFields(err);
+    if (fields) logger.error(fields, 'pos till: could not load');
     return (
       <Page density="table">
         <Banner tone="warning">{tillSentenceFor(err)}</Banner>

@@ -84,8 +84,8 @@ export function openDeviceDb(): Promise<IDBDatabase> {
       db.onversionchange = () => db.close();
       resolve(db);
     };
-    // POS-FIX: a connection held open elsewhere (an old tab, a WebView that kept one) leaves the open waiting forever: say so instead of hanging.
-    request.onblocked = () => reject(Object.assign(new Error('The device store is held open by another window.'), { name: 'BlockedError' }));
+    // `onblocked` can fire briefly during an upgrade and then succeed (onsuccess follows): never reject here, the sale write must WAIT, not fail.
+    request.onblocked = () => undefined;
     request.onerror = () => reject(request.error ?? new Error('Could not open the device store.'));
   });
 }

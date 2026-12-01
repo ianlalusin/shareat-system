@@ -10,8 +10,22 @@ export function shouldRetrySnapshot(s: { paired: boolean; online: boolean; usabl
 }
 
 /** Runs `run` every `intervalMs`, and at once when `immediate`. Returns the stop function. */
-export function armSnapshotRetry(run: () => void, o: { intervalMs?: number; immediate?: boolean } = {}): () => void {
+export function armSnapshotRetry(run: () => unknown, o: { intervalMs?: number; immediate?: boolean } = {}): () => void {
   if (o.immediate) run();
   const t = setInterval(run, o.intervalMs ?? POS_SNAPSHOT_RETRY_MS);
   return () => clearInterval(t);
+}
+
+/** Overlap guard: a call made while the previous one is still running does nothing (a retry tick, the 5-minute beat and the menu clock can coincide). */
+export function guardOverlap(fn: () => Promise<void>): () => Promise<void> {
+  let running = false;
+  return async () => {
+    if (running) return;
+    running = true;
+    try {
+      await fn();
+    } finally {
+      running = false;
+    }
+  };
 }
