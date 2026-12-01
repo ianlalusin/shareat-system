@@ -182,3 +182,6 @@ export const actingPersonId = (offlineActor: { personId: string } | null, sessio
 
 /** Row 447: only a paired store tablet writes orders. Any other browser reads them. */
 export const ordersAccess = (a: { paired: boolean }): { canWrite: boolean; note: string | null } => (a.paired ? { canWrite: true, note: null } : { canWrite: false, note: POS_READ_ONLY_NOTE });
+
+/** The kitchen's own short list for cancelling a line (matches v1 and Ian's words); "Other" is typed and is not a reason on its own. */
+export const KITCHEN_CANCEL_REASONS = ['Out of stock', 'Customer request', 'Wrong order', 'Other'];

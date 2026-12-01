@@ -1542,7 +1542,7 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     mode: 'always',
     kind: 'history_guard',
     reason:
-      'No line is inserted into a paid or voided session (reads the PARENT session status, as journal_lines does for its entry); kitchen_status moves queued -> served | cancelled once; every other column is frozen (0238, T-523 R5).',
+      'No line is inserted into a paid or voided session (reads the PARENT session status, as journal_lines does for its entry); kitchen_status moves queued -> served | cancelled once; served_qty / cancelled_qty only go up and cancelled_qty never rises on a paid or voided session; every other column is frozen (0238, T-523 R5; 0302, T-668).',
   },
   pos_sales_receipts_session_guard: {
     table: 'pos_sales_receipts',

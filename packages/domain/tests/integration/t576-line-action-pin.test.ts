@@ -108,7 +108,7 @@ describe('T-576 rule OFF (the default) - exactly today (regression)', () => {
     expect(await discountStatus(id)).toBe('removed');
     expect(await review(t.f)).toHaveLength(0);
     const [row] = await auditRows(t.f, 'pos.line_cancelled');
-    expect(row!.after, 'rule off: the audit row is the one written before this task').toEqual({ status: 'cancelled', reason: 'Wrong order' });
+    expect(row!.after, 'rule off: the audit row is the one written before this task').toEqual({ status: 'cancelled', reason: 'Wrong order', qty: 1, cancelledQty: 1 });
   });
 
   it('an approval sent while the rule is off is ignored (even a bogus one): still applied, no approver recorded', async () => {
