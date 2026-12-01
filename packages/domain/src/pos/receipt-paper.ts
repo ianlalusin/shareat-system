@@ -1,0 +1,121 @@
+/**
+ * "Open a receipt" on /pos/receipts: the figures of one SAVED sales receipt, in the shape the receipt text is laid out from (`ReceiptView` in apps/erp pos-print), so the screen and a
+ * reprint show the paper exactly as `formatReceipt` prints it. No new rule: every figure is a frozen receipt row, except the VAT split, which is the receipt's own lines through
+ * `priceSession` (the function that printed it) and is left out (null: no VAT block) if that does not reproduce the stored total, rather than printing a wrong one.
+ * Needs `record_sale` at the store (the same as the list it opens from). A receipt of another store answers 'gone'.
+ */
+import { fromCentavos, money, toCentavos } from '@shareat/core/money';
+import type { Actor } from '@shareat/auth';
+import { posV1Repo, posV2Repo, type Tx } from '@shareat/db';
+import { gone } from '../shared/refusal';
+import { priceSession } from './price';
+import { standLabel } from './stand-label';
+import { businessDateAndRules, requireStoreScope, uuidInput, type PosDeps } from './shared';
+
+const pad = (n: number, w: number) => String(n).padStart(w, '0');
+
+export interface ReceiptPaper {
+  receiptNo: string;
+  /** ISO text; the screen makes the Manila-time text. */
+  issuedAt: string;
+  tableLabel: string | null;
+  heads: number | null;
+  cashierName: string;
+  lines: { name: string; qty: number; unitPrice: string; gross: string; net: string; discounts: { label: string; qty: number; amount: string }[] }[];
+  subtotal: string;
+  discountTotal: string;
+  total: string;
+  charges: { name: string; qty: number; amount: string }[];
+  /** total + charges; present only when there are charges. */
+  amountDue: string | null;
+  deposit: string | null;
+  tenders: { name: string; amount: string; reference: string | null; toCheck: boolean }[];
+  change: string;
+  diners: { dinerNo: number; kind: 'senior' | 'pwd'; holderName: string; idNumber: string }[];
+  offline: boolean;
+  /** Null: the VAT block is left off (the split could not be reproduced from the saved lines). */
+  vat: null | { vatableSales: string; vatExemptSales: string; vatAmount: string; vatRemovedForScPwd: string; scPwdDiscount: string; vatPercentBasisPoints: number };
+}
+
+export async function receiptPaperOf(tx: Tx, actor: Actor, input: { storeId: string; receiptId: string }, deps?: PosDeps): Promise<ReceiptPaper> {
+  await requireStoreScope(tx, actor, input.storeId);
+  const orgId = actor.orgId;
+  const receipt = await posV2Repo.getSalesReceipt(tx, orgId, input.storeId, uuidInput(input.receiptId, 'The receipt'));
+  if (!receipt) throw gone('pos: receipt not found', 'receipt');
+  const storeCode = (await posV2Repo.getStoreCode(tx, orgId, input.storeId)) ?? '';
+  const terminalNo = (await posV2Repo.getTerminalNoById(tx, orgId, receipt.terminalId)) ?? 0;
+  const receiptNo = `${storeCode}-${pad(terminalNo, 2)}-${pad(receipt.terminalSeq, 6)}`;
+  const lines = await posV2Repo.listReceiptLines(tx, orgId, [receipt.id]);
+  const discounts = await posV2Repo.listReceiptLineDiscounts(tx, orgId, lines.map((l) => l.id));
+  const charges = await posV2Repo.listReceiptCharges(tx, orgId, [receipt.id]);
+  const pays = await posV2Repo.listReceiptPayments(tx, orgId, receipt.id);
+  const payRows = await posV2Repo.listPaymentRowsOfReceipts(tx, orgId, [receipt.id]);
+  const tenderName = new Map((await posV1Repo.listTendersByStore(tx, orgId, input.storeId)).map((t) => [t.id, t.name]));
+  const session = await posV2Repo.getTableSession(tx, orgId, input.storeId, receipt.tableSessionId);
+  const stand = session?.standId ? await posV2Repo.getStand(tx, orgId, input.storeId, session.standId) : undefined;
+  const names = await posV2Repo.listPersonNames(tx, orgId, [receipt.cashierId]);
+  const statutory = await posV2Repo.listReceiptStatutory(tx, orgId, input.storeId, receipt.id, receiptNo);
+
+  const change = payRows.reduce((a, p) => a + toCentavos(money(p.changeGiven)), 0n);
+  const deposit = toCentavos(money(receipt.depositApplied));
+  const chargeTotal = toCentavos(money(receipt.chargeTotal));
+
+  // The VAT split: the saved lines through the pricing function, with the rates of the day it was sold. Kept only when it reproduces what was saved.
+  let vat: ReceiptPaper['vat'] = null;
+  try {
+    const sessionLines = new Map((session ? await posV2Repo.listSessionLines(tx, orgId, input.storeId, session.id) : []).map((l) => [l.id, l]));
+    const { rules } = await businessDateAndRules(tx, orgId, input.storeId, deps, receipt.issuedAtDevice);
+    const vatRegistered = (await posV2Repo.getOrgTaxType(tx, orgId)) === 'vat';
+    const priced = priceSession({
+      vatRegistered,
+      vatPercentBasisPoints: rules.vatPercentBasisPoints,
+      scPwdPercentBasisPoints: rules.scPwdPercentBasisPoints,
+      lines: lines.map((l) => ({
+        lineId: l.id,
+        qty: l.qty,
+        unitPrice: l.unitPrice,
+        bundleHeads: l.sessionLineId ? (sessionLines.get(l.sessionLineId)?.bundleHeads ?? null) : null,
+        discounts: discounts.filter((d) => d.receiptLineId === l.id).map((d) => ({ discountId: d.id, kind: d.kind, valueType: d.valueType, value: d.value, qty: d.qty })),
+      })),
+    });
+    const same = (a: string, b: string) => toCentavos(money(a)) === toCentavos(money(b));
+    if (same(priced.total, receipt.total) && lines.every((l, i) => same(priced.lines[i]!.net, l.net))) {
+      const statutoryIds = new Set(discounts.filter((d) => d.kind === 'senior' || d.kind === 'pwd').map((d) => d.id));
+      let sc = 0n;
+      for (const pl of priced.lines) for (const d of pl.discounts) if (statutoryIds.has(d.discountId)) sc += toCentavos(d.discountAmount);
+      vat = { ...priced.vat, scPwdDiscount: String(fromCentavos(sc)), vatPercentBasisPoints: Number(rules.vatPercentBasisPoints) };
+    }
+  } catch {
+    vat = null;
+  }
+
+  return {
+    receiptNo,
+    issuedAt: receipt.issuedAtDevice.toISOString(),
+    tableLabel: stand ? standLabel(stand) : null,
+    heads: session && stand ? Math.max(session.headsCashier, session.headsServer ?? 0) : null,
+    cashierName: names.get(receipt.cashierId) ?? '',
+    lines: lines.map((l) => ({
+      name: l.name,
+      qty: l.qty,
+      unitPrice: l.unitPrice,
+      gross: l.gross,
+      net: l.net,
+      discounts: discounts.filter((d) => d.receiptLineId === l.id).map((d) => ({ label: d.label, qty: d.qty, amount: String(fromCentavos(toCentavos(money(d.vatRemoved)) + toCentavos(money(d.discountAmount)))) })),
+    })),
+    subtotal: receipt.subtotal,
+    discountTotal: receipt.discountTotal,
+    total: receipt.total,
+    charges: charges.map((c) => ({ name: c.name, qty: c.qty, amount: c.amount })),
+    amountDue: chargeTotal > 0n ? String(fromCentavos(toCentavos(money(receipt.total)) + chargeTotal)) : null,
+    deposit: deposit > 0n ? String(fromCentavos(deposit)) : null,
+    tenders: pays.map((p) => ({ name: tenderName.get(p.tenderId) ?? 'Tender', amount: p.amount, reference: p.referenceNo, toCheck: p.toCheck })),
+    change: String(fromCentavos(change)),
+    diners: statutory
+      .filter((s) => s.dinerNo !== null)
+      .map((s) => ({ dinerNo: s.dinerNo!, kind: s.kind, holderName: s.holderName.trim(), idNumber: s.idNumber.trim() }))
+      .sort((a, b) => a.dinerNo - b.dinerNo),
+    offline: receipt.offline,
+    vat,
+  };
+}
