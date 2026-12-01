@@ -13,7 +13,8 @@ import { heldSalesCount, nextHeldOrigins, sendableEvents } from './held-sales';
 import { POS_STATE_REFRESH_EVENT } from './use-pos-state';
 import { browserPromoteJar, promoteAfterTabletSignIn } from './pending-verifier';
 import { showNeedsInternetOnce } from './offline-band';
-import { refreshSnapshot, snapshotNextChangeAt, type SnapshotBody } from './snapshot-sync';
+import { armSnapshotRetry, guardOverlap, shouldRetrySnapshot } from './snapshot-retry';
+import { readSnapshotOrKeep, refreshSnapshot, snapshotNextChangeAt, type SnapshotBody } from './snapshot-sync';
 import { restoredOfflineActor, type OfflineActor } from './offline-actor';
 import { paymentPartOf, type SnapshotPaymentPart } from './payment-part';
 import type { SnapshotStaff } from './verifier-expiry';
@@ -60,6 +61,8 @@ export interface DeviceSync {
   setResultsHandler: (handler: ((sent: PosEvent[], results: PosEventResult[]) => void) | null) => void;
   /** True once the first refresh finished and there is still no usable snapshot: the tablet has never been online here. */
   needsInternet: boolean;
+  /** POS-FIX: why the last menu refresh failed, in plain words (null when it did not). Shown small under the banner. */
+  snapshotReason: string | null;
   unpaired: boolean;
   pending: number;
   sending: boolean;
@@ -109,6 +112,8 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
   // null until the first refresh finished; then whether the cached snapshot is inside the offline limit.
   const [usable, setUsable] = useState<boolean | null>(null);
   const [unpaired, setUnpaired] = useState(false);
+  const [snapshotReason, setSnapshotReason] = useState<string | null>(null);
+  const wasOnline = useRef(online);
   const [pending, setPending] = useState(0);
   const [pendingEvents, setPendingEvents] = useState<PosEvent[]>([]);
   const [pendingLoaded, setPendingLoaded] = useState(false);
@@ -183,11 +188,18 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     if (!paired) return;
     let stopped = false;
     let first = true;
-    const run = async () => {
+    const run = guardOverlap(async () => {
       const result = await refreshSnapshot({ fetch: (...a) => fetch(...a), nowMs: Date.now() });
       if (stopped) return;
       if (result.kind === 'unpaired') setUnpaired(true);
-      const snap = await readSnapshot();
+      setSnapshotReason(result.kind === 'failed' ? result.reason : null);
+      const read = await readSnapshotOrKeep(readSnapshot);
+      if (read.kept) {
+        // A transient read error must not blank a good in-memory menu (A6): keep the previous snapshot and usable, only record why.
+        setSnapshotReason(read.reason);
+        return;
+      }
+      const snap = read.snap;
       if (stopped) return;
       setSnapshot(snap);
       setUsable(isSnapshotUsable(snap, Date.now(), POS_OFFLINE_SNAPSHOT_MAX_AGE_MS));
@@ -195,7 +207,7 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
         first = false;
         await promoteAfterTabletSignIn({ storage: window.sessionStorage, jar: browserPromoteJar(), staff: staffOf(snap), personId, nowMs: Date.now() }).catch(() => undefined);
       }
-    };
+    });
     refreshRef.current = run;
     void run();
     const timer = setInterval(run, POS_SNAPSHOT_REFRESH_MS);
@@ -205,6 +217,14 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
       clearInterval(timer);
     };
   }, [paired, personId]);
+
+  // POS-FIX: while online and the menu is unusable, try again every 30 s, and at once when the connection comes back; stop when usable.
+  useEffect(() => {
+    const cameBack = online && !wasOnline.current;
+    wasOnline.current = online;
+    if (!shouldRetrySnapshot({ paired, online, usable, unpaired })) return;
+    return armSnapshotRetry(() => void refreshRef.current?.(), { immediate: cameBack });
+  }, [paired, online, usable, unpaired]);
 
   // T-559 R3: a scheduled price change is fetched when it is due, not up to 5 minutes later. A 304 moves `nextChangeAt` (touchSnapshot), which re-arms this; a
   // time already past arms nothing, so a stale time cannot loop.
@@ -276,6 +296,7 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     requestDrain,
     setResultsHandler,
     needsInternet: showNeedsInternetOnce({ paired, snapshotUsable: usable, unpaired }),
+    snapshotReason,
     unpaired,
     pending,
     sending,

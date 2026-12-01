@@ -50,7 +50,10 @@ const tag = (p: string): string => `${p}-${Date.now()}-${++seq}`;
 export async function s7World(sql: postgres.Sql, hint: string, o: { loanPeriods?: boolean } = {}): Promise<S7World> {
   const w = await world3(sql, `s7a-${hint}`, { periods: o.loanPeriods !== false });
   await seedExpenseCategories(sql, w.orgId);
-  await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${w.orgId}, '2026-10-01', '2026-10-31', 'open'), (${w.orgId}, '2026-11-01', '2026-11-30', 'open')`;
+  // Dec-1 fix: Oct + Nov 2026 AND every month up to the one after today (Manila), so "today" always has an open period whatever date the suite runs on.
+  await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status)
+    select ${w.orgId}, m::date, (m + interval '1 month' - interval '1 day')::date, 'open'
+      from generate_series(date '2026-10-01', greatest(date '2026-11-01', (date_trunc('month', (now() at time zone 'Asia/Manila')) + interval '1 month')::date), interval '1 month') as m`;
   const manager = async (name: string): Promise<Actor> => {
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${w.orgId}, ${name}) returning id`;
     await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${w.orgId}, 'manager')`;

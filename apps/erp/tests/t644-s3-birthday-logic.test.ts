@@ -510,7 +510,7 @@ describe('the player: a plain audio element, no native plugin', () => {
 describe('wiring', () => {
   it('the prompt is mounted by the shell for every tab, not by the Lobby tab, and the order sheet holds the flag that turns the dialog into a banner [kills: a birthday poll mounted on one tab only, a dialog over an open sheet]', () => {
     const shell = read('_shell/PosShell.tsx');
-    expect(shell).toMatch(/<BirthdayPrompt storeId=\{pairedStoreId !== null && caps\.has\('record_sale'\) \? storeId : null\} online=\{state\.online && !actor\} \/>/);
+    expect(shell).toMatch(/<BirthdayPrompt storeId=\{songShown \? storeId : null\} online=\{state\.online && !actor\} \/>/);
     expect(read('_lobby/Lobby.tsx')).not.toContain('BirthdayPrompt');
     expect(read('lobby/page.tsx')).not.toContain('BirthdayPrompt');
     expect(read('_orders/OrderDialogs.tsx')).toMatch(/useHoldSheetOpen\(\)/);

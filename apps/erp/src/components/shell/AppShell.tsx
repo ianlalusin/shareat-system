@@ -21,6 +21,7 @@ import { withOrgPrincipal } from '../../app/expenses/lib';
 import { heldFor } from '../../lib/page-access';
 import { commissaryCatalogueRepo, personsRepo } from '@shareat/db';
 import { currentSession } from '../../lib/session';
+import { showBackToPos } from '../../lib/back-to-pos-server';
 import { GROUPS } from '../nav';
 import { commissaryNavAllowed, navHrefAllowed } from '../../lib/route-capability';
 import { KIOSK_HEADER } from './kiosk';
@@ -60,12 +61,14 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
    */
   // ⛔ Principalled — see `page-access.tsx`'s note. T-231.
   // DEF-803: the commissary usage rides the same transaction - one more cheap query, not one per link.
-  const [held, { usage, signedInAs }] = await Promise.all([
+  const [held, { usage, signedInAs, backToPos }] = await Promise.all([
     heldFor(session.actor.orgId, session.actor.personId), // T-602 S3: shared with the page's own gate for this request
     withOrgPrincipal(session.actor.orgId, async (tx) => ({
       usage: await commissaryCatalogueRepo.commissaryUsage(tx, session.actor.orgId),
       // DEF-271: the sign-out controls name the person, so a shared back-office PC shows who it is about to end.
       signedInAs: (await personsRepo.getPersonById(tx, session.actor.orgId, session.actor.personId))?.displayName ?? null,
+      // POS-FIX: the way back to /pos from any ERP page.
+      backToPos: await showBackToPos(tx, session.actor, (await heldFor(session.actor.orgId, session.actor.personId)) as ReadonlySet<string>),
     })),
   ]);
   // T-652: the Ask ERP tab floats over the page, so while it renders the workspace keeps bottom room and the last control on every page can scroll clear of it.
@@ -80,7 +83,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       {/* T-537: first in DOM = first Tab stop, so keyboard users skip the sidebar (WCAG 2.4.1). Hidden until focused; see `.erp-skip-link`. */}
       <a href="#erp-main" className="erp-skip-link">Skip to content</a>
       <div className="flex min-h-dvh">
-        <Sidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} />
+        <Sidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} backToPos={backToPos} />
         <div className="flex min-w-0 flex-1 flex-col">
           <TopBar signedInAs={signedInAs} />
           <main id="erp-main" tabIndex={-1} className={`erp-workspace min-w-0 flex-1${askErp ? ` ${ASK_ERP_CLEARANCE}` : ""}`}><PhoneTableCards><Suspense fallback={null}><ScreenState scope={`${session.actor.orgId}:${session.actor.personId}`} /></Suspense><Breadcrumbs held={[...held]} />{children}</PhoneTableCards></main>

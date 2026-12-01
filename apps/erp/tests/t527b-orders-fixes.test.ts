@@ -426,7 +426,7 @@ describe('the seat/add panel keyboard', () => {
     const onClose = vi.fn();
     let release: (v: string | null) => void = () => undefined;
     await panel(onClose, () => new Promise<string | null>((r) => (release = r)));
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Stand 4"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Table 4"]')!.click());
     await act(async () => void [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.startsWith('Start order'))!.click());
     await esc();
     expect(onClose).not.toHaveBeenCalled();
