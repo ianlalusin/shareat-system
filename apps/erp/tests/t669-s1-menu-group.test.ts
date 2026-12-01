@@ -1,6 +1,6 @@
 /**
  * T-669 S1 (Ian, 30 Nov 2026: "one Menu group"): the sidebar has ONE Menu group holding Items, Prices & menu hours, Tables and Kitchen stations
- * (Refill rules joins it in S2). `/menu` moved out of Inventory; nothing else was dropped. Every link must resolve to a page and be gated.
+ * (S2 added Refill rules). `/menu` moved out of Inventory; nothing else was dropped. Every link must resolve to a page and be gated.
  */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -15,7 +15,7 @@ describe('T-669 S1 - one Menu group', () => {
   const menu = GROUPS.filter((g) => g.label === 'Menu');
   it('exactly one group is called Menu, and it holds the four screens in order [kills: a second or missing group]', () => {
     expect(menu).toHaveLength(1);
-    expect(menu[0]!.links.map((l) => l.label)).toEqual(['Items', 'Prices & menu hours', 'Tables', 'Kitchen stations']);
+    expect(menu[0]!.links.map((l) => l.label)).toEqual(['Items', 'Prices & menu hours', 'Tables', 'Refill rules', 'Kitchen stations']);
   });
   it('/menu is in the Menu group and no longer under Inventory [kills: the old entry left behind]', () => {
     const inv = GROUPS.find((g) => g.label === 'Inventory')!;

@@ -127,6 +127,7 @@ export * from './pos/tenders';
 export * from './pos/preflight';
 export * from './pos-soak/soak-checks';
 export * from './pos/store-mode';
+export * from './pos/refill-timings';
 export { packageCapExcess } from './pos/v1-derive';
 export { normalizePosV1Alias, resolvePosV1Methods, type ResolvedMethods, type ResolverTender } from './pos/v1-methods';
 // T-178 — order/channel wastage disposition.
