@@ -144,6 +144,16 @@ export async function insertPairing(
   return { id: row!.id }; // ! is safe: a successful insert .returning() always yields its row
 }
 
+/** T-667 S5: rename a LIVE tablet (the label only; the cookie, store and history do not change). True when a row was changed. */
+export async function rename(tx: Tx, orgId: string, id: string, label: string): Promise<boolean> {
+  const rows = await tx
+    .update(posTabletPairings)
+    .set({ label })
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt)))
+    .returning({ id: posTabletPairings.id });
+  return rows.length === 1;
+}
+
 export async function revoke(tx: Tx, orgId: string, id: string, revokedBy: string, reason: string): Promise<void> {
   await tx
     .update(posTabletPairings)

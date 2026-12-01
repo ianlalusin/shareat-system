@@ -12,7 +12,7 @@ const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
 const H: { allowed: boolean; tills: Record<string, unknown>; calls: number } = { allowed: true, tills: {}, calls: 0 };
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/settings/pos-tablet', // T-582: Add a cash register is a FormModal, which reads the address
+  usePathname: () => '/settings/tablets', // T-582: Add a cash register is a FormModal, which reads the address
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   notFound: () => { throw new Error('notFound'); },
@@ -22,10 +22,14 @@ vi.mock('../src/lib/flash', () => ({ withFlash: vi.fn(async (p: Promise<unknown>
 vi.mock('../src/lib/page-access', () => ({
   requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'admin-1' }, refusal: H.allowed ? null : 'REFUSED' })),
 }));
-vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]) }));
+vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]), rosterForStore: vi.fn(async () => []), withOrgPrincipal: vi.fn(async (_o: string, fn: (tx: unknown) => unknown) => fn({})) }));
 vi.mock('../src/app/expenses/lib', async () => ({ withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => unknown) => fn({})) }));
-vi.mock('@shareat/db', async (orig) => ({ ...(await orig<typeof import('@shareat/db')>()), posTabletPairingsRepo: { listForStores: vi.fn(async () => []) } }));
+vi.mock('@shareat/db', async (orig) => ({ ...(await orig<typeof import('@shareat/db')>()), posTabletPairingsRepo: { listForStores: vi.fn(async () => []), PAIRING_IDLE_DAYS: 30 } }));
 vi.mock('../src/app/settings/pos-tablet/actions', () => ({ pairPosTabletAction: vi.fn(), unpairPosTabletAction: vi.fn() }));
+vi.mock('../src/app/settings/tablets/actions', () => ({ renameTabletAction: vi.fn() }));
+vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));
+vi.mock('../src/app/attendance/terminals/lib', () => ({ terminalsForStore: vi.fn(async () => []) }));
+vi.mock('@shareat/auth', async (orig) => ({ ...(await orig<typeof import('@shareat/auth')>()), can: vi.fn(async () => false) }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({
   registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(), savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(), renameTableAction: vi.fn(),
 }));
@@ -45,11 +49,11 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
 });
 
 beforeAll(async () => {
-  await import('../src/app/settings/pos-tablet/page');
+  await import('../src/app/settings/tablets/page');
 }, 120_000);
 
 async function render(): Promise<string> {
-  const Page = (await import('../src/app/settings/pos-tablet/page')).default;
+  const Page = (await import('../src/app/settings/tablets/page')).default;
   return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
 }
 const till = (over: Record<string, unknown> = {}) => ({ id: 'till-1', terminalNo: 1, pairingId: 'pair-1', pairingLabel: 'Counter tablet', receiptPaperMm: 58, receiptCopies: 1, ...over });
@@ -136,10 +140,9 @@ describe('R4 the Tills section', () => {
     expect(s).toMatch(/name="terminalId"[^>]*value="till-2"/);
   });
 
-  it('says there is one tablet per store, and how to replace it; its forms return to /settings/pos-tablet', async () => {
+  it('its forms return to /settings/tablets', async () => {
     const s = tillsSection(await render());
-    expect(s).toContain('One tablet per store. To replace it, un-pair the old tablet first.');
-    expect(s).toMatch(/name="returnTo"[^>]*value="\/settings\/pos-tablet"/);
+    expect(s).toMatch(/name="returnTo"[^>]*value="\/settings\/tablets"/);
   });
 
   it('no Delete: a till is never deleted', async () => {

@@ -308,6 +308,8 @@ export async function issuePinAction(formData: FormData): Promise<void> {
   const actor = await requireActor('/staff');
   const employmentId = str(formData, 'employmentId');
   const pin = str(formData, 'pin');
+  // T-667 S5: the Tablets page issues PINs from its staff list and lands back there. ONE allow-listed address, never an address taken from the form.
+  const back = str(formData, 'returnTo') === '/settings/tablets' ? '/settings/tablets' : `/staff/${employmentId}`;
 
   // Set inside the transaction when the PIN rule refuses; the row is written after that transaction has ended.
   let refused = null as { personId: string; storeId: string; targetRole: string | undefined } | null;
@@ -346,9 +348,9 @@ export async function issuePinAction(formData: FormData): Promise<void> {
     });
   } catch (err) {
     if (refused) await recordPinSetRefused(actor, refused.personId, refused.storeId, refused.targetRole);
-    return await redirectWithFlash(`/staff/${employmentId}`, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(back, {}, { error: errorMessage(err) });
   }
-  return await redirectWithFlash(`/staff/${employmentId}`, {}, { ok: 'Sign-in PIN issued.' });
+  return await redirectWithFlash(back, {}, { ok: 'Sign-in PIN issued.' });
 }
 
 /** T-438 S2b - retype a person's name as last / first / middle. Writes the parts and display_name together; audit `person.renamed`. */

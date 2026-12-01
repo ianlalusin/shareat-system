@@ -9,7 +9,7 @@ const STORE = { id: 'store-1', name: 'SharEat Lipa', code: 'LIPA' };
 const H: { view: Record<string, unknown>; tills: Record<string, unknown> } = { view: {}, tills: {} };
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/settings/pos-tablet',
+  usePathname: () => '/settings/tablets',
   useSearchParams: () => new URLSearchParams(),
   redirect: (to: string) => { throw new Error(`redirect:${to}`); },
   notFound: () => { throw new Error('notFound'); },
@@ -17,10 +17,14 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
 vi.mock('../src/lib/flash', () => ({ withFlash: vi.fn(async (p: Promise<unknown>) => p), redirectWithFlash: vi.fn() }));
 vi.mock('../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'admin-1' }, refusal: null })) }));
-vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]) }));
+vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]), rosterForStore: vi.fn(async () => []), withOrgPrincipal: vi.fn(async (_o: string, fn: (tx: unknown) => unknown) => fn({})) }));
 vi.mock('../src/app/expenses/lib', async () => ({ withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => unknown) => fn({})) }));
-vi.mock('@shareat/db', async (orig) => ({ ...(await orig<typeof import('@shareat/db')>()), posTabletPairingsRepo: { listForStores: vi.fn(async () => []) } }));
+vi.mock('@shareat/db', async (orig) => ({ ...(await orig<typeof import('@shareat/db')>()), posTabletPairingsRepo: { listForStores: vi.fn(async () => []), PAIRING_IDLE_DAYS: 30 } }));
 vi.mock('../src/app/settings/pos-tablet/actions', () => ({ pairPosTabletAction: vi.fn(), unpairPosTabletAction: vi.fn() }));
+vi.mock('../src/app/settings/tablets/actions', () => ({ renameTabletAction: vi.fn() }));
+vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));
+vi.mock('../src/app/attendance/terminals/lib', () => ({ terminalsForStore: vi.fn(async () => []) }));
+vi.mock('@shareat/auth', async (orig) => ({ ...(await orig<typeof import('@shareat/auth')>()), can: vi.fn(async () => false) }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({ registerTabletAction: vi.fn(), revokeTabletAction: vi.fn(), clearLockAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn(), setTillPrinterAction: vi.fn(), savePresetAction: vi.fn(), retirePresetAction: vi.fn(), createChargeOptionAction: vi.fn(), updateChargeOptionAction: vi.fn(), setChargeOptionStatusAction: vi.fn(), setStoreChargeAction: vi.fn(), addTablesAction: vi.fn(), retireTableAction: vi.fn(), renameTableAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
   const actual = await orig<typeof import('../src/app/admin/pos-tablets/lib')>();
@@ -29,11 +33,11 @@ vi.mock('../src/app/admin/pos-tablets/lib', async (orig) => {
 });
 
 beforeAll(async () => {
-  await import('../src/app/settings/pos-tablet/page');
+  await import('../src/app/settings/tablets/page');
 }, 120_000);
 
 async function render(): Promise<string> {
-  const Page = (await import('../src/app/settings/pos-tablet/page')).default;
+  const Page = (await import('../src/app/settings/tablets/page')).default;
   return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({}) })) as never);
 }
 

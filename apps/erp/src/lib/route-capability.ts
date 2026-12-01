@@ -90,7 +90,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/documents/new': 'issue_documents',
   '/documents/templates': 'manage_document_templates',
   // T-464: pairing a store's POS tablet is the store manager's (or an admin's) act; `pairPosTablet` / `unpairPosTablet` check the same word at the store. Longer prefix wins over `/settings`.
-  '/settings/pos-tablet': 'pair_pos_tablet',
+  '/settings/pos-tablet': 'pair_pos_tablet', // T-667 S5: now only a redirect to /settings/tablets, kept gated so nobody learns anything by being redirected
+  '/settings/tablets': 'pair_pos_tablet', // T-667 S5: the one Tablets page (tablets, who can sign in, how to add one)
   // T-667 S3: the guided tablet set-up is the same act, so the same word (`setUpStoreTablet` authorizes it at the store).
   '/tablet-setup': 'pair_pos_tablet',
 

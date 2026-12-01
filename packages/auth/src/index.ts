@@ -67,7 +67,7 @@ export {
   DUMMY_SCRYPT_HASH,
 } from './sessions';
 export type { SignInResult, ResolvedSession, TerminalIdentity, PosTabletIdentity, PosTabletState, PosTabletDeadReason } from './sessions';
-export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode } from './tablet-employee-id';
+export { parseTabletEmployeeId, tabletEmployeeIdToStaffCode, staffCodeToTabletEmployeeId } from './tablet-employee-id';
 export { pairPosTablet, unpairPosTablet, POS_TABLET_COOKIE } from './pos-tablet';
 /** T-412 - the server-side admin-PIN check behind every Tier P destructive action. */
 export { verifyAdminApproval, ADMIN_PIN_REFUSED } from './admin-approval';

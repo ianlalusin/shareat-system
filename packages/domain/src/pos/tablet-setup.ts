@@ -12,7 +12,7 @@
  *  3. Replacing a live tablet needs its name retyped, compared with the label the SERVER loads (never one from the form).
  *  4. `pairPosTablet`, then the register.
  */
-import { lobbyRepo, posTabletPairingsRepo, posV2Repo, type Tx } from '@shareat/db';
+import { auditLogRepo, lobbyRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { authorize, pairPosTablet, resolvePosTabletState, type Actor } from '@shareat/auth';
 import { refuse } from '../shared/refusal';
 import { createTerminal, linkTerminal } from './terminals';
@@ -79,6 +79,11 @@ export async function setUpStoreTablet(tx: Tx, actor: Actor, input: SetUpStoreTa
     );
   }
 
+  // Audit LOW (S3): lock the STORE row first, exactly as `pairPosTablet` does, so two set-ups of one store queue here and the second reads the
+  // first one's tablet for the retype check (it used to read the live tablet before the lock and could miss one that was just made).
+  const lockedStore = await posV1Repo.lockStoreForUpdate(tx, actor.orgId, input.storeId);
+  if (!lockedStore) throw refuse(`setUpStoreTablet: store ${input.storeId} not in org`, 'That store was not found.');
+
   const live = await posTabletPairingsRepo.getLiveForStoreForUpdate(tx, actor.orgId, input.storeId);
   if (live && (fold(input.replaceConfirm) === '' || fold(input.replaceConfirm) !== fold(live.label))) {
     throw refuse(
@@ -99,4 +104,35 @@ export async function setUpStoreTablet(tx: Tx, actor: Actor, input: SetUpStoreTa
   await linkTerminal(tx, actor, { storeId: input.storeId, terminalId, pairingId: paired.pairingId });
 
   return { pairingId: paired.pairingId, token: paired.token, storeName: paired.storeName, replaced: paired.replaced, terminalId, terminalNo };
+}
+
+const LABEL_MAX = 60;
+
+/**
+ * T-667 S5 - rename a tablet from the Tablets page. `pair_pos_tablet` at the tablet's OWN store (loaded here, never taken from the form), a live tablet only,
+ * the same 1 to 60 character rule as set-up. Nothing else about the tablet changes: its cookie, register and history stay. Audited `pos_tablet.renamed`.
+ */
+export async function renameStoreTablet(tx: Tx, actor: Actor, input: { pairingId: string; label: string }): Promise<{ pairingId: string; label: string }> {
+  const row = await posTabletPairingsRepo.getByIdForUpdate(tx, actor.orgId, input.pairingId);
+  if (!row) throw refuse(`renameStoreTablet: pairing ${input.pairingId} not in org`, 'That tablet is not set up any more.');
+  await authorize(tx, actor, CAPABILITY, { storeId: row.storeId });
+  if (row.revokedAt) throw refuse(`renameStoreTablet: pairing ${row.id} already revoked`, 'That tablet is not set up any more.');
+  const label = input.label.trim().replace(/\s+/g, ' ');
+  if (label.length === 0 || label.length > LABEL_MAX) {
+    throw refuse('renameStoreTablet: label empty or too long', `Give the tablet a name of 1 to ${LABEL_MAX} characters, like "Counter 1".`);
+  }
+  if (label === row.label) return { pairingId: row.id, label };
+  if (!(await posTabletPairingsRepo.rename(tx, actor.orgId, row.id, label))) {
+    throw refuse(`renameStoreTablet: pairing ${row.id} changed under the rename`, 'That tablet is not set up any more.');
+  }
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'pos_tablet.renamed',
+    storeId: row.storeId,
+    entityId: row.id,
+    before: { label: row.label },
+    after: { label },
+    source: 'web',
+  });
+  return { pairingId: row.id, label };
 }

@@ -11,5 +11,5 @@ export const dynamic = 'force-dynamic';
 export default async function PosTabletsMoved() {
   const { refusal } = await requirePageAccess('/admin/pos-tablets');
   if (refusal) return refusal;
-  return permanentRedirect('/settings/pos-tablet');
+  return permanentRedirect('/settings/tablets'); // T-667 S5: was /settings/pos-tablet, itself now a redirect
 }

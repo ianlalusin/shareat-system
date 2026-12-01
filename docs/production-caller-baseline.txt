@@ -17,7 +17,6 @@ capitalizeFromExpense
 catalogueProblems
 checkValuesMatch
 childLogger
-clearLockAction
 closeAsLateReceipt
 closeYear
 confirmTradeOrder
