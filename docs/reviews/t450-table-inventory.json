@@ -450,7 +450,7 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/pos/receipts/page.tsx",
+    "file": "apps/erp/src/app/pos/receipts/ReceiptTable.tsx",
     "tables": 0,
     "sharedTables": 1,
     "headerless": 0
