@@ -156,7 +156,7 @@ export function Refills() {
             })}
           </div>
         ) : null}
-        {qty > 0 ? <input type="text" maxLength={200} aria-label={`Note for ${m.name}`} placeholder="Note for the cook (optional)" value={notes[m.itemId] ?? ''} onChange={(e) => (reset(), setNotes((c) => ({ ...c, [m.itemId]: e.target.value })))} className="min-h-12 w-full rounded-lg border border-surface-border bg-surface px-3 text-sm" /> : null}
+        {qty > 0 ? <input type="text" aria-label={`Note for ${m.name}`} placeholder="Note for the cook (optional)" value={notes[m.itemId] ?? ''} onChange={(e) => (reset(), setNotes((c) => ({ ...c, [m.itemId]: e.target.value })))} className="min-h-12 w-full rounded-lg border border-surface-border bg-surface px-3 text-sm" /> : null}
       </li>
     );
   };
