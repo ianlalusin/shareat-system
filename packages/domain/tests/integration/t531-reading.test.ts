@@ -64,7 +64,7 @@ describe('fixture sanity (runs now: the standard day is what the cases below ass
         join pos_sales_receipts r on r.id = l.receipt_id where r.org_id = ${w.orgId} group by d.kind order by d.kind`;
     expect(kinds).toEqual([{ kind: 'preset', n: 1 }, { kind: 'senior', n: 1 }]);
     const refill = await sql<{ n: number }[]>`select count(*)::int n from pos_sales_receipt_lines l join pos_sales_receipts r on r.id = l.receipt_id where r.org_id = ${w.orgId} and l.kind = 'refill' and l.gross = 0`;
-    expect(refill[0]!.n).toBe(1);
+    expect(refill[0]!.n).toBe(0); // T-670 S2 (Ian, 1 Dec 2026: "dont add the free refill lines onto the bill"): the standard day asks for a refill, and it is on no receipt
   });
 
   it('the live store opens its first window at live_from; the v1 methods are mapped (Cash, GCash) for the bridge tests', async () => {

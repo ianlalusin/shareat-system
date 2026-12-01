@@ -179,7 +179,8 @@ export function projectOrders(server: OrdersServer, pending: readonly PosEvent[]
       bundles,
       headsPending: false,
       headsAt: null,
-      lines: (body?.lines ?? []).map((l) => {
+      // T-670 S2: a refill is never on the bill; a body cached before the server dropped them is filtered here too, or the sale would not match the server's.
+      lines: (body?.lines ?? []).filter((l) => l.kind !== 'refill').map((l) => {
         kinds.set(l.id, l.kind);
         if (l.bundleHeads !== null && l.bundleHeads > 1) bundles.add(l.id);
         return fromServer(l);

@@ -39,7 +39,7 @@ export type {
   ReservationView,
   DepositBlock,
 } from './reservations';
-export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
+export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRefillQueue, listRefillCounts, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
 export { grantLineApproval, LINE_ACTION_NEEDS_PIN } from './line-approval';
 export type { LineApprovalGrant } from './line-approval';

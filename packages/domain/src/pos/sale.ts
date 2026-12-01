@@ -507,6 +507,23 @@ export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: s
   return { stateVersion: await stateVersionOf(tx, actor, input.storeId), tickets: rows.map(ticket) };
 }
 
+/**
+ * T-670 S2: the refill counts for the reports - per table, per meat, from the SERVED refills (v1 kitchen: serving a refill increments the counts). A refill is never on the
+ * bill, so this is the only place its quantity is added up. `sessionId` narrows it to one table.
+ */
+export async function listRefillCounts(tx: Tx, actor: Actor, input: { storeId: string; sessionId?: string }) {
+  await requireStoreScope(tx, actor, input.storeId);
+  const rows = await posV2Repo.refillServedCounts(tx, actor.orgId, input.storeId, input.sessionId ? { sessionId: uuidInput(input.sessionId, 'The table id') } : {});
+  const tables = new Map<string, { sessionId: string; total: number; meats: { menuItemId: string; name: string; servedQty: number }[] }>();
+  for (const r of rows) {
+    const t = tables.get(r.sessionId) ?? { sessionId: r.sessionId, total: 0, meats: [] };
+    t.total += r.servedQty;
+    t.meats.push({ menuItemId: r.menuItemId, name: r.name, servedQty: r.servedQty });
+    tables.set(r.sessionId, t);
+  }
+  return { tables: [...tables.values()] };
+}
+
 export async function listRefillQueue(tx: Tx, actor: Actor, input: { storeId: string }) {
   await requireStoreScope(tx, actor, input.storeId);
   const rows = await posV2Repo.listQueuedLines(tx, actor.orgId, input.storeId, { refillsOnly: true });
