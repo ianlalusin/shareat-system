@@ -67,6 +67,8 @@ const PURPOSE_CAPABILITY: Record<FilePurpose, Parameters<typeof authorize>[2]> =
   channel_settlement_file: 'upload_settlement_files',
   // T-519 S1. Governs UPLOAD of the scan of a signed deduction agreement (the payroll capability that records the agreement).
   staff_deduction_agreement: 'run_payroll',
+  // T-659 S1. Governs UPLOAD only (the clock terminal's own write path, S2). ⛔ READING a punch_photo never goes through this map: it is guarded (see `readFileUrl`'s punch_photo branch).
+  punch_photo: 'manage_attendance',
 };
 
 const EXTENSIONS: Record<string, string> = {
@@ -239,6 +241,8 @@ export async function canReadFiles(tx: Tx, actor: Actor, fileIds: readonly strin
       if (file.purpose === 'leave_document') continue;
       // ⛔ T-434: a signature is NEVER decided here (the shared verdict is keyed by capability + store, the wrong question for it).
       if (file.purpose === 'staff_signature') continue;
+      // ⛔ T-659: a punch photo is biometric. Never offered on the strength of the upload capability; S3 adds its own audited view.
+      if (file.purpose === 'punch_photo') continue;
       const key = `${PURPOSE_CAPABILITY[file.purpose]}|${file.storeId ?? ''}`;
       let ok = verdicts.get(key);
       if (ok === undefined) {
@@ -308,6 +312,8 @@ export async function authorizeFileRead(
     }
     // ⛔ T-434: a signature goes through its own rule, its own 60 s link and its own audit - never `assertCanRead`.
     if (file.purpose === 'staff_signature') return signatureLinkGrant(trx, actor, file);
+    // ⛔ T-659 S1: FAIL CLOSED. A punch photo has no read rule yet (S3 builds the audited review view); until then nobody opens one, and a guessed id looks like a missing file.
+    if (file.purpose === 'punch_photo') throw new FileNotFoundError(`readFileUrl: file ${input.fileId} does not exist in this org.`);
     await assertCanRead(trx, actor, file);
     return { storagePath: file.storagePath, contentType: file.contentType, expiresInSeconds: input.expiresInSeconds ?? 300 };
   };
