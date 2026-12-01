@@ -8,15 +8,14 @@
 import { useEffect, useState } from 'react';
 import { money, add } from '@shareat/core/money';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import type { listTodaysSalesReceipts } from '@shareat/domain';
-import { Dialog, Table, Td, NumTd, Th } from '@/components/ui';
+import { Dialog, ROW_LINK_STRETCH, Table, Td, NumTd, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import type { PrintLayout } from '@/lib/pos-print/types';
 import { usePos } from '../_shell/pos-context';
 import { CorrectPayment } from './CorrectPayment';
 import { RefundReceipt } from './RefundReceipt';
-import { receiptPaperAction, reprintReceiptAction, type ReceiptPaperResult, type ReprintResult } from './actions';
+import { receiptPaperAction, reprintReceiptAction, type ListTodaysSalesReceipts, type ReceiptPaperResult, type ReprintResult } from './actions';
 import { isStaleActionError, STALE_ACTION_SENTENCE } from '@/lib/stale-action';
 import { receiptLinesFromPaper } from './receipt-paper-view';
 import type { RefundSlipContext } from './refund-slip';
@@ -26,10 +25,9 @@ export const REPRINT_NOT_RECORDED = 'The reprint could not be recorded, so it wa
 export const REPRINT_FAILED = 'The receipt did not print. Tap Reprint again.';
 
 // Plain literals: the touch-target census reads them.
-const OPEN_BUTTON = 'min-h-11 min-w-11 inline-flex items-center rounded-lg px-1 font-mono after:absolute after:inset-0 text-sm font-semibold text-ink underline underline-offset-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const OPEN_BUTTON = `min-h-11 min-w-11 inline-flex items-center rounded-lg px-1 font-mono ${ROW_LINK_STRETCH} text-sm font-semibold text-ink underline underline-offset-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink`;
 const SECONDARY = 'min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 
-type ListTodaysSalesReceipts = Awaited<ReturnType<typeof listTodaysSalesReceipts>>;
 type Row = ListTodaysSalesReceipts['receipts'][number];
 export type LoadPaper = (input: { storeId: string; receiptId: string }) => Promise<ReceiptPaperResult>;
 export type RecordReprint = (input: { storeId: string; receiptId: string; copies: number }) => Promise<ReprintResult>;

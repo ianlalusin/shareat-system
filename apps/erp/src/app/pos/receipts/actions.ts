@@ -4,7 +4,7 @@
  * T-623 - the manager marks a wallet payment "to check" as checked (they saw the money arrive). No pairing, online only: the T-623 domain function authorizes
  * `approve_pos_correction` at the store and owns every refusal sentence. ⛔ No rule here. A domain refusal comes back as a RESULT, never a thrown error.
  */
-import { checkWalletPayment, receiptPaperOf, recordReceiptReprint, type ReceiptPaper } from '@shareat/domain';
+import { checkWalletPayment, receiptPaperOf, recordReceiptReprint, type listTodaysSalesReceipts, type ReceiptPaper } from '@shareat/domain';
 import { tabletPairing } from '@/lib/pos-api';
 import { splitPaper } from './receipt-paper-view';
 import { requireActor } from '@/lib/session';
@@ -30,6 +30,8 @@ export async function checkWalletPaymentAction(input: { storeId: string; payment
  * Opening a receipt on /pos/receipts: the saved figures of one receipt (`receiptPaperOf`, `record_sale` at the store). A read; the paper is laid out on the screen by the same
  * `formatReceipt` the tablet prints with. A refusal comes back as a RESULT, never a thrown error.
  */
+/** The shape the receipts table renders (a type only: the client file imports it from here, never the domain barrel). */
+export type ListTodaysSalesReceipts = Awaited<ReturnType<typeof listTodaysSalesReceipts>>;
 export type ReceiptPaperResult = { ok: true; paper: ReceiptPaper; printPaper?: ReceiptPaper } | { ok: false; error: string };
 
 export async function receiptPaperAction(input: { storeId: string; receiptId: string }): Promise<ReceiptPaperResult> {

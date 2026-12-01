@@ -11,6 +11,8 @@ import { posV1Repo, posV2Repo, type Tx } from '@shareat/db';
 import { gone } from '../shared/refusal';
 import { priceSession } from './price';
 import { standLabel } from './stand-label';
+import { maskIdNumber } from './id-mask';
+export { maskIdNumber };
 import { audit, businessDateAndRules, requireStoreScope, uuidInput, type PosDeps } from './shared';
 
 const pad = (n: number, w: number) => String(n).padStart(w, '0');
@@ -122,12 +124,6 @@ export async function receiptPaperOf(tx: Tx, actor: Actor, input: { storeId: str
     offline: receipt.offline,
     vat,
   };
-}
-
-/** The ID on the SCREEN: only the last 4 characters, the rest dots. The full ID goes to paper only, from a paired tablet. */
-export function maskIdNumber(id: string): string {
-  const t = id.trim();
-  return t.length === 0 ? '' : `••••${t.slice(-4)}`;
 }
 
 /**

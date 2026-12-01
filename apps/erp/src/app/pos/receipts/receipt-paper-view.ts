@@ -2,7 +2,8 @@
  * Opening a receipt: turns the saved figures (`ReceiptPaper`, from the server) into the view `formatReceipt` prints, the SAME text the tablet printed (marked REPRINT: it is a copy).
  * Nothing is computed here: figures go through as given; only the Manila-time text of the moment is made.
  */
-import { maskIdNumber, type ReceiptPaper } from '@shareat/domain';
+import type { ReceiptPaper } from '@shareat/domain';
+import { maskIdNumber } from '@shareat/domain/pos/id-mask';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { money } from '@shareat/core/money';
 import { formatReceipt, receiptHeaderOf } from '@/lib/pos-print';
