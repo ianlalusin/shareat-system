@@ -15,9 +15,9 @@ const src = (rel: string) => readFileSync(resolve(APP, rel), 'utf8').replace(/\r
 const s = src('menu/prices/page.tsx');
 
 /** The wide-screen block: from the `hidden lg:block` wrapper to the `lg:hidden` cards. */
-const tableBlock = (source: string): string => source.match(/<div className="hidden lg:block">[\s\S]*?<div className="space-y-3 lg:hidden">/)?.[0] ?? '';
+const tableBlock = (source: string): string => source.match(/<div className="hidden lg:block">[\s\S]*?<div className="space-y-2 lg:hidden">/)?.[0] ?? '';
 /** The card block: from the `lg:hidden` wrapper to the end of the category section. */
-const cardBlock = (source: string): string => source.match(/<div className="space-y-3 lg:hidden">[\s\S]*?<\/section>/)?.[0] ?? '';
+const cardBlock = (source: string): string => source.match(/<div className="space-y-2 lg:hidden">[\s\S]*?<\/section>/)?.[0] ?? '';
 /** The links row: the flex wrapper holding the store link, the hours link and the copy dialog. */
 const linksRow = (source: string): string => source.match(/<div className="flex[^"]*">\s*<Link href=\{`\/menu\/stores\/[\s\S]*?<CopyFromStoreDialog[^>]*\/>\s*\}?\s*<\/div>/)?.[0] ?? '';
 
@@ -126,7 +126,7 @@ describe('T-647 menu prices table', () => {
   it('the card layout is hidden from lg up and still draws a Panel per channel', () => {
     expect(cardsOk(s)).toBe(true);
     // mutant: cards left visible on wide screens beside the table
-    expect(cardsOk(s.replace('space-y-3 lg:hidden', 'space-y-3'))).toBe(false);
+    expect(cardsOk(s.replace('space-y-2 lg:hidden', 'space-y-2'))).toBe(false);
     // mutant: the cards draw the cell layout
     expect(cardsOk(s.replace('<Panel key={ch} label', '<Panel cell key={ch} label'))).toBe(false);
   });
