@@ -284,6 +284,7 @@ export function Refills() {
               {table ? (
                 <>
                 {table.seatFlavours.length > 0 ? <p className="text-sm text-muted">Flavours: {table.seatFlavours.join(', ')}</p> : null}
+                {table.served ? <p className="text-sm text-muted">Served so far: {table.served.meats.map((m) => `${m.name} ${m.servedQty}`).join(', ')}</p> : null}
                 <ul className="space-y-1" aria-label={`Meats for ${table.label}`}>
                   {meatRows.map((m) => renderRow(m))}
                   {meats.length === 0 ? <li className="text-sm text-muted">This package lists no refills.</li> : null}

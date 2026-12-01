@@ -81,6 +81,7 @@ interface PosApi {
   listOpenStands: W<{ stateVersion: number }>;
   listKitchenQueue: W<{ stateVersion: number }>;
   listRefillQueue: W<{ stateVersion: number }>;
+  listRefillableTables: W<{ tables: { sessionId: string; served: { total: number; meats: { name: string; servedQty: number }[] } }[] }>;
   listTodaysSalesReceipts: W<{ stateVersion: number; receipts: { receiptId: string; terminalNo: number; receiptNo: string; table: string; tenders: string; total: string }[] }>;
 }
 const POS_MODULE = '../../src/pos';
@@ -1974,16 +1975,16 @@ describe('T-670 S2 - refills are never on the bill (Ian, 1 Dec 2026: "dont add t
     const read = <T>(fn: (tx: Tx) => Promise<T>) => asOrg(f.orgId, fn);
     expect(JSON.stringify(await read((tx) => P.listKitchenQueue(tx, f.kitchen, { storeId: f.storeId })))).toContain(t.meatId);
     expect(JSON.stringify(await read((tx) => P.listRefillQueue(tx, f.kitchen, { storeId: f.storeId })))).toContain(t.sideId);
-    const { listRefillCounts } = await import('../../src/pos');
-    expect((await read((tx) => listRefillCounts(tx, f.kitchen, { storeId: f.storeId }))).tables).toEqual([]); // nothing served yet
+    const tableOf = async () => (await read((tx) => P.listRefillableTables(tx, f.server, { storeId: f.storeId }))).tables.find((x) => x.sessionId === t.withRefills.sessionId)!;
+    expect((await tableOf()).served).toEqual({ total: 0, meats: [] }); // nothing served yet
     await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: t.meatId, servedAtDevice: nowIso() }));
     await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: t.sideId, servedAtDevice: nowIso(), qty: 2 } as never));
-    const counts = await read((tx) => listRefillCounts(tx, f.kitchen, { storeId: f.storeId, sessionId: t.withRefills.sessionId }));
-    expect(counts.tables).toHaveLength(1);
-    expect(counts.tables[0]!.total).toBe(3);
-    expect(counts.tables[0]!.meats.map((m) => [m.name, m.servedQty]).sort()).toEqual([['Pork refill', 1], ['Rice refill', 2]]);
-    // the table is paid; the refills stay counted
+    const served = (await tableOf()).served;
+    expect(served.total).toBe(3);
+    expect(served.meats.map((m) => [m.name, m.servedQty]).sort()).toEqual([['Pork refill', 1], ['Rice refill', 2]]);
+    // the table is paid; the refills stay counted (for the reports), though the table leaves the refill list
     await complete(f, await saleInput(f, t.withRefills.sessionId));
-    expect((await read((tx) => listRefillCounts(tx, f.kitchen, { storeId: f.storeId }))).tables.map((x) => x.total)).toEqual([3]);
+    const { posV2Repo } = await import('@shareat/db');
+    expect((await read((tx) => posV2Repo.refillServedCounts(tx, f.orgId, f.storeId, { sessionId: t.withRefills.sessionId }))).map((x) => x.servedQty).sort()).toEqual([1, 2]);
   });
 });

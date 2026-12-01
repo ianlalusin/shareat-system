@@ -21,6 +21,8 @@ export interface RefillTableSource {
   /** T-670 S3: the table's pacing facts and the store's refill timings (advisory warnings; absent in an older body). */
   pacing?: RefillPacing | null;
   timings?: RefillTimingsLike | null;
+  /** T-670 S2: the refills already SERVED at this table, per meat (a refill is never on the bill, so this is where they are counted). */
+  served?: { total: number; meats: { menuItemId: string; name: string; servedQty: number }[] };
 }
 export interface RefillTable {
   sessionId: string;
@@ -37,6 +39,7 @@ export interface RefillTable {
   /** T-670 S3: present only when the server sent them. */
   pacing?: RefillPacing;
   timings?: RefillTimingsLike;
+  served?: { total: number; meats: { menuItemId: string; name: string; servedQty: number }[] };
 }
 
 export function refillTables(rows: readonly RefillTableSource[], packageVariantBySession?: Readonly<Record<string, string | null | undefined>>): RefillTable[] {
@@ -45,7 +48,7 @@ export function refillTables(rows: readonly RefillTableSource[], packageVariantB
     const packageVariantId = packageVariantBySession ? packageVariantBySession[r.sessionId] : r.packageVariantId;
     if (r.mode === 'take_out' || r.standNumber === null || !packageVariantId) continue;
     const all = !packageVariantBySession && r.packageVariantIds && r.packageVariantIds.length > 0 ? { packageVariantIds: r.packageVariantIds } : {};
-    out.push({ sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName ?? null, label: standLabel({ number: r.standNumber, name: r.standName }), packageVariantId, seatFlavours: r.seatFlavours ?? [], seatFlavourIds: r.seatFlavourIds ?? [], ...(r.pacing ? { pacing: r.pacing } : {}), ...(r.timings ? { timings: r.timings } : {}), ...all });
+    out.push({ sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName ?? null, label: standLabel({ number: r.standNumber, name: r.standName }), packageVariantId, seatFlavours: r.seatFlavours ?? [], seatFlavourIds: r.seatFlavourIds ?? [], ...(r.pacing ? { pacing: r.pacing } : {}), ...(r.timings ? { timings: r.timings } : {}), ...(r.served && r.served.total > 0 ? { served: r.served } : {}), ...all });
   }
   return out.sort((a, b) => a.standNumber - b.standNumber);
 }

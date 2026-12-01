@@ -114,3 +114,18 @@ describe('T-670 S3 - pacing warnings on the Refills tab (never a block)', () => 
     expect(send().textContent).toContain('Send refill');
   });
 });
+
+describe('T-670 S2 - the refills already served at the table are counted on the Refills tab', () => {
+  it('shows "Served so far: Pork belly 3, Rice 2" for the picked table, and nothing for a table with none', async () => {
+    const withServed = ctx(pacing({}));
+    (withServed.refillTables as unknown as { served: unknown }[])[0]!.served = { total: 5, meats: [{ menuItemId: IT_PORK, name: 'Pork belly', servedQty: 3 }, { menuItemId: 'rice', name: 'Rice', servedQty: 2 }] };
+    await show(withServed);
+    await click(byLabel('Stand 7'));
+    expect(host.textContent).toContain('Served so far: Pork belly 3, Rice 2');
+  });
+  it('a table with nothing served shows no such line', async () => {
+    await show(ctx(pacing({})));
+    await click(byLabel('Stand 7'));
+    expect(host.textContent).not.toContain('Served so far');
+  });
+});
