@@ -59,7 +59,7 @@ export async function guarded(route: string, run: () => Promise<Response>): Prom
     if (err instanceof AuthorizationError && err.userMessage) return fail(403, err.userMessage);
     // T-531: a wrong manager PIN, or a PIN the cap has locked out: the sentence is the one approval sentence (never the PIN).
     if (err instanceof AuthenticationError) return fail(401, err.message);
-    logger.error({ route, code: (err as { code?: string } | null)?.code }, 'pos api: unexpected failure');
+    logger.error({ route, errorName: err instanceof Error ? err.name : typeof err, code: (err as { code?: string } | null)?.code }, 'pos api: unexpected failure');
     return fail(500, 'Something went wrong on the server. Try again in a moment.');
   }
 }

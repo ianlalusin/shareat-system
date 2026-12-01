@@ -7,7 +7,7 @@ import type { TableView } from './lib';
 
 /**
  * T-633 (docs/tasks/633-tables-screen.md) + T-655 (table names): the store's tables, the ones a cashier seats a party at on the till. Each store has its own.
- * Add takes one number or a range ("1-20") in one go; Retire picks one table and asks once. A retired number is never reused, so it is listed in a collapsed "Retired" block.
+ * Add takes one number or a range ("1 to 20") in one go; Retire picks one table and asks once. A retired number is never reused, so it is listed in a collapsed "Retired" block.
  * T-655: each active table is a row with its number, an inline Name box and Save, and Clear name; the name replaces "Stand N" on the tablet, kitchen slips and receipts.
  * Rows are in number order. `canManage` (`manage_store_settings` at the store) only decides whether the controls are drawn; the domain gates every write again.
  * Lives on the store's own page (Setup, Stores, a store, "Selling at this store"): it was on `/admin/pos-tablets`.
@@ -111,10 +111,10 @@ export function TablesSection({
                 <input type="hidden" name="storeId" value={store.id} />
                 <FormGrid layout="fields">
                   <Field label="Table number, or a range" width="short" rule={POS_TABLE_ADD_RULES.numbers}>
-                    <Input {...nativeAttrs(POS_TABLE_ADD_RULES.numbers)} autoComplete="off" inputMode="numeric" placeholder="1-20" />
+                    <Input {...nativeAttrs(POS_TABLE_ADD_RULES.numbers)} autoComplete="off" inputMode="text" placeholder="1 to 20" />
                   </Field>
                 </FormGrid>
-                <p className="text-xs text-muted">One number like 5, or a range like 1-20 (up to 200 at a time). Numbers already there are skipped.</p>
+                <p className="text-xs text-muted">One number like 5, or a range like 1 to 20 or 1-20 (up to 200 at a time). Numbers already there are skipped.</p>
                 <DialogActions>
                   <Button type="submit" variant="primary">
                     Add
@@ -129,7 +129,7 @@ export function TablesSection({
         The tables a cashier at {store.name} can seat a party at. A change reaches the tablet after its next refresh. Name is optional. Shown on the tablet, kitchen slips and receipts instead of the number.
       </p>
       {active.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No tables at {store.name} yet.{canManage ? ' Add a range like 1-20.' : ''}</p>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">No tables at {store.name} yet.{canManage ? ' Add a range like 1 to 20.' : ''}</p>
       ) : (
         <ul aria-label="Tables" className="divide-y divide-surface-border">
           {sorted.map((t) => (

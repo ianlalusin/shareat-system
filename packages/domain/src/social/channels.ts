@@ -14,7 +14,7 @@ import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, socialRepo, type Tx } from '@shareat/db';
 import { decryptSecret, encryptSecret } from '@shareat/ai';
 import { masterKeyOf, requireMasterKey, type HubDeps, type TxRunner } from '../ai/shared';
-import { SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES } from '../field-rules/social';
+import { SOCIAL_CHANNEL_COPY_RULES, SOCIAL_CHANNEL_EDIT_RULES, SOCIAL_CHANNEL_RULES } from '../field-rules/social';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { fetchHttpClient } from '@shareat/ai';
 import { gone, refuse } from '../shared/refusal';
@@ -55,19 +55,33 @@ async function assertTokenOwnsPage(deps: HubDeps, token: string, pageId: string)
   }
 }
 
+/** Whether a further page can be connected with the page's own facts only: true when the org has an active channel to copy the Meta app's secrets from (T-665 S0). */
+export async function canCopyAppSecrets(tx: Tx, actor: Actor): Promise<boolean> {
+  await authorize(tx, actor, 'manage_social_channels', {});
+  return (await socialRepo.oldestActiveChannel(tx, actor.orgId)) !== null;
+}
+
+/**
+ * T-665 S0. `appSecret` and `verifyToken` are optional TOGETHER: leave both blank to copy them, server-side, from the org's oldest active channel (the Meta app has one secret and
+ * one verify token for every page). Typing only one of them is refused by the full field rules (the other is then missing). With nothing to copy from, both are required (the first page of an org).
+ */
 export async function connectSocialChannel(
   run: TxRunner,
   actor: Actor,
-  input: { storeId: string; pageId: string; pageName: string; pageToken: string; appSecret: string; verifyToken: string },
+  input: { storeId: string; pageId: string; pageName: string; pageToken: string; appSecret?: string; verifyToken?: string },
   deps: HubDeps = {},
 ): Promise<{ channelId: string }> {
+  const secretTyped = (input.appSecret ?? '') !== '' || (input.verifyToken ?? '') !== '';
   // 1. authorize and validate, then close the transaction before the network is touched
-  const { v, store, master } = await run(async (tx) => {
+  const { v, store, master, copyFrom } = await run(async (tx) => {
     await authorize(tx, actor, 'manage_social_channels', {});
-    const v = assertFieldRules(SOCIAL_CHANNEL_RULES, { pageId: input.pageId, pageName: input.pageName, pageToken: input.pageToken, appSecret: input.appSecret, verifyToken: input.verifyToken });
+    const copyFrom = secretTyped ? null : await socialRepo.oldestActiveChannel(tx, actor.orgId);
+    const v = copyFrom
+      ? assertFieldRules(SOCIAL_CHANNEL_COPY_RULES, { pageId: input.pageId, pageName: input.pageName, pageToken: input.pageToken })
+      : assertFieldRules(SOCIAL_CHANNEL_RULES, { pageId: input.pageId, pageName: input.pageName, pageToken: input.pageToken, appSecret: input.appSecret ?? '', verifyToken: input.verifyToken ?? '' });
     const store = await socialRepo.storeInOrg(tx, actor.orgId, input.storeId);
     if (!store) throw gone(`social: store ${input.storeId.slice(0, 40)} not in org`, 'store');
-    return { v, store, master: requireMasterKey(deps) };
+    return { v, store, master: requireMasterKey(deps), copyFrom };
   });
   // 2. the token must be THIS page's own: asked of Facebook first, so nobody can probe which page ids are connected here or elsewhere without holding the page's token
   await assertTokenOwnsPage(deps, v.pageToken ?? '', v.pageId ?? '');
@@ -77,6 +91,15 @@ export async function connectSocialChannel(
     if (await socialRepo.pageIdTaken(tx, 'facebook', v.pageId ?? '')) {
       // the same sentence whoever holds the page: it does not say the page exists elsewhere
       throw refuse('social: the page id is not available', PAGE_CANNOT_BE_CONNECTED);
+    }
+    // ⛔ the copy: opened and re-sealed here, in memory; never returned, never logged, never audited (the audit names only the source page)
+    let appSecret = (v as { appSecret?: string | null }).appSecret ?? '';
+    let verifyToken = (v as { verifyToken?: string | null }).verifyToken ?? '';
+    if (copyFrom) {
+      const src = await openChannelSecrets(tx, actor.orgId, copyFrom.id, deps);
+      if (!src) throw refuse('social: the source channel secrets cannot be opened', 'The secrets of the page they would be copied from cannot be opened. Edit that page and type its app secret and verify token again, or tell whoever looks after the system.');
+      appSecret = src.appSecret;
+      verifyToken = src.verifyToken;
     }
     const channelId = randomUUID();
     let saved: { id: string };
@@ -89,8 +112,8 @@ export async function connectSocialChannel(
         externalPageId: v.pageId ?? '',
         pageName: v.pageName ?? '',
         pageTokenEnc: encryptSecret(v.pageToken ?? '', master, secretContext(actor.orgId, channelId, 'page_token')),
-        appSecretEnc: encryptSecret(v.appSecret ?? '', master, secretContext(actor.orgId, channelId, 'app_secret')),
-        verifyTokenEnc: encryptSecret(v.verifyToken ?? '', master, secretContext(actor.orgId, channelId, 'verify_token')),
+        appSecretEnc: encryptSecret(appSecret, master, secretContext(actor.orgId, channelId, 'app_secret')),
+        verifyTokenEnc: encryptSecret(verifyToken, master, secretContext(actor.orgId, channelId, 'verify_token')),
         createdBy: actor.personId,
       });
     } catch {
@@ -103,7 +126,7 @@ export async function connectSocialChannel(
       storeId: null,
       entityId: saved.id,
       before: null,
-      after: { platform: 'facebook', pageId: v.pageId, pageName: v.pageName, store: store.id, secretsSet: ['page_token', 'app_secret', 'verify_token'] },
+      after: { platform: 'facebook', pageId: v.pageId, pageName: v.pageName, store: store.id, secretsSet: ['page_token', 'app_secret', 'verify_token'], ...(copyFrom ? { copiedFrom: `copied from ${copyFrom.pageName}` } : {}) },
       source: 'web',
     });
     return { channelId: saved.id };

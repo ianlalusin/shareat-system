@@ -430,7 +430,7 @@ export default async function StoreDetailPage({
                 <li><Link href={`/kitchen?store=${id}`} className={SECTION_LINK}>Kitchen stations</Link></li>
                 <li><Link href={`/menu/hours?store=${id}`} className={SECTION_LINK}>Menu hours</Link></li>
                 <li><Link href={`/settings/sales-channels?store=${id}`} className={SECTION_LINK}>Sales channels and payouts</Link></li>
-                <li><Link href={`/settings/pos-link?store=${id}`} className={SECTION_LINK}>Link to POS store</Link></li>
+                <li><Link href={`/settings/pos-link?store=${id}`} className={SECTION_LINK}>Old POS (v1) link</Link></li>
                 <li><Link href={`/remittance?store=${id}`} className={SECTION_LINK}>Cash settings</Link></li>
               </ul>
             </nav>

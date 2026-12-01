@@ -4,6 +4,7 @@ import { requirePageAccess } from '../../lib/page-access';
 import { withFlash } from '../../lib/flash';
 import { withOrgPrincipal } from '../expenses/lib';
 import { customerLabel, windowLabel } from './lib';
+import { InboxLive } from './InboxLive';
 import { Page } from '@/components/shell/Page';
 import { Badge, EmptyState, FlashBanner } from '@/components/ui';
 
@@ -36,6 +37,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   return (
     <Page density="table" className="space-y-6" title="Inbox" description="Messages from customers on Facebook Messenger. An AI draft is suggested when it can be; nothing is sent until you press Send. Facebook lets us reply only within 24 hours of the customer's last message.">
       <FlashBanner flash={sp} />
+      <InboxLive />
       <nav className="flex flex-wrap gap-2 text-sm" aria-label="Show conversations">
         {FILTERS.map(([key, label]) => (
           <Link

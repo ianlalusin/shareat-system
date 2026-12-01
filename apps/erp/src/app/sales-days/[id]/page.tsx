@@ -181,7 +181,7 @@ export default async function SalesDayDetailPage({
               ? `Imported from POS at ${day.posSourcedAt ? formatBusinessDateTime(day.posSourcedAt) : 'an unknown time'}`
               : isPosReceiptsDay
                 ? 'Closed on the POS (Z reading)'
-                : 'Typed — store not linked to POS'}
+                : 'Typed — store not linked to the old POS'}
           </PageDescription>
         </div>
         <div className="text-right">

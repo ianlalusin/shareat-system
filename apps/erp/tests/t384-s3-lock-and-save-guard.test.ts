@@ -40,6 +40,8 @@ const EXEMPT: Record<string, string> = {
   // T-622 (BOSS approved 21 Nov 2026, same precedent as TillsSection): the Add / Change discount window. Change is already behind its own button and modal (T-448), the name is locked, and the only hidden id is the store; the prefilled value is the one preset being changed. The edit-in-place Change / Apply shape would add a tap to a one-value edit.
   'admin/pos-tablets/DiscountsSection.tsx': 'T-622: the Change window is opened by its own button and saves one preset; not an edit-in-place record',
   // T-655 (approved by BOSS 29 Nov (PR #401 audit), same precedent as TillsSection): the Tables rows. Each active table is one row with its own Name box and Save, saved one table at a time and audited; the prefilled name is the live one, so a lock-then-Edit step would add a tap to a one-field save on every row.
+  // T-667 S5 (pending BOSS approval, the same precedent as TillsSection and TablesSection): the Rename window on a tablet row. Opened by its own button, saves one tablet's name (the only hidden id is the tablet), audited; the prefilled name is the live one, so a lock-then-Edit step would add a tap to a one-box save.
+  'settings/tablets/StoreCard.tsx': 'T-667 S5: one tablet name saved in its own window; not an edit-in-place record',
   'admin/pos-tablets/TablesSection.tsx': 'T-655: one table name saved per row, one at a time; not an edit-in-place record',
   // T-634: the T-627 ChargesSection entry is gone: the store section is now on/off switches (no record-bound form), and the org list uses EditableRecord.
   // T-635 (BOSS approved 25 Nov 2026, same precedent as TillsSection): the Set a rate window. The only hidden id is the store; the date default is the period start the picker is on, not a stored record. Rates are append-only, so there is nothing to edit in place.
@@ -92,9 +94,8 @@ const COMMANDS: Record<string, string> = {
   'Confirm and switch': 'T-533 S1, BOSS approved 15 Nov 2026: switches a store between the old and the new POS (decides where its sales days come from; admin or super-admin only; audited pos.store_mode_set)',
   'Set tablet': 'T-546 (BOSS approved): chooses which paired tablet acts as a till, or none; audited',
   'Save printer': "T-546 (BOSS approved): sets the till's receipt paper and copies, which the tablet then prints with; audited",
-  'Register tablet': 'T-505: links a POS tablet to the store so it can ask a manager for a refund approval (grants access); audited',
+  'Clear the lock': "T-667 S5 (pending BOSS approval; the same command T-505 approved, now on the Tablets page's staff rows): lifts one person's manager-PIN lock after five wrong manager PINs (restores access); administrator only (manage_users), never for yourself; audited auth.approval_pin_cap_reset",
   'Clear name': "T-655 (approved by BOSS 29 Nov (PR #401 audit)): blanks one table's name so the tablet, kitchen slips and receipts show Stand N again (a one-button command; audited)",
-  'Clear the lock': "T-505: lifts a tablet's approval lock (restores access) after wrong manager PINs; audited",
   'Remove staff positions': 'T-451: explicit removal of legacy assignments for privileged roles; existing role and authorization stay intact',
   'View certificate': 'T-436: opens a leave certificate (one-time link, audited); a POST so the view is recorded',
   'Look at sales': 'T-398 S6d: a read that writes an access-log row, like "View certificate"',
@@ -198,7 +199,7 @@ const COMMANDS: Record<string, string> = {
   'Open shift': 'opens a shift',
   'Settle': 'settles a balance',
   'Unlink': 'removes a link',
-  'Pair this tablet': "T-464: pairs this browser as the store's POS tablet and signs the manager out (a command that moves a device's status, not data entry)",
+  'Done': "T-667 S3 (Ian's mockup approves this word): sets THIS browser up as the store's tablet and signs the manager out (a command that moves a device's status, not data entry)",
   // 2026-10-09 T-384 sweep fallout: 'Link store' removed (no button carries it any more). Added per A5/A6:
   'Apply to every store': 'fans one setting out to every store (a bulk write, not a record edit)',
   'Copy': 'copies a record into a new one',

@@ -111,8 +111,8 @@ describe('T-563 R5 - the pair and un-pair buttons are fenced while sales are uns
   const view = (count: number | null) => renderToStaticMarkup(createElement(FenceView, { count, children: createElement('button', { type: 'submit' }, 'Pair this tablet') }));
 
   it('the sentence', () => {
-    expect(pendingSalesSentence(4)).toBe('This tablet still has 4 unsent sales. Connect it to the internet and open the POS until they send, then pair again.');
-    expect(pendingSalesSentence(1)).toBe('This tablet still has 1 unsent sale. Connect it to the internet and open the POS until they send, then pair again.');
+    expect(pendingSalesSentence(4)).toBe('This tablet still has 4 unsent sales. Connect it to the internet and open the POS until they send, then set this tablet up again.');
+    expect(pendingSalesSentence(1)).toBe('This tablet still has 1 unsent sale. Connect it to the internet and open the POS until they send, then set this tablet up again.');
   });
 
   it('with sales waiting: the controls are disabled and the sentence is on screen', () => {
@@ -129,8 +129,10 @@ describe('T-563 R5 - the pair and un-pair buttons are fenced while sales are uns
     }
   });
 
-  it('both forms on the page sit inside the fence', () => {
-    const page = readFileSync('apps/erp/src/app/settings/pos-tablet/page.tsx', 'utf8');
-    expect(page.match(/<PendingSalesFence>/g)?.length).toBe(2);
+  it('the un-pair form and the set-up form sit inside the fence', () => {
+    const page = readFileSync('apps/erp/src/app/settings/tablets/StoreCard.tsx', 'utf8');
+    expect(page.match(/<PendingSalesFence>/g)?.length).toBe(1); // Un-pair; T-667 S3 moved the set-up form to /tablet-setup
+    const setUp = readFileSync('apps/erp/src/app/tablet-setup/TabletSetupForm.tsx', 'utf8');
+    expect(setUp.match(/<PendingSalesFence>/g)?.length).toBe(1);
   });
 });

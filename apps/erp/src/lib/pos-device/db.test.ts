@@ -53,4 +53,18 @@ describe('T-530a — the device database', () => {
     expect(source).not.toMatch(/^\s*(?:const|let|var)\s+\w+\s*=\s*(?:globalThis\.)?indexedDB\b/m);
     expect(source).toMatch(/\(globalThis as unknown as \{ indexedDB\?: IDBFactory \}\)\.indexedDB/);
   });
+
+  it('POS-FIX review: a blocked event does not reject; the open waits and then succeeds, and an outbox write works', async () => {
+    const realOpen = fake.open.bind(fake);
+    vi.stubGlobal('indexedDB', { ...fake, open: (n: string, v?: number) => { const req = realOpen(n, v); queueMicrotask(() => (req as unknown as { blocked(): void }).blocked()); return req; } });
+    const db = await openDeviceDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction('outbox', 'readwrite');
+        tx.objectStore('outbox').put({ seq: 1 });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally { db.close(); }
+  });
 });

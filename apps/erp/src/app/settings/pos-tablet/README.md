@@ -2,14 +2,14 @@
 
 ## Overview
 
-POS tablet at `/settings/pos-tablet`. Pair a store's counter tablet once (staff then sign in with Employee ID and PIN) and cut off a lost one.
+POS tablet at `/settings/pos-tablet`. Cut off a lost tablet and see each store's tablet. Setting a tablet up moved to `/tablet-setup` (T-667 S3).
 
 Parent blueprint: [up one directory](../README.md).
 
 ## Interface
 
 - Page route `/settings/pos-tablet`; dynamic route segments are supplied through App Router params.
-- [actions.ts](./actions.ts) — `pairPosTabletAction`, `unpairPosTabletAction`.
+- [actions.ts](./actions.ts) — `unpairPosTabletAction`.
 - [page.tsx](./page.tsx) — `PosTabletPage`.
 
 ## Invariants
@@ -22,8 +22,8 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `unpairPosTabletAction`, `pairPosTabletAction`; these adapters perform the authorized workflow and return feedback/navigation.
-- Invokes `signOut`, `setPosTabletCookie`; persistence or external operations belong to those called services.
+- Submitted forms invoke `unpairPosTabletAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- Invokes `unpairPosTablet`; persistence or external operations belong to those called services.
 - Repository calls: `posTabletPairingsRepo.getById`, `posTabletPairingsRepo.listForStores`. These execute through the surrounding transaction context.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 

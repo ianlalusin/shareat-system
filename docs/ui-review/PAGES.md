@@ -35,7 +35,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 |---|---|---|---|---|---|---|
 | / | apps/erp/src/app/page.tsx | 2026-11-15 | fix | G3 | T-589 B3a, T-589 B3d, #289, #288, #283 | could improve: Dense dashboard with empty charts; phone shows a no-sales tooltip over the chart. |
 | /admin/access-defaults | apps/erp/src/app/admin/access-defaults/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | could improve: Dense capability grids; phone intro text is cut off and the lists run very long. |
-| /admin/pos-tablets | apps/erp/src/app/admin/pos-tablets/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B6, #298, T-655 | T-655: now a permanent redirect to /settings/pos-tablet (approval logins moved there; Tables, Discounts and Charges moved to the store page). Not re-reviewed in a browser. |
+| /admin/pos-tablets | apps/erp/src/app/admin/pos-tablets/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B6, #298, T-655 | T-655: now a permanent redirect (T-667 S5: to /settings/tablets; approval logins are gone; Tables, Discounts and Charges moved to the store page). Not re-reviewed in a browser. |
 | /admin/prerequisite-refusals | apps/erp/src/app/admin/prerequisite-refusals/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #286 | good: Clean empty state saying nobody has been stopped yet; fine at both widths. |
 | /admin/stores | apps/erp/src/app/admin/stores/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #289, #286 | could improve: Phone store names wrap onto three lines in cramped cards. |
 | /admin/stores/[id] | apps/erp/src/app/admin/stores/[id]/page.tsx | 2026-11-15 | fix | G1 | T-599 S1 | could improve: Phone stacks eight long cards; the readiness list and actions compete for attention. |
@@ -176,8 +176,9 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /settings/expense-categories | apps/erp/src/app/settings/expense-categories/page.tsx | 2026-11-15 | fix | G3 | T-589 B3d, #288, T-599 S9 | could improve: Desktop table is very long and crowded; phone list is long with tiny text. |
 | /settings/organization | apps/erp/src/app/settings/organization/page.tsx | 2026-11-15 | fix | G3 | #278, #279 | good: Warning banner and fields clear at both widths; Edit easy to find. |
 | /settings/pos-link | apps/erp/src/app/settings/pos-link/page.tsx | 2026-11-15 | minor | G3 | T-589 B3d, #288, T-589 B4b, #294 | good: Clear status badges and warning at both widths. |
-| /settings/pos-tablet | apps/erp/src/app/settings/pos-tablet/page.tsx | 2026-11-15 | minor | G3 | T-589 B3d, #288, T-589 B4b, #294 | good: Stacked store cards readable at both widths; text-heavy but clear. |
+| /settings/pos-tablet | apps/erp/src/app/settings/pos-tablet/page.tsx | 2026-11-15 | minor | G3 | T-589 B3d, #288, T-589 B4b, #294, T-667 S5 | T-667 S5: now a permanent redirect to /settings/tablets. Not re-reviewed in a browser. |
 | /settings/sales-channels | apps/erp/src/app/settings/sales-channels/page.tsx | 2026-11-17 | fix | G3 | #278, #289, #279, T-589 B4b, #294, T-592 | T-592 rebuilt it as full-width channel bands (store code only on settle-later channels; the settlement wiring panel and bank-names forms removed, T-592 R4, Ian 17 Nov 2026); screenshots at 1280 and 375 px still to be checked. |
+| /settings/tablets | apps/erp/src/app/settings/tablets/page.tsx | 2026-12-01 | not reviewed | - | T-667 S5 | New page (tablets, who can sign in, Add a tablet). Not yet checked in a browser at phone and desktop widths; do that before the S5 PR is merged. |
 | /settings/usage-tolerance | apps/erp/src/app/settings/usage-tolerance/page.tsx | 2026-11-15 | fix | G3 | T-589 B3d, #288, T-589 B4b, #294 | could improve: Phone only: the Allowed difference label wraps and its red asterisk floats away. |
 | /settings/wastage-monitor | apps/erp/src/app/settings/wastage-monitor/page.tsx | 2026-11-15 | minor | G3 | T-589 B3d, #288, T-589 B7, #299 | could improve: Desktop store select cuts off the Monitor option text; otherwise clean at both widths. |
 | /setup | apps/erp/src/app/setup/page.tsx | 2026-11-15 | OK | G3 |  | good: Signed out it opens on sign-in with a "setup window has closed" message; clear at both widths. |
@@ -204,3 +205,4 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /inventory/cookbook | apps/erp/src/app/inventory/cookbook/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /inventory/cookbook/[id] | apps/erp/src/app/inventory/cookbook/[id]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /menu/flavours | apps/erp/src/app/menu/flavours/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /tablet-setup | apps/erp/src/app/tablet-setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |

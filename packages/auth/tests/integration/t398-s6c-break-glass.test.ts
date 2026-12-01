@@ -206,7 +206,7 @@ describe('V8e/V8f nobody else, and nothing that did not happen', () => {
       await signInOnPairedTablet(null, { cookieToken: tabletToken, staffCode: a.staffCode.slice(3), pin: a.pin }).catch((e: Error) => { throw new Error(`tablet ${a.staffCode}: ${e.message}`); });
     }
     await verifyAdminApproval(null, { actor: { personId: W.mgrPG.id, orgId: W.pg.orgId }, storeId: W.pg.storeId, pin: armed.admin.pin, capability: 'void_expense' });
-    await verifyPosManagerApproval(null, { orgId: W.pg.orgId, erpStoreId: W.pg.storeId, pin: armed.admin.pin, terminalPersonId: term });
+    await verifyPosManagerApproval(null, { orgId: W.pg.orgId, erpStoreId: W.pg.storeId, pin: armed.admin.pin, cashierPersonId: term });
     expect(await pgBreakGlassTotal() - before, 'kills: log every sign-in / every approver').toBe(0);
 
     // Ian's PIN is real but the attempts fail for other reasons: a wrong store for the PIN, a PIN of nobody
@@ -260,16 +260,22 @@ describe('V8c Ian\'s PIN approves: one break_glass_approval row per approval, th
 
   it('V8c-3: POS manager approval (verifyPosManagerApproval, tx = null) with Ian\'s PIN at a credentialed terminal -> exactly 1 row, capability approve_pos_correction, the ERP store', async () => {
     const before = (await rowsOf(W.ianPG.id, 'break_glass_approval')).length;
-    const r = await verifyPosManagerApproval(null, { orgId: W.pg.orgId, erpStoreId: W.pg.storeId, pin: armed.ian.pin, terminalPersonId: term });
+    const r = await verifyPosManagerApproval(null, { orgId: W.pg.orgId, erpStoreId: W.pg.storeId, pin: armed.ian.pin, cashierPersonId: term });
     expect(r.approverPersonId).toBe(W.ianPG.id);
     const rows = await rowsOf(W.ianPG.id, 'break_glass_approval');
     expect(rows.length - before, 'kills: verifyPosManagerApproval does not log').toBe(1);
     expect({ cap: rows.at(-1)!.capability, store: rows.at(-1)!.store_id }).toEqual({ cap: 'approve_pos_correction', store: W.pg.storeId });
   });
 
-  it('V8c-4: a REFUSED approval with Ian\'s real PIN (POS terminal not credentialed to the store) logs nothing (kills: logging before the success checks)', async () => {
+  it('V8c-4: a REFUSED approval with Ian\'s real PIN (a suspended account: right PIN, refused after the PIN is verified; T-667 S4 removed the terminal-link refusal this used) logs nothing (kills: logging before the success checks)', async () => {
     const before = (await rowsOf(W.ianPG.id, 'break_glass_approval')).length;
-    const e = await caught(verifyPosManagerApproval(null, { orgId: W.pg.orgId, erpStoreId: W.pg.storeId, pin: armed.ian.pin, terminalPersonId: termOther }));
+    await sql`update persons set account_status = 'suspended' where id = ${W.ianPG.id}`;
+    let e: unknown;
+    try {
+      e = await caught(verifyPosManagerApproval(null, { orgId: W.pg.orgId, erpStoreId: W.pg.storeId, pin: armed.ian.pin, cashierPersonId: term }));
+    } finally {
+      await sql`update persons set account_status = 'active' where id = ${W.ianPG.id}`;
+    }
     expect(e, 'the approval is refused').toBeInstanceOf(Error);
     expect((e as Error).message, 'refused in the POS sentence, not by the logger').toMatch(/cannot approve/i);
     expect((await rowsOf(W.ianPG.id, 'break_glass_approval')).length - before).toBe(0);

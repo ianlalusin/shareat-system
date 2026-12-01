@@ -48,6 +48,10 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" android:maxSdkVersion="30" />
 
+    <!-- T-667 S1 ride-along (BOSS): camera for T-659 S2 (face clock-in) so it needs no second rollout; not required to install -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- Required Bluetooth feature -->
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 </manifest>

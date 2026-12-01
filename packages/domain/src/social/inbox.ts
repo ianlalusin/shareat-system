@@ -55,6 +55,17 @@ export async function listInbox(tx: Tx, actor: Actor, opts: { status?: 'open' | 
   return rows.map((r) => ({ ...r, ...windowState(r.windowEndsAt, now) }));
 }
 
+/**
+ * T-665 S0b: what the inbox poller asks every few seconds. The same scope as `listInbox` (the stores where the person holds `reply_social_messages`); null when they hold it
+ * for none, so the route can answer 403. No message text, only the newest customer-message time and the open-unanswered count.
+ */
+export async function inboxPulse(tx: Tx, actor: Actor): Promise<{ latestInboundAt: string | null; unanswered: number } | null> {
+  const stores = await repliableStores(tx, actor);
+  if (stores.length === 0) return null;
+  const p = await socialRepo.inboxPulse(tx, actor.orgId, stores);
+  return { latestInboundAt: p.latestInboundAt ? p.latestInboundAt.toISOString() : null, unanswered: p.unanswered };
+}
+
 export interface ConversationView {
   readonly head: socialRepo.ConversationHead;
   readonly messages: socialRepo.MessageRow[];

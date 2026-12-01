@@ -68,6 +68,7 @@ listPunchesForDay
 listRequestsForStore
 listRoster
 listWriteOffsForCharge
+loadPosTablets
 lobbyPartiesAhead
 markReviewed
 mintUniqueToken
@@ -94,6 +95,7 @@ recentRuns
 reconcileSupplier
 recordClientEvents
 recordPunchFace
+registerTabletAction
 remainingFor
 remainingOf
 removeUsageLine
@@ -108,6 +110,7 @@ returnableQuantity
 reverseOwnerEntry
 revokeFace
 revokeRoleById
+revokeTabletAction
 rlsScopeOf
 rollAutoTemplate
 runAnalyze

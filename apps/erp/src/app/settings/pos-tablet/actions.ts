@@ -1,16 +1,17 @@
 'use server';
 
 /**
- * Server actions for `/settings/pos-tablet`. T-464, docs/tasks/464-pos-tablet-sign-in.md s2.
+ * Server actions for the Tablets page (`/settings/tablets`; was `/settings/pos-tablet`). T-464, docs/tasks/464-pos-tablet-sign-in.md s2.
  *
- * ⛔ No rule is re-implemented here. `pairPosTablet` / `unpairPosTablet` call `authorize(tx, actor, 'pair_pos_tablet', { storeId })`
+ * T-667 S3: setting a tablet up moved to `/tablet-setup` (`tablet-setup/actions.ts`); this file keeps only Un-pair.
+ *
+ * ⛔ No rule is re-implemented here. `unpairPosTablet` calls `authorize(tx, actor, 'pair_pos_tablet', { storeId })`
  * as their own first statement and own every refusal sentence; these actions read the form, call them, and show the sentence.
- * The store, label and pairing id are the ONLY things read from the form; the capability is checked at the store the server resolves.
+ * The pairing id and the retyped name are the ONLY things read from the form; the capability is checked at the store the server resolves.
  */
-import { redirect } from 'next/navigation';
-import { authorize, signOut, pairPosTablet, unpairPosTablet } from '@shareat/auth';
+import { authorize, unpairPosTablet } from '@shareat/auth';
 import { posTabletPairingsRepo, refuse } from '@shareat/db';
-import { requireActor, readSessionToken, clearSessionCookie, setPosTabletCookie, readPosTabletToken } from '../../../lib/session';
+import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
 import { retypeRefusalError } from '@/lib/destructive';
@@ -25,36 +26,11 @@ function str(fd: FormData, key: string): string {
 }
 
 /**
- * Pair THIS browser as the store's POS tablet. On success: the cookie holding the new secret is set, the manager's own session is
- * ended (the tablet must land on the Employee ID screen, not stay signed in as them) and the browser is sent to `/sign-in`.
- * Pairing a store that already has a tablet replaces it: the old one is revoked and its sessions end, in the same transaction.
- *
- * ⚠️ `redirect()` is called after the `try` (it throws to signal), as the sign-in actions do.
- */
-export async function pairPosTabletAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/settings/pos-tablet');
-  const storeId = str(fd, 'storeId');
-  const label = str(fd, 'label');
-  const previousToken = await readPosTabletToken();
-  let token: string;
-  try {
-    ({ token } = await withOrgPrincipal(actor.orgId, (tx) => pairPosTablet(tx, actor, { storeId, label, previousToken })));
-  } catch (err) {
-    return await redirectWithFlash('/settings/pos-tablet', {}, { error: errorMessage(err) });
-  }
-  await setPosTabletCookie(token);
-  const session = await readSessionToken();
-  if (session) await signOut(null, session);
-  await clearSessionCookie();
-  redirect('/sign-in');
-}
-
-/**
  * Un-pair a tablet (works from any device: it is how a lost tablet is cut off). Tier R confirm (bible row 329): the manager retypes
  * the tablet's label, compared with the label the SERVER loads for that pairing - never one from the form.
  */
 export async function unpairPosTabletAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/settings/pos-tablet');
+  const actor = await requireActor('/settings/tablets');
   const pairingId = str(fd, 'pairingId');
   try {
     // A forged non-uuid id is "not paired", never a database syntax error.
@@ -67,7 +43,7 @@ export async function unpairPosTabletAction(fd: FormData): Promise<void> {
     if (!retypeMatches(str(fd, 'confirmName'), row.label)) throw retypeRefusalError(row.label);
     await withOrgPrincipal(actor.orgId, (tx) => unpairPosTablet(tx, actor, { pairingId, confirmLabel: str(fd, 'confirmName') }));
   } catch (err) {
-    return await redirectWithFlash('/settings/pos-tablet', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/settings/tablets', {}, { error: errorMessage(err) });
   }
-  return await redirectWithFlash('/settings/pos-tablet', {}, { ok: 'Tablet un-paired. It is signed out and will show the email sign-in again.' });
+  return await redirectWithFlash('/settings/tablets', {}, { ok: 'Tablet removed. It is signed out and will show the email sign-in again.' });
 }

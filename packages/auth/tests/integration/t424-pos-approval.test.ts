@@ -69,7 +69,7 @@ function need<T = (...a: any[]) => any>(mod: Record<string, unknown>, name: stri
 }
 type Approve = (
   tx: null,
-  input: { orgId: string; erpStoreId: string; pin: string; terminalPersonId: string },
+  input: { orgId: string; erpStoreId: string; pin: string; cashierPersonId: string },
 ) => Promise<{ approverPersonId: string }>;
 const verify = (...a: Parameters<Approve>) => need<Approve>(auth as any, 'verifyPosManagerApproval', '@shareat/auth')(...a);
 const refusedSentence = () => need<string>(auth as any, 'POS_APPROVAL_REFUSED', '@shareat/auth');
@@ -189,7 +189,7 @@ const link = (f: Fixture, actor: { personId: string; orgId: string }, storeId: s
 const resolveLink = (f: Fixture, posStoreId: string, deviceId: string) =>
   asOrg(f.orgId, (tx) => need<Resolve>(auth as any, 'resolvePosTerminalLink', '@shareat/auth')(tx, { orgId: f.orgId, posStoreId, deviceId }));
 const approve = (f: Fixture, term: Who, pin: string, erpStoreId = f.storeA) =>
-  verify(null, { orgId: f.orgId, erpStoreId, pin, terminalPersonId: term.personId });
+  verify(null, { orgId: f.orgId, erpStoreId, pin, cashierPersonId: term.personId }); // T-667 S4: 'term' is only a stand-in for the signed-in cashier whose bucket is charged
 const msg = (p: Promise<unknown>): Promise<string> => p.then(() => 'OK', (e: Error) => e.message);
 const missesOf = async (f: Fixture, who: Who) =>
   (await sql<{ n: number }[]>`select count(*)::int as n from sign_in_attempts where org_id = ${f.orgId} and actor_person_id = ${who.personId} and kind = 'miss'`)[0]!.n;
@@ -230,7 +230,6 @@ describe('Acceptance 4 - the approval', () => {
       "the terminal's own PIN": await msg(approve(f, f.termA2, f.termA1.pin)),
       'wrong PIN': await msg(approve(f, f.termA1, WRONG)),
       'bad format': await msg(approve(f, f.termA2, '12')),
-      'terminal of store B used at store A': await msg(approve(f, f.termB, f.managerA.pin, f.storeA)),
     };
     for (const [who, m] of Object.entries(outcomes)) expect(m, who).toBe(one);
   });
@@ -249,8 +248,9 @@ describe('Acceptance 4 - the approval', () => {
     const capped = await msg(approve(f, f.termA1, f.managerA.pin));
     expect(capped, 'the sixth attempt, correct PIN').not.toBe('OK');
     expect(capped).not.toBe(one);
-    expect(capped, 'a terminal has no user page: the sentence names the store manager').toMatch(/store manager/i);
-    expect(capped).not.toMatch(/user page/i);
+    expect(capped, 'T-667 S4: the charged person is the signed-in cashier, so the sentence says who clears it').toMatch(/administrator can clear it on your staff page/i);
+    expect(capped).toMatch(/this sign-in/i);
+    expect(capped).not.toMatch(/tablet/i);
     expect(await msg(approve(f, f.termA1, f.managerA.pin)), 'still capped, same sentence').toBe(capped);
     expect(await approve(f, f.termA2, f.managerA.pin), 'another terminal of the same store is unaffected').toEqual({ approverPersonId: f.managerA.personId });
     expect(await missesOf(f, f.termA1)).toBe(5);
@@ -259,6 +259,18 @@ describe('Acceptance 4 - the approval', () => {
     expect(await storeBucketRows(f), "the store's sign-in budget has no rows").toBe(0);
     const rows = await sql<{ store_id: string | null }[]>`select store_id from sign_in_attempts where org_id = ${f.orgId} and actor_person_id = ${f.termA1.personId}`;
     for (const r of rows) expect(r.store_id).toBeNull();
+  });
+
+  it('T-667 S4-no-setup: a store with NO approval login at all still approves; the miss lands on the signed-in cashier, the 5th caps that cashier, another cashier still approves', async () => {
+    const f = await org('s4nosetup');
+    expect(await sql`select 1 from pos_terminal_links where org_id = ${f.orgId}`, 'the fixture has no approval login').toHaveLength(0);
+    expect(await approve(f, f.cashier, f.managerA.pin)).toEqual({ approverPersonId: f.managerA.personId });
+    for (let i = 0; i < 5; i++) await msg(approve(f, f.cashier, WRONG));
+    expect(await missesOf(f, f.cashier), 'the miss lands on the signed-in cashier').toBe(5);
+    expect(await missesOf(f, f.managerA), 'never the approver').toBe(0);
+    expect(await msg(approve(f, f.cashier, f.managerA.pin)), 'the 6th, right PIN, is capped').toMatch(/this sign-in/i);
+    expect(await approve(f, f.managerNoGrant, f.managerA.pin), 'another signed-in person still approves').toEqual({ approverPersonId: f.managerA.personId });
+    expect(await missesOf(f, f.managerNoGrant)).toBe(0);
   });
 
   it('A4-refund: a correct approval refunds its charge (ten in a row leave no miss rows)', async () => {

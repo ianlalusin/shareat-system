@@ -206,12 +206,6 @@ export async function getStoreOrgId(tx: Tx, storeId: string): Promise<string | u
   return (res as unknown as { org_id: string }[])[0]?.org_id;
 }
 
-/** The terminal person of the store's ACTIVE terminal link (pos_terminal_links), or undefined: whose PIN bucket a manager-PIN approval charges. */
-export async function getActiveTerminalPersonId(tx: Tx, orgId: string, storeId: string): Promise<string | undefined> {
-  const res = await tx.execute(sql`select terminal_person_id from pos_terminal_links where org_id = ${orgId} and store_id = ${storeId} and revoked_at is null limit 1`);
-  return (res as unknown as { terminal_person_id: string }[])[0]?.terminal_person_id;
-}
-
 export async function getStoreCode(tx: Tx, orgId: string, storeId: string): Promise<string | undefined> {
   const res = await tx.execute(sql`select code from stores where id = ${storeId} and org_id = ${orgId}`);
   return (res as unknown as { code: string }[])[0]?.code;
@@ -1067,6 +1061,29 @@ export async function listTillsForStore(tx: Tx, orgId: string, storeId: string):
     .leftJoin(posTabletPairings, eq(posTabletPairings.id, posTerminals.pairingId))
     .where(and(eq(posTerminals.orgId, orgId), eq(posTerminals.storeId, storeId)))
     .orderBy(asc(posTerminals.terminalNo));
+}
+
+/**
+ * T-667 S3: the store's cash registers with whether the tablet acting as each is still live (not removed or replaced), in number order.
+ * A register whose tablet is gone is free again: set-up may give it to the next tablet. Read-only; the domain decides which one to take.
+ */
+export async function listTillsWithTabletState(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+): Promise<{ id: string; terminalNo: number; pairingId: string | null; tabletGone: boolean }[]> {
+  const rows = await tx
+    .select({
+      id: posTerminals.id,
+      terminalNo: posTerminals.terminalNo,
+      pairingId: posTerminals.pairingId,
+      pairingRevokedAt: posTabletPairings.revokedAt,
+    })
+    .from(posTerminals)
+    .leftJoin(posTabletPairings, eq(posTabletPairings.id, posTerminals.pairingId))
+    .where(and(eq(posTerminals.orgId, orgId), eq(posTerminals.storeId, storeId)))
+    .orderBy(asc(posTerminals.terminalNo));
+  return rows.map((r) => ({ id: r.id, terminalNo: r.terminalNo, pairingId: r.pairingId, tabletGone: r.pairingId === null || r.pairingRevokedAt !== null }));
 }
 
 /** The store's live (not revoked) pairings that act as no till yet: the tablets a manager may choose. */

@@ -28,6 +28,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { GROUPS } from '../nav';
 import { ChevronIcon, GROUP_ICONS } from './icons';
+import { InboxCount } from './InboxCount';
 import { FOCUS_RING, activeHref, type SidebarState } from './sidebar-state';
 
 function groupContaining(
@@ -179,6 +180,7 @@ export function SidebarNav({
                         className={`shell-nav-row flex items-center rounded-md px-2 text-sm text-neutral-600 aria-[current=page]:bg-brand aria-[current=page]:font-medium aria-[current=page]:text-white hover:bg-neutral-100 aria-[current=page]:hover:bg-brand-hover dark:text-neutral-400 dark:hover:bg-neutral-900 dark:aria-[current=page]:text-white ${FOCUS_RING}`}
                       >
                         {link.label}
+                        {link.href === '/inbox' && <InboxCount />}
                       </Link>
                     </li>
                   );

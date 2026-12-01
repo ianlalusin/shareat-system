@@ -48,22 +48,19 @@ describe('T-601 S1 posSoakChecks', () => {
     const checks = await run(f);
     expect(checks.map((c) => c.code)).toEqual([
       'menu_items', 'menu_packages', 'menu_refills', 'menu_flavours', 'kitchen_stations', 'menu_dayparts', 'stands_presets',
-      'tablet_till', 'terminal_link', 'approver', 'rules', 'test_mode', 'tenders', 'receipt_issuer', 'people',
+      'tablet_till', 'approver', 'rules', 'test_mode', 'tenders', 'receipt_issuer', 'people',
     ]);
     expect(checks.find((c) => c.code === 'test_mode')!.ok).toBe(true);
     expect(checks.find((c) => c.code === 'menu_items')!.ok).toBe(true);
     expect(checks.find((c) => c.code === 'tenders')!.ok).toBe(true);
   });
 
-  it('terminal_link: passes with the active link, fails once it is revoked, passes again with a new link', async () => {
+  it('T-667 S4: a store needs no approval login - the checks list has no terminal_link row, and revoking the link changes nothing', async () => {
     const f = await ready();
-    expect((await row(f, 'terminal_link')).ok).toBe(true);
+    const before = (await run(f)).map((c) => [c.code, c.ok]);
+    expect(before.some(([code]) => code === 'terminal_link')).toBe(false);
     await sql`update pos_terminal_links set revoked_at = now(), revoked_by = ${f.adminId} where store_id = ${f.storeId}`;
-    expect((await row(f, 'terminal_link')).ok).toBe(false);
-    const [v1link] = await sql<{ id: string }[]>`select id from pos_v1_store_links where store_id = ${f.storeId} limit 1`;
-    await sql`insert into pos_terminal_links (org_id, store_id, pos_v1_store_link_id, terminal_no, device_id, terminal_person_id, created_by)
-              values (${f.orgId}, ${f.storeId}, ${v1link!.id}, 1, ${uuid()}, ${f.adminId}, ${f.adminId})`;
-    expect((await row(f, 'terminal_link')).ok).toBe(true);
+    expect((await run(f)).map((c) => [c.code, c.ok])).toEqual(before);
   });
 
   const grant = (f: Fx, personId: string) =>
