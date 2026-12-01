@@ -33,6 +33,7 @@ vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({ clearLockAction: vi.fn(), setTillPrinterAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn() }));
 
 import { staffCodeToTabletEmployeeId } from '@shareat/auth';
+import { filterCounts, filterStaff } from '../src/app/settings/tablets/staff-filter';
 import { jobsFor, orderStaff, staffStatus, tabletState, type StaffRowView, type StoreTabletsView } from '../src/app/settings/tablets/lib';
 
 const ROOT = join(__dirname, '..', '..', '..');
@@ -124,7 +125,7 @@ describe('S5 the page', () => {
 
   it('Add a tablet is three static steps and never a form: no pairing field on the page, the work is done on the tablet', async () => {
     const html = await render();
-    const add = html.slice(html.indexOf('data-add-tablet'), html.indexOf('</div>', html.indexOf('data-add-tablet')));
+    const add = html.slice(html.indexOf('data-add-tablet'), html.indexOf('</details>', html.indexOf('data-add-tablet')));
     expect((add.match(/<li/g) ?? []).length).toBe(3);
     expect(add).not.toMatch(/<form|<input|<button/);
     expect(text(add)).toContain('It cannot be done from here');
@@ -145,13 +146,13 @@ describe('S5 the page', () => {
     expect(t).not.toContain('Printer paper');
   });
 
-  it('Who can sign in here: Employee ID is big and plain (7, not SE-007), with name, position and the Cashier chip', async () => {
+  it('Who can sign in here: one short row - Employee ID bold and plain (7, not SE-007), name and the Cashier chip', async () => {
     const html = await render();
-    expect(html).toMatch(/text-3xl[^>]*>7</);
+    expect(html).toMatch(/font-semibold[^>]*aria-label="Employee ID 7"[^>]*>7</);
     expect(text(html)).not.toContain('SE-007');
     const t = text(html);
     expect(t).toContain('Maria Cruz');
-    expect(t).toContain('Employee ID');
+    expect(html).toContain('aria-label="Employee ID 7"');
     expect(t).toContain('Ready');
   });
 
@@ -257,12 +258,18 @@ describe('S5 plain words (spec section 5): no terminal, till, pair or approval l
 describe('S5 the shape of the source (what a render cannot show)', () => {
   const card = read('apps/erp/src/app/settings/tablets/StoreCard.tsx');
   const lib = read('apps/erp/src/app/settings/tablets/lib.ts');
+  const list = read('apps/erp/src/app/settings/tablets/StaffList.tsx');
   it('every link and button on the card is at least 44 px tall (min-h-11)', () => {
     for (const m of card.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
     expect(card).toMatch(/const BTN = 'min-h-11'/);
-    expect((card.match(/triggerClassName=\{BTN\}/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect((card.match(/triggerClassName=\{BTN\}/g) ?? []).length).toBeGreaterThanOrEqual(2); // Rename, Printer paper; Issue PIN is in StaffList
     expect(card).toMatch(/<summary className="[^"]*min-h-11/);
-    expect(card).toMatch(/<Button type="submit" variant="primary" className="min-h-11">\s*Clear the lock/);
+    expect(list).toMatch(/<Button type="submit" variant="primary" className="min-h-11">\s*Clear the lock/);
+    for (const m of list.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
+    expect(list).toMatch(/const BTN = 'min-h-11'/);
+    expect(list).toContain('triggerClassName={BTN}');
+    expect(list).toContain("inline-flex min-h-11 items-center gap-1 rounded-full border px-3"); // the filter chips
+    expect(list).toMatch(/<Input\s[^>]*type="search"/); // Input carries min-h-11 itself
   });
   it('the staff list is read through the staff loader (its own gate), and a refusal there means "not drawn", never a thrown page', () => {
     expect(lib).toMatch(/rosterForStore\(actor, storeId\)/);
@@ -296,5 +303,45 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
     expect(a, 'the store is the tablet\'s own, never one the form names').not.toMatch(/str\(fd, 'storeId'\)/);
     // authorization before the field rule (T-440 S9): the gate line comes first
     expect(a.indexOf("authorize(tx, actor, 'pair_pos_tablet', { storeId: row.storeId })")).toBeLessThan(a.indexOf('assertFieldRules(TABLET_SETUP_RULES, fd)'));
+  });
+});
+
+describe('S5 compact staff list: search, filter chips, scroll, no card per person', () => {
+  const people = [
+    staff({ employmentId: 'a', name: 'Maria Cruz', employeeId: '7', status: 'ready' }),
+    staff({ employmentId: 'b', name: 'Nopin Ned', employeeId: '120', status: 'no_pin' }),
+    staff({ employmentId: 'c', name: 'Cannot Cy', employeeId: '31', status: 'cannot', jobs: [] }),
+    staff({ employmentId: 'd', name: 'Pin Pat', employeeId: null, status: 'no_pin' }),
+  ];
+  it('search finds a person by name and by Employee ID, ignoring case; blank shows everyone', () => {
+    expect(filterStaff(people, 'cruz', 'all').map((p) => p.employmentId)).toEqual(['a']);
+    expect(filterStaff(people, '120', 'all').map((p) => p.employmentId)).toEqual(['b']);
+    expect(filterStaff(people, '  ', 'all')).toHaveLength(4);
+    expect(filterStaff(people, 'zzz', 'all')).toEqual([]);
+  });
+  it('each chip keeps its own status and shows its count; the counts follow what was typed', () => {
+    expect(filterStaff(people, '', 'needs_pin').map((p) => p.employmentId)).toEqual(['b', 'd']);
+    expect(filterStaff(people, '', 'cannot').map((p) => p.employmentId)).toEqual(['c']);
+    expect(filterCounts(people, '')).toEqual({ all: 4, needs_pin: 2, cannot: 1 });
+    expect(filterCounts(people, 'ned')).toEqual({ all: 1, needs_pin: 1, cannot: 0 });
+    expect(filterStaff(people, 'ned', 'cannot')).toEqual([]);
+  });
+  it('the page draws the three chips with their counts, the search box, and one thin-divided row per person', async () => {
+    H.view = view([store({ staff: people })]);
+    const html = await render();
+    expect(html).toMatch(/data-filter="all"[^>]*>All<span[^>]*>4</);
+    expect(html).toMatch(/data-filter="needs_pin"[^>]*>Needs a PIN<span[^>]*>2</);
+    expect(html).toMatch(/data-filter="cannot"[^>]*>Cannot use the POS<span[^>]*>1</);
+    expect(html).toContain('type="search"');
+    expect(html.match(/<li data-staff=/g)).toHaveLength(4);
+    expect(html).toMatch(/<li data-staff[^>]*border-b/);
+  });
+  it('a long list scrolls inside its card, and a person is a row, not a card', async () => {
+    H.view = view([store({ staff: Array.from({ length: 60 }, (_, i) => staff({ employmentId: 'e' + i, name: 'Person ' + i, employeeId: String(i + 1) })) })]);
+    const html = await render();
+    expect(html).toMatch(/data-staff-list[^>]*max-h-96[^>]*overflow-y-auto/);
+    const row = html.match(/<li data-staff[^>]*>/)![0];
+    expect(row).not.toMatch(/rounded|p-4|bg-surface/);
+    expect(row).toContain('border-b');
   });
 });
