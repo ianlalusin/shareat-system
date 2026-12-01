@@ -2,7 +2,7 @@
 /**
  * T-529 follow-up - the Kitchen and Refills tab CONTAINERS rendered for real in happy-dom, with the Server Actions replaced by fakes:
  *   Kitchen: a served line leaves at once and comes back with the domain's sentence on a refusal; an alreadyServed line stays gone with no error; a failed
- *     line of All out comes back; a double tap sends ONE request; the Served button names its table; two take-out cards are labelled apart.
+ *     line of All out comes back; a double tap sends ONE request; the Serve button names its table; two take-out cards are labelled apart.
  *   Refills: a send that fails on the network and is sent again carries the SAME line ids both times (so the server writes one refill); a cart change or a
  *     success starts new ids; a table holding two packages offers the meats of both.
  */
@@ -14,10 +14,11 @@ import { id, MENU, minutesAgo, STORE, ticket, VAR } from './helpers/t529-fixture
 const ACT = vi.hoisted(() => ({
   serveLine: vi.fn(),
   serveAll: vi.fn(),
+  cancelLine: vi.fn(),
   requestRefill: vi.fn(),
   confirmHeads: vi.fn(),
 }));
-vi.mock('../src/app/pos/kitchen/actions', () => ({ serveLineAction: (...a: unknown[]) => ACT.serveLine(...a), serveAllAction: (...a: unknown[]) => ACT.serveAll(...a) }));
+vi.mock('../src/app/pos/kitchen/actions', () => ({ serveLineAction: (...a: unknown[]) => ACT.serveLine(...a), serveAllAction: (...a: unknown[]) => ACT.serveAll(...a), cancelLineAction: (...a: unknown[]) => ACT.cancelLine(...a) }));
 vi.mock('../src/app/pos/refills/actions', () => ({ requestRefillAction: (...a: unknown[]) => ACT.requestRefill(...a), confirmHeadsAction: (...a: unknown[]) => ACT.confirmHeads(...a) }));
 
 import { Kitchen } from '../src/app/pos/_kitchen/Kitchen';
@@ -56,7 +57,7 @@ const defer = <T>() => {
 };
 
 const A = id(7001), B = id(7002), C = id(7003);
-const T1 = ticket({ sessionId: A, standNumber: 7, name: 'Pork belly', qty: 2, addedAtDevice: minutesAgo(9) });
+const T1 = ticket({ sessionId: A, standNumber: 7, name: 'Pork belly', qty: 1, addedAtDevice: minutesAgo(9) }); // one left: ✓ serves it at once (T-668)
 const T2 = ticket({ sessionId: A, standNumber: 7, name: 'Beef brisket', qty: 1, addedAtDevice: minutesAgo(8) });
 const kitchen = (tickets = [T1, T2]) => ctx({ kitchenQueue: tickets, held: new Set(['serve_pos_ticket']) });
 
@@ -88,7 +89,7 @@ describe('Kitchen', () => {
   it('a served line stays gone when the server says ok, and a line served elsewhere (alreadyServed) stays gone with NO error', async () => {
     ACT.serveAll.mockResolvedValue({ ok: true, saved: [T1.lineId], alreadyServed: [T2.lineId], failed: [] });
     await show(kitchen(), createElement(Kitchen));
-    const allOut = [...host.querySelectorAll('button')].find((b) => /All out/.test(b.textContent ?? ''))!;
+    const allOut = [...host.querySelectorAll('button')].find((b) => /Mark all served/.test(b.textContent ?? ''))!;
     await click(allOut);
     await flush();
     expect(li(T1.lineId)).toBeNull();
@@ -100,7 +101,7 @@ describe('Kitchen', () => {
   it('All out with one refused line brings back only that line and names it', async () => {
     ACT.serveAll.mockResolvedValue({ ok: false, saved: [T1.lineId], alreadyServed: [], failed: [{ lineId: T2.lineId, error: 'That line was cancelled.' }] });
     await show(kitchen(), createElement(Kitchen));
-    await click([...host.querySelectorAll('button')].find((b) => /All out/.test(b.textContent ?? ''))!);
+    await click([...host.querySelectorAll('button')].find((b) => /Mark all served/.test(b.textContent ?? ''))!);
     await flush();
     expect(li(T1.lineId)).toBeNull();
     expect(li(T2.lineId)).not.toBeNull();
@@ -119,7 +120,7 @@ describe('Kitchen', () => {
       btn.click();
     });
     expect(ACT.serveLine).toHaveBeenCalledTimes(1);
-    const allOut = [...host.querySelectorAll('button')].find((b) => /All out/.test(b.textContent ?? ''))!;
+    const allOut = [...host.querySelectorAll('button')].find((b) => /Mark all served/.test(b.textContent ?? ''))!;
     await act(async () => {
       allOut.click(); // T1 is still in flight: only T2 goes
     });
@@ -138,12 +139,12 @@ describe('Kitchen', () => {
     expect(host.querySelectorAll('button:not([aria-pressed])')).toHaveLength(0);
   });
 
-  it('the Served button names its table, and two take-out cards carry different labels', async () => {
+  it('the Serve button names its table, and two take-out cards carry different labels', async () => {
     const o1 = ticket({ sessionId: id(7101), standNumber: null, sessionMode: 'take_out', name: 'Kimchi', addedAtDevice: minutesAgo(3) });
     const o2 = ticket({ sessionId: id(7102), standNumber: null, sessionMode: 'take_out', name: 'Cheese corn', addedAtDevice: minutesAgo(2) });
     await show(kitchen([T1, o1, o2]), createElement(Kitchen));
-    expect(served(T1.lineId).getAttribute('aria-label')).toBe('Served: 2 × Pork belly, stand 7');
-    expect(served(o1.lineId).getAttribute('aria-label')).toMatch(/^Served: 1 × Kimchi, take-out [0-9A-F]{4}$/);
+    expect(served(T1.lineId).getAttribute('aria-label')).toBe('Serve: 1 × Pork belly, stand 7');
+    expect(served(o1.lineId).getAttribute('aria-label')).toMatch(/^Serve: 1 × Kimchi, take-out [0-9A-F]{4}$/);
     const labels = [...host.querySelectorAll('section[data-session]')].map((s) => s.getAttribute('aria-label'));
     expect(labels[0]).toBe('Stand 7');
     expect(labels[1]).toMatch(/^Take-out, ticket [0-9A-F]{4}$/);

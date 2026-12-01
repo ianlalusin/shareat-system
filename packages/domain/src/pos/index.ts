@@ -41,7 +41,7 @@ export type {
 } from './reservations';
 export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
-export { grantLineApproval } from './line-approval';
+export { grantLineApproval, LINE_ACTION_NEEDS_PIN } from './line-approval';
 export type { LineApprovalGrant } from './line-approval';
 export { checkSeniorIdRepeat } from './senior-repeat';
 export type { SeniorIdCheck } from './senior-repeat';
