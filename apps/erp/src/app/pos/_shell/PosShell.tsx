@@ -15,7 +15,8 @@ import { signOutAction } from '@/app/sign-in/actions';
 import { printerMode } from '@/lib/pos-print/adapter';
 import { installPrinterBridge } from '@/lib/pos-print/native';
 import { purgePosShell, registerPosServiceWorker } from './offline-sw';
-import { POS_CONFLICT_MESSAGE, POS_NEEDS_INTERNET_ONCE, POS_STORE_ACCESS_LOST, POS_TABLET_UNPAIRED_MESSAGE, POS_UPDATE_HELD, posHeldSalesMessage, posHttpErrorMessage, testBandText } from './messages';
+import { POS_CONFLICT_MESSAGE, POS_STORE_ACCESS_LOST, POS_TABLET_UNPAIRED_MESSAGE, POS_UPDATE_HELD, posHeldSalesMessage, posHttpErrorMessage, testBandText } from './messages';
+import { SnapshotBanner } from './SnapshotBanner';
 import { SwitchCashierDialog } from './SwitchCashierDialog';
 import { posOfflineBandText } from './offline-band';
 import { showUnsentWarning, unsentSalesCentavos, unsentWarningText } from './unsent-total';
@@ -32,6 +33,7 @@ import { useUpdateGate } from './use-update-gate';
 import { useOfflineXSlip } from './use-offline-xslip';
 import { useOutageReplay } from '../_kitchen/use-outage-replay';
 import { BirthdayPrompt } from '../_lobby/BirthdayPrompt';
+import { songGutterClass } from '../_lobby/song-gutter';
 import { useLobbyPoll } from '../_lobby/use-lobby-poll';
 
 
@@ -99,6 +101,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
   const offline = !state.online;
   const actor = sync.offlineActor;
   const caps = new Set(actor ? actor.posCapabilities : heldPos);
+  const songShown = pairedStoreId !== null && caps.has('record_sale'); // T-644: the music button exists here; POS-FIX: the page leaves it a gutter
   const tabs = visibleTabs(caps);
   // T-644: the waiting-line poll runs on EVERY tab of the store tablet (online, signed in as a person who holds record_sale, not an offline sign-in): each answer stamps
   // `pos_seen_at`, which is the only thing that lets diners check in. A phone or a kitchen browser never polls, so it can never make the lobby look open.
@@ -322,11 +325,11 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
           </nav>
         ) : null}
 
-        <main className="min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4">
+        <main className={`min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4 ${songGutterClass(songShown)}`}>
           {state.forbidden ? <Banner tone="error">{POS_STORE_ACCESS_LOST}</Banner> : null}
           {state.httpError ? <Banner tone="error">{posHttpErrorMessage(state.httpError)}</Banner> : null}
           {sync.unpaired ? <Banner tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
-          {sync.needsInternet ? <Banner tone="warning">{POS_NEEDS_INTERNET_ONCE}</Banner> : null}
+          {sync.needsInternet ? <SnapshotBanner reason={sync.snapshotReason} /> : null}
           {notices.map((n, i) => (
             <Banner key={`${i}-${n}`} tone="warning">
               {n}{' '}
@@ -380,7 +383,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         </main>
       </div>
       {/* T-644 S3: birthday-song requests, on every tab of the store tablet. The scheduler runs for anyone who holds record_sale there (an offline sign-in too); the poll and the answers need the internet and the signed-in person. */}
-      <BirthdayPrompt storeId={pairedStoreId !== null && caps.has('record_sale') ? storeId : null} online={state.online && !actor} />
+      <BirthdayPrompt storeId={songShown ? storeId : null} online={state.online && !actor} />
       <SwitchCashierDialog open={switching} onClose={() => setSwitching(false)} onSwitched={sync.setOfflineActor} />
     </>
   );
