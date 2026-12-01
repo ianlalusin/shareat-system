@@ -284,6 +284,8 @@ export const storeAttendanceConfig = pgTable(
     credentialNfc: boolean('credential_nfc').notNull().default(true),
     credentialFingerprint: boolean('credential_fingerprint').notNull().default(true),
     credentialFace: boolean('credential_face').notNull().default(true),
+    /** T-659 S1 (migration 0299). 'scanner' = the card/fingerprint terminal as today; 'face' = passcode + liveness + selfie. A store is switched on a screen (S3), never by a migration. */
+    clockMode: text('clock_mode', { enum: ['scanner', 'face'] as const }).notNull().default('scanner'),
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by').references(() => persons.id, { onDelete: 'restrict' }),
@@ -298,6 +300,7 @@ export const storeAttendanceConfig = pgTable(
       .where(sql`${t.supersededAt} is null`),
     uniqueIndex('store_attendance_config_store_effective_unique').on(t.storeId, t.effectiveFrom),
 
+    check('store_attendance_config_clock_mode_check', sql`${t.clockMode} in ('scanner','face')`),
     check('store_attendance_config_time_mode_check', sql`${t.timeMode} in ('open','fixed','hours_first')`),
     check('store_attendance_config_late_policy_check', sql`${t.latePolicy} in ('record_only','charge_per_minute','infraction')`),
     check(

@@ -24,6 +24,8 @@ export const LIMIT_PURPOSES = [
   'channel_settlement_file',
   // T-519 S1 (migration 0236): the scan of a signed staff deduction agreement.
   'staff_deduction_agreement',
+  // T-659 S1 (migration 0299): the selfie taken at a face clock-in.
+  'punch_photo',
 ] as const;
 export type LimitPurpose = (typeof LIMIT_PURPOSES)[number];
 
@@ -51,6 +53,8 @@ export const PURPOSE_LIMITS: Record<LimitPurpose, { readonly types: readonly str
   },
   // T-519 S1. A phone photo or PDF scan of the signed paper.
   staff_deduction_agreement: { types: ['application/pdf', 'image/jpeg', 'image/png'], maxBytes: 8 * 1024 * 1024 },
+  // T-659 S1. A 480 px JPEG from the clock tablet (the device resizes to <= 100 KB; the app-wide 1 MB ceiling applies on top).
+  punch_photo: { types: ['image/jpeg'], maxBytes: 1024 * 1024 },
 };
 
 /**

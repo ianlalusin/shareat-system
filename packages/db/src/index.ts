@@ -188,6 +188,7 @@ export * as clockTerminalsRepo from './repo/clock-terminals';
 // T-185 — clock-in credentials. ⛔ No listTemplates: see the repo's header.
 export * as attendanceCredentialsRepo from './repo/attendance-credentials';
 export type { AttendanceCredentialRow } from './repo/attendance-credentials';
+export * as attendanceFaceRepo from './repo/attendance-face';
 // T-181/T-183 — Lane A's outbox, and the lag that says whether it is moving.
 export * as mirrorOutboxRepo from './repo/mirror-outbox';
 export type { OutboxRow, OutboxLag } from './repo/mirror-outbox';

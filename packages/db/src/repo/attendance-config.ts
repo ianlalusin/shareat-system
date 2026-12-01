@@ -64,6 +64,8 @@ export interface AttendanceConfigRow {
   credentialNfc: boolean;
   credentialFingerprint: boolean;
   credentialFace: boolean;
+  /** T-659 S1. */
+  clockMode: 'scanner' | 'face';
 }
 
 /** The row currently in force. */
