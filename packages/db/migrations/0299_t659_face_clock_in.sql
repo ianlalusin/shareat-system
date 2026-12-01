@@ -12,8 +12,8 @@
 --   attendance_punch_faces    one row per face punch: photo (stored_files), embedding, best score, matched template, challenge facts, verdict, review, purge_after. Deleted by S3's retention purge.
 --   store_attendance_config.clock_mode   'scanner' (default) | 'face'. Lipa is switched on a screen, never by a migration. Rows are immutable and superseded; supersede spreads the row, so it carries forward.
 --   stored_files purpose 'punch_photo'   widened CHECK (0236 pattern: DROP, ADD NOT VALID, VALIDATE).
---   four business rules (registry only, NO seed rows: the reader falls back to the default): attendance.face_match_threshold (percent, 60), attendance.face_photo_retention_days (90), attendance.face_auto_templates (5), attendance.face_challenge_seconds (8).
--- GRANTS (ADR-012 s5 4a): notices and consents SELECT + INSERT only (immutable). templates UPDATE (embedding, revoked_*) - no DELETE. punch_faces UPDATE (review_*, photo_file_id, embedding) + DELETE (retention purge).
+--   five business rules (registry only, NO seed rows: the reader falls back to the default): attendance.face_match_threshold (percent, 60: a placeholder, S2 calibrates), attendance.face_photo_retention_days (90), attendance.face_auto_templates (5), attendance.face_auto_template_margin (10 points), attendance.face_challenge_seconds (8).
+-- GRANTS (ADR-012 s5 4a): notices SELECT + INSERT only (immutable); consents SELECT + INSERT + UPDATE(revoked_at) (a revoked consent needs a fresh acknowledgement: one LIVE consent per person+notice, a partial unique index). templates UPDATE (embedding, revoked_*) - no DELETE. punch_faces UPDATE (review_*, photo_file_id, embedding) + DELETE (retention purge).
 -- RLS ENABLE + FORCE and one org_isolation policy per table through app_current_org().
 -- NO new capability: enrolling and revoking need manage_attendance at the store (the one that enrols cards and fingerprints today).
 -- LOCK BUDGET: lock_timeout 5s first; four new tables; one ADD COLUMN with a constant default on a table of a few dozen rows; a CHECK swap on stored_files (NOT VALID, then VALIDATE).
@@ -52,8 +52,8 @@ CREATE TABLE "attendance_face_consents" (
 	"ack_method" text NOT NULL,
 	"recorded_by" uuid NOT NULL,
 	"acknowledged_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"revoked_at" timestamp with time zone,
 	CONSTRAINT "attendance_face_consents_org_id_unique" UNIQUE ("org_id", "id"),
-	CONSTRAINT "attendance_face_consents_person_notice_unique" UNIQUE ("org_id", "person_id", "notice_id"),
 	CONSTRAINT "attendance_face_consents_ack_method_check" CHECK ("ack_method" IN ('passcode'))
 );
 --> statement-breakpoint
@@ -74,6 +74,9 @@ ALTER TABLE "attendance_face_consents" ADD CONSTRAINT "attendance_face_consents_
 ALTER TABLE "attendance_face_consents" ADD CONSTRAINT "attendance_face_consents_store_same_org_fk" FOREIGN KEY ("org_id", "store_id") REFERENCES "stores" ("org_id", "id") ON DELETE RESTRICT;
 --> statement-breakpoint
 ALTER TABLE "attendance_face_consents" ADD CONSTRAINT "attendance_face_consents_recorded_by_same_org_fk" FOREIGN KEY ("org_id", "recorded_by") REFERENCES "persons" ("org_id", "id") ON DELETE RESTRICT;
+--> statement-breakpoint
+
+CREATE UNIQUE INDEX "attendance_face_consents_person_notice_live_unique" ON "attendance_face_consents" ("org_id", "person_id", "notice_id") WHERE "revoked_at" IS NULL;
 --> statement-breakpoint
 
 -- 3. templates (server-only)
@@ -215,6 +218,8 @@ CREATE POLICY "attendance_punch_faces_org_isolation" ON "attendance_punch_faces"
 --> statement-breakpoint
 
 -- 6. grants
+GRANT UPDATE ("revoked_at") ON "attendance_face_consents" TO "shareat_app";
+--> statement-breakpoint
 GRANT UPDATE ("embedding", "revoked_at", "revoked_by", "revoke_reason") ON "attendance_face_templates" TO "shareat_app";
 --> statement-breakpoint
 GRANT UPDATE ("reviewed_by", "reviewed_at", "review_outcome", "photo_file_id", "embedding") ON "attendance_punch_faces" TO "shareat_app";
@@ -237,7 +242,7 @@ ALTER TABLE "stored_files" VALIDATE CONSTRAINT "stored_files_purpose_check";
 --> statement-breakpoint
 
 -- 9. the placeholder notice, version 1, for every existing org. Data only: row_security off for the statement (the table is FORCEd), back on after.
--- The four attendance.face_* rules are NOT seeded on purpose (the T-639 expenses.* / T-654 social.* precedent): the reader falls back to the registry default until an admin changes one.
+-- The five attendance.face_* rules are NOT seeded on purpose (the T-639 expenses.* / T-654 social.* precedent): the reader falls back to the registry default until an admin changes one.
 SET LOCAL row_security = off;
 --> statement-breakpoint
 INSERT INTO "attendance_face_notices" ("org_id", "version", "body", "created_by")

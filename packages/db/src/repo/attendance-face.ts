@@ -6,7 +6,7 @@
  * (a test scans for it): a template that reaches the publisher reaches a device, and bible s5.3 forbids that.
  * Every other read returns metadata a manager may see (`FaceTemplateMeta`): never a vector.
  */
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import {
@@ -38,6 +38,7 @@ export interface FaceConsentRow {
   ackMethod: string;
   recordedBy: string;
   acknowledgedAt: Date;
+  revokedAt: Date | null;
 }
 
 /** What a manager may see about a template. ⛔ No embedding. */
@@ -98,13 +99,34 @@ export async function insertConsent(
   return row as FaceConsentRow;
 }
 
+/** The LIVE (not revoked) consent of this person for this notice version. A revoked one is invisible here: a fresh acknowledgement is needed. */
 export async function findConsent(tx: Tx, orgId: string, personId: string, noticeId: string): Promise<FaceConsentRow | undefined> {
   const [row] = await tx
     .select()
     .from(attendanceFaceConsents)
-    .where(and(eq(attendanceFaceConsents.orgId, orgId), eq(attendanceFaceConsents.personId, personId), eq(attendanceFaceConsents.noticeId, noticeId)))
+    .where(and(eq(attendanceFaceConsents.orgId, orgId), eq(attendanceFaceConsents.personId, personId), eq(attendanceFaceConsents.noticeId, noticeId), isNull(attendanceFaceConsents.revokedAt)))
     .limit(1);
   return row as FaceConsentRow | undefined;
+}
+
+/** Mark every live consent of a person revoked (face data revoked: a new acknowledgement with their own passcode is required). Returns how many. */
+export async function revokeConsents(tx: Tx, orgId: string, personId: string): Promise<number> {
+  const rows = await tx
+    .update(attendanceFaceConsents)
+    .set({ revokedAt: sql`now()` })
+    .where(and(eq(attendanceFaceConsents.orgId, orgId), eq(attendanceFaceConsents.personId, personId), isNull(attendanceFaceConsents.revokedAt)))
+    .returning({ id: attendanceFaceConsents.id });
+  return rows.length;
+}
+
+/** Wipe the embedding and the photo link of every punch-face row of a person (the punch itself stays). Returns how many rows changed. */
+export async function wipePunchFacesOfPerson(tx: Tx, orgId: string, personId: string): Promise<number> {
+  const rows = await tx
+    .update(attendancePunchFaces)
+    .set({ embedding: null, photoFileId: null })
+    .where(and(eq(attendancePunchFaces.orgId, orgId), eq(attendancePunchFaces.personId, personId), or(isNotNull(attendancePunchFaces.embedding), isNotNull(attendancePunchFaces.photoFileId))))
+    .returning({ id: attendancePunchFaces.id });
+  return rows.length;
 }
 
 export async function insertTemplate(

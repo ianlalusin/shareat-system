@@ -7,11 +7,11 @@
  *
  * NOTE: hand-added in migration 0299 (Drizzle cannot say them): ENABLE + FORCE ROW LEVEL SECURITY and the org-isolation policy on each table; the embedding CHECKs
  * (`cardinality = 1024 and array_ndims = 1`: the on-device model's size, so a model change is a migration); the same-org composite FKs; the column-level UPDATE grants
- * (templates: embedding + revoked_*; punch_faces: review_*, photo_file_id, embedding) and DELETE on punch_faces (the S3 retention purge). Notices and consents are immutable.
+ * (templates: embedding + revoked_*; punch_faces: review_*, photo_file_id, embedding) and DELETE on punch_faces (the S3 retention purge). Notices are immutable; consents are immutable except revoked_at.
  * A REVOKED template has no embedding (`attendance_face_templates_live_has_embedding_check`): revoking wipes the biometric and keeps only who/when/why.
  */
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, index, integer, numeric, pgTable, real, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, date, foreignKey, index, integer, numeric, pgTable, real, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { attendancePunches } from './attendance-punches';
 import { organizations } from './organizations';
 import { persons } from './persons';
@@ -67,10 +67,12 @@ export const attendanceFaceConsents = pgTable(
     ackMethod: text('ack_method').notNull(),
     recordedBy: uuid('recorded_by').notNull().references(() => persons.id, { onDelete: 'restrict' }),
     acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Set when the person's face data is revoked: a NEW acknowledgement (their own passcode) is then needed before any re-enrolment. */
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (t) => [
     unique('attendance_face_consents_org_id_unique').on(t.orgId, t.id),
-    unique('attendance_face_consents_person_notice_unique').on(t.orgId, t.personId, t.noticeId),
+    uniqueIndex('attendance_face_consents_person_notice_live_unique').on(t.orgId, t.personId, t.noticeId).where(sql`${t.revokedAt} is null`),
     check('attendance_face_consents_ack_method_check', sql`${t.ackMethod} in ('passcode')`),
     foreignKey({ columns: [t.orgId, t.personId], foreignColumns: [persons.orgId, persons.id], name: 'attendance_face_consents_person_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.noticeId], foreignColumns: [attendanceFaceNotices.orgId, attendanceFaceNotices.id], name: 'attendance_face_consents_notice_same_org_fk' }).onDelete('restrict'),

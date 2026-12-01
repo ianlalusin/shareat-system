@@ -20,7 +20,7 @@
  */
 import { decimal } from '@shareat/core/money';
 import { toBusinessDate, addDays, parseBusinessDate } from '@shareat/core/datetime';
-import { authorize, verifySignerPin, type Actor } from '@shareat/auth';
+import { AuthorizationError, authorize, verifySignerPin, type Actor } from '@shareat/auth';
 import { attendanceFaceRepo, auditLogRepo, employmentRepo, type Tx } from '@shareat/db';
 import { FACE_EMBEDDING_DIM, type FaceChallengeKind, type FaceNonceSource } from '@shareat/db/schema';
 import { refuse } from '../shared/refusal';
@@ -78,6 +78,9 @@ export type FaceVerdictResult =
  *  - a malformed vector (wrong length, NaN, all zeros)  -> 'flagged' (a broken device must not block a clock-in, and a manager should see it)
  *  - the person has no live template                    -> 'flagged' ('no_templates'), score null
  *  - best cosine similarity >= threshold                -> 'matched', else 'flagged'
+ *
+ * ⛔ INGESTOR-ONLY (S2 rule): the score and the match verdict are never returned through a server action or any response a device or browser can read. A caller
+ * that can read the score can probe the match with forged embeddings. S2's ingestor calls this inside the sync transaction and shows the person only a sentence.
  */
 export async function verifyFacePunch(
   tx: Tx,
@@ -91,11 +94,13 @@ export async function verifyFacePunch(
     return { verdict: 'flagged', bestScore: null, matchedTemplateId: null, threshold, reason: 'bad_embedding' };
   }
   const candidates = await attendanceFaceRepo.listLiveForMatch(tx, input.orgId, input.personId);
-  let best: { id: string; score: number } | null = null;
+  let best: { id: string; score: number; enrolment: boolean } | null = null;
   for (const c of candidates) {
     if (!isValidEmbedding(c.embedding)) continue;
     const score = cosineSimilarity(input.embedding, c.embedding);
-    if (best === null || score > best.score) best = { id: c.id, score };
+    const enrolment = c.source === 'enrolment';
+    // On an exact tie the enrolment template is the match (an auto copy of it must not displace it).
+    if (best === null || score > best.score || (score === best.score && enrolment && !best.enrolment)) best = { id: c.id, score, enrolment };
   }
   if (best === null) return { verdict: 'flagged', bestScore: null, matchedTemplateId: null, threshold, reason: 'no_templates' };
   if (best.score >= threshold) return { verdict: 'matched', bestScore: best.score, matchedTemplateId: best.id, threshold };
@@ -103,22 +108,29 @@ export async function verifyFacePunch(
 }
 
 /**
- * After a 'matched' punch: may it add itself as a rolling 'auto' template? Only when the match was real and the frame was at least as good as the WORST of the
- * person's enrolment captures (no number to tune: the person's own enrolment is the bar). Keeps at most `attendance.face_auto_templates` autos, the oldest
+ * After a 'matched' punch: may it add itself as a rolling 'auto' template? Only when the match was real, the BEST match was an enrolment template (never an auto one: no chains), the score cleared the threshold by
+ * `attendance.face_auto_template_margin`, and the frame was at least as good as the WORST of the person's enrolment captures (the person's own enrolment is the bar). Keeps at most `attendance.face_auto_templates` autos, the oldest
  * revoked (and wiped) as a new one arrives. 0 turns the feature off. Returns whether a template was added.
+ *
+ * ⛔ INGESTOR-ONLY (S2 rule): never call this from a server action, and never return the score it was given. It returns only a boolean.
  */
 export async function rollAutoTemplate(
   tx: Tx,
   input: { orgId: string; personId: string; embedding: number[]; quality: number; verdict: FaceVerdictResult },
 ): Promise<boolean> {
   if (input.verdict.verdict !== 'matched' || !isValidEmbedding(input.embedding) || !(input.quality >= 0 && input.quality <= 1)) return false;
-  const rules = await loadRuleBook(tx, input.orgId, ['attendance.face_auto_templates']);
+  const rules = await loadRuleBook(tx, input.orgId, ['attendance.face_auto_templates', 'attendance.face_auto_template_margin']);
   const cap = rules.valueOn('attendance.face_auto_templates', toBusinessDate()).count();
   if (cap === 0) return false;
+  // The score must clear the match threshold by the margin rule: a selfie that only just matched is not good enough to become a reference.
+  const margin = Number(rules.valueOn('attendance.face_auto_template_margin', toBusinessDate()).basisPoints()) / 10_000;
+  if (input.verdict.bestScore === null || input.verdict.bestScore < input.verdict.threshold + margin) return false;
   await attendanceFaceRepo.lockPerson(tx, input.personId);
   const live = await attendanceFaceRepo.listLiveMeta(tx, input.orgId, input.personId);
   const enrolments = live.filter((t) => t.source === 'enrolment');
   if (enrolments.length === 0) return false;
+  // Never chain: the best match must have been an ENROLMENT template, not an auto one, or the reference could drift one look-alike at a time.
+  if (!enrolments.some((t) => t.id === input.verdict.matchedTemplateId)) return false;
   const bar = Math.min(...enrolments.map((t) => Number(t.quality)));
   if (input.quality < bar) return false;
   const consentId = await anyConsentId(tx, input.orgId, input.personId);
@@ -175,9 +187,14 @@ export async function currentFaceNotice(tx: Tx, orgId: string): Promise<{ id: st
   return n ? { id: n.id, version: n.version, body: n.body } : null;
 }
 
-async function openEmployment(tx: Tx, employmentId: string) {
+/**
+ * Loads the employment, authorizes manage_attendance at ITS store, THEN says whether it ended. An unknown employment id gets the same refusal as an
+ * unauthorised caller, so "not found" and "ended" are not visible to someone who may not manage that store.
+ */
+async function openEmployment(tx: Tx, actor: Actor, employmentId: string) {
   const employment = await employmentRepo.getEmployment(tx, employmentId);
-  if (!employment) throw refuse(`face: no employment ${employmentId}`, 'That staff member was not found.');
+  if (!employment) throw new AuthorizationError('face: unknown employment', 'manage_attendance');
+  await authorize(tx, actor, 'manage_attendance', { storeId: employment.storeId });
   if (employment.endedOn !== null) throw refuse('face: employment ended', 'That employment has ended, so a face cannot be enrolled for it.');
   return employment;
 }
@@ -188,8 +205,7 @@ async function openEmployment(tx: Tx, employmentId: string) {
  * The wrong passcode (or somebody else's) is the one refusal sentence of `verifySignerPin`, throttled on the manager's bucket like every other PIN door.
  */
 export async function acknowledgeFaceNotice(tx: Tx, actor: Actor, input: { employmentId: string; passcode: string }): Promise<{ consentId: string; noticeVersion: number }> {
-  const employment = await openEmployment(tx, input.employmentId);
-  await authorize(tx, actor, 'manage_attendance', { storeId: employment.storeId });
+  const employment = await openEmployment(tx, actor, input.employmentId);
   const notice = await attendanceFaceRepo.latestNotice(tx, employment.orgId);
   if (!notice) throw refuse('face: no notice', 'There is no privacy notice yet. Ask an administrator to publish one.');
   const existing = await attendanceFaceRepo.findConsent(tx, employment.orgId, employment.personId, notice.id);
@@ -222,8 +238,7 @@ export async function acknowledgeFaceNotice(tx: Tx, actor: Actor, input: { emplo
  * pairwise): the enrolment is refused whole otherwise, so one bad frame never half-enrols a person. Audited `attendance.face_enrolled`.
  */
 export async function enrolFace(tx: Tx, actor: Actor, input: { employmentId: string; captures: readonly FaceCapture[] }): Promise<FaceEnrolmentSummary> {
-  const employment = await openEmployment(tx, input.employmentId);
-  await authorize(tx, actor, 'manage_attendance', { storeId: employment.storeId });
+  const employment = await openEmployment(tx, actor, input.employmentId);
   if (input.captures.length !== ENROLMENT_CAPTURES) {
     throw refuse('face enrolment: capture count', `A face enrolment needs ${ENROLMENT_CAPTURES} captures.`);
   }
@@ -277,11 +292,11 @@ export async function enrolFace(tx: Tx, actor: Actor, input: { employmentId: str
   return { personId: employment.personId, enrolmentTemplates, autoTemplates: live.filter((t) => t.source === 'auto').length, noticeVersion: notice.version };
 }
 
-/** Revoke every live face of a person (an objector, a leaver, a bad enrolment). The vectors are wiped; a reason is required. Audited `attendance.face_revoked`. */
+/** Revoke every live face of a person (an objector, a leaver, a bad enrolment). The template vectors AND the punch-face embeddings/photo links are wiped, the consent is revoked; a reason is required. Audited `attendance.face_revoked`. */
 export async function revokeFace(tx: Tx, actor: Actor, input: { employmentId: string; reason: string }): Promise<{ revoked: number }> {
   // An ended employment may still be revoked: a leaver's face is exactly what must go.
   const employment = await employmentRepo.getEmployment(tx, input.employmentId);
-  if (!employment) throw refuse(`face: no employment ${input.employmentId}`, 'That staff member was not found.');
+  if (!employment) throw new AuthorizationError('face: unknown employment', 'manage_attendance');
   await authorize(tx, actor, 'manage_attendance', { storeId: employment.storeId });
   const reason = input.reason.trim();
   if (!reason) throw refuse('face revoke: no reason', 'Revoking a face needs a reason.');
@@ -290,13 +305,17 @@ export async function revokeFace(tx: Tx, actor: Actor, input: { employmentId: st
   for (const t of await attendanceFaceRepo.listLiveMeta(tx, employment.orgId, employment.personId)) {
     if (await attendanceFaceRepo.revokeTemplate(tx, { orgId: employment.orgId, id: t.id, by: actor.personId, reason })) revoked++;
   }
-  if (revoked > 0) {
+  // The punch-face rows keep the punch but lose the biometric (embedding) and the photo link, and the consent is revoked: re-enrolment needs a fresh
+  // acknowledgement with the staff member's OWN passcode.
+  const punchFacesWiped = await attendanceFaceRepo.wipePunchFacesOfPerson(tx, employment.orgId, employment.personId);
+  const consentsRevoked = await attendanceFaceRepo.revokeConsents(tx, employment.orgId, employment.personId);
+  if (revoked > 0 || punchFacesWiped > 0 || consentsRevoked > 0) {
     await auditLogRepo.append(tx, employment.orgId, {
       actorPersonId: actor.personId,
       action: 'attendance.face_revoked',
       storeId: employment.storeId,
       entityId: employment.personId,
-      before: { templates: revoked },
+      before: { templates: revoked, punchFaces: punchFacesWiped, consents: consentsRevoked },
       after: { employmentId: employment.id, reason: reason.slice(0, 200) },
       source: 'web',
     });
@@ -307,7 +326,7 @@ export async function revokeFace(tx: Tx, actor: Actor, input: { employmentId: st
 /** What a manager sees: enrolled or not, how many, which notice. ⛔ Never a vector. */
 export async function faceStatus(tx: Tx, actor: Actor, employmentId: string): Promise<{ enrolled: boolean; enrolmentTemplates: number; autoTemplates: number; acknowledgedCurrentNotice: boolean }> {
   const employment = await employmentRepo.getEmployment(tx, employmentId);
-  if (!employment) throw refuse(`face: no employment ${employmentId}`, 'That staff member was not found.');
+  if (!employment) throw new AuthorizationError('face: unknown employment', 'manage_attendance');
   await authorize(tx, actor, 'manage_attendance', { storeId: employment.storeId });
   const live = await attendanceFaceRepo.listLiveMeta(tx, employment.orgId, employment.personId);
   const notice = await attendanceFaceRepo.latestNotice(tx, employment.orgId);
@@ -329,6 +348,8 @@ export interface PunchFaceFacts {
 /**
  * Stores the verdict of a face punch next to the punch (one row per punch; a replay of the same punch is the caller's idempotency, `recordPunch` on clientPunchId).
  * S2's ingestor calls `verifyFacePunch`, then `recordPunch`, then this. `purge_after` is derived from the retention rule.
+ *
+ * ⛔ INGESTOR-ONLY (S2 rule): it stores the score; nothing may hand that score back through a server action. Managers see a verdict, never the number.
  */
 export async function recordPunchFace(
   tx: Tx,

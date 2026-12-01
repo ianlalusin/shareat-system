@@ -4,6 +4,7 @@ import { config } from 'dotenv';
 import { describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
+import { toBusinessDate } from '@shareat/core/datetime';
 
 /**
  * T-659 S1 - face clock-in, the server side: notice, consent (the staff member's OWN passcode), enrolment, the 1:1 match, revocation, auto templates,
@@ -74,15 +75,18 @@ async function fixture(hint: string) {
   const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   const orgId = org!.id;
   const [store] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${uid(hint)}, ${`Store ${hint}`}) returning id`;
-  const mkPerson = async (name: string, role: 'admin' | 'staff' | 'manager') => {
+  const [storeB] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${uid(hint + 'b')}, ${`Store B ${hint}`}) returning id`;
+  const mkPerson = async (name: string, role: 'admin' | 'staff' | 'manager', storeId: string = store!.id) => {
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, ${name}) returning id`;
     await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${orgId}, ${role})`;
-    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${store!.id})`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${storeId})`;
     return p!.id;
   };
   const adminId = await mkPerson('Admin', 'admin');
   const managerId = await mkPerson('Manager', 'manager');
   const cashierId = await mkPerson('Cashier', 'staff');
+  // A manager with manage_attendance at store B ONLY (the cross-store refusals below).
+  const managerBId = await mkPerson('Manager B', 'manager', storeB!.id);
   const [worker] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, 'Maria Santos') returning id`;
   const [worker2] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, 'Ana Cruz') returning id`;
   const setPin = async (personId: string, pin: string) => {
@@ -98,7 +102,7 @@ async function fixture(hint: string) {
   await setPin(worker2!.id, '135791');
   await setPin(managerId, '112233');
   await asOrg(orgId, (tx) => publishFaceNotice(tx, admin, { body: 'Test notice, version one.' }));
-  return { orgId, storeId: store!.id, admin, manager: actor(orgId, managerId), cashier: actor(orgId, cashierId), workerId: worker!.id, worker2Id: worker2!.id, emp: emp.id, emp2: emp2.id };
+  return { orgId, storeId: store!.id, storeBId: storeB!.id, managerB: actor(orgId, managerBId), admin, manager: actor(orgId, managerId), cashier: actor(orgId, cashierId), workerId: worker!.id, worker2Id: worker2!.id, emp: emp.id, emp2: emp2.id };
 }
 type Fx = Awaited<ReturnType<typeof fixture>>;
 
@@ -109,8 +113,8 @@ async function enrol(fx: Fx, seed = FACE_A, which: 'emp' | 'emp2' = 'emp') {
   await consent(fx, which);
   return asOrg(fx.orgId, (tx) => enrolFace(tx, fx.manager, { employmentId: fx[which], captures: threeOf(seed) }));
 }
-const setRule = (fx: Fx, key: 'attendance.face_match_threshold' | 'attendance.face_auto_templates' | 'attendance.face_photo_retention_days', value: string) =>
-  asOrg(fx.orgId, (tx) => setBusinessRule(tx, fx.admin, { key, value, effectiveFrom: new Date().toISOString().slice(0, 10), reason: 'test' }));
+const setRule = (fx: Fx, key: 'attendance.face_match_threshold' | 'attendance.face_auto_templates' | 'attendance.face_auto_template_margin' | 'attendance.face_photo_retention_days', value: string) =>
+  asOrg(fx.orgId, (tx) => setBusinessRule(tx, fx.admin, { key, value, effectiveFrom: toBusinessDate(), reason: 'test' }));
 const live = (orgId: string, personId: string) =>
   sql<{ source: string; has_embedding: boolean }[]>`select source, embedding is not null as has_embedding from attendance_face_templates where org_id = ${orgId} and person_id = ${personId} and revoked_at is null`;
 
@@ -217,6 +221,38 @@ describe('T-659 S1 - enrolment', () => {
   });
 });
 
+describe('T-659 S1 - revocation wipes the punch faces and the consent (audit fix)', () => {
+  async function aPunchFor(fx: Fx) {
+    const at = new Date(Date.now() - 60_000);
+    const r = await asOrg(fx.orgId, (tx) => recordPunch(tx, { clientPunchId: uid('rp'), employmentId: fx.emp, occurredAt: at, method: 'face', assertedIntent: 'in', source: 'online' }));
+    return { punchId: r.punch.id, punchDate: toBusinessDate(at) };
+  }
+  it('revoke nulls the embeddings and photo links of that person\'s punch faces (the punch stays), then enrolment is refused until a NEW acknowledgement with their own passcode', async () => {
+    const fx = await fixture('revoke-punch');
+    await enrol(fx);
+    const { punchId, punchDate } = await aPunchFor(fx);
+    const emb = vec(FACE_A, 9, 0.1);
+    const verdict = await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: emb }));
+    const [file] = await sql<{ id: string }[]>`insert into stored_files (org_id, store_id, purpose, storage_path, content_type, byte_size, checksum, uploaded_by)
+        values (${fx.orgId}, ${fx.storeId}, 'punch_photo', ${`orgs/${fx.orgId}/punch-photos/${uid('p')}.jpg`}, 'image/jpeg', 1000, 'abc', ${fx.admin.personId}) returning id`;
+    await asOrg(fx.orgId, (tx) => recordPunchFace(tx, { orgId: fx.orgId, storeId: fx.storeId, personId: fx.workerId, punchId, punchDate, embedding: emb, verdict, facts: { photoFileId: file!.id } }));
+    const before = await sql<{ e: boolean; p: boolean }[]>`select embedding is not null as e, photo_file_id is not null as p from attendance_punch_faces where punch_id = ${punchId}`;
+    expect(before[0]).toEqual({ e: true, p: true });
+    await asOrg(fx.orgId, (tx) => revokeFace(tx, fx.manager, { employmentId: fx.emp, reason: 'Objects to face clock-in' }));
+    const after = await sql<{ e: boolean; p: boolean; v: string }[]>`select embedding is not null as e, photo_file_id is not null as p, verdict as v from attendance_punch_faces where punch_id = ${punchId}`;
+    expect(after[0]).toEqual({ e: false, p: false, v: 'matched' });
+    expect((await sql`select 1 from attendance_punches where id = ${punchId}`).length).toBe(1);
+    // consent revoked: enrolment (and the auto roll) refused until a fresh acknowledgement
+    expect((await sql`select 1 from attendance_face_consents where org_id = ${fx.orgId} and person_id = ${fx.workerId} and revoked_at is not null`).length).toBe(1);
+    expect((await asOrg(fx.orgId, (tx) => faceStatus(tx, fx.manager, fx.emp))).acknowledgedCurrentNotice).toBe(false);
+    await expect(asOrg(fx.orgId, (tx) => enrolFace(tx, fx.manager, { employmentId: fx.emp, captures: threeOf(FACE_A) }))).rejects.toMatchObject({ userMessage: expect.stringMatching(/acknowledged/) });
+    await expect(asOrg(fx.orgId, (tx) => acknowledgeFaceNotice(tx, fx.manager, { employmentId: fx.emp, passcode: '000000' }))).rejects.toBeInstanceOf(AuthenticationError);
+    await expect(asOrg(fx.orgId, (tx) => enrolFace(tx, fx.manager, { employmentId: fx.emp, captures: threeOf(FACE_A) }))).rejects.toMatchObject({ userMessage: expect.stringMatching(/acknowledged/) });
+    await consent(fx); // the staff member's own passcode again
+    expect((await asOrg(fx.orgId, (tx) => enrolFace(tx, fx.manager, { employmentId: fx.emp, captures: threeOf(FACE_A) }))).enrolmentTemplates).toBe(3);
+  });
+});
+
 describe('T-659 S1 - the 1:1 match', () => {
   it('the same face matches; a different face is FLAGGED, never thrown on and never blocked', async () => {
     const fx = await fixture('match');
@@ -279,13 +315,49 @@ describe('T-659 S1 - auto templates (rolling)', () => {
     };
     expect(await tryAuto(vec(31337), 0.99)).toBe(false); // flagged: never
     expect(await tryAuto(vec(FACE_A, 21, 0.1), 0.2)).toBe(false); // matched but worse than the worst enrolment capture
-    for (let i = 0; i < 3; i++) expect(await tryAuto(vec(FACE_A, 30 + i, 0.1), 0.95)).toBe(true);
+    // each selfie is exactly one enrolment capture (score 1.0): the BEST match is an enrolment template, so each may mint (an auto copy never displaces it on a tie)
+    for (let i = 1; i <= 3; i++) expect(await tryAuto(vec(FACE_A, i, 0.1), 0.95)).toBe(true);
     const rows = await live(fx.orgId, fx.workerId);
     expect(rows.filter((r) => r.source === 'auto').length).toBe(2);
     expect(rows.filter((r) => r.source === 'enrolment').length).toBe(3);
     const rolled = await sql<{ embedding: unknown }[]>`select embedding from attendance_face_templates where org_id = ${fx.orgId} and source = 'auto' and revoked_at is not null`;
     expect(rolled.length).toBe(1);
     expect(rolled[0]!.embedding).toBeNull();
+  });
+
+  it('a match against an AUTO template mints nothing (no chains): only an enrolment match may mint', async () => {
+    const fx = await fixture('auto-chain');
+    await enrol(fx);
+    const tryAuto = async (v: number[]) => {
+      const verdict = await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: v }));
+      return { verdict, minted: await asOrg(fx.orgId, (tx) => rollAutoTemplate(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: v, quality: 0.95, verdict })) };
+    };
+    // an auto template that sits FAR from the enrolment (but still above threshold + margin of it) is planted by hand
+    const drift = vec(FACE_A, 50, 0.45);
+    const [enrolmentTpl] = await sql<{ consent_id: string }[]>`select consent_id from attendance_face_templates where org_id = ${fx.orgId} and person_id = ${fx.workerId} limit 1`;
+    await sql`insert into attendance_face_templates (org_id, person_id, consent_id, source, quality, embedding) values (${fx.orgId}, ${fx.workerId}, ${enrolmentTpl!.consent_id}, 'auto', 0.95, ${sql.array(drift)}::real[])`;
+    // a selfie identical to the auto template: its best match is the auto one
+    const r = await tryAuto(drift);
+    expect(r.verdict.verdict).toBe('matched');
+    const [matched] = await sql<{ source: string }[]>`select source from attendance_face_templates where id = ${(r.verdict as { matchedTemplateId: string }).matchedTemplateId}`;
+    expect(matched!.source).toBe('auto');
+    expect(r.minted).toBe(false);
+    expect((await live(fx.orgId, fx.workerId)).filter((x) => x.source === 'auto').length).toBe(1);
+  });
+
+  it('needs a score margin above the threshold (a RULE, 10 points by default, 0 to drop it)', async () => {
+    const fx = await fixture('auto-margin');
+    await enrol(fx);
+    const selfie = vec(FACE_A, 9, 1.0); // a middling look-alike
+    const verdict = await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie }));
+    const score = verdict.bestScore as number;
+    // threshold just under the score: it matches, but by less than the 10-point margin
+    await setRule(fx, 'attendance.face_match_threshold', String(Math.max(30, Math.floor(score * 100) - 2)));
+    const v1 = await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie }));
+    expect(v1.verdict).toBe('matched');
+    expect(await asOrg(fx.orgId, (tx) => rollAutoTemplate(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie, quality: 0.99, verdict: v1 }))).toBe(false);
+    await setRule(fx, 'attendance.face_auto_template_margin', '0');
+    expect(await asOrg(fx.orgId, (tx) => rollAutoTemplate(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie, quality: 0.99, verdict: v1 }))).toBe(true);
   });
 
   it('a cap of 0 turns it off', async () => {
@@ -300,9 +372,9 @@ describe('T-659 S1 - auto templates (rolling)', () => {
 
 describe('T-659 S1 - the punch-face row', () => {
   async function aPunch(fx: Fx) {
-    const at = new Date(Date.now() - 3_600_000);
+    const at = new Date(Date.now() - 60_000);
     const r = await asOrg(fx.orgId, (tx) => recordPunch(tx, { clientPunchId: uid('cp'), employmentId: fx.emp, occurredAt: at, method: 'face', assertedIntent: 'in', source: 'online' }));
-    return { punchId: r.punch.id, punchDate: at.toISOString().slice(0, 10) };
+    return { punchId: r.punch.id, punchDate: toBusinessDate(at) };
   }
 
   it('stores the verdict with purge_after = punch date + the retention RULE (90 by default, 30 once the rule says so), one row per punch', async () => {
@@ -320,6 +392,32 @@ describe('T-659 S1 - the punch-face row', () => {
     await asOrg(fx.orgId, (tx) => recordPunchFace(tx, { orgId: fx.orgId, storeId: fx.storeId, personId: fx.workerId, punchId: second.punchId, punchDate: second.punchDate, embedding: null, verdict: { verdict: 'no_face', bestScore: null, matchedTemplateId: null, threshold: 0.6, reason: 'no_embedding' } }));
     const [r2] = await sql<{ days: number }[]>`select (purge_after - ${second.punchDate}::date)::int as days from attendance_punch_faces where punch_id = ${second.punchId}`;
     expect(r2!.days).toBe(30);
+  });
+});
+
+describe('T-659 S1 - a manage_attendance holder at store B is refused at store A (audit fix)', () => {
+  it('enrol, revoke, notice acknowledgement and status are all refused across stores, and nothing is written', async () => {
+    const fx = await fixture('cross-store');
+    await enrol(fx);
+    const b = fx.managerB;
+    await expect(asOrg(fx.orgId, (tx) => acknowledgeFaceNotice(tx, b, { employmentId: fx.emp, passcode: '246810' }))).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(asOrg(fx.orgId, (tx) => enrolFace(tx, b, { employmentId: fx.emp, captures: threeOf(FACE_A + 1) }))).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(asOrg(fx.orgId, (tx) => revokeFace(tx, b, { employmentId: fx.emp, reason: 'x' }))).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(asOrg(fx.orgId, (tx) => faceStatus(tx, b, fx.emp))).rejects.toBeInstanceOf(AuthorizationError);
+    expect((await live(fx.orgId, fx.workerId)).length).toBe(3);
+    expect((await sql`select 1 from attendance_face_consents where org_id = ${fx.orgId} and revoked_at is not null`).length).toBe(0);
+  });
+
+  it('an unauthorised caller cannot tell "unknown" from "ended" from "exists": all are the same refusal', async () => {
+    const fx = await fixture('cross-store-oracle');
+    await consent(fx);
+    await sql`update employments set employment_status = 'resigned', ended_on = '2026-02-01' where id = ${fx.emp}`;
+    const unknown = '00000000-0000-7000-8000-000000000001';
+    for (const id of [fx.emp, unknown]) {
+      await expect(asOrg(fx.orgId, (tx) => enrolFace(tx, fx.managerB, { employmentId: id, captures: threeOf(FACE_A) }))).rejects.toBeInstanceOf(AuthorizationError);
+    }
+    // the authorised manager still gets the specific sentence for an ended employment
+    await expect(asOrg(fx.orgId, (tx) => enrolFace(tx, fx.manager, { employmentId: fx.emp, captures: threeOf(FACE_A) }))).rejects.toMatchObject({ userMessage: expect.stringMatching(/has ended/) });
   });
 });
 

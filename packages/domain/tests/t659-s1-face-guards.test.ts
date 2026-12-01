@@ -7,7 +7,7 @@ import { RULE_REGISTRY } from '../src/business-rules/registry';
 
 /**
  * T-659 S1 - the guards that need no database: the arithmetic, "templates never reach the publisher", "no literal where a rule belongs",
- * the schema/leaf agree on the model's size, and the four rules exist in the registry with the starting values the migration seeds.
+ * the schema/leaf agree on the model's size, and the five rules exist in the registry (the migration seeds NONE of them).
  */
 const SRC = join(__dirname, '..', 'src');
 const read = (...p: string[]) => readFileSync(join(SRC, ...p), 'utf8');
@@ -83,12 +83,23 @@ describe('no literal where a rule belongs (Ian, 5 Nov)', () => {
   });
 });
 
-describe('the four rules', () => {
+describe('the match threshold is honest about being a placeholder', () => {
+  it('the help text says 60 is a placeholder to be calibrated on real captures, on the server embedding (not Human similarity())', () => {
+    const help = RULE_REGISTRY['attendance.face_match_threshold'].help;
+    expect(help).toMatch(/PLACEHOLDER/);
+    expect(help).toMatch(/calibrated on real captures/);
+    expect(help).toMatch(/cosine/);
+    expect(help).toMatch(/not the Human library/);
+  });
+});
+
+describe('the five rules', () => {
   const k = RULE_REGISTRY;
-  it('are in the registry with the starting values migration 0299 seeds', () => {
+  it('are in the registry with these defaults; migration 0299 seeds no rule row, the reader falls back to the registry default', () => {
     expect(k['attendance.face_match_threshold']).toMatchObject({ unit: 'percent', default: '60', namespace: 'attendance' });
     expect(k['attendance.face_photo_retention_days']).toMatchObject({ unit: 'days', default: '90', namespace: 'attendance' });
     expect(k['attendance.face_auto_templates']).toMatchObject({ unit: 'count', default: '5', namespace: 'attendance' });
+    expect(k['attendance.face_auto_template_margin']).toMatchObject({ unit: 'percent', default: '10', namespace: 'attendance' });
     expect(k['attendance.face_challenge_seconds']).toMatchObject({ unit: 'count', default: '8', namespace: 'attendance' });
     // Unseeded on purpose (the T-639 / T-654 precedent): the reader falls back to the registry default, so no seed row can drift from it.
     const sql = readFileSync(join(__dirname, '..', '..', 'db', 'migrations', '0299_t659_face_clock_in.sql'), 'utf8');
