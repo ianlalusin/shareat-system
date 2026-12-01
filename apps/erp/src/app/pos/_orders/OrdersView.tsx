@@ -94,7 +94,10 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
 }
 
 function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: boolean; onCancel: () => void }) {
-  const cancellable = !readOnly && !line.cancelled && !line.extraHeads && line.kitchenStatus === 'queued';
+  const served = line.servedQty ?? 0;
+  const rest = line.qty - served;
+  // A part-served line offers only the rest (the served part stays on the bill); nothing left, nothing to cancel.
+  const cancellable = !readOnly && !line.cancelled && !line.extraHeads && line.kitchenStatus === 'queued' && rest > 0;
   return (
     <li className="flex items-start justify-between gap-3 border-b border-surface-border py-3">
       <div className="min-w-0">
@@ -126,8 +129,8 @@ function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: 
           </p>
         ) : null}
         {cancellable ? (
-          <button type="button" data-erp-size="free" className={SECONDARY} aria-label={`Cancel ${line.name}`} onClick={onCancel}>
-            Cancel
+          <button type="button" data-erp-size="free" className={SECONDARY} aria-label={served > 0 ? `Cancel the rest of ${line.name}` : `Cancel ${line.name}`} onClick={onCancel}>
+            {served > 0 ? `Cancel the rest (${rest})` : 'Cancel'}
           </button>
         ) : null}
       </div>

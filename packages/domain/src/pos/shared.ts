@@ -162,9 +162,15 @@ export async function audit(
 /** A session line with its ACTIVE discounts. `bundleHeads` is the row's own column (N > 1 on a "(up to N)" bundle line, else null): never read from the name. */
 export type LoadedLine = posV2Repo.TableSessionLineRow & { discounts: posV2Repo.TableSessionLineDiscountRow[] };
 
-/** The session's NON-cancelled lines in creation order, each with its ACTIVE discounts in creation order. */
+/**
+ * The session's lines in creation order, each with its ACTIVE discounts in creation order. ⭐ T-668 (money): `qty` here is what is CHARGED, `qty - cancelled_qty`
+ * (the row's own qty never changes); a line with none of it left is dropped. Every reader that prices a line goes through this, so a part-cancelled line bills only
+ * what was not cancelled (Ian, 30 Nov 2026: "Charge only what was served").
+ */
 export async function loadLiveLines(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<LoadedLine[]> {
-  const lines = (await posV2Repo.listSessionLines(tx, orgId, storeId, sessionId)).filter((l) => l.kitchenStatus !== 'cancelled');
+  const lines = (await posV2Repo.listSessionLines(tx, orgId, storeId, sessionId))
+    .filter((l) => l.cancelledQty < l.qty)
+    .map((l) => ({ ...l, qty: l.qty - l.cancelledQty }));
   const discounts = (await posV2Repo.listLineDiscounts(tx, orgId, storeId, lines.map((l) => l.id))).filter((d) => d.status === 'active');
   return lines.map((l) => ({ ...l, discounts: discounts.filter((d) => d.sessionLineId === l.id) }));
 }

@@ -215,7 +215,7 @@ describe('optimistic serve (R1 Writes)', () => {
     expect(out[0]!.lines.map((l) => l.name)).toEqual(['Beef brisket']);
     expect(out[0]!.ageMinutes).toBe(8);
   });
-  it('All out hides every line of the card and the card goes', async () => {
+  it('Mark all served hides every line of the card and the card goes', async () => {
     const tickets = t();
     const out = await cards(tickets, { hiddenLineIds: new Set([tickets[0]!.lineId, tickets[1]!.lineId]) });
     expect(out.map((c) => c.title)).toEqual(['Stand 5']);

@@ -38,7 +38,7 @@ const UPDATABLE: Readonly<Record<string, readonly string[]>> = {
   pos_stands: ['name', 'status', 'updated_at'],
   pos_terminals: ['pairing_id', 'updated_at', 'receipt_paper_mm', 'receipt_copies'],
   table_sessions: ['heads_cashier', 'heads_server', 'status', 'voided_by', 'voided_at_device', 'void_reason', 'voided_offline'],
-  table_session_lines: ['kitchen_status', 'served_at_device', 'served_by'],
+  table_session_lines: ['kitchen_status', 'served_at_device', 'served_by', 'served_qty', 'cancelled_qty'],
   pos_sales_receipts: ['day_close_id'],
   pos_sales_receipt_lines: [],
   pos_sales_receipt_payments: ['checked_by', 'checked_at'],
@@ -648,13 +648,13 @@ describe('R5 table_session_lines (test 3)', () => {
     const w = await world('l3e');
     const s = await session(w);
     const served = await line(w, s);
-    await upd('table_session_lines', served, { kitchen_status: 'served', served_at_device: T(), served_by: w.person2 });
-    expectCode(await refusal(() => upd('table_session_lines', served, { kitchen_status: 'queued', served_at_device: null, served_by: null })), '23514');
-    expectCode(await refusal(() => upd('table_session_lines', served, { kitchen_status: 'cancelled', served_at_device: null })), '23514');
-    expectCode(await updReplica('table_session_lines', served, { kitchen_status: 'queued', served_at_device: null }), '23514');
+    await upd('table_session_lines', served, { kitchen_status: 'served', served_at_device: T(), served_by: w.person2, served_qty: 2 });
+    expectCode(await refusal(() => upd('table_session_lines', served, { kitchen_status: 'queued', served_at_device: null, served_by: null, served_qty: 0 })), '23514');
+    expectCode(await refusal(() => upd('table_session_lines', served, { kitchen_status: 'cancelled', served_at_device: null, served_qty: 0, cancelled_qty: 2 })), '23514');
+    expectCode(await updReplica('table_session_lines', served, { kitchen_status: 'queued', served_at_device: null, served_qty: 0 }), '23514');
     const cancelled = await line(w, s);
-    await upd('table_session_lines', cancelled, { kitchen_status: 'cancelled' });
-    expectCode(await refusal(() => upd('table_session_lines', cancelled, { kitchen_status: 'served', served_at_device: T() })), '23514');
+    await upd('table_session_lines', cancelled, { kitchen_status: 'cancelled', cancelled_qty: 2 });
+    expectCode(await refusal(() => upd('table_session_lines', cancelled, { kitchen_status: 'served', served_at_device: T(), served_qty: 2 })), '23514');
     expectCode(await refusal(() => upd('table_session_lines', cancelled, { kitchen_status: 'queued' })), '23514');
     expect((await sql<{ kitchen_status: string }[]>`select kitchen_status from table_session_lines where id = ${served}`)[0]!.kitchen_status).toBe('served');
   });
@@ -1273,7 +1273,7 @@ describe('audit fixes (planner rulings, 6 Nov): closed sessions, dine-in heads, 
     const open = await session(w);
     const lOpen = await line(w, open);
     const dOpen = await lineDiscount(w, lOpen);
-    await upd('table_session_lines', lOpen, { kitchen_status: 'cancelled' });
+    await upd('table_session_lines', lOpen, { kitchen_status: 'cancelled', cancelled_qty: 2 });
     await upd('table_session_line_discounts', dOpen, { status: 'removed', removed_by: w.person2, removed_at_device: T() });
 
     const s2 = await session(w, { stand_id: w.stand2 });
@@ -1281,14 +1281,14 @@ describe('audit fixes (planner rulings, 6 Nov): closed sessions, dine-in heads, 
     const lCancel = await line(w, s2);
     const d = await lineDiscount(w, lServe);
     await upd('table_sessions', s2, { status: 'paid' });
-    expectCode(await refusal(() => upd('table_session_lines', lCancel, { kitchen_status: 'cancelled' })), '23001');
+    expectCode(await refusal(() => upd('table_session_lines', lCancel, { kitchen_status: 'cancelled', cancelled_qty: 2 })), '23001');
     expectCode(await refusal(() => upd('table_session_line_discounts', d, { status: 'removed', removed_by: w.person2, removed_at_device: T() })), '23001');
-    expect(await refusal(() => upd('table_session_lines', lServe, { kitchen_status: 'served', served_at_device: T(), served_by: w.person2 }))).toBeUndefined(); // late 'served' is allowed
+    expect(await refusal(() => upd('table_session_lines', lServe, { kitchen_status: 'served', served_at_device: T(), served_by: w.person2, served_qty: 2 }))).toBeUndefined(); // late 'served' is allowed
     expect((await sql<{ k: string }[]>`select kitchen_status k from table_session_lines where id = ${lCancel}`)[0]!.k).toBe('queued');
     const s3 = await takeOut(w);
     const lVoid = await line(w, s3);
     await upd('table_sessions', s3, { status: 'voided', voided_by: w.person2, voided_at_device: T(), void_reason: 'test' });
-    expectCode(await refusal(() => upd('table_session_lines', lVoid, { kitchen_status: 'cancelled' })), '23001');
+    expectCode(await refusal(() => upd('table_session_lines', lVoid, { kitchen_status: 'cancelled', cancelled_qty: 2 })), '23001');
   });
 
   it("statutory index: 'OSCA-1', 'osca-1' and 'OSCA-1 ' on one invoice are ONE card - the second and third cannot go live (23505); a different card can", async () => {
