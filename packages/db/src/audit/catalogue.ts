@@ -288,6 +288,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.stand_retired', 'settings', 'normal', 'store', 'pos_stands', 'T-633'),
   // T-655: a table's name set, changed or cleared from the Tables section (entity = the pos_stands row; before/after = { name }). Only a label: the number never changes.
   def('pos.stand_renamed', 'settings', 'normal', 'store', 'pos_stands', 'T-655'),
+  // T-669 S2: a store's three refill timings saved or copied from another store (entity = the pos_stores row; before/after = the three numbers and whether they were set).
+  def('pos.refill_timings_set', 'settings', 'normal', 'store', 'pos_stores', 'T-669'),
   // PR #419: a receipt reprinted from /pos/receipts (entity = the pos_sales_receipts row; after = { receiptId, receiptNo, copies }). Who and when come from the row.
   def('pos.receipt_reprinted', 'money', 'normal', 'store', 'pos_sales_receipts', 'T-419'),
   // T-627: a charge put on / taken off a table at the till (entity = the table_session_charges row). Money: it changes what the table owes. Payloads carry the name, unit amount and quantity.

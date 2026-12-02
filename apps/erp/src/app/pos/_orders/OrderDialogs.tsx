@@ -227,7 +227,7 @@ export function CancelLineDialog({ lineName, approvalMode = 'none', onClose, onC
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {VOID_TABLE_REASONS.map((r) => (
+        {CANCEL_REASONS.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? chosen : idle}`} onClick={() => setPick(r)}>
             {r}
           </button>

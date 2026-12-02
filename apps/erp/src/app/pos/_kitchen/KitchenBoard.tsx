@@ -33,7 +33,7 @@ function Check() {
 export const ticketTag = (sessionId: string): string => sessionId.slice(-4).toUpperCase();
 
 /** What a button is about, for a screen reader: `2 × Pork Belly, table 4` (or the take-out ticket). */
-const what = (c: KitchenCard, l: KitchenCard['lines'][number]): string => `${l.qty} × ${l.name}, ${c.takeOut ? `take-out ${ticketTag(c.sessionId)}` : c.title.toLowerCase()}`;
+const what = (c: KitchenCard, l: KitchenCard['lines'][number]): string => `${l.qtyShown ? `${l.qty} × ` : ''}${l.name}, ${c.takeOut ? `take-out ${ticketTag(c.sessionId)}` : c.title.toLowerCase()}`;
 
 export function KitchenBoard({ cards, canServe, onServe, onCancel, onAllOut }: { cards: KitchenCard[]; canServe: boolean; onServe: (lineId: string) => void; onCancel: (lineId: string) => void; onAllOut: (lineIds: string[]) => void }) {
   return (
@@ -52,7 +52,7 @@ export function KitchenBoard({ cards, canServe, onServe, onCancel, onAllOut }: {
           <ul className="flex-1 space-y-1 px-4 py-3">
             {c.lines.map((l) => (
               <li key={l.lineId} data-line={l.lineId} className="flex items-start gap-3">
-                <span className="w-8 shrink-0 pt-3 text-lg font-bold tabular-nums">{l.qty}</span>
+                {l.qtyShown ? <span className="w-8 shrink-0 pt-3 text-lg font-bold tabular-nums">{l.qty}</span> : null}
                 <div className="min-w-0 flex-1 py-3">
                   <p className="text-base">
                     {l.name}

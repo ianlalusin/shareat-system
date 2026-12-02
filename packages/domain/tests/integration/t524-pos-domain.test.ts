@@ -82,6 +82,7 @@ interface PosApi {
   listOpenStands: W<{ stateVersion: number }>;
   listKitchenQueue: W<{ stateVersion: number }>;
   listRefillQueue: W<{ stateVersion: number }>;
+  listRefillableTables: W<{ tables: { sessionId: string; served: { total: number; meats: { name: string; servedQty: number }[] } }[] }>;
   listTodaysSalesReceipts: W<{ stateVersion: number; receipts: { receiptId: string; terminalNo: number; receiptNo: string; table: string; tenders: string; total: string }[] }>;
 }
 const POS_MODULE = '../../src/pos';
@@ -389,7 +390,8 @@ const senior = (f: Fx, lineId: string, dinerNo = 1, kind: 'senior' | 'pwd' = 'se
 
 /** The tablet's own figures, computed here from the DB lines and the discount totals per line (cents). Honest unless a test tampers. */
 async function deviceFor(sessionId: string, discountByLine: Record<string, string> = {}) {
-  const lines = (await liveLines(sessionId)).map((l) => {
+  // T-670 S2: the tablet's bill never holds a refill line (Ian, 1 Dec 2026: "dont add the free refill lines onto the bill").
+  const lines = (await liveLines(sessionId)).filter((l) => l.kind !== 'refill').map((l) => {
     const gross = cents(l.unit_price) * l.qty;
     const dt = cents(discountByLine[l.id] ?? '0');
     return { lineId: l.id, gross: fmt(gross), discountTotal: fmt(dt), net: fmt(gross - dt) };
@@ -920,10 +922,10 @@ describe('R5 / test 6 - refills', () => {
     const s = await fullSession(f, 4);
     const lineId = uuid();
     await asOrg(f.orgId, (tx) =>
-      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId, menuItemId: f.menu.refillPork.itemId, qty: 2, addedAtDevice: nowIso() }] }),
+      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId, menuItemId: f.menu.refillPork.itemId, qty: 1, addedAtDevice: nowIso() }] }),
     );
     const l = (await linesOf(s.sessionId)).find((x) => x.id === lineId)!;
-    expect(l).toMatchObject({ kind: 'refill', qty: 2, unit_price: '0.00', kitchen_status: 'queued', kitchen_station_id: f.grill });
+    expect(l).toMatchObject({ kind: 'refill', qty: 1, unit_price: '0.00', kitchen_status: 'queued', kitchen_station_id: f.grill });
     expect((await audits(f, 'pos.refill_requested')).length).toBe(1);
   });
 
@@ -1518,14 +1520,14 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     expect(await receiptOf(s.sessionId)).toBeUndefined();
   });
 
-  it('receipt lines are the NON-cancelled session lines; a refill is frozen at 0.00 and the total does not move', async () => {
+  it('receipt lines are the NON-cancelled session lines; a refill is NEVER on the receipt (T-670 S2) and the total does not move', async () => {
     const f = await fixture();
     const s = await open(f, { heads: 4 });
     const added = await add(f, s.sessionId, [{ item: f.menu.unli, qty: 4 }, { item: f.menu.cola, qty: 1 }, { item: f.menu.cola, qty: 3 }]);
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId: s.sessionId, headsServer: 4 })); // T-671 S1: a server counted
     await asOrg(f.orgId, (tx) => P.cancelLine(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, lineId: added.lineIds[1]!, reason: 'Customer changed mind' }));
     await asOrg(f.orgId, (tx) =>
-      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 2, addedAtDevice: nowIso() }] }),
+      P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() }] }),
     );
     const input = await saleInput(f, s.sessionId); // 1796.00 + 240.00
     await complete(f, input);
@@ -1533,7 +1535,6 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     expect(lines.map((l) => [l.line_no, l.kind, l.qty, l.gross, l.net])).toEqual([
       [1, 'package', 4, '1796.00', '1796.00'],
       [2, 'item', 3, '240.00', '240.00'],
-      [3, 'refill', 2, '0.00', '0.00'],
     ]);
     expect(await receiptOf(s.sessionId)).toMatchObject({ subtotal: '2036.00', total: '2036.00' });
   });
@@ -1959,5 +1960,92 @@ describe('T-671 S1 - head count like v1: the bill is locked until a server has c
     expect(await unlock(f, f.admin, s.sessionId)).toMatchObject({ wrote: true });
     expect(await unlock(f, f.admin, s.sessionId)).toMatchObject({ wrote: false });
     expect((await audits(f, 'pos.heads_unlocked')).length).toBe(1);
+  });
+});
+
+// ==============================================================================================================================
+describe('T-670 S2 - refills are never on the bill (Ian, 1 Dec 2026: "dont add the free refill lines onto the bill")', () => {
+  /** The same table twice: one with refills (a meat and a side of 3), one without. Both then paid. */
+  async function twin(f: Fx) {
+    await sql`update menu_items set refill_is_side = true where id = ${f.menu.refillRice.itemId}`;
+    const plain = await fullSession(f, 2);
+    const withRefills = await fullSession(f, 2);
+    const meatId = uuid();
+    const sideId = uuid();
+    await asOrg(f.orgId, (tx) =>
+      P.requestRefill(tx, f.server, {
+        storeId: f.storeId, pairingId: f.pairingId, sessionId: withRefills.sessionId,
+        lines: [{ lineId: meatId, menuItemId: f.menu.refillPork.itemId, qty: 1, addedAtDevice: nowIso(), note: 'well done' }, { lineId: sideId, menuItemId: f.menu.refillRice.itemId, qty: 3, addedAtDevice: nowIso() }],
+      }),
+    );
+    return { plain, withRefills, meatId, sideId };
+  }
+  const billOf = (f: Fx, sessionId: string) => asOrg(f.orgId, (tx) => P.getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId }, RATES)) as unknown as Promise<{ lines: { kind: string }[]; pricing: { total: string } }>;
+
+  it('the bill of a table with refills is the bill of the table without them: no refill line, the same total', async () => {
+    const f = await fixture();
+    const t = await twin(f);
+    const a = await billOf(f, t.plain.sessionId);
+    const b = await billOf(f, t.withRefills.sessionId);
+    expect(b.lines.map((l) => l.kind)).toEqual(a.lines.map((l) => l.kind));
+    expect(b.lines.some((l) => l.kind === 'refill')).toBe(false);
+    expect(b.pricing.total).toBe(a.pricing.total);
+  });
+
+  it('the receipt, its lines and the receipts list of a table with refills are those of the table without them (nothing for a reprint or a refund to show)', async () => {
+    const f = await fixture();
+    const t = await twin(f);
+    const inA = await saleInput(f, t.plain.sessionId);
+    const inB = await saleInput(f, t.withRefills.sessionId);
+    await complete(f, inA);
+    await complete(f, inB);
+    const shape = async (id: string) => (await receiptLines(id)).map((l) => [l.line_no, l.kind, l.qty, l.gross, l.net]);
+    expect(await shape(inB.receiptId)).toEqual(await shape(inA.receiptId));
+    expect((await shape(inB.receiptId)).some((l) => l[1] === 'refill')).toBe(false);
+    expect((await receiptOf(t.withRefills.sessionId))!.total).toBe((await receiptOf(t.plain.sessionId))!.total);
+    const view = await asOrg(f.orgId, (tx) => P.listTodaysSalesReceipts(tx, f.counter, { storeId: f.storeId }));
+    expect(view.receipts.map((r) => r.total).sort()).toEqual([(await receiptOf(t.plain.sessionId))!.total, (await receiptOf(t.withRefills.sessionId))!.total].sort());
+  });
+
+  it('a free refill line frozen on a receipt BEFORE this rule is hidden from the receipts list (reprint, refund) too', async () => {
+    const f = await fixture();
+    const s = await fullSession(f, 2);
+    const input = await saleInput(f, s.sessionId);
+    await complete(f, input);
+    const [pkg] = await receiptLines(input.receiptId);
+    // The two append guards are ENABLE ALWAYS; switch exactly those two off for one insert and back to ALWAYS in a finally, so the shared test database is left as it was.
+    await sql`alter table pos_sales_receipt_lines disable trigger pos_sales_receipt_lines_append_only`;
+    await sql`alter table pos_sales_receipt_lines disable trigger pos_sales_receipt_lines_append_guard`;
+    try {
+      await sql`insert into pos_sales_receipt_lines (org_id, receipt_id, line_no, kind, name, qty, unit_price, gross, discount_total, net)
+                select org_id, receipt_id, 99, 'refill', 'Old refill line', 1, 0, 0, 0, 0 from pos_sales_receipt_lines where id = ${pkg!.id}`;
+    } finally {
+      await sql`alter table pos_sales_receipt_lines enable always trigger pos_sales_receipt_lines_append_only`;
+      await sql`alter table pos_sales_receipt_lines enable always trigger pos_sales_receipt_lines_append_guard`;
+    }
+    expect((await receiptLines(input.receiptId)).some((l) => l.kind === 'refill')).toBe(true); // it IS in the table
+    const { listTodaysSalesReceipts } = await import('../../src/pos');
+    const view = (await asOrg(f.orgId, (tx) => listTodaysSalesReceipts(tx, f.counter, { storeId: f.storeId }))) as unknown as { receipts: { receiptId: string; lines?: { kind?: string; name: string }[] }[] };
+    const mine = view.receipts.find((r) => r.receiptId === input.receiptId)!;
+    expect(JSON.stringify(mine)).not.toContain('Old refill line');
+  });
+
+  it('the refill is still on the kitchen board and the refill queue, and the served refills are counted per table and meat', async () => {
+    const f = await fixture();
+    const t = await twin(f);
+    const read = <T>(fn: (tx: Tx) => Promise<T>) => asOrg(f.orgId, fn);
+    expect(JSON.stringify(await read((tx) => P.listKitchenQueue(tx, f.kitchen, { storeId: f.storeId })))).toContain(t.meatId);
+    expect(JSON.stringify(await read((tx) => P.listRefillQueue(tx, f.kitchen, { storeId: f.storeId })))).toContain(t.sideId);
+    const tableOf = async () => (await read((tx) => P.listRefillableTables(tx, f.server, { storeId: f.storeId }))).tables.find((x) => x.sessionId === t.withRefills.sessionId)!;
+    expect((await tableOf()).served).toEqual({ total: 0, meats: [] }); // nothing served yet
+    await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: t.meatId, servedAtDevice: nowIso() }));
+    await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: t.sideId, servedAtDevice: nowIso(), qty: 2 } as never));
+    const served = (await tableOf()).served;
+    expect(served.total).toBe(3);
+    expect(served.meats.map((m) => [m.name, m.servedQty]).sort()).toEqual([['Pork refill', 1], ['Rice refill', 2]]);
+    // the table is paid; the refills stay counted (for the reports), though the table leaves the refill list
+    await complete(f, await saleInput(f, t.withRefills.sessionId));
+    const { posV2Repo } = await import('@shareat/db');
+    expect((await read((tx) => posV2Repo.refillServedCounts(tx, f.orgId, f.storeId, { sessionId: t.withRefills.sessionId }))).map((x) => x.servedQty).sort()).toEqual([1, 2]);
   });
 });

@@ -27,7 +27,7 @@ import { RULE_REGISTRY } from '../../src/business-rules/registry';
 
 // T-639: the expenses.alert_* rules have no seed row on purpose (the reader falls back to the registry default), so "every key is seeded" is every key outside that namespace.
 // T-654: social.message_retention_days is unseeded on purpose too (the reader falls back to the registry default, 180), like the expenses.* rules.
-const SEEDED_KEYS = Object.keys(RULE_REGISTRY).filter((k) => !k.startsWith('expenses.') && !k.startsWith('social.') && !k.startsWith('attendance.')) // T-659: the attendance.face_* rules are unseeded on purpose too (the reader falls back to the registry default)
+const SEEDED_KEYS = Object.keys(RULE_REGISTRY).filter((k) => !k.startsWith('expenses.') && !k.startsWith('social.') && !k.startsWith('attendance.') && k !== 'pos.refill_side_max') // T-659: the attendance.face_* rules are unseeded on purpose too (the reader falls back to the registry default); T-670: pos.refill_side_max is unseeded on purpose too (default 20, read through the registry default)
    .sort();
 
 const sql = postgres(url, { max: 3 });

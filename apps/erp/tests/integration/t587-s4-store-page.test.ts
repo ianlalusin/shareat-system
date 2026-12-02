@@ -193,7 +193,9 @@ describe('T-587 S4 - store page', () => {
     async () => {
       const f = await storeFixture('l1');
       const html = await renderStorePage(f);
-      const links = [...html.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)]
+      // T-669 S3: the "Set up this store menu" checklist has its own links to the same screens (with ?store=); this test is about the five section links.
+      const sectionLinksOnly = html.replace(/<section[^>]*data-menu-setup[\s\S]*?<\/section>/, '');
+      const links = [...sectionLinksOnly.matchAll(/<a ([^>]*)>([^<]*)<\/a>/g)]
         .map((m) => ({ href: /href="([^"]*)"/.exec(m[1]!)?.[1] ?? '', cls: /class="([^"]*)"/.exec(m[1]!)?.[1] ?? '', text: m[2]!.trim() }))
         .filter((l) => l.href.includes(`store=${f.storeId}`));
       const names = links.map((l) => l.text);

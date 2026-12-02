@@ -11,6 +11,9 @@ import { add, money, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { standLabel } from './stand-label';
+import { toBusinessDate } from '@shareat/core/datetime';
+import { readRefillSideMax } from '../business-rules/pos-rules';
+import { refillLineName } from './refill-text';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
@@ -523,19 +526,19 @@ export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: st
 export async function requestRefill(
   tx: Tx,
   actor: Actor,
-  input: { storeId: string; pairingId: string | null; sessionId: string; lines: { lineId: string; menuItemId: string; qty: number; addedAtDevice: string | Date; optionValueIds?: string[] }[] },
+  input: { storeId: string; pairingId: string | null; sessionId: string; lines: { lineId: string; menuItemId: string; qty: number; addedAtDevice: string | Date; optionValueIds?: string[]; /** T-670: an optional short note for the cook, per meat. */ note?: string }[] },
 ): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'request_pos_refill', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const sessionId = uuidInput(input.sessionId, 'The table id');
   if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 100) throw refuse('pos: bad line count', 'Ask for between 1 and 100 refills at a time.');
-  const shaped = input.lines.map((l) => ({ l, ...checkLineShape({ ...l, note: undefined }) }));
+  const shaped = input.lines.map((l) => ({ l, ...checkLineShape(l) }));
   if (new Set(shaped.map((s) => s.l.menuItemId)).size !== shaped.length) throw refuse('pos: same meat twice', 'Each meat can be in a refill request only once.');
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, input.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));
   // T-566: the flavour is part of the content (NULL = a refill written before migration 0249, which had none).
   const sameFlavour = (a: readonly string[] | null | undefined, b: readonly string[] | undefined) => [...new Set(a ?? [])].sort().join() === [...new Set(b ?? [])].sort().join();
   const sameRefill = (s: (typeof shaped)[number], prior: posV2Repo.TableSessionLineRow) =>
-    prior.sessionId === sessionId && prior.kind === 'refill' && prior.menuItemId === s.l.menuItemId && prior.qty === s.qty && sameFlavour(prior.optionValueIds, s.l.optionValueIds);
+    prior.sessionId === sessionId && prior.kind === 'refill' && prior.menuItemId === s.l.menuItemId && prior.qty === s.qty && (prior.note ?? null) === s.note && sameFlavour(prior.optionValueIds, s.l.optionValueIds);
   // Audit F6: a full replay is answered before the table's state is judged (it may have been paid since).
   if (shaped.every((s) => existing.has(s.lineId))) {
     if (shaped.some((s) => !sameRefill(s, existing.get(s.lineId)!))) throw recordedDifferently();
@@ -563,11 +566,18 @@ export async function requestRefill(
     let soldRefills = soldRefillsAt.get(s.at.getTime());
     if (!soldRefills) soldRefillsAt.set(s.at.getTime(), (soldRefills = await soldOutToday(tx, actor.orgId, input.storeId, undefined, s.at)));
     if (isSoldOut(soldRefills.marks, item.id, variant.id)) throw refuse('pos: refill sold out today', soldOutSentence(item.name));
+    // T-670 S1 (Ian, 1 Dec 2026: "Meats 1, sides keep a quantity"): a meat is ONE per request; a side is 1 up to the business rule pos.refill_side_max.
+    if (item.refillIsSide === true) {
+      const sideMax = await readRefillSideMax(tx, actor.orgId, toBusinessDate(s.at));
+      if (s.qty > sideMax) throw refuse('pos: side over the limit', `${item.name}: ask for ${sideMax} or fewer at a time.`);
+    } else if (s.qty !== 1) {
+      throw refuse('pos: one per meat', `${item.name} is one refill per request. Ask again for another.`);
+    }
     const chosen = refillFlavour(item, variant, s.l.optionValueIds);
     const flavourNames = variant.optionGroups.flatMap((g) => g.values.filter((v) => chosen.includes(v.id)).map((v) => v.name));
     rows.push({
       id: s.lineId, orgId: actor.orgId, storeId: input.storeId, sessionId, kind: 'refill', menuItemId: item.id, menuItemVariantId: variant.id,
-      name: lineName(item, variant, flavourNames), qty: s.qty, unitPrice: money('0'), bundleHeads: null, optionValueIds: chosen.sort(), kitchenStationId: item.stationId, daypartVersionId: asOf.versionOfVariant.get(variant.id) ?? null, note: null, addedBy: actor.personId, addedOnPairingId: pairingId, addedAtDevice: s.at,
+      name: refillLineName(item.name, flavourNames), qty: s.qty, unitPrice: money('0'), bundleHeads: null, optionValueIds: chosen.sort(), kitchenStationId: item.stationId, daypartVersionId: asOf.versionOfVariant.get(variant.id) ?? null, note: s.note, addedBy: actor.personId, addedOnPairingId: pairingId, addedAtDevice: s.at,
     });
   }
   if (rows.length === 0) return { wrote: false };

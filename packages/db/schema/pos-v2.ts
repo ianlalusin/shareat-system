@@ -110,6 +110,12 @@ export const posStores = pgTable(
     liveFrom: date('live_from'),
     /** Bumped by the domain in the same transaction as any change a screen polls for; the poll route answers 304 while it is unchanged. */
     stateVersion: bigint('state_version', { mode: 'number' }).notNull().default(0),
+    /** T-669 (migration 0304), STORE-SCOPED refill pacing: seconds a table waits after its last SERVED refill (0 = none), minutes a refill may sit in the kitchen, minutes a first serving may stay pending. The POS warns on them (T-670). */
+    refillCooldownSeconds: integer('refill_cooldown_seconds').notNull().default(60),
+    refillKitchenMinutes: integer('refill_kitchen_minutes').notNull().default(10),
+    refillFirstServingMinutes: integer('refill_first_serving_minutes').notNull().default(20),
+    /** True once a manager saved or copied them; the store-menu checklist reads it (defaults alone count as not yet set up). */
+    refillTimingsSet: boolean('refill_timings_set').notNull().default(false),
     changedBy: personCol('changed_by').notNull(),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -118,6 +124,9 @@ export const posStores = pgTable(
     check('pos_stores_mode_check', sql`${t.mode} in ('off','test','live')`),
     check('pos_stores_live_from_check', sql`(${t.mode} = 'live') = (${t.liveFrom} is not null)`),
     check('pos_stores_state_version_check', sql`${t.stateVersion} >= 0`),
+    check('pos_stores_refill_cooldown_check', sql`${t.refillCooldownSeconds} between 0 and 600`),
+    check('pos_stores_refill_kitchen_check', sql`${t.refillKitchenMinutes} between 1 and 120`),
+    check('pos_stores_refill_first_serving_check', sql`${t.refillFirstServingMinutes} between 1 and 120`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_stores_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.changedBy], foreignColumns: [persons.orgId, persons.id], name: 'pos_stores_changed_by_same_org_fk' }).onDelete('restrict'),
   ],

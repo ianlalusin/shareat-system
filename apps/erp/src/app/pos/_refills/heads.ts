@@ -34,4 +34,4 @@ export function headsRows(rows: readonly HeadsSource[]): HeadsRow[] {
 }
 
 /** What the server typed, as a count: a whole number from 1 to 200, else null (Confirm stays off). */
-export const typedHeads = (text: string): number | null => (/^(?:[1-9]d?|1dd|200)$/.test(text) ? Number(text) : null);
+export const typedHeads = (text: string): number | null => (/^(?:[1-9][0-9]?|1[0-9][0-9]|200)$/.test(text) ? Number(text) : null);

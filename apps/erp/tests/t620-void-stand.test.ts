@@ -65,7 +65,7 @@ describe('T-620 / T-671 S2 the void dialog and button', () => {
   it('the panel offers Void table on an unpaid table, enabled (a cashier needs no manager)', () => {
     const open = view({ voidTable: { onVoid: () => undefined, blockedNote: null } });
     expect(open).toContain('Void table');
-    expect(/<button[^>]*disabled=""[^>]*>s*Void table/.test(open)).toBe(false);
+    expect(/<button[^>]*disabled=""[^>]*>[ ]*Void table/.test(open)).toBe(false);
   });
   it('no Void table on a paid table, on a phone (read only), or when the till gives no void', () => {
     expect(view({ voidTable: { onVoid: () => undefined, blockedNote: null }, paid: true })).not.toContain('Void table');

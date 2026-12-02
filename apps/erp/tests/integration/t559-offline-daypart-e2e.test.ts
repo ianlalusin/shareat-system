@@ -262,6 +262,8 @@ describe('audit fix 1: a heads.set queued offline prices its extra-head line at 
   };
   /** Pays with what the tablet PREDICTED, the synthetic extra-heads line swapped for the id the server gave it (only the price can then differ). */
   const payPredicted = async (w: BundleWorld, sessionId: string, bill: ReturnType<typeof predicted>, body: SessionBody, terminalSeq: number) => {
+    // T-671 S1: the tablet pays ONLINE here, so the head count must be confirmed by a server first (the bill is locked until then, like v1): the server counted the 8.
+    await sql`update table_sessions set heads_server = heads_cashier where id = ${sessionId}`;
     const serverExtra = body.lines.find((l) => l.kind === 'package' && l.bundleHeads === null)!;
     const lines = bill.lines.map((l) => (l.lineId.startsWith('pending-extra-heads') ? { ...l, lineId: serverExtra.id } : l));
     const priced = priceBill({ lines: toPriceLines(lines), rules: w.snapshot.rules, vatRegistered: w.snapshot.store.vatRegistered });

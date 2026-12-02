@@ -71,7 +71,7 @@ export default async function StoreDetailPage({
   const detail = await storeDetail(actor, id);
   if (!detail) notFound();
 
-  const { store, readiness } = detail;
+  const { store, readiness, menuSetup } = detail;
 
   // ⭐ A manager can reach this URL — the nav link is not gated per-role and the list page is a
   // plain read. Before this, `storeReadiness`'s `authorize()` threw and they got an HTTP 500; the
@@ -166,6 +166,29 @@ export default async function StoreDetailPage({
             </ul>
           </details>
         </section>
+
+        {menuSetup && (
+          <section className={`${CARD} order-2 lg:order-none`} data-menu-setup>
+            <h2 className="text-sm font-medium">Set up this store menu</h2>
+            <p className="text-sm font-medium">{menuSetup.every((c) => c.ok) ? 'All set ✓' : `${menuSetup.filter((c) => c.ok).length} of ${menuSetup.length} done`}</p>
+            <ul className="space-y-1 pt-1">
+              {menuSetup.map((c) => (
+                <li key={c.key} className="flex items-start gap-2 text-sm">
+                  <span className={c.ok ? 'text-success' : 'text-warning-ink'}>{c.ok ? '✓' : '○'}</span>
+                  <div>
+                    <span className="font-medium">{c.label}</span>
+                    <span className="text-neutral-600 dark:text-neutral-400"> · {c.detail}</span>
+                    {!c.ok && c.remedy && (
+                      <Link href={c.remedy.href} className={`${ACTION_LINK} ml-2`}>
+                        {c.remedy.label}
+                      </Link>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className={`${CARD} order-3 lg:order-none`}>
           <h2 className="text-sm font-medium">About this store</h2>
