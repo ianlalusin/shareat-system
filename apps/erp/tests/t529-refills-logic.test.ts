@@ -24,9 +24,9 @@
  *       RefillRow = { key: string, sessionId, standLabel: 'Stand 9', itemsText: 'Pork belly, Rice 3', askedMinutes: number (floor), askedLabel: '3 min', lineIds: string[] }
  *       items in a row are in line order (addedAtDevice then lineId).
  *   heads.ts
- *     headsRows(openStands): { sessionId, standNumber: number, label: 'Stand 5', current: number, confirmed: boolean }[]   dine-in tables only, by stand number;
- *       current = headsServer ?? headsCashier; confirmed = headsServer !== null
- *     stepHeads(n: number, delta: 1 | -1): number    clamps to 1..200 (the domain's own bounds)
+ *     headsRows(openStands): { sessionId, standNumber: number, label: 'Stand 5', current: number | null, confirmed: boolean }[]   dine-in tables only, by stand number;
+ *       T-671 S1 (v1 blind pad): current = headsServer (null until a server counts - NEVER the cashier's number); confirmed = headsServer !== null
+ *     typedHeads(text): number | null    a whole number 1..200 as typed, else null (the domain's own bounds)
  *
  * RED NOW FOR THE RIGHT REASON: the modules do not exist (lazy import: "MISSING MODULE ... not built").
  */
@@ -117,12 +117,11 @@ describe('the steppers', () => {
     expect(stepQty(19, 1, 20)).toBe(20);
     expect(stepQty(5, 1, 5)).toBe(5);
   });
-  it('the Heads stepper clamps to 1..200', async () => {
-    const { stepHeads } = await load('heads');
-    expect(stepHeads(4, 1)).toBe(5);
-    expect(stepHeads(4, -1)).toBe(3);
-    expect(stepHeads(1, -1)).toBe(1);
-    expect(stepHeads(200, 1)).toBe(200);
+  it('T-671 S1: the server pad takes a whole number 1..200 and nothing else [kills: accepting blank, 0, 201 or text]', async () => {
+    const { typedHeads } = await load('heads');
+    expect(typedHeads('4')).toBe(4);
+    expect(typedHeads('200')).toBe(200);
+    for (const bad of ['', '0', '201', '4.5', 'x', '-3', '1000']) expect(typedHeads(bad), bad).toBeNull();
   });
 });
 
@@ -220,7 +219,7 @@ describe('confirm heads rows (phones, row 447)', () => {
       stand(7, { mode: 'take_out', standId: null, standNumber: null, headsCashier: 0 }),
     ]);
     expect(rows).toEqual([
-      { sessionId: id(1005), standNumber: 5, label: 'Stand 5', current: 2, confirmed: false },
+      { sessionId: id(1005), standNumber: 5, label: 'Stand 5', current: null, confirmed: false },
       { sessionId: id(1012), standNumber: 12, label: 'Stand 12', current: 5, confirmed: true },
     ]);
   });

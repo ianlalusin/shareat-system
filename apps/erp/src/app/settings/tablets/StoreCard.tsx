@@ -53,7 +53,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
               <input type="hidden" name="returnTo" value={PAGE} />
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="terminalId" value={t.register.terminalId} />
-              <PaperFields paperMm={t.register.paperMm} copies={t.register.copies} />
+              <PaperFields paperMm={t.register.paperMm} copies={t.register.copies} autoPrint={t.register.autoPrint} />
               <DialogActions>
                 <Button type="submit" variant="primary">
                   Save
@@ -77,7 +77,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
         </div>
       </div>
       <p className="text-xs text-muted">
-        {t.register ? `Cash register ${t.register.terminalNo} · ${t.register.paperMm} mm · ${t.register.copies} ${t.register.copies === 1 ? 'copy' : 'copies'}` : 'No cash register yet'}
+        {t.register ? `Cash register ${t.register.terminalNo} · ${t.register.paperMm} mm · ${t.register.copies} ${t.register.copies === 1 ? 'copy' : 'copies'} · ${t.register.autoPrint ? 'prints at payment' : 'prints on tap'}` : 'No cash register yet'}
         {' · '}Last used {t.lastUsedAt ? when(t.lastUsedAt) : 'never'}
         {t.state === 'unused' ? <span className="text-warning-ink"> · Staff cannot sign in on it. Set it up again on the tablet.</span> : null}
       </p>
@@ -86,7 +86,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
 }
 
 /** Paper size and copies; `setTerminalPrinter` authorizes `pair_pos_tablet` at the store and owns every rule. */
-function PaperFields({ paperMm, copies }: { paperMm: number; copies: number }) {
+function PaperFields({ paperMm, copies, autoPrint }: { paperMm: number; copies: number; autoPrint: boolean }) {
   return (
     <>
       <div role="radiogroup" aria-label="Paper" className="flex flex-wrap gap-x-4">
@@ -105,6 +105,13 @@ function PaperFields({ paperMm, copies }: { paperMm: number; copies: number }) {
               {n}
             </option>
           ))}
+        </Select>
+      </label>
+      <label className="inline-flex items-center gap-2 text-sm text-ink">
+        Print automatically at payment
+        <Select name="autoPrintReceipt" defaultValue={autoPrint ? 'on' : 'off'} aria-label="Print automatically at payment">
+          <option value="off">No</option>
+          <option value="on">Yes</option>
         </Select>
       </label>
     </>

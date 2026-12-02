@@ -165,7 +165,7 @@ describe('1 - every table: the header is the column list, money is the database 
     const receipts = await rowsOf('receipts');
     expect(receipts.every((r) => r.day_close_id !== null)).toBe(true);
     const sessions = await rowsOf('table-sessions');
-    expect(sessions.every((s) => s.heads_server === null && s.voided_by === null && s.void_reason === null)).toBe(true);
+    expect(sessions.every((s) => s.voided_by === null && s.void_reason === null)).toBe(true);
     expect(sessions[0]!.opened_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?[+-]\d{2}:\d{2}$/);
     const events = await rowsOf('device-events');
     expect(events).toHaveLength(1);

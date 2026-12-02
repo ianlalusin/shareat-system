@@ -406,9 +406,11 @@ export interface PayInput {
   layout: PrintLayout;
   /** Customer copies, from the till's settings (printSettingsOf). */
   copies: number;
+  /** T-671 S3: print at payment (the register's setting, default off like v1). Off: nothing prints now and the receipt screen offers Print receipt. */
+  autoPrint: boolean;
   receipt: { header: ReceiptHeader; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
 }
-export type PayResult = { ok: true; receiptNo: string; print: PrintOutcome; lines: string[]; notice: string | null; view: ReceiptView } | { ok: false; message: string };
+export type PayResult = { ok: true; receiptNo: string; /** 'skipped' = the register prints only on the Print receipt button (T-671 S3). */ print: PrintOutcome | 'skipped'; lines: string[]; notice: string | null; view: ReceiptView } | { ok: false; message: string };
 
 export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
   // T-628: the deposit comes off what the rows have to pay (the change is worked out against the rest).
@@ -458,11 +460,13 @@ export async function paySale(deps: PayDeps, input: PayInput): Promise<PayResult
     return { ok: false, message: SENTENCES.enqueueFailed };
   }
   deps.requestDrain(); // the sale is safe in the outbox: send it now, whatever the printer does
-  let print: PrintOutcome;
-  try {
-    print = await deps.print(lines, { copies: input.copies });
-  } catch {
-    print = 'failed';
+  let print: PrintOutcome | 'skipped' = 'skipped';
+  if (input.autoPrint) {
+    try {
+      print = await deps.print(lines, { copies: input.copies });
+    } catch {
+      print = 'failed';
+    }
   }
   return { ok: true, receiptNo, print, lines, notice: print === 'failed' ? SENTENCES.printFailed : null, view };
 }

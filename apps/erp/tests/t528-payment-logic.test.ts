@@ -382,7 +382,7 @@ const RECEIPT_LINES = [
 ];
 
 describe('paySale (R3): one tap, local-first', () => {
-  const setup = async (over: { enqueue?: () => Promise<unknown>; print?: () => Promise<string>; online?: boolean; storeCode?: string } = {}) => {
+  const setup = async (over: { enqueue?: () => Promise<unknown>; print?: () => Promise<string>; online?: boolean; storeCode?: string; autoPrint?: boolean } = {}) => {
     const { paySale, priceBill } = await logic();
     const order: string[] = [];
     const enqueue = vi.fn(async (e: unknown) => {
@@ -406,7 +406,7 @@ describe('paySale (R3): one tap, local-first', () => {
     };
     const input = {
       personId: id(40), sessionId: SESSION, online: over.online ?? true, ...(over.storeCode ? { storeCode: over.storeCode } : {}), terminalNo: 1, now: NOW, priced: priceBill({ lines: BILL_LINES, rules: RULES, vatRegistered: true }),
-      rows: ROWS, tenders: TENDERS, seniors: SENIORS, vatRateLabel: '12%', layout: { width: 58, font: 'normal' }, copies: 1,
+      rows: ROWS, tenders: TENDERS, seniors: SENIORS, vatRateLabel: '12%', layout: { width: 58, font: 'normal' }, copies: 1, autoPrint: over.autoPrint ?? true,
       receipt: {
         header: { businessName: 'Shareat Lipa', addressLines: ['Lipa City, Batangas'], tin: '123-456-789-000', vatRegistered: true },
         tableLabel: 'Stand 7', heads: 4, cashierName: 'Joy', issuedAtLocal: '06/11/26 19:52', footerLines: ['This is not an official receipt'], lines: RECEIPT_LINES, scPwdDiscount: '97.86',
@@ -414,6 +414,14 @@ describe('paySale (R3): one tap, local-first', () => {
     };
     return { result: await paySale(deps, input), deps, order };
   };
+
+  it('T-671 S3: a register set NOT to print at payment saves and sends the sale but touches no printer; the result says skipped and carries the lines for the Print receipt button [kills: always printing]', async () => {
+    const { result, deps, order } = await setup({ autoPrint: false });
+    expect(result).toMatchObject({ ok: true, print: 'skipped', notice: null });
+    expect((result as { lines: string[] }).lines.join(' ')).toContain('T1-004231');
+    expect(deps.print).not.toHaveBeenCalled();
+    expect(order).toEqual(['reserve', 'enqueue', 'drain']);
+  });
 
   it('T-601 S5: with the store code in the input the printed number is the server one (LIP-01-004231), on the receipt too', async () => {
     const { result } = await setup({ storeCode: 'LIP' });

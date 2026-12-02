@@ -181,6 +181,8 @@ export const posTerminals = pgTable(
     receiptPaperMm: smallint('receipt_paper_mm').notNull().default(58),
     /** T-546 (0246): customer copies per receipt, 1 to 3. */
     receiptCopies: smallint('receipt_copies').notNull().default(1),
+    /** T-671 S3 (0307): print the receipt automatically at payment. Default false, like v1 (Ian, 2 Dec 2026); when off the receipt screen shows a Print receipt button. */
+    autoPrintReceipt: boolean('auto_print_receipt').notNull().default(false),
     createdBy: personCol('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
