@@ -5,11 +5,12 @@ import { afterAll, describe, expect, it } from 'vitest';
  * package variant. One function, `writeLines`, serves the cashier, the server phone, the lobby seat and a replayed outbox. Real PostgreSQL.
  *
  * MUTANTS (each goes red): the one-package check removed from `writeLines` (the add-items and same-request tests); only the same request judged, the table's live packages not read (the
- * add-items test); a replayed original package line judged as new (the replay test).
+ * add-items test); a replayed original package line judged as new (the replay test); the check made per VARIANT instead of per package item (the variant test); the inbox path bypassing the check (the inbox replay test).
  */
 import { RefusalError } from '@shareat/db';
 import { addLines, cancelLine, openStand } from '../../src/pos';
-import { asOrg, closeAll, fixture, newStand, nowIso, sql, uuid, type Fx } from './_fixtures/t525-pos';
+import { applyPosEvents } from '../../src/pos/inbox';
+import { asOrg, closeAll, ev, fixture, linesAddedPayload, newStand, nowIso, RATES, signedIn, sql, standOpenedPayload, uuid, type Fx } from './_fixtures/t525-pos';
 import { insRule, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
 
 afterAll(closeAll);
@@ -85,6 +86,43 @@ describe('T-670 S5 - one package per table', () => {
     await asOrg(f.orgId, (tx) => cancelLine(tx, f.counter, { ...base(f), lineId, reason: 'Wrong package' }));
     const premium = await premiumPackage(f);
     expect(await add(f, sessionId, premium.itemId, premium.variantId, 2)).toEqual({ wrote: true });
+    expect(await packageLines(sessionId)).toBe(1);
+  });
+});
+
+describe('T-670 S5 audit - another variant of the same package, and a replayed outbox', () => {
+  it('another VARIANT (size) of the package the table already has is refused too', async () => {
+    const f = await fixture();
+    const sessionId = await seat(f);
+    const [v2] = await sql<{ id: string }[]>`insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by)
+      values (${f.orgId}, ${f.menu.unli.itemId}, 'Large', false, 1, 'active', ${f.personId}) returning id`;
+    await insRule(f, v2!.id);
+    await sql`insert into menu_offers (org_id, store_id, variant_id, channel, daypart_id, amount, bundle_heads, extra_head_amount, withdrawn, created_by)
+              values (${f.orgId}, ${f.storeId}, ${v2!.id}, 'store', ${null}, '399.00', ${null}, ${null}, false, ${f.personId})`;
+    await new Promise((r) => setTimeout(r, 60));
+    expect(await msg(add(f, sessionId, f.menu.unli.itemId, v2!.id))).toMatch(ONE_PACKAGE);
+    expect(await packageLines(sessionId)).toBe(1);
+  });
+
+  it('a replayed lines.added carrying a SECOND package is quarantined (not a crash), nothing written, and the events after it still run', async () => {
+    const f = await fixture();
+    const premium = await premiumPackage(f);
+    await signedIn(f, f.counterId);
+    const sessionId = uuid();
+    const r = await applyPosEvents(
+      {
+        pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId },
+        events: [
+          ev(1, 'stand.opened', f.counterId, standOpenedPayload(sessionId, (await newStand(f)).id)),
+          ev(2, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: uuid(), item: f.menu.unli, qty: 2 }])),
+          ev(3, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: uuid(), item: premium, qty: 2 }])),
+          ev(4, 'lines.added', f.counterId, linesAddedPayload(sessionId, [{ lineId: uuid(), item: f.menu.pork, qty: 1 }])),
+        ],
+      },
+      RATES,
+    );
+    expect(r.results.map((x) => x.status)).toEqual(['applied', 'applied', 'quarantined', 'applied']);
+    expect(r.results[2]!.error).toMatch(/^POS_EVENT_REFUSED: This table already has a package\./);
     expect(await packageLines(sessionId)).toBe(1);
   });
 });

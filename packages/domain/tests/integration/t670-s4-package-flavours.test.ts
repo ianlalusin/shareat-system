@@ -1,16 +1,17 @@
 import { afterAll, describe, expect, it } from 'vitest';
 
 /**
- * T-670 S4 (Ian, 2 Dec 2026): "Only flavours the package allows" - a refill offers (the meat's flavours) INTERSECTED WITH (the table's package flavours); a package with none
- * = a plain refill. Real PostgreSQL.
+ * T-670 S4 (Ian, 2 Dec 2026): "Only flavours the package allows" - a refill offers (the meat's flavours) INTERSECTED WITH (the table's package flavours); a package with NO flavour links = no limit (BOSS audit, v1): the meat's own flavours
+ * Real PostgreSQL.
  *
- * MUTANTS (each goes red): the package side of the intersection ignored in `refillFlavour` (the intersection + none-ticked tests); the required-flavour check not narrowed to the
+ * MUTANTS (each goes red): the package side of the intersection ignored in `refillFlavour` (the intersection + inbox tests); the empty-links 'no limit' rule removed from packageAllows (the no-links test); the required-flavour check not narrowed to the
  * package's (the intersection test); the first-package choice for a legacy session replaced by the last (the legacy test); the chips not intersected (apps/erp/tests/t566-refill-flavour.test.ts).
  */
 import { RefusalError } from '@shareat/db';
 import { addFlavour, setAllowedFlavours, startFlavourList } from '@shareat/domain';
 import { addLines, openStand, requestRefill } from '../../src/pos';
-import { asOrg, closeAll, fixture, makeServer0240, newStand, nowIso, sql, uuid, type Fx } from './_fixtures/t525-pos';
+import { applyPosEvents } from '../../src/pos/inbox';
+import { asOrg, closeAll, ev, fixture, makeServer0240, newStand, nowIso, RATES, signedIn, sql, uuid, type Fx } from './_fixtures/t525-pos';
 import { insOptionOffer, insRule, newItem } from '../../../db/tests/integration/_fixtures/t401-menu';
 
 afterAll(closeAll);
@@ -103,16 +104,39 @@ describe('T-670 S4 - a refill offers only the flavours the package allows', () =
     expect(await refills(sessionId)).toEqual([{ name: 'Pork refill' }]);
   });
 
-  it('a package with NO flavours ticked (no link): a plain refill is accepted, a flavour is refused in words', async () => {
+  it("a package with NO flavour links = no limit (BOSS, v1): the refill keeps the meat's own flavours, and the flavour is still required", async () => {
     const f = await fixture();
     const { l, pork } = await menuWith(f);
     await settle(f);
     const sessionId = await seat(f);
     const server = await makeServer0240(f);
-    expect(await msg(ask(f, server, sessionId, pork.itemId, [l.ids.Spicy!]))).toBe("This table's package has no flavours, so Pork refill is a plain refill.");
-    expect(await refills(sessionId)).toHaveLength(0);
-    expect(await ask(f, server, sessionId, pork.itemId)).toEqual({ wrote: true });
-    expect(await refills(sessionId)).toEqual([{ name: 'Pork refill' }]);
+    expect(await msg(ask(f, server, sessionId, pork.itemId))).toBe('Choose a flavour for Pork refill.'); // required-check unchanged
+    expect(await msg(ask(f, server, sessionId, pork.itemId, [l.ids.Sweet!]))).toBe('That flavour is not available for Pork refill.'); // the meat's own list still rules
+    await ask(f, server, sessionId, pork.itemId, [l.ids.Garlic!]);
+    expect(await refills(sessionId)).toEqual([{ name: 'Pork refill - Garlic' }]);
+  });
+
+  it('a replayed refill.requested with a flavour OUTSIDE the intersection is quarantined (not a crash), nothing written', async () => {
+    const f = await fixture();
+    const { l, pork } = await menuWith(f);
+    await allow(f, { variantId: f.menu.unli.variantId, optionValueIds: [l.ids.Spicy!], min: 0, max: 1 });
+    await settle(f);
+    const sessionId = await seat(f);
+    const server = await makeServer0240(f);
+    await signedIn(f, f.counterId, server.personId);
+    const r = await applyPosEvents(
+      {
+        pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId },
+        events: [
+          ev(1, 'refill.requested', server.personId, { sessionId, lines: [{ lineId: uuid(), menuItemId: pork.itemId, qty: 1, addedAtDevice: nowIso(), optionValueIds: [l.ids.Garlic!] }] }),
+          ev(2, 'refill.requested', server.personId, { sessionId, lines: [{ lineId: uuid(), menuItemId: pork.itemId, qty: 1, addedAtDevice: nowIso(), optionValueIds: [l.ids.Spicy!] }] }),
+        ],
+      },
+      RATES,
+    );
+    expect(r.results.map((x) => x.status)).toEqual(['quarantined', 'applied']);
+    expect(r.results[0]!.error).toBe("POS_EVENT_REFUSED: Garlic is not one of the flavours this table's package allows.");
+    expect(await refills(sessionId)).toEqual([{ name: 'Pork refill - Spicy' }]);
   });
 
   it('a legacy table holding TWO packages: refills use the FIRST package that lists the meat', async () => {

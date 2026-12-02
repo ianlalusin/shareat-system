@@ -142,14 +142,14 @@ const lineName = (item: ProjectedItem, variant: ProjectedVariant, names: readonl
 function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined, pkg: readonly FlavourRef[]): string[] {
   const ids = [...new Set(chosen ?? [])];
   if (ids.length > 1) throw refuse('pos: one flavour per refill', `Choose one flavour for ${item.name}.`);
-  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): what a refill offers is the meat's own flavours that the table's package also allows. A package with none: a plain refill.
+  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): what a refill offers is the meat's own flavours that the table's package also allows. A package with NO flavour links = no limit (v1; BOSS audit ruling): the meat's own flavours.
   if (ids.length === 0) {
     if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable && packageAllows(pkg, v)))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
     return [];
   }
   const asked = variant.optionGroups.flatMap((g) => g.values).find((v) => v.id === ids[0]);
   if (asked !== undefined && !packageAllows(pkg, asked)) {
-    throw refuse('pos: flavour not in the package', pkg.length === 0 ? `This table's package has no flavours, so ${item.name} is a plain refill.` : `${asked.name} is not one of the flavours this table's package allows.`);
+    throw refuse('pos: flavour not in the package', `${asked.name} is not one of the flavours this table's package allows.`);
   }
   try {
     optionDelta(item, variant, ids);
@@ -203,7 +203,7 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
 
-const ONE_PACKAGE = 'This table already has a package. Only one package is allowed per table: void the table and seat it again to change it.';
+const ONE_PACKAGE = 'This table already has a package. To change it, cancel the package line first.';
 
 /**
  * R4: prices and writes the new lines of one session (the session is already locked and open). A package line's input qty is the HEADS; a

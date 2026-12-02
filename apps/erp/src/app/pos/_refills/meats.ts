@@ -27,7 +27,7 @@ export function refillMeats(menu: MenuLike, packageVariantId: string): RefillMea
     if (item === undefined) return [];
     const defaultVariant = item.variants.find((v) => v.isDefault) ?? item.variants[0];
     const groups = defaultVariant?.optionGroups ?? [];
-    // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): the meat's flavours that THIS package also allows; none ticked on the package = a plain refill (no chips, nothing required).
+    // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): the meat's flavours that THIS package also allows; a package with NO flavour links = no limit, the meat's own flavours (v1; BOSS audit ruling).
     const pkg = packageFlavours(variant);
     const onSale = groups.map((g) => ({ min: g.minSelections, values: refillFlavoursFor(g.values.filter((v) => v.channels.store.orderable), pkg) })).filter((g) => g.values.length > 0);
     return [{ itemId, name: item.name, flavours: onSale.flatMap((g) => g.values.map((v) => ({ id: v.id, name: v.name }))), flavourRequired: onSale.some((g) => g.min > 0), defaultVariantId: defaultVariant?.id ?? null, isSide: item.refillIsSide === true }];
