@@ -317,8 +317,6 @@ const EXEMPT: Record<string, string> = {
   // ---- T-524 / T-525 — the POS v2 domain and its three doors. The tablet events reach the T-524 writes through the inbox; the rest wait for screens ----
   openStand:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
-  addLines:
-    'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   setHeadsCashier:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   cancelLine:

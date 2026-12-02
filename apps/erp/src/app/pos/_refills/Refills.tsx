@@ -23,6 +23,8 @@ import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { serveAllAction } from '../kitchen/actions';
 import { confirmHeadsAction, requestRefillAction } from '../refills/actions';
 import { refillAccess } from './access';
+import { addonAccess } from './addons';
+import { PhoneAddons } from './PhoneAddons';
 import { headsRows, typedHeads, type HeadsSource } from './heads';
 import { refillEvent, refillRequestInput, splitCart, stepQty } from './payloads';
 import { buildRefillRows } from './queue';
@@ -55,6 +57,8 @@ export function Refills() {
   const [heads, setHeads] = useState<Record<string, string>>({});
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // T-671 S5: the table whose phone "Add items" panel is open.
+  const [adding, setAdding] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const [now, setNow] = useState(0);
@@ -86,6 +90,7 @@ export function Refills() {
   if (!pos) return null;
   const storeId = pos.storeId;
   const access = refillAccess({ held: pos.held ?? new Set(), paired: pos.paired, online: pos.online });
+  const addon = addonAccess({ held: pos.held ?? new Set(), paired: pos.paired, online: pos.online });
   const table = tables.find((t) => t.sessionId === selected) ?? null;
   // Every package on the table offers its refills; a meat two packages share is listed once.
   const meats = table ? [...new Map((table.packageVariantIds ?? [table.packageVariantId]).flatMap((v) => meta?.refillCatalog[v] ?? []).reverse().map((m) => [m.itemId, m])).values()].reverse() : []; // T-670 S5: the FIRST package that lists a meat sets its flavours (reversed so the first entry wins the Map)
@@ -282,7 +287,7 @@ export function Refills() {
               ) : tables.length === 0 ? (
                 <p className="text-sm text-muted">No table with a package is open.</p>
               ) : (
-                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), pendingIds.current = [], setWarned(false), setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
+                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), setAdding(null), pendingIds.current = [],setWarned(false), setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
               )}
               {table ? (
                 <>
@@ -301,6 +306,15 @@ export function Refills() {
                   </>
                 ) : null}
                 </>
+              ) : null}
+              {table && addon.canAdd && storeId ? (
+                adding === table.sessionId ? (
+                  <PhoneAddons storeId={storeId} sessionId={table.sessionId} label={table.label} onClose={() => setAdding(null)} onSent={setSent} />
+                ) : (
+                  <button type="button" data-erp-size="free" className={CONFIRM} onClick={() => (setSent(null), setAdding(table.sessionId))}>
+                    Add items · {table.label}
+                  </button>
+                )
               ) : null}
               {needsFlavour ? <p className="text-sm text-muted">Choose a flavour for each meat that needs one.</p> : null}
               {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
