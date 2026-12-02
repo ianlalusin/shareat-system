@@ -163,7 +163,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           </label>
         ) : null}
         {menu ? (
-          <MenuPicker menu={menu} packageOpen={mode.kind === 'add' ? mode.packageOpen : false} hidePackages={mode.kind === 'take_out' || (mode.kind === 'add' && mode.takeOut)} heads={pickerHeads} cart={cart} onChange={setCart} at={at} />
+          <MenuPicker menu={menu} packageOpen={mode.kind === 'add' ? mode.packageOpen : false} hidePackages={mode.kind === 'take_out' || (mode.kind === 'add' && (mode.takeOut || mode.packageOpen))} heads={pickerHeads} cart={cart} onChange={setCart} at={at} />
         ) : (
           <p className="text-sm text-muted">The menu is not on this tablet yet. It loads once the tablet has been online.</p>
         )}

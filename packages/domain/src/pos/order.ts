@@ -203,6 +203,8 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
 
+const ONE_PACKAGE = 'This table already has a package. Only one package is allowed per table: void the table and seat it again to change it.';
+
 /**
  * R4: prices and writes the new lines of one session (the session is already locked and open). A package line's input qty is the HEADS; a
  * "(up to N)" bundle becomes one line qty 1 at the bundle amount plus, above N heads, a second line at the extra-head amount whose id is
@@ -216,6 +218,9 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, ctx.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));
   const written: posV2Repo.NewSessionLine[] = [];
   let fresh = 0;
+  let newPackages = 0;
+  let hasPackage: boolean | undefined;
+  const tableHasPackage = async (): Promise<boolean> => (hasPackage ??= (await loadLiveLines(tx, actor.orgId, ctx.storeId, session.id)).some((l) => l.kind === 'package'));
   // T-654 S2: what the store had marked sold out AT THE MOMENT OF EACH LINE (its own device time), read once per distinct moment (and only for a line that is new).
   const soldAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
   for (const s of shaped) {
@@ -236,6 +241,12 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     if (isSoldOut(sold.marks, item.id, variant.id)) throw refuse('pos: sold out today', soldOutSentence(item.name));
     if (item.itemType === 'refill') throw refuse('pos: refill via addLines', `${item.name} is a refill: ask for it from the refill screen.`);
     if (item.itemType === 'package' && session.mode !== 'dine_in') throw refuse('pos: package on take-out', 'A package can only be sold to a table, not take-out.');
+    // T-670 S5 (Ian, 2 Dec 2026: "only 1 package is allowed per table also"): a table carries ONE package. A second package, or another variant of it, is refused whoever adds it
+    // (cashier, server phone, lobby seat, a replayed outbox): this one function writes them all. A package line already cancelled (voided) does not count.
+    if (item.itemType === 'package') {
+      if (newPackages > 0 || (await tableHasPackage())) throw refuse('pos: one package per table', ONE_PACKAGE);
+      newPackages++;
+    }
     if (offer.amount === null) throw refuse('pos: no amount', `${item.name} has no price here yet.`);
     const { delta, names } = optionDelta(item, variant, s.l.optionValueIds);
     const base = lineName(item, variant, names);
