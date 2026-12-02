@@ -21,7 +21,6 @@ import type { PosDeps } from './shared';
 
 export const POS_NOT_SWITCHED_ON = 'The POS is not switched on for this store.';
 const ALREADY_HANDLED = 'This event was already handled.';
-const REPLAY_VOID = 'Ask the manager to void this table again from the till.';
 const REPLAY_SENIOR = 'This sale had a senior or PWD discount. Its ID numbers are not kept in the device log, so it cannot be replayed. Discard it and ring the sale again.';
 
 /** A refusal code that means "not the event's fault": the event is NOT stored, the tablet keeps it and tries again. A missing setup must not bury good sales. (Empty since T-539 wired the rules; the list stays as the one place to add a code.) */
@@ -190,6 +189,7 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   [
     'session.voided',
     {
+      // T-671 S2: no PIN is needed any more; `approval` is still accepted (and ignored) so a queued event from an older tablet is not rejected.
       spec: { req: { sessionId: uuid, reason: str, voidedAtDevice: time, offline: bool }, opt: { approval: obj({ req: { pin: str } }) } },
       run: (tx, a, b, p) => voidUnpaidSession(tx, a, { ...p, ...b } as unknown as Parameters<typeof voidUnpaidSession>[2]),
     },
@@ -587,7 +587,6 @@ export async function replayQuarantinedEvent(
   await authorize(tx, actor, 'approve_pos_correction', { storeId: input.storeId });
   const row = await openQuarantineRow(tx, actor, input);
   const payload = row.payload as Record<string, unknown>;
-  if (row.kind === 'session.voided' && isObj(payload.approval) && payload.approval.pinGiven === true) return { replayed: false, error: REPLAY_VOID };
   // T-572: the stored copy of a sale holds the marker where a card number was, so it must never be run (it would book "[redacted]" as a BIR card). Applies to the carried-over replay below too.
   if (row.kind === 'sale.completed' && payload.seniors != null && !(Array.isArray(payload.seniors) && payload.seniors.length === 0)) return { replayed: false, error: REPLAY_SENIOR };
   if (row.error?.startsWith('POS_EVENT_INVALID:')) return { replayed: false, error: 'This event was not valid as sent. Discard it and re-enter the sale on the till.' };

@@ -809,7 +809,7 @@ describe('R6 - quarantine review (domain only)', () => {
     expect(await list(f)).toHaveLength(0);
   });
 
-  it('a replay of a stored online void cannot re-check the PIN, which was never stored: refused with the one sentence, row unresolved', async () => {
+  it('a replay of a stored void from an older tablet (it sent a PIN, now ignored) runs like any other: here the table is already paid, so it is refused again and the row stays unresolved', async () => {
     const f = await fixture();
     await signedIn(f, f.counterId);
     const managerPin = await pinOf(f, f.managerId);
@@ -824,7 +824,7 @@ describe('R6 - quarantine review (domain only)', () => {
     const [void4] = (await eventsOf(f)).filter((x) => Number(x.seq) === 4);
     expect(void4).toMatchObject({ status: 'quarantined' });
     const res = await replay(f, void4!.id);
-    expect(res).toEqual({ replayed: false, error: 'Ask the manager to void this table again from the till.' });
+    expect(res).toMatchObject({ replayed: false });
     expect(await rowOf(void4!.id)).toMatchObject({ resolution: null, resolved_by: null });
   });
 
