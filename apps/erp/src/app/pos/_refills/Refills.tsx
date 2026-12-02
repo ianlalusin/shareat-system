@@ -85,7 +85,7 @@ export function Refills() {
   const access = refillAccess({ held: pos.held ?? new Set(), paired: pos.paired, online: pos.online });
   const table = tables.find((t) => t.sessionId === selected) ?? null;
   // Every package on the table offers its refills; a meat two packages share is listed once.
-  const meats = table ? [...new Map((table.packageVariantIds ?? [table.packageVariantId]).flatMap((v) => meta?.refillCatalog[v] ?? []).map((m) => [m.itemId, m])).values()] : [];
+  const meats = table ? [...new Map((table.packageVariantIds ?? [table.packageVariantId]).flatMap((v) => meta?.refillCatalog[v] ?? []).reverse().map((m) => [m.itemId, m])).values()].reverse() : []; // T-670 S5: the FIRST package that lists a meat sets its flavours (reversed so the first entry wins the Map)
   const meatRows = meats.filter((m) => !m.isSide);
   const sideRows = meats.filter((m) => m.isSide);
   // T-670: the most of one side a request may ask for is the store's business rule (pos.refill_side_max), read from the snapshot; unknown -> one (the server judges again).

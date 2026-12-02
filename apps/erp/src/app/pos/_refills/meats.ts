@@ -4,6 +4,7 @@
  */
 import type { MenuLike } from '../_orders/menu-filter';
 import { asStoreMenu } from '../_orders/menu-filter';
+import { packageFlavours, refillFlavoursFor } from '@shareat/domain/pos/refill-flavours';
 
 /** T-566: `flavours` are the meat's option values on sale at the store (v1 shows one choice per meat); `flavourRequired` = a group of them has a minimum above 0. */
 export interface RefillMeat {
@@ -26,7 +27,9 @@ export function refillMeats(menu: MenuLike, packageVariantId: string): RefillMea
     if (item === undefined) return [];
     const defaultVariant = item.variants.find((v) => v.isDefault) ?? item.variants[0];
     const groups = defaultVariant?.optionGroups ?? [];
-    const onSale = groups.map((g) => ({ min: g.minSelections, values: g.values.filter((v) => v.channels.store.orderable) })).filter((g) => g.values.length > 0);
+    // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): the meat's flavours that THIS package also allows; none ticked on the package = a plain refill (no chips, nothing required).
+    const pkg = packageFlavours(variant);
+    const onSale = groups.map((g) => ({ min: g.minSelections, values: refillFlavoursFor(g.values.filter((v) => v.channels.store.orderable), pkg) })).filter((g) => g.values.length > 0);
     return [{ itemId, name: item.name, flavours: onSale.flatMap((g) => g.values.map((v) => ({ id: v.id, name: v.name }))), flavourRequired: onSale.some((g) => g.min > 0), defaultVariantId: defaultVariant?.id ?? null, isSide: item.refillIsSide === true }];
   });
 }

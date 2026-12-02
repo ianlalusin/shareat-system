@@ -14,6 +14,7 @@ import { standLabel } from './stand-label';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
 import { refillLineName } from './refill-text';
+import { packageAllows, packageFlavours, type FlavourRef } from './refill-flavours';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
@@ -138,12 +139,17 @@ const lineName = (item: ProjectedItem, variant: ProjectedVariant, names: readonl
  * T-566: a refill carries at most ONE flavour (an option value of the meat's variant), required when a group with a flavour on sale has `minSelections` above 0
  * (v1 `requiresFlavor`). The allowed / on-sale / group-max rules are `optionDelta`'s; only its sentence is v1's. The refill is free: the delta is dropped.
  */
-function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined): string[] {
+function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined, pkg: readonly FlavourRef[]): string[] {
   const ids = [...new Set(chosen ?? [])];
   if (ids.length > 1) throw refuse('pos: one flavour per refill', `Choose one flavour for ${item.name}.`);
+  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): what a refill offers is the meat's own flavours that the table's package also allows. A package with none: a plain refill.
   if (ids.length === 0) {
-    if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
+    if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable && packageAllows(pkg, v)))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
     return [];
+  }
+  const asked = variant.optionGroups.flatMap((g) => g.values).find((v) => v.id === ids[0]);
+  if (asked !== undefined && !packageAllows(pkg, asked)) {
+    throw refuse('pos: flavour not in the package', pkg.length === 0 ? `This table's package has no flavours, so ${item.name} is a plain refill.` : `${asked.name} is not one of the flavours this table's package allows.`);
   }
   try {
     optionDelta(item, variant, ids);
@@ -522,7 +528,8 @@ export async function requestRefill(
   }
   await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
   const live = await loadLiveLines(tx, actor.orgId, input.storeId, sessionId);
-  const packageVariants = new Set(live.filter((l) => l.kind === 'package').map((l) => l.menuItemVariantId));
+  const packageLines = live.filter((l) => l.kind === 'package');
+  const packageVariants = new Set(packageLines.map((l) => l.menuItemVariantId));
   const menus = new MenuAt(tx, actor.orgId, input.storeId);
   const rows: posV2Repo.NewSessionLine[] = [];
   const soldRefillsAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
@@ -549,7 +556,9 @@ export async function requestRefill(
     } else if (s.qty !== 1) {
       throw refuse('pos: one per meat', `${item.name} is one refill per request. Ask again for another.`);
     }
-    const chosen = refillFlavour(item, variant, s.l.optionValueIds);
+    // T-670 S4: the flavours come from the table's package (a legacy session holding several uses the FIRST that lists this meat).
+    const pkgVariant = packageLines.map((l) => menu.menu.items.flatMap((i) => i.variants).find((v) => v.id === l.menuItemVariantId)).find((v) => v !== undefined && v.refillItemIds.includes(item.id));
+    const chosen = refillFlavour(item, variant, s.l.optionValueIds, packageFlavours(pkgVariant));
     const flavourNames = variant.optionGroups.flatMap((g) => g.values.filter((v) => chosen.includes(v.id)).map((v) => v.name));
     rows.push({
       id: s.lineId, orgId: actor.orgId, storeId: input.storeId, sessionId, kind: 'refill', menuItemId: item.id, menuItemVariantId: variant.id,
