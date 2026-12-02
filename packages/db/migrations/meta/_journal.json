@@ -1830,9 +1830,16 @@
       "breakpoints": true
     },
     {
+      "idx": 304,
+      "version": "7",
+      "when": 1812339107084,
+      "tag": "0304_t669_refill_timings",
+      "breakpoints": true
+    },
+    {
       "idx": 306,
       "version": "7",
-      "when": 1812598307084,
+      "when": 1812511907084,
       "tag": "0306_t670_refill_is_side",
       "breakpoints": true
     }

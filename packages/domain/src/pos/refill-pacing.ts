@@ -8,7 +8,7 @@
 
 export interface RefillTimingsLike {
   cooldownSeconds: number;
-  stillInKitchenMinutes: number;
+  kitchenMinutes: number;
   firstServingMinutes: number;
 }
 
@@ -37,7 +37,7 @@ export function meatWarnings(name: string, p: RefillPacing | undefined, itemId: 
   const out: string[] = [];
   if (m.inKitchenSince !== null) {
     const age = nowMs - Date.parse(m.inKitchenSince);
-    if (age >= 0 && age < timings.stillInKitchenMinutes * 60_000) out.push(`${name} is still in the kitchen (${sentenceAge(age)})`);
+    if (age >= 0 && age < timings.kitchenMinutes * 60_000) out.push(`${name} is still in the kitchen (${sentenceAge(age)})`);
   }
   if (out.length === 0 && m.lastServedAt !== null) {
     const age = nowMs - Date.parse(m.lastServedAt);

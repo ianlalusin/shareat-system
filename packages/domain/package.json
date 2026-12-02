@@ -10,6 +10,7 @@
     "./pos/stand-label": "./src/pos/stand-label.ts",
     "./pos/refill-text": "./src/pos/refill-text.ts",
     "./pos/refill-pacing": "./src/pos/refill-pacing.ts",
+    "./pos/id-mask": "./src/pos/id-mask.ts",
     "./menu/order": "./src/menu/order.ts",
     "./money-lines": "./src/shared/money-lines.ts",
     "./money-input": "./src/shared/money-input.ts",

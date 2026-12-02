@@ -1,4 +1,3 @@
-import type { ComponentProps } from 'react';
 import { organizationsRepo, posV2Repo, storesRepo } from '@shareat/db';
 import { findSalesReceiptByNo, listTodaysSalesReceipts, listWalletPaymentsToCheck, receiptIdentityOf, readReceiptLookupDays } from '@shareat/domain';
 import { toBusinessDate } from '@shareat/core/datetime';
@@ -6,15 +5,14 @@ import { add, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { Page } from '@/components/shell/Page';
-import { Banner, Table, Td, NumTd, Th } from '@/components/ui';
+import { Banner } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { missingSeqs } from '../_till/receipt-gaps';
 import { effectiveStore, pairingInOrg, storeRefused } from '../lib';
 import { printSettingsOf } from '../_payment/logic';
-import { CorrectPayment } from './CorrectPayment';
 import { FindReceipt } from './FindReceipt';
-import { RefundReceipt } from './RefundReceipt';
+import { ReceiptTable } from './ReceiptTable';
 import { WalletChecksSection } from './WalletChecks';
 
 export const metadata = { title: 'Receipts — Shareat POS' };
@@ -24,7 +22,7 @@ const pad6 = (n: number) => String(n).padStart(6, '0');
 
 /**
  * T-526 R1: /pos/receipts needs `record_sale`. A requested `?storeId` must be a store this person holds it at (a layout cannot read searchParams).
- * T-601 S2: the list of the receipts since the last close (Z), newest first. On a paired tablet only that till's receipts show. Reprinting an old receipt comes after the soak.
+ * T-601 S2: the list of the receipts since the last close (Z), newest first. On a paired tablet only that till's receipts show. Every row opens the receipt (view, Reprint; on a paired tablet also the fixes).
  * T-534 S3: a receipt not yet in a Z has "Wrong payment method"; its "Paid by" shows the corrected method with a small "corrected" note.
  * T-534 S4: every receipt with something left to refund has "Refund" (before or after its Z); a refunded receipt shows "Refunded ₱x" under its status.
  * T-623: a person who holds `approve_pos_correction` also sees "Wallet payments to check" (the last 7 days' unchecked ones) above the receipts, with a Checked button each; others never see it.
@@ -47,15 +45,15 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
     const lookupDays = await readReceiptLookupDays(tx, actor.orgId, toBusinessDate());
     // T-623: the manager's list; `canCheck: false` (no right) hides the section.
     const walletChecks = await listWalletPaymentsToCheck(tx, actor, { storeId });
-    if (!pairing) return { receipts, tenders, canApprove, paired: false, slip: null, found, lookupDays, storeId, walletChecks };
-    const till = await posV2Repo.getTerminalForPairing(tx, actor.orgId, storeId, pairing.pairingId);
-    // T-534 S4: what the refund slip needs: the issuer header (T-585) and the till's paper.
+    const till = pairing ? await posV2Repo.getTerminalForPairing(tx, actor.orgId, storeId, pairing.pairingId) : undefined;
+    // What the receipt dialog and the refund slip need: the issuer header (T-585) and the paper (the till's own; 58 mm when no tablet is paired).
     const store = await storesRepo.getById(tx, actor.orgId, storeId);
     const org = await organizationsRepo.identityOf(tx, actor.orgId);
     const slip = {
       context: { storeName: store?.name ?? 'Store', vatRegistered: (await posV2Repo.getOrgTaxType(tx, actor.orgId)) === 'vat', identity: org && store ? receiptIdentityOf(org, store) : undefined, mode: (await posV2Repo.getPosStore(tx, actor.orgId, storeId))?.mode },
       layout: printSettingsOf({ receiptPaperMm: till?.receiptPaperMm === 80 ? 80 : 58, receiptCopies: 1 }).layout,
     };
+    if (!pairing) return { receipts, tenders, canApprove, paired: false, slip, found, lookupDays, storeId, walletChecks };
     return { receipts: receipts.filter((r) => r.terminalId === till?.id), tenders, canApprove, paired: true, slip, found, lookupDays, storeId, walletChecks };
   });
   if (!data) {
@@ -88,67 +86,13 @@ export default async function PosReceiptsPage({ searchParams }: { searchParams: 
       {found === null ? null : found.length === 0 ? (
         <Banner tone="info">No receipt numbered {findText} at this store in the last {lookupDays} days. Check the number on the printed receipt.</Banner>
       ) : (
-        <ReceiptTable label="Receipt found" showDate rows={found} paired={paired} tenders={tenders} canApprove={canApprove} slip={slip} />
+        <ReceiptTable label="Receipt found" showDate rows={found} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} layout={slip.layout} />
       )}
       {receipts.length === 0 ? (
         <p className="text-sm text-muted">No receipts yet since the last close.</p>
       ) : (
-        <ReceiptTable label="Receipts since the last close" rows={receipts} paired={paired} tenders={tenders} canApprove={canApprove} slip={slip} />
+        <ReceiptTable label="Receipts since the last close" rows={receipts} paired={paired} storeId={storeId} tenders={tenders} canApprove={canApprove} context={slip.context} layout={slip.layout} />
       )}
     </Page>
-  );
-}
-
-type ListData = NonNullable<Awaited<ReturnType<typeof listTodaysSalesReceipts>>>;
-function ReceiptTable({ label, rows, paired, tenders, canApprove, slip, showDate }: {
-  label: string;
-  /** An earlier day's receipt shows its date with its time. */
-  showDate?: boolean;
-  rows: ListData['receipts'];
-  paired: boolean;
-  tenders: ListData['tenders'];
-  canApprove: boolean;
-  slip: { context: ComponentProps<typeof RefundReceipt>['slipContext']; layout: ComponentProps<typeof RefundReceipt>['layout'] } | null;
-}) {
-  return (
-    <Table label={label}>
-      <thead>
-        <tr>
-          <Th>Receipt no</Th>
-          <Th>Time</Th>
-          <Th>Table</Th>
-          <Th numeric>Total</Th>
-          <Th>Paid by</Th>
-          <Th>Status</Th>
-          {paired ? <Th>Fix</Th> : null}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.receiptId}>
-            <Td className="font-mono">{r.receiptNo}</Td>
-            <Td>{formatBusinessDateTime(r.issuedAtDevice, showDate ? { dateStyle: 'medium', timeStyle: 'short' } : { timeStyle: 'short' })}</Td>
-            <Td>{r.table}</Td>
-            <NumTd>{peso(add(money(r.total), money(r.chargeTotal ?? '0.00')))}</NumTd>
-            <Td>
-              {r.tenders === '' ? '—' : r.tenders}
-              {r.corrected ? <span className="ml-2 text-xs text-muted">corrected</span> : null}
-            </Td>
-            <Td>
-              {r.offline ? 'Sent while offline' : 'Online'}
-              {r.refunds.length > 0 ? <p className="text-xs text-muted">Refunded {peso(r.refundedTotal)}</p> : null}
-            </Td>
-            {paired ? (
-              <Td>
-                <div className="flex flex-wrap items-center gap-2">
-                  {r.canCorrect ? <CorrectPayment receiptId={r.receiptId} receiptNo={r.receiptNo} payments={r.payments} tenders={tenders} canApprove={canApprove} /> : null}
-                  {slip ? <RefundReceipt receiptId={r.receiptId} receiptNo={r.receiptNo} lines={r.lines} chargesLeft={r.chargesLeft} payments={r.refundPayments} canApprove={canApprove} slipContext={slip.context} layout={slip.layout} /> : null}
-                </div>
-              </Td>
-            ) : null}
-          </tr>
-        ))}
-      </tbody>
-    </Table>
   );
 }

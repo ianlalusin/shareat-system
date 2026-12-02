@@ -20,7 +20,7 @@ import { PosContext, type PosContextValue } from '../src/app/pos/_shell/pos-cont
 const NOW = Date.parse('2026-12-01T12:00:00.000Z');
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 const MIN = 60_000;
-const TIMINGS = { cooldownSeconds: 60, stillInKitchenMinutes: 10, firstServingMinutes: 20 };
+const TIMINGS = { cooldownSeconds: 60, kitchenMinutes: 10, firstServingMinutes: 20 };
 const IT_PORK = IT.rePork;
 
 let host: HTMLDivElement;

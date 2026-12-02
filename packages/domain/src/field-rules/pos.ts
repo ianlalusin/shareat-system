@@ -47,3 +47,34 @@ export const POS_LOBBY_SEAT_RULES = defineFieldRules('pos.lobbySeat', {
 export const POS_STAND_NAME_RULES = defineFieldRules('pos.standName', {
   name: { label: 'The table name', optional: true, kind: 'text', max: 20, requires: 'The table name can be up to 20 characters.' },
 });
+
+/** T-669 S2: a store's three refill timings as typed on /menu/refill-rules (the pos_stores CHECKs: seconds 0-600, minutes 1-120). */
+export const POS_REFILL_RULES = defineFieldRules('pos.refillRules', {
+  cooldownSeconds: {
+    label: 'The wait between refills',
+    kind: 'number',
+    integer: true,
+    min: 0,
+    max: 600,
+    requires: 'Enter the seconds between refills as a whole number from 0 to 600.',
+    rangeSays: 'The wait between refills must be a whole number of seconds from 0 to 600.',
+  },
+  kitchenMinutes: {
+    label: 'The minutes in the kitchen',
+    kind: 'number',
+    integer: true,
+    min: 1,
+    max: 120,
+    requires: 'Enter the minutes a refill may stay in the kitchen as a whole number from 1 to 120.',
+    rangeSays: 'The minutes in the kitchen must be a whole number from 1 to 120.',
+  },
+  firstServingMinutes: {
+    label: 'The minutes for the first serving',
+    kind: 'number',
+    integer: true,
+    min: 1,
+    max: 120,
+    requires: 'Enter the minutes the first serving may stay pending as a whole number from 1 to 120.',
+    rangeSays: 'The minutes for the first serving must be a whole number from 1 to 120.',
+  },
+});

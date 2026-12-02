@@ -132,7 +132,7 @@ describe('T-670 S3 - the refill tables carry the pacing facts (advisory: nothing
     const f = await fixture();
     const x = await setup(f);
     const t = await tableOf(f, x);
-    expect(t.timings).toEqual({ cooldownSeconds: 60, stillInKitchenMinutes: 10, firstServingMinutes: 20 });
+    expect(t.timings).toEqual({ cooldownSeconds: 60, kitchenMinutes: 10, firstServingMinutes: 20 });
     expect(t.pacing!.packageAddedAt).not.toBeNull();
     expect(t.pacing!.packageServedAt).toBeNull();
     expect(t.pacing!.meats).toEqual({});

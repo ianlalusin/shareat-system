@@ -39,6 +39,7 @@ export type {
   ReservationView,
   DepositBlock,
 } from './reservations';
+export { receiptPaperOf, recordReceiptReprint, maskIdNumber, type ReceiptPaper } from './receipt-paper';
 export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
 export { grantLineApproval, LINE_ACTION_NEEDS_PIN } from './line-approval';

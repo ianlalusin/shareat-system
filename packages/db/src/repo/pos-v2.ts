@@ -2113,3 +2113,14 @@ export async function refillPacingFacts(tx: Tx, orgId: string, storeId: string) 
       ),
     );
 }
+
+export type PosSalesReceiptLineDiscountRow = typeof posSalesReceiptLineDiscounts.$inferSelect;
+/** The frozen discounts of some receipt lines, in line then creation order (the receipt paper's discount rows). */
+export async function listReceiptLineDiscounts(tx: Tx, orgId: string, receiptLineIds: readonly string[]): Promise<PosSalesReceiptLineDiscountRow[]> {
+  if (receiptLineIds.length === 0) return [];
+  return tx
+    .select()
+    .from(posSalesReceiptLineDiscounts)
+    .where(and(eq(posSalesReceiptLineDiscounts.orgId, orgId), inArray(posSalesReceiptLineDiscounts.receiptLineId, [...receiptLineIds])))
+    .orderBy(asc(posSalesReceiptLineDiscounts.receiptLineId), asc(posSalesReceiptLineDiscounts.id));
+}

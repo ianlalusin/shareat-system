@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { firstServingWarning, foldRefillPacing, meatWarnings, type RefillPacing } from '../../src/pos/refill-pacing';
-import { getRefillTimings } from '../../src/pos/refill-timings';
 
 /**
  * T-670 S3 - pacing WARNINGS at the POS, fixed clocks. Ian, 1 Dec 2026: "Warn staff, let them send." v1 customer app: 60 s after a meat's last serve, blocked while
  * its refill is still in the kitchen (max 10 min), no refills until the first serving is served (max 20 min). Here they only warn.
  */
-const T = { cooldownSeconds: 60, stillInKitchenMinutes: 10, firstServingMinutes: 20 };
+const T = { cooldownSeconds: 60, kitchenMinutes: 10, firstServingMinutes: 20 };
 const NOW = Date.parse('2026-12-01T12:00:00.000Z');
 const ago = (ms: number) => new Date(NOW - ms).toISOString();
 const S = 1000;
@@ -79,11 +78,5 @@ describe('T-670 S3 - the facts come from the lines', () => {
   it('a cancelled refill, or one fully served, is not "in the kitchen"', () => {
     const out = foldRefillPacing([row({ cancelledQty: 1 }), row({ servedQty: 1, servedAtDevice: ago(2 * MIN) })]).get('s1')!;
     expect(out.meats.pork).toEqual({ lastServedAt: ago(2 * MIN), inKitchenSince: null });
-  });
-});
-
-describe('T-670 S3 - the store timings come through ONE function (T-669 swaps its source)', () => {
-  it('defaults until T-669 S2 lands: 60 s, 10 min, 20 min', async () => {
-    expect(await getRefillTimings({} as never, 'org', 'store', new Date())).toEqual(T);
   });
 });
