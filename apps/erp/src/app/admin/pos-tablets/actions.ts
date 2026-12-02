@@ -155,7 +155,7 @@ export async function setTillPrinterAction(fd: FormData): Promise<void> {
   let ok: string;
   try {
     await withOrgPrincipal(actor.orgId, (tx) =>
-      setTerminalPrinter(tx, actor, { storeId, terminalId: str(fd, 'terminalId'), receiptPaperMm: Number(str(fd, 'receiptPaperMm')), receiptCopies: Number(str(fd, 'receiptCopies')) }),
+      setTerminalPrinter(tx, actor, { storeId, terminalId: str(fd, 'terminalId'), receiptPaperMm: Number(str(fd, 'receiptPaperMm')), receiptCopies: Number(str(fd, 'receiptCopies')), autoPrintReceipt: str(fd, 'autoPrintReceipt') === 'on' }),
     );
     ok = 'Printer settings saved. The tablet uses them after its next refresh.';
   } catch (err) {

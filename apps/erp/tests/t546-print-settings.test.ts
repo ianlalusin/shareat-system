@@ -47,7 +47,7 @@ const body = (store: Record<string, unknown> = {}): Record<string, unknown> => (
 describe('paymentPartOf: the cached snapshot must carry the till\'s printer settings', () => {
   it('a current snapshot gives store.receiptPaperMm and store.receiptCopies as sent', async () => {
     const { paymentPartOf } = await part();
-    expect(paymentPartOf(body({ receiptPaperMm: 80, receiptCopies: 2 }))?.store).toEqual({ storeId: id(1), name: 'Lipa', terminalNo: 2, vatRegistered: true, receiptPaperMm: 80, receiptCopies: 2, mode: 'live' });
+    expect(paymentPartOf(body({ receiptPaperMm: 80, receiptCopies: 2 }))?.store).toEqual({ storeId: id(1), name: 'Lipa', terminalNo: 2, vatRegistered: true, receiptPaperMm: 80, receiptCopies: 2, autoPrintReceipt: false, mode: 'live' });
     expect(paymentPartOf(body())?.store).toMatchObject({ receiptPaperMm: 58, receiptCopies: 1 });
   });
 
@@ -108,7 +108,7 @@ describe('paySale prints with the settings it is given', () => {
     const priced = priceBill({ lines: BILL_LINES, rules: RULES, vatRegistered: true });
     const result = await paySale(deps, {
       personId: id(40), sessionId: id(31), online: true, terminalNo: 2, now: NOW, priced,
-      rows: [{ tenderId: id(901), amount: priced.total }], tenders: TENDERS, seniors: [], vatRateLabel: '12%', layout, copies,
+      rows: [{ tenderId: id(901), amount: priced.total }], tenders: TENDERS, seniors: [], vatRateLabel: '12%', layout, copies, autoPrint: true,
       receipt: { header: { businessName: 'Shareat Lipa', addressLines: ['Lipa City, Batangas'], tin: '123-456-789-000', vatRegistered: true }, tableLabel: 'Stand 7', heads: 4, cashierName: 'Joy', issuedAtLocal: '06/11/26 19:52', footerLines: [], lines: RECEIPT_LINES, scPwdDiscount: '0.00' },
     });
     return { result, printed };

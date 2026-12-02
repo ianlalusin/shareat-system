@@ -51,7 +51,7 @@ export function Orders() {
   const [paying, setPaying] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string } | null>(null);
   // The receipt screen after Finish. It lives HERE, not in the Payment panel: the panel goes when the paid table leaves the open list (the poll), the receipt stays until Done.
-  const [receipt, setReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string; lines: string[]; notice: string | null } | null>(null);
+  const [receipt, setReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string; lines: string[]; notice: string | null; printed: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [extraIds, setExtraIds] = useState<Record<string, string>>({}); // a bundle's extra-heads line id, derived like the server does (uuidv5)
   const [now, setNow] = useState(0);
@@ -228,8 +228,9 @@ export function Orders() {
   };
   const reprintFromScreen = async () => {
     if (!receipt) return;
-    const result: PrintResult = await printLines(formatReceipt({ ...receipt.view, reprint: true }, receipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
-    setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? SENTENCES.printFailed : null } : r));
+    // T-671 S3: the first print of a receipt the register did not print at payment is the ORIGINAL, not a REPRINT.
+    const result: PrintResult = await printLines(formatReceipt({ ...receipt.view, reprint: receipt.printed }, receipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
+    setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? SENTENCES.printFailed : null, printed: result === 'failed' ? r.printed : true } : r));
   };
   if (paying && payingTile) {
     const session = view.sessions[paying];
@@ -260,13 +261,14 @@ export function Orders() {
             loadLobbyClaims={pos.lobby?.approvedClaims}
             layout={printSettingsOf(payment.store).layout}
             copies={printSettingsOf(payment.store).copies}
+            autoPrint={payment.store.autoPrintReceipt === true}
             deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines }}
             sendEvent={async (event) => (await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
             newId={newDeviceId}
             onBack={() => setPaying(null)}
             onPaid={(done) => {
               setLastReceipt({ view: done.view, layout: done.layout, receiptNo: done.receiptNo });
-              setReceipt({ view: done.view, layout: done.layout, receiptNo: done.receiptNo, lines: done.lines, notice: done.notice });
+              setReceipt({ view: done.view, layout: done.layout, receiptNo: done.receiptNo, lines: done.lines, notice: done.notice, printed: done.print !== 'skipped' });
               setNotice(null);
               setPaying(null);
               setSelected(null);
@@ -286,7 +288,7 @@ export function Orders() {
 
   return (
     <div className="space-y-3">
-      {receipt ? <ReceiptScreen lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
+      {receipt ? <ReceiptScreen printed={receipt.printed} lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
       {problem ? <Banner tone="error">{problem}</Banner> : null}
       <OutageBanner />
       {notice ? <Banner tone="warning">{notice}</Banner> : null}

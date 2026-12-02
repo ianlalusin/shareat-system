@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banner } from '@/components/ui';
+import { Banner, Input } from '@/components/ui';
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
@@ -277,16 +277,14 @@ export function Refills() {
                   return (
                     <li key={h.sessionId} className="flex flex-wrap items-center gap-2">
                       <span className="w-20 shrink-0 text-base font-semibold">{h.label}</span>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
+                      <Input
+                        type="tel"
                         data-erp-size="free"
                         className={PAD}
                         aria-label={`Heads counted, ${h.label}`}
                         placeholder="Count"
                         value={typed}
-                        onChange={(e) => setHeads((c) => ({ ...c, [h.sessionId]: e.target.value.replace(/D/g, '').slice(0, 3) }))}
+                        onChange={(e) => setHeads((c) => ({ ...c, [h.sessionId]: e.target.value.replace(/[^0-9]/g, '').slice(0, 3) }))}
                       />
                       <button type="button" data-erp-size="free" className={CONFIRM} disabled={busy || count === null || (h.confirmed && count === h.current)} onClick={() => count !== null && void confirm(h.sessionId, count)}>
                         {h.confirmed && count === h.current ? 'Confirmed' : 'Confirm'}

@@ -47,7 +47,7 @@ const staff = (over: Partial<StaffRowView> = {}): StaffRowView => ({
 });
 const tablet = (over: Record<string, unknown> = {}) => ({
   id: 'tab-1', label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin',
-  register: { terminalId: 'reg-1', terminalNo: 1, paperMm: 58, copies: 1 }, ...over,
+  register: { terminalId: 'reg-1', terminalNo: 1, paperMm: 58, copies: 1, autoPrint: false }, ...over,
 });
 const store = (over: Partial<StoreTabletsView> = {}): StoreTabletsView => ({
   store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, clock: null, ...over,
