@@ -357,9 +357,15 @@ describe('a bundle sold to more heads than it covers, paid offline (T-528 extra-
 
     const receiptId = uuid();
     const sale = saleCompletedEvent({ personId: f.counterId, sessionId, receiptId, terminalNo: 1, terminalSeq: 4301, now: new Date(), online: false, priced, tenders: snapshot.tenders, seniors: [], rows: [{ tenderId: f.cash, amount: '1600.00' }] });
-    const res = await callRoute(EVENTS, 'POST', tabletCookie(f), { pairingId: f.pairingId, events: [opened, { seq: 2, ...sale }] });
-    expect(res.status).toBe(200);
-    const results = ((await res.json()) as { results: { status: string; error?: string }[] }).results;
+    // T-671: the bill is locked until a server counts the heads, and a sale 'queued' for an instant is not exempt (the exemption needs a sale at least 2 min old). So the stand reaches the server first and the heads are confirmed there, as at the real till.
+    const post = async (events: unknown[]) => {
+      const res = await callRoute(EVENTS, 'POST', tabletCookie(f), { pairingId: f.pairingId, events });
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { results: { status: string; error?: string }[] }).results;
+    };
+    const first = await post([opened]);
+    await asOrg(f.orgId, (tx) => confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId, headsServer: 8 }));
+    const results = [...first, ...(await post([{ seq: 2, ...sale }]))];
     expect(results.map((r) => r.status), JSON.stringify(results)).toEqual(['applied', 'applied']);
     expect((await receiptRow(receiptId))).toMatchObject({ total: '1598.00', device_total: '1598.00', offline: true });
     expect(await auditRows(f, 'pos.sale_recompute_mismatch'), 'the extra-heads line id matched: no mismatch row').toHaveLength(0);
