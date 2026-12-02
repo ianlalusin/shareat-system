@@ -157,7 +157,7 @@ describe('the payload builders', () => {
     expect(m.find((x) => x.itemId === IT.reBrisket)!.flavourRequired).toBe(false);
     expect(m.find((x) => x.itemId === IT.reBulgogi)!.flavours).toEqual([]);
   });
-  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): the chips are the meat's flavours INTERSECTED with the package's; a package with none = no chips, nothing required.
+  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): the chips are the meat's flavours INTERSECTED with the package's; a package with NO flavour links = no limit (v1: empty = no limit), the meat's own flavours as before S4.
   const withPackageFlavours = (keep: (v: { id: string }) => boolean): StoreMenuV2 => {
     const m = withFlavours(1);
     return { ...m, items: m.items.map((i) => (i.itemType === 'package' ? { ...i, variants: i.variants.map((v) => ({ ...v, optionGroups: v.optionGroups.map((g) => ({ ...g, values: g.values.filter(keep) })).filter((g) => g.values.length > 0) })) } : i)) };
@@ -167,11 +167,11 @@ describe('the payload builders', () => {
     expect(pork.flavours.map((f) => f.name)).toEqual(['Bulgogi']);
     expect(pork.flavourRequired).toBe(true);
   });
-  it('S4: a package with NO flavours: no chips and the flavour is not required (the step is skipped, never a broken picker)', () => {
-    const m = refillMeats(withPackageFlavours(() => false), VAR.unli) as { itemId: string; flavours: unknown[]; flavourRequired: boolean }[];
+  it("S4: a package with NO flavour links does not limit: chips = the meat's own flavours, flavour still required", () => {
+    const m = refillMeats(withPackageFlavours(() => false), VAR.unli) as { itemId: string; flavours: { name: string }[]; flavourRequired: boolean }[];
     const pork = m.find((x) => x.itemId === IT.rePork)!;
-    expect(pork.flavours).toEqual([]);
-    expect(pork.flavourRequired).toBe(false);
+    expect(pork.flavours.map((f) => f.name)).toEqual(['Bulgogi', 'Garlic']);
+    expect(pork.flavourRequired).toBe(true);
   });
 });
 
