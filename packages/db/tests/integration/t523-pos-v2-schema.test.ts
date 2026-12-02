@@ -38,7 +38,7 @@ const UPDATABLE: Readonly<Record<string, readonly string[]>> = {
   pos_stands: ['name', 'status', 'updated_at'],
   pos_terminals: ['pairing_id', 'updated_at', 'receipt_paper_mm', 'receipt_copies', 'auto_print_receipt'],
   table_sessions: ['heads_cashier', 'heads_server', 'status', 'voided_by', 'voided_at_device', 'void_reason', 'voided_offline'],
-  table_session_lines: ['kitchen_status', 'served_at_device', 'served_by', 'served_qty', 'cancelled_qty'],
+  table_session_lines: ['kitchen_status', 'served_at_device', 'served_by', 'served_qty', 'cancelled_qty', 'recalled_by', 'recalled_at', 'paid_cleared_qty'], // T-671 S4 (0308)
   pos_sales_receipts: ['day_close_id'],
   pos_sales_receipt_lines: [],
   pos_sales_receipt_payments: ['checked_by', 'checked_at'],
@@ -69,7 +69,7 @@ const PERSON_COLS: Readonly<Record<string, readonly string[]>> = {
   pos_stands: ['created_by'],
   pos_terminals: ['created_by'],
   table_sessions: ['opened_by', 'voided_by'],
-  table_session_lines: ['served_by', 'added_by'],
+  table_session_lines: ['served_by', 'added_by', 'recalled_by'],
   pos_sales_receipts: ['cashier_id'],
   pos_sales_receipt_payments: ['checked_by'],
   pos_day_closes: ['closed_by', 'approved_by'],

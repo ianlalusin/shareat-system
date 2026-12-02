@@ -134,9 +134,9 @@ describe('Kitchen', () => {
     await act(async () => d.resolve({ ok: true, wrote: true }));
   });
 
-  it('read-only without serve_pos_ticket: no button at all', async () => {
+  it('read-only without serve_pos_ticket: no Serve, Cancel or Mark-all button (the sound hint is not an action; Recently served is a pressed toggle)', async () => {
     await show(ctx({ kitchenQueue: [T1], held: new Set() }), createElement(Kitchen));
-    expect(host.querySelectorAll('button:not([aria-pressed])')).toHaveLength(0);
+    expect(host.querySelectorAll('button:not([aria-pressed]):not([data-kitchen-sound])')).toHaveLength(0);
   });
 
   it('the Serve button names its table, and two take-out cards carry different labels', async () => {

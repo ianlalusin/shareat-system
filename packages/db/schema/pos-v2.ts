@@ -300,6 +300,11 @@ export const tableSessionLines = pgTable(
     /** T-668 (migration 0302): how many of `qty` the kitchen has served, and how many were cancelled. Both only go up; the line is charged `qty - cancelled_qty`; kitchen_status is derived from them (queued while served + cancelled < qty). Declared last because migration 0302 added them last. */
     servedQty: integer('served_qty').notNull().default(0),
     cancelledQty: integer('cancelled_qty').notNull().default(0),
+    /** T-671 S4 (migration 0308): who put the line back on the board and when (the LATEST recall; the audit log keeps every one). Set together or not at all. */
+    /** T-671 S4 (migration 0308): the part of served_qty that a PAYMENT marked served (not the kitchen). Never above served_qty; 0 again after a recall. The refill report leaves it out. */
+    paidClearedQty: integer('paid_cleared_qty').notNull().default(0),
+    recalledBy: personCol('recalled_by'),
+    recalledAt: timestamp('recalled_at', { withTimezone: true }),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),
@@ -318,6 +323,9 @@ export const tableSessionLines = pgTable(
     // NOTE: table_session_lines_qty_split_check and table_session_lines_status_from_qty_check are added in migration 0302 (T-668); the guard trigger is replaced there (served_qty / cancelled_qty only increase).
     check('table_session_lines_qty_split_check', sql`${t.servedQty} >= 0 and ${t.cancelledQty} >= 0 and ${t.servedQty} + ${t.cancelledQty} <= ${t.qty}`),
     check('table_session_lines_status_from_qty_check', sql`(${t.kitchenStatus} = 'cancelled') = (${t.cancelledQty} = ${t.qty}) and (${t.kitchenStatus} = 'served') = (${t.servedQty} > 0 and ${t.servedQty} + ${t.cancelledQty} = ${t.qty})`),
+    // NOTE: the guard's one backward move (a recall) is hand-added in migration 0308 (T-671 S4).
+    check('table_session_lines_paid_cleared_check', sql`${t.paidClearedQty} >= 0 and ${t.paidClearedQty} <= ${t.servedQty}`),
+    check('table_session_lines_recalled_shape_check', sql`(${t.recalledBy} is null) = (${t.recalledAt} is null)`),
     check('table_session_lines_note_check', sql`length(${t.note}) <= 200`),
     // NOTE: table_session_lines_bundle_heads_check is added in migration 0240 (T-524 F1).
     check('table_session_lines_bundle_heads_check', sql`${t.bundleHeads} between 1 and 200`),
@@ -328,6 +336,7 @@ export const tableSessionLines = pgTable(
     twin('table_session_lines_menu_item_id_same_org_fk', t.orgId, t.menuItemId, menuItems.orgId, menuItems.id),
     twin('table_session_lines_menu_item_variant_id_same_org_fk', t.orgId, t.menuItemVariantId, menuItemVariants.orgId, menuItemVariants.id),
     foreignKey({ columns: [t.orgId, t.servedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_session_lines_served_by_same_org_fk' }).onDelete('restrict'),
+    foreignKey({ columns: [t.orgId, t.recalledBy], foreignColumns: [persons.orgId, persons.id], name: 'table_session_lines_recalled_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.addedBy], foreignColumns: [persons.orgId, persons.id], name: 'table_session_lines_added_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.addedOnPairingId], foreignColumns: [posTabletPairings.storeId, posTabletPairings.id], name: 'table_session_lines_added_on_pairing_same_store_fk' }).onDelete('restrict'),
   ],

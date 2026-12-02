@@ -605,14 +605,74 @@ export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; 
   if (left <= 0) return { wrote: false };
   const qty = input.qty === undefined ? left : wholeNumber(input.qty, { what: 'The number served', min: 1, max: 999 });
   if (qty > left) throw refuse('pos: serve more than is left', `Only ${left} ${line.name} ${left === 1 ? 'is' : 'are'} left to serve.`);
-  if (!(await posV2Repo.markLineServed(tx, actor.orgId, input.storeId, line.id, actor.personId, at, qty))) {
+  await writeServe(tx, actor, { storeId: input.storeId, pairingId, line, at, qty });
+  return { wrote: true };
+}
+
+/**
+ * T-524 R5 + T-671 S4: the ONE place a serve is written - the conditional update, the `pos.line_served` audit, the state bump. The kitchen's tap (`serveLine`) and the payment that
+ * clears the table's leftover tickets (`serveLeftoverLines`) both go through here, so the two leave the same trail. `via: 'payment'` is the only difference in the audit body.
+ */
+async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; line: Awaited<ReturnType<typeof posV2Repo.getLine>> & object; at: Date; qty: number; via?: 'payment' }): Promise<void> {
+  const { line, qty, at } = o;
+  if (!(await posV2Repo.markLineServed(tx, actor.orgId, o.storeId, line.id, actor.personId, at, qty, { byPayment: o.via === 'payment' }))) {
     // Another tap took the last of it between the read and the write.
     throw refuse('pos: serve more than is left', `${line.name} was just served. Refresh the ticket.`);
   }
   await audit(tx, actor, 'pos.line_served', {
-    storeId: input.storeId, entityId: line.id, pairingId, at,
+    storeId: o.storeId, entityId: line.id, pairingId: o.pairingId, at,
     before: { status: line.kitchenStatus, servedQty: line.servedQty },
-    after: { status: line.servedQty + qty + line.cancelledQty === line.qty ? 'served' : 'queued', name: line.name, qty, servedQty: line.servedQty + qty },
+    after: { status: line.servedQty + qty + line.cancelledQty === line.qty ? 'served' : 'queued', name: line.name, qty, servedQty: line.servedQty + qty, ...(o.via ? { via: o.via } : {}) },
+  });
+  // A payment is ONE write to the polling counter (completeSale bumps it once), however many tickets it clears.
+  if (o.via !== 'payment') await posV2Repo.bumpStateVersion(tx, actor.orgId, o.storeId);
+}
+
+/**
+ * T-671 S4 (v1: paying a table clears its tickets): called by `completeSale` - online and when the inbox replays a sale - inside the sale's transaction, with the table's session
+ * lock held. Every line of the table still on the board is marked served for what is left (a refill too), each with the same `pos.line_served` audit as a tap, `via: 'payment'`,
+ * by the cashier who took the payment at the time of the sale. A line with nothing left, or already off the board, is not touched. Authorized by the sale itself.
+ */
+export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; sessionId: string; at: Date }): Promise<number> {
+  let n = 0;
+  for (const line of await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, o.storeId, o.sessionId)) {
+    const qty = toServe(line);
+    if (qty <= 0) continue;
+    await writeServe(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, line, at: o.at, qty, via: 'payment' });
+    n += 1;
+  }
+  return n;
+}
+
+/** T-671 S4: how far back the Recently served view reaches, and so how old a served line may be and still be recalled (Ian's spec: "last 2 h"). */
+export const RECENTLY_SERVED_HOURS = 2;
+
+/**
+ * T-671 S4 (v1: the recently served view, with Recall): put a served line back on the board. Kitchen staff (`serve_pos_ticket`); a kitchen browser has no pairing. Only a line
+ * served in the last RECENTLY_SERVED_HOURS, never one of a voided table. Recalling a line already on the board answers `wrote: false` (a double tap). It changes no bill: a line is
+ * charged qty - cancelled_qty. Audited `pos.line_recalled` with who (the audit actor) and when, and what the line had been served as.
+ */
+export async function recallLine(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; now?: Date }): Promise<{ wrote: boolean }> {
+  await authorize(tx, actor, 'serve_pos_ticket', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
+  const found = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
+  if (!found) throw gone('pos: line not found', 'line');
+  if (found.kitchenStatus === 'queued') return { wrote: false };
+  if (found.kitchenStatus === 'cancelled') throw refuse('pos: line cancelled', 'That line was cancelled.');
+  // The table first, then the line (the order completeSale takes them in), so a recall racing a payment cannot deadlock.
+  const session = await posV2Repo.lockSession(tx, actor.orgId, input.storeId, found.sessionId);
+  if (session?.status === 'voided') throw refuse('pos: table voided', 'That table was voided.');
+  const line = (await posV2Repo.getLine(tx, actor.orgId, input.storeId, found.id, { forUpdate: true })) ?? found;
+  if (line.kitchenStatus === 'queued') return { wrote: false };
+  const now = input.now ?? new Date();
+  if (!line.servedAtDevice || line.servedAtDevice.getTime() < now.getTime() - RECENTLY_SERVED_HOURS * 3_600_000) {
+    throw refuse('pos: served too long ago', `That was served more than ${RECENTLY_SERVED_HOURS} hours ago and cannot be recalled.`);
+  }
+  if (!(await posV2Repo.markLineRecalled(tx, actor.orgId, input.storeId, line.id, actor.personId, now))) return { wrote: false };
+  await audit(tx, actor, 'pos.line_recalled', {
+    storeId: input.storeId, entityId: line.id, pairingId, at: now,
+    before: { status: 'served', servedQty: line.servedQty, servedAt: line.servedAtDevice.toISOString(), ...(line.servedBy ? { servedBy: line.servedBy } : {}) },
+    after: { status: 'queued', name: line.name, qty: line.qty - line.cancelledQty, servedQty: 0 },
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
