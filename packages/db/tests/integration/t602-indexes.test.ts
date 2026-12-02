@@ -32,11 +32,33 @@ const MIGRATIONS = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..'
 type Tx = postgres.TransactionSql;
 class Rollback extends Error {}
 
+/**
+ * M3 flaked on CI. It dropped indexes on the REAL pos_sales_receipts / stock_movements, and DROP INDEX needs ACCESS EXCLUSIVE on the
+ * table: with other shards writing to the same shared database each drop queues behind their transactions (and every query behind the drop),
+ * so M3 waited on locks it does not need, and what it saw depended on the rows other tests had left in the tables.
+ * So the probe runs on a private TEMP shadow of each table (empty, this session only, gone at rollback) whose indexes are re-created from
+ * the live catalog definitions (`pg_indexes.indexdef`, the same ones M2 pins). The query text is unchanged: pg_temp shadows `public` in the
+ * search path. No lock on a shared table is taken and no foreign row is visible, so the plan depends only on the index definitions.
+ */
+async function shadowTables(tx: Tx, tables: readonly string[]): Promise<void> {
+  for (const t of tables) {
+    const defs = await tx<{ indexdef: string }[]>`select indexdef from pg_indexes where schemaname = 'public' and tablename = ${t} order by indexname`;
+    expect(defs.length, `${t} has indexes in the catalog`).toBeGreaterThan(0);
+    await tx.unsafe(`create temp table ${t} (like public.${t}) on commit drop`);
+    for (const d of defs) {
+      const ddl = d.indexdef.replace(` ON public.${t} `, ` ON pg_temp.${t} `);
+      expect(ddl, `${t} index re-created on the shadow`).toContain(`ON pg_temp.${t} `);
+      await tx.unsafe(ddl);
+    }
+  }
+}
+
 /** Run `fn` in a transaction that is always rolled back; seq scans off so the plan shows which index COULD serve the shape. */
 async function planTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   let value: T | undefined;
   try {
     await sql.begin(async (tx) => {
+      await shadowTables(tx, ['pos_sales_receipts', 'stock_movements']);
       await pinPlan((s) => tx.unsafe(s));
       value = await fn(tx);
       throw new Rollback('rollback');
