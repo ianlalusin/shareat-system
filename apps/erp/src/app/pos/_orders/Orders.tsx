@@ -26,7 +26,7 @@ import { newDeviceId } from './ids';
 import { OrderDialog, CancelLineDialog, VoidStandDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
-import { actingPersonId, addLinesEvent, cancelLineEvent, confirmVoidTable, ordersAccess, seatEvent, sendVoidNow, setHeadsEvent, submitPosEvent, takeOutEvent, voidAccess, voidSessionEvent, HEADS_MAX, HEADS_MIN, VOID_OFFLINE_NOTE } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
@@ -179,12 +179,6 @@ export function Orders() {
     };
   }, [missingExtra]);
 
-  // T-620: went offline with the Void dialog open (a cashier): close it for good, so it does not pop back up when the till is online again.
-  const voidBlocked = voidAccess({ canApprove: pos?.held?.has('approve_pos_correction') === true, online: pos?.online ?? false }) === 'blocked';
-  useEffect(() => {
-    if (voidBlocked) setVoiding(null);
-  }, [voidBlocked]);
-
   if (!pos) return null;
   const access = ordersAccess({ paired: pos.paired });
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
@@ -219,22 +213,9 @@ export function Orders() {
     return build(() => addLinesEvent({ ...base, sessionId: dialog.sessionId, heads: o.heads }));
   };
 
-  // T-620: who may void a table, as the server decides it: a person who may approve corrections (no PIN, works offline), else a manager's PIN online, else not at all.
-  const voidMode = voidAccess({ canApprove: pos.held?.has('approve_pos_correction') === true, online: pos.online });
-  const confirmVoid = (v: { sessionId: string }, reason: string, pin: string): Promise<string | null> =>
-    confirmVoidTable(
-      {
-        stillSending: outbox.some((e) => sessionOf(e) === v.sessionId),
-        submit: (event) => build(() => event),
-        // A typed PIN goes to the server at once and never into the outbox. The sent copy (no PIN) keeps the table off the list until the poll catches up.
-        sendNow: (event) => sendVoidNow({ reserveSeq, fetch: (...x) => fetch(...x) }, event),
-        onSent: (event) => {
-          setSettling((cur) => [...cur, { event, sessionId: v.sessionId, versionAtDrop: version, droppedAtMs: Date.now() }]);
-          setProblem(null);
-        },
-      },
-      voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online, ...(pin ? { pin } : {}) }),
-    );
+  // T-671 S2: any cashier voids a whole table with a reason only, online or offline (saved to the outbox like any action).
+  const confirmVoid = (v: { sessionId: string }, reason: string): Promise<string | null> =>
+    build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online }));
 
   const payment = snapshot?.payment ?? null;
   const payingTile = paying ? tileOf(paying) : undefined;
@@ -328,14 +309,14 @@ export function Orders() {
           onPay={(id) => setPaying(id)}
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
-          voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: voidMode === 'blocked' ? VOID_OFFLINE_NOTE : null }}
+          voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
             setCancelling({ lineId, name: line ? `${line.qty} × ${line.name}` : 'This line' });
           }}
         />
       </div>
-      {voiding && voidMode !== 'blocked' ? <VoidStandDialog label={voiding.label} access={voidMode} onClose={() => setVoiding(null)} onConfirm={(reason, pin) => confirmVoid(voiding, reason, pin)} /> : null}
+      {voiding ? <VoidStandDialog label={voiding.label} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog
           lineName={cancelling.name}

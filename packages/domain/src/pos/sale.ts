@@ -9,7 +9,7 @@
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
-import { authorize, can, verifyPosManagerApproval, type Actor } from '@shareat/auth';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -52,7 +52,7 @@ export interface VoidInput {
   reason: string;
   voidedAtDevice: string | Date;
   offline: boolean;
-  /** The manager's PIN. The terminal person is resolved here from the store's terminal link, never taken from the input (audit F8). */
+  /** T-671 S2: not needed any more (a whole-table void takes a reason only); an older tablet may still send it and it is ignored. */
   approval?: { pin: string };
 }
 
@@ -67,14 +67,9 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   if ((await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId))?.status === 'voided') return { wrote: false };
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
 
-  // The approver is the actor when the actor may approve a correction here, otherwise a manager's PIN (online only: offline the tablet already refused, row 356).
-  let approverId = actor.personId;
-  if (!(await can(tx, actor, 'approve_pos_correction', { storeId: input.storeId }))) {
-    if (offline) throw refuse('pos: void needs approval online', 'A manager must approve voiding a table, and that needs the internet.');
-    if (!input.approval) throw refuse('pos: void needs approval', 'A manager must approve voiding a table. Ask for a manager PIN.');
-    // T-667 S4 (audit F8): a wrong PIN charges the SIGNED-IN CASHIER (the actor), never a value the device names.
-    approverId = (await verifyPosManagerApproval(tx, { orgId: actor.orgId, erpStoreId: input.storeId, pin: input.approval.pin, cashierPersonId: actor.personId })).approverPersonId;
-  }
+  // T-671 S2 (Ian, 2 Dec 2026, "Like v1: reason only"): any cashier with record_sale at the store voids a whole table with a reason - no manager PIN, online or offline
+  // (v1 void-session-dialog). Who and why are audited. A PIN an older tablet still sends is ignored. Line voids keep their store PIN setting (cancelLine).
+  const approverId = actor.personId;
 
   // Lines and discounts first: the database refuses to change them once the session is closed.
   const lines = await posV2Repo.listSessionLines(tx, actor.orgId, input.storeId, session.id);

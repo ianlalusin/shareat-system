@@ -577,48 +577,19 @@ describe('R3 - a PIN never lands in a table', () => {
     expect(JSON.stringify(row!.payload.reason)).toBe('"Walked out"');
   });
 
-  it('a WRONG manager PIN is quarantined POS_EVENT_PIN_REFUSED (never retry); the table stays open and the row holds pinGiven, not the PIN', async () => {
+  it('T-671 S2: a PIN riding on a void (an older tablet) is stripped and NEVER checked - even a wrong one applies, charges no miss, and the row holds pinGiven only [kills: re-checking the PIN]', async () => {
     const f = await fixture();
     await signedIn(f, f.counterId);
     const t = await tableWithPork(f, 1);
     const wrong = '999999';
-    await expect(pinOf(f, f.managerId)).resolves.not.toBe(wrong);
     const r = await sendOne(f, ev(3, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin: wrong } }));
-    expectQuarantined(r, PIN_REFUSED);
-    expect((await sessionRow(t.sessionId))?.status).toBe('open');
-    const [row] = await sql<{ payload: Record<string, unknown>; status: string }[]>`select payload, status from pos_events where org_id = ${f.orgId} and seq = 3`;
-    expect(row!.status).toBe('quarantined');
+    expect(r.status).toBe('applied');
+    expect((await sessionRow(t.sessionId))?.status).toBe('voided');
+    const [row] = await sql<{ payload: Record<string, unknown> }[]>`select payload from pos_events where org_id = ${f.orgId} and seq = 3`;
     expect(row!.payload.approval).toEqual({ pinGiven: true });
     expect(JSON.stringify(row!.payload)).not.toContain(wrong);
-  });
-
-  it('a wrong PIN counts although the event rolled back, and exactly once: 4 wrong PINs leave the right one working', async () => {
-    const f = await fixture();
-    await signedIn(f, f.counterId);
-    const managerPin = await pinOf(f, f.managerId);
-    const t = await tableWithPork(f, 1);
-    const voidWith = (seq: number, pin: string) => ev(seq, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin } });
-    for (let seq = 3; seq <= 6; seq++) expectQuarantined(await sendOne(f, voidWith(seq, '999999')), PIN_REFUSED);
-    // T-667 S4: the four misses are charged ONCE EACH to the signed-in cashier (the event's person), never to the manager and never nobody.
-    const missesOf = async (personId: string) => Number((await sql<{ n: number }[]>`select count(*)::int n from sign_in_attempts where org_id = ${f.orgId} and actor_person_id = ${personId} and kind = 'miss'`)[0]!.n);
-    expect(await missesOf(f.counterId), 'the held events charge the cashier, once each').toBe(4);
-    expect(await missesOf(f.managerId), 'the approver is never charged').toBe(0);
-    expect((await sendOne(f, voidWith(7, managerPin))).status, 'four misses are under the cap of five: a double charge would have capped it').toBe('applied');
-    expect((await sessionRow(t.sessionId))?.status).toBe('voided');
-  });
-
-  it('six wrong PINs trip the cap, and the next attempt, even with the RIGHT PIN, is refused the way the cap refuses', async () => {
-    const f = await fixture();
-    await signedIn(f, f.counterId);
-    const managerPin = await pinOf(f, f.managerId);
-    const t = await tableWithPork(f, 1);
-    const voidWith = (seq: number, pin: string) => ev(seq, 'session.voided', f.counterId, { sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false, approval: { pin } });
-    const wrong = await send(f, [3, 4, 5, 6, 7, 8].map((seq) => voidWith(seq, '999999')));
-    expect(statuses(wrong)).toEqual(Array(6).fill('quarantined'));
-    const right = await sendOne(f, voidWith(9, managerPin));
-    expectQuarantined(right, PIN_REFUSED);
-    expect(right.error).toContain(POS_APPROVAL_PIN_CAPPED);
-    expect((await sessionRow(t.sessionId))?.status, 'the right PIN did not void the table: the bucket is capped').toBe('open');
+    const misses = Number((await sql<{ n: number }[]>`select count(*)::int n from sign_in_attempts where org_id = ${f.orgId} and actor_person_id = ${f.counterId} and kind = 'miss'`)[0]!.n);
+    expect(misses).toBe(0);
   });
 
   it('resending an online void that carried a PIN is a duplicate, not a conflict (both sides compare the stripped payload)', async () => {
@@ -757,17 +728,15 @@ describe('R3 - a PIN never lands in a table', () => {
     expect(JSON.stringify(row!.payload)).not.toContain(managerPin);
   });
 
-  it('an offline void carries offline:true and no PIN: a person who may approve corrections is applied; a cashier is quarantined with the domain\'s sentence', async () => {
+  it('T-671 S2: an offline void carries offline:true and no PIN, and a plain cashier is APPLIED with the reason and who recorded [kills: refusing a cashier offline]', async () => {
     const f = await fixture();
-    await signedIn(f, f.counterId, f.adminId);
+    await signedIn(f, f.counterId);
     const t1 = await tableWithPork(f, 1);
-    const cashier = await sendOne(f, ev(3, 'session.voided', f.counterId, { sessionId: t1.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: true }));
-    expectQuarantined(cashier, REFUSED);
-    expect(cashier.error).toBe(`${REFUSED}A manager must approve voiding a table, and that needs the internet.`);
-    expect((await sessionRow(t1.sessionId))?.status).toBe('open');
-    const boss = await sendOne(f, ev(4, 'session.voided', f.adminId, { sessionId: t1.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: true }));
-    expect(boss.status).toBe('applied');
-    expect((await sessionRow(t1.sessionId))?.status).toBe('voided');
+    const cashier = await sendOne(f, ev(3, 'session.voided', f.counterId, { sessionId: t1.sessionId, reason: 'Customer left', voidedAtDevice: nowIso(), offline: true }));
+    expect(cashier.status).toBe('applied');
+    expect(await sessionRow(t1.sessionId)).toMatchObject({ status: 'voided' });
+    const [a] = await sql<{ after: Record<string, unknown>; actor_person_id: string }[]>`select after, actor_person_id from audit_log where org_id = ${f.orgId} and action = 'pos.session_voided'`;
+    expect(a).toMatchObject({ actor_person_id: f.counterId, after: { reason: 'Customer left', offline: true } });
   });
 });
 
@@ -1196,15 +1165,15 @@ describe('T-620 - the till builds the void event the inbox understands', () => {
       ...(i.pin ? { approval: { pin: i.pin } } : {}),
     });
 
-  it('voidSessionEvent with a manager PIN, sent through the inbox, voids the table and writes pos.session_voided', async () => {
+  it('voidSessionEvent from a plain cashier, online, with no PIN, sent through the inbox, voids the table and writes pos.session_voided with who and why', async () => {
     const f = await fixture();
     await signedIn(f, f.counterId);
     const sessionId = await table(f, 1);
-    const r = await sendOne(f, built(3, f.counterId, { sessionId, offline: false, pin: await pinOf(f, f.managerId) }));
+    const r = await sendOne(f, built(3, f.counterId, { sessionId, offline: false }));
     expect(r.status, JSON.stringify(r)).toBe('applied');
     expect((await sessionRow(sessionId))?.status).toBe('voided');
     const [a] = await auditRows(f, 'pos.session_voided');
-    expect(a).toMatchObject({ entity_id: sessionId, after: { status: 'voided', reason: 'Walked out', offline: false, approvedBy: f.managerId } });
+    expect(a).toMatchObject({ entity_id: sessionId, after: { status: 'voided', reason: 'Walked out', offline: false, approvedBy: f.counterId } });
   });
 
   it('voidSessionEvent without a PIN, from a person who may approve and offline, is applied and marked voidedOffline', async () => {

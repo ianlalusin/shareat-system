@@ -1105,40 +1105,28 @@ describe('R8 / test 8 - voidUnpaidSession (row 356)', () => {
     await asOrg(f.orgId, (tx) => P.openStand(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: uuid(), mode: 'dine_in', standId: s.standId, headsCashier: 2, openedAtDevice: nowIso() }));
   });
 
-  it('by a cashier with a valid manager PIN (online): voided; the approver is a manager of this store', async () => {
+  it('T-671 S2: a plain cashier voids a whole table with a reason only - no PIN, online or offline; who and why are audited [kills: re-adding a manager approval]', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
-    await voidIt(f, f.counter, s.sessionId, { approval: { pin: f.managerPin } });
-    const row = await sessionRow(s.sessionId);
-    expect(row.status).toBe('voided');
-    expect([f.manager.personId, f.counter.personId]).toContain(row.voided_by);
+    const online = await fullSession(f, 4);
+    await voidIt(f, f.counter, online.sessionId, { reason: 'Customer left' });
+    expect(await sessionRow(online.sessionId)).toMatchObject({ status: 'voided', voided_by: f.counter.personId, void_reason: 'Customer left', voided_offline: false });
+    const [a1] = await audits(f, 'pos.session_voided');
+    expect(a1).toMatchObject({ sensitivity: 'high', actor_person_id: f.counter.personId });
+    expect(JSON.stringify(a1)).toContain('Customer left');
+    const off = await fullSession(f, 4);
+    await voidIt(f, f.counter, off.sessionId, { reason: 'Wrong table', offline: true });
+    expect(await sessionRow(off.sessionId)).toMatchObject({ status: 'voided', voided_by: f.counter.personId, voided_offline: true });
   });
 
-  it('refused without approval, with a wrong PIN, with the cashier\'s own PIN, and for an offline void by PIN; the session stays open', async () => {
-    const f = await fixture();
-    const s = await fullSession(f, 4);
-    await expectRefusal(voidIt(f, f.counter, s.sessionId), 'A manager must approve voiding a table. Ask for a manager PIN.');
-    await expectAuthn(voidIt(f, f.counter, s.sessionId, { approval: { pin: '000000' } }), POS_APPROVAL_REFUSED); // a wrong PIN
-    await expectAuthn(voidIt(f, f.counter, s.sessionId, { approval: { pin: f.counterPin } }), POS_APPROVAL_REFUSED); // the cashier's own PIN: no approve_pos_correction
-    await expectRefusal(voidIt(f, f.counter, s.sessionId, { offline: true, approval: { pin: f.managerPin } }), 'A manager must approve voiding a table, and that needs the internet.');
-    expect((await sessionRow(s.sessionId)).status).toBe('open');
-  });
-
-  it('F8 (T-667 S4): a person named in the input is ignored; a store with no approval login still approves; a wrong PIN is still refused', async () => {
+  it('T-671 S2: a PIN sent by an older tablet is ignored (no PIN check, a wrong one does not refuse); the reason is still required', async () => {
     const f = await fixture();
     const a = await fullSession(f, 4);
-    await voidIt(f, f.counter, a.sessionId, { approval: { pin: f.managerPin, terminalPersonId: uuid() } }); // a bogus id is ignored
+    await voidIt(f, f.counter, a.sessionId, { approval: { pin: '000000' } });
     expect((await sessionRow(a.sessionId)).status).toBe('voided');
     const b = await fullSession(f, 4);
-    await sql`update pos_terminal_links set revoked_at = now(), revoked_by = ${f.admin.personId} where store_id = ${f.storeId}`;
-    await voidIt(f, f.counter, b.sessionId, { approval: { pin: f.managerPin } }); // no link: it approves now
-    expect((await sessionRow(b.sessionId)).status).toBe('voided');
-    const c = await fullSession(f, 4);
-    // The void runs in the caller's transaction, so a refused void rolls its miss back; the charge persists through the inbox (t525) and the NO_TX paths (t576, t424).
-    expect((await sessionRow(c.sessionId)).status).toBe('open');
-    await expectAuthn(voidIt(f, f.counter, c.sessionId, { approval: { pin: '000000' } }), POS_APPROVAL_REFUSED);
+    await expectRefusal(voidIt(f, f.counter, b.sessionId, { reason: '' }));
+    expect((await sessionRow(b.sessionId)).status).toBe('open');
   });
-
 
   it('F6: a void already written is answered before the table is judged: the replay returns wrote false, with no second row and no counter bump', async () => {
     const f = await fixture();
