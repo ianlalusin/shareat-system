@@ -48,3 +48,42 @@ export async function firstLiveSalesDayOnOrAfter(tx: Tx, orgId: string, storeId:
     .where(and(eq(salesDays.orgId, orgId), eq(salesDays.storeId, storeId), gte(salesDays.businessDate, date), ne(salesDays.status, 'voided')));
   return row?.d ?? undefined;
 }
+
+/** T-669: a store's refill timings, or undefined when the store has no switch row yet (the domain then answers the company defaults). */
+export async function getRefillTimings(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+): Promise<{ cooldownSeconds: number; kitchenMinutes: number; firstServingMinutes: number; set: boolean } | undefined> {
+  const [row] = await tx
+    .select({
+      cooldownSeconds: posStores.refillCooldownSeconds,
+      kitchenMinutes: posStores.refillKitchenMinutes,
+      firstServingMinutes: posStores.refillFirstServingMinutes,
+      set: posStores.refillTimingsSet,
+    })
+    .from(posStores)
+    .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
+  return row;
+}
+
+/** T-669: write the three timings (the caller has locked the row via ensureOffRow) and mark them set; bumps state_version so a polling tablet picks them up. */
+export async function setRefillTimings(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  set: { cooldownSeconds: number; kitchenMinutes: number; firstServingMinutes: number; changedBy: string },
+): Promise<void> {
+  await tx
+    .update(posStores)
+    .set({
+      refillCooldownSeconds: set.cooldownSeconds,
+      refillKitchenMinutes: set.kitchenMinutes,
+      refillFirstServingMinutes: set.firstServingMinutes,
+      refillTimingsSet: true,
+      changedBy: set.changedBy,
+      changedAt: sql`now()`,
+      stateVersion: sql`${posStores.stateVersion} + 1`,
+    })
+    .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
+}

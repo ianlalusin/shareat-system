@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1836` 13. Decision log
-- `1837–1856` 14. Amendment protocol
-- `1857–1861` 15. Engineering standards — the industry practices this project follows
-  - `1862–1867` 15.1 Build order: walking skeleton first
-  - `1868–1879` 15.2 Golden-master testing — the most important practice here
-  - `1880–1888` 15.3 Strangler Fig, not big-bang cutover
-  - `1889–1893` 15.4 No dual-write
-  - `1894–1902` 15.5 Expand/contract migrations
-  - `1903–1911` 15.6 Observability from day zero, not later
-  - `1912–1916` 15.7 CI gates
-  - `1917–1921` 15.8 Backups and a tested restore
-  - `1922–1926` 15.9 Twelve-Factor config
-  - `1927–1934` 15.10 Append-only ledgers — but not event sourcing
-  - `1935–1939` 15.11 Defence in depth
-  - `1940–1968` 15.12 Skills are lenses, not assurance
-  - `1969–1975` 15.13 Reconciliation is a permanent feature
-- `1976–1980` 16. The accounting spine
-  - `1981–2012` 16.0 What we are actually fixing — the diagnosis
-  - `2013–2056` 16.1 The ten invariants — non-negotiable
-  - `2057–2071` 16.2 The oracle: how "correct" is tested
-  - `2072–2093` 16.3 The model — header + lines, not legs
-  - `2094–2113` 16.4 Deliberately simpler than ERPNext
-  - `2114–2183` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2184–2208` 16.6 What v1 already gets right — preserve the intent
-  - `2209–2230` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2231–2245` 16.8 What v1's accounting already gets right
-  - `2246–2289` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2290–2340` 16.10 Posting patterns — one canonical pattern per business event
-  - `2341–2373` 16.11 Inventory's accounting integration
+- `1350–1837` 13. Decision log
+- `1838–1857` 14. Amendment protocol
+- `1858–1862` 15. Engineering standards — the industry practices this project follows
+  - `1863–1868` 15.1 Build order: walking skeleton first
+  - `1869–1880` 15.2 Golden-master testing — the most important practice here
+  - `1881–1889` 15.3 Strangler Fig, not big-bang cutover
+  - `1890–1894` 15.4 No dual-write
+  - `1895–1903` 15.5 Expand/contract migrations
+  - `1904–1912` 15.6 Observability from day zero, not later
+  - `1913–1917` 15.7 CI gates
+  - `1918–1922` 15.8 Backups and a tested restore
+  - `1923–1927` 15.9 Twelve-Factor config
+  - `1928–1935` 15.10 Append-only ledgers — but not event sourcing
+  - `1936–1940` 15.11 Defence in depth
+  - `1941–1969` 15.12 Skills are lenses, not assurance
+  - `1970–1976` 15.13 Reconciliation is a permanent feature
+- `1977–1981` 16. The accounting spine
+  - `1982–2013` 16.0 What we are actually fixing — the diagnosis
+  - `2014–2057` 16.1 The ten invariants — non-negotiable
+  - `2058–2072` 16.2 The oracle: how "correct" is tested
+  - `2073–2094` 16.3 The model — header + lines, not legs
+  - `2095–2114` 16.4 Deliberately simpler than ERPNext
+  - `2115–2184` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2185–2209` 16.6 What v1 already gets right — preserve the intent
+  - `2210–2231` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2232–2246` 16.8 What v1's accounting already gets right
+  - `2247–2290` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2291–2341` 16.10 Posting patterns — one canonical pattern per business event
+  - `2342–2374` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1833,6 +1833,7 @@ just a patch.**
 | 500 | 2026-11-30 | **ONE TABLETS PAGE AND ONE GUIDED SET-UP ON THE TABLET (T-667).** A tablet is set up once, ON the tablet, in the SharEat POS app: admin/manager email, store, name, jobs (Cashier, Kitchen, Server, Clock-in). Kitchen and Server tablets are locked to their screens on the server; staff sign in with Employee ID + PIN once per shift. A store may keep a BACKUP cashier tablet: one shared cash register, one drawer, one sales report, only one tablet holds the register at a time; offline clash = first to sync wins, the other is held for a manager. A set-up tablet never shows set-up again until it is removed on the Tablets page. The sign-in screen says why a tablet stopped working instead of silently forgetting it (S2), and the POS app flushes its cookies (S1). Ian, 30 Nov 2026: "make the process more streamline ... make workflow straight and friendly im getting lost and no other user must be"; "pos tablet and clock terminal is also same tablet i think 1 page for everything about the tablet device"; "kitchen and server tablet dont see cashier pages. they are locked to specific page they are for"; "one shared drawer 1 sales report. i only pick more than 1 tablet as pos because i should have a backup tablet"; "when a tablet is set up hide the set up tablet screen. needs unpair the tablet to release it and re set up"; approved the mockups: "approve, build it". Amends row 313 / ADR-015 A3 (one cashier tablet per store) in S6. | Ian | specs/667-tablets-one-page.md |
 | 501 | 2026-12-01 | **MANAGER-PIN APPROVALS NEED NO SET-UP; FIVE WRONG MANAGER PINS LOCK THE SIGNED-IN CASHIER (T-667 S4).** A refund, void, day-close or tender-correction approval on any cashier tablet no longer needs a hidden per-store "approval login" (terminal link). Every wrong manager PIN is charged to the cashier who is signed in; the fifth in a day locks that cashier's approvals for 24 hours, other cashiers still approve, and an admin can clear it on the person's staff page ("Clear the lock"). All other approval checks are unchanged. Ian, 30 Nov 2026, asked "after five wrong manager PINs, who is locked?": "The signed-in cashier (Recommended)". | Ian | specs/667-tablets-one-page.md decision C |
 | 502 | 2026-11-30 | **A KITCHEN LINE IS SERVED AND CANCELLED IN PARTS, WITH ✓ SERVE AND ✗ CANCEL ON EVERY LINE (T-668, MIGRATION 0302); A PART-CANCELLED LINE IS BILLED FOR WHAT WAS NOT CANCELLED.** `table_session_lines` gains `served_qty` and `cancelled_qty` (only ever up; `kitchen_status` is derived: queued while served + cancelled < qty, served at qty with served_qty > 0, cancelled at cancelled_qty = qty). Every reader that prices a line goes through `loadLiveLines`, which charges `qty - cancelled_qty`. The kitchen cancels what is LEFT (never what was served) with a reason; `cancelLineRemaining` is authorized by `serve_pos_ticket` OR `record_sale`, runs from a browser with no pairing, and obeys the store's manager-PIN-for-line-actions setting (`grantLineApproval` accepts a kitchen cancel without a tablet). No new capability word. Online only. S2 UI: one card per table, a ✓ and a ✗ per line, a quantity dialog when more than 1 is left, "Mark all served"; no progress bar. | Ian, 30 Nov 2026: *"on kitchen ticket each line must have a check button for serve and x for cancel. when item is more than 1 serve button will call a qty modal how many is served see v1. im good with a single card with multiple items like on the mock but each items must be able to marked serve separately. retain mark as served but make it mark all served so all items are marked served at once."* · *"when a card has 2 pork belly and 1 is served the card will update to 1 pork belly"* · *"no need for progressbar like v1"* · kitchen cancel: *"Kitchen staff, reason required"* · partial cancel: *"Charge only what was served"*. | docs/tasks/668-kitchen-line-serve-cancel.md |
+| 503 | 2026-12-01 | **ONE MENU GROUP; REFILL TIMINGS ARE PER STORE; A "SET UP THIS STORE MENU" CHECKLIST (T-669).** The sidebar has one Menu group: Items, Prices & menu hours, Tables (the Stores picker, each store page holds its Tables section), Refill rules and Kitchen stations. Refill pacing is a real setting and all three values are **store scoped**: seconds a table waits after its last SERVED refill (default 60, 0 = none), minutes a refill may sit in the kitchen (10) and minutes a first serving may stay pending (20), kept on `pos_stores` (MIGRATION 0304, CHECK 0..600 s and 1..120 min), saved on `/menu/refill-rules` with "Copy from another store", capability `manage_store_settings`, one audit row (`pos.refill_timings_set`) per change; `getRefillTimings(tx, orgId, storeId, at)` is the one reader (T-670 uses it). There is no org-level refill rule. The POS only WARNS on them, never blocks (Ian, 1 Dec 2026, "Warn staff, let them send"; built in T-670). The store page gains a checklist computed on read, never stored: items priced, menu hours, kitchen stations with routed items, tables, refill rules, a cashier tablet, each with a link to its screen. Ian, 30 Nov 2026: "Yes — go ahead … Go ahead and write T-669 as you described", and earlier "store scoped". | Ian | C:/shareat/669-spec.md |
 
 ## 14. Amendment protocol
 

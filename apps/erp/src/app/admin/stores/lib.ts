@@ -6,7 +6,7 @@
  * runs through `packages/domain/src/stores/service.ts`'s own `authorize()` via the actions file.
  */
 import { daypartsRepo, manilaToday, personsRepo, posV2Repo, refuse, storesRepo, stockLocationsRepo, type StoreRow } from '@shareat/db';
-import { assertMaySwitchStorePosMode, listKitchenSetup, posPreflight, posSoakChecks, storeReadiness, type KitchenSetup, type PreflightResult, type ReadinessCheck, type SoakCheck } from '@shareat/domain';
+import { assertMaySwitchStorePosMode, listKitchenSetup, posPreflight, posSoakChecks, storeMenuSetup, storeReadiness, type KitchenSetup, type PreflightResult, type ReadinessCheck, type SoakCheck } from '@shareat/domain';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { type Actor, can } from '@shareat/auth';
 import type { DaypartView } from '../../menu/lib';
@@ -41,6 +41,8 @@ export interface StoreDetail {
    * `null` when the viewer may not `manage_stores`; the page renders a refusal instead of forms.
    */
   readonly readiness: readonly ReadinessCheck[] | null;
+  /** T-669 S3: "Set up this store menu", computed on read like readiness. `null` when the viewer may not `manage_store_settings` at this store. */
+  readonly menuSetup: readonly ReadinessCheck[] | null;
 }
 
 /**
@@ -64,8 +66,9 @@ export async function storeDetail(actor: Actor, storeId: string): Promise<StoreD
     // T-402 S2 (A2): asked with the non-logging `can()`, so a plain viewer opening a store is not a logged denial.
     // ⛔ Only a "no" becomes a page. Anything else is a real fault and must keep throwing - swallowing it here would
     // hide a broken query behind "you lack access".
-    if (!(await can(tx, actor, 'manage_stores', {}))) return { store, readiness: null };
-    return { store, readiness: await storeReadiness(tx, actor, store) };
+    const menuSetup = (await can(tx, actor, 'manage_store_settings', { storeId })) ? await storeMenuSetup(tx, actor, { storeId }) : null;
+    if (!(await can(tx, actor, 'manage_stores', {}))) return { store, readiness: null, menuSetup };
+    return { store, readiness: await storeReadiness(tx, actor, store), menuSetup };
   });
 }
 
