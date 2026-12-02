@@ -43,7 +43,7 @@ export interface TabletRowView {
   readonly pairedAt: Date;
   readonly pairedByName: string;
   /** The cash register this tablet holds (Cashier job), with its receipt printer settings, or null. */
-  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly paperMm: number; readonly copies: number } | null;
+  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly paperMm: number; readonly copies: number; readonly autoPrint: boolean } | null;
 }
 
 export interface EarlierTabletView {
@@ -145,7 +145,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           lastUsedAt: r.lastUsedAt,
           pairedAt: r.pairedAt,
           pairedByName: r.pairedByName,
-          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, paperMm: t.receiptPaperMm, copies: t.receiptCopies } : null,
+          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, paperMm: t.receiptPaperMm, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt } : null,
         };
       })
       .sort((a, b) => (a.register?.terminalNo ?? 999) - (b.register?.terminalNo ?? 999) || a.label.localeCompare(b.label));

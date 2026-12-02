@@ -78,6 +78,6 @@ describe('T-546 R1 pos_terminals printer columns (migration 0246)', () => {
       const [g] = await sql<{ ok: boolean }[]>`select has_column_privilege(${APP_ROLE}, 'public.pos_terminals', ${column_name}, 'UPDATE') ok`;
       if (g!.ok) granted.push(column_name);
     }
-    expect(granted.sort()).toEqual(['pairing_id', 'receipt_copies', 'receipt_paper_mm', 'updated_at']);
+    expect(granted.sort()).toEqual(['auto_print_receipt', 'pairing_id', 'receipt_copies', 'receipt_paper_mm', 'updated_at']);
   });
 });

@@ -89,7 +89,7 @@ export async function linkTerminal(tx: Tx, actor: Actor, input: { storeId: strin
 export async function setTerminalPrinter(
   tx: Tx,
   actor: Actor,
-  input: { storeId: string; terminalId: string; receiptPaperMm: unknown; receiptCopies: unknown },
+  input: { storeId: string; terminalId: string; receiptPaperMm: unknown; receiptCopies: unknown; /** T-671 S3: absent = leave it as it is. */ autoPrintReceipt?: unknown },
 ): Promise<{ terminalId: string; wrote: boolean }> {
   await authorize(tx, actor, CAPABILITY, { storeId: input.storeId });
   const terminalId = uuidInput(input.terminalId, 'That cash register');
@@ -98,15 +98,17 @@ export async function setTerminalPrinter(
   const receiptCopies = wholeNumber(input.receiptCopies, { what: 'Copies', min: 1, max: 3 });
   const till = await posV2Repo.getTillForUpdate(tx, actor.orgId, input.storeId, terminalId);
   if (!till) throw gone(`setTerminalPrinter: till ${terminalId} not in store ${input.storeId}`, 'cash register');
-  if (till.receiptPaperMm === receiptPaperMm && till.receiptCopies === receiptCopies) return { terminalId, wrote: false }; // same values: nothing to write or audit
-  await posV2Repo.setTillPrinter(tx, actor.orgId, input.storeId, terminalId, receiptPaperMm, receiptCopies);
+  if (input.autoPrintReceipt !== undefined && typeof input.autoPrintReceipt !== 'boolean') throw refuse('setTerminalPrinter: auto print is not yes or no', 'Say whether to print the receipt automatically at payment.');
+  const autoPrintReceipt: boolean = input.autoPrintReceipt ?? till.autoPrintReceipt;
+  if (till.receiptPaperMm === receiptPaperMm && till.receiptCopies === receiptCopies && till.autoPrintReceipt === autoPrintReceipt) return { terminalId, wrote: false }; // same values: nothing to write or audit
+  await posV2Repo.setTillPrinter(tx, actor.orgId, input.storeId, terminalId, receiptPaperMm, receiptCopies, autoPrintReceipt);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'pos.terminal_printer_set',
     storeId: input.storeId,
     entityId: terminalId,
-    before: { terminalNo: till.terminalNo, receiptPaperMm: till.receiptPaperMm, receiptCopies: till.receiptCopies },
-    after: { terminalNo: till.terminalNo, receiptPaperMm, receiptCopies },
+    before: { terminalNo: till.terminalNo, receiptPaperMm: till.receiptPaperMm, receiptCopies: till.receiptCopies, autoPrintReceipt: till.autoPrintReceipt },
+    after: { terminalNo: till.terminalNo, receiptPaperMm, receiptCopies, autoPrintReceipt },
     source: 'web',
   });
   await bump(tx, actor.orgId, input.storeId);

@@ -68,6 +68,7 @@ interface PosApi {
   openStand: W<{ wrote: boolean; sessionId: string }>;
   addLines: W<{ wrote: boolean }>;
   confirmHeads: W;
+  unlockHeads: W;
   setHeadsCashier: W;
   requestRefill: W<{ wrote: boolean }>;
   serveLine: W;
@@ -416,10 +417,18 @@ async function porkSession(f: Fx) {
   const { lineIds } = await add(f, s.sessionId, [{ item: f.menu.pork, qty: 2 }]);
   return { ...s, porkLine: lineIds[0]! };
 }
+/** T-671 S1: the same table, but NO server has counted the heads: the bill is locked. */
+async function unconfirmedSession(f: Fx, heads = 4) {
+  const s = await open(f, { heads });
+  const { lineIds } = await add(f, s.sessionId, [{ item: f.menu.unli, qty: heads }, { item: f.menu.pork, qty: 2 }]);
+  return { ...s, pkgLine: lineIds[0]!, porkLine: lineIds[1]! };
+}
 /** unli x heads (449.00 each) + pork x2 (250.00 each). */
 async function fullSession(f: Fx, heads = 4) {
   const s = await open(f, { heads });
   const { lineIds } = await add(f, s.sessionId, [{ item: f.menu.unli, qty: heads }, { item: f.menu.pork, qty: 2 }]);
+  // T-671 S1: a package table is billed only after a server has counted the heads (v1). `fullSession` is a table whose server counted what the cashier seated; `unconfirmedSession` is the one that did not.
+  await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId: s.sessionId, headsServer: heads }));
   return { ...s, pkgLine: lineIds[0]!, porkLine: lineIds[1]! };
 }
 
@@ -481,6 +490,7 @@ describe('R1 / test 2 - the store must be switched on and the tablet must belong
       ['removeLineDiscount', () => asOrg(f.orgId, (tx) => P.removeLineDiscount(tx, who, { ...base, discountId: d.discountId, removedAtDevice: nowIso() }))],
       ['applyPresetToAllLines', () => asOrg(f.orgId, (tx) => P.applyPresetToAllLines(tx, who, { ...base, sessionId: s.sessionId, presetId: f.emp10, applyId: uuid(), appliedAtDevice: nowIso() }))],
       ['voidUnpaidSession', () => asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, who, { ...base, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }))],
+      ['unlockHeads', () => asOrg(f.orgId, (tx) => P.unlockHeads(tx, who, { ...base, pairingId: null, sessionId: s.sessionId, reason: 'Server is busy' }))],
       ['completeSale', async () => complete(f, await saleInput(f, s.sessionId), { who })],
     ];
     for (const [name, call] of calls) {
@@ -833,10 +843,10 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('ruling 1: a heads DECREASE is refused while a package line is served (sentence, nothing changes); with nothing served the line is re-made at the lower count', async () => {
     const f = await fixture();
-    const a = await fullSession(f, 4);
+    const a = await unconfirmedSession(f, 4);
     await asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: a.sessionId, headsCashier: 3 }));
     expect((await liveLines(a.sessionId)).filter((l) => l.kind === 'package').map((l) => l.qty)).toEqual([3]);
-    const b = await fullSession(f, 4);
+    const b = await unconfirmedSession(f, 4);
     await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: b.pkgLine, servedAtDevice: nowIso() }));
     const v = await stateVersion(f);
     await expectRefusal(
@@ -850,7 +860,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('F2: a heads DECREASE that would leave more senior/PWD guests than heads is refused with the sentence; nothing changes', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await unconfirmedSession(f, 4);
     await senior(f, s.pkgLine, 1);
     await senior(f, s.pkgLine, 2, 'pwd');
     const v = await stateVersion(f);
@@ -1107,40 +1117,28 @@ describe('R8 / test 8 - voidUnpaidSession (row 356)', () => {
     await asOrg(f.orgId, (tx) => P.openStand(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: uuid(), mode: 'dine_in', standId: s.standId, headsCashier: 2, openedAtDevice: nowIso() }));
   });
 
-  it('by a cashier with a valid manager PIN (online): voided; the approver is a manager of this store', async () => {
+  it('T-671 S2: a plain cashier voids a whole table with a reason only - no PIN, online or offline; who and why are audited [kills: re-adding a manager approval]', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
-    await voidIt(f, f.counter, s.sessionId, { approval: { pin: f.managerPin } });
-    const row = await sessionRow(s.sessionId);
-    expect(row.status).toBe('voided');
-    expect([f.manager.personId, f.counter.personId]).toContain(row.voided_by);
+    const online = await fullSession(f, 4);
+    await voidIt(f, f.counter, online.sessionId, { reason: 'Customer left' });
+    expect(await sessionRow(online.sessionId)).toMatchObject({ status: 'voided', voided_by: f.counter.personId, void_reason: 'Customer left', voided_offline: false });
+    const [a1] = await audits(f, 'pos.session_voided');
+    expect(a1).toMatchObject({ sensitivity: 'high', actor_person_id: f.counter.personId });
+    expect(JSON.stringify(a1)).toContain('Customer left');
+    const off = await fullSession(f, 4);
+    await voidIt(f, f.counter, off.sessionId, { reason: 'Wrong table', offline: true });
+    expect(await sessionRow(off.sessionId)).toMatchObject({ status: 'voided', voided_by: f.counter.personId, voided_offline: true });
   });
 
-  it('refused without approval, with a wrong PIN, with the cashier\'s own PIN, and for an offline void by PIN; the session stays open', async () => {
-    const f = await fixture();
-    const s = await fullSession(f, 4);
-    await expectRefusal(voidIt(f, f.counter, s.sessionId), 'A manager must approve voiding a table. Ask for a manager PIN.');
-    await expectAuthn(voidIt(f, f.counter, s.sessionId, { approval: { pin: '000000' } }), POS_APPROVAL_REFUSED); // a wrong PIN
-    await expectAuthn(voidIt(f, f.counter, s.sessionId, { approval: { pin: f.counterPin } }), POS_APPROVAL_REFUSED); // the cashier's own PIN: no approve_pos_correction
-    await expectRefusal(voidIt(f, f.counter, s.sessionId, { offline: true, approval: { pin: f.managerPin } }), 'A manager must approve voiding a table, and that needs the internet.');
-    expect((await sessionRow(s.sessionId)).status).toBe('open');
-  });
-
-  it('F8 (T-667 S4): a person named in the input is ignored; a store with no approval login still approves; a wrong PIN is still refused', async () => {
+  it('T-671 S2: a PIN sent by an older tablet is ignored (no PIN check, a wrong one does not refuse); the reason is still required', async () => {
     const f = await fixture();
     const a = await fullSession(f, 4);
-    await voidIt(f, f.counter, a.sessionId, { approval: { pin: f.managerPin, terminalPersonId: uuid() } }); // a bogus id is ignored
+    await voidIt(f, f.counter, a.sessionId, { approval: { pin: '000000' } });
     expect((await sessionRow(a.sessionId)).status).toBe('voided');
     const b = await fullSession(f, 4);
-    await sql`update pos_terminal_links set revoked_at = now(), revoked_by = ${f.admin.personId} where store_id = ${f.storeId}`;
-    await voidIt(f, f.counter, b.sessionId, { approval: { pin: f.managerPin } }); // no link: it approves now
-    expect((await sessionRow(b.sessionId)).status).toBe('voided');
-    const c = await fullSession(f, 4);
-    // The void runs in the caller's transaction, so a refused void rolls its miss back; the charge persists through the inbox (t525) and the NO_TX paths (t576, t424).
-    expect((await sessionRow(c.sessionId)).status).toBe('open');
-    await expectAuthn(voidIt(f, f.counter, c.sessionId, { approval: { pin: '000000' } }), POS_APPROVAL_REFUSED);
+    await expectRefusal(voidIt(f, f.counter, b.sessionId, { reason: '' }));
+    expect((await sessionRow(b.sessionId)).status).toBe('open');
   });
-
 
   it('F6: a void already written is answered before the table is judged: the replay returns wrote false, with no second row and no counter bump', async () => {
     const f = await fixture();
@@ -1305,7 +1303,7 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     const s = await fullSession(f, 4);
     await senior(f, s.pkgLine, 1);
     await senior(f, s.pkgLine, 2, 'pwd');
-    await sql`update table_sessions set heads_cashier = 1 where id = ${s.sessionId}`; // the breach, made behind the domain's back
+    await sql`update table_sessions set heads_cashier = 1, heads_server = 1 where id = ${s.sessionId}`; // the breach, made behind the domain's back
     const input = await saleInput(f, s.sessionId, { seniors: [seniorEntry(1), seniorEntry(2, 'pwd', 'Pia Dela Cruz', 'PWD-0001122')] }, { [s.pkgLine]: '256.58' });
     await expectRefusal(complete(f, input), 'There are more senior or PWD discounts than guests at this table. Remove one before paying.');
     expect(await receiptOf(s.sessionId)).toBeUndefined();
@@ -1527,6 +1525,7 @@ describe('R9 / test 9 - completeSale: the server recomputes, then freezes', () =
     const f = await fixture();
     const s = await open(f, { heads: 4 });
     const added = await add(f, s.sessionId, [{ item: f.menu.unli, qty: 4 }, { item: f.menu.cola, qty: 1 }, { item: f.menu.cola, qty: 3 }]);
+    await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId: s.sessionId, headsServer: 4 })); // T-671 S1: a server counted
     await asOrg(f.orgId, (tx) => P.cancelLine(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, lineId: added.lineIds[1]!, reason: 'Customer changed mind' }));
     await asOrg(f.orgId, (tx) =>
       P.requestRefill(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: nowIso() }] }),
@@ -1684,7 +1683,7 @@ describe('R2 - the three new capabilities: every ✅ has its ✗', () => {
 
   it('confirm_pos_heads: a server and a manager may; a counter cashier (record_sale only), a kitchen hand, nobody-at-all and a manager of ANOTHER store may not', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await unconfirmedSession(f, 4);
     const confirm = (who: Actor, headsServer: number) =>
       asOrg(f.orgId, (tx) => P.confirmHeads(tx, who, { storeId: f.storeId, pairingId: null, sessionId: s.sessionId, headsServer }));
     for (const who of [f.counter, f.kitchen, f.bare, f.managerOther]) await expectAuthRefusal(confirm(who, 5));
@@ -1741,6 +1740,7 @@ describe('R2 - the three new capabilities: every ✅ has its ✗', () => {
       await run((tx) => P.removeLineDiscount(tx, who, { ...base, discountId: d.discountId, removedAtDevice: nowIso() }));
       await run((tx) => P.applyPresetToAllLines(tx, who, { ...base, sessionId: s.sessionId, presetId: f.emp10, applyId: uuid(), appliedAtDevice: nowIso() }));
       await run((tx) => P.voidUnpaidSession(tx, who, { ...base, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
+      await run((tx) => P.unlockHeads(tx, who, { ...base, pairingId: null, sessionId: s.sessionId, reason: 'Server is busy' }));
     }
     expect({ sv: await stateVersion(f), lines: await linesOf(s.sessionId), discounts: await discountsOf(s.porkLine) }).toEqual(before);
     expect((await sessionRow(s.sessionId)).status).toBe('open');
@@ -1899,6 +1899,76 @@ describe('T-528 R1: priceFromDb always passes the real rates', () => {
     const bill = (await asOrg(f.orgId, (tx) => P.getSessionBill(tx, f.counter, { storeId: f.storeId, sessionId: s.sessionId }, RATES))) as unknown as { pricing: { total: string; vat: Record<string, string> } };
     expect(bill.pricing.total).toBe('500.00');
     expect(bill.pricing.vat).toEqual({ vatableSales: '446.43', vatExemptSales: '0.00', vatAmount: '53.57', vatRemovedForScPwd: '0.00' });
+  });
+});
+
+// ==============================================================================================================================
+describe('T-671 S1 - head count like v1: the bill is locked until a server has counted (Ian, 2 Dec 2026: "Yes, exactly like v1")', () => {
+  const LOCKED = 'Waiting for the server to confirm the head count.';
+  const pay = (f: Fx, sessionId: string, over: Record<string, unknown> = {}) => saleInput(f, sessionId, over).then((i) => complete(f, i));
+  const unlock = (f: Fx, who: Actor, sessionId: string, over: Record<string, unknown> = {}) =>
+    asOrg(f.orgId, (tx) => P.unlockHeads(tx, who, { storeId: f.storeId, pairingId: null, sessionId, reason: 'Server is busy', ...over }));
+
+  it('a package table no server has counted is refused ONLINE with the plain sentence; nothing is written [kills: dropping the lock]', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    const before = await stateVersion(f);
+    await expectRefusal(pay(f, s.sessionId), LOCKED);
+    expect((await sessionRow(s.sessionId)).status).toBe('open');
+    expect(await stateVersion(f)).toBe(before);
+  });
+
+  it('once a server counts, the same table is paid; the billed heads are the higher count', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 4 }));
+    expect(await pay(f, s.sessionId)).toMatchObject({ wrote: true });
+    expect(await sessionRow(s.sessionId)).toMatchObject({ status: 'paid', heads_cashier: 3, heads_server: 4 });
+  });
+
+  it('a la carte (no package) and take-out tables wait for nobody', async () => {
+    const f = await fixture();
+    const a = await porkSession(f);
+    expect(await pay(f, a.sessionId)).toMatchObject({ wrote: true });
+  });
+
+  it('a sale already taken OFFLINE is recorded, never refused for the lock (the till judged it with its own snapshot; the money is in the drawer) [kills: refusing offline sales]', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    expect(await pay(f, s.sessionId, { offline: true, issuedAtDevice: new Date(Date.now() - 10 * 60_000).toISOString() })).toMatchObject({ wrote: true });
+    expect((await sessionRow(s.sessionId)).status).toBe('paid');
+  });
+
+  it('audit S1: a FRESH sale claiming offline:true on an unconfirmed table is refused with the same sentence (the flag is the client\'s word) [kills: trusting the flag]', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    await expectRefusal(pay(f, s.sessionId, { offline: true }), LOCKED);
+    expect((await sessionRow(s.sessionId)).status).toBe('open');
+  });
+
+  it('a manager unlocks with a reason and PIN: the table counts as confirmed at the cashier\'s number, billed heads unchanged, audited high with the reason and the approver; then it is paid', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    await expectRefusal(unlock(f, f.counter, s.sessionId), 'A manager must approve this. Ask for a manager PIN.'); // no PIN, cashier
+    await expectAuthn(unlock(f, f.counter, s.sessionId, { approval: { pin: '000000' } }), POS_APPROVAL_REFUSED);
+    expect((await sessionRow(s.sessionId)).heads_server).toBeNull();
+    expect(await unlock(f, f.counter, s.sessionId, { approval: { pin: f.managerPin } })).toMatchObject({ wrote: true });
+    expect(await sessionRow(s.sessionId)).toMatchObject({ heads_cashier: 3, heads_server: 3 });
+    const [a] = await audits(f, 'pos.heads_unlocked');
+    expect(a).toMatchObject({ sensitivity: 'high', entity_id: s.sessionId, actor_person_id: f.counter.personId });
+    expect(JSON.stringify(a!.after)).toContain('Server is busy');
+    expect(JSON.stringify(a!.after)).toContain(f.manager.personId);
+    expect(JSON.stringify(a)).not.toContain(f.managerPin);
+    expect(await pay(f, s.sessionId)).toMatchObject({ wrote: true });
+  });
+
+  it('a person who may approve needs no PIN; a second unlock is a no-op; the reason is required', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    await expectRefusal(unlock(f, f.admin, s.sessionId, { reason: '' }));
+    expect(await unlock(f, f.admin, s.sessionId)).toMatchObject({ wrote: true });
+    expect(await unlock(f, f.admin, s.sessionId)).toMatchObject({ wrote: false });
+    expect((await audits(f, 'pos.heads_unlocked')).length).toBe(1);
   });
 });
 

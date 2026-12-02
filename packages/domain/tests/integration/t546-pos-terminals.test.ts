@@ -38,8 +38,8 @@ const call = async (name: string, f: Fx, actor: Fx['admin'], input: Record<strin
 const list = (f: Fx, actor: Fx['admin'], storeId = f.storeId) => call('listTerminals', f, actor, { storeId }) as Promise<Listed>;
 const create = (f: Fx, actor: Fx['admin'], terminalNo: number, storeId = f.storeId) => call('createTerminal', f, actor, { storeId, terminalNo }) as Promise<{ terminalId: string }>;
 const link = (f: Fx, actor: Fx['admin'], terminalId: string, pairingId: string | null, storeId = f.storeId) => call('linkTerminal', f, actor, { storeId, terminalId, pairingId });
-const setPrinter = (f: Fx, actor: Fx['admin'], terminalId: string, receiptPaperMm: unknown, receiptCopies: unknown, storeId = f.storeId) =>
-  call('setTerminalPrinter', f, actor, { storeId, terminalId, receiptPaperMm, receiptCopies });
+const setPrinter = (f: Fx, actor: Fx['admin'], terminalId: string, receiptPaperMm: unknown, receiptCopies: unknown, storeId = f.storeId, autoPrintReceipt?: unknown) =>
+  call('setTerminalPrinter', f, actor, { storeId, terminalId, receiptPaperMm, receiptCopies, ...(autoPrintReceipt === undefined ? {} : { autoPrintReceipt }) });
 
 async function expectRefusal(p: Promise<unknown>, sentence?: string) {
   const err = await p.then(() => null, (e: unknown) => e);
@@ -66,8 +66,8 @@ async function replaceTablet(f: Fx, label = uid('Tablet')): Promise<string> {
 }
 const t1Of = async (f: Fx) => (await sql<{ id: string }[]>`select id from pos_terminals where pairing_id = ${f.pairingId}`)[0]!.id;
 const tillRow = async (id: string) =>
-  (await sql<{ terminal_no: number; pairing_id: string | null; receipt_paper_mm: number; receipt_copies: number }[]>`
-    select terminal_no, pairing_id, receipt_paper_mm, receipt_copies from pos_terminals where id = ${id}`)[0]!;
+  (await sql<{ terminal_no: number; pairing_id: string | null; receipt_paper_mm: number; receipt_copies: number; auto_print_receipt: boolean }[]>`
+    select terminal_no, pairing_id, receipt_paper_mm, receipt_copies, auto_print_receipt from pos_terminals where id = ${id}`)[0]!;
 const tillCount = async (f: Fx) => (await sql<{ n: number }[]>`select count(*)::int n from pos_terminals where org_id = ${f.orgId}`)[0]!.n;
 
 describe('R2 listTerminals', () => {
@@ -109,7 +109,7 @@ describe('R2 createTerminal', () => {
     const f = await fixture();
     const v0 = await stateVersionOf(f);
     const { terminalId } = await create(f, f.manager, 3);
-    expect(await tillRow(terminalId)).toEqual({ terminal_no: 3, pairing_id: null, receipt_paper_mm: 58, receipt_copies: 1 });
+    expect(await tillRow(terminalId)).toEqual({ terminal_no: 3, pairing_id: null, receipt_paper_mm: 58, receipt_copies: 1, auto_print_receipt: false });
     expect((await sql<{ created_by: string }[]>`select created_by from pos_terminals where id = ${terminalId}`)[0]!.created_by).toBe(f.managerId);
     const a = await auditRows(f, 'pos.terminal_created');
     expect(a).toHaveLength(1);
@@ -193,7 +193,7 @@ describe('R2 linkTerminal', () => {
     await setPrinter(f, f.manager, t1, 80, 2);
     const fresh = await replaceTablet(f);
     await link(f, f.manager, t1, fresh);
-    expect(await tillRow(t1)).toEqual({ terminal_no: 1, pairing_id: fresh, receipt_paper_mm: 80, receipt_copies: 2 });
+    expect(await tillRow(t1)).toEqual({ terminal_no: 1, pairing_id: fresh, receipt_paper_mm: 80, receipt_copies: 2, auto_print_receipt: false });
   });
 
   it('a pairing of ANOTHER store is refused (and a revoked pairing of this store too): "That tablet is not paired to this store."', async () => {
@@ -253,6 +253,24 @@ describe('R2 setTerminalPrinter', () => {
     expect(a[0]!.before).toMatchObject({ receiptPaperMm: 58, receiptCopies: 1 });
     expect(a[0]!.after).toMatchObject({ receiptPaperMm: 80, receiptCopies: 3 });
     expect(await stateVersionOf(f)).toBe(v0 + 1);
+  });
+
+  it('T-671 S3: auto print is OFF by default (v1); a manager turns it on: stored, audited before/after, state_version +1; leaving it out later keeps it; only yes or no is accepted [kills: a default of on, or dropping the field]', async () => {
+    const f = await fixture();
+    const t1 = await t1Of(f);
+    expect(await tillRow(t1)).toMatchObject({ auto_print_receipt: false });
+    const v0 = await stateVersionOf(f);
+    await setPrinter(f, f.manager, t1, 58, 1, f.storeId, true);
+    expect(await tillRow(t1)).toMatchObject({ auto_print_receipt: true });
+    const [a] = await auditRows(f, 'pos.terminal_printer_set');
+    expect(a!.before).toMatchObject({ autoPrintReceipt: false });
+    expect(a!.after).toMatchObject({ autoPrintReceipt: true });
+    expect(await stateVersionOf(f)).toBe(v0 + 1);
+    await setPrinter(f, f.manager, t1, 80, 2); // the field left out: unchanged
+    expect(await tillRow(t1)).toMatchObject({ receipt_paper_mm: 80, auto_print_receipt: true });
+    for (const bad of ['on', 1, null]) await expectRefusal(setPrinter(f, f.manager, t1, 80, 2, f.storeId, bad), 'Say whether to print the receipt automatically at payment.');
+    await setPrinter(f, f.manager, t1, 80, 2, f.storeId, false);
+    expect(await tillRow(t1)).toMatchObject({ auto_print_receipt: false });
   });
 
   it('58 mm and 1 copy go back; the admin may too', async () => {
@@ -340,7 +358,7 @@ describe('R3 the snapshot carries the till\'s printer settings', () => {
 
   it('store has receiptPaperMm and receiptCopies (58 and 1 by default)', async () => {
     const f = await fixture();
-    expect((await snapshot(f)).body.store).toEqual({ storeId: f.storeId, code: f.storeCode, name: f.storeName, mode: 'test', terminalNo: 1, vatRegistered: true, receiptPaperMm: 58, receiptCopies: 1, identity: expect.objectContaining({ addressLines: [], tin: null }) });
+    expect((await snapshot(f)).body.store).toEqual({ storeId: f.storeId, code: f.storeCode, name: f.storeName, mode: 'test', terminalNo: 1, vatRegistered: true, receiptPaperMm: 58, receiptCopies: 1, autoPrintReceipt: false, identity: expect.objectContaining({ addressLines: [], tin: null }) });
   });
 
   it('changing the printer changes the settings AND the ETag; changing it back restores the ETag', async () => {

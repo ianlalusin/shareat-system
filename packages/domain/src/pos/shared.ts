@@ -188,6 +188,15 @@ export async function loadLiveCharges(tx: Tx, orgId: string, storeId: string, se
 export const capacityOf = (qty: number, bundleHeads: number | null): number => (bundleHeads !== null && bundleHeads > 1 ? bundleHeads : qty);
 export const coveredOf = (qtys: readonly number[]): number => qtys.reduce((a, q) => a + q, 0);
 
+/** T-671 S1 (Ian, 2 Dec 2026, "Yes, exactly like v1"): the plain sentence a locked bill gives. */
+export const HEADS_UNCONFIRMED = 'Waiting for the server to confirm the head count.';
+/**
+ * T-671 S1 (v1 `pending_verification`): a dine-in table with a package cannot be billed until a server (or a manager's unlock) has counted the heads.
+ * A la carte and take-out tables have no package, so nothing waits for a count.
+ */
+export const headsLocked = (session: { mode: string; headsServer: number | null }, lines: readonly { kind: string }[]): boolean =>
+  session.mode === 'dine_in' && session.headsServer === null && lines.some((l) => l.kind === 'package');
+
 export const billedHeads = (headsCashier: number, headsServer: number | null): number => Math.max(headsCashier, headsServer ?? 0);
 
 export function snapshotOf(lines: readonly LoadedLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly LoadedCharge[] = []): PriceSnapshot {

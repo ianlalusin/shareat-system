@@ -78,13 +78,15 @@ export interface PaymentPanelProps {
   layout: PrintLayout;
   /** Customer copies per receipt, from the till's settings (T-546). */
   copies: number;
+  /** T-671 S3: the register prints at payment (default off). */
+  autoPrint: boolean;
   deps: PayDeps;
   /** Saves one discount event to the outbox (and asks for a send); resolves to a sentence when that failed. */
   sendEvent: (event: NewPosEvent) => Promise<string | null>;
   newId: () => string;
   onBack: () => void;
   /** The sale is saved (and sent to the printer). Orders now owns the receipt screen, so it outlives this panel and the table leaving the open list. */
-  onPaid: (done: { receiptNo: string; print: PrintOutcome; notice: string | null; view: ReceiptView; layout: PrintLayout; lines: string[] }) => void;
+  onPaid: (done: { receiptNo: string; print: PrintOutcome | 'skipped'; notice: string | null; view: ReceiptView; layout: PrintLayout; lines: string[] }) => void;
 }
 
 const HEADS_SENDING_NOTE = 'The head count is still sending. You can add a discount to this line once it has sent.';
@@ -380,6 +382,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
       vatRateLabel: rateLabel(p.rules.vatPercentBasisPoints),
       layout: p.layout,
       copies: p.copies,
+      autoPrint: p.autoPrint,
       receipt: {
         header: receiptHeaderOf({ name: p.storeName, vatRegistered: p.vatRegistered, identity: p.identity, mode: p.storeMode }),
         tableLabel: p.isTakeOut ? null : p.label,
