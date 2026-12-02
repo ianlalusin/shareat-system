@@ -65,12 +65,15 @@ const click = (el: Element | null) => act(async () => (el as HTMLElement).click(
 const by = (label: string) => host.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement | null;
 const sendBtn = () => [...host.querySelectorAll('button')].find((b) => /^Send refill/.test(b.textContent ?? '')) as HTMLButtonElement;
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))));
+const meat = (name: string) => [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button')].find((b) => b.textContent === name) as HTMLButtonElement; // T-670: a meat is a toggle
 const chip = (meat: string, flavour: string) => by(`Flavour ${flavour}, ${meat}`);
 
 describe('the Refills tab shows each meat\'s flavours and keeps one choice', () => {
   it('lists the orderable flavours under the meat that has them; a meat with none shows no chips; a sold-out flavour is not offered', async () => {
     await show(withFlavours(1));
     await click(by('Stand 7'));
+    await click(meat('Pork belly'));
+    await click(meat('Beef brisket'));
     expect(chip('Pork belly', 'Bulgogi')).not.toBeNull();
     expect(chip('Pork belly', 'Garlic')).not.toBeNull();
     expect(chip('Pork belly', 'Sold out sauce')).toBeNull();
@@ -81,6 +84,7 @@ describe('the Refills tab shows each meat\'s flavours and keeps one choice', () 
   it('picking a flavour replaces the previous one, and tapping the chosen one again clears it', async () => {
     await show(withFlavours(1));
     await click(by('Stand 7'));
+    await click(meat('Pork belly'));
     await click(chip('Pork belly', 'Bulgogi'));
     expect(chip('Pork belly', 'Bulgogi')!.getAttribute('aria-pressed')).toBe('true');
     await click(chip('Pork belly', 'Garlic'));
@@ -93,21 +97,21 @@ describe('the Refills tab shows each meat\'s flavours and keeps one choice', () 
   it('Send is blocked while a meat that needs a flavour has none; a meat with an optional flavour sends without one', async () => {
     await show(withFlavours(1));
     await click(by('Stand 7'));
-    await click(by('More Pork belly'));
+    await click(meat('Pork belly'));
     expect(sendBtn().disabled).toBe(true);
     await click(chip('Pork belly', 'Bulgogi'));
     expect(sendBtn().disabled).toBe(false);
     await click(chip('Pork belly', 'Bulgogi')); // cleared again: blocked again
     expect(sendBtn().disabled).toBe(true);
-    await click(by('Fewer Pork belly'));
-    await click(by('More Beef brisket')); // optional flavour: nothing needed
+    await click(meat('Pork belly')); // un-pick it
+    await click(meat('Beef brisket')); // optional flavour: nothing needed
     expect(sendBtn().disabled).toBe(false);
   });
 
   it('a required flavour on a meat with qty 0 does not block sending another meat', async () => {
     await show(withFlavours(1));
     await click(by('Stand 7'));
-    await click(by('More Chicken bulgogi'));
+    await click(meat('Chicken bulgogi'));
     expect(sendBtn().disabled).toBe(false);
   });
 
@@ -115,10 +119,10 @@ describe('the Refills tab shows each meat\'s flavours and keeps one choice', () 
     ACT.requestRefill.mockResolvedValue({ ok: true, wrote: true });
     await show(withFlavours(1));
     await click(by('Stand 7'));
-    await click(by('More Pork belly'));
+    await click(meat('Pork belly'));
     await click(chip('Pork belly', 'Bulgogi'));
     await click(chip('Pork belly', 'Garlic'));
-    await click(by('More Chicken bulgogi'));
+    await click(meat('Chicken bulgogi'));
     await click(sendBtn());
     await flush();
     const lines = (ACT.requestRefill.mock.calls[0]![0] as { lines: Record<string, unknown>[] }).lines;
@@ -133,14 +137,14 @@ describe('the payload builders', () => {
   const NOW = new Date('2026-11-07T12:00:00.000Z');
   const seq = (...xs: string[]) => () => xs.shift() ?? 'X';
   it('refillEvent and refillRequestInput carry optionValueIds only for a meat with a flavour', () => {
-    const cart = [{ itemId: IT.rePork, qty: 2, optionValueId: GARLIC }, { itemId: IT.reBulgogi, qty: 1 }];
+    const cart = [{ itemId: IT.rePork, qty: 1, optionValueId: GARLIC }, { itemId: IT.reBulgogi, qty: 1 }];
     const e = refillEvent({ personId: id(1), sessionId: id(2), cart, now: NOW, newId: seq('L1', 'L2') });
     expect((e.payload as { lines: unknown[] }).lines).toStrictEqual([
-      { lineId: 'L1', menuItemId: IT.rePork, qty: 2, optionValueIds: [GARLIC], addedAtDevice: NOW.toISOString() },
+      { lineId: 'L1', menuItemId: IT.rePork, qty: 1, optionValueIds: [GARLIC], addedAtDevice: NOW.toISOString() },
       { lineId: 'L2', menuItemId: IT.reBulgogi, qty: 1, addedAtDevice: NOW.toISOString() },
     ]);
     expect(refillRequestInput({ sessionId: id(2), cart, newId: seq('L1', 'L2') }).lines).toStrictEqual([
-      { lineId: 'L1', menuItemId: IT.rePork, qty: 2, optionValueIds: [GARLIC] },
+      { lineId: 'L1', menuItemId: IT.rePork, qty: 1, optionValueIds: [GARLIC] },
       { lineId: 'L2', menuItemId: IT.reBulgogi, qty: 1 },
     ]);
   });
@@ -155,7 +159,7 @@ describe('the payload builders', () => {
 });
 
 describe('the offline refill slip prints the flavour', () => {
-  it('"2 x Pork belly + Garlic" on the slip', async () => {
+  it('"Pork belly - Garlic" (a meat: no quantity, the flavour after a dash) on the slip', async () => {
     const meta = fakeMeta();
     const printLines = vi.fn(async () => 'printed' as const);
     await printOutageForEvent(
@@ -163,10 +167,10 @@ describe('the offline refill slip prints the flavour', () => {
         online: false, menu: withFlavours(1), stands: [], terminalNo: 2, layout: { width: 80, font: 'normal' }, copies: 1, sentAtLocal: '19:59', tableLabels: { [id(8101)]: '7' },
         printLines, getMeta: meta.getMeta, setMeta: meta.setMeta,
       } as never,
-      { kind: 'refill.requested', payload: { sessionId: id(8101), lines: [{ lineId: id(8201), menuItemId: IT.rePork, qty: 2, addedAtDevice: '2026-11-07T11:59:00.000Z', optionValueIds: [GARLIC] }] } },
+      { kind: 'refill.requested', payload: { sessionId: id(8101), lines: [{ lineId: id(8201), menuItemId: IT.rePork, qty: 1, addedAtDevice: '2026-11-07T11:59:00.000Z', optionValueIds: [GARLIC] }] } },
     );
     expect(printLines).toHaveBeenCalledTimes(1);
-    expect((printLines.mock.calls[0] as unknown as [string[]])[0].join('\n')).toContain('2 x Pork belly + Garlic');
+    expect((printLines.mock.calls[0] as unknown as [string[]])[0].join('\n')).toContain('Pork belly - Garlic');
     expect(ST.grill).toBeTruthy();
   });
 });

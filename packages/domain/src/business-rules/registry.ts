@@ -141,6 +141,16 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'pos',
   },
+  'pos.refill_side_max': {
+    label: 'Most of one side a single refill request can ask for',
+    help: 'A refill of a side (rice, cheese) can ask for several at once; this is the most of one side in one request. A meat refill is always one per request and ignores this.',
+    unit: 'count',
+    default: '20',
+    min: '1',
+    max: '99',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pos',
+  },
   'pos.offline_unsent_warn_amount': {
     label: 'Unsent offline sales that warn the manager',
     help: 'While the till has no internet, its sales wait on the tablet until they can be sent. When the sales waiting add up to this many pesos or more, the till shows a warning to call the manager. Selling continues; it only warns.',

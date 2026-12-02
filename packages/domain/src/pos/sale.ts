@@ -21,6 +21,8 @@ import { priceSession, type PricedSession } from './price';
 import { isUniqueViolation, lockOpenSession } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
+import { foldRefillPacing } from './refill-pacing';
+import { getRefillTimings } from './refill-timings';
 import { DEPOSIT_ALREADY_USED, DEPOSIT_MORE_THAN_BILL, DEPOSIT_MORE_THAN_HELD, DEPOSIT_NOT_SEATED, DEPOSIT_NOT_THIS_TABLE } from './reservations';
 import {
   audit,
@@ -467,6 +469,8 @@ const ticket = (r: Awaited<ReturnType<typeof posV2Repo.listQueuedLines>>[number]
   /** T-668: what is still to serve (a part-served line shows the rest); `orderedQty` is what the table asked for. */
   qty: r.line.qty - r.line.servedQty - r.line.cancelledQty, orderedQty: r.line.qty, servedQty: r.line.servedQty,
   note: r.line.note, stationId: r.line.kitchenStationId, addedAtDevice: r.line.addedAtDevice, askedBy: r.askedBy,
+  /** T-670: a refill of a side (rice, cheese) keeps its quantity on the card; a meat refill reads "Pork - Bulgogi" with none. */
+  isSide: r.refillIsSide === true,
 });
 
 /** T-643: append the names not already in `into`, ignoring case and spaces ("Garlic" and " garlic " are one flavour); the first spelling seen wins. */
@@ -496,7 +500,18 @@ export async function listRefillableTables(tx: Tx, actor: Actor, input: { storeI
       for (const id of r.seatFlavourIds) if (!have.seatFlavourIds.includes(id)) have.seatFlavourIds.push(id);
     }
   }
-  return { tables: [...byTable.values()] };
+  // T-670 S3 (Ian, 1 Dec 2026: "Warn staff, let them send"): each table carries its pacing facts and the store's timings so the Refills tab can WARN. Advisory: nothing here blocks or records anything.
+  const pacing = foldRefillPacing(await posV2Repo.refillPacingFacts(tx, actor.orgId, input.storeId));
+  const timings = await getRefillTimings(tx, actor.orgId, input.storeId, new Date());
+  // T-670 S2: a refill is never on the bill, so its quantity is added up here instead - the SERVED refills of each table, per meat (v1 kitchen: serving a refill increments the counts).
+  const served = new Map<string, { total: number; meats: { menuItemId: string; name: string; servedQty: number }[] }>();
+  for (const r of await posV2Repo.refillServedCounts(tx, actor.orgId, input.storeId)) {
+    const t = served.get(r.sessionId) ?? { total: 0, meats: [] };
+    t.total += r.servedQty;
+    t.meats.push({ menuItemId: r.menuItemId, name: r.name, servedQty: r.servedQty });
+    served.set(r.sessionId, t);
+  }
+  return { tables: [...byTable.values()].map((t) => ({ ...t, pacing: pacing.get(t.sessionId) ?? null, timings, served: served.get(t.sessionId) ?? { total: 0, meats: [] } })) };
 }
 
 export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: string; stationId?: string }) {

@@ -101,7 +101,7 @@ const lineSpec: Spec = {
   req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time },
   opt: { variantId: uuid, note: str, optionValueIds: list(uuid, MAX_ITEMS) },
 };
-const refillLineSpec: Spec = { req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time }, opt: { optionValueIds: list(uuid, 1) } }; // T-566: at most one flavour
+const refillLineSpec: Spec = { req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time }, opt: { optionValueIds: list(uuid, 1), note: str } }; // T-566: at most one flavour; T-670: an optional per-meat note
 
 /** T-576: `replayApprovedBy` is set only by a manager's replay of a quarantined line action, `madeOnPairingId` only by the inbox; both are always overwritten after the payload, so a payload can never name them (and the schema refuses the keys anyway). */
 type Base = { storeId: string; pairingId: string; replayApprovedBy?: string; madeOnPairingId?: string };

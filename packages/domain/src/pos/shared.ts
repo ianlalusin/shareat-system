@@ -166,9 +166,12 @@ export type LoadedLine = posV2Repo.TableSessionLineRow & { discounts: posV2Repo.
  * The session's lines in creation order, each with its ACTIVE discounts in creation order. ⭐ T-668 (money): `qty` here is what is CHARGED, `qty - cancelled_qty`
  * (the row's own qty never changes); a line with none of it left is dropped. Every reader that prices a line goes through this, so a part-cancelled line bills only
  * what was not cancelled (Ian, 30 Nov 2026: "Charge only what was served").
+ * ⭐ T-670 S2 (Ian, 1 Dec 2026: "dont add the free refill lines onto the bill"): a REFILL line is never part of the bill. It stays on the kitchen board, the refill queue and the refill
+ * counts (they read the rows directly); it is not here, so no bill, receipt, discount, X/Z or refund can ever pick it up.
  */
 export async function loadLiveLines(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<LoadedLine[]> {
   const lines = (await posV2Repo.listSessionLines(tx, orgId, storeId, sessionId))
+    .filter((l) => l.kind !== 'refill')
     .filter((l) => l.cancelledQty < l.qty)
     .map((l) => ({ ...l, qty: l.qty - l.cancelledQty }));
   const discounts = (await posV2Repo.listLineDiscounts(tx, orgId, storeId, lines.map((l) => l.id))).filter((d) => d.status === 'active');
