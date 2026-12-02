@@ -42,6 +42,8 @@ async function setup(f: Fx) {
     await openStand(tx, f.counter, { ...base, sessionId, mode: 'dine_in', standId: st.id, headsCashier: 2, openedAtDevice: nowIso() });
     await addLines(tx, f.counter, { ...base, sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 2, addedAtDevice: nowIso() }] });
   });
+  // T-670 S4: a refill offers only the flavours its package allows, so the package is linked to the same flavour list (a link with no rows = every flavour on it).
+  await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, status, created_by) values (${f.orgId}, ${bulgogi.groupId}, ${f.menu.unli.itemId}, 'active', ${f.personId})`;
   const server = await makeServer0240(f);
   return { refill, bulgogi: bulgogi.valueId, sessionId, server, rice: f.menu.refillRice.itemId };
 }

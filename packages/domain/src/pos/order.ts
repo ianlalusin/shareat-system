@@ -14,6 +14,7 @@ import { standLabel } from './stand-label';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
 import { refillLineName } from './refill-text';
+import { packageAllows, packageFlavours, type FlavourRef } from './refill-flavours';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
@@ -139,12 +140,17 @@ const lineName = (item: ProjectedItem, variant: ProjectedVariant, names: readonl
  * T-566: a refill carries at most ONE flavour (an option value of the meat's variant), required when a group with a flavour on sale has `minSelections` above 0
  * (v1 `requiresFlavor`). The allowed / on-sale / group-max rules are `optionDelta`'s; only its sentence is v1's. The refill is free: the delta is dropped.
  */
-function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined): string[] {
+function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined, pkg: readonly FlavourRef[]): string[] {
   const ids = [...new Set(chosen ?? [])];
   if (ids.length > 1) throw refuse('pos: one flavour per refill', `Choose one flavour for ${item.name}.`);
+  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): what a refill offers is the meat's own flavours that the table's package also allows. A package with NO flavour links = no limit (v1; BOSS audit ruling): the meat's own flavours.
   if (ids.length === 0) {
-    if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
+    if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable && packageAllows(pkg, v)))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
     return [];
+  }
+  const asked = variant.optionGroups.flatMap((g) => g.values).find((v) => v.id === ids[0]);
+  if (asked !== undefined && !packageAllows(pkg, asked)) {
+    throw refuse('pos: flavour not in the package', `${asked.name} is not one of the flavours this table's package allows.`);
   }
   try {
     optionDelta(item, variant, ids);
@@ -198,6 +204,8 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
 
+const ONE_PACKAGE = 'This table already has a package. To change it, cancel the package line first.';
+
 /**
  * R4: prices and writes the new lines of one session (the session is already locked and open). A package line's input qty is the HEADS; a
  * "(up to N)" bundle becomes one line qty 1 at the bundle amount plus, above N heads, a second line at the extra-head amount whose id is
@@ -211,6 +219,9 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, ctx.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));
   const written: posV2Repo.NewSessionLine[] = [];
   let fresh = 0;
+  let newPackages = 0;
+  let hasPackage: boolean | undefined;
+  const tableHasPackage = async (): Promise<boolean> => (hasPackage ??= (await loadLiveLines(tx, actor.orgId, ctx.storeId, session.id)).some((l) => l.kind === 'package'));
   // T-654 S2: what the store had marked sold out AT THE MOMENT OF EACH LINE (its own device time), read once per distinct moment (and only for a line that is new).
   const soldAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
   for (const s of shaped) {
@@ -231,6 +242,12 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     if (isSoldOut(sold.marks, item.id, variant.id)) throw refuse('pos: sold out today', soldOutSentence(item.name));
     if (item.itemType === 'refill') throw refuse('pos: refill via addLines', `${item.name} is a refill: ask for it from the refill screen.`);
     if (item.itemType === 'package' && session.mode !== 'dine_in') throw refuse('pos: package on take-out', 'A package can only be sold to a table, not take-out.');
+    // T-670 S5 (Ian, 2 Dec 2026: "only 1 package is allowed per table also"): a table carries ONE package. A second package, or another variant of it, is refused whoever adds it
+    // (cashier, server phone, lobby seat, a replayed outbox): this one function writes them all. A package line already cancelled (voided) does not count.
+    if (item.itemType === 'package') {
+      if (newPackages > 0 || (await tableHasPackage())) throw refuse('pos: one package per table', ONE_PACKAGE);
+      newPackages++;
+    }
     if (offer.amount === null) throw refuse('pos: no amount', `${item.name} has no price here yet.`);
     const { delta, names } = optionDelta(item, variant, s.l.optionValueIds);
     const base = lineName(item, variant, names);
@@ -546,7 +563,8 @@ export async function requestRefill(
   }
   await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
   const live = await loadLiveLines(tx, actor.orgId, input.storeId, sessionId);
-  const packageVariants = new Set(live.filter((l) => l.kind === 'package').map((l) => l.menuItemVariantId));
+  const packageLines = live.filter((l) => l.kind === 'package');
+  const packageVariants = new Set(packageLines.map((l) => l.menuItemVariantId));
   const menus = new MenuAt(tx, actor.orgId, input.storeId);
   const rows: posV2Repo.NewSessionLine[] = [];
   const soldRefillsAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
@@ -573,7 +591,9 @@ export async function requestRefill(
     } else if (s.qty !== 1) {
       throw refuse('pos: one per meat', `${item.name} is one refill per request. Ask again for another.`);
     }
-    const chosen = refillFlavour(item, variant, s.l.optionValueIds);
+    // T-670 S4: the flavours come from the table's package (a legacy session holding several uses the FIRST that lists this meat).
+    const pkgVariant = packageLines.map((l) => menu.menu.items.flatMap((i) => i.variants).find((v) => v.id === l.menuItemVariantId)).find((v) => v !== undefined && v.refillItemIds.includes(item.id));
+    const chosen = refillFlavour(item, variant, s.l.optionValueIds, packageFlavours(pkgVariant));
     const flavourNames = variant.optionGroups.flatMap((g) => g.values.filter((v) => chosen.includes(v.id)).map((v) => v.name));
     rows.push({
       id: s.lineId, orgId: actor.orgId, storeId: input.storeId, sessionId, kind: 'refill', menuItemId: item.id, menuItemVariantId: variant.id,

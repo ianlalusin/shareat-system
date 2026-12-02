@@ -72,6 +72,7 @@ const alias = {
   '@shareat/domain/pos/stand-label': `${root}packages/domain/src/pos/stand-label.ts`,
   // T-670 - how a refill reads and when a refill is early: db-free leaves the POS tablet bundle imports; exact entries before the bare name.
   '@shareat/domain/pos/refill-text': `${root}packages/domain/src/pos/refill-text.ts`,
+  '@shareat/domain/pos/refill-flavours': `${root}packages/domain/src/pos/refill-flavours.ts`,
   '@shareat/domain/pos/refill-pacing': `${root}packages/domain/src/pos/refill-pacing.ts`,
   '@shareat/domain/pos/id-mask': `${root}packages/domain/src/pos/id-mask.ts`,
   // T-651 - the menu order rule, a db-free leaf the POS tablet bundle imports; exact entry before the bare name.
