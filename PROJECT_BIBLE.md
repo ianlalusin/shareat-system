@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1839` 13. Decision log
-- `1840–1859` 14. Amendment protocol
-- `1860–1864` 15. Engineering standards — the industry practices this project follows
-  - `1865–1870` 15.1 Build order: walking skeleton first
-  - `1871–1882` 15.2 Golden-master testing — the most important practice here
-  - `1883–1891` 15.3 Strangler Fig, not big-bang cutover
-  - `1892–1896` 15.4 No dual-write
-  - `1897–1905` 15.5 Expand/contract migrations
-  - `1906–1914` 15.6 Observability from day zero, not later
-  - `1915–1919` 15.7 CI gates
-  - `1920–1924` 15.8 Backups and a tested restore
-  - `1925–1929` 15.9 Twelve-Factor config
-  - `1930–1937` 15.10 Append-only ledgers — but not event sourcing
-  - `1938–1942` 15.11 Defence in depth
-  - `1943–1971` 15.12 Skills are lenses, not assurance
-  - `1972–1978` 15.13 Reconciliation is a permanent feature
-- `1979–1983` 16. The accounting spine
-  - `1984–2015` 16.0 What we are actually fixing — the diagnosis
-  - `2016–2059` 16.1 The ten invariants — non-negotiable
-  - `2060–2074` 16.2 The oracle: how "correct" is tested
-  - `2075–2096` 16.3 The model — header + lines, not legs
-  - `2097–2116` 16.4 Deliberately simpler than ERPNext
-  - `2117–2186` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2187–2211` 16.6 What v1 already gets right — preserve the intent
-  - `2212–2233` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2234–2248` 16.8 What v1's accounting already gets right
-  - `2249–2292` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2293–2343` 16.10 Posting patterns — one canonical pattern per business event
-  - `2344–2376` 16.11 Inventory's accounting integration
+- `1350–1840` 13. Decision log
+- `1841–1860` 14. Amendment protocol
+- `1861–1865` 15. Engineering standards — the industry practices this project follows
+  - `1866–1871` 15.1 Build order: walking skeleton first
+  - `1872–1883` 15.2 Golden-master testing — the most important practice here
+  - `1884–1892` 15.3 Strangler Fig, not big-bang cutover
+  - `1893–1897` 15.4 No dual-write
+  - `1898–1906` 15.5 Expand/contract migrations
+  - `1907–1915` 15.6 Observability from day zero, not later
+  - `1916–1920` 15.7 CI gates
+  - `1921–1925` 15.8 Backups and a tested restore
+  - `1926–1930` 15.9 Twelve-Factor config
+  - `1931–1938` 15.10 Append-only ledgers — but not event sourcing
+  - `1939–1943` 15.11 Defence in depth
+  - `1944–1972` 15.12 Skills are lenses, not assurance
+  - `1973–1979` 15.13 Reconciliation is a permanent feature
+- `1980–1984` 16. The accounting spine
+  - `1985–2016` 16.0 What we are actually fixing — the diagnosis
+  - `2017–2060` 16.1 The ten invariants — non-negotiable
+  - `2061–2075` 16.2 The oracle: how "correct" is tested
+  - `2076–2097` 16.3 The model — header + lines, not legs
+  - `2098–2117` 16.4 Deliberately simpler than ERPNext
+  - `2118–2187` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2188–2212` 16.6 What v1 already gets right — preserve the intent
+  - `2213–2234` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2235–2249` 16.8 What v1's accounting already gets right
+  - `2250–2293` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2294–2344` 16.10 Posting patterns — one canonical pattern per business event
+  - `2345–2377` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1836,6 +1836,7 @@ just a patch.**
 | 503 | 2026-12-01 | **ONE MENU GROUP; REFILL TIMINGS ARE PER STORE; A "SET UP THIS STORE MENU" CHECKLIST (T-669).** The sidebar has one Menu group: Items, Prices & menu hours, Tables (the Stores picker, each store page holds its Tables section), Refill rules and Kitchen stations. Refill pacing is a real setting and all three values are **store scoped**: seconds a table waits after its last SERVED refill (default 60, 0 = none), minutes a refill may sit in the kitchen (10) and minutes a first serving may stay pending (20), kept on `pos_stores` (MIGRATION 0304, CHECK 0..600 s and 1..120 min), saved on `/menu/refill-rules` with "Copy from another store", capability `manage_store_settings`, one audit row (`pos.refill_timings_set`) per change; `getRefillTimings(tx, orgId, storeId, at)` is the one reader (T-670 uses it). There is no org-level refill rule. The POS only WARNS on them, never blocks (Ian, 1 Dec 2026, "Warn staff, let them send"; built in T-670). The store page gains a checklist computed on read, never stored: items priced, menu hours, kitchen stations with routed items, tables, refill rules, a cashier tablet, each with a link to its screen. Ian, 30 Nov 2026: "Yes — go ahead … Go ahead and write T-669 as you described", and earlier "store scoped". | Ian | C:/shareat/669-spec.md |
 | 504 | 2026-12-01 | **REFILLS WORK LIKE v1: ONE PER MEAT, SIDES KEEP A QUANTITY, NEVER ON THE BILL, PACING WARNINGS ONLY (T-670, MIGRATION 0306).** **S1:** `menu_items.refill_is_side` (default false; only a refill may carry it, a CHECK says so; ticked on the item page, audited with the item edit). A meat refill request line must be qty 1 (refused in plain words); a side is 1 up to the business rule `pos.refill_side_max` (default 20, set on Business rules, no number in the code; the tablet reads it from the snapshot). On the Refills tab meats are toggles with one flavour pill and an optional note each; sides sit in their own Sides list with a - / + stepper; a meat and a side are never in one request (two requests). A refill line is stored as "Pork - Bulgogi" (flavour after a dash); the kitchen card, refill queue and outage slip read "Pork - Bulgogi" for a meat (no quantity) and "Rice 3" for a side; an old meat refill with a quantity above 1 keeps its number. **S2:** a refill is on no bill, receipt, reprint, X, Z or refund: `loadLiveLines` (completeSale, getSessionBill, line discounts, followHeads) and `listReceiptLines` (receipts list, reprint, find-a-receipt, refund; a refill line frozen on an old receipt is hidden too) drop kind `refill`, and the tablet projection drops a cached one. The kitchen board and refill queue still show refills, and the SERVED ones are counted per table and meat for reports (shown on the Refills tab as "Served so far"). **S3:** advisory only. Each refill table carries its pacing facts and the store timings (one function, `getRefillTimings`, defaults 60 s / 10 min / 20 min until T-669 S2 supplies the store's own); the Refills tab shows "Pork was served 40 s ago", "Pork is still in the kitchen (6 min)", "First serving not out yet (12 min)" on the meat button and again before Send (first tap shows "Send anyway", second sends); the server records and blocks nothing. | Ian, 1 Dec 2026: *"see how v1 sends refill refills are always 1 per order take out the qty. study the whole package, flavor, refill workflow and relationship in v1 and implement in v2"* · *"dont add the free refill lines onto the bill"* · *"Meats 1, sides keep a quantity"* · POS pacing: *"Warn staff, let them send"* · repeat first order: *"No"*. v1 sends one ticket per meat, qty 1, one flavour each; "other refills" (rice, cheese) keep a +/- quantity (v1 cap 20). Not built: the customer app hard per-diner block (no table session there yet), repeat first order (Ian: No), v1 empty-list-means-all-refills sentinel (v2 explicit package-to-refill list is stricter). Spec: C:\shareat\670-spec.md. | Yes: code only; the column stays (default false) |
 | 505 | 2026-12-02 | **POS RESTAURANT WORKFLOW COPIES v1 (T-671 S1-S3).** Ian, 2 Dec 2026: "actually everything v1 does is how actually we run resto you can copy that and improve from that without deviating". (1) **Head count - "Yes, exactly like v1"**: the server's Heads pad starts BLANK (never the cashier's number); a dine-in package table cannot be billed until a server has counted (the till's Pay is off and `completeSale` refuses online with "Waiting for the server to confirm the head count."; a sale already taken offline is recorded, never refused - but the `offline` flag is honoured only when the sale was taken at least 2 minutes before the server received it); billed heads stay the higher of the two counts; our improvement: a manager (or `record_sale` + a manager PIN) can unlock with a reason, audited `pos.heads_unlocked` (online only). (2) **Void a whole table - "Like v1: reason only"**: any holder of `record_sale` voids a whole unpaid table with a reason (Customer left / Wrong table / Test / Other + text), no manager PIN, online or offline through the outbox; `pos.session_voided` keeps who and why; line voids keep their store PIN setting; narrows rows 351 and 356. (3) **Auto-print - "Per-store setting, default like v1 (off)"**: `pos_terminals.auto_print_receipt` (migration 0307, default false) beside paper and copies, set on the Tablets page; when off the receipt screen shows Print receipt. | Ian | C:shareat71-spec.md |
+| 506 | 2026-12-02 | **A REFILL OFFERS ONLY THE FLAVOURS THE PACKAGE ALLOWS; ONE PACKAGE PER TABLE (T-670 S4/S5, no migration).** Ian: *"Only flavours the package allows"* and *"only 1 package is allowed per table also"* / *"1 table cant order more than 1 package"*. **S4:** a refill meat offers (its own allowed flavours) ∩ (the flavours the table's package allows), by id (the one flavour list) or, for stores still on old per-item groups, by name. ⭐ BOSS audit ruling, 3 Dec 2026 (v1-faithful: v1 reads an empty allowed list as "no limit"): a package with NO flavour links does NOT strip flavours — its refills keep the meat's own flavours exactly as before S4 (required-check unchanged); only a package WITH links narrows, and links sharing none of the meat's give a plain refill. `requestRefill` refuses a flavour outside the intersection in plain words ("Garlic is not one of the flavours this table's package allows."). One pure module, `packages/domain/src/pos/refill-flavours.ts`, serves the domain and the tablet (`refillMeats`). **S5:** `writeLines` (the one function behind seating, Add items, the server phone, the lobby seat and a replayed outbox) refuses a new package line when the table already holds a live package or the same request carries two: *"This table already has a package. To change it, cancel the package line first."* (no change-package flow exists yet); a replayed original package line is still acknowledged; a voided package does not count. The Add-items picker hides packages on a table that has one and the seat cart takes one package. Existing sessions holding several packages are untouched; refills use the FIRST package that lists the meat. Tests `t670-s4-package-flavours.test.ts` (5, incl. inbox quarantine), `t670-s5-one-package.test.ts` (6, incl. another variant + inbox quarantine) + 2 screen tests, mutants in the file headers; tests that built a second package through addLines now build that legacy shape in SQL. | Ian's two instructions (2 Dec 2026) plus the BOSS audit ruling (3 Dec 2026): v1 reads an empty allowed list as no limit; one package per table until a change-package flow exists. | Yes: code only, no migration |
 
 ## 14. Amendment protocol
 
