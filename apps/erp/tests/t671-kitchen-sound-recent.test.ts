@@ -10,7 +10,7 @@
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { id, minutesAgo, STORE, ticket } from './helpers/t529-fixtures';
+import { id, MENU, minutesAgo, ST, STORE, ticket } from './helpers/t529-fixtures';
 
 const ACT = vi.hoisted(() => ({ serveLine: vi.fn(), serveAll: vi.fn(), cancelLine: vi.fn(), recently: vi.fn(), recall: vi.fn() }));
 vi.mock('../src/app/pos/kitchen/actions', () => ({
@@ -160,6 +160,66 @@ describe('the new-ticket beep', () => {
   });
 });
 
+describe('audit fixes: the station chip, cancelled lines, keyboard unlock', () => {
+  const GRILL1 = ticket({ sessionId: A, standNumber: 7, name: 'Pork belly', stationId: ST.grill, addedAtDevice: minutesAgo(9) });
+  const DRINK1 = ticket({ sessionId: A, standNumber: 7, name: 'Cola', stationId: ST.drinks, addedAtDevice: minutesAgo(8) });
+  const GRILL2 = ticket({ sessionId: id(8003), standNumber: 4, name: 'Chicken', stationId: ST.grill, addedAtDevice: minutesAgo(1) });
+  const DRINK2 = ticket({ sessionId: id(8003), standNumber: 4, name: 'Iced tea', stationId: ST.drinks, addedAtDevice: minutesAgo(1) });
+  const withMenu = (o: Partial<PosContextValue>) => ctx({ held, ordersSnapshot: { stands: [], menu: MENU as never }, ...o });
+  const chip = (label: string) => [...host.querySelectorAll('[aria-label="Station"] button')].find((b) => b.textContent?.trim() === label) as HTMLButtonElement;
+
+  it('the beep is for the SELECTED station only: a new drinks ticket is silent on Grill, a new grill ticket beeps, switching chips never beeps for what was already on the board', async () => {
+    await show(withMenu({ kitchenQueue: [GRILL1, DRINK1] }));
+    await tap();
+    await flush();
+    await click(chip('Grill'));
+    await show(withMenu({ kitchenQueue: [GRILL1, DRINK1], stateVersion: 2 }));
+    await show(withMenu({ kitchenQueue: [GRILL1, DRINK1, DRINK2], stateVersion: 3 }));
+    expect(AUDIO.beeps, 'a drinks ticket while Grill is selected: silent').toBe(0);
+    await show(withMenu({ kitchenQueue: [GRILL1, DRINK1, DRINK2, GRILL2], stateVersion: 4 }));
+    expect(AUDIO.beeps, 'a grill ticket: one beep').toBe(1);
+    await click(chip('Drinks'));
+    await show(withMenu({ kitchenQueue: [GRILL1, DRINK1, DRINK2, GRILL2], stateVersion: 5 }));
+    expect(AUDIO.beeps, 'switching to Drinks does not beep for the drinks tickets already seen').toBe(1);
+  });
+
+  it('a key press unlocks the sound just like a tap', async () => {
+    await show(ctx({ kitchenQueue: [PORK], held }));
+    expect(hint()).toBeDefined();
+    await act(async () => {
+      AUDIO.tapped = true;
+      document.dispatchEvent(new Event('keydown', { bubbles: true }));
+    });
+    await flush();
+    expect(hint()).toBeUndefined();
+  });
+
+  const row = (lineId: string, o: Record<string, unknown>) => ({ lineId, sessionId: A, standNumber: 7, sessionMode: 'dine_in', stationId: ST.grill, status: 'served', kind: 'item', name: 'Pork belly', qty: 1, servedAtDevice: new Date().toISOString(), servedBy: 'Kit Kitchen', ...o });
+
+  it('Recently served follows the selected station chip and labels cancelled lines (no Recall on them)', async () => {
+    const G = row(id(9101), { name: 'Pork belly' });
+    const D = row(id(9102), { name: 'Cola', stationId: ST.drinks });
+    const DX = row(id(9103), { name: 'Iced tea', stationId: ST.drinks, status: 'cancelled' });
+    ACT.recently.mockResolvedValue({ ok: true, tickets: [G, D, DX] });
+    await show(withMenu({ kitchenQueue: [GRILL1] }));
+    await click(chip('Drinks'));
+    await click(button(/Recently served/)!);
+    await flush();
+    const shown = [...host.querySelectorAll('[aria-label="Recently served"] li')].map((li) => li.getAttribute('data-line'));
+    expect(shown).toEqual([D.lineId, DX.lineId]);
+    const cancelled = host.querySelector(`[data-line="${DX.lineId}"]`)!;
+    expect(cancelled.textContent).toContain('cancelled');
+    expect(cancelled.textContent).toContain('Cancelled');
+    expect(cancelled.querySelector('button')).toBeNull();
+    expect(host.querySelector(`[data-line="${D.lineId}"] button`)).not.toBeNull();
+    await click(button(/Back to the board/)!);
+    await click(chip('All'));
+    await click(button(/Recently served/)!);
+    await flush();
+    expect(host.querySelectorAll('[aria-label="Recently served"] li')).toHaveLength(3);
+  });
+});
+
 describe('Recently served', () => {
   const SERVED = { lineId: id(9001), sessionId: A, standNumber: 7, sessionMode: 'dine_in', kind: 'item', name: 'Pork belly', qty: 2, servedAtDevice: new Date(Date.now() - 20 * 60_000).toISOString(), servedBy: 'Kit Kitchen' };
   const SERVED2 = { ...SERVED, lineId: id(9002), standNumber: null, sessionMode: 'take_out', name: 'Cola', qty: 1 };
@@ -221,6 +281,6 @@ describe('Recently served', () => {
   it('an empty list says so in one line', async () => {
     ACT.recently.mockResolvedValue({ ok: true, tickets: [] });
     await open();
-    expect(host.textContent).toContain('Nothing was served in the last 2 hours.');
+    expect(host.textContent).toContain('Nothing was served or cancelled in the last 2 hours.');
   });
 });
