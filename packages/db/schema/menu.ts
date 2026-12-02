@@ -131,6 +131,8 @@ export const menuItems = pgTable(
     soldInPackageSession: boolean('sold_in_package_session').notNull().default(false),
     /** v1 `customerEnabled`: whether a diner may order it. Not an offer column (R5). */
     dinerOrderable: boolean('diner_orderable').notNull().default(true),
+    /** T-670, migration 0306: a refill item that is a SIDE (rice, cheese): it keeps a quantity on a refill request; a meat refill is always 1. Only for item_type 'refill'. */
+    refillIsSide: boolean('refill_is_side').notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
     status: text('status', { enum: MENU_STATUSES }).notNull().default('active'),
     createdBy: uuid('created_by')
@@ -147,6 +149,7 @@ export const menuItems = pgTable(
     check('menu_items_name_not_blank_check', sql`length(trim(${t.name})) > 0`),
     check('menu_items_item_type_check', sql`${t.itemType} in ('a_la_carte','package','refill')`),
     check('menu_items_status_check', sql`${t.status} in ('active','retired')`),
+    check('menu_items_refill_side_check', sql`${t.itemType} = 'refill' OR NOT ${t.refillIsSide}`),
     check(
       'menu_items_refill_not_sold_check',
       sql`${t.itemType} <> 'refill' OR (NOT ${t.soldALaCarte} AND NOT ${t.soldInPackageSession})`,

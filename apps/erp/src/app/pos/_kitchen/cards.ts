@@ -3,6 +3,7 @@
  * ITS OWN station's SLA (read from the menu's stations, never a number in this file), refill lines tagged. No React, no clock: `nowMs` comes in.
  */
 import { standLabel } from '@shareat/domain/pos/stand-label';
+import { refillText } from '@shareat/domain/pos/refill-text';
 import type { MenuMetaStation } from './menu-meta';
 
 /** T-524 `listKitchenQueue` ticket (`packages/domain/src/pos/sale.ts`). */
@@ -23,6 +24,8 @@ export interface KitchenTicket {
   /** T-668: `qty` above is what is STILL TO SERVE; these are what the table asked for and what is already out (an older body has neither). */
   orderedQty?: number;
   servedQty?: number;
+  /** T-670: a refill of a side (rice, cheese). A meat refill is one and prints without a number. */
+  isSide?: boolean;
 }
 export interface KitchenCardLine {
   lineId: string;
@@ -31,6 +34,8 @@ export interface KitchenCardLine {
   note: string | null;
   tag: 'Refill' | null;
   stationId: string | null;
+  /** T-670: false for a refill, whose name already reads "Pork - Bulgogi" (a meat) or "Rice 3" (a side). */
+  qtyShown: boolean;
 }
 export interface KitchenCard {
   sessionId: string;
@@ -78,7 +83,10 @@ export function buildKitchenCards(
         ageMinutes,
         ageLabel: `${ageMinutes} min`,
         late,
-        lines: lines.map((l) => ({ lineId: l.lineId, name: l.name, qty: l.qty, note: l.note, tag: l.kind === 'refill' ? ('Refill' as const) : null, stationId: l.stationId })),
+        lines: lines.map((l) => {
+          const refill = l.kind === 'refill';
+          return { lineId: l.lineId, name: refill ? refillText({ name: l.name, qty: l.qty, isSide: l.isSide === true }) : l.name, qty: l.qty, note: l.note, tag: refill ? ('Refill' as const) : null, stationId: l.stationId, qtyShown: !refill };
+        }),
       };
     });
 }

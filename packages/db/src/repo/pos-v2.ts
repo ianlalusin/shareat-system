@@ -55,7 +55,7 @@ import {
   type TableSessionRow,
 } from '../../schema/pos-v2';
 import { employments } from '../../schema/employment';
-import { menuOptionGroups, menuOptionValues } from '../../schema/menu';
+import { menuItems, menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
 import { tenders } from '../../schema/pos-v1';
@@ -759,9 +759,10 @@ export async function listOpenSessionsWithStand(tx: Tx, orgId: string, storeId: 
 /** Session lines of a store still queued (kitchen), optionally one station, optionally only refills; voided sessions left out. */
 export async function listQueuedLines(tx: Tx, orgId: string, storeId: string, o: { stationId?: string; refillsOnly?: boolean } = {}) {
   return tx
-    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName })
+    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId))) // T-670: a refill SIDE keeps its quantity on the card
     .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
     .leftJoin(persons, and(eq(persons.orgId, tableSessionLines.orgId), eq(persons.id, tableSessionLines.addedBy)))
     .where(
@@ -1839,10 +1840,11 @@ export type PosSalesReceiptLineRow = typeof posSalesReceiptLines.$inferSelect;
 /** The lines of some receipts, in receipt line order: what a refund's quantity and money caps are read from. */
 export async function listReceiptLines(tx: Tx, orgId: string, receiptIds: readonly string[]): Promise<PosSalesReceiptLineRow[]> {
   if (receiptIds.length === 0) return [];
+  // T-670 S2 (Ian, 1 Dec 2026: "dont add the free refill lines onto the bill"): a free refill line frozen onto a receipt BEFORE this rule is never shown, reprinted or refunded.
   return tx
     .select()
     .from(posSalesReceiptLines)
-    .where(and(eq(posSalesReceiptLines.orgId, orgId), inArray(posSalesReceiptLines.receiptId, [...receiptIds])))
+    .where(and(eq(posSalesReceiptLines.orgId, orgId), inArray(posSalesReceiptLines.receiptId, [...receiptIds]), ne(posSalesReceiptLines.kind, 'refill')))
     .orderBy(asc(posSalesReceiptLines.receiptId), asc(posSalesReceiptLines.lineNo));
 }
 
@@ -2063,6 +2065,53 @@ export async function closeDeposits(tx: Tx, orgId: string, storeId: string, dayC
     .where(and(eq(posReservationDeposits.orgId, orgId), eq(posReservationDeposits.storeId, storeId), inArray(posReservationDeposits.id, [...ids]), isNull(posReservationDeposits.dayCloseId)))
     .returning({ id: posReservationDeposits.id });
   return rows.length;
+}
+
+/**
+ * T-670 S2: how many of each meat (and side) a table has had SERVED as a refill. Refills are never on the bill (Ian, 1 Dec 2026: "dont add the free refill lines onto the
+ * bill"), so their counts live here, read from the served part of the refill lines (served_qty). One row per table and refill item, a table with none served is absent.
+ * `sessionId` narrows it to one table.
+ */
+export async function refillServedCounts(tx: Tx, orgId: string, storeId: string, o: { sessionId?: string } = {}) {
+  const rows = (await tx.execute(sql`
+    select l.session_id as session_id, l.menu_item_id as menu_item_id, i.name as name, sum(l.served_qty)::int as served_qty
+      from table_session_lines l
+      join menu_items i on i.org_id = l.org_id and i.id = l.menu_item_id
+     where l.org_id = ${orgId} and l.store_id = ${storeId} and l.kind = 'refill' and l.served_qty > 0
+       ${o.sessionId ? sql`and l.session_id = ${o.sessionId}` : sql``}
+     group by l.session_id, l.menu_item_id, i.name
+     order by l.session_id, i.name`)) as unknown as { session_id: string; menu_item_id: string; name: string; served_qty: number }[];
+  return rows.map((r) => ({ sessionId: r.session_id, menuItemId: r.menu_item_id, name: r.name, servedQty: Number(r.served_qty) }));
+}
+
+/**
+ * T-670 S3: what the POS needs to WARN (never block) about refill pacing - the package and refill lines of every OPEN dine-in table, with when each was asked for and last
+ * served. Cancelled lines are left out. The domain folds these into one `pacing` per table.
+ */
+export async function refillPacingFacts(tx: Tx, orgId: string, storeId: string) {
+  return tx
+    .select({
+      sessionId: tableSessionLines.sessionId,
+      kind: tableSessionLines.kind,
+      menuItemId: tableSessionLines.menuItemId,
+      qty: tableSessionLines.qty,
+      servedQty: tableSessionLines.servedQty,
+      cancelledQty: tableSessionLines.cancelledQty,
+      addedAtDevice: tableSessionLines.addedAtDevice,
+      servedAtDevice: tableSessionLines.servedAtDevice,
+    })
+    .from(tableSessionLines)
+    .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .where(
+      and(
+        eq(tableSessionLines.orgId, orgId),
+        eq(tableSessionLines.storeId, storeId),
+        eq(tableSessions.status, 'open'),
+        eq(tableSessions.mode, 'dine_in'),
+        inArray(tableSessionLines.kind, ['package', 'refill']),
+        sql`${tableSessionLines.cancelledQty} < ${tableSessionLines.qty}`,
+      ),
+    );
 }
 
 export type PosSalesReceiptLineDiscountRow = typeof posSalesReceiptLineDiscounts.$inferSelect;

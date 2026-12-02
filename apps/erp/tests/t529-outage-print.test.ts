@@ -225,8 +225,9 @@ describe('OFFLINE: a refill prints one refill slip', () => {
   it('one slip with the table and the meats, formatted with formatRefillSlip', async () => {
     const { printOutageForEvent } = await load();
     const { d, printLines } = deps({ copies: 1 });
-    const res = await printOutageForEvent(d, { kind: 'refill.requested', payload: { sessionId: SESSION, lines: [line(IT.rePork, 2), line(IT.reBulgogi, 1)] } });
-    const expected = formatRefillSlip({ tableLabel: '7', sentAtLocal: '19:59', items: [{ name: 'Pork belly', qty: 2 }, { name: 'Chicken bulgogi', qty: 1 }], offline: true }, LAYOUT);
+    const res = await printOutageForEvent(d, { kind: 'refill.requested', payload: { sessionId: SESSION, lines: [line(IT.rePork, 1), line(IT.reBulgogi, 1)] } });
+    // T-670: a meat reads by its name alone ("Pork belly"), no quantity.
+    const expected = formatRefillSlip({ tableLabel: '7', sentAtLocal: '19:59', items: [{ name: 'Pork belly', qty: 1, text: 'Pork belly', note: null }, { name: 'Chicken bulgogi', qty: 1, text: 'Chicken bulgogi', note: null }], offline: true }, LAYOUT);
     expect(printLines).toHaveBeenCalledTimes(1);
     expect(printLines).toHaveBeenCalledWith(expected, { copies: 1 });
     expect(res).toEqual({ printed: 1, failed: [], message: null });
@@ -235,8 +236,21 @@ describe('OFFLINE: a refill prints one refill slip', () => {
   it('a refill of an item this tablet does not know still prints (as Unknown item)', async () => {
     const { printOutageForEvent } = await load();
     const { d, printLines } = deps();
-    await printOutageForEvent(d, { kind: 'refill.requested', payload: { sessionId: SESSION, lines: [{ ...line(IT.rePork, 2), menuItemId: id(777777) }] } });
-    expect(printLines.mock.calls[0]![0].join('\n')).toContain('2 x Unknown item');
+    await printOutageForEvent(d, { kind: 'refill.requested', payload: { sessionId: SESSION, lines: [{ ...line(IT.rePork, 1), menuItemId: id(777777) }] } });
+    expect(printLines.mock.calls[0]![0].join('\n')).toContain('Unknown item');
+  });
+  // T-670 S1 (Ian, 1 Dec 2026: "Meats 1, sides keep a quantity"): the slip reads "Lettuce 3" for a side, a meat by name alone, and prints the per-meat note under its line.
+  it('T-670: a side keeps its quantity ("Lettuce 3"), a meat has none, and the note is printed under its line', async () => {
+    const { printOutageForEvent } = await load();
+    const side = { ...MENU, items: MENU.items.map((i) => (i.id === IT.reLettuce ? { ...i, refillIsSide: true } : i)) };
+    const { d, printLines } = deps({ menu: side });
+    await printOutageForEvent(d, { kind: 'refill.requested', payload: { sessionId: SESSION, lines: [{ ...line(IT.rePork, 1), note: 'well done' }, line(IT.reLettuce, 3)] } });
+    const text = printLines.mock.calls[0]![0].join('\n');
+    expect(text).toContain('Pork belly');
+    expect(text).not.toContain('1 x Pork belly');
+    expect(text).toContain('well done');
+    expect(text).toContain('Lettuce 3');
+    expect(text).not.toContain('3 x Lettuce');
   });
   it('is ONE slip even when the meats belong to different stations, and even when every station has printOnOutage off', async () => {
     const { printOutageForEvent } = await load();

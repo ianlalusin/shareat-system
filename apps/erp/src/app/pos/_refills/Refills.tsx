@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
+import { firstServingWarning, meatWarnings } from '@shareat/domain/pos/refill-pacing';
 import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
 import { newDeviceId } from '../_orders/ids';
@@ -23,7 +24,7 @@ import { serveAllAction } from '../kitchen/actions';
 import { confirmHeadsAction, requestRefillAction } from '../refills/actions';
 import { refillAccess } from './access';
 import { headsRows, stepHeads, type HeadsSource } from './heads';
-import { refillEvent, refillRequestInput, stepQty } from './payloads';
+import { refillEvent, refillRequestInput, splitCart, stepQty } from './payloads';
 import { buildRefillRows } from './queue';
 import { RefillStandRow } from './RefillStandRow';
 import { refillTables, type RefillTableSource } from './tables';
@@ -45,6 +46,9 @@ export function Refills() {
   const [selected, setSelected] = useState<string | null>(null);
   const [qtys, setQtys] = useState<Record<string, number>>({});
   const [flavours, setFlavours] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  // T-670 S3: the pacing warning has been shown once before Send; the next tap sends ("Warn staff, let them send").
+  const [warned, setWarned] = useState(false);
   const [heads, setHeads] = useState<Record<string, number>>({});
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -82,11 +86,80 @@ export function Refills() {
   const table = tables.find((t) => t.sessionId === selected) ?? null;
   // Every package on the table offers its refills; a meat two packages share is listed once.
   const meats = table ? [...new Map((table.packageVariantIds ?? [table.packageVariantId]).flatMap((v) => meta?.refillCatalog[v] ?? []).map((m) => [m.itemId, m])).values()] : [];
+  const meatRows = meats.filter((m) => !m.isSide);
+  const sideRows = meats.filter((m) => m.isSide);
+  // T-670: the most of one side a request may ask for is the store's business rule (pos.refill_side_max), read from the snapshot; unknown -> one (the server judges again).
+  const sideMax = pos.ordersSnapshot?.refillSideMax ?? 1;
   const picked = meats.reduce((n, m) => n + (qtys[m.itemId] ?? 0), 0);
   // The chosen flavour of a meat, only while the menu still offers it.
   const flavourOf = (m: (typeof meats)[number]) => m.flavours.find((f) => f.id === flavours[m.itemId])?.id ?? null;
   const needsFlavour = meats.some((m) => (qtys[m.itemId] ?? 0) > 0 && m.flavourRequired && flavourOf(m) === null);
+  // T-670 S3 (Ian, 1 Dec 2026: "Warn staff, let them send"): advisory pacing warnings from the table's facts and the store's timings. They never disable anything.
+  const warnFor = (m: (typeof meats)[number]): string[] => (!m.isSide && now > 0 && table?.timings ? meatWarnings(m.name, table.pacing ?? undefined, m.itemId, table.timings, now) : []);
+  const firstWarn = now > 0 && table?.timings ? firstServingWarning(table.pacing ?? undefined, table.timings, now) : null;
+  const pickedWarnings = [...(picked > 0 && firstWarn ? [firstWarn] : []), ...meats.filter((m) => (qtys[m.itemId] ?? 0) > 0).flatMap(warnFor)];
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
+
+  // One meat (a toggle: selected = one) or one side (a - / + stepper up to the side maximum), with its flavour pills and an optional note once it is picked.
+  const renderRow = (m: (typeof meats)[number]) => {
+    // T-654 S2: a meat the store marked sold out today ("may pork po") cannot be asked for: greyed here, and refused by the server too.
+    const sold = blocksVariant(pos.soldOut ?? [], m.itemId, m.defaultVariantId);
+    const qty = qtys[m.itemId] ?? 0;
+    const reset = () => ((pendingIds.current = []), setWarned(false));
+    const warns = warnFor(m);
+    return (
+      <li key={m.itemId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1">
+        {m.isSide ? (
+          <span className={`min-w-0 text-base ${sold ? 'text-muted line-through' : ''}`}>
+            {m.name}
+            {sold ? <span className="ml-2 text-sm font-semibold no-underline">Sold out today</span> : null}
+          </span>
+        ) : (
+          <button type="button" data-erp-size="free" aria-pressed={qty > 0} disabled={sold} className={`${CHIP} min-w-0 text-left text-base ${qty > 0 ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink hover:bg-canvas'} ${sold ? 'text-muted line-through' : ''}`} onClick={() => (reset(), setQtys((q) => ({ ...q, [m.itemId]: qty > 0 ? 0 : 1 })))}>
+            {m.name}
+            {sold ? <span className="ml-2 text-sm font-semibold no-underline">Sold out today</span> : null}
+            {warns.map((w) => (
+              <span key={w} className="block text-xs font-normal">{w}</span>
+            ))}
+          </button>
+        )}
+        {(pos.held?.has('record_sale') ?? false) && pos.paired && pos.online ? <SoldOutControl itemId={m.itemId} itemName={m.name} marks={pos.soldOut ?? []} onNote={setProblem} /> : null}
+        {m.isSide ? (
+          <span className="flex items-center gap-3" role="group" aria-label={m.name}>
+            <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${m.name}`} disabled={qty === 0} onClick={() => (reset(), setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, -1, sideMax) })))}>
+              −
+            </button>
+            <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{qty}</span>
+            <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${m.name}`} disabled={sold || qty >= sideMax} onClick={() => (reset(), setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, 1, sideMax) })))}>
+              +
+            </button>
+          </span>
+        ) : null}
+        {qty > 0 && m.flavours.length > 0 ? (
+          <div className="flex w-full flex-wrap gap-2" role="group" aria-label={`Flavour for ${m.name}${m.flavourRequired ? ' (required)' : ''}`}>
+            {flavoursLedBy(m.flavours, table?.seatFlavours ?? [], table?.seatFlavourIds ?? []).map(({ flavour: f, seat }) => {
+              const on = flavourOf(m) === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  data-erp-size="free"
+                  aria-pressed={on}
+                  aria-label={`Flavour ${f.name}${seat ? " (table's pick)" : ''}, ${m.name}`}
+                  className={`${CHIP} ${on ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink hover:bg-canvas'}`}
+                  onClick={() => (reset(), setFlavours((c) => (c[m.itemId] === f.id ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== m.itemId)) : { ...c, [m.itemId]: f.id })))}
+                >
+                  {f.name}
+                  {seat ? <span className="ml-1 text-xs font-normal opacity-80">· Table&apos;s pick</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        {qty > 0 ? <input type="text" aria-label={`Note for ${m.name}`} placeholder="Note for the cook (optional)" value={notes[m.itemId] ?? ''} onChange={(e) => (reset(), setNotes((c) => ({ ...c, [m.itemId]: e.target.value })))} className="min-h-12 w-full rounded-lg border border-surface-border bg-surface px-3 text-sm" /> : null}
+      </li>
+    );
+  };
 
   const send = async () => {
     if (!table || !storeId) return;
@@ -94,23 +167,29 @@ export function Refills() {
     setProblem(null);
     setSent(null);
     try {
-      const cart = meats.map((m) => ({ itemId: m.itemId, qty: qtys[m.itemId] ?? 0, optionValueId: flavourOf(m) }));
+      const cart = meats.map((m) => ({ itemId: m.itemId, qty: qtys[m.itemId] ?? 0, optionValueId: flavourOf(m), isSide: m.isSide, note: notes[m.itemId] ?? null }));
       let n = 0;
       const newId = () => {
         const i = n++;
         return (pendingIds.current[i] ??= newDeviceId());
       };
-      if (pos.paired) {
-        const stored = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, refillEvent({ personId, sessionId: table.sessionId, cart, now: new Date(), newId }));
-        if (!stored.ok) return setProblem(stored.message);
-        void printOutage(stored.event);
-      } else {
-        const r = await requestRefillAction({ storeId, ...refillRequestInput({ sessionId: table.sessionId, cart, newId }) });
-        if (!r.ok) return setProblem(r.error);
+      // A meat and a side are never in one request (v1): two requests, meats first, one millisecond apart so the queue shows two rows.
+      const at = Date.now();
+      for (const [i, part] of splitCart(cart).entries()) {
+        if (pos.paired) {
+          const stored = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, refillEvent({ personId, sessionId: table.sessionId, cart: part, now: new Date(at + i), newId }));
+          if (!stored.ok) return setProblem(stored.message);
+          void printOutage(stored.event);
+        } else {
+          const r = await requestRefillAction({ storeId, ...refillRequestInput({ sessionId: table.sessionId, cart: part, newId }) });
+          if (!r.ok) return setProblem(r.error);
+        }
       }
       pendingIds.current = [];
+      setWarned(false);
       setQtys({});
       setFlavours({});
+      setNotes({});
       setSent(`Sent to the kitchen · ${table.label}`);
     } catch (e) {
       setProblem(e instanceof Error && e.message !== '' && !/fetch|network/i.test(e.message) ? e.message : NO_CONNECTION);
@@ -200,63 +279,37 @@ export function Refills() {
               ) : tables.length === 0 ? (
                 <p className="text-sm text-muted">No table with a package is open.</p>
               ) : (
-                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), pendingIds.current = [], setQtys({}), setFlavours({}), setSent(null))} />
+                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), pendingIds.current = [], setWarned(false), setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
               )}
               {table ? (
                 <>
                 {table.seatFlavours.length > 0 ? <p className="text-sm text-muted">Flavours: {table.seatFlavours.join(', ')}</p> : null}
+                {table.served ? <p className="text-sm text-muted">Served so far: {table.served.meats.map((m) => `${m.name} ${m.servedQty}`).join(', ')}</p> : null}
                 <ul className="space-y-1" aria-label={`Meats for ${table.label}`}>
-                  {meats.map((m) => {
-                    // T-654 S2: a meat the store marked sold out today ("may pork po") cannot be asked for: greyed here, and refused by the server too.
-                    const sold = blocksVariant(pos.soldOut ?? [], m.itemId, m.defaultVariantId);
-                    return (
-                    <li key={m.itemId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-1">
-                      <span className={`min-w-0 text-base ${sold ? 'text-muted line-through' : ''}`}>
-                        {m.name}
-                        {sold ? <span className="ml-2 text-sm font-semibold no-underline">Sold out today</span> : null}
-                      </span>
-                      {(pos.held?.has('record_sale') ?? false) && pos.paired && pos.online ? <SoldOutControl itemId={m.itemId} itemName={m.name} marks={pos.soldOut ?? []} onNote={setProblem} /> : null}
-                      <span className="flex items-center gap-3" role="group" aria-label={m.name}>
-                        <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer ${m.name}`} disabled={(qtys[m.itemId] ?? 0) === 0} onClick={() => (pendingIds.current = [], setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, -1) })))}>
-                          −
-                        </button>
-                        <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{qtys[m.itemId] ?? 0}</span>
-                        <button type="button" data-erp-size="free" className={STEP} aria-label={`More ${m.name}`} disabled={sold} onClick={() => (pendingIds.current = [], setQtys((q) => ({ ...q, [m.itemId]: stepQty(q[m.itemId] ?? 0, 1) })))}>
-                          +
-                        </button>
-                      </span>
-                      {m.flavours.length > 0 ? (
-                        <div className="flex w-full flex-wrap gap-2" role="group" aria-label={`Flavour for ${m.name}${m.flavourRequired ? ' (required)' : ''}`}>
-                          {flavoursLedBy(m.flavours, table.seatFlavours, table.seatFlavourIds).map(({ flavour: f, seat }) => {
-                            const on = flavourOf(m) === f.id;
-                            return (
-                              <button
-                                key={f.id}
-                                type="button"
-                                data-erp-size="free"
-                                aria-pressed={on}
-                                aria-label={`Flavour ${f.name}${seat ? " (table's pick)" : ''}, ${m.name}`}
-                                className={`${CHIP} ${on ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink hover:bg-canvas'}`}
-                                onClick={() => (pendingIds.current = [], setFlavours((c) => (c[m.itemId] === f.id ? Object.fromEntries(Object.entries(c).filter(([k]) => k !== m.itemId)) : { ...c, [m.itemId]: f.id })))}
-                              >
-                                {f.name}
-                                {seat ? <span className="ml-1 text-xs font-normal opacity-80">· Table&apos;s pick</span> : null}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ) : null}
-                    </li>
-                    );
-                  })}
+                  {meatRows.map((m) => renderRow(m))}
                   {meats.length === 0 ? <li className="text-sm text-muted">This package lists no refills.</li> : null}
                 </ul>
+                {sideRows.length > 0 ? (
+                  <>
+                    <h3 className="text-sm font-semibold text-muted">Sides</h3>
+                    <ul className="space-y-1" aria-label={`Sides for ${table.label}`}>
+                      {sideRows.map((m) => renderRow(m))}
+                    </ul>
+                  </>
+                ) : null}
                 </>
               ) : null}
               {needsFlavour ? <p className="text-sm text-muted">Choose a flavour for each meat that needs one.</p> : null}
               {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
-              <button type="button" data-erp-size="free" className={SEND} disabled={!table || picked === 0 || busy || needsFlavour} onClick={() => void send()}>
-                {table ? `Send refill · ${table.label}` : 'Pick a stand'}
+              {pickedWarnings.length > 0 ? (
+                <ul aria-label="Pacing warnings" className="space-y-0.5 rounded-lg bg-warning-soft px-3 py-2 text-sm text-warning-ink">
+                  {pickedWarnings.map((w) => (
+                    <li key={w}>{w}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <button type="button" data-erp-size="free" className={SEND} disabled={!table || picked === 0 || busy || needsFlavour} onClick={() => (pickedWarnings.length > 0 && !warned ? setWarned(true) : void send())}>
+                {table ? `${pickedWarnings.length > 0 && warned ? 'Send anyway' : 'Send refill'} · ${table.label}` : 'Pick a stand'}
               </button>
             </div>
           ) : (

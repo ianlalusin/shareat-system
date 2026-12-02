@@ -43,6 +43,11 @@ export async function readReceiptLookupDays(tx: Tx, orgId: string, onDate: strin
   return (await ruleValue(tx, orgId, 'pos.receipt_lookup_days', onDate)).days();
 }
 
+/** T-670: the most of one SIDE a refill request may ask for (the rule pos.refill_side_max, default 20). A meat refill is always 1 and never reads this. */
+export async function readRefillSideMax(tx: Tx, orgId: string, onDate: string): Promise<number> {
+  return (await ruleValue(tx, orgId, 'pos.refill_side_max', onDate)).count();
+}
+
 /** T-621: what the tablet uses while offline. Display and timing only; the server never enforces either. */
 export interface PosOfflineRules {
   /** `pos.offline_unsent_warn_amount` in centavos: unsent sales at or above it show the warning band. */

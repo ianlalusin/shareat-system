@@ -59,7 +59,10 @@ export function formatRefillSlip(view: RefillSlipView, layout: PrintLayout): str
   out.push(...justify('TIME:', view.sentAtLocal, cols));
 
   out.push(rule(cols));
-  for (const item of view.items) pushWrapped(out, `${item.qty} x ${item.name}`, cols);
+  for (const item of view.items) {
+    pushWrapped(out, item.text ?? `${item.qty} x ${item.name}`, cols);
+    if (item.note) pushWrapped(out, `  ${item.note}`, cols);
+  }
 
   return out;
 }
