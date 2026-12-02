@@ -163,6 +163,9 @@ async function replayMatches(tx: Tx, actor: Actor, input: CompleteSaleInput, pri
   return recorded.every((r) => r.dinerNo === null || holders.some((h) => h.dinerNo === r.dinerNo && card(h) === card(r)));
 }
 
+/** Why 2 minutes: a sale that reached the server sooner than this was not queued offline; a client claiming `offline` on it is skipping the heads lock. */
+const OFFLINE_MIN_AGE_MS = 2 * 60_000;
+
 export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInput, deps?: PosDeps): Promise<{ wrote: boolean; receiptId: string }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
@@ -192,7 +195,9 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   const lines = await loadLiveLines(tx, actor.orgId, storeId, sessionId);
   if (lines.length === 0) throw refuse('pos: nothing to pay', 'There is nothing on this table to pay for.');
   // T-671 S1: the bill is locked until a server has counted the heads (v1). A sale taken OFFLINE is already paid in the till's hand and was judged by the tablet's own lock, so it is recorded, never refused.
-  if (!offline && headsLocked(session, lines)) throw refuse('pos: heads not confirmed', HEADS_UNCONFIRMED);
+  // Audit S1: `offline` is the client's word, so it is honoured only if the sale really sat in the outbox: taken at least OFFLINE_MIN_AGE_MS before the server got it.
+  const reallyQueued = offline && (deps?.now?.() ?? new Date()).getTime() - issuedAt.getTime() >= OFFLINE_MIN_AGE_MS;
+  if (!reallyQueued && headsLocked(session, lines)) throw refuse('pos: heads not confirmed', HEADS_UNCONFIRMED);
   // Audit F2: a rule breach, not a total mismatch: the senior/PWD guests on the package can never outnumber the billed heads.
   const statutoryOnPackage = lines.filter((l) => l.kind === 'package').flatMap((l) => l.discounts).filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
   if (statutoryOnPackage > billedHeads(session.headsCashier, session.headsServer)) {

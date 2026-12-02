@@ -490,6 +490,7 @@ describe('R1 / test 2 - the store must be switched on and the tablet must belong
       ['removeLineDiscount', () => asOrg(f.orgId, (tx) => P.removeLineDiscount(tx, who, { ...base, discountId: d.discountId, removedAtDevice: nowIso() }))],
       ['applyPresetToAllLines', () => asOrg(f.orgId, (tx) => P.applyPresetToAllLines(tx, who, { ...base, sessionId: s.sessionId, presetId: f.emp10, applyId: uuid(), appliedAtDevice: nowIso() }))],
       ['voidUnpaidSession', () => asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, who, { ...base, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }))],
+      ['unlockHeads', () => asOrg(f.orgId, (tx) => P.unlockHeads(tx, who, { ...base, pairingId: null, sessionId: s.sessionId, reason: 'Server is busy' }))],
       ['completeSale', async () => complete(f, await saleInput(f, s.sessionId), { who })],
     ];
     for (const [name, call] of calls) {
@@ -1739,6 +1740,7 @@ describe('R2 - the three new capabilities: every ✅ has its ✗', () => {
       await run((tx) => P.removeLineDiscount(tx, who, { ...base, discountId: d.discountId, removedAtDevice: nowIso() }));
       await run((tx) => P.applyPresetToAllLines(tx, who, { ...base, sessionId: s.sessionId, presetId: f.emp10, applyId: uuid(), appliedAtDevice: nowIso() }));
       await run((tx) => P.voidUnpaidSession(tx, who, { ...base, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
+      await run((tx) => P.unlockHeads(tx, who, { ...base, pairingId: null, sessionId: s.sessionId, reason: 'Server is busy' }));
     }
     expect({ sv: await stateVersion(f), lines: await linesOf(s.sessionId), discounts: await discountsOf(s.porkLine) }).toEqual(before);
     expect((await sessionRow(s.sessionId)).status).toBe('open');
@@ -1933,8 +1935,15 @@ describe('T-671 S1 - head count like v1: the bill is locked until a server has c
   it('a sale already taken OFFLINE is recorded, never refused for the lock (the till judged it with its own snapshot; the money is in the drawer) [kills: refusing offline sales]', async () => {
     const f = await fixture();
     const s = await unconfirmedSession(f, 3);
-    expect(await pay(f, s.sessionId, { offline: true })).toMatchObject({ wrote: true });
+    expect(await pay(f, s.sessionId, { offline: true, issuedAtDevice: new Date(Date.now() - 10 * 60_000).toISOString() })).toMatchObject({ wrote: true });
     expect((await sessionRow(s.sessionId)).status).toBe('paid');
+  });
+
+  it('audit S1: a FRESH sale claiming offline:true on an unconfirmed table is refused with the same sentence (the flag is the client\'s word) [kills: trusting the flag]', async () => {
+    const f = await fixture();
+    const s = await unconfirmedSession(f, 3);
+    await expectRefusal(pay(f, s.sessionId, { offline: true }), LOCKED);
+    expect((await sessionRow(s.sessionId)).status).toBe('open');
   });
 
   it('a manager unlocks with a reason and PIN: the table counts as confirmed at the cashier\'s number, billed heads unchanged, audited high with the reason and the approver; then it is paid', async () => {
