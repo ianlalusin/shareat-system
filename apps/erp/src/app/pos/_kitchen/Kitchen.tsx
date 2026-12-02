@@ -63,18 +63,23 @@ export function Kitchen() {
   // T-671 S4: sound starts after the first tap anywhere on the page (the browser's rule); until then the header shows the hint.
   useEffect(() => {
     const unlock = () => void sound.turnOn().then((on) => on && setSoundOn(true));
-    unlock(); // a page the person has already tapped starts at once; otherwise this stays suspended and the tap below does it
+    unlock(); // a page the person has already tapped starts at once; otherwise this stays suspended and the tap (or a key) below does it
     document.addEventListener('pointerdown', unlock, { once: true });
-    return () => document.removeEventListener('pointerdown', unlock);
+    document.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
   }, [sound]);
-  // T-671 S4: a beep when a line this screen has not seen shows up. A refresh of a ticket it already holds (same line id) is silent.
+  // T-671 S4 (v1: the beep is for the ACTIVE station's tickets only): a beep when a line of the SELECTED station chip that this screen has not seen shows up. Every line on the poll is
+  // remembered as seen, whatever its station, so changing the chip never beeps for what is already on the board. A refresh of a ticket already held (same line id) is silent.
   useEffect(() => {
     if (!tickets) return;
-    const ids = tickets.map((t) => t.lineId);
-    if (newTicketLineIds(seen.current, ids, quiet.current).length > 0) sound.beep();
-    seen.current = new Set(ids);
+    const mine = tickets.filter((t) => !stationId || t.stationId === stationId).map((t) => t.lineId);
+    if (newTicketLineIds(seen.current, mine, quiet.current).length > 0) sound.beep();
+    seen.current = new Set(tickets.map((t) => t.lineId));
     for (const id of [...quiet.current]) if (!seen.current.has(id)) quiet.current.delete(id);
-  }, [tickets, sound]);
+  }, [tickets, sound, stationId]);
   // The remembered chip is read once the stations are known, so a retired station reads as All (never a chip that does not exist).
   const stationKey = stations.map((s) => s.id).join(',');
   useEffect(() => {
@@ -198,7 +203,7 @@ export function Kitchen() {
         </div>
       </div>
       {showServed && storeId ? (
-        <RecentlyServed storeId={storeId} canRecall={access.canServe} onRecalled={(id) => quiet.current.add(id)} />
+        <RecentlyServed storeId={storeId} stationId={stationId} canRecall={access.canServe} onRecalled={(id) => quiet.current.add(id)} />
       ) : tickets === null ? (
         <p className="text-sm text-muted">Waiting for the tickets…</p>
       ) : cards.length === 0 ? (

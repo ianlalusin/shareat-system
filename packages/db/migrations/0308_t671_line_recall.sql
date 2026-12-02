@@ -13,10 +13,10 @@
 --   cancelled_qty only goes up, no cancel once the session is paid or voided, every other column frozen. A recall never touches cancelled_qty, qty, price or the bill
 --   (a line is charged qty - cancelled_qty, never by served_qty), so a recalled line on a paid table changes no receipt.
 --   table_session_lines  + paid_cleared_qty integer NOT NULL DEFAULT 0: how much of served_qty was marked served BY A PAYMENT (T-671 S4: paying a table clears its leftover tickets), not by
---   the kitchen. It only goes up with a serve, never exceeds served_qty, and goes back to 0 on a recall. The refill report counts served_qty - paid_cleared_qty, so a refill that was
+--   the kitchen. It only rises in an UPDATE that also raises served_qty (a payment's serve), may rise up to served_qty but never beyond it (CHECK), and goes back to 0 on a recall - the one move that lowers it. The refill report counts served_qty - paid_cleared_qty, so a refill that was
 --   never brought to the table is not counted as served (T-670 S2).
 --   Column-limited UPDATE grant gains recalled_by, recalled_at and paid_cleared_qty.
--- No new table: RLS registry and cutover classification unchanged. LOCK BUDGET: lock_timeout 5s; ADD COLUMN nullable, no default = catalogue-only; the CHECK is validated on a
+-- No new table: RLS registry and cutover classification unchanged. LOCK BUDGET: lock_timeout 5s; the two nullable ADD COLUMNs are catalogue-only; paid_cleared_qty has a constant DEFAULT 0 (also catalogue-only on PostgreSQL 11+); the CHECK is validated on a
 -- table of a few thousand rows a day.
 
 SET LOCAL lock_timeout = '5s';

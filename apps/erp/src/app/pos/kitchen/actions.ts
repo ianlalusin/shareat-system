@@ -90,6 +90,9 @@ export interface ServedTicket {
   standNumber: number | null;
   standName?: string | null;
   sessionMode: string;
+  stationId: string | null;
+  /** 'served' or 'cancelled'; `servedAtDevice` / `servedBy` are the time and person of that act. */
+  status: 'served' | 'cancelled';
   kind: string;
   name: string;
   qty: number;

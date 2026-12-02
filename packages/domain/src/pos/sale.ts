@@ -527,7 +527,7 @@ export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: s
 }
 
 /**
- * T-671 S4: the Recently served view - lines served in the last RECENTLY_SERVED_HOURS at this store, newest serve first (at most 100), each with who served it and when. Same
+ * T-671 S4: the Recently served view - lines served or cancelled in the last RECENTLY_SERVED_HOURS at this store, newest serve first (at most 100), each with who served it and when. Same
  * authority as the queue itself (store scope); the Recall button needs `serve_pos_ticket`, which `recallLine` checks.
  */
 export async function listRecentlyServed(tx: Tx, actor: Actor, input: { storeId: string; now?: Date }) {
@@ -536,8 +536,9 @@ export async function listRecentlyServed(tx: Tx, actor: Actor, input: { storeId:
   const rows = await posV2Repo.listRecentlyServedLines(tx, actor.orgId, input.storeId, since, 100);
   return {
     stateVersion: await stateVersionOf(tx, actor, input.storeId),
-    // The persons join of this query is the one who SERVED the line (not who added it), so `askedBy` of the shared shape is dropped and the name is sent as `servedBy`.
-    tickets: rows.map((r) => ({ ...ticket(r), askedBy: null, qty: r.line.servedQty, servedAtDevice: r.line.servedAtDevice!, servedBy: r.askedBy })),
+    // `status` is 'served' or 'cancelled' (v1's history shows both). `servedAtDevice` / `servedBy` are WHEN and WHO of that act (the server, or whoever cancelled). A cancelled row shows the
+    // quantity that was cancelled; a served row what was served.
+    tickets: rows.map((r) => ({ ...ticket({ ...r, askedBy: null }), askedBy: null, status: r.status, qty: r.status === 'served' ? r.line.servedQty : r.line.cancelledQty, servedAtDevice: new Date(r.at), servedBy: r.by })),
   };
 }
 

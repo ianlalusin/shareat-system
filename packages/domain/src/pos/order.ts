@@ -613,9 +613,11 @@ export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; 
  * T-524 R5 + T-671 S4: the ONE place a serve is written - the conditional update, the `pos.line_served` audit, the state bump. The kitchen's tap (`serveLine`) and the payment that
  * clears the table's leftover tickets (`serveLeftoverLines`) both go through here, so the two leave the same trail. `via: 'payment'` is the only difference in the audit body.
  */
-async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; line: Awaited<ReturnType<typeof posV2Repo.getLine>> & object; at: Date; qty: number; via?: 'payment' }): Promise<void> {
+async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; line: Awaited<ReturnType<typeof posV2Repo.getLine>> & object; at: Date; qty: number; via?: 'payment' }): Promise<boolean> {
   const { line, qty, at } = o;
   if (!(await posV2Repo.markLineServed(tx, actor.orgId, o.storeId, line.id, actor.personId, at, qty, { byPayment: o.via === 'payment' }))) {
+    // A payment never fails because the kitchen got there first: that line is already served, nothing is left to clear.
+    if (o.via === 'payment') return false;
     // Another tap took the last of it between the read and the write.
     throw refuse('pos: serve more than is left', `${line.name} was just served. Refresh the ticket.`);
   }
@@ -626,6 +628,7 @@ async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId:
   });
   // A payment is ONE write to the polling counter (completeSale bumps it once), however many tickets it clears.
   if (o.via !== 'payment') await posV2Repo.bumpStateVersion(tx, actor.orgId, o.storeId);
+  return true;
 }
 
 /**
@@ -635,11 +638,11 @@ async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId:
  */
 export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; sessionId: string; at: Date }): Promise<number> {
   let n = 0;
-  for (const line of await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, o.storeId, o.sessionId)) {
+  // FOR UPDATE (session lock first, then the lines): a kitchen Serve tap that commits meanwhile is waited for, so the remainder is computed from what is true now.
+  for (const line of await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, o.storeId, o.sessionId, { forUpdate: true })) {
     const qty = toServe(line);
     if (qty <= 0) continue;
-    await writeServe(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, line, at: o.at, qty, via: 'payment' });
-    n += 1;
+    if (await writeServe(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, line, at: o.at, qty, via: 'payment' })) n += 1;
   }
   return n;
 }
@@ -647,6 +650,11 @@ export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: str
 /** T-671 S4: how far back the Recently served view reaches, and so how old a served line may be and still be recalled (Ian's spec: "last 2 h"). */
 export const RECENTLY_SERVED_HOURS = 2;
 
+// ======================================================================================================================================================================
+// T-671 S4 RECALL - ONE REMOVABLE BLOCK (v1 has no recall; Ian decides whether it stays). To remove: delete `recallLine` below, `markLineRecalled` in the repo, the recall branch of
+// `table_session_lines_guard` (a new migration), `recallLineAction` and apps/erp/src/app/pos/_kitchen/recall.tsx. Nothing else calls it: serving, payment, the refill report and
+// the Recently served list work without it.
+// ======================================================================================================================================================================
 /**
  * T-671 S4 (v1: the recently served view, with Recall): put a served line back on the board. Kitchen staff (`serve_pos_ticket`); a kitchen browser has no pairing. Only a line
  * served in the last RECENTLY_SERVED_HOURS, never one of a voided table. Recalling a line already on the board answers `wrote: false` (a double tap). It changes no bill: a line is

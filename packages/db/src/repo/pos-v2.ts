@@ -54,6 +54,7 @@ import {
   type TableSessionLineRow,
   type TableSessionRow,
 } from '../../schema/pos-v2';
+import { auditLog } from '../../schema/audit-log';
 import { employments } from '../../schema/employment';
 import { menuItems, menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
@@ -376,22 +377,28 @@ export async function markLineServed(tx: Tx, orgId: string, storeId: string, lin
   return rows.length === 1;
 }
 
-/** T-671 S4: the lines of one table still on the kitchen board (status queued), oldest first. The caller holds the session lock. */
-export async function listQueuedLinesOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<TableSessionLineRow[]> {
-  return tx
+/**
+ * T-671 S4: the lines of one table still on the kitchen board (status queued), oldest first. The caller holds the session lock. `forUpdate` locks the rows read (lock order: session,
+ * then lines): a kitchen Serve tap committing meanwhile is waited for, and the row comes back as that tap left it.
+ */
+export async function listQueuedLinesOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string, o: { forUpdate?: boolean } = {}): Promise<TableSessionLineRow[]> {
+  const q = tx
     .select()
     .from(tableSessionLines)
     .where(and(eq(tableSessionLines.sessionId, sessionId), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId), eq(tableSessionLines.kitchenStatus, 'queued')))
     .orderBy(asc(tableSessionLines.addedAtDevice), asc(tableSessionLines.id));
+  return o.forUpdate ? q.for('update') : q;
 }
 
 /**
- * T-671 S4: the lines served since `since` (this store, newest serve first, at most `limit`), with the table and who served - the Recently served view. A voided table's
- * lines are left out (nothing to cook for it). Refills are included: a refill served by mistake needs recalling too.
+ * T-671 S4: the lines served OR cancelled since `since` (this store, newest first, at most `limit`), with the table and who did it - the Recently served view (v1's history shows both,
+ * labelled). A cancelled line carries no time of its own, so its time and person are those of its `pos.line_cancelled` audit row. A voided table's lines are left out (nothing to cook for
+ * it). Refills are included: a refill served by mistake needs recalling too. `status` says which; `at` and `by` are when and who (the server, or the person who cancelled).
  */
 export async function listRecentlyServedLines(tx: Tx, orgId: string, storeId: string, since: Date, limit: number) {
-  return tx
-    .select({ line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, askedBy: persons.displayName, refillIsSide: menuItems.refillIsSide })
+  const base = { line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, refillIsSide: menuItems.refillIsSide };
+  const served = await tx
+    .select({ ...base, by: persons.displayName, at: sql<Date>`${tableSessionLines.servedAtDevice}` })
     .from(tableSessionLines)
     .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
     .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId)))
@@ -408,6 +415,20 @@ export async function listRecentlyServedLines(tx: Tx, orgId: string, storeId: st
     )
     .orderBy(desc(tableSessionLines.servedAtDevice), asc(tableSessionLines.id))
     .limit(limit);
+  const cancelled = await tx
+    .select({ ...base, by: persons.displayName, at: auditLog.recordedAt })
+    .from(tableSessionLines)
+    .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .innerJoin(auditLog, and(eq(auditLog.orgId, tableSessionLines.orgId), eq(auditLog.action, 'pos.line_cancelled'), eq(auditLog.entityId, tableSessionLines.id), gte(auditLog.recordedAt, since)))
+    .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId)))
+    .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
+    .leftJoin(persons, and(eq(persons.orgId, tableSessionLines.orgId), eq(persons.id, auditLog.actorPersonId)))
+    .where(and(eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId), eq(tableSessionLines.kitchenStatus, 'cancelled'), ne(tableSessions.status, 'voided')))
+    .orderBy(desc(auditLog.recordedAt), asc(tableSessionLines.id))
+    .limit(limit);
+  return [...served.map((r) => ({ ...r, status: 'served' as const })), ...cancelled.map((r) => ({ ...r, status: 'cancelled' as const }))]
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime() || a.line.id.localeCompare(b.line.id))
+    .slice(0, limit);
 }
 
 /**
