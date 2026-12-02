@@ -29,6 +29,7 @@ import {
   type PosDeps,
 } from './shared';
 import { gateLineAction, type LineApprovalInput } from './line-approval';
+import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 
 type SessionRow = posV2Repo.TableSessionRow;
@@ -482,6 +483,29 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const headsServer = wholeNumber(input.headsServer, { what: 'The number of guests', min: 1, max: HEADS_MAX });
   return changeHeads(tx, actor, input, pairingId, { headsServer });
+}
+
+/**
+ * T-671 S1 (Ian: "Yes, exactly like v1"; the manager's way out is ours): unlock the bill of a table whose heads no server has counted. Needs `record_sale` and a reason, plus a manager's PIN unless
+ * the signed-in person holds `approve_pos_correction` here (`postSaleApprover`; a wrong PIN is charged in its own transaction). Online only. It counts the table as confirmed at the cashier's number
+ * (`headsServer = headsCashier`), so the billed heads (the higher count) do not change, and audits `pos.heads_unlocked` with the reason and who approved.
+ */
+export async function unlockHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; reason: string; approval?: { pin: string } }): Promise<{ wrote: boolean }> {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
+  const { reason } = assertFieldRules(POS_REASON_RULES, { reason: input.reason });
+  const sessionId = uuidInput(input.sessionId, 'The table id');
+  const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
+  if (session.headsServer !== null) return { wrote: false };
+  const approverId = await postSaleApprover(tx, actor, input.storeId, input.approval?.pin);
+  await posV2Repo.setSessionHeads(tx, actor.orgId, input.storeId, sessionId, { headsServer: session.headsCashier });
+  await audit(tx, actor, 'pos.heads_unlocked', {
+    storeId: input.storeId, entityId: sessionId, pairingId, at: new Date(),
+    before: { headsCashier: session.headsCashier, headsServer: null },
+    after: { headsServer: session.headsCashier, reason, approvedBy: approverId },
+  });
+  await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
+  return { wrote: true };
 }
 
 export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; headsCashier: number; atDevice?: string | Date }): Promise<{ wrote: boolean }> {

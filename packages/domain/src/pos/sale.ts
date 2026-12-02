@@ -26,6 +26,8 @@ import {
   audit,
   billedHeads,
   businessDateAndRules,
+  HEADS_UNCONFIRMED,
+  headsLocked,
   businessDateOf,
   deviceTime,
   loadLiveCharges,
@@ -187,6 +189,8 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   if (session.status !== 'open') throw refuse(`pos: session is ${session.status}`, session.status === 'voided' ? 'This table was voided.' : 'This table is already paid.');
   const lines = await loadLiveLines(tx, actor.orgId, storeId, sessionId);
   if (lines.length === 0) throw refuse('pos: nothing to pay', 'There is nothing on this table to pay for.');
+  // T-671 S1: the bill is locked until a server has counted the heads (v1). A sale taken OFFLINE is already paid in the till's hand and was judged by the tablet's own lock, so it is recorded, never refused.
+  if (!offline && headsLocked(session, lines)) throw refuse('pos: heads not confirmed', HEADS_UNCONFIRMED);
   // Audit F2: a rule breach, not a total mismatch: the senior/PWD guests on the package can never outnumber the billed heads.
   const statutoryOnPackage = lines.filter((l) => l.kind === 'package').flatMap((l) => l.discounts).filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
   if (statutoryOnPackage > billedHeads(session.headsCashier, session.headsServer)) {

@@ -9,7 +9,7 @@ import { standLabel, standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
-import { enqueue, reserveSeq, reserveTerminalSeq } from '@/lib/pos-device';
+import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
 import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
@@ -23,13 +23,14 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
-import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
+import { unlockHeadsAction } from '../refills/actions';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
@@ -42,6 +43,7 @@ export function Orders() {
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OrderDialogMode | null>(null);
   const [cancelling, setCancelling] = useState<{ lineId: string; name: string } | null>(null);
+  const [unlocking, setUnlocking] = useState<{ sessionId: string; label: string } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
@@ -309,6 +311,7 @@ export function Orders() {
           onPay={(id) => setPaying(id)}
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
+          unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
           voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
@@ -316,6 +319,22 @@ export function Orders() {
           }}
         />
       </div>
+      {unlocking && pos.storeId ? (
+        <UnlockHeadsDialog
+          label={unlocking.label}
+          needsPin={pos.held?.has('approve_pos_correction') !== true}
+          onClose={() => setUnlocking(null)}
+          onConfirm={async (reason, pin) => {
+            // T-671 S1: online only, judged by the server (record_sale, the reason, the manager's PIN); the lock lifts when the next state read shows the count.
+            try {
+              const r = await unlockHeadsAction({ storeId: storeId ?? '', sessionId: unlocking.sessionId, reason, ...(pin ? { pin } : {}) });
+              return r.ok ? null : r.error;
+            } catch {
+              return HEADS_UNLOCK_OFFLINE;
+            }
+          }}
+        />
+      ) : null}
       {voiding ? <VoidStandDialog label={voiding.label} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog

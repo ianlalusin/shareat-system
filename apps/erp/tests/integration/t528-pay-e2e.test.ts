@@ -41,7 +41,8 @@ import { extraHeadsId } from '../../src/app/pos/_payment/uuidv5';
 import { projectOrders, type SessionBody } from '../../src/app/pos/_orders/project';
 import type { PosEvent } from '../../src/lib/pos-device';
 import { insRule, newItem } from '../../../../packages/db/tests/integration/_fixtures/t401-menu';
-import { auditRows, closeAll, ev, fixture, type Ev, linesAddedPayload, newStand, pinSession, sql, standOpenedPayload, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
+import { confirmHeads } from '../../../../packages/domain/src/pos';
+import { asOrg, auditRows, closeAll, ev, fixture, type Ev, linesAddedPayload, newStand, pinSession, sql, standOpenedPayload, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
 afterEach(() => {
@@ -133,6 +134,8 @@ async function seatAndDiscount(twoDiners: boolean): Promise<Table> {
   const res = await callRoute(EVENTS, 'POST', tabletCookie(f), { pairingId: f.pairingId, events });
   expect(res.status).toBe(200);
   expect(((await res.json()) as { results: { status: string }[] }).results.map((r) => r.status)).toEqual(events.map(() => 'applied'));
+  // T-671 S1: the package table is billed only after a server has counted the heads (v1); the server counts what the cashier seated (4).
+  await asOrg(f.orgId, (tx) => confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId, headsServer: 4 }));
   return { f, sessionId, cookies: `${tabletCookie(f)}; ${SESSION_COOKIE}=${session}`, lineIds, presetId: birthday!.id };
 }
 

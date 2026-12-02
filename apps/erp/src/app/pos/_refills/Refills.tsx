@@ -22,7 +22,7 @@ import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { serveAllAction } from '../kitchen/actions';
 import { confirmHeadsAction, requestRefillAction } from '../refills/actions';
 import { refillAccess } from './access';
-import { headsRows, stepHeads, type HeadsSource } from './heads';
+import { headsRows, typedHeads, type HeadsSource } from './heads';
 import { refillEvent, refillRequestInput, stepQty } from './payloads';
 import { buildRefillRows } from './queue';
 import { RefillStandRow } from './RefillStandRow';
@@ -37,6 +37,8 @@ const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-fu
 const SERVED = 'min-h-12 min-w-12 shrink-0 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 // T-566: one flavour per meat, a pill like the stand picker's (aria-pressed, 48 px).
 const CHIP = 'min-h-12 min-w-12 rounded-full border px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+// T-671 S1: the server's blank heads pad (48 px, numeric keyboard).
+const PAD = 'min-h-12 w-24 rounded-xl border border-surface-border bg-surface px-3 text-center text-xl font-semibold tabular-nums text-ink placeholder:text-base placeholder:font-normal placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const CONFIRM = 'min-h-12 shrink-0 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-5 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 
 export function Refills() {
@@ -45,7 +47,7 @@ export function Refills() {
   const [selected, setSelected] = useState<string | null>(null);
   const [qtys, setQtys] = useState<Record<string, number>>({});
   const [flavours, setFlavours] = useState<Record<string, string>>({});
-  const [heads, setHeads] = useState<Record<string, number>>({});
+  const [heads, setHeads] = useState<Record<string, string>>({});
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -269,18 +271,24 @@ export function Refills() {
               {headsRows(rawTables).length === 0 ? <p className="text-sm text-muted">No table with a package is open.</p> : null}
               <ul className="space-y-2">
                 {headsRows(rawTables).map((h) => {
-                  const count = heads[h.sessionId] ?? h.current;
+                  // T-671 S1: the pad starts BLANK (v1): the server types what they counted; the cashier's number is never shown here.
+                  const typed = heads[h.sessionId] ?? (h.current === null ? '' : String(h.current));
+                  const count = typedHeads(typed);
                   return (
                     <li key={h.sessionId} className="flex flex-wrap items-center gap-2">
                       <span className="w-20 shrink-0 text-base font-semibold">{h.label}</span>
-                      <button type="button" data-erp-size="free" className={STEP} aria-label={`Fewer heads, ${h.label}`} onClick={() => setHeads((c) => ({ ...c, [h.sessionId]: stepHeads(count, -1) }))}>
-                        −
-                      </button>
-                      <span className="min-w-8 text-center text-xl font-semibold tabular-nums">{count}</span>
-                      <button type="button" data-erp-size="free" className={STEP} aria-label={`More heads, ${h.label}`} onClick={() => setHeads((c) => ({ ...c, [h.sessionId]: stepHeads(count, 1) }))}>
-                        +
-                      </button>
-                      <button type="button" data-erp-size="free" className={CONFIRM} disabled={busy || (h.confirmed && count === h.current)} onClick={() => void confirm(h.sessionId, count)}>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        data-erp-size="free"
+                        className={PAD}
+                        aria-label={`Heads counted, ${h.label}`}
+                        placeholder="Count"
+                        value={typed}
+                        onChange={(e) => setHeads((c) => ({ ...c, [h.sessionId]: e.target.value.replace(/D/g, '').slice(0, 3) }))}
+                      />
+                      <button type="button" data-erp-size="free" className={CONFIRM} disabled={busy || count === null || (h.confirmed && count === h.current)} onClick={() => count !== null && void confirm(h.sessionId, count)}>
                         {h.confirmed && count === h.current ? 'Confirmed' : 'Confirm'}
                       </button>
                     </li>

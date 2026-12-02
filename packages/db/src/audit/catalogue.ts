@@ -248,6 +248,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.lines_added', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_cancelled', 'order', 'normal', 'store', 'table_session_lines', 'T-524'),
   def('pos.heads_changed', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
+  // T-671 S1: a manager opened a bill the server had not counted heads for (reason + approver in the payload).
+  def('pos.heads_unlocked', 'order', 'high', 'store', 'table_sessions', 'T-671'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),

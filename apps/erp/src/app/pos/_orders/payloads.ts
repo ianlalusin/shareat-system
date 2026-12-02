@@ -134,3 +134,9 @@ export const ordersAccess = (a: { paired: boolean }): { canWrite: boolean; note:
 
 /** The kitchen's own short list for cancelling a line (matches v1 and Ian's words); "Other" is typed and is not a reason on its own. */
 export const KITCHEN_CANCEL_REASONS = ['Out of stock', 'Customer request', 'Wrong order', 'Other'];
+
+/** T-671 S1: the short list for a manager unlocking a bill no server has counted heads for; "Other" is typed. */
+export const HEADS_UNLOCK_REASONS = ['Server is busy', 'Server cannot count', 'Count already agreed', 'Other'];
+/** T-671 S1: what a locked bill says (the server's own sentence, shared so the till and the server never differ). */
+export const HEADS_LOCK_NOTE = 'Waiting for the server to confirm the head count.';
+export const HEADS_UNLOCK_OFFLINE = 'Unlocking needs the internet.';
