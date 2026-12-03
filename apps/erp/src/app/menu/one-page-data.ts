@@ -1,0 +1,209 @@
+/**
+ * T-672 S1 - what the one-page menu (/menu?store=&tab=) draws for ONE store. A plain read that COMPOSES the loaders the older pages already use
+ * (`loadStoreSells`, `listOverviewItems`, `listKitchenSetup`, `allowedFlavoursOf`, the store's menu hours) and runs every row through the pure `needsSetup`.
+ * No authorization here: the page gates the store, and every write is gated again in the domain.
+ */
+import { can, type Actor } from '@shareat/auth';
+import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
+import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, type SellsItem, type SellsSlot } from '@shareat/domain';
+import { compareMenuOrder } from '@shareat/domain/menu/order';
+import { listOverviewItems } from './lib';
+import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
+
+export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen'] as const;
+export type MenuTab = (typeof TABS)[number];
+export const TAB_LABEL: Record<MenuTab, string> = {
+  packages: 'Packages',
+  refills: 'Refills',
+  flavours: 'Flavours',
+  items: 'À la carte & add-ons',
+  hours: 'Hours',
+  kitchen: 'Kitchen stations',
+};
+export const readTab = (v: string | undefined): MenuTab => TABS.find((t) => t === v) ?? 'packages';
+
+export interface StationChoice {
+  id: string;
+  name: string;
+}
+export interface RefillChoice {
+  id: string;
+  name: string;
+  isSide: boolean;
+  sortOrder: number;
+  /** Words for a refill that cannot be served here ("No station at Lipa"); null when it can. */
+  blockedHere: string | null;
+}
+export interface FlavourChoice {
+  id: string;
+  name: string;
+}
+
+export interface PackageRow {
+  itemId: string;
+  name: string;
+  sortOrder: number;
+  /** Every active variant (almost always one). Price edits go to the first; refills and flavours to all. */
+  variantIds: string[];
+  variantId: string;
+  on: boolean;
+  onStoreChannel: boolean;
+  /** Which switch the person may flip (the store's rules: a dayparted price is a super admin's). */
+  mayFlip: boolean;
+  isBundle: boolean;
+  slots: SellsSlot[];
+  /** Every slot has a price, so the switch can turn it on without asking. */
+  allSlotsPriced: boolean;
+  hoursText: string;
+  stationId: string | null;
+  refillItemIds: string[];
+  flavourIds: string[];
+  flavourMin: number | null;
+  flavourMax: number | null;
+  problems: SetupProblem[];
+  status: RowStatus;
+  willSee: WillSee;
+}
+
+export interface OnePageData {
+  storeId: string;
+  storeName: string;
+  hasDayparts: boolean;
+  stations: StationChoice[];
+  canPrice: boolean;
+  canPair: boolean;
+  canKitchen: boolean;
+  canManage: boolean;
+  packages: PackageRow[];
+  refillChoices: RefillChoice[];
+  flavourChoices: FlavourChoice[];
+  counts: Record<MenuTab, number | null>;
+  setupCounts: Record<MenuTab, number>;
+}
+
+const first = <T>(xs: readonly T[]): T | undefined => xs[0];
+
+export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; name: string }, stores: { id: string; name: string }[]): Promise<OnePageData> {
+  const [sells, overview, kitchen, catalog, daypartRows, canPrice, canKitchen, canManage] = await Promise.all([
+    loadStoreSells(tx, actor.orgId, store.id, stores),
+    listOverviewItems(tx, actor.orgId, store.id),
+    listKitchenSetup(tx, actor, { storeId: store.id }),
+    menuRepo.catalogOfOrg(tx, actor.orgId),
+    daypartsRepo.listDaypartsOfStore(tx, actor.orgId, store.id),
+    can(tx, actor, 'set_menu_price', { storeId: store.id }),
+    can(tx, actor, 'manage_store_settings', { storeId: store.id }),
+    can(tx, actor, 'manage_menu', {}),
+  ]);
+  const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
+  const hours = daypartRows.filter((d) => d.status === 'active');
+
+  const missingRule = new Map(overview.map((o) => [o.id, o.missingRule]));
+  const catalogItem = new Map(catalog.items.map((i) => [i.id, i]));
+  const retiredCategory = new Set(catalog.categories.filter((c) => c.status !== 'active').map((c) => c.id));
+  const routeOf = new Map(kitchen.routes.map((r) => [r.menuItemId, r.stationId]));
+  const stationIds = new Set(kitchen.stations.map((s) => s.id));
+  const stationOf = (itemId: string): string | null => {
+    const s = routeOf.get(itemId);
+    return s && stationIds.has(s) ? s : null;
+  };
+
+  // Refills at this store, for "refill_not_here" and the window's ticked-but-blocked marks.
+  const refills = new Map<string, RefillHere>();
+  for (const i of sells.items) {
+    if (i.itemType === 'refill') refills.set(i.itemId, { name: i.name, on: i.on, hasStation: stationOf(i.itemId) !== null });
+  }
+  const refillChoices: RefillChoice[] = catalog.items
+    .filter((i) => i.itemType === 'refill' && i.status === 'active')
+    .sort(compareMenuOrder)
+    .map((i) => {
+      const here = refills.get(i.id);
+      let blockedHere: string | null = null;
+      if (!here || !here.on) blockedHere = `Not on at ${store.name}`;
+      else if (!here.hasStation) blockedHere = `No station at ${store.name}`;
+      return { id: i.id, name: i.name, isSide: i.refillIsSide, sortOrder: i.sortOrder, blockedHere };
+    });
+  const flavourGroup = await menuRepo.getFlavoursGroup(tx, actor.orgId);
+  const flavourChoices: FlavourChoice[] = flavourGroup
+    ? catalog.optionValues
+        .filter((v) => v.optionGroupId === flavourGroup.id && v.status === 'active')
+        .sort(compareMenuOrder)
+        .map((v) => ({ id: v.id, name: v.name }))
+    : [];
+  const willSeeItems = catalog.items.filter((i) => i.itemType === 'refill').map((i) => ({ id: i.id, name: i.name, sortOrder: i.sortOrder, refillIsSide: i.refillIsSide }));
+
+  const baseRow = (i: SellsItem): Omit<SetupRow, 'refillItemIds' | 'flavoursTicked'> => ({
+    itemId: i.itemId,
+    itemType: i.itemType,
+    on: i.on,
+    onStoreChannel: i.variants.some((v) => v.on && !v.onlineOnly),
+    hasStation: stationOf(i.itemId) !== null,
+    missingRule: missingRule.get(i.itemId) ?? false,
+    categoryRetired: retiredCategory.has(catalogItem.get(i.itemId)?.categoryId ?? ''),
+    hoursWithoutPrice: [],
+  });
+  const ctx = { storeId: store.id, storeName: store.name, refills };
+
+  const packages: PackageRow[] = [];
+  for (const i of sells.items.filter((x) => x.itemType === 'package')) {
+    const main = first(i.variants);
+    if (!main) continue;
+    const slots = main.formSlots;
+    const hoursWithoutPrice = main.on && sells.hasDayparts ? slots.filter((s) => s.amount === null).map((s) => s.daypartName ?? 'All day') : [];
+    const refillItemIds = catalog.packageRefills.filter((r) => r.packageVariantId === main.variantId).map((r) => r.refillItemId);
+    const flav = await allowedFlavoursOf(tx, actor.orgId, { variantId: main.variantId });
+    const itemFlav = flav.linked ? flav : await allowedFlavoursOf(tx, actor.orgId, { menuItemId: i.itemId });
+    const row: SetupRow = { ...baseRow(i), refillItemIds, flavoursTicked: itemFlav.optionValueIds.length, hoursWithoutPrice };
+    const problems = needsSetup(row, ctx);
+    const structural = main.on ? main.dayparted : sells.hasDayparts;
+    packages.push({
+      itemId: i.itemId,
+      name: i.name,
+      sortOrder: catalogItem.get(i.itemId)?.sortOrder ?? 0,
+      variantIds: i.variants.map((v) => v.variantId),
+      variantId: main.variantId,
+      on: i.on,
+      onStoreChannel: row.onStoreChannel,
+      mayFlip: canPrice && (canPair || !structural),
+      isBundle: slots.some((s) => s.bundleHeads !== null),
+      slots,
+      allSlotsPriced: slots.every((s) => s.amount !== null),
+      hoursText: slots.map((s) => s.daypartName ?? 'All day').join(', '),
+      stationId: stationOf(i.itemId),
+      refillItemIds,
+      flavourIds: itemFlav.optionValueIds,
+      flavourMin: itemFlav.min,
+      flavourMax: itemFlav.max,
+      problems,
+      status: rowStatus(i.on, problems),
+      willSee: customersWillSee({ refillItemIds }, willSeeItems),
+    });
+  }
+
+  // Counts for the other tabs (their screens arrive in later slices): the same two rules, applied to their rows.
+  const others = (type: SellsItem['itemType']) =>
+    sells.items
+      .filter((i) => i.itemType === type)
+      .map((i) => {
+        const hoursWithoutPrice = i.on && sells.hasDayparts && type !== 'refill' ? (first(i.variants)?.formSlots ?? []).filter((s) => s.amount === null).map((s) => s.daypartName ?? 'All day') : [];
+        return { on: i.on, problems: needsSetup({ ...baseRow(i), refillItemIds: [], flavoursTicked: 0, hoursWithoutPrice }, ctx) };
+      });
+  const refillRows = others('refill');
+  const itemRows = others('a_la_carte');
+  const packageRows = packages.map((p) => ({ on: p.on, problems: p.problems }));
+
+  return {
+    storeId: store.id,
+    storeName: store.name,
+    hasDayparts: sells.hasDayparts,
+    stations: kitchen.stations.map((s) => ({ id: s.id, name: s.name })),
+    canPrice,
+    canPair,
+    canKitchen,
+    canManage,
+    packages,
+    refillChoices,
+    flavourChoices,
+    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: null, kitchen: null },
+    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: 0, items: needsSetupCount(itemRows), hours: 0, kitchen: 0 },
+  };
+}

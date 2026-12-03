@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * MUTANTS: drop the capability test; drop the count test; point the form at another action; drop the domain call.
  */
 const SRC = resolve(__dirname, '..', 'src', 'app', 'menu');
-const page = readFileSync(resolve(SRC, 'page.tsx'), 'utf8');
+const page = readFileSync(resolve(SRC, 'catalogue', 'page.tsx'), 'utf8');
 const actions = readFileSync(resolve(SRC, 'actions.ts'), 'utf8');
 
 describe('T-648 /menu no-stock panel', () => {
