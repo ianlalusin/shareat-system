@@ -577,7 +577,8 @@ describe('T-220 / DEF-184 — commissaryUnitMismatch: goods signed for that neve
     const finding = (await feed(f)).findings.find((x) => x.kind === 'commissaryUnitMismatch');
     expect(finding).toBeDefined();
     expect(finding!.detail).toMatch(/in base units short/);
-    expect(finding!.detail).not.toMatch(/1340/);
+    // DEF-1010: the random store name can contain 1340
+    expect(finding!.detail.replace(/Branch umm-\d+-\d+/g, '')).not.toMatch(/1340/);
   });
 
   it('⛔ does NOT fire when the line moved stock normally', async () => {
