@@ -83,7 +83,7 @@ describe('T-672 S3 - the Refills tab', () => {
     expect(t).toContain('1 flavour');
     expect(t).toContain('Plain');
     expect(t).toContain('Needs setup · 1');
-    expect(t).toContain('Refills 4 · 1 needs setup');
+    expect(t).toContain('Refills 4 1 needs setup');
     expect(t).toContain('Pick a station');
     expect(html).toContain('aria-label="Search refills"');
   });

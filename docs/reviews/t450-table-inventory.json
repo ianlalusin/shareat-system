@@ -630,6 +630,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/components/ui/DataTable.tsx",
+    "tables": 1,
+    "sharedTables": 0,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/components/ui/Table.tsx",
     "tables": 1,
     "sharedTables": 0,

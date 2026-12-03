@@ -203,7 +203,7 @@ export const CRUMB_PAGES: readonly string[] = [
 ];
 
 /** Paths that never show a breadcrumb even if a page is added under them (rule 5 and 7). */
-export const NO_CRUMB_PREFIXES: readonly string[] = ['/pos', '/clock', '/sign-in', '/setup'];
+export const NO_CRUMB_PREFIXES: readonly string[] = ['/pos', '/clock', '/sign-in', '/setup', '/dev'];
 
 /**
  * What nav does not name. Keyed by route PATTERN (with `[id]`), so one entry covers every record.

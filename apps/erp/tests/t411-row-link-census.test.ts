@@ -63,6 +63,8 @@ const ROW_LINK: readonly string[] = [
 
 /** Tables with no row destination: reports, editing grids, read-only detail lines. Untouched by T-411. */
 const NO_ROW_TARGET: readonly string[] = [
+  // T-674 S0: the kit's DataTable; rows carry no link of their own (a cell may hold a button or link)
+  'components/ui/DataTable.tsx',
   // T-647: the wide-screen menu price table; each price is its own button that opens its form, and no row has one destination
   'app/menu/prices/page.tsx',
   // T-635: the slicer pay summary (per slicer, per period) and the rate history: figures, nothing to open

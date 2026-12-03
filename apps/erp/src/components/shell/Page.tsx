@@ -112,6 +112,11 @@ export interface PageHeaderProps {
   readonly description?: ReactNode;
   readonly crumb?: ReactNode;
   readonly actions?: ReactNode;
+  /**
+   * T-674 S0: on a phone the buttons WRAP in a row under the title instead of swiping sideways (a swipe strip clips a page's own wrapped group of links).
+   * Off = the T-652 swipe strip, which every page not yet moved to the kit keeps.
+   */
+  readonly wrapActions?: boolean;
 }
 
 /**
@@ -130,7 +135,11 @@ export interface PageHeaderProps {
 export const STICKY_HEADER_ROW =
   'sticky top-14 z-20 -mx-4 flex flex-nowrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:-mx-6 md:flex-wrap md:px-6';
 
-export function PageHeader({ title, description, crumb, actions }: PageHeaderProps) {
+/** T-674 S0: the same sticky row, but it wraps on a phone, so the buttons sit in their own row under the title. */
+export const STICKY_HEADER_ROW_WRAP =
+  'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:-mx-6 md:px-6';
+
+export function PageHeader({ title, description, crumb, actions, wrapActions = false }: PageHeaderProps) {
   if (!actions) {
     const row = (
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -153,11 +162,19 @@ export function PageHeader({ title, description, crumb, actions }: PageHeaderPro
   return (
     <div className="contents" data-page-header>
       {crumb && <p className="text-xs text-neutral-500 dark:text-neutral-400">{crumb}</p>}
-      <div className={STICKY_HEADER_ROW} data-sticky-header>
+      <div className={wrapActions ? STICKY_HEADER_ROW_WRAP : STICKY_HEADER_ROW} data-sticky-header>
         {/* Below md: up to two lines (line-clamp-2), the full title on hover; md+: the whole title, wrapping. */}
-        <h1 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 max-w-[55%] flex-1 basis-[7rem] text-2xl font-semibold md:line-clamp-none md:max-w-none md:basis-[12rem]">{title}</h1>
+        {wrapActions ? (
+          <h1 title={typeof title === 'string' ? title : undefined} className="min-w-0 flex-1 basis-[12rem] text-2xl font-semibold max-md:basis-full">{title}</h1>
+        ) : (
+          <h1 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 max-w-[55%] flex-1 basis-[7rem] text-2xl font-semibold md:line-clamp-none md:max-w-none md:basis-[12rem]">{title}</h1>
+        )}
         {/* Below md the buttons stay on the ONE line and swipe sideways; md+ they wrap. */}
-        <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible" data-sticky-actions>{actions}</div>
+        {wrapActions ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full" data-wrap-actions>{actions}</div>
+        ) : (
+          <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible" data-sticky-actions>{actions}</div>
+        )}
       </div>
       {description && <PageDescription className="mt-1">{description}</PageDescription>}
     </div>

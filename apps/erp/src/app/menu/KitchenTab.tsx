@@ -7,7 +7,7 @@
  * On a phone a row is two lines (name + status, then the controls) and a station row keeps Edit with Retire under ⋯.
  */
 import { EditableRecord } from '@/components/forms';
-import { Badge, Button, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowControls, RowHead, Select, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, Button, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, Select, type RowControl, type SheetItem } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -119,9 +119,9 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
                 <RowHead>
                   <span className={`font-semibold ${cell(1)}`}>{s.name}</span>
                 </RowHead>
-                <RowControls controls={controls} phoneMax={1} more={{ name: s.name, items: more }}>
+                <RowActions controls={controls} phoneMax={1} more={{ name: s.name, items: more }}>
                   <span className={`text-xs text-muted ${cell(2)}`}>{stationWords(s)}</span>
-                </RowControls>
+                </RowActions>
               </MenuRow>
             );
           })}
@@ -142,13 +142,13 @@ function RouteRow({ data, r }: { data: OnePageData; r: RoutingRow }) {
         </div>
         <span className={`shrink-0 ${cell(5)}`}>{r.stationId ? <Badge tone="success" label="Ready" /> : <Badge tone="warning" label="No station" />}</span>
       </RowHead>
-      <RowControls>
+      <RowActions>
         <span className={`hidden min-w-0 truncate font-semibold md:inline ${cell(2)}`}>{r.name}</span>
         <span className={`hidden truncate text-xs text-muted md:inline ${cell(3)}`}>{r.categoryName}</span>
         <div className={`min-w-0 flex-1 md:flex-none ${cell(4)}`}>
           <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={lock} />
         </div>
-      </RowControls>
+      </RowActions>
     </MenuRow>
   );
 }

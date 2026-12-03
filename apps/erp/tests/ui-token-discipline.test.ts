@@ -139,6 +139,7 @@ function findForbiddenColorToken(source: string): string | null {
 
 describe('Guard 7 — no raw hex, no stock Tailwind hue utility (§4.7, §9 R2)', () => {
   it('none of the three component sources contains a forbidden hue or hex literal', () => {
+    // T-674 S0: InlineCell (typing state), EditDialog (form id), BulkBar (action handlers), StorePicker (search + router) and RememberStore (a cookie effect) are leaf client islands too.
     for (const file of COMPONENT_FILES) {
       expect(findForbiddenColorToken(readFileSync(file, 'utf8')), file).toBeNull();
     }
@@ -287,9 +288,10 @@ describe('Guard 10 — no \'use client\', no hooks (§9 R4)', () => {
     // both are leaves a server component renders, never wrappers a server-action form must import from.
     // T-448: TooltipLayer (the one hover/focus name tip, mounted once in the layout) is the third.
     // T-548: DialogActions (the pinned action band) is a leaf client island too: it registers with the CheckedForm that holds it.
-    // T-672 S3 (phone rows): RowControls (the phone ⋯ sheet) is a leaf island too: its sheet needs one open/closed state.
-    // T-672 S3: NeedsSetupBadge is a leaf client island: its list opens on a TAP (a phone has no hover), which needs one open/closed state.
-    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|TooltipLayer|NeedsSetupBadge|RowControls)\.tsx$/.test(f))) {
+    // T-672 S3 (phone rows): RowActions (the phone ⋯ sheet) is a leaf island too: its sheet needs one open/closed state.
+    // T-674 S0: TabsStrip is a leaf client island: it watches the strip scroll to hide the right-edge fade at the end.
+    // T-672 S3: StatusBadge is a leaf client island: its list opens on a TAP (a phone has no hover), which needs one open/closed state.
+    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|TooltipLayer|StatusBadge|RowActions|InlineCell|EditDialog|BulkBar|StorePicker|RememberStore|TabsStrip)\.tsx$/.test(f))) {
       expect(findClientDirectiveOrHook(readFileSync(file, 'utf8')), file).toBeNull();
     }
   });

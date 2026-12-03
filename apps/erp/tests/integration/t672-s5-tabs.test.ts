@@ -92,7 +92,7 @@ describe('T-672 S5 - the Kitchen stations tab', () => {
     await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${c.storeA}, ${routed.itemId}, ${grill}, ${c.admin.personId})`;
     const html = await render(PAGE, c.admin, { search: { store: c.storeA, tab: 'kitchen' } });
     const t = plain(html);
-    expect(t).toMatch(/Kitchen stations 1 · 1 needs setup/);
+    expect(t).toMatch(/Kitchen stations 1 1 needs setup/);
     expect(t).toContain('Needs a station · 1');
     expect(html.indexOf(`id="route-${loose.itemId}"`)).toBeGreaterThan(-1);
     expect(html.indexOf(`id="route-${loose.itemId}"`), 'the item with no station comes first').toBeLessThan(html.indexOf(`id="route-${routed.itemId}"`));

@@ -5,7 +5,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
 import { AddFlavour, FlavourDeltaCell, FlavourMore, FlavourSwitch, RenameFlavour, StartFlavourList } from './FlavourControls';
 import { deltaWords, flavourUsedWords } from './items-helpers';
 import type { FlavourRow } from './items-data';
@@ -14,7 +14,7 @@ import type { OnePageData } from './one-page-data';
 const GRID = 'md:grid md:grid-cols-[minmax(7rem,1.4fr)_minmax(9rem,1.6fr)_7.5rem_6.5rem_5rem_6rem_2.75rem] md:items-center md:gap-x-2';
 
 function Status({ row, storeId }: { row: FlavourRow; storeId: string }) {
-  if (row.setupWords) return <NeedsSetupBadge lines={[{ words: row.setupWords, fixHref: `/menu?store=${storeId}&tab=flavours` }]} />;
+  if (row.setupWords) return <StatusBadge lines={[{ words: row.setupWords, fixHref: `/menu?store=${storeId}&tab=flavours` }]} />;
   if (!row.on) return <Badge tone="closed" label="Off" />;
   return <Badge tone="success" label="Ready" />;
 }
@@ -86,7 +86,7 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
                   <Status row={f} storeId={data.storeId} />
                 </span>
               </RowHead>
-              <RowControls
+              <RowActions
                 controls={controls(data, f)}
                 more={{
                   name: f.name,
@@ -104,7 +104,7 @@ export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: F
                     </div>
                   </details>
                 </span>
-              </RowControls>
+              </RowActions>
             </MenuRow>
           ))}
         </ul>
