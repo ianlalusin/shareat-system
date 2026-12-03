@@ -9,10 +9,9 @@ import {
 } from './actions';
 import { canEditPlatformCode, canMoveChannelReceivable, channelsForStore, moneyAccountNames, receivableOptions, type SalesChannelAdminRow } from './lib';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_PLATFORM_CODE_RULES, SETTINGS_SALES_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, EmptyState, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, StorePicker } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SALES_CHANNEL_EDIT } from './typed-forms';
@@ -120,39 +119,12 @@ export default async function SalesChannelsSettingsPage({
   const retired = channels.filter((c) => !c.isActive);
 
   return (
-    <Page density="table" title="Sales channels (walk-in, Grab, Foodpanda)" description={DESCRIPTION}>
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
-
-      <FlashBanner flash={sp} />
-
-      {active.length === 0 && (
-        <Banner tone="warning">
-          <strong>This store has no active sales channel, so it cannot trade.</strong> A sales day
-          has nowhere to land without one. Add the first below. For most stores that is a
-          walk-in channel whose money reaches the till.
-        </Banner>
-      )}
-
-      <div className="space-y-8">
-        <div className="space-y-4">
-          {active.map((c) => (
-            <ChannelBand key={c.id} channel={c} storeId={storeId} accounts={accounts} walletNames={walletNames} sp={sp} actorId={actor.personId} canSetPlatformCode={canSetPlatformCode} canMoveReceivable={canMoveReceivable} moveRequestId={moveRequestId} />
-          ))}
-        </div>
-
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="font-medium">Add a channel</h2>
+    <Page
+      density="table"
+      title="Sales channels (walk-in, Grab, Foodpanda)"
+      description={DESCRIPTION}
+      actions={
+        <FormModal trigger="Add channel" triggerIcon={null} title="Add a channel" size="md">
           <CheckedForm rules={SETTINGS_SALES_CHANNEL_RULES} action={createSalesChannelAction} className="space-y-4 text-sm">
             <input type="hidden" name="storeId" value={storeId} />
             <ChannelFields
@@ -168,11 +140,97 @@ export default async function SalesChannelsSettingsPage({
                 </Field>
               }
             />
-            <Button type="submit" variant="primary">
-              Save
-            </Button>
+            <DialogActions>
+              <Button type="submit" variant="primary">
+                Save
+              </Button>
+            </DialogActions>
           </CheckedForm>
-        </section>
+        </FormModal>
+      }
+    >
+      <StorePicker stores={stores.map((s) => ({ id: s.id, name: `${s.name} (${s.code})` }))} currentId={storeId} basePath="/settings/sales-channels" />
+
+      <FlashBanner flash={sp} />
+
+      {active.length === 0 && (
+        <Banner tone="warning">
+          <strong>This store has no active sales channel, so it cannot trade.</strong> A sales day
+          has nowhere to land without one. Add the first below. For most stores that is a
+          walk-in channel whose money reaches the till.
+        </Banner>
+      )}
+
+      <div className="space-y-6">
+        <DataTable
+          label="Sales channels"
+          rows={active}
+          rowKey={(c) => c.id}
+          emptyWords="No active channel at this store yet."
+          columns={[
+            { key: 'name', header: 'Channel', cell: (c) => <span className="break-words font-medium">{c.name}</span> },
+            { key: 'money', header: 'Where the money goes', cell: (c) => <MoneyCell channel={c} storeId={storeId} accounts={accounts} walletNames={walletNames} canSetPlatformCode={canSetPlatformCode} canMoveReceivable={canMoveReceivable} moveRequestId={moveRequestId} /> },
+            { key: 'wastage', header: 'When an order is wasted or refunded', cell: (c) => <Badge tone="closed" label={c.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} /> },
+            { key: 'status', header: 'Status', phoneRight: true, cell: () => <Badge tone="success" label="Active" /> },
+            {
+              key: 'actions',
+              header: 'Actions',
+              cell: (c) => (
+                <div className="md:flex md:items-center md:gap-2 md:whitespace-nowrap">
+                <RowActions
+                  controls={[
+                    {
+                      key: 'edit',
+                      node: (
+                        <EditableRecord
+                          action={updateSalesChannelAction}
+                          label={c.name}
+                          editText="Edit channel"
+                          hidden={{ storeId, channelId: c.id }}
+                          typed={typedFor(sp, SALES_CHANNEL_EDIT, c.id, actor.personId)}
+                          rules={SETTINGS_SALES_CHANNEL_RULES}
+                        >
+                          <ChannelFields
+                            accounts={accounts}
+                            channel={c}
+                            nameField={
+                              <Field label={<span className="text-neutral-600 dark:text-neutral-400">Channel name</span>} rule={SETTINGS_SALES_CHANNEL_RULES.name}>
+                                <Input
+                                  {...nativeAttrs(SETTINGS_SALES_CHANNEL_RULES.name)}
+                                  defaultValue={c.name}
+                                  placeholder="Walk-in, Foodpanda, GrabFood…"
+                                  className="mt-1 w-full"
+                                />
+                              </Field>
+                            }
+                          />
+                        </EditableRecord>
+                      ),
+                    },
+                    {
+                      key: 'retire',
+                      node: (
+                        <form action={setSalesChannelActiveAction} className="min-w-0 max-w-full">
+                          <input type="hidden" name="storeId" value={storeId} />
+                          <input type="hidden" name="channelId" value={c.id} />
+                          <input type="hidden" name="name" value={c.name} />
+                          <input type="hidden" name="isActive" value="false" />
+                          <ConfirmDestructive
+                            tier="confirm"
+                            quiet
+                            label="Retire this channel"
+                            consequence="It stays on everything already recorded, and anything still open against it can still be resolved. You can bring it back later."
+                          />
+                        </form>
+                      ),
+                    },
+                  ]}
+                />
+                </div>
+              ),
+            },
+          ]}
+        />
 
         {retired.length > 0 && (
           <section className="space-y-3">
@@ -218,16 +276,14 @@ export default async function SalesChannelsSettingsPage({
 }
 
 /**
- * One active channel as a full-width band. At `lg` the summary is a row of four zones (name and pills, where the money goes,
- * store code, actions); on a phone they stack. A daily channel keeps an empty third zone so the columns line up down the list.
+ * One active channel's "where the money goes" cell: one short line (and the way it settles as a badge); everything else - the receivable account, the move
+ * to Channel receivable, the payout wallet and the store code - sits under "Settlement details" so a row stays one line tall.
  */
-function ChannelBand({
+function MoneyCell({
   channel,
   storeId,
   accounts,
   walletNames,
-  sp,
-  actorId,
   canSetPlatformCode,
   canMoveReceivable,
   moveRequestId,
@@ -236,8 +292,6 @@ function ChannelBand({
   storeId: string;
   accounts: { code: string; name: string }[];
   walletNames: Map<string, string>;
-  sp: Typed;
-  actorId: string;
   canSetPlatformCode: boolean;
   canMoveReceivable: boolean;
   moveRequestId: string;
@@ -248,115 +302,70 @@ function ChannelBand({
   // T-618 DEF-928: only a delivery platform (or a channel on the channel receivable, waiting to be told which platform) gets the platform wording and the store-code picker.
   // A wholesale buyer or branch on its own receivable is owed to us like any customer.
   const platformish = channel.platform !== null || channel.receivableAccountCode === PLATFORM_RECEIVABLE_CODE;
-  return (
-    <section aria-label={channel.name} className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1.2fr)_14rem] lg:gap-6">
-        <div className="min-w-0 space-y-2">
-          <h2 className="break-words font-medium">{channel.name}</h2>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={channel.isRemittedDaily ? 'success' : 'info'} label={channel.isRemittedDaily ? 'Reaches the till' : 'Settles later'} />
-            <Badge tone="closed" label={channel.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} />
-          </div>
-        </div>
-
-        <div className="min-w-0 space-y-1 text-sm">
-          <ZoneLabel>Where the money goes</ZoneLabel>
-          {settlesLater ? (
-            <>
-              <p>{platformish ? 'Owed by the platform until it pays out.' : 'Owed to us until it is settled.'} Receivable account: <strong>{receivable ? `${receivable.code} · ${receivable.name}` : (channel.receivableAccountCode ?? 'not set')}</strong>.</p>
-              {channel.platform && channel.receivableAccountCode !== PLATFORM_RECEIVABLE_CODE && (
-                <p className="text-neutral-600 dark:text-neutral-400">
-                  A delivery platform&apos;s sales must go to {PLATFORM_RECEIVABLE_CODE}, which payouts and platform files read. This channel uses {channel.receivableAccountCode ?? 'no account'}.
-                  {canMoveReceivable ? ' Move it, with whatever is owed on it, to Channel receivable.' : ' An admin can move it to Channel receivable.'}
-                </p>
-              )}
-              {channel.platform && channel.receivableAccountCode === PLATFORM_RECEIVABLE_CODE && channel.offAccountBalance !== null && (
-                <p className="text-neutral-600 dark:text-neutral-400">
-                  {remainingText(channel.offAccountBalance)} is still on another account, so approving a platform file or booking a charge is blocked.
-                  {canMoveReceivable ? ' Move it to Channel receivable.' : ' An admin can move it to Channel receivable.'}
-                </p>
-              )}
-              {channel.platform && (channel.receivableAccountCode !== PLATFORM_RECEIVABLE_CODE || channel.offAccountBalance !== null) && canMoveReceivable && (
-                <form action={moveChannelReceivableAction} className="pt-1">
-                  <input type="hidden" name="storeId" value={storeId} />
-                  <input type="hidden" name="channelId" value={channel.id} />
-                  <input type="hidden" name="requestId" value={moveRequestId} />
-                  <Button type="submit" variant="secondary">
-                    Move to Channel receivable
-                  </Button>
-                </form>
-              )}
-              <p className="text-neutral-600 dark:text-neutral-400">
-                Payout wallet:{' '}
-                {wallet ? (
-                  <strong>{wallet}</strong>
-                ) : (
-                  <>
-                    <strong className="text-warning-ink">not set</strong>. A settlement cannot be recorded until it is
-                  </>
-                )}
-                .{' '}
-                <a href="/channel-settlements" className="underline">
-                  Set it on Channel settlements
-                </a>
-                .
-              </p>
-            </>
-          ) : (
-            <p>Reaches the till on the day, like cash and cards.</p>
-          )}
-        </div>
-
-        {settlesLater && canSetPlatformCode && channel.platform ? (
-          <StoreCodeForm channel={channel} storeId={storeId} inline />
-        ) : settlesLater && platformish ? (
-          <StoreCodeSummary channel={channel} canSetPlatformCode={canSetPlatformCode} />
-        ) : (
-          <div aria-hidden="true" className="hidden lg:block" />
-        )}
-
-        <div className="flex min-w-0 flex-wrap items-start gap-2 lg:justify-end">
-          <EditableRecord
-            action={updateSalesChannelAction}
-            label={channel.name}
-            editText="Edit channel"
-            hidden={{ storeId, channelId: channel.id }}
-            typed={typedFor(sp, SALES_CHANNEL_EDIT, channel.id, actorId)}
-            rules={SETTINGS_SALES_CHANNEL_RULES}
-          >
-            <ChannelFields
-              accounts={accounts}
-              channel={channel}
-              nameField={
-                <Field label={<span className="text-neutral-600 dark:text-neutral-400">Channel name</span>} rule={SETTINGS_SALES_CHANNEL_RULES.name}>
-                  <Input
-                    {...nativeAttrs(SETTINGS_SALES_CHANNEL_RULES.name)}
-                    defaultValue={channel.name}
-                    placeholder="Walk-in, Foodpanda, GrabFood…"
-                    className="mt-1 w-full"
-                  />
-                </Field>
-              }
-            />
-          </EditableRecord>
-
-          <form action={setSalesChannelActiveAction} className="min-w-0 max-w-full">
-            <input type="hidden" name="storeId" value={storeId} />
-            <input type="hidden" name="channelId" value={channel.id} />
-            <input type="hidden" name="name" value={channel.name} />
-            <input type="hidden" name="isActive" value="false" />
-            <ConfirmDestructive
-              tier="confirm"
-              quiet
-              label="Retire this channel"
-              consequence="It stays on everything already recorded, and anything still open against it can still be resolved. You can bring it back later."
-            />
-          </form>
-        </div>
+  if (!settlesLater) {
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+        <Badge tone="success" label="Reaches the till" />
+        <span>Reaches the till on the day, like cash and cards.</span>
       </div>
-
-      {settlesLater && platformish && canSetPlatformCode && !channel.platform && <StoreCodeForm channel={channel} storeId={storeId} />}
-    </section>
+    );
+  }
+  return (
+    <div className="min-w-0 space-y-1 text-sm">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <Badge tone="info" label="Settles later" />
+        <span>{platformish ? 'Owed by the platform until it pays out.' : 'Owed to us until it is settled.'}</span>
+      </div>
+      <details className="text-sm">
+        <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted md:min-h-8">Settlement details</summary>
+        <div className="space-y-2 pb-2">
+          <p>Receivable account: <strong>{receivable ? `${receivable.code} · ${receivable.name}` : (channel.receivableAccountCode ?? 'not set')}</strong>.</p>
+          {channel.platform && channel.receivableAccountCode !== PLATFORM_RECEIVABLE_CODE && (
+            <p className="text-neutral-600 dark:text-neutral-400">
+              A delivery platform&apos;s sales must go to {PLATFORM_RECEIVABLE_CODE}, which payouts and platform files read. This channel uses {channel.receivableAccountCode ?? 'no account'}.
+              {canMoveReceivable ? ' Move it, with whatever is owed on it, to Channel receivable.' : ' An admin can move it to Channel receivable.'}
+            </p>
+          )}
+          {channel.platform && channel.receivableAccountCode === PLATFORM_RECEIVABLE_CODE && channel.offAccountBalance !== null && (
+            <p className="text-neutral-600 dark:text-neutral-400">
+              {remainingText(channel.offAccountBalance)} is still on another account, so approving a platform file or booking a charge is blocked.
+              {canMoveReceivable ? ' Move it to Channel receivable.' : ' An admin can move it to Channel receivable.'}
+            </p>
+          )}
+          {channel.platform && (channel.receivableAccountCode !== PLATFORM_RECEIVABLE_CODE || channel.offAccountBalance !== null) && canMoveReceivable && (
+            <form action={moveChannelReceivableAction} className="pt-1">
+              <input type="hidden" name="storeId" value={storeId} />
+              <input type="hidden" name="channelId" value={channel.id} />
+              <input type="hidden" name="requestId" value={moveRequestId} />
+              <Button type="submit" variant="secondary">
+                Move to Channel receivable
+              </Button>
+            </form>
+          )}
+          <p className="text-neutral-600 dark:text-neutral-400">
+            Payout wallet:{' '}
+            {wallet ? (
+              <strong>{wallet}</strong>
+            ) : (
+              <>
+                <strong className="text-warning-ink">not set</strong>. A settlement cannot be recorded until it is
+              </>
+            )}
+            .{' '}
+            <a href="/channel-settlements" className="underline">
+              Set it on Channel settlements
+            </a>
+            .
+          </p>
+          {canSetPlatformCode && channel.platform ? (
+            <StoreCodeForm channel={channel} storeId={storeId} inline />
+          ) : platformish ? (
+            <StoreCodeSummary channel={channel} canSetPlatformCode={canSetPlatformCode} />
+          ) : null}
+          {platformish && canSetPlatformCode && !channel.platform && <StoreCodeForm channel={channel} storeId={storeId} />}
+        </div>
+      </details>
+    </div>
   );
 }
 
