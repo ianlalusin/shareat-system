@@ -23,6 +23,7 @@ import {
   DEFAULT_STUCK_TRANSFER_THRESHOLD_DAYS,
   validateTransferRequest,
 } from './transfer-rules';
+import { recordMovement } from './record-movement';
 
 export interface TransferLineInput {
   readonly itemId: string;
@@ -123,7 +124,7 @@ export async function transferNow(tx: Tx, input: CreateTransferInput): Promise<T
   const lines = await stockTransfersRepo.getTransferLines(tx, transferId);
 
   for (const line of lines) {
-    const outMovement = await stockLedgerRepo.insertMovement(tx, {
+    const outMovement = await recordMovement(tx, {
       orgId,
       storeId: input.storeId,
       locationId: input.fromLocationId,
@@ -137,7 +138,7 @@ export async function transferNow(tx: Tx, input: CreateTransferInput): Promise<T
     });
     await stockTransfersRepo.setLineOutMovement(tx, line.id, outMovement.id);
 
-    const inMovement = await stockLedgerRepo.insertMovement(tx, {
+    const inMovement = await recordMovement(tx, {
       orgId,
       storeId: input.storeId,
       locationId: input.toLocationId,
@@ -202,7 +203,7 @@ export async function dispatch(tx: Tx, actor: Actor, transferId: string): Promis
   if (!sufficiency.ok) return sufficiency;
 
   for (const line of lines) {
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: transfer.orgId,
       storeId: transfer.storeId,
       locationId: transfer.fromLocationId,
@@ -246,7 +247,7 @@ export async function receiveTransfer(tx: Tx, actor: Actor, transferId: string):
   const lines = await stockTransfersRepo.getTransferLines(tx, transferId);
 
   for (const line of lines) {
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: transfer.orgId,
       storeId: transfer.storeId,
       locationId: transfer.toLocationId,
@@ -300,7 +301,7 @@ export async function voidTransfer(
   if (transfer.status === 'in_transit' || transfer.status === 'received') {
     for (const line of lines) {
       if (line.outMovementId) {
-        await stockLedgerRepo.insertMovement(tx, {
+        await recordMovement(tx, {
           orgId: transfer.orgId,
           storeId: transfer.storeId,
           locationId: transfer.fromLocationId,
@@ -316,7 +317,7 @@ export async function voidTransfer(
         });
       }
       if (line.inMovementId) {
-        await stockLedgerRepo.insertMovement(tx, {
+        await recordMovement(tx, {
           orgId: transfer.orgId,
           storeId: transfer.storeId,
           locationId: transfer.toLocationId,

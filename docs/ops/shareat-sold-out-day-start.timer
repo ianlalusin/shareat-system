@@ -1,0 +1,16 @@
+# T-673 S2 - DAILY, 04:05 Manila.
+#
+# Why 04:05: the business day starts at `pos.business_day_start_hour` (default 4, NOT midnight), so 04:05 is just after a new day began.
+# The sweep marks the store's own current business date (`businessDateOf`), so a late run, or a changed start hour, still marks the right day.
+
+[Unit]
+Description=Shareat - sold-out sweep at business-day start, daily (T-673 S2)
+
+[Timer]
+OnCalendar=*-*-* 04:05:00 Asia/Manila
+# Catch up after a reboot or an outage rather than skipping silently - same reasoning as every other daily job's timer (DEF-044).
+Persistent=true
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target

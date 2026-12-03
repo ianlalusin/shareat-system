@@ -27,7 +27,7 @@
  * that has to balance to what they computed — never to recompute the arithmetic itself.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { payrollRepo, productionRepo, stockLayersRepo, stockLedgerRepo, journalRepo, type Tx } from '@shareat/db';
+import { payrollRepo, productionRepo, stockLayersRepo, journalRepo, type Tx } from '@shareat/db';
 import { stockLayers as stockLayersTable } from '@shareat/db/schema';
 import { eq, sql as drizzleSql } from 'drizzle-orm';
 import { add, compare, decimal, money, subtract, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
@@ -63,6 +63,7 @@ import {
   type ProductionInputLine,
   type ProductionOutputLine,
 } from './validate';
+import { recordMovement } from '../stock/record-movement';
 
 /** §3. "6xxx processing labour" — the spec leaves the exact code to this implementation. 6100
  *  ("Salaries and wages") is the natural target: labour was already expensed there through
@@ -494,7 +495,7 @@ async function runProductionPosting(
   const warnings = [...validated.warnings];
 
   // ⭐ DEF-093's fix, applied at the POSTING boundary too: every line's ENTERED quantity/unit is
-  // converted to its OWN ITEM's base unit here, once — `consume`/`insertMovement`/`createLayer`
+  // converted to its OWN ITEM's base unit here, once — `consume`/`recordMovement`/`createLayer`
   // all store quantities in the item's base unit with no unit column of their own (the same
   // convention `deliveries/receive.ts` already uses for a supplier's purchase unit). A line whose
   // unit does not convert already failed `validateProductionLines` above, so every conversion
@@ -618,7 +619,7 @@ async function runProductionPosting(
     const rate = compareQuantity(sourceQuantity, ZERO_QUANTITY) > 0 ? divideMoneyByQty(totalInputCost, sourceQuantity) : ZERO_RATE;
     const outputMovements: { itemId: string; movementId: string; quantity: Quantity; unit: string }[] = [];
     for (const line of baseOutputs) {
-      const movement = await stockLedgerRepo.insertMovement(tx, {
+      const movement = await recordMovement(tx, {
         orgId: input.orgId,
         storeId: input.storeId,
         locationId: input.locationId,
@@ -677,7 +678,7 @@ async function runProductionPosting(
     const lineValue = isLast ? subtract(identity.outputTotalValue, allocated) : lineCost(line.quantity, outputRate);
     allocated = add(allocated, lineValue);
 
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: input.orgId,
       storeId: input.storeId,
       locationId: input.locationId,
@@ -1043,7 +1044,7 @@ async function reverseOwnLayer(
     .set({ remainingQuantity: drizzleSql`${stockLayersTable.remainingQuantity} - ${input.quantity}::numeric`, updatedAt: new Date() })
     .where(eq(stockLayersTable.id, layer.id));
 
-  await stockLedgerRepo.insertMovement(tx, {
+  await recordMovement(tx, {
     orgId: input.orgId, storeId: input.storeId, locationId: input.locationId, itemId: input.itemId,
     movedAt: new Date(`${input.asOf}T00:00:00Z`), quantity: negate(input.quantity), kind: 'production_in',
     sourceType: input.sourceType, sourceId: input.sourceId, createdBy: input.createdBy,

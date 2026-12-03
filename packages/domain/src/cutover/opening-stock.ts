@@ -11,7 +11,7 @@
  * ROUNDING: one per item per store, half-up, in exact scaled integers (never a float). Three rooms of one unit at 0.0050 are
  * round2(0.015) = 0.02, not 3 x 0.01.
  */
-import { cutoverRepo, journalRepo, stockLayersRepo, stockLedgerRepo, type Tx } from '@shareat/db';
+import { cutoverRepo, journalRepo, stockLayersRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import { decimal, fromCentavos, money } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
@@ -19,6 +19,7 @@ import { quantity as toQuantity, toThousandths } from '../stock/quantity';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence } from '../stock/period-guard';
 import { CONVERSION_DATE } from './conversion-date';
+import { recordMovement } from '../stock/record-movement';
 
 const EQUITY = '3900';
 const SOURCE_TYPE = 'opening_balance';
@@ -351,7 +352,7 @@ export async function writeOpeningStock(tx: Tx, orgId: string, actorPersonId: st
     const q = toQuantity(r.quantity);
     if (toThousandths(q) === 0n) continue;
     const cost = decimal(r.unitCost!, '14,4');
-    const mv = await stockLedgerRepo.insertMovement(tx, {
+    const mv = await recordMovement(tx, {
       orgId,
       storeId: r.storeId,
       locationId: r.locationId,

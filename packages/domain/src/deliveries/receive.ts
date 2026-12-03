@@ -24,7 +24,7 @@
  * stock is never lost."*
  */
 import { add, decimal, multiplyQuantityByFactor, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
-import { stockLayersRepo, stockLedgerRepo, type Tx } from '@shareat/db';
+import { stockLayersRepo, type Tx } from '@shareat/db';
 import { resolveReceivingLocation, type LocationLike } from '../stock-locations/rules';
 import { lineCost as costOf } from '../stock/layers';
 import { closedStockPeriodSentence } from '../stock/period-guard';
@@ -34,6 +34,7 @@ import {
   type ReceiptLine,
 } from '../stock/receipt-posting';
 import { quantity, toThousandths, type Quantity } from '../stock/quantity';
+import { recordMovement } from '../stock/record-movement';
 
 export interface ReceiveLineInput {
   readonly lineId: string;
@@ -149,7 +150,7 @@ export async function receiveDelivery(tx: Tx, input: ReceiveDeliveryInput): Prom
     const lineCost = costOf(line.receivedQuantity, line.unitCost);
     const baseUnitCost = perBaseUnit(lineCost, baseQuantity);
 
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: input.orgId,
       storeId: input.storeId,
       locationId,

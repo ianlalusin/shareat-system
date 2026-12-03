@@ -62,6 +62,7 @@ import { quantity, toThousandths } from '../stock/quantity';
 import { humanDate, internalFault } from '../shared/refusal';
 import type { Outcome } from './outcome';
 import { DUE_FROM_ACCOUNT, DUE_TO_ACCOUNT, IN_TRANSIT_ACCOUNT, TRANSFER_OUT_ACCOUNT } from './transfer';
+import { recordMovement } from '../stock/record-movement';
 
 /** T-164's account for a real loss, as opposed to `5400`'s correction of a count. */
 export const LOSS_ACCOUNT = '5300';
@@ -340,7 +341,7 @@ async function resolveAsExtraDispatch(
   });
   if (!consumed.ok) return { ok: false, reason: consumed.reason };
 
-  const movement = await stockLedgerRepo.insertMovement(tx, {
+  const movement = await recordMovement(tx, {
     orgId: input.orgId, storeId: branchStoreId, locationId: branchLocation.id, itemId: map.branchItemId,
     movedAt, quantity: extra, kind: 'transfer_in', sourceType: 'trade_discrepancy', sourceId: row.id,
     createdBy: input.resolvedBy,

@@ -61,6 +61,8 @@ const JOB_SCRIPT: Record<SchedulerJob, string> = {
   pos_receipt_bridge: 'pos-receipt-bridge',
   // T-398 S5e: the 06:30 Manila inter-entity reconciliation (Lipa the seller, Padre Garcia the buyer). Its script and unit pair land in S5e.
   inter_entity_reconcile: 'inter-entity-reconcile',
+  // T-673 S2: the 04:05 Manila business-day-start sweep that marks already-zero à-la-carte items sold out.
+  sold_out_day_start: 'sold-out-day-start',
 };
 
 /** The unique scripts `JOB_SCRIPT` names — `docs/ops/shareat-<name>.{service,timer}` basenames. */

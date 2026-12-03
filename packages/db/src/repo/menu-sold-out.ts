@@ -4,9 +4,10 @@
  * SQL only, every read and write filtered by `org_id` (RLS backstops it). The domain (`packages/domain/src/pos/sold-out.ts`) owns the rules, the capability, the business date, the sentences
  * and the audit rows. Nothing here authorizes.
  */
-import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, lte, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
-import { menuItemVariants, menuItems } from '../../schema/menu';
+import { menuDepletionRules, menuItemVariants, menuItems, menuOffers } from '../../schema/menu';
+import { posStores } from '../../schema/pos-v2';
 import { menuSoldOut } from '../../schema/menu-sold-out';
 import { stores } from '../../schema/stores';
 
@@ -80,10 +81,10 @@ export async function findActive(tx: Tx, orgId: string, storeId: string, menuIte
  * Inserts the mark, or answers null when an ACTIVE mark of the same store, item, size and day already exists (two tablets pressing at once): the partial unique index
  * `menu_sold_out_active_unique` decides it, with ON CONFLICT DO NOTHING, so the loser is a plain "already marked" and not a database error.
  */
-export async function insertMark(tx: Tx, input: { orgId: string; storeId: string; menuItemId: string; variantId: string | null; businessDate: string; setByPersonId: string }): Promise<{ id: string } | null> {
+export async function insertMark(tx: Tx, input: { orgId: string; storeId: string; menuItemId: string; variantId: string | null; businessDate: string; setByPersonId: string; reason?: 'manual' | 'auto_stock' }): Promise<{ id: string } | null> {
   const rows = await tx.execute(sql`
-    insert into menu_sold_out (org_id, store_id, menu_item_id, variant_id, business_date, set_by_person_id)
-    values (${input.orgId}, ${input.storeId}, ${input.menuItemId}, ${input.variantId}, ${input.businessDate}, ${input.setByPersonId})
+    insert into menu_sold_out (org_id, store_id, menu_item_id, variant_id, business_date, set_by_person_id, reason)
+    values (${input.orgId}, ${input.storeId}, ${input.menuItemId}, ${input.variantId}, ${input.businessDate}, ${input.setByPersonId}, ${input.reason ?? 'manual'})
     on conflict (store_id, menu_item_id, coalesce(variant_id, '00000000-0000-0000-0000-000000000000'::uuid), business_date) where cleared_at is null do nothing
     returning id`);
   const row = rows[0] as { id: string } | undefined;
@@ -115,4 +116,92 @@ export async function variantOf(tx: Tx, orgId: string, variantId: string): Promi
     .from(menuItemVariants)
     .where(and(eq(menuItemVariants.orgId, orgId), eq(menuItemVariants.id, variantId)));
   return row ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-673 S2: sold out by itself at zero stock (migration 0309, `reason`)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface AutoSoldOutCandidate {
+  variantId: string;
+  menuItemId: string;
+  itemName: string;
+  variantLabel: string | null;
+}
+
+/**
+ * Every active size of an active à-la-carte item that this store offers (any offer row at the store). Whether it depletes anything is the rule in force
+ * (`rulesInForce`), read by the caller. Add-ons are à-la-carte items too (`item_type`), so one query covers both.
+ */
+export async function autoSoldOutCandidates(tx: Tx, orgId: string, storeId: string): Promise<AutoSoldOutCandidate[]> {
+  return tx
+    .select({ variantId: menuItemVariants.id, menuItemId: menuItems.id, itemName: menuItems.name, variantLabel: menuItemVariants.label })
+    .from(menuItemVariants)
+    .innerJoin(menuItems, eq(menuItems.id, menuItemVariants.menuItemId))
+    .where(
+      and(
+        eq(menuItemVariants.orgId, orgId),
+        eq(menuItemVariants.status, 'active'),
+        eq(menuItems.status, 'active'),
+        eq(menuItems.itemType, 'a_la_carte'),
+        sql`exists (select 1 from ${menuOffers} o where o.variant_id = ${menuItemVariants.id} and o.store_id = ${storeId})`,
+        sql`exists (select 1 from ${menuDepletionRules} r where r.variant_id = ${menuItemVariants.id} and r.mode in ('direct','recipe'))`,
+      ),
+    )
+    .orderBy(asc(menuItems.name), asc(menuItemVariants.id));
+}
+
+/** The stores of the org whose new POS is live (the day-start sweep's list; each is then gated by `lowersStockAtEachSale`). */
+export async function liveStoreIds(tx: Tx, orgId: string): Promise<string[]> {
+  const rows = await tx.select({ storeId: posStores.storeId }).from(posStores).where(and(eq(posStores.orgId, orgId), eq(posStores.mode, 'live')));
+  return rows.map((r) => r.storeId);
+}
+
+export interface ActiveAutoMark {
+  id: string;
+  menuItemId: string;
+  variantId: string | null;
+  itemName: string;
+}
+
+/** The ACTIVE rows the system itself made (`auto_stock`) at the store for the business day. Manual rows are never in this list. */
+export async function activeAutoMarks(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<ActiveAutoMark[]> {
+  return tx
+    .select({ id: menuSoldOut.id, menuItemId: menuSoldOut.menuItemId, variantId: menuSoldOut.variantId, itemName: menuItems.name })
+    .from(menuSoldOut)
+    .innerJoin(menuItems, eq(menuItems.id, menuSoldOut.menuItemId))
+    .where(and(eq(menuSoldOut.orgId, orgId), eq(menuSoldOut.storeId, storeId), eq(menuSoldOut.businessDate, businessDate), eq(menuSoldOut.reason, 'auto_stock'), isNull(menuSoldOut.clearedAt)));
+}
+
+/** Clears one auto row (system actor). Refuses (false) a row that is not `auto_stock` or is already cleared: a manual row is never touched. */
+export async function clearAutoMark(tx: Tx, orgId: string, id: string, systemPersonId: string): Promise<boolean> {
+  const rows = await tx
+    .update(menuSoldOut)
+    .set({ clearedByPersonId: systemPersonId, clearedAt: sql`now()` })
+    .where(and(eq(menuSoldOut.orgId, orgId), eq(menuSoldOut.id, id), eq(menuSoldOut.reason, 'auto_stock'), isNull(menuSoldOut.clearedAt)))
+    .returning({ id: menuSoldOut.id });
+  return rows.length > 0;
+}
+
+/**
+ * Rule 7: the moment a PERSON last pressed "Available again" on this item and size for this business day (any reason: a person's clear of a manual mark counts too),
+ * or null. A clear made by the system actor is not an override.
+ */
+export async function lastPersonClearAt(tx: Tx, orgId: string, storeId: string, menuItemId: string, variantId: string | null, businessDate: string, systemPersonId: string): Promise<Date | null> {
+  const [row] = await tx
+    .select({ clearedAt: menuSoldOut.clearedAt })
+    .from(menuSoldOut)
+    .where(
+      and(
+        eq(menuSoldOut.orgId, orgId),
+        eq(menuSoldOut.storeId, storeId),
+        eq(menuSoldOut.menuItemId, menuItemId),
+        variantId === null ? isNull(menuSoldOut.variantId) : eq(menuSoldOut.variantId, variantId),
+        eq(menuSoldOut.businessDate, businessDate),
+        ne(menuSoldOut.clearedByPersonId, systemPersonId),
+      ),
+    )
+    .orderBy(desc(menuSoldOut.clearedAt))
+    .limit(1);
+  return row?.clearedAt ?? null;
 }

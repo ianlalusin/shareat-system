@@ -124,6 +124,11 @@ export const SCHEDULER_JOBS = [
    * Posts nothing and never writes a franchise's books. Needs migration 0218's `scheduler_runs_job_check`.
    */
   'inter_entity_reconcile',
+  /**
+   * `sold_out_day_start` - T-673 S2, at each business day's start (hourly sweep; a store is evaluated once per business date). Marks the à-la-carte items whose stock is already at zero
+   * as sold out for the new day (`pos/auto-sold-out.ts`). Needs migration 0309's widening of `scheduler_runs_job_check`.
+   */
+  'sold_out_day_start',
 ] as const;
 export type SchedulerJob = (typeof SCHEDULER_JOBS)[number];
 
@@ -193,8 +198,8 @@ export const schedulerRuns = pgTable(
       // build the database and this file does not — but the NEXT widening migration is written by
       // copying this list, and copying the short one would silently drop a job from the constraint
       // and break it at its next run. Both are corrected together in 0136; keep them together.
-      // NOTE: migration 0218 (T-398 S5) restates this list and adds 'inter_entity_reconcile' (T-398 S5e: migration + this list + SCHEDULER_JOBS together).
-      sql`${t.job} in ('depreciation', 'amortisation', 'attendance_sweep', 'mirror_publish', 'inbox_relay', 'order_wastage_backstop', 'finding_observation', 'budget_reissue', 'recurring_expenses', 'orphan_file_sweep', 'fiscal_period_seed', 'usage_auto_post', 'pos_day_import', 'pos_receipt_bridge', 'inter_entity_reconcile')`,
+      // NOTE: migration 0309 (T-673 S2) restates the list and adds 'sold_out_day_start'. Migration 0218 (T-398 S5) restated this list and adds 'inter_entity_reconcile' (T-398 S5e: migration + this list + SCHEDULER_JOBS together).
+      sql`${t.job} in ('depreciation', 'amortisation', 'attendance_sweep', 'mirror_publish', 'inbox_relay', 'order_wastage_backstop', 'finding_observation', 'budget_reissue', 'recurring_expenses', 'orphan_file_sweep', 'fiscal_period_seed', 'usage_auto_post', 'pos_day_import', 'pos_receipt_bridge', 'inter_entity_reconcile', 'sold_out_day_start')`,
     ),
     check('scheduler_runs_outcome_check', sql`${t.outcome} in ('ok', 'partial', 'failed')`),
     check('scheduler_runs_period_shape_check', sql`${t.period} ~ '^[0-9]{4}-[0-9]{2}$'`),

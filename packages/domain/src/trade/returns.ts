@@ -47,6 +47,7 @@ import { RETURN_RECORD_RULES } from '../field-rules/trade';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from '../stock/period-guard';
 import { RETURN_ALREADY_VOIDED } from '../stock/supplier-returns';
+import { recordMovement } from '../stock/record-movement';
 
 export const RETURN_REVENUE_CODE = '4950';
 export const CUSTOMER_RETURN_UNSELLABLE_REASON = 'customer_return_unsellable' as const;
@@ -496,7 +497,7 @@ async function recordInternalReturn(
 
     // The commissary receives a fresh layer back, at the same value — a straight return has no
     // margin to carry (unlike a T-133 dispatch, this is not a sale of processing work).
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: input.orgId, storeId: commissaryStoreId, locationId: commissaryLocation.id, itemId: item.id,
       movedAt, quantity: p.quantity, kind: 'transfer_in', sourceType: 'customer_return', sourceId: returnId,
       createdBy: input.actor.personId,

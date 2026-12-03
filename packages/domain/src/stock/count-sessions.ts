@@ -24,6 +24,7 @@ import { consume } from './consume';
 import { postCountVariance } from './consumption-posting';
 import { compareQuantity, quantity, subtractQuantity, type Quantity } from './quantity';
 import { lineCost, type ConsumedLine } from './layers';
+import { recordMovement } from './record-movement';
 
 export interface CountLineInput {
   readonly itemId: string;
@@ -156,7 +157,7 @@ export async function commitCountSession(
     } else {
       // Counted LONG — a movement IN, and a new layer at the fallback cost (§ header).
       const unitCost = (await resolveLongCost(tx, input.storeId, line.itemId))!;
-      const movement = await stockLedgerRepo.insertMovement(tx, {
+      const movement = await recordMovement(tx, {
         orgId: input.orgId, storeId: input.storeId, locationId: line.locationId,
         itemId: line.itemId, movedAt: new Date(`${input.countedOn}T00:00:00Z`),
         quantity: variance, kind: 'count_adjustment',
