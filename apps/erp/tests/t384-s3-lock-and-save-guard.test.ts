@@ -177,7 +177,7 @@ const COMMANDS: Record<string, string> = {
   'Resolve': 'moves a status',
   'Dispute — flag for review, does not stop the 15-day clock': 'moves a status',
   'Override': 'overrides a verified day',
-  '\u2192 Move to reviewing': 'moves a status',
+  'Move to reviewing': 'moves a status',
   'Add store': 'opening a store is a status change',
   'Create the missing month': 'creates a period',
   'Make default': 'changes which record is default',

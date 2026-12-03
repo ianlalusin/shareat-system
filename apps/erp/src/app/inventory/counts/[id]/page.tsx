@@ -241,7 +241,7 @@ export default async function CountSessionPage({
             <form action={advanceCountAction}>
               <input type="hidden" name="sessionId" value={detail.id} />
               <Button type="submit" variant="secondary">
-                → Move to reviewing
+                Move to reviewing
               </Button>
             </form>
           )}
