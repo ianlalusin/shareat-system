@@ -99,9 +99,9 @@ beforeEach(() => {
 
 const liveCount = async (storeId: string) => (await sql`select 1 from pos_tablet_pairings where store_id = ${storeId} and revoked_at is null`).length;
 
-describe('pairPosTabletAction', () => {
+describe('setUpTabletAction (was pairPosTabletAction; T-667 S3)', () => {
   it('the store\'s manager pairs: the cookie resolves to the new pairing, the manager is signed out (server session ended, cookie cleared), and the browser goes to /sign-in', async () => {
-    const { pairPosTabletAction } = await import('../../src/app/settings/pos-tablet/actions');
+    const { setUpTabletAction: pairPosTabletAction } = await import('../../src/app/tablet-setup/actions');
     const f = await fixture();
     const sessionToken = await f.signedInAs(f.managerA);
 
@@ -125,12 +125,12 @@ describe('pairPosTabletAction', () => {
   });
 
   it('a staff member and a manager of ANOTHER store are refused with a sentence: no cookie, no row, the person stays signed in', async () => {
-    const { pairPosTabletAction } = await import('../../src/app/settings/pos-tablet/actions');
+    const { setUpTabletAction: pairPosTabletAction } = await import('../../src/app/tablet-setup/actions');
     const f = await fixture();
     for (const who of [f.staffA, f.managerB]) {
       const token = await f.signedInAs(who);
       const out = await run(pairPosTabletAction, form({ storeId: f.storeA, label: 'Sneaky' }));
-      expect(out.path).toBe('/settings/pos-tablet');
+      expect(out.path).toBe('/tablet-setup');
       expect(out.flash.error, 'a refusal in words').toBeTruthy();
       expect(currentJar().has(POS_TABLET_COOKIE), 'no cookie for a refused pairing').toBe(false);
       await expect(resolveActor(null, token), 'still signed in').resolves.toBeTruthy();
@@ -141,7 +141,7 @@ describe('pairPosTabletAction', () => {
 
 describe('unpairPosTabletAction', () => {
   async function paired(f: Awaited<ReturnType<typeof fixture>>) {
-    const { pairPosTabletAction } = await import('../../src/app/settings/pos-tablet/actions');
+    const { setUpTabletAction: pairPosTabletAction } = await import('../../src/app/tablet-setup/actions');
     await f.signedInAs(f.managerA);
     await run(pairPosTabletAction, form({ storeId: f.storeA, label: 'Lipa counter' }));
     const id = (await sql<{ id: string }[]>`select id from pos_tablet_pairings where store_id = ${f.storeA} and revoked_at is null`)[0]!.id;
@@ -165,7 +165,7 @@ describe('unpairPosTabletAction', () => {
     expect(await liveCount(f.storeA)).toBe(1);
 
     const ok = await run(unpairPosTabletAction, form({ pairingId: p.id, confirmName: '  LIPA  counter ' }));
-    expect(ok.flash.ok).toMatch(/un-paired/i);
+    expect(ok.flash.ok).toMatch(/removed/i); // T-667 S5: "Tablet removed." (was "Tablet un-paired.")
     expect(await resolvePosTablet(null, p.cookie), 'the tablet\'s cookie is dead now').toBeNull();
     expect(await liveCount(f.storeA)).toBe(0);
     expect(await sql`select 1 from audit_log where org_id = ${f.orgId} and action = 'pos_tablet.unpaired'`).toHaveLength(1);

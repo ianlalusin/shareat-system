@@ -72,12 +72,12 @@ async function twoCompanies() {
 
 /** A draft journal entry in the org: a purge-class row, so "this org was purged" is observable per org. */
 async function seedJournal(orgId: string, personId: string): Promise<void> {
-  const [period] = await sql<{ id: string }[]>`select id from fiscal_periods where org_id = ${orgId} order by starts_on limit 1`;
+  const [period] = await sql<{ id: string; starts_on: string }[]>`select id, starts_on::text as starts_on from fiscal_periods where org_id = ${orgId} order by starts_on limit 1`;
   const accts = await sql<{ id: string }[]>`select id from accounts where org_id = ${orgId} and is_postable order by code limit 2`;
   await sql.begin(async (tx) => {
     const [e] = await tx<{ id: string }[]>`
       insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, idempotency_key, memo, posted_by, status)
-      values (${orgId}, '2026-11-20', ${period!.id}, 'manual_journal', ${`s-${tag()}`}, ${`k-${tag()}`}, 's7f', ${personId}, 'draft') returning id`;
+      values (${orgId}, ${period!.starts_on}, ${period!.id}, 'manual_journal', ${`s-${tag()}`}, ${`k-${tag()}`}, 's7f', ${personId}, 'draft') returning id`;
     await tx`insert into journal_lines (entry_id, line_no, account_id, debit, credit) values (${e!.id}, 1, ${accts[0]!.id}, '100.00', 0)`;
     await tx`insert into journal_lines (entry_id, line_no, account_id, debit, credit) values (${e!.id}, 2, ${accts[1]!.id}, 0, '100.00')`;
   });

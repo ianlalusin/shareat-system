@@ -3,6 +3,7 @@
  * oldest first. Only `refill` tickets: a dish is never in this list. Pure; `nowMs` comes in.
  */
 import { standLabel } from '@shareat/domain/pos/stand-label';
+import { refillText } from '@shareat/domain/pos/refill-text';
 import { byId, type KitchenTicket } from '../_kitchen/cards';
 
 export interface RefillRow {
@@ -33,7 +34,7 @@ export function buildRefillRows(tickets: readonly KitchenTicket[], nowMs: number
       key,
       sessionId: first.sessionId,
       standLabel: standLabel({ number: first.standNumber, name: first.standName }),
-      itemsText: lines.map((l) => `${l.qty} × ${l.name}`).join(' · '),
+      itemsText: lines.map((l) => refillText({ name: l.name, qty: l.qty, isSide: l.isSide === true })).join(', '),
       askedMinutes,
       askedLabel: `${askedMinutes} min`,
       askedBy: first.askedBy ?? null,

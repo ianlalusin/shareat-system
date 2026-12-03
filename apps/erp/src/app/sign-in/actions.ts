@@ -18,7 +18,6 @@ import {
   signOut,
   resolveTerminalIdentity,
   signInOnPairedTablet,
-  TABLET_NOT_PAIRED,
   AuthenticationError,
 } from '@shareat/auth';
 import {
@@ -28,7 +27,6 @@ import {
   setSetupIdentityCookie,
   readPosTabletToken,
   setPosTabletCookie, setPosPromoteCookie,
-  clearPosTabletCookie,
 } from '../../lib/session';
 import { verifyFirebaseIdToken } from '../../lib/firebase-auth-admin';
 import { NOT_LINKED_MESSAGE, resolveVerifiedSignIn, safeNext } from './lib';
@@ -108,8 +106,8 @@ export async function signInWithTerminalPinAction(formData: FormData): Promise<v
  *
  * ⭐ Reads ONLY `staffCode` and `pin` (and `next`) from the form. The pairing - and through it the org and store - comes from the
  * httpOnly cookie `shareat_pos_tablet`, never from the form, and is re-resolved on EVERY submit so a revoke bites on the very next
- * attempt. With no live pairing the sentence is flat and nothing is written. The pairing cookie is refreshed on a success and cleared
- * when it turns out to be dead, so the next load shows today's screen.
+ * attempt. With no live pairing the sentence is flat and nothing is written. The pairing cookie is refreshed on a success. T-667 S2: it is NEVER cleared
+ * here - a dead cookie is harmless (the sign-in page tells the truth about it) and tablet set-up overwrites it.
  *
  * ⚠️ `redirect()` after the `try`, never inside it (see `signInWithEmailAction`).
  */
@@ -126,21 +124,10 @@ export async function signInWithTabletPinAction(formData: FormData): Promise<voi
     if (cookieToken) await Promise.all([setPosTabletCookie(cookieToken), setPosPromoteCookie()]); // keep the cookie fresh; T-526: the promote flag
     redirectTo = await landingForToken(result.token, str(formData, 'next'), { tabletStoreId: result.pairing.storeId }); // T-526 R2: only this action passes the store
   } catch (err) {
-    // A revoked / stale / forged pairing is dead: forget it so the sign-in page falls back to today's screen.
-    if (err instanceof AuthenticationError && err.message === TABLET_NOT_PAIRED) await clearPosTabletCookie();
     const message = preSessionMessage(err, SIGN_IN_POLICY);
     redirect(`/sign-in?next=${encodeURIComponent(next)}&error=${encodeURIComponent(message)}`);
   }
   redirect(redirectTo);
-}
-
-/**
- * T-464 - called once by the sign-in page when the cookie it holds no longer names a live pairing (a Server Component cannot
- * delete a cookie itself). It deletes THIS browser's pairing cookie and nothing else, so it needs no authorization: a caller can
- * only ever forget their own tablet's pairing.
- */
-export async function forgetDeadPosTabletAction(): Promise<void> {
-  await clearPosTabletCookie();
 }
 
 /**

@@ -110,7 +110,7 @@ describe('T-526b item 3 - the offline band', () => {
 
   it('the hook and the shell use that one rule (no second condition)', () => {
     expect(src('app/pos/_shell/use-device-sync.ts')).toContain('needsInternet: showNeedsInternetOnce({ paired, snapshotUsable: usable, unpaired })');
-    expect(src('app/pos/_shell/PosShell.tsx')).toContain('{sync.needsInternet ? <Banner tone="warning">{POS_NEEDS_INTERNET_ONCE}</Banner> : null}');
+    expect(src('app/pos/_shell/PosShell.tsx')).toContain('{sync.needsInternet ? <SnapshotBanner reason={sync.snapshotReason} /> : null}');
   });
 });
 

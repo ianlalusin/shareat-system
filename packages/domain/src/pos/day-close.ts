@@ -24,7 +24,6 @@ import {
   AuthenticationError,
   isStoreManagerOrAbove,
   POS_APPROVAL_REFUSED,
-  POS_TERMINAL_NOT_REGISTERED,
   recordPosApprovalMiss,
   tabletEmployeeIdToStaffCode,
   verifyPosManagerApproval,
@@ -314,14 +313,12 @@ export interface CloseApproval {
  */
 async function approve(tx: Tx, actor: Actor, storeId: string, approval: CloseApproval): Promise<string> {
   if (typeof approval?.pin !== 'string' || approval.pin === '') throw refuse('pos: close without a PIN', 'A manager must approve the close with their PIN.');
-  const terminalPersonId = await posV2Repo.getActiveTerminalPersonId(tx, actor.orgId, storeId);
-  if (!terminalPersonId) throw refuse('pos: no terminal link for the store', POS_TERMINAL_NOT_REGISTERED);
-  const { approverPersonId } = await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: storeId, pin: approval.pin, terminalPersonId });
+  const { approverPersonId } = await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: storeId, pin: approval.pin, cashierPersonId: actor.personId });
   if (approval.employeeId !== undefined) {
     const typed = tabletEmployeeIdToStaffCode(approval.employeeId) ?? String(approval.employeeId).trim().toUpperCase();
     const staff = (await posV2Repo.listOpenEmploymentsAtStore(tx, actor.orgId, storeId)).find((e) => e.personId === approverPersonId);
     if (!staff || staff.staffCode.toUpperCase() !== typed) {
-      await withOrgPrincipal(actor.orgId, (t) => recordPosApprovalMiss(t, { orgId: actor.orgId, terminalPersonId }));
+      await withOrgPrincipal(actor.orgId, (t) => recordPosApprovalMiss(t, { orgId: actor.orgId, cashierPersonId: actor.personId }));
       throw new AuthenticationError(POS_APPROVAL_REFUSED);
     }
   }

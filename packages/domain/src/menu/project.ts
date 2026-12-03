@@ -18,6 +18,8 @@ export interface MenuSnapshot {
   readonly items: readonly {
     id: string; categoryId: string; name: string; description: string | null; itemType: ItemType;
     soldALaCarte: boolean; soldInPackageSession: boolean; dinerOrderable: boolean; sortOrder: number; status: Status;
+    /** T-670: a refill item that is a side (keeps a quantity). Absent = false. */
+    refillIsSide?: boolean;
   }[];
   readonly variants: readonly { id: string; menuItemId: string; label: string | null; isDefault: boolean; sortOrder: number; status: Status }[];
   readonly optionGroups: readonly { id: string; name: string; selectionMode: 'single' | 'multi'; minSelections: number; maxSelections: number; status: Status }[];
@@ -78,6 +80,8 @@ export interface ProjectedCategory { id: string; name: string; parentId: string 
 export interface ProjectedItem {
   id: string; categoryId: string; name: string; description: string | null; itemType: ItemType;
   soldALaCarte: boolean; soldInPackageSession: boolean; dinerOrderable: boolean; sortOrder: number; variants: ProjectedVariant[];
+  /** T-670: a refill item that is a side (rice, cheese): keeps a quantity. A meat refill is always 1. Present only when true. */
+  refillIsSide?: boolean;
   /** The station that cooks it (R2). Null only for an item with no store-channel offer (online only), which R5 does not touch. */
   stationId: string | null;
 }
@@ -284,6 +288,7 @@ export function projectStoreMenu(snapshot: MenuSnapshot, storeId: string, at: Da
         soldInPackageSession: i.soldInPackageSession,
         dinerOrderable: i.dinerOrderable,
         sortOrder: i.sortOrder,
+        ...(i.refillIsSide ? { refillIsSide: true } : {}),
         variants,
         stationId: stationOf.get(i.id) ?? null,
       };

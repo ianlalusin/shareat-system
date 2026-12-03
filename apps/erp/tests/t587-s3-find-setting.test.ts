@@ -171,8 +171,9 @@ describe('T-587 S3 sidebar - the Setup group is three links', () => {
   it('every route that left the sidebar is still a literal link on the hub, so the reachability guard sees it', () => {
     const hub = read('apps/erp/src/app/settings/page.tsx');
     const navHrefs = GROUPS.flatMap((g) => g.links.map((l) => l.href));
-    // T-655: /admin/pos-tablets left the list: the route is now only a redirect and the hub row points at /settings/pos-tablet.
-    const removed = ['/admin/access-defaults', '/attendance/terminals', '/kitchen', '/menu/hours', '/attendance/lane', '/payroll/rates'];
+    // T-655: /admin/pos-tablets left the list: the route is now only a redirect and the hub row points at /settings/pos-tablet (T-667 S5: now /settings/tablets).
+    // T-669 S1: '/kitchen' came back to the sidebar on purpose, as 'Kitchen stations' in the one Menu group (Ian, 30 Nov 2026); it is still a literal hub row too.
+    const removed = ['/admin/access-defaults', '/attendance/terminals', '/menu/hours', '/attendance/lane', '/payroll/rates'];
     for (const href of removed) {
       expect(navHrefs, `${href} left the sidebar`).not.toContain(href);
       expect(hub, `${href} on the hub`).toContain(`href="${href}"`);

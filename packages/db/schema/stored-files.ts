@@ -54,6 +54,8 @@ export const FILE_PURPOSES = [
   'channel_settlement_file',
   // T-519 S1 (migration 0236): the scan of a signed staff deduction agreement. Read through the shared rule (run_payroll).
   'staff_deduction_agreement',
+  // T-659 S1 (migration 0299): the selfie taken at a face clock-in. Guarded: read only through its own audited rule (S3), never the shared one.
+  'punch_photo',
 ] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 

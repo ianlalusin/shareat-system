@@ -1,0 +1,166 @@
+/**
+ * T-667 S5 - the reads behind the Tablets page (`/settings/tablets`). Pure helpers first (so the rules are testable without a database), then the loader.
+ *
+ * ⛔ Every read is gated at the store it reads: the tablets and cash registers by `pair_pos_tablet` (the page's own store list; `loadTills` authorizes again),
+ * the staff list by the staff loader (`rosterForStore`: `enrol_staff` or `manage_attendance` at that store), the clock tablets by `manage_attendance`.
+ * A viewer who may see a store's tablets but not its staff gets the tablets and a one-line note, never someone else's staff.
+ */
+import { can, staffCodeToTabletEmployeeId, AuthorizationError, type Actor } from '@shareat/auth';
+import { accessRepo, pinAttemptsRepo, posPreflightRepo, posTabletPairingsRepo, type ClockTerminalRow } from '@shareat/db';
+import { withOrgPrincipal, rosterForStore, staffStoresFor } from '../../staff/lib';
+import { terminalsForStore } from '../../attendance/terminals/lib';
+import { loadTills } from '../../admin/pos-tablets/lib';
+
+type Till = Awaited<ReturnType<typeof loadTills>>;
+
+/** A tablet's state, in the words the page uses: still working, or not used for 30 days (staff cannot sign in on it; it must be set up again). */
+export type TabletState = 'ready' | 'unused';
+
+/** The same 30-day idle rule `resolvePosTabletState` / `findByTokenHash` apply: `coalesce(last_used_at, paired_at)` older than 30 days. */
+export function tabletState(row: { lastUsedAt: Date | null; pairedAt: Date }, now: Date): TabletState {
+  const last = (row.lastUsedAt ?? row.pairedAt).getTime();
+  return now.getTime() - last > posTabletPairingsRepo.PAIRING_IDLE_DAYS * 24 * 60 * 60 * 1000 ? 'unused' : 'ready';
+}
+
+/** A staff member's sign-in state on a tablet: `ready`; `no_pin` (may sell, no PIN yet); `cannot` (their position does not let them use the POS at all). */
+export type StaffStatus = 'ready' | 'no_pin' | 'cannot';
+export function staffStatus(f: { maySell: boolean; hasPin: boolean }): StaffStatus {
+  if (!f.maySell) return 'cannot';
+  return f.hasPin ? 'ready' : 'no_pin';
+}
+
+/** The jobs a person may use a tablet for. Today only the Cashier job exists (`record_sale`); S7 adds Kitchen (`serve_pos_ticket`) and Server (`request_pos_refill`). */
+export type TabletJobName = 'Cashier';
+export function jobsFor(f: { maySell: boolean }): TabletJobName[] {
+  return f.maySell ? ['Cashier'] : [];
+}
+
+export interface TabletRowView {
+  readonly id: string;
+  readonly label: string;
+  readonly state: TabletState;
+  readonly lastUsedAt: Date | null;
+  readonly pairedAt: Date;
+  readonly pairedByName: string;
+  /** The cash register this tablet holds (Cashier job), with its receipt printer settings, or null. */
+  readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly paperMm: number; readonly copies: number; readonly autoPrint: boolean } | null;
+}
+
+export interface EarlierTabletView {
+  readonly id: string;
+  readonly label: string;
+  readonly pairedByName: string;
+  readonly pairedAt: Date;
+  readonly lastUsedAt: Date | null;
+  readonly revokedAt: Date;
+}
+
+export interface StaffRowView {
+  readonly employmentId: string;
+  readonly personId: string;
+  readonly name: string;
+  readonly staffCode: string;
+  /** What the person types on the tablet (`7`), or null when their badge code is not a 1-3 digit one (they use Manager sign-in). */
+  readonly employeeId: string | null;
+  readonly positions: string;
+  readonly jobs: TabletJobName[];
+  readonly status: StaffStatus;
+  /** Five wrong manager PINs lock this person's approvals for 24 hours. */
+  readonly locked: { readonly capped: boolean; readonly cappedAt: Date | null };
+}
+
+export interface StoreTabletsView {
+  readonly store: { readonly id: string; readonly name: string };
+  readonly tablets: TabletRowView[];
+  readonly earlier: EarlierTabletView[];
+  /** Null when the viewer may not see this store's staff. */
+  readonly staff: StaffRowView[] | null;
+  readonly tills: Till;
+  /** Live clock tablets, read-only (null when the viewer may not see them). */
+  readonly clock: ClockTerminalRow[] | null;
+}
+
+export interface TabletsPageView {
+  readonly stores: StoreTabletsView[];
+  /** May the viewer clear a locked person (`manage_users`, org-wide: an administrator)? */
+  readonly canClearLock: boolean;
+  readonly viewerId: string;
+}
+
+/** Order for the staff list: people who still need a PIN first (the card header counts them), then by name. */
+export function orderStaff(rows: readonly StaffRowView[]): StaffRowView[] {
+  const rank: Record<StaffStatus, number> = { no_pin: 0, ready: 1, cannot: 2 };
+  return [...rows].sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name));
+}
+
+async function loadStaff(actor: Actor, storeId: string): Promise<StaffRowView[] | null> {
+  let roster;
+  try {
+    roster = await rosterForStore(actor, storeId);
+  } catch (err) {
+    if (err instanceof AuthorizationError) return null;
+    throw err;
+  }
+  if (roster.length === 0) return [];
+  return withOrgPrincipal(actor.orgId, async (tx) => {
+    const withPin = await posPreflightRepo.personIdsWithLivePin(tx, actor.orgId, roster.map((r) => r.personId));
+    const out: StaffRowView[] = [];
+    for (const r of roster) {
+      const who = { personId: r.personId, orgId: actor.orgId };
+      // The same people the tablet's sign-in list shows (snapshot.ts): an open employment here and `personMaySignInAtStore`; selling is `record_sale` at the store.
+      const maySign = await accessRepo.personMaySignInAtStore(tx, r.personId, storeId);
+      const maySell = maySign && (await can(tx, who, 'record_sale', { storeId }));
+      const lock = await pinAttemptsRepo.statusForActor(tx, actor.orgId, r.personId);
+      out.push({
+        employmentId: r.id,
+        personId: r.personId,
+        name: r.displayName,
+        staffCode: r.staffCode,
+        employeeId: staffCodeToTabletEmployeeId(r.staffCode),
+        positions: r.positions.map((p) => p.name).join(', '),
+        jobs: jobsFor({ maySell }),
+        status: staffStatus({ maySell, hasPin: withPin.has(r.personId) }),
+        locked: lock,
+      });
+    }
+    return orderStaff(out);
+  });
+}
+
+export async function loadTabletsPage(actor: Actor, stores: readonly { id: string; name: string }[], now: Date = new Date()): Promise<TabletsPageView> {
+  const rows = await withOrgPrincipal(actor.orgId, (tx) => posTabletPairingsRepo.listForStores(tx, actor.orgId, stores.map((s) => s.id)));
+  const staffStores = new Set((await staffStoresFor(actor)).map((s) => s.id));
+  const out: StoreTabletsView[] = [];
+  for (const s of stores) {
+    const tills = await loadTills(actor, s.id);
+    const mine = rows.filter((r) => r.storeId === s.id);
+    const tablets: TabletRowView[] = mine
+      .filter((r) => !r.revokedAt)
+      .map((r) => {
+        const t = tills.terminals.find((x) => x.pairingId === r.id);
+        return {
+          id: r.id,
+          label: r.label,
+          state: tabletState(r, now),
+          lastUsedAt: r.lastUsedAt,
+          pairedAt: r.pairedAt,
+          pairedByName: r.pairedByName,
+          register: t ? { terminalId: t.id, terminalNo: t.terminalNo, paperMm: t.receiptPaperMm, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt } : null,
+        };
+      })
+      .sort((a, b) => (a.register?.terminalNo ?? 999) - (b.register?.terminalNo ?? 999) || a.label.localeCompare(b.label));
+    const earlier: EarlierTabletView[] = mine
+      .filter((r) => r.revokedAt)
+      .map((r) => ({ id: r.id, label: r.label, pairedByName: r.pairedByName, pairedAt: r.pairedAt, lastUsedAt: r.lastUsedAt, revokedAt: r.revokedAt! }));
+    const staff = staffStores.has(s.id) ? await loadStaff(actor, s.id) : null;
+    let clock: ClockTerminalRow[] | null = null;
+    try {
+      clock = await terminalsForStore(actor.orgId, actor, s.id);
+    } catch (err) {
+      if (!(err instanceof AuthorizationError)) throw err;
+    }
+    out.push({ store: s, tablets, earlier, staff, tills, clock });
+  }
+  const canClearLock = await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_users', {}));
+  return { stores: out, canClearLock, viewerId: actor.personId };
+}

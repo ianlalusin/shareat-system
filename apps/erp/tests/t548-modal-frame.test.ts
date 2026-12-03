@@ -42,7 +42,7 @@ export const SWEPT_FILES: readonly string[] = [
   'app/loans/page.tsx',
   'app/menu/DaypartsSection.tsx',
   'app/menu/items/[id]/page.tsx',
-  'app/menu/page.tsx',
+  'app/menu/catalogue/page.tsx',
   'app/menu/prices/page.tsx',
   'app/menu/requests/page.tsx',
   'app/money-accounts/page.tsx',

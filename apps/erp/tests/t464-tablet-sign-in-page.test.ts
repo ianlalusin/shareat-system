@@ -19,6 +19,7 @@ const { H, calls } = vi.hoisted(() => ({
   H: {
     token: null as string | null,
     pairing: null as { pairingId: string; orgId: string; storeId: string; label: string } | null,
+    dead: null as { dead: 'replaced' | 'removed' | 'unused'; label: string } | null, // T-667 S2
   },
   calls: {
     signInOnPairedTablet: vi.fn(),
@@ -31,7 +32,7 @@ const { H, calls } = vi.hoisted(() => ({
 // Partial mock: the real error classes and sentences (the sign-in message policy checks `instanceof AuthenticationError`), a faked pairing lookup and sign-in.
 vi.mock('@shareat/auth', async (orig) => ({
   ...(await orig<typeof import('@shareat/auth')>()),
-  resolvePosTablet: vi.fn(async () => H.pairing),
+  resolvePosTabletState: vi.fn(async () => (H.pairing ? { kind: 'live', pairing: H.pairing } : H.dead ? { kind: 'dead', ...H.dead } : null)),
   signInOnPairedTablet: (...a: unknown[]) => calls.signInOnPairedTablet(...a),
 }));
 vi.mock('../src/lib/session', () => ({
@@ -39,7 +40,7 @@ vi.mock('../src/lib/session', () => ({
   readPosTabletToken: vi.fn(async () => H.token),
   setSessionCookie: (...a: unknown[]) => calls.setSessionCookie(...a),
   setPosTabletCookie: (...a: unknown[]) => calls.setPosTabletCookie(...a),
-  clearPosTabletCookie: (...a: unknown[]) => calls.clearPosTabletCookie(...a),
+  clearPosTabletCookie: (...a: unknown[]) => calls.clearPosTabletCookie(...a), // T-667 S2: no longer exported; kept so a restored clear is caught by its call count
   setPosPromoteCookie: vi.fn(), // T-526: the action sets the promote flag after a success
   clearSessionCookie: vi.fn(),
   readSessionToken: vi.fn(),
@@ -56,9 +57,8 @@ vi.mock('next/navigation', () => ({
     throw Object.assign(new Error(`redirect:${to}`), { to });
   },
 }));
-vi.mock('../src/app/sign-in/TerminalSignInForm', () => ({ TerminalSignInForm: () => createElement('div', { 'data-terminal-form': '' }) }));
 vi.mock('../src/app/sign-in/EmailSignInForm', () => ({ EmailSignInForm: () => createElement('div', { 'data-email-form': '' }) }));
-vi.mock('../src/app/sign-in/ForgetDeadPairing', () => ({ ForgetDeadPairing: () => createElement('div', { 'data-forget-dead': '' }) }));
+vi.mock('../src/app/sign-in/OldStoreSignIn', () => ({ OldStoreSignIn: () => createElement('div', { 'data-old-store': '' }) }));
 vi.mock('@/components/ui', async (orig) => ({ ...(await orig<typeof import('@/components/ui')>()), FlashBanner: () => null }));
 
 import { AuthenticationError, TABLET_NOT_PAIRED } from '@shareat/auth';
@@ -73,19 +73,21 @@ async function html(sp: Record<string, string> = {}): Promise<string> {
 beforeEach(() => {
   H.token = null;
   H.pairing = null;
+  H.dead = null;
   Object.values(calls).forEach((m) => m.mockReset());
 });
 
 describe('/sign-in', () => {
-  it('no cookie: today\'s page - the terminal form and the email form, and no Employee ID box', async () => {
+  it('never set up (no cookie): "Set up this tablet", the email form and the small old-store link; no Employee ID box, no full old form', async () => {
     const out = await html();
-    expect(out).toContain('data-terminal-form');
-    expect(out).toContain('data-email-form');
+    expect(out).toContain('Set up this tablet');
+    expect(out, 'invariant 7: email form in this state').toContain('data-email-form');
+    expect(out).toContain('data-old-store');
     expect(out).not.toContain('name="staffCode"');
-    expect(out, 'nothing to forget').not.toContain('data-forget-dead');
+    expect(out).not.toContain('data-terminal-form');
   });
 
-  it('a LIVE pairing: only Employee ID + PIN and the small "Manager sign-in" link; the other forms are not shown; no tenancy id reaches the markup', async () => {
+  it('a LIVE pairing: only Employee ID + PIN and the small "Manager sign-in" link (which mounts the email form); no tenancy id reaches the markup', async () => {
     H.token = 'A'.repeat(43);
     H.pairing = { pairingId: 'pairing-secret-1', orgId: 'org-secret-1', storeId: 'store-secret-1', label: 'Lipa counter' };
     const out = await html();
@@ -97,21 +99,43 @@ describe('/sign-in', () => {
     expect(out).toContain('maxLength="3"');
     expect(out).toContain('inputMode="numeric"');
     expect(out).toContain('Lipa counter');
-    expect(out).toContain('Manager sign-in');
-    expect(out, 'mutant: the terminal form still shown').not.toContain('data-terminal-form');
-    expect(out, 'the email form sits BEHIND the link').not.toContain('data-email-form');
-    expect(out).not.toContain('data-forget-dead');
+    expect(out, 'invariant 7: the way to the email form is on screen in the live state (mutant: link removed)').toContain('Manager sign-in');
+    expect(out).not.toContain('data-old-store');
+    expect(out).not.toContain('Set up this tablet');
     for (const secret of ['org-secret-1', 'store-secret-1', 'pairing-secret-1', H.token]) expect(out, `T-304 invariant 9: ${secret}`).not.toContain(secret);
   });
 
-  it('a DEAD cookie (revoked, 30 days unused or forged): today\'s page again, and the cookie is forgotten', async () => {
+  it.each([
+    ['replaced', 'was replaced by another tablet'],
+    ['removed', 'A manager removed'],
+    ['unused', 'was not used for 30 days'],
+  ] as const)('a DEAD cookie (%s): says why, offers "Set up this tablet" AND the email form (invariant 7), keeps the cookie', async (dead, sentence) => {
     H.token = 'B'.repeat(43);
-    H.pairing = null;
+    H.dead = { dead, label: 'Lipa counter' };
     const out = await html();
-    expect(out).toContain('data-terminal-form');
-    expect(out).toContain('data-email-form');
+    expect(out).toContain(sentence);
+    expect(out).toContain('Lipa counter');
+    expect(out).toContain('Set up this tablet');
+    expect(out, 'mutant: the email form dropped from the dead state').toContain('data-email-form');
+    expect(out).toContain('data-old-store');
     expect(out).not.toContain('name="staffCode"');
-    expect(out, 'mutant: a dead cookie is left in the browser').toContain('data-forget-dead');
+    expect(out, 'the dead cookie is never forgotten by the page').not.toContain('data-forget-dead');
+    expect(calls.clearPosTabletCookie).not.toHaveBeenCalled();
+  });
+
+  it('a forged or unknown cookie (lookup returns null) reads as never set up', async () => {
+    H.token = 'C'.repeat(43);
+    const out = await html();
+    expect(out).toContain('Set up this tablet');
+    expect(out).toContain('data-email-form');
+  });
+
+  it('no old words on the screen: terminal, pairing, till, approval login', async () => {
+    for (const setup of [() => {}, () => { H.token = 'B'.repeat(43); H.dead = { dead: 'unused', label: 'Lipa counter' }; }]) {
+      H.dead = null; setup();
+      const out = (await html()).toLowerCase();
+      for (const w of ['terminal', 'pairing', 'paired', ' till', 'approval login']) expect(out, w).not.toContain(w);
+    }
   });
 });
 
@@ -144,14 +168,14 @@ describe('signInWithTabletPinAction', () => {
     expect(calls.clearPosTabletCookie).not.toHaveBeenCalled();
   });
 
-  it('no live pairing: the flat sentence on /sign-in, no session cookie, and the dead pairing cookie is cleared', async () => {
+  it('no live pairing: the flat sentence on /sign-in, no session cookie, and the dead cookie is NOT cleared (T-667 S2)', async () => {
     H.token = null;
     calls.signInOnPairedTablet.mockRejectedValue(new AuthenticationError(TABLET_NOT_PAIRED));
     const to = await redirectOf(form({ staffCode: '7', pin: '123456' }));
     expect(to).toMatch(/^\/sign-in\?/);
     expect(decodeURIComponent(to)).toContain(TABLET_NOT_PAIRED);
     expect(calls.setSessionCookie).not.toHaveBeenCalled();
-    expect(calls.clearPosTabletCookie, 'mutant: a dead cookie survives a refused submit').toHaveBeenCalledTimes(1);
+    expect(calls.clearPosTabletCookie, 'mutant: restore the clear on a refused submit').not.toHaveBeenCalled();
   });
 
   it('a wrong Employee ID / PIN keeps the pairing cookie and says the flat sentence', async () => {

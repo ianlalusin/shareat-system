@@ -153,7 +153,11 @@ function linkGraph(): Map<string, Set<string>> {
  */
 const UNLINKED_BY_DESIGN: Record<string, string> = {
   '/admin/pos-tablets':
-    'T-655: a permanent redirect to /settings/pos-tablet, kept only so old links and bookmarks keep working. Nothing links to it on purpose; the hub row is POS tablets.',
+    'T-655: a permanent redirect (T-667 S5: to /settings/tablets), kept only so old links and bookmarks keep working. Nothing links to it on purpose; the hub row is Tablets.',
+  '/tablet-setup':
+    'T-667 S5: opened ON the tablet itself, from the sign-in screen (Set up this tablet). The Tablets page tells a manager the three steps and never links here: set-up is never done from the laptop (spec section 2), so nobody is handed a link they should not use there.',
+  '/settings/pos-tablet':
+    'T-667 S5: a permanent redirect to /settings/tablets (the one Tablets page), kept only so old links and bookmarks keep working. Nothing links to it on purpose; the hub row is Tablets.',
   '/clock':
     'The terminal kiosk. Opened on a provisioned device, and bible §5.2 forbids it touching the ' +
     'server at all — it must never sit in a menu a signed-in manager sees.',

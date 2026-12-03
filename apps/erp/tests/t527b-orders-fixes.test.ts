@@ -426,7 +426,7 @@ describe('the seat/add panel keyboard', () => {
     const onClose = vi.fn();
     let release: (v: string | null) => void = () => undefined;
     await panel(onClose, () => new Promise<string | null>((r) => (release = r)));
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Stand 4"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Table 4"]')!.click());
     await act(async () => void [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.startsWith('Start order'))!.click());
     await esc();
     expect(onClose).not.toHaveBeenCalled();
@@ -449,5 +449,39 @@ describe('the seat/add panel keyboard', () => {
     await esc();
     expect(host.querySelector('aside[aria-label="New order summary"]')).toBeNull();
     expect(document.activeElement).toBe(seat);
+  });
+});
+
+describe('T-668 audit - a part-served line cancels only the rest', () => {
+  const part = () => server([sl(L.pork, 'item', 'Pork belly', 3, T0, { servedQty: 1 })]);
+  const renderLines = (lines: ReturnType<typeof projectOrders>['sessions'][string]['lines']) =>
+    renderToStaticMarkup(
+      createElement(OrdersView, {
+        readOnly: false,
+        tiles: [{ sessionId: A, standId: IDS.stand5, standNumber: 5, mode: 'dine_in', headsCashier: 2, headsServer: null, openedAtDevice: T0, packageName: null, needsHeads: false, headsMismatch: false, pending: false }],
+        sessions: { [A]: { headsCashier: 2, headsServer: null, loaded: true, lines } },
+        selectedSessionId: A, nowMs: Date.parse(T0) + 60_000,
+        onSeat: () => undefined, onTakeOut: () => undefined, onSelect: () => undefined, onHeads: () => undefined, onAddItems: () => undefined, onCancelLine: () => undefined,
+      }),
+    );
+  const base = { id: L.pork, name: 'Pork belly', unitPrice: '100.00', note: null, optionNames: [], addedAtDevice: T0 };
+
+  it('the projection of a till cancel keeps the served part (the server does) and does not strike the line through', () => {
+    const line = projectOrders(part(), [ev(1, 'line.cancelled', { lineId: L.pork, reason: 'Wrong item' })], SNAPSHOT).sessions[A]!.lines[0]!;
+    expect(line).toMatchObject({ qty: 1, cancelled: false, pending: true });
+  });
+
+  it('a line nothing was served on is still struck through whole', () => {
+    const v = server([sl(L.pork, 'item', 'Pork belly', 3, T0)]);
+    expect(projectOrders(v, [ev(1, 'line.cancelled', { lineId: L.pork, reason: 'x' })], SNAPSHOT).sessions[A]!.lines[0]).toMatchObject({ qty: 3, cancelled: true });
+  });
+
+  it('the till offers "Cancel the rest (N)" on a part-served line, plain Cancel otherwise, and nothing once nothing remains', () => {
+    const lines = projectOrders(part(), [], SNAPSHOT).sessions[A]!.lines;
+    const html = renderLines(lines);
+    expect(html).toContain('Cancel the rest (2)');
+    expect(html).not.toContain('>Cancel<');
+    expect(renderLines(lines.map((l) => ({ ...l, qty: 1 })))).not.toContain('Cancel');
+    expect(renderLines([{ ...base, qty: 2, kitchenStatus: 'queued', pending: false, cancelled: false }])).toContain('>Cancel<');
   });
 });

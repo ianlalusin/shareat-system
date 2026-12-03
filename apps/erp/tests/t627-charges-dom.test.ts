@@ -48,7 +48,7 @@ const render = async (b: ProjectedBill, over: Partial<PaymentPanelProps> = {}) =
     root.render(
       createElement(PaymentPanel, {
         sessionId: id(31), label: 'Stand 3', heads: 2, isTakeOut: false, bill: b, presets: [], chargePresets: PRESETS, tenders: TENDERS, rules: RULES, vatRegistered: true, terminalNo: 1,
-        storeName: 'Shareat Lipa', cashierName: 'Joy', personId: id(40), online: true, layout: { width: 58, font: 'normal' }, copies: 1,
+        storeName: 'Shareat Lipa', cashierName: 'Joy', personId: id(40), online: true, layout: { width: 58, font: 'normal' }, copies: 1, autoPrint: true,
         deps: { reserveTerminalSeq: vi.fn(async () => 7), newId: () => id(99), enqueue, requestDrain: vi.fn(), print }, sendEvent, newId: () => id(98), onBack: () => undefined, onPaid, ...over,
       } as PaymentPanelProps),
     );

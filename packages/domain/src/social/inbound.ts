@@ -14,6 +14,7 @@ import { logger } from '@shareat/core/logger';
 import { socialRepo, withSystemOrgPrincipal } from '@shareat/db';
 import type { HubDeps } from '../ai/shared';
 import { openWebhookSecrets } from './channels';
+import { recordWebhookDelivery } from './webhook-health';
 import { MAX_EVENT_AGE_MS, parseWebhook, secretsEqual, SIGNATURE_SHAPE, signatureMatches, type InboundEvent } from './meta';
 
 export interface WebhookDeps extends HubDeps {
@@ -51,13 +52,16 @@ export interface DraftRequest {
 }
 
 export type WebhookOutcome =
-  | { readonly status: 401 }
+  | { readonly status: 401; readonly reason: 'no_signature' | 'signature_mismatch' }
   | { readonly status: 400 }
   | { readonly status: 200; readonly stored: number; readonly ignored: number; readonly stale: number; readonly drafts: readonly DraftRequest[] };
 
 export async function receiveWebhook(raw: Buffer, signatureHeader: string | null, deps: WebhookDeps = {}): Promise<WebhookOutcome> {
   // 0. the cheapest reject: a header that is not `sha256=<64 hex>` is refused before the directory, a transaction or a decrypt is touched
-  if (signatureHeader === null || !SIGNATURE_SHAPE.test(signatureHeader)) return { status: 401 };
+  if (signatureHeader === null || !SIGNATURE_SHAPE.test(signatureHeader)) {
+    recordWebhookDelivery({ outcome: 'no_signature' });
+    return { status: 401, reason: 'no_signature' };
+  }
   // 1. the signature, against the raw bytes, before anything else is read. All connected pages' secrets are read in ONE transaction.
   const dir = await (deps.directory ?? socialRepo.channelDirectory)();
   const secrets = await openWebhookSecrets(dir, deps);
@@ -66,14 +70,21 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
     const s = secrets.get(c.channelId);
     if (s && signatureMatches(raw, signatureHeader, s.appSecret)) verified.set(`${c.platform}:${c.externalPageId}`, c);
   }
-  if (verified.size === 0) return { status: 401 };
+  if (verified.size === 0) {
+    recordWebhookDelivery({ outcome: 'signature_mismatch' });
+    return { status: 401, reason: 'signature_mismatch' };
+  }
 
   // 2. only now the body
   const events = parseWebhook(raw);
-  if (events === null) return { status: 400 };
+  if (events === null) {
+    recordWebhookDelivery({ outcome: 'bad_body' });
+    return { status: 400 };
+  }
 
   const byChannel = new Map<string, { channel: socialRepo.DirectoryRow; events: InboundEvent[] }>();
   let ignored = 0;
+  const ignoredPageIds: string[] = [];
   let stale = 0;
   const nowMs = (deps.now ?? (() => new Date()))().getTime();
   for (const e of events) {
@@ -85,6 +96,7 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
     const channel = verified.get(`facebook:${e.pageId}`);
     if (!channel || channel.status !== 'active') {
       ignored++;
+      ignoredPageIds.push(e.pageId);
       logger.info({ pageId: e.pageId }, 'social webhook: event for a page that is not connected, not verified for this body, or paused: ignored');
       continue;
     }
@@ -111,5 +123,6 @@ export async function receiveWebhook(raw: Buffer, signatureHeader: string | null
     });
   }
   if (stale > 0) logger.info({ stale }, 'social webhook: events older than 24 hours were ignored');
+  recordWebhookDelivery({ outcome: 'accepted', stored, ignored, stale, ignoredPageIds });
   return { status: 200, stored, ignored, stale, drafts: [...drafts.values()] };
 }

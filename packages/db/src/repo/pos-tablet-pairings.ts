@@ -41,6 +41,36 @@ export async function findLiveByTokenHash(tx: Tx, tokenHash: string): Promise<Li
   return row;
 }
 
+export interface PairingByDigest {
+  readonly id: string;
+  readonly orgId: string;
+  readonly storeId: string;
+  readonly label: string;
+  /** Not revoked AND used (or paired) within the idle window - the same test as `findLiveByTokenHash`, on the DATABASE's clock. */
+  readonly live: boolean;
+  readonly revokeReason: string | null;
+}
+
+/**
+ * T-667 S2: the SAME auth-door lookup as `findLiveByTokenHash` (bible row 382: one table, token hash in) but WITHOUT the live filter, so the
+ * sign-in screen can say WHY a tablet stopped working instead of silently forgetting it. It selects six columns of this one table; no join.
+ */
+export async function findByTokenHash(tx: Tx, tokenHash: string): Promise<PairingByDigest | undefined> {
+  const [row] = await tx
+    .select({
+      id: posTabletPairings.id,
+      orgId: posTabletPairings.orgId,
+      storeId: posTabletPairings.storeId,
+      label: posTabletPairings.label,
+      revokeReason: posTabletPairings.revokeReason,
+      live: sql<boolean>`(${posTabletPairings.revokedAt} is null and coalesce(${posTabletPairings.lastUsedAt}, ${posTabletPairings.pairedAt}) > now() - make_interval(days => ${PAIRING_IDLE_DAYS}))`,
+    })
+    .from(posTabletPairings)
+    .where(eq(posTabletPairings.cookieDigest, tokenHash))
+    .limit(1);
+  return row;
+}
+
 export interface PairingRow extends LivePairing {
   readonly pairedBy: string;
   readonly pairedByName: string;
@@ -112,6 +142,16 @@ export async function insertPairing(
 ): Promise<{ id: string }> {
   const [row] = await tx.insert(posTabletPairings).values({ orgId: input.orgId, storeId: input.storeId, label: input.label, cookieDigest: input.tokenHash, pairedBy: input.pairedBy }).returning({ id: posTabletPairings.id });
   return { id: row!.id }; // ! is safe: a successful insert .returning() always yields its row
+}
+
+/** T-667 S5: rename a LIVE tablet (the label only; the cookie, store and history do not change). True when a row was changed. */
+export async function rename(tx: Tx, orgId: string, id: string, label: string): Promise<boolean> {
+  const rows = await tx
+    .update(posTabletPairings)
+    .set({ label })
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.id, id), isNull(posTabletPairings.revokedAt)))
+    .returning({ id: posTabletPairings.id });
+  return rows.length === 1;
 }
 
 export async function revoke(tx: Tx, orgId: string, id: string, revokedBy: string, reason: string): Promise<void> {

@@ -13,7 +13,7 @@
  * Carry-over (T-563): the token is signed for the pairing the event was MADE on (`madeOnPairingId`), so an event made on P1 and drained under cookie P2 of the same store after a re-pair still applies.
  * The fail-closed window: a token minted under P2 for an event still stamped P1 (before the snapshot rebinds the till) does not match, is refused, and the event quarantines for a manager's replay.
  */
-import { authorize, can, posLineApprovalMatches, signPosLineApproval, verifyPosManagerApproval, POS_TERMINAL_NOT_REGISTERED, type Actor } from '@shareat/auth';
+import { authorize, can, posLineApprovalMatches, signPosLineApproval, verifyPosManagerApproval, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { money, toCentavos } from '@shareat/core/money';
 import { refuse } from '../shared/refusal';
@@ -82,19 +82,19 @@ export async function grantLineApproval(
   input: { storeId: string; pairingId: string | null; pin: unknown; action: unknown; targetId: unknown; /** The discount's kind / presetId / valueType / value / qty (discount.added), or the presetId (apply to all). */ detail?: LineDetailInput },
   deps?: PosDeps,
 ): Promise<LineApprovalGrant> {
-  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
-  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
+  // T-668: kitchen staff (serve_pos_ticket) may ask for the approval of a kitchen CANCEL from a browser that has no pairing; every other approval is the till's.
+  const kitchenCancel = input.pairingId === null && input.action === 'line.cancelled' && (await can(tx, actor, 'serve_pos_ticket', { storeId: input.storeId }));
+  if (!kitchenCancel) await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, kitchenCancel);
   const action = LINE_ACTIONS.find((a) => a === input.action);
   if (!action) throw refuse('pos: unknown line action', 'That action is not one a manager approves here.');
   const targetId = uuidInput(input.targetId, 'The line');
   const detail = lineApprovalDetail(action, input.detail);
   if (typeof input.pin !== 'string' || input.pin === '') throw refuse('pos: approval without a PIN', LINE_ACTION_NEEDS_PIN);
-  // As the void does (audit F8): the PIN bucket a wrong PIN charges is the store's own registered terminal, never a value the device names.
-  const terminalPersonId = await posV2Repo.getActiveTerminalPersonId(tx, actor.orgId, input.storeId);
-  if (!terminalPersonId) throw refuse('pos: no terminal link for the store', POS_TERMINAL_NOT_REGISTERED);
-  const { approverPersonId } = await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: input.storeId, pin: input.pin, terminalPersonId });
+  // As the void does (T-667 S4): a wrong PIN charges the SIGNED-IN CASHIER (the actor), never a value the device names.
+  const { approverPersonId } = await verifyPosManagerApproval(NO_TX, { orgId: actor.orgId, erpStoreId: input.storeId, pin: input.pin, cashierPersonId: actor.personId });
   const exp = (deps?.now?.() ?? new Date()).getTime() + LINE_APPROVAL_TTL_MS;
-  const token = signPosLineApproval({ orgId: actor.orgId, storeId: input.storeId, pairingId: pairingId!, approverId: approverPersonId, action, targetId, exp, detail });
+  const token = signPosLineApproval({ orgId: actor.orgId, storeId: input.storeId, pairingId: pairingId ?? '', approverId: approverPersonId, action, targetId, exp, detail });
   return { token, approverId: approverPersonId, exp };
 }
 

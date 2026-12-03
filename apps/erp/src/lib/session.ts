@@ -89,10 +89,6 @@ export async function readPosTabletToken(): Promise<string | null> {
   return (await cookies()).get(POS_TABLET_COOKIE)?.value ?? null;
 }
 
-export async function clearPosTabletCookie(): Promise<void> {
-  (await cookies()).delete(POS_TABLET_COOKIE);
-}
-
 export async function readSessionToken(): Promise<string | null> {
   return (await cookies()).get(COOKIE)?.value ?? null;
 }

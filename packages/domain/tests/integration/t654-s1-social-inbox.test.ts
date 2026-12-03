@@ -31,6 +31,7 @@ import {
   listInbox,
   listSocialChannels,
   purgeOldMessages,
+  recentWebhookDeliveries,
   receiveWebhook,
   resolvePendingSend,
   saveAiSettings,
@@ -1014,5 +1015,22 @@ describe('T-654 S1 re-audit: connect and edit check the page token with no trans
     const mine = secrets();
     pageOfToken.set(mine.pageToken, c.pageId);
     expect((await editSocialChannel(run, w.admin, { channelId: c.id, pageName: 'Renamed', pageToken: mine.pageToken }, deps)).replaced).toEqual(['page_token']);
+  });
+});
+
+const clearWebhookDeliveries = (): void => {
+  (globalThis as unknown as { __shareatWebhookDeliveries: unknown[] }).__shareatWebhookDeliveries.length = 0;
+};
+describe('T-664 webhook health: a stored delivery is recorded as accepted [kills: the record call removed from the success path]', () => {
+  it('a good signature for a connected page records "accepted" with the stored count and no customer text', async () => {
+    clearWebhookDeliveries();
+    const w = await world('health');
+    const c = await connect(w, w.storeA);
+    const raw = body(c.pageId, [{ text: 'HEALTH-PRIVATE-TEXT', psid: '7701' }]);
+    const out = await receiveWebhook(raw, sign(raw, c.secrets.appSecret), deps);
+    expect(out.status).toBe(200);
+    const row = recentWebhookDeliveries()[0]!;
+    expect([row.outcome, row.stored, row.ignored]).toEqual(['accepted', 1, 0]);
+    expect(JSON.stringify(row)).not.toContain('HEALTH-PRIVATE-TEXT');
   });
 });

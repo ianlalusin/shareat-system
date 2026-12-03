@@ -105,14 +105,14 @@ export default async function SettingsPage() {
 
         <Section title="Devices and connections" held={held}>
           <SettingsRow
-            href="/settings/pos-tablet"
-            title="POS tablets"
-            hint="Make this browser the store’s tablet, or cut off a lost one. Approval logins, locks and each cash register’s tablet and printer are here too."
+            href="/settings/tablets"
+            title="Tablets"
+            hint="Each store’s tablets and who can sign in on them: Employee IDs, PINs, printer paper, and removing a lost tablet. A tablet is set up on the tablet itself (Set up this tablet)."
             writeCap="pair_pos_tablet"
           />
           <SettingsRow href="/attendance/terminals" title="Clock terminals" hint="Register a clock terminal and enrol cards or fingerprints." writeCap="provision_clock_terminal" />
           <SettingsRow href="/attendance/lane" title="Failed clock punches" also="Clock lane" hint="Punches that did not post, waiting for a manager to look." writeCap={['manage_attendance', 'provision_clock_terminal']} />
-          <SettingsRow href="/settings/pos-link" title="Link to POS store" also="POS link" hint="Which POS store each store sells under." writeCap="manage_chart_of_accounts" />
+          <SettingsRow href="/settings/pos-link" title="Old POS (v1) link" also="POS link, v1 link" hint="For stores still on the old POS (version 1): which POS store each one sells under." writeCap="manage_chart_of_accounts" />
         </Section>
       </div>
 

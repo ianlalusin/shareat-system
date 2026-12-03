@@ -152,7 +152,8 @@ export interface KitchenTicketView {
 export interface RefillSlipView {
   tableLabel: string;
   sentAtLocal: string;
-  items: { name: string; qty: number }[];
+  /** T-670: `text` is how the line reads ("Pork - Bulgogi" for a meat, "Rice 3" for a side); without it the old "2 x Name" is printed. `note` is the per-meat note. */
+  items: { name: string; qty: number; text?: string; note?: string | null }[];
   offline: boolean;
 }
 

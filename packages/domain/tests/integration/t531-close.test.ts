@@ -30,7 +30,7 @@ if (!isTestDatabaseUrl(url)) {
 import { posV2Repo, RefusalError } from '@shareat/db';
 import { AuthenticationError, AuthorizationError, POS_APPROVAL_PIN_CAPPED, POS_APPROVAL_REFUSED } from '@shareat/auth';
 import {
-  D1, D2, D3, DC, FAR, asOrg, auditsOf, channelRowsOf, clockAt, close, closeAll, closeTendersOf, closesOf, gcashAccountId, manila, openReceiptCount, pinOf, porkSale, receiptsOfClose, salesDayTendersOf,
+  D1, D2, D3, DC, FAR, asOrg, auditsOf, channelRowsOf, clockAt, close, closeAll, closeInput, closeTendersOf, closesOf, gcashAccountId, manila, openReceiptCount, pinOf, porkSale, receiptsOfClose, salesDayTendersOf,
   salesDaysOf, secondTerminal, sell, sql, standardDay, stateVersion, tenderMap, uuid, world, type World,
 } from './_fixtures/t531-day-close';
 import { insertDerivedSalesDayRow } from './_fixtures/pos-day';
@@ -184,6 +184,17 @@ describe('R3 step 1 - who may close, who may approve, and what a wrong PIN costs
     for (let i = 0; i < 4; i++) await expect(close(w, AT, '999999')).rejects.toBeInstanceOf(AuthenticationError);
     const res = await close(w, AT, pin);
     expect(res.wrote, 'four misses are under the cap of five: a double charge would have capped it').toBe(true);
+  });
+
+  it('T-667 S4: a right PIN with another person\'s Employee ID is charged as a miss to the SIGNED-IN cashier (never the manager, never nobody); the store needs no approval login', async () => {
+    const w = await world();
+    await standardDay(w);
+    const pin = await pinOf(w, w.managerId);
+    const typed = () => asOrg(w.orgId, (tx) => DC.closeDay(tx, w.counter, { ...closeInput(w, pin), approval: { pin, employeeId: '9999' } }, clockAt(AT)));
+    await expect(typed()).rejects.toBeInstanceOf(AuthenticationError);
+    const missesOf = async (personId: string) => Number((await sql<{ n: number }[]>`select count(*)::int n from sign_in_attempts where org_id = ${w.orgId} and actor_person_id = ${personId} and kind = 'miss'`)[0]!.n);
+    expect(await missesOf(w.counterId), 'the miss lands on the signed-in cashier').toBe(1);
+    expect(await missesOf(w.managerId), 'the approver is never charged').toBe(0);
   });
 
   it('six wrong PINs trip the cap; the next attempt, even with the RIGHT PIN, is refused the way the cap refuses, and no Z is written', async () => {

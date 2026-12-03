@@ -16,17 +16,17 @@
  *     REFILL_QTY_MAX: number
  *     refillEvent({ personId, sessionId, cart: { itemId: string; qty: number }[], now: Date, newId: () => string }): NewPosEvent
  *       -> { kind: 'refill.requested', personId, occurredAtDevice: now ISO, payload: { sessionId, lines: [{ lineId, menuItemId, qty, addedAtDevice: now ISO }] } }
- *       rows with qty 0 are left out, the rest keep cart order; newId is called once per line, in order; NO price anywhere. An all-zero cart throws 'Pick at least one meat.'
+ *       rows with qty 0 are left out, the rest keep cart order; newId is called once per line, in order; NO price anywhere. An all-zero cart throws 'Pick at least one meat or side.'
  *     refillRequestInput({ sessionId, cart, newId, now }): { sessionId: string; lines: { lineId: string; menuItemId: string; qty: number }[] }   same rules, for the Server Action
  *   queue.ts
  *     buildRefillRows(tickets: Ticket[], nowMs: number): RefillRow[]
  *       Only kind 'refill' tickets. One row per REQUEST: the lines of one table added at the same addedAtDevice. Rows OLDEST FIRST.
- *       RefillRow = { key: string, sessionId, standLabel: 'Stand 9', itemsText: '3 × Pork belly · 2 × Chicken bulgogi', askedMinutes: number (floor), askedLabel: '3 min', lineIds: string[] }
+ *       RefillRow = { key: string, sessionId, standLabel: 'Stand 9', itemsText: 'Pork belly, Rice 3', askedMinutes: number (floor), askedLabel: '3 min', lineIds: string[] }
  *       items in a row are in line order (addedAtDevice then lineId).
  *   heads.ts
- *     headsRows(openStands): { sessionId, standNumber: number, label: 'Stand 5', current: number, confirmed: boolean }[]   dine-in tables only, by stand number;
- *       current = headsServer ?? headsCashier; confirmed = headsServer !== null
- *     stepHeads(n: number, delta: 1 | -1): number    clamps to 1..200 (the domain's own bounds)
+ *     headsRows(openStands): { sessionId, standNumber: number, label: 'Stand 5', current: number | null, confirmed: boolean }[]   dine-in tables only, by stand number;
+ *       T-671 S1 (v1 blind pad): current = headsServer (null until a server counts - NEVER the cashier's number); confirmed = headsServer !== null
+ *     typedHeads(text): number | null    a whole number 1..200 as typed, else null (the domain's own bounds)
  *
  * RED NOW FOR THE RIGHT REASON: the modules do not exist (lazy import: "MISSING MODULE ... not built").
  */
@@ -106,23 +106,22 @@ describe('the meats come from the package\'s refillItemIds', () => {
 describe('the steppers', () => {
   it('+ adds one, - takes one, and never goes below 0', async () => {
     const { stepQty } = await load('payloads');
-    expect(stepQty(0, 1)).toBe(1);
-    expect(stepQty(2, 1)).toBe(3);
-    expect(stepQty(2, -1)).toBe(1);
-    expect(stepQty(0, -1)).toBe(0);
+    expect(stepQty(0, 1, 20)).toBe(1);
+    expect(stepQty(2, 1, 20)).toBe(3);
+    expect(stepQty(2, -1, 20)).toBe(1);
+    expect(stepQty(0, -1, 20)).toBe(0);
   });
-  it('stops at the domain\'s line limit of 999', async () => {
-    const { stepQty, REFILL_QTY_MAX } = await load('payloads');
-    expect(REFILL_QTY_MAX).toBe(999);
-    expect(stepQty(999, 1)).toBe(999);
-    expect(stepQty(998, 1)).toBe(999);
+  it('T-670: a side stops at the business rule pos.refill_side_max, handed in (no number in the code)', async () => {
+    const { stepQty } = await load('payloads');
+    expect(stepQty(20, 1, 20)).toBe(20);
+    expect(stepQty(19, 1, 20)).toBe(20);
+    expect(stepQty(5, 1, 5)).toBe(5);
   });
-  it('the Heads stepper clamps to 1..200', async () => {
-    const { stepHeads } = await load('heads');
-    expect(stepHeads(4, 1)).toBe(5);
-    expect(stepHeads(4, -1)).toBe(3);
-    expect(stepHeads(1, -1)).toBe(1);
-    expect(stepHeads(200, 1)).toBe(200);
+  it('T-671 S1: the server pad takes a whole number 1..200 and nothing else [kills: accepting blank, 0, 201 or text]', async () => {
+    const { typedHeads } = await load('heads');
+    expect(typedHeads('4')).toBe(4);
+    expect(typedHeads('200')).toBe(200);
+    for (const bad of ['', '0', '201', '4.5', 'x', '-3', '1000']) expect(typedHeads(bad), bad).toBeNull();
   });
 });
 
@@ -139,7 +138,7 @@ describe('refillEvent (the tablet\'s outbox kind) and refillRequestInput (the ph
     const { refillEvent } = await load('payloads');
     const e = refillEvent({
       personId: P, sessionId: S, now: NOW_D, newId: seq('L1', 'L2'),
-      cart: [{ itemId: IT.rePork, qty: 2 }, { itemId: IT.reBrisket, qty: 0 }, { itemId: IT.reBulgogi, qty: 1 }],
+      cart: [{ itemId: IT.rePork, qty: 1 }, { itemId: IT.reBrisket, qty: 0 }, { itemId: IT.reBulgogi, qty: 1 }],
     });
     expect(e).toStrictEqual({
       kind: 'refill.requested',
@@ -148,7 +147,7 @@ describe('refillEvent (the tablet\'s outbox kind) and refillRequestInput (the ph
       payload: {
         sessionId: S,
         lines: [
-          { lineId: 'L1', menuItemId: IT.rePork, qty: 2, addedAtDevice: NOW_D.toISOString() },
+          { lineId: 'L1', menuItemId: IT.rePork, qty: 1, addedAtDevice: NOW_D.toISOString() },
           { lineId: 'L2', menuItemId: IT.reBulgogi, qty: 1, addedAtDevice: NOW_D.toISOString() },
         ],
       },
@@ -156,35 +155,35 @@ describe('refillEvent (the tablet\'s outbox kind) and refillRequestInput (the ph
   });
   it('an all-zero (or empty) cart is refused with one sentence', async () => {
     const { refillEvent } = await load('payloads');
-    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat.');
-    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [] })).toThrow('Pick at least one meat.');
+    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat or side.');
+    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [] })).toThrow('Pick at least one meat or side.');
   });
   it('the Server Action input has the same lines and no times or person (the server stamps them)', async () => {
     const { refillRequestInput } = await load('payloads');
-    const input = refillRequestInput({ sessionId: S, now: NOW_D, newId: seq('L1', 'L2'), cart: [{ itemId: IT.rePork, qty: 2 }, { itemId: IT.reBulgogi, qty: 3 }] });
-    expect(input).toStrictEqual({ sessionId: S, lines: [{ lineId: 'L1', menuItemId: IT.rePork, qty: 2 }, { lineId: 'L2', menuItemId: IT.reBulgogi, qty: 3 }] });
+    const input = refillRequestInput({ sessionId: S, now: NOW_D, newId: seq('L1', 'L2'), cart: [{ itemId: IT.rePork, qty: 1 }, { itemId: IT.reBulgogi, qty: 3, isSide: true }] });
+    expect(input).toStrictEqual({ sessionId: S, lines: [{ lineId: 'L1', menuItemId: IT.rePork, qty: 1 }, { lineId: 'L2', menuItemId: IT.reBulgogi, qty: 3 }] });
   });
   it('the Server Action input refuses an all-zero cart the same way', async () => {
     const { refillRequestInput } = await load('payloads');
-    expect(() => refillRequestInput({ sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat.');
+    expect(() => refillRequestInput({ sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat or side.');
   });
 });
 
 describe('the refill queue (left side of refill.png)', () => {
   const A = id(3001), B = id(3002), C = id(3003);
-  it('only refill lines; one row per request; items as "qty × name" joined by " · "', async () => {
+  it('only refill lines; one row per request; a meat reads by name (no qty), a side "Name qty", joined by ", " (T-670)', async () => {
     const { buildRefillRows } = await load('queue');
     const at = minutesAgo(3);
     const rows = buildRefillRows(
       [
-        ticket({ sessionId: A, standNumber: 9, kind: 'refill', name: 'Pork belly', qty: 3, addedAtDevice: at }),
-        ticket({ sessionId: A, standNumber: 9, kind: 'refill', name: 'Chicken bulgogi', qty: 2, addedAtDevice: at }),
+        ticket({ sessionId: A, standNumber: 9, kind: 'refill', name: 'Pork belly', qty: 1, addedAtDevice: at }),
+        ticket({ sessionId: A, standNumber: 9, kind: 'refill', name: 'Rice', qty: 3, isSide: true, addedAtDevice: at }),
         ticket({ sessionId: A, standNumber: 9, kind: 'item', name: 'Cola', qty: 1, addedAtDevice: at }), // a dish is never in the refill queue
       ],
       NOW,
     ) as { key: string; sessionId: string; standLabel: string; itemsText: string; askedMinutes: number; askedLabel: string; lineIds: string[] }[];
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ sessionId: A, standLabel: 'Stand 9', itemsText: '3 × Pork belly · 2 × Chicken bulgogi', askedMinutes: 3, askedLabel: '3 min' });
+    expect(rows[0]).toMatchObject({ sessionId: A, standLabel: 'Stand 9', itemsText: 'Pork belly, Rice 3', askedMinutes: 3, askedLabel: '3 min' });
     expect(rows[0]!.lineIds).toHaveLength(2);
   });
   it('two requests from one table are two rows; rows run oldest first across tables', async () => {
@@ -192,17 +191,17 @@ describe('the refill queue (left side of refill.png)', () => {
     const rows = buildRefillRows(
       [
         ticket({ sessionId: A, standNumber: 9, kind: 'refill', name: 'Pork belly', qty: 1, addedAtDevice: minutesAgo(3) }),
-        ticket({ sessionId: B, standNumber: 12, kind: 'refill', name: 'Pork belly', qty: 2, addedAtDevice: minutesAgo(6) }),
+        ticket({ sessionId: B, standNumber: 12, kind: 'refill', name: 'Pork belly', qty: 1, addedAtDevice: minutesAgo(6) }),
         ticket({ sessionId: A, standNumber: 9, kind: 'refill', name: 'Beef brisket', qty: 1, addedAtDevice: minutesAgo(11) }),
         ticket({ sessionId: C, standNumber: 3, kind: 'refill', name: 'Lettuce', qty: 1, addedAtDevice: minutesAgo(1) }),
       ],
       NOW,
     ) as { standLabel: string; itemsText: string; askedLabel: string }[];
     expect(rows.map((r) => [r.standLabel, r.itemsText, r.askedLabel])).toEqual([
-      ['Stand 9', '1 × Beef brisket', '11 min'],
-      ['Stand 12', '2 × Pork belly', '6 min'],
-      ['Stand 9', '1 × Pork belly', '3 min'],
-      ['Stand 3', '1 × Lettuce', '1 min'],
+      ['Stand 9', 'Beef brisket', '11 min'],
+      ['Stand 12', 'Pork belly', '6 min'],
+      ['Stand 9', 'Pork belly', '3 min'],
+      ['Stand 3', 'Lettuce', '1 min'],
     ]);
   });
   it('an empty queue is no rows', async () => {
@@ -220,7 +219,7 @@ describe('confirm heads rows (phones, row 447)', () => {
       stand(7, { mode: 'take_out', standId: null, standNumber: null, headsCashier: 0 }),
     ]);
     expect(rows).toEqual([
-      { sessionId: id(1005), standNumber: 5, label: 'Stand 5', current: 2, confirmed: false },
+      { sessionId: id(1005), standNumber: 5, label: 'Stand 5', current: null, confirmed: false },
       { sessionId: id(1012), standNumber: 12, label: 'Stand 12', current: 5, confirmed: true },
     ]);
   });

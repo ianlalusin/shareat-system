@@ -98,6 +98,16 @@ function DailyIcon(props: IconProps) {
   );
 }
 
+/** Menu - what the stores sell: items, prices, tables, refill rules. A cloche over a plate. */
+function SetMenuIcon(props: IconProps) {
+  return (
+    <IconBase {...props}>
+      <path d="M4 17.25a8 8 0 0 1 16 0H4Z" />
+      <path d="M12 6.5V9M2.75 20.25h18.5" />
+    </IconBase>
+  );
+}
+
 /** Inventory — stock, receiving, production. */
 function InventoryIcon(props: IconProps) {
   return (
@@ -167,12 +177,13 @@ function SetupIcon(props: IconProps) {
  *  function cannot cross the server → client boundary as a prop (T-234 QUESTION 4 / the
  *  orchestrator's answer), so every consumer imports this map itself and looks the icon up
  *  locally, rather than receiving it pre-resolved. */
-export type GroupIconKey = 'daily' | 'people' | 'inventory' | 'money' | 'trade' | 'reports' | 'setup';
+export type GroupIconKey = 'daily' | 'people' | 'inventory' | 'menu' | 'money' | 'trade' | 'reports' | 'setup';
 
 export const GROUP_ICONS: Record<GroupIconKey, (props: IconProps) => React.JSX.Element> = {
   daily: DailyIcon,
   people: PeopleIcon,
   inventory: InventoryIcon,
+  menu: SetMenuIcon,
   money: MoneyIcon,
   trade: TradeIcon,
   reports: ReportsIcon,

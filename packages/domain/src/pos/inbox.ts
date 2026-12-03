@@ -21,7 +21,6 @@ import type { PosDeps } from './shared';
 
 export const POS_NOT_SWITCHED_ON = 'The POS is not switched on for this store.';
 const ALREADY_HANDLED = 'This event was already handled.';
-const REPLAY_VOID = 'Ask the manager to void this table again from the till.';
 const REPLAY_SENIOR = 'This sale had a senior or PWD discount. Its ID numbers are not kept in the device log, so it cannot be replayed. Discard it and ring the sale again.';
 
 /** A refusal code that means "not the event's fault": the event is NOT stored, the tablet keeps it and tries again. A missing setup must not bury good sales. (Empty since T-539 wired the rules; the list stays as the one place to add a code.) */
@@ -101,7 +100,7 @@ const lineSpec: Spec = {
   req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time },
   opt: { variantId: uuid, note: str, optionValueIds: list(uuid, MAX_ITEMS) },
 };
-const refillLineSpec: Spec = { req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time }, opt: { optionValueIds: list(uuid, 1) } }; // T-566: at most one flavour
+const refillLineSpec: Spec = { req: { lineId: uuid, menuItemId: uuid, qty: int, addedAtDevice: time }, opt: { optionValueIds: list(uuid, 1), note: str } }; // T-566: at most one flavour; T-670: an optional per-meat note
 
 /** T-576: `replayApprovedBy` is set only by a manager's replay of a quarantined line action, `madeOnPairingId` only by the inbox; both are always overwritten after the payload, so a payload can never name them (and the schema refuses the keys anyway). */
 type Base = { storeId: string; pairingId: string; replayApprovedBy?: string; madeOnPairingId?: string };
@@ -190,6 +189,7 @@ const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
   [
     'session.voided',
     {
+      // T-671 S2: no PIN is needed any more; `approval` is still accepted (and ignored) so a queued event from an older tablet is not rejected.
       spec: { req: { sessionId: uuid, reason: str, voidedAtDevice: time, offline: bool }, opt: { approval: obj({ req: { pin: str } }) } },
       run: (tx, a, b, p) => voidUnpaidSession(tx, a, { ...p, ...b } as unknown as Parameters<typeof voidUnpaidSession>[2]),
     },
@@ -438,8 +438,7 @@ async function applyOne(pairing: PosPairing, madeOn: PosMadeOn, e: PosEventIn, d
         await posV2Repo.insertPosEvent(tx, { ...r, status: 'quarantined', error: text });
         // A wrong manager PIN counts even though the event rolled back: charge the miss HERE, in the transaction that commits (once: the first charge rolled back with the event).
         if (err instanceof AuthenticationError) {
-          const terminalPersonId = await posV2Repo.getActiveTerminalPersonId(tx, orgId, storeId);
-          if (terminalPersonId) await recordPosApprovalMiss(tx, { orgId, terminalPersonId });
+          await recordPosApprovalMiss(tx, { orgId, cashierPersonId: e.personId });
         }
       });
     try {
@@ -588,7 +587,6 @@ export async function replayQuarantinedEvent(
   await authorize(tx, actor, 'approve_pos_correction', { storeId: input.storeId });
   const row = await openQuarantineRow(tx, actor, input);
   const payload = row.payload as Record<string, unknown>;
-  if (row.kind === 'session.voided' && isObj(payload.approval) && payload.approval.pinGiven === true) return { replayed: false, error: REPLAY_VOID };
   // T-572: the stored copy of a sale holds the marker where a card number was, so it must never be run (it would book "[redacted]" as a BIR card). Applies to the carried-over replay below too.
   if (row.kind === 'sale.completed' && payload.seniors != null && !(Array.isArray(payload.seniors) && payload.seniors.length === 0)) return { replayed: false, error: REPLAY_SENIOR };
   if (row.error?.startsWith('POS_EVENT_INVALID:')) return { replayed: false, error: 'This event was not valid as sent. Discard it and re-enter the sale on the till.' };

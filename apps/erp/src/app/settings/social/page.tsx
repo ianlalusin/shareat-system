@@ -1,5 +1,6 @@
 import { headers } from 'next/headers';
-import { listSocialChannels, socialSecretsReady, type SocialChannelView } from '@shareat/domain';
+import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { canCopyAppSecrets, describeWebhookDelivery, listSocialChannels, recentWebhookDeliveries, socialSecretsReady, type SocialChannelView } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { listStores, withOrgPrincipal } from '../../expenses/lib';
@@ -22,11 +23,16 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/settings/social');
   if (refusal) return refusal;
-  const [channels, stores] = await Promise.all([withOrgPrincipal(actor.orgId, (tx) => listSocialChannels(tx, actor)), listStores(actor.orgId)]);
+  const [channels, stores, copySecrets] = await Promise.all([
+    withOrgPrincipal(actor.orgId, (tx) => listSocialChannels(tx, actor)),
+    listStores(actor.orgId),
+    withOrgPrincipal(actor.orgId, (tx) => canCopyAppSecrets(tx, actor)),
+  ]);
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'your-erp-address';
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https');
   const webhookUrl = `${proto}://${host}/api/meta/webhook`;
+  const deliveries = recentWebhookDeliveries();
 
   return (
     <Page
@@ -50,6 +56,26 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         <p className="break-all rounded-xl border border-surface-border bg-surface-muted p-3 font-mono text-sm">{webhookUrl}</p>
       </section>
 
+      <section className="space-y-3" aria-labelledby="deliveries-h">
+        <h2 id="deliveries-h" className="text-lg font-semibold">
+          Recent deliveries from Facebook
+        </h2>
+        {deliveries.length === 0 ? (
+          <p className="text-sm text-muted">Nothing has arrived from Facebook since the server last started. If you sent a test message, check the webhook subscription in Meta.</p>
+        ) : (
+          <Card>
+            <ul className="divide-y divide-surface-border text-sm">
+              {deliveries.map((d, i) => (
+                <li key={i} className="flex flex-wrap gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+                  <span className="text-muted">{formatBusinessDateTime(d.at, { dateStyle: 'medium', timeStyle: 'medium' })}</span>
+                  <span>{describeWebhookDelivery(d)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </section>
+
       <section className="space-y-3" aria-labelledby="pages-h">
         <h2 id="pages-h" className="text-lg font-semibold">
           Connected pages
@@ -69,9 +95,9 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         <h2 id="connect-h" className="text-lg font-semibold">
           Connect a page
         </h2>
-        <p className="text-sm text-muted">The secrets are encrypted before they are saved and are never shown again. To change one later, press Edit on the page and type the new value.</p>
+        <p className="text-sm text-muted">The secrets are encrypted before they are saved and are never shown again. When another page already works, only the page's own id and token are asked: the app secret and verify token are copied from it. To change one later, press Edit on the page and type the new value.</p>
         <Card>
-          <ConnectChannelForm stores={stores.map((s) => ({ id: s.id, name: s.name }))} />
+          <ConnectChannelForm stores={stores.map((s) => ({ id: s.id, name: s.name }))} copySecrets={copySecrets} />
         </Card>
       </section>
 

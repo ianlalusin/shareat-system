@@ -110,6 +110,12 @@ export const posStores = pgTable(
     liveFrom: date('live_from'),
     /** Bumped by the domain in the same transaction as any change a screen polls for; the poll route answers 304 while it is unchanged. */
     stateVersion: bigint('state_version', { mode: 'number' }).notNull().default(0),
+    /** T-669 (migration 0304), STORE-SCOPED refill pacing: seconds a table waits after its last SERVED refill (0 = none), minutes a refill may sit in the kitchen, minutes a first serving may stay pending. The POS warns on them (T-670). */
+    refillCooldownSeconds: integer('refill_cooldown_seconds').notNull().default(60),
+    refillKitchenMinutes: integer('refill_kitchen_minutes').notNull().default(10),
+    refillFirstServingMinutes: integer('refill_first_serving_minutes').notNull().default(20),
+    /** True once a manager saved or copied them; the store-menu checklist reads it (defaults alone count as not yet set up). */
+    refillTimingsSet: boolean('refill_timings_set').notNull().default(false),
     changedBy: personCol('changed_by').notNull(),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -118,6 +124,9 @@ export const posStores = pgTable(
     check('pos_stores_mode_check', sql`${t.mode} in ('off','test','live')`),
     check('pos_stores_live_from_check', sql`(${t.mode} = 'live') = (${t.liveFrom} is not null)`),
     check('pos_stores_state_version_check', sql`${t.stateVersion} >= 0`),
+    check('pos_stores_refill_cooldown_check', sql`${t.refillCooldownSeconds} between 0 and 600`),
+    check('pos_stores_refill_kitchen_check', sql`${t.refillKitchenMinutes} between 1 and 120`),
+    check('pos_stores_refill_first_serving_check', sql`${t.refillFirstServingMinutes} between 1 and 120`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_stores_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.changedBy], foreignColumns: [persons.orgId, persons.id], name: 'pos_stores_changed_by_same_org_fk' }).onDelete('restrict'),
   ],
@@ -172,6 +181,8 @@ export const posTerminals = pgTable(
     receiptPaperMm: smallint('receipt_paper_mm').notNull().default(58),
     /** T-546 (0246): customer copies per receipt, 1 to 3. */
     receiptCopies: smallint('receipt_copies').notNull().default(1),
+    /** T-671 S3 (0307): print the receipt automatically at payment. Default false, like v1 (Ian, 2 Dec 2026); when off the receipt screen shows a Print receipt button. */
+    autoPrintReceipt: boolean('auto_print_receipt').notNull().default(false),
     createdBy: personCol('created_by').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
@@ -286,6 +297,11 @@ export const tableSessionLines = pgTable(
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
     /** The option value ids chosen on this line, sorted and distinct ({} = none); NULL = written before migration 0249 (T-557), options only in `name`. Set at insert, never updated. Declared last because migration 0249 added it last: the T-569 export prints columns in this order and the test compares it to the database's. */
     optionValueIds: uuid('option_value_ids').array(),
+    /** T-668 (migration 0302): how many of `qty` the kitchen has served, and how many were cancelled. Both only go up; the line is charged `qty - cancelled_qty`; kitchen_status is derived from them (queued while served + cancelled < qty). Declared last because migration 0302 added them last. */
+    servedQty: integer('served_qty').notNull().default(0),
+    cancelledQty: integer('cancelled_qty').notNull().default(0),
+    /** T-671 S4 (migration 0308): the part of served_qty that a PAYMENT marked served (not the kitchen). Never above served_qty, only goes up. The refill report leaves it out. */
+    paidClearedQty: integer('paid_cleared_qty').notNull().default(0),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),
@@ -300,7 +316,12 @@ export const tableSessionLines = pgTable(
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),
     check('table_session_lines_refill_free_check', sql`${t.kind} <> 'refill' or ${t.unitPrice} = 0`),
     check('table_session_lines_kitchen_status_check', sql`${t.kitchenStatus} in ('queued','served','cancelled')`),
-    check('table_session_lines_served_shape_check', sql`(${t.kitchenStatus} = 'served') = (${t.servedAtDevice} is not null)`),
+    check('table_session_lines_served_shape_check', sql`(${t.servedQty} > 0) = (${t.servedAtDevice} is not null)`),
+    // NOTE: table_session_lines_qty_split_check and table_session_lines_status_from_qty_check are added in migration 0302 (T-668); the guard trigger is replaced there (served_qty / cancelled_qty only increase).
+    check('table_session_lines_qty_split_check', sql`${t.servedQty} >= 0 and ${t.cancelledQty} >= 0 and ${t.servedQty} + ${t.cancelledQty} <= ${t.qty}`),
+    check('table_session_lines_status_from_qty_check', sql`(${t.kitchenStatus} = 'cancelled') = (${t.cancelledQty} = ${t.qty}) and (${t.kitchenStatus} = 'served') = (${t.servedQty} > 0 and ${t.servedQty} + ${t.cancelledQty} = ${t.qty})`),
+    // NOTE: paid_cleared_qty (and its guard rules) is hand-added in migration 0308 (T-671 S4).
+    check('table_session_lines_paid_cleared_check', sql`${t.paidClearedQty} >= 0 and ${t.paidClearedQty} <= ${t.servedQty}`),
     check('table_session_lines_note_check', sql`length(${t.note}) <= 200`),
     // NOTE: table_session_lines_bundle_heads_check is added in migration 0240 (T-524 F1).
     check('table_session_lines_bundle_heads_check', sql`${t.bundleHeads} between 1 and 200`),

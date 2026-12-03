@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance';
 }
 
 export const RULE_REGISTRY = {
@@ -141,6 +141,16 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'pos',
   },
+  'pos.refill_side_max': {
+    label: 'Most of one side a single refill request can ask for',
+    help: 'A refill of a side (rice, cheese) can ask for several at once; this is the most of one side in one request. A meat refill is always one per request and ignores this.',
+    unit: 'count',
+    default: '20',
+    min: '1',
+    max: '99',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'pos',
+  },
   'pos.offline_unsent_warn_amount': {
     label: 'Unsent offline sales that warn the manager',
     help: 'While the till has no internet, its sales wait on the tablet until they can be sent. When the sales waiting add up to this many pesos or more, the till shows a warning to call the manager. Selling continues; it only warns.',
@@ -251,6 +261,56 @@ export const RULE_REGISTRY = {
     max: '10000',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'social',
+  },
+  'attendance.face_match_threshold': {
+    label: 'How closely a clock-in selfie must match the enrolled face (%)',
+    help: 'When staff clock in with the camera, the selfie is compared with that person’s own enrolled face and given a similarity. At or above this percent the clock-in is accepted as matched. Below it the clock-in is still recorded, and marked for a manager to check. A higher number flags more clock-ins; a lower number lets more through unchecked. ⚠ The starting value of 60 is a PLACEHOLDER, not a measured operating point: it is a cosine similarity on the server’s own face embedding (not the Human library’s similarity() score) and must be calibrated on real captures at Lipa in the S2 trial before anyone relies on it.',
+    unit: 'percent',
+    default: '60',
+    min: '30',
+    max: '99',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'attendance',
+  },
+  'attendance.face_photo_retention_days': {
+    label: 'How long clock-in photos are kept (days)',
+    help: 'Each camera clock-in keeps its selfie so a manager can check it. After this many days the photo and the face data kept with it are deleted. The clock-in itself stays.',
+    unit: 'days',
+    default: '90',
+    min: '1',
+    max: '365',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'attendance',
+  },
+  'attendance.face_auto_templates': {
+    label: 'Recent good clock-ins kept as extra reference faces (count)',
+    help: 'A clear, well-matched clock-in selfie may be kept as an extra reference for that person, so the system keeps up with a new haircut or glasses. Only this many are kept per person; the oldest is dropped when a new one is added. 0 turns this off.',
+    unit: 'count',
+    default: '5',
+    min: '0',
+    max: '10',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'attendance',
+  },
+  'attendance.face_auto_template_margin': {
+    label: 'Extra similarity a clock-in needs before it is kept as a reference face (percentage points)',
+    help: 'A clock-in selfie may only be kept as an extra reference face when it matched the person’s ORIGINAL enrolment by at least this many points above the match percent (never when it matched a reference that was itself kept from an earlier clock-in), so a slow drift cannot walk the reference to someone else.',
+    unit: 'percent',
+    default: '10',
+    min: '0',
+    max: '50',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'attendance',
+  },
+  'attendance.face_challenge_seconds': {
+    label: 'Seconds allowed to do the camera check (blink, turn, smile)',
+    help: 'Before the selfie is taken the person is asked to do one small thing, such as blink. This many seconds are allowed to do it, then the screen says Try again.',
+    unit: 'count',
+    default: '8',
+    min: '3',
+    max: '30',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'attendance',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

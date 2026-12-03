@@ -1814,6 +1814,48 @@
       "when": 1811820707084,
       "tag": "0298_t660_hours_first_time_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1811907107084,
+      "tag": "0299_t659_face_clock_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1812166307084,
+      "tag": "0302_t668_line_served_cancelled_qty",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1812339107084,
+      "tag": "0304_t669_refill_timings",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1812511907084,
+      "tag": "0306_t670_refill_is_side",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1812598307084,
+      "tag": "0307_t671_auto_print_receipt",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1812684707084,
+      "tag": "0308_t671_paid_cleared",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@
  *
  * ASSUMED API: the seat panel keeps `OrderDialog` from apps/erp/src/app/pos/_orders/OrderDialogs.tsx with its present props. If the builder extracts a
  * `StandPicker` component it must still render inside that panel. The picker's contract this file reads:
- *   - one container whose DIRECT children are the stand buttons (aria-label "Stand N" / "Stand N, in use"), inside <section aria-label="Stand">;
+ *   - one container whose DIRECT children are the stand buttons (aria-label "Table N" / "Table N, in use"), inside <section aria-label="Table">;
  *   - selection shows as aria-pressed="true" on the chosen button (as today);
  *   - Tailwind classes OR inline style carry the layout, because happy-dom computes no stylesheet:
  *       container: no flex-wrap / grid, overflow-x-auto (or style overflow-x: auto), snap-x + snap-mandatory (or style scroll-snap-type: x mandatory)
@@ -26,7 +26,7 @@ import { OrderDialog } from '@/app/pos/_orders/OrderDialogs';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const STANDS = Array.from({ length: 30 }, (_, i) => ({ id: id(100 + i + 1), number: i + 1 }));
+const STANDS = Array.from({ length: 30 }, (_, i) => ({ id: id(100 + i + 1), number: i + 1, ...(i === 0 ? { name: "Window" } : {}) }));
 const USED = [5, 12, 28];
 const TILES = USED.map((n) => ({ sessionId: id(500 + n), standId: id(100 + n), standNumber: n, mode: 'dine_in', headsCashier: 2, headsServer: null, openedAtDevice: '2026-11-07T09:00:00.000Z', packageName: null, needsHeads: false, headsMismatch: false, pending: false }));
 
@@ -48,8 +48,8 @@ afterEach(async () => {
   host.remove();
 });
 
-const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('section[aria-label="Stand"] button')].filter((b) => /^Stand \d+/.test(b.getAttribute('aria-label') ?? ''));
-const stand = (n: number) => buttons().find((b) => new RegExp(`^Stand ${n}(,|$)`).test(b.getAttribute('aria-label') ?? ''))!;
+const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('section[aria-label="Table"] button')].filter((b) => /^(Table \d+|\d+ · )/.test(b.getAttribute('aria-label') ?? ''));
+const stand = (n: number) => buttons().find((b) => new RegExp(`^(Table ${n}|${n} · \\w+)(,|$)`).test(b.getAttribute('aria-label') ?? ''))!;
 const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
 const pressed = () => buttons().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent);
 const key = async (el: Element, k: string) => {
@@ -115,13 +115,13 @@ describe('the stand chooser with 30 stands (Addendum 2)', () => {
     expect(pressed()).toEqual(['30']);
     await click(stand(1));
     await key(stand(1), 'ArrowLeft');
-    expect(pressed()).toEqual(['1']);
+    expect(pressed()).toEqual(['1 · Window']);
   });
 
   it('a stand in use is disabled and greyed, cannot be tapped, and the arrow keys never land on it', async () => {
     for (const n of USED) {
       expect(stand(n).disabled, `stand ${n} disabled`).toBe(true);
-      expect(stand(n).getAttribute('aria-label')).toBe(`Stand ${n}, in use`);
+      expect(stand(n).getAttribute('aria-label')).toBe(`Table ${n}, in use`);
     }
     for (const n of [1, 4, 6, 27, 30]) expect(stand(n).disabled, `stand ${n} free`).toBe(false);
     spy.mockClear();
@@ -132,5 +132,18 @@ describe('the stand chooser with 30 stands (Addendum 2)', () => {
     await key(stand(4), 'ArrowRight'); // 5 is in use
     expect(pressed()).not.toContain('5');
     expect(['4', '6']).toContain(pressed()[0]);
+  });
+});
+
+describe('POS-FIX the picker says Table and shows a table name', () => {
+  it('heading is "Table", never "Stand"', () => {
+    expect(host.querySelector('section[aria-label="Table"] h3')?.textContent).toBe('Table');
+    expect(host.querySelector('section[aria-label="Stand"]')).toBeNull();
+  });
+  it('a named table reads "1 · Window"; an unnamed one reads its number', () => {
+    expect(stand(1).textContent).toBe('1 · Window');
+    expect(stand(1).getAttribute('aria-label')).toBe('1 · Window');
+    expect(stand(2).textContent).toBe('2');
+    expect(stand(2).getAttribute('aria-label')).toBe('Table 2');
   });
 });

@@ -62,6 +62,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/kitchen': 'manage_store_settings',
   // T-510 S3: lunch and dinner hours are a store manager's job too; the longer prefix wins over '/menu' (view_menu). The page lists only stores where this is held.
   '/menu/hours': 'manage_store_settings',
+  // T-669 S2: a store's refill timings; the longer prefix wins over '/menu' (view_menu). The page lists only stores where this is held.
+  '/menu/refill-rules': 'manage_store_settings',
   // T-651: arranging the order is editing categories and items, so it is the same word the writes check (manage_menu).
   '/menu/arrange': 'manage_menu',
   // T-653: the one flavour list. Read and written by whoever manages the menu.
@@ -90,7 +92,10 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/documents/new': 'issue_documents',
   '/documents/templates': 'manage_document_templates',
   // T-464: pairing a store's POS tablet is the store manager's (or an admin's) act; `pairPosTablet` / `unpairPosTablet` check the same word at the store. Longer prefix wins over `/settings`.
-  '/settings/pos-tablet': 'pair_pos_tablet',
+  '/settings/pos-tablet': 'pair_pos_tablet', // T-667 S5: now only a redirect to /settings/tablets, kept gated so nobody learns anything by being redirected
+  '/settings/tablets': 'pair_pos_tablet', // T-667 S5: the one Tablets page (tablets, who can sign in, how to add one)
+  // T-667 S3: the guided tablet set-up is the same act, so the same word (`setUpStoreTablet` authorizes it at the store).
+  '/tablet-setup': 'pair_pos_tablet',
 
   // --- The books. A cashier's own day is theirs; the organisation's ledger is not. -------------
   '/reports/trial-balance': 'view_trial_balance',

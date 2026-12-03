@@ -2,7 +2,7 @@
 export { priceSession } from './price';
 export type { PriceDiscountInput, PriceLineInput, PriceSnapshot, PricedDiscount, PricedLine, PricedSession } from './price';
 export type { PosDeps, PosRules } from './shared';
-export { openStand, addLines, confirmHeads, setHeadsCashier, requestRefill, serveLine, cancelLine } from './order';
+export { openStand, addLines, confirmHeads, unlockHeads, setHeadsCashier, requestRefill, serveLine, serveLeftoverLines, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
 export type { LineInput, OpenStandInput } from './order';
 export { addLineDiscount, removeLineDiscount, applyPresetToAllLines } from './discounts';
 export type { AddLineDiscountInput } from './discounts';
@@ -39,9 +39,10 @@ export type {
   ReservationView,
   DepositBlock,
 } from './reservations';
-export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
+export { receiptPaperOf, recordReceiptReprint, maskIdNumber, type ReceiptPaper } from './receipt-paper';
+export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRecentlyServed, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
-export { grantLineApproval } from './line-approval';
+export { grantLineApproval, LINE_ACTION_NEEDS_PIN } from './line-approval';
 export type { LineApprovalGrant } from './line-approval';
 export { checkSeniorIdRepeat } from './senior-repeat';
 export type { SeniorIdCheck } from './senior-repeat';
@@ -67,6 +68,8 @@ export type { ReceiptIdentity } from './receipt-identity';
 export { buildPosSnapshot, loadPosSnapshot, readPosState, NO_TILL_NUMBER } from './snapshot';
 // `listTerminals` is already the clock terminals' (attendance) in this barrel, so only the list is aliased.
 export { listTerminals as listPosTerminals, createTerminal, linkTerminal, setTerminalPrinter } from './terminals';
+export { setUpStoreTablet, renameStoreTablet, previewTabletSetup, pickRegister, tabletAlreadySetUpSentence } from './tablet-setup';
+export type { SetUpStoreTabletInput, SetUpStoreTabletResult } from './tablet-setup';
 export type { TerminalList, TillView } from './terminals';
 export type { PosSnapshot, PosStateAnswer } from './snapshot';
 export {

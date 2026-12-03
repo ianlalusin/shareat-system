@@ -98,11 +98,11 @@ describe('requestRefillAction (a server\'s phone: no pairing, online only)', () 
     const t = await packageTable(f);
     const v0 = await stateVersionOf(f);
     const a = uuid();
-    const res = await act('requestRefillAction', server, { storeId: f.storeId, sessionId: t.sessionId, lines: [{ lineId: a, menuItemId: f.menu.refillRice.itemId, qty: 2 }] });
+    const res = await act('requestRefillAction', server, { storeId: f.storeId, sessionId: t.sessionId, lines: [{ lineId: a, menuItemId: f.menu.refillRice.itemId, qty: 1 }] });
     expect(res).toEqual({ ok: true, wrote: true });
     const rows = await refillLines(t.sessionId);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ id: a, kind: 'refill', name: 'Rice refill', qty: 2, kitchen_station_id: f.grill, kitchen_status: 'queued', added_by: server.personId, added_on_pairing_id: null });
+    expect(rows[0]).toMatchObject({ id: a, kind: 'refill', name: 'Rice refill', qty: 1, kitchen_station_id: f.grill, kitchen_status: 'queued', added_by: server.personId, added_on_pairing_id: null });
     expect(Number(rows[0]!.unit_price)).toBe(0);
     expect(await auditRows(f, 'pos.refill_requested')).toHaveLength(1);
     expect(await stateVersionOf(f)).toBeGreaterThan(v0);
@@ -235,7 +235,7 @@ describe('a refill from the store tablet through the REAL /api/pos/events', () =
     const sessionId = uuid();
     const pkgLine = uuid();
     await new Promise((r) => setTimeout(r, 25)); // the menu rows take the database's microsecond now(); an event stamped in the same millisecond reads as BEFORE them
-    const refill = refillEvent({ personId: f.kitchenId, sessionId, cart: [{ itemId: f.menu.refillRice.itemId, qty: 2 }], now: new Date(), newId: uuid });
+    const refill = refillEvent({ personId: f.kitchenId, sessionId, cart: [{ itemId: f.menu.refillRice.itemId, qty: 1 }], now: new Date(), newId: uuid });
     expect(refill.kind).toBe('refill.requested');
     const batch = [
       ev(1, 'stand.opened', f.counterId, { ...standOpenedPayload(sessionId, stand.id, 2), lines: linesAddedPayload(sessionId, [{ lineId: pkgLine, item: f.menu.unli, qty: 2 }]).lines }),
@@ -251,7 +251,7 @@ describe('a refill from the store tablet through the REAL /api/pos/events', () =
 
     const queue = await asOrg(f.orgId, (tx) => listRefillQueue(tx, f.kitchen, { storeId: f.storeId }));
     expect(queue.tickets).toHaveLength(1);
-    expect(queue.tickets[0]).toMatchObject({ sessionId, standNumber: stand.number, sessionMode: 'dine_in', kind: 'refill', name: 'Rice refill', qty: 2, stationId: f.grill });
+    expect(queue.tickets[0]).toMatchObject({ sessionId, standNumber: stand.number, sessionMode: 'dine_in', kind: 'refill', name: 'Rice refill', qty: 1, stationId: f.grill });
     const kitchen = await asOrg(f.orgId, (tx) => listKitchenQueue(tx, f.kitchen, { storeId: f.storeId }));
     expect(kitchen.tickets.map((t) => t.lineId)).toContain(queue.tickets[0]!.lineId);
 

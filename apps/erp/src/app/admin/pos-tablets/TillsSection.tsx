@@ -38,7 +38,6 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
         register, and the paper and copies its printer uses. Cash registers stay for good, because receipts carry their number. A tablet picks up a
         change after its next refresh.
       </p>
-      <p className="text-xs text-neutral-500 dark:text-neutral-400">One tablet per store. To replace it, un-pair the old tablet first.</p>
       {tills.terminals.length === 0 ? (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">No cash register at {store.name} yet. Add cash register 1, then choose its tablet.</p>
       ) : (
@@ -86,6 +85,13 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                           {n}
                         </option>
                       ))}
+                    </Select>
+                  </label>
+                  <label className="inline-flex items-center gap-2 text-sm text-ink">
+                    Print automatically at payment
+                    <Select name="autoPrintReceipt" form={`printer-${t.id}`} defaultValue={t.autoPrintReceipt ? 'on' : 'off'} aria-label={`Print automatically at payment for cash register ${t.terminalNo}`}>
+                      <option value="off">No</option>
+                      <option value="on">Yes</option>
                     </Select>
                   </label>
                   <form id={`printer-${t.id}`} action={setTillPrinterAction}>

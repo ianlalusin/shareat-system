@@ -56,21 +56,21 @@ export const TABLE_NUMBER_MIN = 1;
 export const TABLE_NUMBER_MAX = 999;
 
 /**
- * T-633 (pure): what the manager typed in "Table numbers" -> the numbers to add, smallest first. One number ("5") or a range ("1-20"; an en dash and spaces
- * are fine). Refuses, in words: anything else, a range written backwards, a number outside 1 to 999, and more than `TABLE_ADD_MAX` at once.
+ * T-633 (pure): what the manager typed in "Table numbers" -> the numbers to add, smallest first. One number ("5") or a range ("1 to 20", "1-20", "1to20";
+ * "to" in any case, an en dash and spaces are fine). Refuses, in words: anything else, a range written backwards, a number outside 1 to 999, and more than `TABLE_ADD_MAX` at once.
  */
 export function parseTableNumbers(raw: unknown): number[] {
   const text = typeof raw === 'string' ? raw.trim() : '';
-  const m = /^(\d{1,4})(?:\s*[-–]\s*(\d{1,4}))?$/.exec(text);
-  if (!m) throw refuse(`parseTableNumbers: "${text}"`, 'Type one table number, like 5, or a range, like 1-20.');
+  const m = /^(\d{1,4})(?:\s*(?:[-–]|to)\s*(\d{1,4}))?$/i.exec(text);
+  if (!m) throw refuse(`parseTableNumbers: "${text}"`, 'Type one table number, like 5, or a range, like 1 to 20.');
   // wholeNumber checks a whole number within 1 to 999 (NaN-safe, Number.isInteger) and owns the sentence; its result is not string-derived for the T-371 guard.
   const bounds = { what: 'A table number', min: TABLE_NUMBER_MIN, max: TABLE_NUMBER_MAX };
   const from = wholeNumber(Number(m[1]), bounds);
   const to = m[2] === undefined ? from : wholeNumber(Number(m[2]), bounds);
-  if (to < from) throw refuse(`parseTableNumbers: reversed "${text}"`, `The range ${from}-${to} goes backwards. Put the smaller number first, like ${to}-${from}.`);
+  if (to < from) throw refuse(`parseTableNumbers: reversed "${text}"`, `The range ${from} to ${to} goes backwards. Put the smaller number first, like ${to} to ${from}.`);
   const count = to - from + 1;
   if (count > TABLE_ADD_MAX) {
-    throw refuse(`parseTableNumbers: ${count} at once`, `You can add at most ${TABLE_ADD_MAX} tables at a time. ${from}-${to} is ${count} tables.`);
+    throw refuse(`parseTableNumbers: ${count} at once`, `You can add at most ${TABLE_ADD_MAX} tables at a time. ${from} to ${to} is ${count} tables.`);
   }
   return Array.from({ length: count }, (_, i) => from + i);
 }

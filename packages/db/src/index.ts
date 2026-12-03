@@ -140,6 +140,7 @@ export * as posV2Repo from './repo/pos-v2';
 export * as posPreflightRepo from './repo/pos-preflight';
 export * as posStoreSetupRepo from './repo/pos-store-setup';
 export * as posStoreModeRepo from './repo/pos-store-mode';
+export * as storeMenuSetupRepo from './repo/store-menu-setup';
 export * as moneyAccountsRepo from './repo/money-accounts';
 export * as moneyTransfersRepo from './repo/money-transfers';
 export * as prepaidRepo from './repo/prepaid';
@@ -188,6 +189,7 @@ export * as clockTerminalsRepo from './repo/clock-terminals';
 // T-185 — clock-in credentials. ⛔ No listTemplates: see the repo's header.
 export * as attendanceCredentialsRepo from './repo/attendance-credentials';
 export type { AttendanceCredentialRow } from './repo/attendance-credentials';
+export * as attendanceFaceRepo from './repo/attendance-face';
 // T-181/T-183 — Lane A's outbox, and the lag that says whether it is moving.
 export * as mirrorOutboxRepo from './repo/mirror-outbox';
 export type { OutboxRow, OutboxLag } from './repo/mirror-outbox';

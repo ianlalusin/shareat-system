@@ -161,7 +161,8 @@ describe('T-402 S1a - every audit action the code writes is labelled, in both pl
     const notCatalogued = [...found].filter((a) => a.includes('.') && !catalogueEntry(a)).sort();
     // other `action:` fields that sit in files which also append to the audit log: not audit actions
     // 'retired': T-629's `action: retiring ? ...` line once read `input.status === 'retired' ? ...` (a status word in the condition, since reworded to a boolean; the early commit stays in history)
-    const NOT_AUDIT = new Set(['action', 'charge', 'inactive', 'read', 'recognise_income', 'retired', 'supplier', 'write_off']);
+    // 'pos.line_recalled': T-671 S4 wrote it in an UNMERGED commit of its own branch, then Ian ruled there is no recall (3 Dec 2026); it never shipped, and its catalogue entry is gone
+    const NOT_AUDIT = new Set(['action', 'charge', 'inactive', 'read', 'recognise_income', 'pos.line_recalled', 'retired', 'supplier', 'write_off']);
     expect(notInMigration.filter((a) => !NOT_AUDIT.has(a)), 'an action ever written but missing from 0197 would make the deploy refuse').toEqual([]);
     expect(notCatalogued.filter((a) => !NOT_AUDIT.has(a))).toEqual([]);
   }, 180_000);

@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
 import { landingForActor } from './landing';
-import { TerminalSignInForm } from './TerminalSignInForm';
+import Link from 'next/link';
+import { OldStoreSignIn } from './OldStoreSignIn';
 import { EmailSignInForm } from './EmailSignInForm';
 import { TabletSignInForm } from './TabletSignInForm';
-import { ForgetDeadPairing } from './ForgetDeadPairing';
 import { currentSession, readPosTabletToken } from '../../lib/session';
-import { resolvePosTablet } from '@shareat/auth';
+import { resolvePosTabletState } from '@shareat/auth';
+import { TABLET_SETUP_HREF, deadTabletSentence } from './tablet-copy';
 import { FlashBanner } from '@/components/ui';
 
 export const metadata = { title: 'Sign in — Shareat System' };
@@ -17,6 +18,10 @@ interface SearchParams {
 }
 
 /**
+ * T-667 S2: the sign-in screen tells the truth about this tablet - live, dead (with the reason, never silently forgotten) or never set up.
+ * The tablet cookie is never cleared here. ⛔ Invariant 7 below: the email sign-in is rendered in EVERY state (in the live state it is the
+ * existing "Manager sign-in" link inside `TabletSignInForm`, which mounts `EmailSignInForm`).
+ *
  * The terminal sign-in. T-304 — two layers, no pre-authentication database read at all.
  *
  * ⭐ **DEF-333 closes here, not by patching the old read.** The previous version listed every
@@ -44,9 +49,10 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   // ⚠️ `safeNext` and not an inline check: this line accepted `next=//evil.com` until T-232's review
   // found it, because `startsWith('/')` is true of a protocol-relative URL. One rule, one place.
   // T-464 - a PAIRED POS tablet shows Employee ID + PIN only. The pairing is resolved from the httpOnly cookie on the server, on every
-  // load (so a revoke bites at once); a cookie that names nothing live is forgotten and the page is today's, unchanged.
+  // load (so a revoke bites at once). T-667 S2: a cookie that names nothing live is NOT forgotten; the page says why it stopped working.
   const tabletToken = await readPosTabletToken();
-  const pairing = tabletToken ? await resolvePosTablet(null, tabletToken) : null;
+  const tablet = tabletToken ? await resolvePosTabletState(null, tabletToken) : null;
+  const pairing = tablet?.kind === 'live' ? tablet.pairing : null;
 
   const existing = await currentSession();
   // T-526b: a person already signed in on the paired tablet lands in the POS the same way a fresh tablet sign-in does (their own org's pairing only).
@@ -67,31 +73,38 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     );
   }
 
+  const dead = tablet?.kind === 'dead' ? tablet : null;
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
       <div className="space-y-6">
-        {tabletToken && <ForgetDeadPairing />}
         <div>
           <h1 className="text-2xl font-semibold">Sign in</h1>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-            A terminal, then a PIN — or your own email and password.
+            {dead ? deadTabletSentence(dead.dead, dead.label) : 'Set up this tablet for the store, or sign in with your own email.'}
           </p>
         </div>
 
         <FlashBanner flash={sp} />
 
-        <TerminalSignInForm next={sp.next ?? ''} />
+        <Link
+          href={TABLET_SETUP_HREF}
+          className="flex min-h-11 w-full items-center justify-center rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700"
+        >
+          Set up this tablet
+        </Link>
 
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
             <span className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-500 dark:dark:text-neutral-400">
-              or
+              or sign in with your email
             </span>
             <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
           </div>
           <EmailSignInForm next={sp.next ?? ''} />
         </div>
+
+        <OldStoreSignIn next={sp.next ?? ''} />
       </div>
     </main>
   );

@@ -84,6 +84,8 @@ export function openDeviceDb(): Promise<IDBDatabase> {
       db.onversionchange = () => db.close();
       resolve(db);
     };
+    // `onblocked` can fire briefly during an upgrade and then succeed (onsuccess follows): never reject here, the sale write must WAIT, not fail.
+    request.onblocked = () => undefined;
     request.onerror = () => reject(request.error ?? new Error('Could not open the device store.'));
   });
 }

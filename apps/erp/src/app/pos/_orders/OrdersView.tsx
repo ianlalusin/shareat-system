@@ -10,7 +10,7 @@ import { standLabel as standLabelOf } from '@shareat/domain/pos/stand-label';
 import { Badge } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { offlineFor } from '../_shell/status-pill';
-import { POS_READ_ONLY_NOTE } from './payloads';
+import { HEADS_LOCK_NOTE, POS_READ_ONLY_NOTE } from './payloads';
 import { tileClock, type ProjectedLine, type ProjectedSession, type Tile } from './project';
 
 export interface OrdersViewProps {
@@ -34,6 +34,8 @@ export interface OrdersViewProps {
   onReprint?: () => void;
   /** T-620: the "Void table" control. Absent: none. `blockedNote` set (a cashier offline): the control is drawn off and says why. */
   voidTable?: { onVoid: (sessionId: string) => void; blockedNote: string | null };
+  /** T-671 S1: the manager's way past the heads lock. `note` set (offline): the button is drawn off and says why. Absent: no button. */
+  unlockHeads?: { onUnlock: (sessionId: string) => void; note: string | null };
 }
 
 // Plain literals: the touch-target census reads them. `min-h-12` is 3rem (POS_TOUCH), `min-h-16` is 4rem; both come from the spacing scale.
@@ -94,7 +96,10 @@ function TileCard({ tile, loaded, selected, nowMs, warnMinutes, onSelect }: { ti
 }
 
 function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: boolean; onCancel: () => void }) {
-  const cancellable = !readOnly && !line.cancelled && !line.extraHeads && line.kitchenStatus === 'queued';
+  const served = line.servedQty ?? 0;
+  const rest = line.qty - served;
+  // A part-served line offers only the rest (the served part stays on the bill); nothing left, nothing to cancel.
+  const cancellable = !readOnly && !line.cancelled && !line.extraHeads && line.kitchenStatus === 'queued' && rest > 0;
   return (
     <li className="flex items-start justify-between gap-3 border-b border-surface-border py-3">
       <div className="min-w-0">
@@ -126,8 +131,8 @@ function LineRow({ line, readOnly, onCancel }: { line: ProjectedLine; readOnly: 
           </p>
         ) : null}
         {cancellable ? (
-          <button type="button" data-erp-size="free" className={SECONDARY} aria-label={`Cancel ${line.name}`} onClick={onCancel}>
-            Cancel
+          <button type="button" data-erp-size="free" className={SECONDARY} aria-label={served > 0 ? `Cancel the rest of ${line.name}` : `Cancel ${line.name}`} onClick={onCancel}>
+            {served > 0 ? `Cancel the rest (${rest})` : 'Cancel'}
           </button>
         ) : null}
       </div>
@@ -146,11 +151,15 @@ interface PanelProps {
   onPay?: () => void;
   onVoid?: () => void;
   voidBlockedNote?: string | null;
+  onUnlockHeads?: () => void;
+  unlockNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
-  const canPay = onPay !== undefined && tile.paid !== true && session?.loaded === true && lines.length > 0;
+  // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
+  const headsLock = tile.needsHeads && tile.paid !== true;
+  const canPay = onPay !== undefined && tile.paid !== true && session?.loaded === true && lines.length > 0 && !headsLock;
   const clock = tileClock(tile.openedAtDevice, nowMs, null); // the panel shows only the label
   return (
     <aside aria-label={`${standLabel(tile)} order`} className="flex flex-col rounded-2xl border border-surface-border bg-surface p-4 lg:w-96 lg:shrink-0">
@@ -192,6 +201,17 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
           <button type="button" data-erp-size="free" className={PAY} disabled={!canPay} aria-disabled={!canPay} onClick={onPay}>
             {tile.paid ? 'Paid, sending' : 'Pay'}
           </button>
+          {headsLock && lines.length > 0 ? (
+            <div className="space-y-2">
+              <p role="status" className="text-sm font-semibold text-warning-ink">{HEADS_LOCK_NOTE}</p>
+              {onUnlockHeads ? (
+                <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!unlockNote} aria-disabled={!!unlockNote} onClick={onUnlockHeads}>
+                  Manager unlock
+                </button>
+              ) : null}
+              {unlockNote ? <p className="text-xs text-muted">{unlockNote}</p> : null}
+            </div>
+          ) : null}
           {onVoid && tile.paid !== true ? (
             <>
               <button type="button" data-erp-size="free" className={VOID} disabled={!!voidBlockedNote} aria-disabled={!!voidBlockedNote} onClick={onVoid}>
@@ -258,6 +278,7 @@ export function OrdersView(p: OrdersViewProps) {
           onAddItems={() => p.onAddItems(selected.sessionId)}
           onCancelLine={p.onCancelLine}
           {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
+          {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
           {...(p.voidTable ? { onVoid: () => p.voidTable!.onVoid(selected.sessionId), voidBlockedNote: p.voidTable.blockedNote } : {})}
         />
       ) : null}

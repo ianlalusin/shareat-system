@@ -73,7 +73,7 @@ export const NOW = Date.parse('2026-11-07T12:00:00.000Z');
 export const minutesAgo = (m: number, extraSeconds = 0): string => new Date(NOW - m * 60_000 - extraSeconds * 1000).toISOString();
 
 export interface TestTicket {
-  lineId: string; sessionId: string; standNumber: number | null; sessionMode: string; kind: string; name: string; qty: number; note: string | null; stationId: string | null; addedAtDevice: string;
+  lineId: string; sessionId: string; standNumber: number | null; sessionMode: string; kind: string; name: string; qty: number; note: string | null; stationId: string | null; addedAtDevice: string; isSide?: boolean;
 }
 let n = 5000;
 export function ticket(o: Partial<TestTicket> & { sessionId: string; addedAtDevice: string }): TestTicket {

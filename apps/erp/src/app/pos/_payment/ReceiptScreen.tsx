@@ -11,7 +11,7 @@ import { Dialog } from '@/components/ui';
 const SECONDARY = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center gap-2 rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const PRIMARY = 'min-h-16 flex-1 inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
-export function ReceiptScreen({ lines, receiptNo, notice, onReprint, onDone }: { lines: readonly string[]; receiptNo: string; notice: string | null; onReprint: () => void; onDone: () => void }) {
+export function ReceiptScreen({ printed = true, lines, receiptNo, notice, onReprint, onDone }: { /** T-671 S3: false = the register prints only on this button (the label says Print receipt, not Reprint). Default true. */ printed?: boolean; lines: readonly string[]; receiptNo: string; notice: string | null; onReprint: () => void; onDone: () => void }) {
   const done = useRef<HTMLButtonElement>(null);
   // The dialog opens on its first control, the small close X; the cashier's next move is Done. This runs after the Dialog's own open.
   useEffect(() => done.current?.focus(), []);
@@ -27,7 +27,7 @@ export function ReceiptScreen({ lines, receiptNo, notice, onReprint, onDone }: {
           {notice ? <p role="alert" className="text-base font-semibold text-danger">{notice}</p> : null}
           <div className="flex gap-2">
             <button type="button" data-erp-size="free" className={SECONDARY} onClick={onReprint}>
-              Reprint
+              {printed ? 'Reprint' : 'Print receipt'}
             </button>
             <button ref={done} type="button" data-erp-size="free" className={PRIMARY} onClick={onDone}>
               Done

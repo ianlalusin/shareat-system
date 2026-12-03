@@ -131,6 +131,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-464: pairing a store's POS tablet and un-pairing it (dotted: new).
   def('pos_tablet.paired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
   def('pos_tablet.unpaired', 'security', 'high', 'store', 'pos_tablet_pairings', 'T-464'),
+  def('pos_tablet.renamed', 'settings', 'normal', 'store', 'pos_tablet_pairings', 'T-667'),
   // T-511 S2b: an admin names a sales channel's delivery platform and statement store code, and records a loan's expected daily repayment (dotted: new).
   def('sales_channel.platform_code_edited', 'settings', 'high', 'store', 'sales_channels', 'T-511'),
   def('loan.repayment_amount_edited', 'money', 'high', 'store', 'loans', 'T-511'),
@@ -247,8 +248,11 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.lines_added', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_cancelled', 'order', 'normal', 'store', 'table_session_lines', 'T-524'),
   def('pos.heads_changed', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
+  // T-671 S1: a manager opened a bill the server had not counted heads for (reason + approver in the payload).
+  def('pos.heads_unlocked', 'order', 'high', 'store', 'table_sessions', 'T-671'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
+  // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),
   def('pos.discount_removed', 'order', 'normal', 'store', 'table_session_line_discounts', 'T-524', { clientSources: ['pos'] }),
   // T-524 took over two reserved T-402 entries (pos.session_voided, pos.discount_removed): same label, now written, entity moved to the v2 tables.
@@ -285,6 +289,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.stand_retired', 'settings', 'normal', 'store', 'pos_stands', 'T-633'),
   // T-655: a table's name set, changed or cleared from the Tables section (entity = the pos_stands row; before/after = { name }). Only a label: the number never changes.
   def('pos.stand_renamed', 'settings', 'normal', 'store', 'pos_stands', 'T-655'),
+  // T-669 S2: a store's three refill timings saved or copied from another store (entity = the pos_stores row; before/after = the three numbers and whether they were set).
+  def('pos.refill_timings_set', 'settings', 'normal', 'store', 'pos_stores', 'T-669'),
+  // PR #419: a receipt reprinted from /pos/receipts (entity = the pos_sales_receipts row; after = { receiptId, receiptNo, copies }). Who and when come from the row.
+  def('pos.receipt_reprinted', 'money', 'normal', 'store', 'pos_sales_receipts', 'T-419'),
   // T-627: a charge put on / taken off a table at the till (entity = the table_session_charges row). Money: it changes what the table owes. Payloads carry the name, unit amount and quantity.
   def('pos.charge_added', 'money', 'normal', 'store', 'table_session_charges', 'T-627'),
   def('pos.charge_removed', 'money', 'normal', 'store', 'table_session_charges', 'T-627'),
@@ -428,6 +436,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('credential.pin_reset_on_promotion', 'security', 'high', 'org', 'persons', 'T-619', { ...ADMIN, actor: 'either' }),
   // T-603 S1: a refused PIN set carries the employment's store, so it is store-scoped (an org-scoped row may not carry one).
   def('credential.pin_set_refused', 'security', 'high', 'store', 'persons', 'T-603', ADMIN),
+  // T-659 S1: face clock-in. Enrolled = three captures stored after the person acknowledged the notice with their own passcode; revoked = every live template wiped.
+  def('attendance.face_enrolled', 'security', 'high', 'store', 'persons', 'T-659', ADMIN),
+  def('attendance.face_revoked', 'security', 'high', 'store', 'persons', 'T-659', ADMIN),
+  def('attendance.face_notice_published', 'settings', 'normal', 'org', 'attendance_face_notices', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('manager.elevated', 'security', 'critical', 'org', 'persons', 'T-402', { ...ADMIN, actor: 'either' }),

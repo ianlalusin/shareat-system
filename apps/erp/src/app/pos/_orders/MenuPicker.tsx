@@ -200,6 +200,8 @@ export function MenuPicker({ menu, packageOpen, hidePackages, heads, cart, onCha
     const isPackage = items.find((i) => i.id === line.itemId)?.itemType === 'package';
     const plain = (l: CartLine) => l.itemId === line.itemId && l.variantId === line.variantId && !l.note && !l.optionValueIds?.length;
     if (isPackage && cart.some((l) => l.itemId === line.itemId)) return; // one package line: it is billed per head
+    // T-670 S5 (Ian, 2 Dec 2026: "only 1 package is allowed per table"): never a second package, nor another variant of it; the server refuses it too.
+    if (isPackage && cart.some((l) => items.find((i) => i.id === l.itemId)?.itemType === 'package')) return void setNote('Only one package is allowed per table. Take the first one off the order to pick another.');
     setNote(null);
     if (!line.note && !line.optionValueIds?.length && cart.some(plain)) onChange(cart.map((l) => (plain(l) ? { ...l, qty: l.qty + line.qty } : l)));
     else onChange([...cart, line]);

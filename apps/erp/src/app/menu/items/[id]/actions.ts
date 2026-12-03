@@ -62,6 +62,8 @@ export async function editItemAction(fd: FormData): Promise<void> {
           ...(description !== undefined ? { description } : {}),
           ...(categoryId !== undefined ? { categoryId } : {}),
           ...(status !== undefined ? { status: status as MenuStatus } : {}),
+          // T-670: the ticked box says a side; the hidden marker says the box was on the form (an unticked box sends nothing).
+          ...(fd.has('refillIsSideSent') ? { refillIsSide: fd.has('refillIsSide') } : {}),
         },
         tx,
       );
