@@ -26,15 +26,24 @@
  */
 import { MenuButton, SignOutForm } from './Sidebar';
 import { signOutLabel } from './sign-out-label';
+import { AppSwitch } from './AppSwitch';
 
-export function TopBar({ signedInAs }: { signedInAs: string | null }) {
+export function TopBar({ signedInAs, showAppSwitch = false }: { signedInAs: string | null; showAppSwitch?: boolean }) {
   return (
+    <>
+    {/* Ian 3 Dec 2026: the POS/ERP switch lives in the top bar, not the sidebar. Desktop: a slim right-aligned bar, only when the person can use the POS. */}
+    {showAppSwitch ? (
+      <div className="sticky top-0 z-30 hidden items-center justify-end border-b border-neutral-200 bg-surface px-4 py-1 dark:border-neutral-800 md:flex">
+        <AppSwitch current="erp" />
+      </div>
+    ) : null}
     <header className="shell-nav-row sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-neutral-200 bg-surface px-2 dark:border-neutral-800 md:hidden">
       <MenuButton />
       <img src="/brand/logo-icon.png" alt="" width={32} height={32} className="brand-logo h-8 w-8 shrink-0" />
       <span className="font-display text-lg font-bold">
         Shar<span className="text-brand-ink">E</span>at
       </span>
+      {showAppSwitch ? <AppSwitch current="erp" /> : null}
       {/* The page-title slot — empty until slice 2 wires a real value through. */}
       <span className="flex-1 truncate text-sm text-neutral-500" />
       <SignOutForm>
@@ -46,5 +55,6 @@ export function TopBar({ signedInAs }: { signedInAs: string | null }) {
         </button>
       </SignOutForm>
     </header>
+    </>
   );
 }

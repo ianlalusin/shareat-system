@@ -141,12 +141,12 @@ describe('item 5 - Back to POS', () => {
   });
 });
 
-describe('item 5 - the link itself', () => {
-  it('points at /pos and is at least 44 px tall (min-h-11)', async () => {
-    const { BackToPosLink } = await import('@/components/shell/Sidebar');
-    const html = renderToStaticMarkup(createElement(BackToPosLink, {}));
+describe('item 5 - the way back (now the AppSwitch, Ian 3 Dec 2026)', () => {
+  it('the POS segment points at /pos and is at least 44 px tall (min-h-11)', async () => {
+    const { AppSwitch } = await import('@/components/shell/AppSwitch');
+    const html = renderToStaticMarkup(createElement(AppSwitch, { current: 'erp' }));
     expect(html).toContain('href="/pos"');
-    expect(html).toContain('Back to POS');
+    expect(html).toContain('>POS<');
     expect(html).toContain('min-h-11');
   });
 });
