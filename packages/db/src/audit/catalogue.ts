@@ -262,6 +262,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-558 (row 453): a sale paid short of the server's total is recorded, never refused. Up to the tolerance it is a routine variance; above it, a finding for a manager.
   def('pos.sale_payment_variance', 'money', 'low', 'store', 'pos_sales_receipts', 'T-558'),
   def('pos.sale_payment_shortfall', 'money', 'high', 'store', 'pos_sales_receipts', 'T-558'),
+  // T-673 S1 (Ian, 3 Dec 2026, "Count each sale live"): what lowering stock at a sale could not do. The sale itself always went through (entity = the receipt). Each is read back by a derived finding.
+  def('pos.sale_stock_short', 'stock', 'normal', 'store', 'pos_sales_receipts', 'T-673'),
+  def('pos.sale_stock_failed', 'stock', 'high', 'store', 'pos_sales_receipts', 'T-673'),
+  def('pos.sale_stock_needs_setup', 'stock', 'normal', 'store', 'pos_sales_receipts', 'T-673'),
   // T-575 (row 462): a senior/PWD card number already used at this store within the repeat window; the sale went through (entity = the receipt). The details name receipts, never the card or the holder.
   def('pos.senior_id_repeat', 'order', 'high', 'store', 'pos_sales_receipts', 'T-575'),
   // T-576 (row 460): a line cancel / line discount went through with no manager PIN while the rule asks for one (the till was offline, or said so); a manager reviews it (entity = the line).

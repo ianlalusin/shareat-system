@@ -327,6 +327,10 @@ export async function listFindings(
     ...(await findingsRepo.pinSignInStopped(tx, orgId)),
     // T-398 S5e - the commissary's books against a linked franchise's (and the franchise's against the commissary's), in each side's own words.
     ...(await interEntityFindings(tx, orgId)),
+    // T-673 S1 - what lowering stock at each sale could not do: sold past the stock, rolled back, or a recipe with no usable unit. Derived from the sale audit rows.
+    ...(await findingsRepo.saleStockShort(tx, orgId)),
+    ...(await findingsRepo.saleStockFailed(tx, orgId)),
+    ...(await findingsRepo.saleStockNeedsSetup(tx, orgId)),
     // T-639 - unusual spending, per store, soft.
     ...(await expenseAlertFindings(tx, orgId, options.asOf)),
   ];

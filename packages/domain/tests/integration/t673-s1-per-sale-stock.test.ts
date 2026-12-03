@@ -1,0 +1,270 @@
+import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
+import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
+import { config } from 'dotenv';
+import { afterAll, describe, expect, it } from 'vitest';
+
+/**
+ * T-673 S1 (Ian, 3 Dec 2026, "Count each sale live") - a paid sale lowers stock at once. docs/tasks (spec: 673-spec.md, "BOSS rulings, 3 Dec").
+ * Real Postgres. A sale goes through the REAL `completeSale` (t531 `sell`); raw SQL is the oracle for what was written.
+ * Every case names the mutant it kills: [kills: ...].
+ */
+config({ path: '.env.local' });
+const url = process.env.TEST_DATABASE_URL;
+if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
+if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
+
+import { findingsRepo } from '@shareat/db';
+import { toBusinessDate } from '@shareat/core/datetime';
+import { autoPostDueUsageDrafts, buildPlan, storeLowersStockToday } from '@shareat/domain';
+import { lowerStockForSale } from '../../src/pos/sale-usage';
+import { applyPosEvents } from '../../src/pos/inbox';
+import { plainDay } from './_fixtures/t525-pos';
+import { asOrg, closeAll, sell, sql, world, type World } from './_fixtures/t531-day-close';
+
+afterAll(async () => {
+  await closeAll();
+});
+
+const TODAY = toBusinessDate();
+// Offers and rules cannot be back-dated, so a sale's device time is ~now (like every POS test).
+const AT = () => new Date();
+
+/** A world live from today, a default operating room, and `kg` of the stock item on hand (one layer at `cost` per kg). */
+/** A sales day for a store that was on the v1 feed: made while the store is not live yet, then the store goes live from the past. `dayFor` is its business date. */
+async function oldFeedDay(f: World): Promise<string> {
+  // A typed day with the figure-lock trigger off for the one insert (the lock refuses a day any other way for a linked store).
+  await sql`alter table sales_days disable trigger sales_days_figure_lock`;
+  try {
+    await sql`insert into sales_days (org_id, store_id, business_date, total_sales, unli_sales, ala_carte_sales, created_by) values (${f.orgId}, ${f.storeId}, ${TODAY}, 0, 0, 0, ${f.personId})`;
+  } finally {
+    await sql`alter table sales_days enable trigger sales_days_figure_lock`;
+  }
+  await sql`update pos_stores set mode = 'live', live_from = '2026-01-01' where store_id = ${f.storeId}`;
+  return (await sql<{ id: string }[]>`select id from sales_days where store_id = ${f.storeId} and business_date = ${TODAY}`)[0]!.id;
+}
+
+async function stocked(o: { kg?: string; cost?: string; flag?: boolean; source?: 'menu_rules' | 'v1_pos_map'; mode?: 'test' | 'live'; room?: boolean } = {}) {
+  const f = await world(o.mode ?? 'live', TODAY);
+  let roomId: string | null = null;
+  if (o.room !== false) {
+    const [t] = await sql<{ id: string }[]>`insert into location_types (org_id, code, name) values (${f.orgId}, 'STK', 'Stockroom') returning id`;
+    const [r] = await sql<{ id: string }[]>`
+      insert into stock_locations (org_id, store_id, code, name, type_id, role, is_default, created_by)
+      values (${f.orgId}, ${f.storeId}, 'MAIN', 'Main room', ${t!.id}, 'operating', true, ${f.personId}) returning id`;
+    roomId = r!.id;
+    const kg = o.kg ?? '10';
+    const [m] = await sql<{ id: string }[]>`
+      insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by)
+      values (${f.orgId}, ${f.storeId}, ${roomId}, ${f.stockItemId}, now() - interval '3 days', ${kg}, 'receipt', 'test', ${globalThis.crypto.randomUUID()}, ${f.personId}) returning id`;
+    await sql`
+      insert into stock_layers (org_id, store_id, item_id, received_at, quantity, unit_cost, remaining_quantity, source, source_id, movement_id)
+      values (${f.orgId}, ${f.storeId}, ${f.stockItemId}, now() - interval '3 days', ${kg}, ${o.cost ?? '100'}, ${kg}, 'delivery', ${globalThis.crypto.randomUUID()}, ${m!.id})`;
+  }
+  if (o.flag !== false) {
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
+  }
+  if ((o.source ?? 'menu_rules') === 'menu_rules') {
+    await sql`insert into menu_usage_source_switches (org_id, store_id, source, reason, created_by) values (${f.orgId}, ${f.storeId}, 'menu_rules', 'test', ${f.adminId})`;
+  }
+  return { f, roomId };
+}
+
+const porkSale = (f: World, qty = 1, at: Date = AT()) =>
+  sell(f, { at, items: [{ item: f.menu.pork, qty }], pay: [{ tenderId: f.cash, amount: String(qty * 250 + 1000) + '.00' }] });
+
+const onHand = async (f: World): Promise<string> =>
+  (await sql<{ q: string }[]>`select coalesce(sum(quantity), 0)::text q from stock_movements where org_id = ${f.orgId} and item_id = ${f.stockItemId}`)[0]!.q;
+const saleMovements = (f: World) =>
+  sql<{ id: string; quantity: string; kind: string; source_id: string; location_id: string }[]>`
+    select id, quantity::text, kind, source_id, location_id from stock_movements where org_id = ${f.orgId} and source_type = 'pos_sale_line' order by moved_at, id`;
+const auditOf = (f: World, action: string) =>
+  sql<{ entity_id: string; after: Record<string, string> }[]>`select entity_id, after from audit_log where org_id = ${f.orgId} and action = ${action} order by recorded_at, id`;
+const receiptCount = async (f: World) => Number((await sql<{ n: number }[]>`select count(*)::int n from pos_sales_receipts where org_id = ${f.orgId}`)[0]!.n);
+const stockName = async (f: World) => (await sql<{ name: string }[]>`select name from items where id = ${f.stockItemId}`)[0]!.name;
+
+describe('T-673 S1 - each sale lowers stock', () => {
+  it('the setting is OFF by default: with no flag row a paid sale moves no stock [kills: a default of On]', async () => {
+    const { f } = await stocked({ flag: false });
+    await porkSale(f);
+    expect(await saleMovements(f)).toHaveLength(0);
+    expect(await onHand(f)).toBe('10.000');
+  });
+
+  it('flag On + menu rules + new POS live: a sale of 2 pork takes 0.4 off at the default room, relieves the FIFO layer, and posts the consumption entry; the receipt stands [kills: skipping the writer; skipping the books]', async () => {
+    const { f, roomId } = await stocked({ cost: '100' });
+    const sale = await porkSale(f, 2);
+    const moves = await saleMovements(f);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({ quantity: '-0.400', kind: 'usage', location_id: roomId });
+    const [line] = await sql<{ id: string }[]>`select id from pos_sales_receipt_lines where receipt_id = ${sale.receiptId}`;
+    expect(moves[0]!.source_id).toBe(line!.id); // idempotency key = the receipt line
+    expect(await onHand(f)).toBe('9.600');
+    const [layer] = await sql<{ remaining_quantity: string }[]>`select remaining_quantity::text from stock_layers where org_id = ${f.orgId} and item_id = ${f.stockItemId}`;
+    expect(layer!.remaining_quantity).toBe('9.600');
+    const entries = await sql<{ debit: string; code: string }[]>`
+      select jl.debit::text, a.code from journal_entries je join journal_lines jl on jl.entry_id = je.id join accounts a on a.id = jl.account_id
+       where je.org_id = ${f.orgId} and je.source_type = 'pos_sale_usage' and jl.debit > 0`;
+    expect(entries).toEqual([{ debit: '40.00', code: '5100' }]); // 0.4 kg x 100 = 40.00 to the raw-material (food) COGS account
+    expect(await receiptCount(f)).toBe(1);
+  });
+
+  it('a store on the POS item maps, or whose new POS is not live, lowers nothing [kills: dropping the usage-source check; dropping the live check]', async () => {
+    const a = await stocked({ source: 'v1_pos_map' });
+    await porkSale(a.f);
+    expect(await saleMovements(a.f)).toHaveLength(0);
+    const b = await stocked({ mode: 'test' });
+    await porkSale(b.f);
+    expect(await saleMovements(b.f)).toHaveLength(0);
+    expect(await receiptCount(a.f)).toBe(1);
+  });
+
+  it('only à la carte lines deplete: a package line (which also has a rule row) takes nothing [kills: dropping the line-kind check]', async () => {
+    const { f } = await stocked();
+    await sell(f, { at: AT(), items: [{ item: f.menu.unli, qty: 2 }, { item: f.menu.pork, qty: 1 }], heads: 2, pay: [{ tenderId: f.cash, amount: '2000.00' }] });
+    const moves = await saleMovements(f);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]!.quantity).toBe('-0.200');
+  });
+
+  it('CLAMP: selling more than is on hand takes what is there and stops at zero, never below; the sale stands and the shortfall is audited, sold vs taken [kills: removing the clamp]', async () => {
+    const { f } = await stocked({ kg: '0.3' });
+    await porkSale(f, 3); // wants 0.6
+    const moves = await saleMovements(f);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]!.quantity).toBe('-0.300');
+    expect(await onHand(f)).toBe('0.000');
+    expect(await receiptCount(f)).toBe(1);
+    const [short] = await auditOf(f, 'pos.sale_stock_short');
+    expect(short!.after).toMatchObject({ sold: '0.600', taken: '0.300', itemId: f.stockItemId });
+    expect(await auditOf(f, 'pos.sale_stock_failed')).toHaveLength(0);
+    // a second sale with nothing left: still goes through, takes nothing, no movement, a second audit row
+    await porkSale(f, 1);
+    expect(await saleMovements(f)).toHaveLength(1);
+    expect(await onHand(f)).toBe('0.000');
+    expect(await auditOf(f, 'pos.sale_stock_short')).toHaveLength(2);
+  });
+
+  it('the derived finding names the item and the store, and there is ONE per item per day however many sales ran short [kills: no finding; one finding per sale]', async () => {
+    const { f } = await stocked({ kg: '0.3' });
+    await porkSale(f, 3);
+    await porkSale(f, 1);
+    await porkSale(f, 2);
+    const name = await stockName(f);
+    const found = await asOrg(f.orgId, (tx) => findingsRepo.saleStockShort(tx, f.orgId));
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toContain(`${name}: sold more than the stock at Lipa — receive the delivery or count it`);
+    expect(found[0]!.storeId).toBe(f.storeId);
+  });
+
+  it('a sale is NEVER failed by stock: with no default room the sale commits, the stock work rolls back, and a finding says why [kills: letting a stock error out of completeSale]', async () => {
+    const { f } = await stocked({ room: false });
+    const sale = await porkSale(f, 1);
+    expect(await receiptCount(f)).toBe(1);
+    const [s] = await sql<{ status: string }[]>`select status from table_sessions where id = ${sale.sessionId}`;
+    expect(s!.status).toBe('paid');
+    expect(await saleMovements(f)).toHaveLength(0);
+    const [failed] = await auditOf(f, 'pos.sale_stock_failed');
+    expect(failed!.after.reason).toMatch(/no default stock room/);
+    const found = await asOrg(f.orgId, (tx) => findingsRepo.saleStockFailed(tx, f.orgId));
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toMatch(/^Could not lower stock for Pork belly on receipt .+-01-\d{6}: the store has no default stock room/);
+  });
+
+  it('a savepoint, not the sale: a database refusal inside the stock work (a room under count) rolls back only the stock work [kills: no savepoint around the stock work]', async () => {
+    const { f, roomId } = await stocked();
+    const [cs] = await sql<{ id: string }[]>`
+      insert into count_sessions (org_id, store_id, status, counted_on, opened_by) values (${f.orgId}, ${f.storeId}, 'open', ${TODAY}, ${f.personId}) returning id`;
+    await sql`insert into count_session_locations (session_id, location_id) values (${cs!.id}, ${roomId})`;
+    await porkSale(f, 1);
+    expect(await receiptCount(f)).toBe(1);
+    expect(await saleMovements(f)).toHaveLength(0);
+    const [failed] = await auditOf(f, 'pos.sale_stock_failed');
+    expect(failed!.after.reason).toMatch(/frozen|count/i);
+  });
+
+  it('IDEMPOTENT: the writer run again for the same receipt writes nothing and raises no failure [kills: removing the already-written check]', async () => {
+    const { f } = await stocked();
+    const sale = await porkSale(f, 2);
+    const lines = await sql<{ id: string; session_line_id: string; qty: number }[]>`select id, session_line_id, qty from pos_sales_receipt_lines where receipt_id = ${sale.receiptId}`;
+    for (let i = 0; i < 2; i++) {
+      await asOrg(f.orgId, (tx) =>
+        lowerStockForSale(tx, f.counter, {
+          storeId: f.storeId, pairingId: f.pairingId, sessionId: sale.sessionId, receiptId: sale.receiptId, receiptNo: 'X-01-000001', businessDate: TODAY, at: AT(),
+          lines: lines.map((l) => ({ receiptLineId: l.id, sessionLineId: l.session_line_id, qty: l.qty })),
+        }));
+    }
+    expect(await saleMovements(f)).toHaveLength(1);
+    expect(await onHand(f)).toBe('9.600');
+    expect(await auditOf(f, 'pos.sale_stock_failed')).toHaveLength(0);
+  });
+
+  it('an unconvertible recipe unit takes nothing for that ingredient and raises ONE needs-setup finding however many sales [kills: dropping the needs-setup audit]', async () => {
+    const { f } = await stocked();
+    // Pork's rule becomes a recipe: 1 pork per portion in a unit the system cannot turn into kg ('pcs'), plus 100 g that it can.
+    await sql`insert into production_recipe_lines (recipe_id, item_id, quantity, unit) values (${f.recipeId}, ${f.stockItemId}, 1, 'pcs')`;
+    await sql`insert into production_recipe_lines (recipe_id, item_id, quantity, unit) values (${f.recipeId}, ${f.stockItemId}, 100, 'g')`;
+    await sql`insert into menu_depletion_rules (org_id, variant_id, mode, recipe_id, created_by) values (${f.orgId}, ${f.menu.pork.variantId}, 'recipe', ${f.recipeId}, ${f.personId})`;
+    await new Promise((r) => setTimeout(r, 1500)); // the new rule is in force from the database's now(); the sale's device time must be after it
+    await porkSale(f, 1);
+    await porkSale(f, 1);
+    const moves = await saleMovements(f);
+    expect(moves.map((m) => m.quantity)).toEqual(['-0.100', '-0.100']); // the g line only
+    expect(await auditOf(f, 'pos.sale_stock_needs_setup')).toHaveLength(2);
+    const found = await asOrg(f.orgId, (tx) => findingsRepo.saleStockNeedsSetup(tx, f.orgId));
+    expect(found).toHaveLength(1);
+    expect(found[0]!.detail).toMatch(/Pork belly sells at Lipa but its recipe cannot take stock off automatically/);
+  });
+});
+
+describe('T-673 S1 - the tablet inbox', () => {
+  it('a sale arriving through the inbox lowers stock once; the batch resent writes nothing more [kills: the inbox path skipping the writer; a replay writing twice]', async () => {
+    const { f } = await stocked();
+    const d = plainDay(f); // open a stand, 2 pork, pay 500.00
+    const now = new Date();
+    const send = () => applyPosEvents({ pairing: { pairingId: f.pairingId, orgId: f.orgId, storeId: f.storeId }, events: d.events }, { readRules: async () => ({ vatPercentBasisPoints: 1200n, scPwdPercentBasisPoints: 2000n, businessDayStartHour: 4, tableWarnMinutes: 90, saleVarianceToleranceCentavos: 1n, requirePinLineActions: false }), now: () => now });
+    const first = await send();
+    expect(first.results.map((r) => r.status)).toEqual(['applied', 'applied', 'applied']);
+    expect((await saleMovements(f)).map((m) => m.quantity)).toEqual(['-0.400']);
+    const again = await send();
+    expect(again.results.map((r) => r.status)).toEqual(['duplicate', 'duplicate', 'duplicate']);
+    expect(await saleMovements(f)).toHaveLength(1);
+    expect(await onHand(f)).toBe('9.600');
+  });
+});
+
+describe('T-673 S1 - no double counting', () => {
+  it('the daily pull plan refuses a store-day that lowers stock at each sale, in words [kills: dropping the check in buildPlan]', async () => {
+    const { f, roomId } = await stocked({ mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    const out = await asOrg(f.orgId, (tx) => buildPlan(tx, f.manager, { orgId: f.orgId, storeId: f.storeId, salesDayId: dayId, locationId: roomId! }));
+    expect(out.ok).toBe(false);
+    expect((out as { reason: string }).reason).toMatch(/lowers stock at each sale/);
+  });
+
+  it('the auto-post leaves a pull draft of such a store-day alone and says why; the draft stays a draft [kills: dropping the check in the auto-post]', async () => {
+    const { f, roomId } = await stocked({ mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    const [rec] = await sql<{ id: string }[]>`
+      insert into stock_usage_records (org_id, store_id, location_id, kind, status, used_on, created_by) values (${f.orgId}, ${f.storeId}, ${roomId}, 'usage', 'draft', ${TODAY}, ${f.personId}) returning id`;
+    await sql`insert into stock_usage_lines (record_id, line_no, item_id, quantity) values (${rec!.id}, 1, ${f.stockItemId}, 1)`;
+    const [pull] = await sql<{ id: string }[]>`
+      insert into pos_usage_pulls (org_id, store_id, sales_day_id, location_id, snapshot_taken_at) values (${f.orgId}, ${f.storeId}, ${dayId}, ${roomId}, now()) returning id`;
+    await sql`insert into pos_usage_pull_lines (pull_id, section, line_key, pos_item_key, pos_item_name, item_id, location_id, quantity, usage_record_id)
+              values (${pull!.id}, 'direct', 'direct:x', 'x', 'X', ${f.stockItemId}, ${roomId}, 1, ${rec!.id})`;
+    const later = new Date(Date.now() + 5 * 86400e3);
+    const result = await asOrg(f.orgId, (tx) => autoPostDueUsageDrafts(tx, later));
+    expect(result.posted).toHaveLength(0);
+    expect(result.skipped.map((s) => s.reason).join(' ')).toMatch(/lowers stock at each sale/);
+    const [after] = await sql<{ status: string }[]>`select status from stock_usage_records where id = ${rec!.id}`;
+    expect(after!.status).toBe('draft');
+  });
+
+  it('the usage screen says so: storeLowersStockToday is true for such a store and false when the flag is off or the source is the POS maps [kills: a notice that always says no]', async () => {
+    const on = await stocked();
+    expect(await asOrg(on.f.orgId, (tx) => storeLowersStockToday(tx, on.f.manager, on.f.storeId))).toBe(true);
+    const off = await stocked({ flag: false });
+    expect(await asOrg(off.f.orgId, (tx) => storeLowersStockToday(tx, off.f.manager, off.f.storeId))).toBe(false);
+    const maps = await stocked({ source: 'v1_pos_map' });
+    expect(await asOrg(maps.f.orgId, (tx) => storeLowersStockToday(tx, maps.f.manager, maps.f.storeId))).toBe(false);
+  });
+});

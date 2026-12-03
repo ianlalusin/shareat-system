@@ -2509,6 +2509,76 @@ export async function pinSignInStopped(tx: Tx, orgId: string): Promise<DetectedF
 }
 
 // ---------------------------------------------------------------------------------------------
+// T-673 S1 - what lowering stock at each sale could not do (derived from the audit rows the sale wrote; no table of its own)
+// ---------------------------------------------------------------------------------------------
+const SALE_STOCK_LOOKBACK_DAYS = 7;
+const trimQty = (q: string): string => (q.includes('.') ? q.replace(/0+$/, '').replace(/\.$/, '') : q);
+
+/**
+ * `saleStockShort`, one per (store, item, business day) in the last 7 days: sales sold more of an item than the store had on hand, so the sale took what was
+ * there and stopped at zero (never below). The fix is a delivery not yet received in the ERP, or a count. Soft: the sale stood.
+ */
+export async function saleStockShort(tx: Tx, orgId: string): Promise<DetectedFinding[]> {
+  const rows = (await tx.execute(sql`
+    select a.store_id::text as store_id, s.name as store_name, a.after->>'itemId' as item_id, max(a.after->>'itemName') as item_name,
+           a.after->>'businessDate' as day, sum((a.after->>'sold')::numeric)::text as sold, sum((a.after->>'taken')::numeric)::text as taken,
+           max(a.after->>'unit') as unit
+      from audit_log a
+      join stores s on s.id = a.store_id
+     where a.org_id = ${orgId} and a.action = 'pos.sale_stock_short'
+       and a.recorded_at > now() - make_interval(days => ${SALE_STOCK_LOOKBACK_DAYS}::int)
+     group by a.store_id, s.name, a.after->>'itemId', a.after->>'businessDate'
+     order by day desc, store_name, item_name
+  `)) as unknown as { store_id: string; store_name: string; item_id: string; item_name: string; day: string; sold: string; taken: string; unit: string | null }[];
+  return rows.map((r) => ({
+    kind: 'saleStockShort',
+    key: `saleStockShort:${r.store_id}:${r.item_id}:${r.day}`,
+    storeId: r.store_id,
+    severity: 'soft' as const,
+    detail:
+      `${r.item_name}: sold more than the stock at ${r.store_name} — receive the delivery or count it. On ${humanDay(r.day)} ${trimQty(r.sold)}${r.unit ? ` ${r.unit}` : ''} was sold and ${trimQty(r.taken)} was on hand, so the stock stopped at zero.`,
+  }));
+}
+
+/** `saleStockFailed`, one per receipt: stock work for a sale was rolled back (the sale itself stood). Soft; it ages out after 7 days. */
+export async function saleStockFailed(tx: Tx, orgId: string): Promise<DetectedFinding[]> {
+  const rows = (await tx.execute(sql`
+    select a.store_id::text as store_id, a.entity_id::text as receipt_id, a.after->>'receiptNo' as receipt_no, a.after->>'itemName' as item_name, a.after->>'reason' as reason
+      from audit_log a
+     where a.org_id = ${orgId} and a.action = 'pos.sale_stock_failed' and a.store_id is not null
+       and a.recorded_at > now() - make_interval(days => ${SALE_STOCK_LOOKBACK_DAYS}::int)
+     order by a.recorded_at desc, a.id
+  `)) as unknown as { store_id: string; receipt_id: string; receipt_no: string; item_name: string; reason: string }[];
+  return rows.map((r) => ({
+    kind: 'saleStockFailed',
+    key: `saleStockFailed:${r.receipt_id}`,
+    storeId: r.store_id,
+    severity: 'soft' as const,
+    detail: `Could not lower stock for ${r.item_name} on receipt ${r.receipt_no}: ${r.reason}. The sale was recorded; count the item or fix the cause so the next sale does.`,
+  }));
+}
+
+/** `saleStockNeedsSetup`, ONE per (store, menu item): a recipe sold with a unit the system cannot convert takes nothing off stock until it is fixed. */
+export async function saleStockNeedsSetup(tx: Tx, orgId: string): Promise<DetectedFinding[]> {
+  const rows = (await tx.execute(sql`
+    select a.store_id::text as store_id, s.name as store_name, a.after->>'variantId' as variant_id, max(a.after->>'itemName') as item_name, max(a.after->>'reason') as reason
+      from audit_log a
+      join stores s on s.id = a.store_id
+     where a.org_id = ${orgId} and a.action = 'pos.sale_stock_needs_setup'
+       and a.recorded_at > now() - make_interval(days => ${SALE_STOCK_LOOKBACK_DAYS}::int)
+     group by a.store_id, s.name, a.after->>'variantId'
+     order by store_name, item_name
+  `)) as unknown as { store_id: string; store_name: string; variant_id: string; item_name: string; reason: string }[];
+  return rows.map((r) => ({
+    kind: 'saleStockNeedsSetup',
+    key: `saleStockNeedsSetup:${r.store_id}:${r.variant_id}`,
+    storeId: r.store_id,
+    severity: 'soft' as const,
+    detail: `${r.item_name} sells at ${r.store_name} but its recipe cannot take stock off automatically (${r.reason}). Fix the unit on the recipe so each sale lowers stock.`,
+  }));
+}
+
+// ---------------------------------------------------------------------------------------------
 // T-214 — occurrences: the clock a DetectedFinding does not carry
 // ---------------------------------------------------------------------------------------------
 

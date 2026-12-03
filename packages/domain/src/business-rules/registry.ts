@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock';
 }
 
 export const RULE_REGISTRY = {
@@ -180,6 +180,17 @@ export const RULE_REGISTRY = {
     max: '1',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'pos',
+  },
+  // T-673 S1 (Ian, 3 Dec 2026: "Count each sale live"). Org-wide; it takes effect only at a store whose stock usage source is the menu rules AND whose new POS is live.
+  'stock.lower_at_each_sale': {
+    label: 'Lower stock at each sale',
+    help: 'When On, every paid à la carte or add-on item takes its stock off the moment the sale is paid, instead of waiting for the daily usage pull. It applies only to stores that read their usage from the menu rules and sell on the new POS; other stores keep the daily pull. A sale is never refused for stock: it takes what is on hand, and the shortfall shows on the Findings screen. Off by default.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'stock',
   },
   // T-639 - the expense-alert thresholds. No seed row: the reader falls back to these defaults until an admin sets a value.
   'expenses.alert_spike_multiplier': {
