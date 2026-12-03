@@ -7,8 +7,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { menuRepo } from '@shareat/db';
 import { loadStoreSells, markSoldOut, setOnlinePriceRuleBatch, setMenuOffer } from '@shareat/domain';
 
-import { loadFlavours, loadItems } from '../../../../apps/erp/src/app/menu/items-data';
-import { asOrg, cast, rawItem, rawRule, sql, uid, type Cast } from './_fixtures/t401-s2-menu';
+import { loadFlavours, loadItems } from '../../src/app/menu/items-data';
+import { asOrg, cast, rawItem, rawRule, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });

@@ -159,9 +159,7 @@ export function flavourSetupWords(storeName: string, on: boolean, packagesOnHere
 /** The price change as the row shows it: "+₱10", "−₱5", "no change"; null (off) = "—". */
 export function deltaWords(delta: string | null): string {
   if (delta === null) return '—';
-  const n = Number(delta);
-  if (!Number.isFinite(n) || n === 0) return 'no change';
-  const abs = Math.abs(n);
-  const text = Number.isInteger(abs) ? String(abs) : abs.toFixed(2);
-  return `${n < 0 ? '−' : '+'}₱${text}`;
+  const t = delta.trim();
+  if (/^[-+]?0*(\.0*)?$/.test(t)) return 'no change';
+  return `${t.startsWith('-') ? '−' : '+'}₱${t.replace(/^[-+]/, '').replace(/\.00$/, '')}`;
 }
