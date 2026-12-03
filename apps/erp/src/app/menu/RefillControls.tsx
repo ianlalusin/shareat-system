@@ -13,7 +13,8 @@ import type { FlavourChoice, RefillRow } from './one-page-data';
 export function KindPick({ itemId, name, isSide, lockedBecause }: { itemId: string; name: string; isSide: boolean; lockedBecause: string | null }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const pick = (kind: 'meat' | 'side'): void => {
+  const [asking, setAsking] = useState(false);
+  const send = (kind: 'meat' | 'side'): void => {
     const fd = new FormData();
     fd.set('itemId', itemId);
     fd.set('kind', kind);
@@ -32,10 +33,40 @@ export function KindPick({ itemId, name, isSide, lockedBecause }: { itemId: stri
           { value: 'meat', label: 'Meat' },
           { value: 'side', label: 'Side' },
         ]}
-        onPick={pick}
+        // Side to Meat changes what a request may ask for (1 per order), so it asks first; Meat to Side only removes flavours and does not.
+        onPick={(kind) => (kind === 'meat' ? setAsking(true) : send(kind))}
         blockedBecause={lockedBecause}
         busy={pending}
       />
+      {asking && (
+        <Dialog
+          open
+          onClose={() => setAsking(false)}
+          size="sm"
+          title={`Change ${name} to a meat?`}
+          description="Meats are 1 per order. Orders already sent keep their quantity."
+          footer={
+            <>
+              <Button type="button" variant="secondary" icon={null} onClick={() => setAsking(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                icon={null}
+                onClick={() => {
+                  setAsking(false);
+                  send('meat');
+                }}
+              >
+                Change to meat
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm">{`Change ${name} to a meat? Meats are 1 per order. Orders already sent keep their quantity.`}</p>
+        </Dialog>
+      )}
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}

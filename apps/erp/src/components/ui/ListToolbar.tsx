@@ -4,6 +4,7 @@
  * submits with Search. Presentational, no hooks.
  */
 import Link from 'next/link';
+import { ActionIcon } from './action-icons';
 import { Input } from './Input';
 import { Select } from './Select';
 
@@ -33,7 +34,7 @@ export function ListToolbar({ hidden, q, noun, show, chips, addHref, addLabel }:
           ))}
         </Select>
         <button type="submit" aria-label="Search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-surface-border text-sm font-semibold hover:bg-canvas">
-          <span aria-hidden="true">⌕</span>
+          <ActionIcon name="search" size={18} />
         </button>
       </form>
       <nav aria-label="Show" className="hidden flex-wrap gap-1 text-sm md:flex">
@@ -45,7 +46,7 @@ export function ListToolbar({ hidden, q, noun, show, chips, addHref, addLabel }:
       </nav>
       {addHref && addLabel && (
         <Link href={addHref} aria-label={addLabel} title={addLabel} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-semibold text-surface md:ml-auto md:px-4">
-          <span aria-hidden="true">+</span>
+          <ActionIcon name="plus" size={18} />
           <span className="sr-only md:not-sr-only md:ml-2 md:text-sm">{addLabel}</span>
         </Link>
       )}

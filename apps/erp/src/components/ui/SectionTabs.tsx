@@ -25,6 +25,7 @@ const TAB_OTHER = 'inline-flex min-h-11 shrink-0 items-center whitespace-nowrap 
 
 export function SectionTabs({ items, current, label }: SectionTabsProps) {
   return (
+    <div className="relative">
     <nav aria-label={label} className="flex overflow-x-auto border-b border-surface-border">
       {items.map((item) => {
         const isCurrent = item.href === current;
@@ -40,5 +41,8 @@ export function SectionTabs({ items, current, label }: SectionTabsProps) {
         );
       })}
     </nav>
+    {/* A phone scrolls the strip: a fade on the right edge says there is more, instead of the last tab looking cut off. */}
+    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface to-transparent md:hidden" />
+    </div>
   );
 }

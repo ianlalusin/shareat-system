@@ -31,7 +31,7 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
           <MenuRow key={r.itemId} id={`row-${r.itemId}`} grid={GRID} muted={!r.on}>
             <RowHead>
               <div className={`min-w-0 ${cell(1)}`}>
-                <Link href={`/menu/items/${r.itemId}`} className="inline-flex min-h-6 items-center font-semibold underline-offset-4 hover:underline">
+                <Link href={`/menu/items/${r.itemId}`} className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline md:min-h-6">
                   {r.name}
                 </Link>
                 <p className="truncate text-xs text-muted md:hidden">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>

@@ -287,7 +287,8 @@ describe('Guard 10 — no \'use client\', no hooks (§9 R4)', () => {
     // both are leaves a server component renders, never wrappers a server-action form must import from.
     // T-448: TooltipLayer (the one hover/focus name tip, mounted once in the layout) is the third.
     // T-548: DialogActions (the pinned action band) is a leaf client island too: it registers with the CheckedForm that holds it.
-    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|TooltipLayer)\.tsx$/.test(f))) {
+    // T-672 S3: NeedsSetupBadge is a leaf client island: its list opens on a TAP (a phone has no hover), which needs one open/closed state.
+    for (const file of COMPONENT_FILES.filter((f) => !/(ConfirmDestructive|Dialog|DialogActions|HelpTip|TooltipLayer|NeedsSetupBadge)\.tsx$/.test(f))) {
       expect(findClientDirectiveOrHook(readFileSync(file, 'utf8')), file).toBeNull();
     }
   });

@@ -9,7 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
-import { posV2Repo, type Tx } from '@shareat/db';
+import { menuRepo, posV2Repo, type Tx } from '@shareat/db';
 import { standLabel } from './stand-label';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
@@ -51,6 +51,8 @@ export interface LineInput {
 
 const EXTRA_HEADS = 'extra-heads';
 const HEADS_MAX = 200;
+/** T-672 S3: a refill request queued on a tablet before a side became a meat is still honoured for this long (the item's kind is not versioned by time, so we cannot ask what it was when the tablet queued it). */
+const KIND_FLIP_GRACE_SECONDS = 10 * 60;
 
 function assertOpen(s: SessionRow): void {
   if (s.status !== 'open') throw refuse(`pos: session is ${s.status}`, s.status === 'paid' ? 'This table is already paid.' : 'This table was voided.');
@@ -597,7 +599,7 @@ export async function requestRefill(
     if (item.refillIsSide === true) {
       const sideMax = await readRefillSideMax(tx, actor.orgId, toBusinessDate(s.at));
       if (s.qty > sideMax) throw refuse('pos: side over the limit', `${item.name}: ask for ${sideMax} or fewer at a time.`);
-    } else if (s.qty !== 1) {
+    } else if (s.qty !== 1 && !(await flippedToMeatRecently(tx, actor.orgId, item.id, s.qty, toBusinessDate(s.at)))) {
       throw refuse('pos: one per meat', `${item.name} is one refill per request. Ask again for another.`);
     }
     // T-670 S4: the flavours come from the table's package (a legacy session holding several uses the FIRST that lists this meat).
@@ -614,6 +616,12 @@ export async function requestRefill(
   await audit(tx, actor, 'pos.refill_requested', { storeId: input.storeId, entityId: sessionId, pairingId, at: rows[0]!.addedAtDevice as Date, after: { lines: lineAudit(rows) } });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
+}
+
+/** Was this meat a SIDE a moment ago (an edit within the grace turned it into a meat) and is the quantity within the side limit? Then a request queued offline before the flip is let through. */
+async function flippedToMeatRecently(tx: Tx, orgId: string, itemId: string, qty: number, businessDate: ReturnType<typeof toBusinessDate>): Promise<boolean> {
+  if (!(await menuRepo.wasSideWithin(tx, orgId, itemId, KIND_FLIP_GRACE_SECONDS))) return false;
+  return qty <= (await readRefillSideMax(tx, orgId, businessDate));
 }
 
 /** T-668: what is still to serve on a line. */

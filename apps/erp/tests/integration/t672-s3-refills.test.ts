@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { addFlavour, allowedFlavoursOf, setAllowedFlavours, setPackageRefills, startFlavourList, switchVariantOn } from '@shareat/domain';
+import { addFlavour, allowedFlavoursOf, loadStoreMenu, setAllowedFlavours, setPackageRefills, startFlavourList, switchVariantOn } from '@shareat/domain';
 import { asOrg, cast, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
 
 /**
@@ -151,5 +151,91 @@ describe('T-672 S3 - the Refills tab', () => {
     expect((await asOrg(w.c.orgId, (tx) => allowedFlavoursOf(tx, w.c.orgId, { menuItemId: w.pork.itemId }))).linked).toBe(false);
     const wrong = await saveRefillFlavoursAction(fd({ itemId: w.p1.itemId, flavourIds: [w.f1.id] }));
     expect(wrong.ok).toBe(false);
+  });
+});
+
+describe('T-672 S3 audit fixes', () => {
+  const groupsOf = async (c: Cast, itemId: string) => {
+    const menu = await asOrg(c.orgId, (tx) => loadStoreMenu(tx, c.orgId, c.storeA));
+    return menu.menu.items.find((i) => i.id === itemId)!.variants.flatMap((v) => v.optionGroups);
+  };
+  const linked = async (c: Cast, itemId: string) => (await asOrg(c.orgId, (tx) => allowedFlavoursOf(tx, c.orgId, { menuItemId: itemId }))).linked;
+
+  it('flipping a flavoured Meat to Side clears the flavour link in the same write, and the tablet offers no flavour for it [kills: stale link left / tablet still asks which flavour]', async () => {
+    const w = await world('t672s3-flip-clear');
+    const { quickRefillKindAction } = await ACTIONS();
+    session.actor = w.c.admin;
+    expect(await linked(w.c, w.pork.itemId)).toBe(true);
+    expect((await groupsOf(w.c, w.pork.itemId)).length).toBe(1);
+    expect((await quickRefillKindAction(fd({ itemId: w.pork.itemId, kind: 'side' }))).ok).toBe(true);
+    expect(await isSide(w.pork.itemId)).toBe(true);
+    expect(await linked(w.c, w.pork.itemId)).toBe(false);
+    expect(await groupsOf(w.c, w.pork.itemId)).toEqual([]);
+    const [a] = await sql<{ n: string }[]>`select count(*)::text n from audit_log where org_id = ${w.c.orgId} and action = 'menu.flavours_allowed_set' and entity_id = ${w.pork.itemId}`;
+    expect(Number(a!.n)).toBeGreaterThanOrEqual(1);
+  });
+
+  it('a refusal in the flip changes nothing: staff change neither the kind nor the link [kills: flag and link written outside one gate]', async () => {
+    const w = await world('t672s3-flip-atomic');
+    const { quickRefillKindAction } = await ACTIONS();
+    session.actor = w.c.staff;
+    expect((await quickRefillKindAction(fd({ itemId: w.pork.itemId, kind: 'side' }))).ok).toBe(false);
+    expect(await isSide(w.pork.itemId)).toBe(false);
+    expect(await linked(w.c, w.pork.itemId)).toBe(true);
+  });
+
+  it('the domain refuses to give a side flavours, in plain words, and still lets a stale link be cleared [kills: side accepted flavours / clearing blocked]', async () => {
+    const w = await world('t672s3-side-domain');
+    const err = await asOrg(w.c.orgId, (tx) => setAllowedFlavours(w.c.admin, { menuItemId: w.rice.itemId, optionValueIds: [w.f1.id] }, tx)).then(() => null, (e: unknown) => e as { userMessage?: string });
+    expect(err?.userMessage).toBe('A side has no flavours. Switch it to a meat first if guests should pick a flavour.');
+    expect(await linked(w.c, w.rice.itemId)).toBe(false);
+    expect((await asOrg(w.c.orgId, (tx) => setAllowedFlavours(w.c.admin, { menuItemId: w.rice.itemId, optionValueIds: [] }, tx))).changed).toBe(false);
+  });
+
+  it('the projection ignores a flavour link left on a side (belt and braces) [kills: projection trusts the link]', async () => {
+    const w = await world('t672s3-side-projection');
+    const [g] = await sql<{ id: string }[]>`select option_group_id id from menu_option_group_links where menu_item_id = ${w.pork.itemId} limit 1`;
+    await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, status, created_by) values (${w.c.orgId}, ${g!.id}, ${w.rice.itemId}, 'active', ${w.c.admin.personId})`;
+    expect(await linked(w.c, w.rice.itemId)).toBe(true);
+    expect(await groupsOf(w.c, w.rice.itemId)).toEqual([]);
+    expect((await groupsOf(w.c, w.pork.itemId)).length).toBe(1);
+  });
+
+  it('a non-refill id and a missing id are refused by the same guard in both actions [kills: guard skipped when the item is missing]', async () => {
+    const w = await world('t672s3-guard');
+    const { quickRefillKindAction, saveRefillFlavoursAction } = await ACTIONS();
+    session.actor = w.c.admin;
+    const missing = '99999999-9999-4999-8999-999999999999';
+    for (const id of [missing, w.p1.itemId]) {
+      expect((await quickRefillKindAction(fd({ itemId: id, kind: 'side' }))).ok).toBe(false);
+      expect((await saveRefillFlavoursAction(fd({ itemId: id, flavourIds: [] }))).ok).toBe(false);
+    }
+  });
+
+  it("the switch acts on ALL of a refill's variants at this store: on = all on, off = all off [kills: only the named variant switched]", async () => {
+    const w = await world('t672s3-multi');
+    const { quickSwitchAction } = await ACTIONS();
+    session.actor = w.c.admin;
+    const [v2] = await sql<{ id: string }[]>`insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, created_by) values (${w.c.orgId}, ${w.beef.itemId}, 'Large', false, 5, ${w.c.admin.personId}) returning id`;
+    await rawRule(w.c, v2!.id);
+    const both = [w.beef.variantId, v2!.id];
+    const r = await quickSwitchAction(fd({ storeId: w.c.storeA, variantId: w.beef.variantId, mode: 'on', free: '1' }));
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    for (const v of both) expect(await isOnHere(w.c, v)).toBe(true);
+    expect((await quickSwitchAction(fd({ storeId: w.c.storeA, variantId: w.beef.variantId, mode: 'off', free: '1' }))).ok).toBe(true);
+    for (const v of both) expect(await isOnHere(w.c, v)).toBe(false);
+  });
+
+  it('a free switch on a store with dayparts turns the refill on, and staff are still refused first [kills: free path skipping the gate / refill refused at a dayparted store]', async () => {
+    const w = await world('t672s3-dayparted');
+    const { quickSwitchAction } = await ACTIONS();
+    const all = [0, 1, 2, 3, 4, 5, 6];
+    await sql`insert into menu_dayparts (org_id, store_id, name, days, start_time, end_time, created_by) values (${w.c.orgId}, ${w.c.storeA}, 'Lunch', ${all}, '06:00', '14:00', ${w.c.admin.personId}), (${w.c.orgId}, ${w.c.storeA}, 'Dinner', ${all}, '14:00', '23:59', ${w.c.admin.personId})`;
+    session.actor = w.c.staff;
+    expect((await quickSwitchAction(fd({ storeId: w.c.storeA, variantId: w.beef.variantId, mode: 'on', free: '1' }))).ok).toBe(false);
+    session.actor = w.c.admin;
+    const r = await quickSwitchAction(fd({ storeId: w.c.storeA, variantId: w.beef.variantId, mode: 'on', free: '1' }));
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    expect(await isOnHere(w.c, w.beef.variantId)).toBe(true);
   });
 });

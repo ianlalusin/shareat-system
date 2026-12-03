@@ -74,10 +74,23 @@ describe('KindPick (Meat | Side)', () => {
     expect(calls[0]!.fd.get('kind')).toBe('side');
     expect(calls[0]!.fd.get('itemId')).toBe(S);
   });
-  it('a side can be switched back to meat, sending meat [kills: kind always side]', async () => {
+  it('Side to Meat asks first, in words, and sends meat only on confirm; Cancel sends nothing [kills: no confirm / confirm ignored / cancel still writes]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Rice', isSide: true, lockedBecause: null }));
     await act(async () => ([...host.querySelectorAll('[role="radio"]')][0] as HTMLButtonElement).click());
+    expect(calls.length).toBe(0);
+    expect(document.body.textContent).toContain('Change Rice to a meat?');
+    expect(document.body.textContent).toContain('Meats are 1 per order. Orders already sent keep their quantity.');
+    const buttons = () => [...document.querySelectorAll('button')] as HTMLButtonElement[];
+    await act(async () => buttons().find((b) => b.textContent === 'Cancel')!.click());
+    expect(calls.length).toBe(0);
+    await act(async () => ([...host.querySelectorAll('[role="radio"]')][0] as HTMLButtonElement).click());
+    await act(async () => buttons().find((b) => b.textContent === 'Change to meat')!.click());
     expect(calls[0]!.fd.get('kind')).toBe('meat');
+  });
+  it('Meat to Side needs no confirm [kills: confirm on the harmless direction]', async () => {
+    const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
+    await act(async () => ([...host.querySelectorAll('[role="radio"]')][1] as HTMLButtonElement).click());
+    expect(calls[0]!.fd.get('kind')).toBe('side');
   });
   it('clicking the kind already chosen sends nothing [kills: a no-op write]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
@@ -174,6 +187,26 @@ describe('shared compact row pieces (phone = two lines)', () => {
     const host = await mount(h(Segmented, { label: 'k', value: 'b', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], onPick: () => {} }));
     expect([...host.querySelectorAll('[role="radio"]')].map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'true']);
   });
+  it('Segmented is ONE tab stop (the chosen one) and the arrow keys move and pick [kills: every segment a tab stop / arrows ignored]', async () => {
+    const picked: string[] = [];
+    const host = await mount(h(Segmented, { label: 'k', value: 'a', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], onPick: (v: string) => picked.push(v) }));
+    const radios = [...host.querySelectorAll('[role="radio"]')] as HTMLButtonElement[];
+    expect(radios.map((r) => r.tabIndex)).toEqual([0, -1]);
+    await act(async () => radios[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true })));
+    expect(picked).toEqual(['b']);
+    expect(document.activeElement).toBe(radios[1]);
+  });
+  it('NeedsSetupBadge opens its list on a TAP, not only on hover [kills: hover-only list]', async () => {
+    const host = await mount(h(NeedsSetupBadge, { lines: [{ words: 'No station.', fixHref: '/a' }] }));
+    const btn = host.querySelector('button')!;
+    const tip = host.querySelector('[role="tooltip"]') as HTMLElement;
+    expect(btn.getAttribute('aria-expanded')).toBe('false');
+    expect(tip.className).toContain('invisible');
+    await act(async () => btn.click());
+    expect(btn.getAttribute('aria-expanded')).toBe('true');
+    expect(tip.className).not.toContain('invisible');
+    expect(host.querySelector('a')!.className).toContain('min-h-11');
+  });
   it('NeedsSetupBadge counts and lists each problem with a Fix link [kills: count wrong / fix link dropped]', async () => {
     const host = await mount(h(NeedsSetupBadge, { lines: [{ words: 'No station.', fixHref: '/a' }, { words: 'Off.', fixHref: '/b' }] }));
     expect(host.textContent).toContain('Needs setup · 2');
@@ -189,5 +222,7 @@ describe('shared compact row pieces (phone = two lines)', () => {
     expect(host.querySelector('select[name="show"]')!.className).toContain('md:hidden');
     expect(host.querySelector('nav')!.className).toContain('hidden');
     expect(host.querySelector('a[href="/add"]')!.getAttribute('aria-label')).toBe('Add refill');
+    expect(host.querySelectorAll('svg').length).toBe(2); // the search and add icons are drawn, not typed glyphs
+    expect(host.textContent).not.toMatch(/[⌕+]/);
   });
 });

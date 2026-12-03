@@ -48,7 +48,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
               <RowHead>
                 <div className={`min-w-0 ${cell(1)}`}>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/menu/items/${p.itemId}`} className="inline-flex min-h-6 items-center font-semibold underline-offset-4 hover:underline">
+                    <Link href={`/menu/items/${p.itemId}`} className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline md:min-h-6">
                       {p.name}
                     </Link>
                     {p.isBundle && <Badge tone="info" label="Bundle" />}

@@ -9,7 +9,7 @@
 import { revalidatePath } from 'next/cache';
 import { editMenuItem, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
-import { menuRepo, refuse } from '@shareat/db';
+import { menuRepo, refuse, type Tx } from '@shareat/db';
 import { requireActor } from '../../lib/session';
 import { isUuid, menuErrorMessage, withOrgPrincipal } from './lib';
 import { checkPricesAfterGate, field, packageSetupFromForm, pricesFromForm, savePackageSetup, type SetupSection } from './package-save';
@@ -45,6 +45,15 @@ export async function quickPriceAction(fd: FormData): Promise<RowResult> {
   return done('Price saved. The tablets show it within a minute.');
 }
 
+/** Every active variant of the refill this variant belongs to (the row names one; the switch is for the refill). */
+async function refillVariantIds(tx: Tx, orgId: string, variantId: string): Promise<string[]> {
+  const variant = await menuRepo.getVariant(tx, orgId, variantId);
+  const item = variant ? await menuRepo.getItem(tx, orgId, variant.menuItemId) : undefined;
+  if (!item || item.itemType !== 'refill') throw refuse('menuOnePage: not a refill.', 'This is not a refill. Reload the page and try again.');
+  const all = await menuRepo.variantsOfItem(tx, orgId, item.id);
+  return all.filter((v) => v.status === 'active').map((v) => v.id);
+}
+
 /** The on/off switch of a row. `mode` = on (with the prices it already has) or off. */
 export async function quickSwitchAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
@@ -52,13 +61,18 @@ export async function quickSwitchAction(fd: FormData): Promise<RowResult> {
   try {
     const storeId = needId(field(fd, 'storeId'));
     const variantId = needId(field(fd, 'variantId'));
+    const free = field(fd, 'free') === '1';
     await withOrgPrincipal(actor.orgId, async (tx) => {
-      if (!on) return switchVariantOff(actor, { storeId, variantId }, tx);
-      // A refill is free: it switches on with no price row (the same blank `all` row the older page sends), and has no price to check.
-      if (field(fd, 'free') === '1') return switchVariantOn(actor, { storeId, variantId, prices: [{ daypartId: null }] }, tx);
-      const prices = pricesFromForm(fd);
+      // A refill is free and may have several variants: the switch acts on ALL of them at this store (on = all on, off = all off), never just the one the row names.
+      const variantIds = free ? await refillVariantIds(tx, actor.orgId, variantId) : [variantId];
+      if (!on) {
+        for (const id of variantIds) await switchVariantOff(actor, { storeId, variantId: id }, tx);
+        return;
+      }
+      // A refill switches on with no price row (the same blank all-day row the older page sends). It still takes the gate-then-field-check path every price write takes.
+      const prices = free ? [{ daypartId: null }] : pricesFromForm(fd);
       await checkPricesAfterGate(tx, actor, storeId, prices);
-      return switchVariantOn(actor, { storeId, variantId, prices }, tx);
+      for (const id of variantIds) await switchVariantOn(actor, { storeId, variantId: id, prices }, tx);
     });
   } catch (err) {
     return fail(err);
@@ -148,8 +162,10 @@ export async function quickRefillKindAction(fd: FormData): Promise<RowResult> {
     const id = needId(field(fd, 'itemId'));
     await withOrgPrincipal(actor.orgId, async (tx) => {
       const item = await menuRepo.getItem(tx, actor.orgId, id);
-      if (item && item.itemType !== 'refill') throw refuse('menuOnePage: not a refill.', 'This is not a refill. Reload the page and try again.');
-      return editMenuItem(actor, { id, refillIsSide: isSide }, tx);
+      if (!item || item.itemType !== 'refill') throw refuse('menuOnePage: not a refill.', 'This is not a refill. Reload the page and try again.');
+      await editMenuItem(actor, { id, refillIsSide: isSide }, tx);
+      // A side has no flavours: the stale link a meat carried goes in the SAME transaction (each write is audited), or the tablet would still ask "which flavour?" for rice.
+      if (isSide) await setAllowedFlavours(actor, { menuItemId: id, optionValueIds: [] }, tx);
     });
   } catch (err) {
     return fail(err);

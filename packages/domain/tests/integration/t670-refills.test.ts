@@ -182,3 +182,36 @@ describe('T-671 S4 - the refill report counts what was brought, not what a payme
     expect((await served()).total, 'the 2 a payment cleared were never brought').toBe(1);
   });
 });
+
+describe('T-672 S3 - a refill request queued before Side became Meat is not refused', () => {
+  const flip = async (f: Fx, itemId: string, minutesAgo: number) => {
+    await asOrg(f.orgId, (tx) => editMenuItem(f.admin, { id: itemId, refillIsSide: false }, tx));
+    // the audit log is append-only (a trigger), so the flip is aged by moving the clock-side column the check reads
+    await sql`alter table audit_log disable trigger user`;
+    await sql`update audit_log set recorded_at = now() - ${minutesAgo + ' minutes'}::interval where entity_id = ${itemId} and action = 'menu_item_edit'`;
+    await sql`alter table audit_log enable trigger user`;
+  };
+
+  it('a side-quantity request (3) for an item flipped to a meat 2 minutes ago is accepted [kills: replay refused after the flip]', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    await flip(f, x.rice, 2);
+    expect(await ask(f, x, [row(x.rice, { qty: 3 })])).toEqual({ wrote: true });
+  });
+
+  it('...but not after the 10-minute grace, and never above the side limit [kills: grace never ends / limit skipped]', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    await flip(f, x.rice, 11);
+    expect(await msg(ask(f, x, [row(x.rice, { qty: 3 })]))).toBe('Rice refill is one refill per request. Ask again for another.');
+    await flip(f, x.rice, 2);
+    expect(await msg(ask(f, x, [row(x.rice, { qty: 21 })]))).toBe('Rice refill is one refill per request. Ask again for another.');
+  });
+
+  it('a meat that was never a side still takes 1 only, even if it was edited a minute ago [kills: grace applied to every recently edited meat]', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    await sql`update menu_items set updated_at = now() where id = ${x.refill.itemId} and refill_is_side = false`;
+    expect(await msg(ask(f, x, [row(x.refill.itemId, { qty: 2 })]))).toBe('Pork refill is one refill per request. Ask again for another.');
+  });
+});

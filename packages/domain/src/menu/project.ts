@@ -226,7 +226,9 @@ export function projectStoreMenu(snapshot: MenuSnapshot, storeId: string, at: Da
   }
 
   // I9: a variant's own active links replace its item's links; never the union.
-  const groupsFor = (variantId: string, itemId: string): ProjectedOptionGroup[] => {
+  const groupsFor = (variantId: string, itemId: string, isSide: boolean): ProjectedOptionGroup[] => {
+    // T-672 S3: a side refill (rice) has no flavours; a stale link left from when it was a meat must never make the tablet ask.
+    if (isSide) return [];
     const own = activeLinks.filter((l) => l.variantId === variantId);
     const links = own.length > 0 ? own : activeLinks.filter((l) => l.menuItemId === itemId && l.variantId === null);
     const nameOf = (id: string): string => groupById.get(id)?.name ?? '';
@@ -272,7 +274,7 @@ export function projectStoreMenu(snapshot: MenuSnapshot, storeId: string, at: Da
             isDefault: v.isDefault,
             sortOrder: v.sortOrder,
             channels,
-            optionGroups: groupsFor(v.id, i.id),
+            optionGroups: groupsFor(v.id, i.id, i.itemType === 'refill' && i.refillIsSide === true),
             refillItemIds: i.itemType === 'package' ? [...(refillsOf.get(v.id) ?? [])].sort(cmp) : [],
             ...(slots ? { slots } : {}),
           };

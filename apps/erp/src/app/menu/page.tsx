@@ -76,7 +76,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const chipsFor = (t: MenuTab) => SHOWS.map((s) => ({ key: s, label: SHOW_LABEL[s], href: here(t, `${s === 'all' ? '' : `&show=${s}`}${q ? `&q=${encodeURIComponent(q)}` : ''}`) }));
 
   return (
-    <Page density="table" className="space-y-4">
+    <Page density="table" className="space-y-4 max-sm:pb-20">
       <RememberStore storeId={data.storeId} />
       <PageHeader
         title="Menu"

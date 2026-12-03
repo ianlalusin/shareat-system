@@ -141,21 +141,28 @@ export async function setAllowedFlavours(actor: Actor, input: SetAllowedFlavours
     if (!group) throw refuse('setAllowedFlavours: no flavour list.', NO_LIST);
     let menuItemId = input.menuItemId;
     let itemType: string;
+    let refillIsSide = false;
     if (input.variantId) {
       const variant = await menuRepo.getVariant(trx, actor.orgId, input.variantId);
       if (!variant) throw gone(`setAllowedFlavours: variant ${input.variantId} does not exist.`, 'package variant');
       // Serialise with other edits of the same item: the item row, then the link is read.
       const owner = await menuRepo.getItem(trx, actor.orgId, variant.menuItemId, true);
       itemType = owner?.itemType ?? '';
+      refillIsSide = owner?.refillIsSide === true;
     } else {
       const item = await menuRepo.getItem(trx, actor.orgId, input.menuItemId!, true);
       if (!item) throw gone(`setAllowedFlavours: item ${input.menuItemId} does not exist.`, 'menu item');
       menuItemId = item.id;
       itemType = item.itemType;
+      refillIsSide = item.refillIsSide === true;
     }
     // Only a package (its variants, or the package item) or a refill item has flavours: never an a-la-carte item.
     if (itemType !== 'package' && itemType !== 'refill') {
       throw refuse('setAllowedFlavours: the target is neither a package nor a refill item.', 'Flavours can only be allowed on a package or a refill item.');
+    }
+    // A side (rice) is never asked for a flavour. Clearing a stale link stays allowed (an empty list), choosing flavours does not.
+    if (itemType === 'refill' && refillIsSide && input.optionValueIds.length > 0) {
+      throw refuse('setAllowedFlavours: a side refill has no flavours.', 'A side has no flavours. Switch it to a meat first if guests should pick a flavour.');
     }
     // A refill is always exactly one flavour: the rule is here, not only on the form field.
     const isRefill = itemType === 'refill';
