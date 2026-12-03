@@ -4,6 +4,7 @@
  * sideways and never wraps it. `params` are other query values kept on every link (for example the store).
  */
 import Link from 'next/link';
+import { TabsStrip } from './TabsStrip';
 
 export interface TabItem {
   readonly key: string;
@@ -37,8 +38,7 @@ export function tabHref(basePath: string, param: string, params: Record<string, 
 
 export function Tabs({ basePath, items, current, label, params = {}, param = 'tab', attentionWords = 'needs setup' }: TabsProps) {
   return (
-    <div className="relative">
-      <nav aria-label={label} className="flex overflow-x-auto border-b border-surface-border">
+    <TabsStrip label={label}>
         {items.map((t) => {
           const isCurrent = t.key === current;
           return (
@@ -51,9 +51,6 @@ export function Tabs({ basePath, items, current, label, params = {}, param = 'ta
             </Link>
           );
         })}
-      </nav>
-      {/* A phone scrolls the strip: a fade on the right edge says there is more. */}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-surface to-transparent md:hidden" />
-    </div>
+    </TabsStrip>
   );
 }

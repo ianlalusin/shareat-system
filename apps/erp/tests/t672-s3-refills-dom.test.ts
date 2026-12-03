@@ -199,7 +199,7 @@ describe('shared compact row pieces (phone = two lines)', () => {
   it('StatusBadge opens its list on a TAP, not only on hover [kills: hover-only list]', async () => {
     const host = await mount(h(StatusBadge, { lines: [{ words: 'No station.', fixHref: '/a' }] }));
     const btn = host.querySelector('button')!;
-    const tip = host.querySelector('[role="tooltip"]') as HTMLElement;
+    const tip = host.querySelector('[role="dialog"]') as HTMLElement;
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     expect(tip.className).toContain('invisible');
     await act(async () => btn.click());

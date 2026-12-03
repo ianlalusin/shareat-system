@@ -6,7 +6,7 @@
  * badge is TAPPED (the button toggles it; Escape closes it).
  */
 import Link from 'next/link';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Badge } from './Badge';
 
 export interface SetupLine {
@@ -21,15 +21,16 @@ export type StatusKind = 'ready' | 'attention' | 'off';
 
 export function StatusBadge({ lines = [], status }: { lines?: readonly SetupLine[]; status?: StatusKind }) {
   const [open, setOpen] = useState(false);
+  const listId = useId();
   const kind: StatusKind = status ?? 'attention';
   if (kind === 'ready') return <Badge tone="success" label="Ready" />;
   if (kind === 'off') return <Badge tone="closed" label="Off" />;
   return (
     <span className="group relative inline-block" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center" aria-label={`Needs setup, ${lines.length} to fix. Show the list.`}>
+      <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center" aria-label={`Needs setup, ${lines.length} to fix. Show the list.`}>
         <Badge tone="warning" label={`Needs setup · ${lines.length}`} />
       </button>
-      <span role="tooltip" className={`absolute right-0 top-full z-20 w-72 rounded-[12px] border border-surface-border bg-surface p-3 text-left text-xs shadow-lg group-focus-within:visible group-hover:visible ${open ? 'visible' : 'invisible'}`}>
+      <span id={listId} role="dialog" aria-label="What needs setup" className={`absolute right-0 top-full z-20 w-72 rounded-[12px] border border-surface-border bg-surface p-3 text-left text-xs shadow-lg group-focus-within:visible group-hover:visible ${open ? 'visible' : 'invisible'}`}>
         <span className="block font-semibold text-ink">{`${lines.length === 1 ? 'This is' : 'These are'} missing:`}</span>
         <ul className="mt-1 list-disc space-y-1 pl-4 text-ink">
           {lines.map((p, i) => (

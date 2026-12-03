@@ -27,7 +27,7 @@ export interface StorePickerProps {
 }
 
 export function StorePicker({ stores, currentId, basePath, param = 'store', params = {}, remember }: StorePickerProps) {
-  const hrefOf = (id: string): string => `${basePath}?${new URLSearchParams({ [param]: id, ...params }).toString()}`;
+  const hrefOf = (id: string): string => `${basePath}?${new URLSearchParams({ ...params, [param]: id }).toString()}`;
   const router = useRouter();
   const [find, setFind] = useState('');
   if (stores.length < 2) return null;
@@ -42,11 +42,11 @@ export function StorePicker({ stores, currentId, basePath, param = 'store', para
         <nav aria-label="Store" className="hidden rounded-full border border-surface-border bg-canvas p-0.5 sm:inline-flex">
           {stores.map((s) =>
             s.id === currentId ? (
-              <span key={s.id} aria-current="page" className="inline-flex min-h-10 items-center rounded-full bg-ink px-4 font-semibold text-surface">
+              <span key={s.id} aria-current="page" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 font-semibold text-surface">
                 {s.name}
               </span>
             ) : (
-              <Link key={s.id} href={hrefOf(s.id)} className="inline-flex min-h-10 items-center rounded-full px-4 font-semibold hover:bg-surface">
+              <Link key={s.id} href={hrefOf(s.id)} className="inline-flex min-h-11 items-center rounded-full px-4 font-semibold hover:bg-surface">
                 {s.name}
               </Link>
             ),

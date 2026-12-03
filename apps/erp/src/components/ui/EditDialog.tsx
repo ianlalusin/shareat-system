@@ -4,7 +4,7 @@
  * EditDialog - the T-674 kit's edit window: a header, an attention box (what still needs fixing, in words), the body, and a footer that stays in view with
  * Cancel and Save. The body is a form, so Enter in a field saves. The caller owns the save; a refusal comes back as `error` and shows beside the buttons.
  */
-import { useId, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Dialog, type DialogSize } from './Dialog';
 
@@ -26,6 +26,21 @@ export interface EditDialogProps {
 
 export function EditDialog({ open, onClose, title, description, attention = [], onSave, saving = false, error = null, saveLabel = 'Save', size = 'md', children }: EditDialogProps) {
   const formId = useId();
+  const inFlight = useRef(false);
+  const [thrown, setThrown] = useState<string | null>(null);
+  const submit = async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setThrown(null);
+    try {
+      await onSave();
+    } catch {
+      setThrown('That did not save. Try again.');
+    } finally {
+      inFlight.current = false;
+    }
+  };
+  const shownError = error ?? thrown;
   return (
     <Dialog
       open={open}
@@ -35,9 +50,9 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
       size={size}
       footer={
         <div data-edit-footer className="sticky bottom-0 flex w-full flex-wrap items-center justify-end gap-2 border-t border-surface-border bg-surface px-5 py-3">
-          {error && (
+          {shownError && (
             <p role="alert" className="mr-auto text-sm text-danger">
-              {error}
+              {shownError}
             </p>
           )}
           <Button type="button" variant="secondary" icon={null} onClick={onClose}>
@@ -63,7 +78,7 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
         id={formId}
         onSubmit={(e) => {
           e.preventDefault();
-          void onSave();
+          void submit();
         }}
         className="space-y-3"
       >

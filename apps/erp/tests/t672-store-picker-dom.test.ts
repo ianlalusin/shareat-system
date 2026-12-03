@@ -70,7 +70,7 @@ describe('StorePicker', () => {
       sel.value = 's4';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(pushed).toEqual(['/menu?store=s4&tab=refills']);
+    expect(pushed).toEqual(['/menu?tab=refills&store=s4']);
   });
   it('one store: nothing is drawn [kills: a pointless picker]', async () => {
     expect((await mount(1)).textContent).toBe('');

@@ -1,18 +1,19 @@
 /**
  * Switch - T-672 S3 (shared by the menu's Packages and Refills rows; T-674 reuses it across the ERP). A presentational on/off switch: the caller owns what a
- * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks.
+ * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks. When blocked, the reason is also shown as visible small text under it.
  */
 export interface SwitchProps {
   readonly on: boolean;
   readonly label: string;
   readonly onToggle: () => void;
-  /** Why it cannot be flipped, in words (shown on hover). Null = it can. */
+  /** Why it cannot be flipped, in words (shown under the switch and on hover). Null = it can. */
   readonly blockedBecause?: string | null;
   readonly busy?: boolean;
 }
 
 export function Switch({ on, label, onToggle, blockedBecause = null, busy = false }: SwitchProps) {
   return (
+    <span className="inline-flex flex-col items-start">
     <button
       type="button"
       role="switch"
@@ -28,5 +29,11 @@ export function Switch({ on, label, onToggle, blockedBecause = null, busy = fals
       </span>
       <span className="text-xs font-semibold max-sm:sr-only">{on ? 'On' : 'Off'}</span>
     </button>
+    {blockedBecause !== null && (
+      <span data-switch-reason className="text-xs text-muted">
+        {blockedBecause}
+      </span>
+    )}
+    </span>
   );
 }

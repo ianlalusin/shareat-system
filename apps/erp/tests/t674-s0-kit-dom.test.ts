@@ -269,3 +269,116 @@ describe('/dev/kit', () => {
     vi.unstubAllEnvs();
   });
 });
+
+describe('T-674 S0 audit fixes', () => {
+  const open = async (onSave: (v: string) => string | null | Promise<string | null>) => {
+    const host = await mount(h(InlineCell, { value: '10', label: 'Price of Pork', onSave }));
+    await click(host.querySelector('button')!);
+    return host;
+  };
+  it('after a FAILED save focus goes back into the re-enabled box [kills: focus before re-enable / never refocused]', async () => {
+    let release: (v: string | null) => void = () => undefined;
+    const host = await open(() => new Promise<string | null>((r) => (release = r)));
+    const box = host.querySelector('input')!;
+    await type(box, '0');
+    await key(box, 'Enter');
+    expect(box.disabled).toBe(true);
+    // happy-dom lets a disabled input keep focus, so record whether the box was enabled at the moment focus() was called.
+    const focusedWhileDisabled: boolean[] = [];
+    vi.spyOn(box, 'focus').mockImplementation(() => void focusedWhileDisabled.push(box.disabled));
+    await act(async () => release('Must be above zero.'));
+    expect(box.disabled).toBe(false);
+    expect(focusedWhileDisabled.length).toBeGreaterThan(0);
+    expect(focusedWhileDisabled.every((d) => !d)).toBe(true);
+    // A retry while the old error is still showing: the box is disabled again, and focus must not be asked for until it is enabled.
+    const before = focusedWhileDisabled.length;
+    release = () => undefined;
+    await key(box, 'Enter');
+    expect(box.disabled).toBe(true);
+    expect(focusedWhileDisabled.length).toBe(before);
+  });
+  it('after a successful save focus returns to the cell button [kills: focus lost after save]', async () => {
+    const host = await open(() => null);
+    const box = host.querySelector('input')!;
+    await type(box, '12');
+    await key(box, 'Enter');
+    expect(host.querySelector('input')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('button'));
+  });
+  it('after Escape focus returns to the cell button [kills: focus lost after Escape]', async () => {
+    const host = await open(() => null);
+    await key(host.querySelector('input')!, 'Escape');
+    expect(document.activeElement).toBe(host.querySelector('button'));
+  });
+  it('blur with a CHANGED draft keeps the box open, says it is not saved, and never saves [kills: blur discards / blur auto-saves / no message]', async () => {
+    const saved: string[] = [];
+    const host = await open((v) => (saved.push(v), null));
+    const box = host.querySelector('input')!;
+    await type(box, '55');
+    await act(async () => void box.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(host.querySelector('input')).not.toBeNull();
+    expect(host.querySelector('[data-inline-unsaved]')?.textContent).toBe('Not saved — press Enter to save, Esc to cancel');
+    expect(saved).toEqual([]);
+  });
+  it('blur with an UNCHANGED draft just closes [kills: blur never closes]', async () => {
+    const host = await open(() => null);
+    await act(async () => void host.querySelector('input')!.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+    expect(host.querySelector('input')).toBeNull();
+  });
+  it('StorePicker: the new store id wins over a same-named param [kills: params override the store]', async () => {
+    const pushed: string[] = [];
+    const nav = await import('next/navigation');
+    vi.spyOn(nav, 'useRouter').mockReturnValue({ push: (u: string) => void pushed.push(u) } as never);
+    const stores = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    const host = await mount(h(StorePicker, { stores, currentId: 'a', basePath: '/menu', params: { store: 'zzz', tab: 'hours' } }));
+    expect(host.querySelector('a')!.getAttribute('href')).toBe('/menu?store=b&tab=hours');
+  });
+  it('StorePicker pill buttons are 44px [kills: min-h-10]', async () => {
+    const stores = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+    const host = await mount(h(StorePicker, { stores, currentId: 'a', basePath: '/menu' }));
+    expect(host.querySelector('nav [aria-current]')!.className).toContain('min-h-11');
+    expect(host.querySelector('nav a')!.className).toContain('min-h-11');
+  });
+  it('EditDialog: a rejected save is shown in words, the dialog stays open [kills: rejection unhandled]', async () => {
+    let closes = 0;
+    await mount(h(EditDialog, { open: true, title: 'Edit', onSave: () => Promise.reject(new Error('boom')), onClose: () => void closes++ }));
+    const form = document.querySelector('dialog form')!;
+    await act(async () => void form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(document.querySelector('[data-edit-footer] [role="alert"]')?.textContent).toBe('That did not save. Try again.');
+    expect(closes).toBe(0);
+  });
+  it('EditDialog: a second submit while the first is running is ignored [kills: no double-submit guard]', async () => {
+    let saves = 0;
+    await mount(h(EditDialog, { open: true, title: 'Edit', onSave: () => (saves++, new Promise<void>(() => undefined)), onClose: () => undefined }));
+    const form = document.querySelector('dialog form')!;
+    for (let i = 0; i < 2; i++) await act(async () => void form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(saves).toBe(1);
+  });
+  it('StatusBadge list is a dialog the button controls, not a tooltip [kills: role tooltip / no aria-controls]', async () => {
+    const host = await mount(h(StatusBadge, { lines: [{ words: 'No price.', fixHref: '/x' }] }));
+    const list = host.querySelector('[role="dialog"]')!;
+    expect(host.querySelector('[role="tooltip"]')).toBeNull();
+    expect(host.querySelector('button')!.getAttribute('aria-controls')).toBe(list.id);
+  });
+  it('Switch shows the blocked reason as visible text [kills: reason only in title]', async () => {
+    const host = await mount(h(Switch, { on: false, label: 'Pork', onToggle: () => undefined, blockedBecause: 'Needs a price first.' }));
+    expect(host.querySelector('[data-switch-reason]')?.textContent).toBe('Needs a price first.');
+    const free = await mount(h(Switch, { on: false, label: 'Pork', onToggle: () => undefined }));
+    expect(free.querySelector('[data-switch-reason]')).toBeNull();
+  });
+  it('Tabs fade hides when the strip is scrolled to its end [kills: fade always on]', async () => {
+    const dim = (el: HTMLElement, o: { sl: number; cw: number; sw: number }) => {
+      Object.defineProperty(el, 'scrollLeft', { value: o.sl, configurable: true });
+      Object.defineProperty(el, 'clientWidth', { value: o.cw, configurable: true });
+      Object.defineProperty(el, 'scrollWidth', { value: o.sw, configurable: true });
+    };
+    const host = await mount(h(Tabs, { basePath: '/m', current: 'a', label: 'S', items: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }] }));
+    const nav = host.querySelector('nav')!;
+    dim(nav, { sl: 0, cw: 100, sw: 300 });
+    await act(async () => void nav.dispatchEvent(new Event('scroll')));
+    expect(host.querySelector('[data-tabs-fade]')).not.toBeNull();
+    dim(nav, { sl: 200, cw: 100, sw: 300 });
+    await act(async () => void nav.dispatchEvent(new Event('scroll')));
+    expect(host.querySelector('[data-tabs-fade]')).toBeNull();
+  });
+});
