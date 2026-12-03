@@ -348,15 +348,14 @@ export async function reactivateStoreAction(fd: FormData): Promise<void> {
 const daysOf = (fd: FormData): number[] => fd.getAll('days').map((v) => (typeof v === 'string' && /^\d$/.test(v) ? Number(v) : Number.NaN));
 
 /**
- * Where the person came from: the store page (default) or /menu/hours (a store manager's screen), which keeps the store in the flash nav.
- * A store id that is not a UUID (a forged or broken form) goes back with a sentence and no store, never a thrown error.
+ * Where the person came from: the store page (default) or the Hours tab of /menu (`from` = `menu`, or the old `hours`), which keeps the store and the tab in the
+ * flash nav. A store id that is not a UUID (a forged or broken form) goes back with a sentence and no store, never a thrown error.
  */
-const back = (fd: FormData, storeId: string): { path: string; nav: { store?: string } } =>
-  !isUuid(storeId)
-    ? { path: str(fd, 'from') === 'hours' ? '/menu/hours' : '/admin/stores', nav: {} }
-    : str(fd, 'from') === 'hours'
-      ? { path: '/menu/hours', nav: { store: storeId } }
-      : { path: `/admin/stores/${storeId}`, nav: {} };
+const back = (fd: FormData, storeId: string): { path: string; nav: { store?: string; tab?: string } } => {
+  const menu = ['menu', 'hours'].includes(str(fd, 'from'));
+  if (!isUuid(storeId)) return { path: menu ? '/menu' : '/admin/stores', nav: menu ? { tab: 'hours' } : {} };
+  return menu ? { path: '/menu', nav: { store: storeId, tab: 'hours' } } : { path: `/admin/stores/${storeId}`, nav: {} };
+};
 const NO_STORE = 'Choose a store.';
 const NO_HOURS = 'Choose which hours.';
 
@@ -376,7 +375,7 @@ export async function createDaypartAction(fd: FormData): Promise<void> {
     return await redirectWithFlash(to.path, to.nav, { error: errorMessage(err) });
   }
   return await redirectWithFlash(to.path, to.nav, {
-    ok: canPair ? 'Hours added. Now choose which prices follow them, under Menu prices.' : 'Hours added. A super admin chooses which prices follow them.',
+    ok: canPair ? 'Hours added. Now choose which prices follow them, on the Menu page, Hours tab.' : 'Hours added. A super admin chooses which prices follow them.',
   });
 }
 

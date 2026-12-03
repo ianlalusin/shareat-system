@@ -14,8 +14,8 @@ import type { ReadinessCheck } from './service';
 /** The route each fix lives on, written once (plain literals, so a test can check each resolves to a real page without a database). */
 export const MENU_SETUP_ROUTE = {
   prices: '/menu/prices',
-  hours: '/menu/hours',
-  kitchen: '/kitchen',
+  hours: '/menu?tab=hours',
+  kitchen: '/menu?tab=kitchen',
   refill: '/menu/refill-rules',
   tablets: '/settings/tablets',
 } as const;

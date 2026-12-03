@@ -247,7 +247,7 @@ export function BatchProvider({ children }: { children: ReactNode }) {
   return <BatchCtx.Provider value={state}>{children}</BatchCtx.Provider>;
 }
 
-const useBatch = (): BatchState => {
+export const useBatch = (): BatchState => {
   const v = useContext(BatchCtx);
   if (!v) throw new Error('BatchProvider is missing');
   return v;

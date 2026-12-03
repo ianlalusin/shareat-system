@@ -48,8 +48,8 @@ const A = 'apps/erp/src/app';
 
 /** href -> the capability (any one of) its save action authorizes, and the files where that authorize() lives. */
 const WRITE: Record<string, { caps: string[]; files: string[] }> = {
-  '/menu/hours': { caps: ['manage_store_settings'], files: [`${D}/menu/dayparts.ts`] },
-  '/kitchen': { caps: ['manage_store_settings'], files: [`${D}/kitchen/index.ts`] },
+  '/menu?tab=hours': { caps: ['manage_store_settings'], files: [`${D}/menu/dayparts.ts`] },
+  '/menu?tab=kitchen': { caps: ['manage_store_settings'], files: [`${D}/kitchen/index.ts`] },
   '/settings/sales-channels': { caps: ['manage_store_settings'], files: [`${D}/sales-channels/index.ts`] },
   '/settings/wastage-monitor': { caps: ['manage_store_settings'], files: [`${D}/stores/service.ts`] },
   '/settings/attendance': { caps: ['manage_store_settings'], files: [`${D}/attendance/config.ts`] },
@@ -145,7 +145,7 @@ describe('T-587 S2 - the View only pill, one test per row', () => {
   it('manager session: Organisation, Expense categories and Clock terminals are View only; Recurring bills and Kitchen are not [kills: a manager told they can save]', async () => {
     const html = await render(heldBy('manager'));
     for (const h of ['/settings/organization', '/settings/expense-categories', '/attendance/terminals']) expect(rowOf(html, h), h).toContain('View only');
-    for (const h of ['/expenses/recurring', '/kitchen']) expect(rowOf(html, h), h).not.toContain('View only');
+    for (const h of ['/expenses/recurring', '/menu?tab=kitchen']) expect(rowOf(html, h), h).not.toContain('View only');
   });
 });
 
