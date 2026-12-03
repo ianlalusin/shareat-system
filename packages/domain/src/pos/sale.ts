@@ -18,7 +18,7 @@ import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_STATUTORY_HOLDER_RUL
 import { availableByPayment, keptOf, tenderNetsAfterCorrections } from './tender-correction';
 import { refundRoutes, refundAmountsOfLine, refundNoOf } from './refund';
 import { priceSession, type PricedSession } from './price';
-import { isUniqueViolation, lockOpenSession } from './order';
+import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { foldRefillPacing } from './refill-pacing';
@@ -371,6 +371,8 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     rows.map((r, i) => ({ orgId: actor.orgId, receiptId, tenderId: r.tenderId, amount: r.amount, changeGiven: i === changeRow ? change : money('0'), referenceNo: r.referenceNo, toCheck: r.toCheck })),
   );
   await posV2Repo.markSessionPaid(tx, actor.orgId, storeId, sessionId);
+  // T-671 S4 (v1: paying a table clears its tickets): whatever of this table is still on the kitchen board is marked served now, so no ticket for a paid table is left to cook. Online and inbox replay both come through here.
+  await serveLeftoverLines(tx, actor, { storeId, pairingId, sessionId, at: issuedAt });
   // T-628: the deposit event, written in the sale's own transaction (consume-once: the partial uniques refuse a second one, a race included), then the reservation closes when nothing is left held.
   const linked = depositReservation ?? (await posV2Repo.getReservationBySession(tx, actor.orgId, storeId, sessionId));
   if (depositReservation) {
@@ -522,6 +524,22 @@ export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: s
   await requireStoreScope(tx, actor, input.storeId);
   const rows = await posV2Repo.listQueuedLines(tx, actor.orgId, input.storeId, input.stationId ? { stationId: uuidInput(input.stationId, 'The station') } : {});
   return { stateVersion: await stateVersionOf(tx, actor, input.storeId), tickets: rows.map(ticket) };
+}
+
+/**
+ * T-671 S4: the Recently served view - lines served or cancelled in the last RECENTLY_SERVED_HOURS at this store, newest serve first (at most 100), each with who served it and when. Same
+ * authority as the queue itself (store scope).
+ */
+export async function listRecentlyServed(tx: Tx, actor: Actor, input: { storeId: string; now?: Date }) {
+  await requireStoreScope(tx, actor, input.storeId);
+  const since = new Date((input.now ?? new Date()).getTime() - RECENTLY_SERVED_HOURS * 3_600_000);
+  const rows = await posV2Repo.listRecentlyServedLines(tx, actor.orgId, input.storeId, since, 100);
+  return {
+    stateVersion: await stateVersionOf(tx, actor, input.storeId),
+    // `status` is 'served' or 'cancelled' (v1's history shows both). `servedAtDevice` / `servedBy` are WHEN and WHO of that act (the server, or whoever cancelled). A cancelled row shows the
+    // quantity that was cancelled; a served row what was served.
+    tickets: rows.map((r) => ({ ...ticket({ ...r, askedBy: null }), askedBy: null, status: r.status, qty: r.status === 'served' ? r.line.servedQty : r.line.cancelledQty, servedAtDevice: new Date(r.at), servedBy: r.by })),
+  };
 }
 
 export async function listRefillQueue(tx: Tx, actor: Actor, input: { storeId: string }) {

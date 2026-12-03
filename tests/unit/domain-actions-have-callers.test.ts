@@ -120,6 +120,9 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-391 S3 item apply is its caller (the master-data load script); there is no screen for the buying unit yet, ' +
     'and the load is the only writer planned.',
   // ---- 1. internal: called by another domain function that is itself wired -------------------
+  serveLeftoverLines:
+    'INTERNAL — `completeSale` calls it (`pos/sale.ts`, right after the table is marked paid; online and the inbox replay share that path), so a payment clears the table\x27s leftover ' +
+    'tickets off the kitchen board (T-671 S4). The till reaches it by taking payment; the kitchen screen has its own Serve tap (`serveLine`).',
   recordCharge:
     'INTERNAL — `dispatchTradeOrder` calls it (`trade/index.ts:460`); dispatch IS the billing ' +
     'event. ⚠️ The LAST of DEF-190’s five still without a screen: a charge raised outside a trade ' +
