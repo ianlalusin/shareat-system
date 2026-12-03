@@ -134,7 +134,8 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
     const stateVersion = (await posV2Repo.getStateVersion(tx, actor.orgId, input.storeId)) ?? 0;
     if (input.since === stateVersion) return { status: 'not_modified' };
     const at = { storeId: input.storeId };
-    const openStands = (await can(tx, actor, 'record_sale', at)) ? (await listOpenStands(tx, actor, at)).stands : null;
+    // T-671 S5 (v1 SessionCard shows "Add-on" on EVERY open table): a server (request_pos_refill, no record_sale) reads the open tables too, to pick the one to add add-ons to.
+    const openStands = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? (await listOpenStands(tx, actor, at)).stands : null;
     const kitchenQueue = (await can(tx, actor, 'serve_pos_ticket', at))
       ? (await listKitchenQueue(tx, actor, input.stationId ? { ...at, stationId: input.stationId } : at)).tickets
       : null;

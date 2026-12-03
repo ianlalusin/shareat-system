@@ -7,7 +7,7 @@
  * with the same content writes nothing; with different content it is refused.
  */
 import { randomUUID } from 'node:crypto';
-import { add, money, type Money } from '@shareat/core/money';
+import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { standLabel } from './stand-label';
@@ -204,6 +204,8 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
 
+const PHONE_NO_PRICE = 'This item has no price set, so it cannot be added from a phone. Ask at the till.';
+const PHONE_NO_PACKAGE = 'A package is sold at the till. A phone adds add-ons only.';
 const ONE_PACKAGE = 'This table already has a package. To change it, cancel the package line first.';
 
 /**
@@ -211,7 +213,7 @@ const ONE_PACKAGE = 'This table already has a package. To change it, cancel the 
  * "(up to N)" bundle becomes one line qty 1 at the bundle amount plus, above N heads, a second line at the extra-head amount whose id is
  * derived from the first (ruling 3), so a replay makes the same id. Returns how many session lines were written (0 = a full replay).
  */
-async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, lines: LineInput[]): Promise<{ written: posV2Repo.NewSessionLine[]; inputs: number }> {
+async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, lines: LineInput[], addOnsOnly = false): Promise<{ written: posV2Repo.NewSessionLine[]; inputs: number }> {
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 100) throw refuse('pos: bad line count', 'Add between 1 and 100 lines at a time.');
   const menus = new MenuAt(tx, actor.orgId, ctx.storeId);
   const shaped = lines.map((l) => ({ l, ...checkLineShape(l) }));
@@ -241,6 +243,8 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     if (!sold) soldAt.set(s.at.getTime(), (sold = await soldOutToday(tx, actor.orgId, ctx.storeId, undefined, s.at)));
     if (isSoldOut(sold.marks, item.id, variant.id)) throw refuse('pos: sold out today', soldOutSentence(item.name));
     if (item.itemType === 'refill') throw refuse('pos: refill via addLines', `${item.name} is a refill: ask for it from the refill screen.`);
+    // T-671 S5: a server's phone (no `record_sale`) adds add-ons only - a package is sold at the till (v1's AddonsPOSModal lists no packages).
+    if (item.itemType === 'package' && addOnsOnly) throw refuse('pos: package on a phone', PHONE_NO_PACKAGE);
     if (item.itemType === 'package' && session.mode !== 'dine_in') throw refuse('pos: package on take-out', 'A package can only be sold to a table, not take-out.');
     // T-670 S5 (Ian, 2 Dec 2026: "only 1 package is allowed per table also"): a table carries ONE package. A second package, or another variant of it, is refused whoever adds it
     // (cashier, server phone, lobby seat, a replayed outbox): this one function writes them all. A package line already cancelled (voided) does not count.
@@ -278,7 +282,10 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
         written.push({ ...common, id: s.lineId, kind: 'package', name: base, qty: s.qty, unitPrice: unit });
       }
     } else {
-      written.push({ ...common, id: s.lineId, kind: 'item', name: base, qty: s.qty, unitPrice: add(money(offer.amount), delta) });
+      const unit = add(money(offer.amount), delta);
+      // T-671 S5: v1's add-on modal refuses a price of 0 or less; so does the server phone (the tablet outbox replays through here too).
+      if (addOnsOnly && compare(unit, ZERO) <= 0) throw refuse('pos: add-on without a price', PHONE_NO_PRICE);
+      written.push({ ...common, id: s.lineId, kind: 'item', name: base, qty: s.qty, unitPrice: unit });
     }
   }
   await posV2Repo.insertLines(tx, written);
@@ -354,7 +361,9 @@ export { isUniqueViolation };
 // R4 addLines (phone ok)
 // ---------------------------------------------------------------------------------------------------------------------
 export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; lines: LineInput[] }): Promise<{ wrote: boolean }> {
-  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  // T-671 S5: `record_sale` (the till), or - for a server's phone - `request_pos_refill` (the Server position's right), which adds ADD-ONS only, never a package.
+  const addOnsOnly = !(await can(tx, actor, 'record_sale', { storeId: input.storeId }));
+  await authorize(tx, actor, addOnsOnly ? 'request_pos_refill' : 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const session = await posV2Repo.lockSession(tx, actor.orgId, input.storeId, sessionId);
@@ -362,11 +371,11 @@ export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; p
   // A full replay of lines already recorded is answered before the session's state is judged (the table may have been paid since).
   const known = await posV2Repo.getLinesByIds(tx, actor.orgId, input.storeId, (input.lines ?? []).map((l) => String(l.lineId)));
   if (known.length === (input.lines ?? []).length && known.length > 0) {
-    await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines); // checks sameness only; nothing fresh to write
+    await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines, addOnsOnly); // checks sameness only; nothing fresh to write
     return { wrote: false };
   }
   assertOpen(session);
-  const { written, inputs } = await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines);
+  const { written, inputs } = await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines, addOnsOnly);
   if (inputs === 0) return { wrote: false };
   const at = deviceTime(input.lines[0]!.addedAtDevice, 'The time of the order');
   await audit(tx, actor, 'pos.lines_added', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { lines: lineAudit(written) } });
