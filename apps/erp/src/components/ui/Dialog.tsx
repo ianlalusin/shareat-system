@@ -17,7 +17,8 @@ import { Button, type ButtonProps, type ButtonVariant } from './Button';
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /** `receipt` (T-528e): a narrow, tall panel for fixed-width text, as tall as the screen allows. */
-export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'receipt';
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'receipt' | 'sheet';
+/* `sheet` (T-672 S3): a small bottom sheet sized to its content (max 60vh), never the full-height phone panel. */
 
 export interface DialogProps {
   readonly open: boolean;
@@ -65,6 +66,7 @@ export function Dialog({ open, onClose, title, description, size = 'md', childre
       }}
     >
       <div className="flex h-full max-h-[inherit] flex-col">
+        {size === 'sheet' ? <div data-sheet-handle aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-surface-border" /> : null}
         <div className="flex shrink-0 items-start justify-between gap-4 border-b border-surface-border px-5 py-3">
           <div className="min-w-0">
             <h2 id={titleId} className="text-base font-semibold text-ink">{title}</h2>

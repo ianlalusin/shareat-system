@@ -113,7 +113,7 @@ export function RowControls({
             <DotsIcon />
           </button>
           {open && (
-            <Dialog open onClose={() => setOpen(false)} size="sm" title={more.name}>
+            <Dialog open onClose={() => setOpen(false)} size="sheet" title={more.name}>
               <SheetClose.Provider value={() => setOpen(false)}>
                 <ul data-row-sheet className="flex flex-col gap-1">
                   {more.items.map((it) => (

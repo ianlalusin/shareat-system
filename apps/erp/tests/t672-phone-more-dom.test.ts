@@ -143,3 +143,26 @@ describe('the sheet runs the same actions as the row', () => {
     expect(document.querySelector('[data-row-sheet]')).toBeNull();
   });
 });
+
+describe('the ⋯ sheet is small, not the full-height phone panel (Ian, 3 Dec 2026)', () => {
+  it('opens as a bottom sheet: sheet size, drag handle, title + X, no full-height class [kills: size="sm" (full-height on phone) / handle missing]', async () => {
+    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Refills 390', items: [{ key: 'a', node: h('button', { type: 'button' }, 'A') }] } }));
+    await act(async () => dots(host).click());
+    const d = document.querySelector('dialog.erp-dialog') as HTMLElement;
+    expect(d.getAttribute('data-size')).toBe('sheet');
+    expect(d.querySelector('[data-sheet-handle]')).not.toBeNull();
+    expect(d.querySelector('h2')?.textContent).toBe('Refills 390');
+    expect(d.querySelector('button[aria-label="Close"]')).not.toBeNull();
+    expect(d.className).not.toMatch(/h-screen|h-full|h-dvh/);
+    expect(d.style.height).toBe('');
+  });
+  it('the stylesheet sizes the sheet to its content, max 60vh, rounded top, after the phone full-height rule [kills: height:100dvh wins / no max-height]', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('apps/erp/src/app/globals.css', 'utf8');
+    const rule = css.match(/\.erp-dialog\[data-size="sheet"\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toMatch(/height:\s*auto/);
+    expect(rule).toMatch(/max-height:\s*60dvh/);
+    expect(rule).toMatch(/border-radius:\s*20px 20px 0 0/);
+    expect(css.indexOf('.erp-dialog[data-size="sheet"] {')).toBeGreaterThan(css.indexOf('height: 100dvh'));
+  });
+});
