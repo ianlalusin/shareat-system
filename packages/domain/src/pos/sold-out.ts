@@ -117,3 +117,20 @@ export async function listSoldOutToday(tx: Tx, actor: Actor, input: { storeId: s
   const rows = await soldOutRepo.activeViews(tx, actor.orgId, input.storeId, businessDate);
   return rows.map((r) => ({ menuItemId: r.menuItemId, variantId: r.variantId, itemName: r.itemName, variantLabel: r.variantLabel, storeId: r.storeId, storeName: r.storeName, businessDate: r.businessDate }));
 }
+
+/**
+ * Clearing from a ROW of the ERP's items tab (T-672 S4). A size row shows "sold out" when its own size OR the whole item is marked (`isSoldOut`), so clearing it must clear
+ * whichever mark is making it show: this size's mark, and, when the person marked the whole item, that one too. Returns `wrote: false` only when nothing was marked at all.
+ */
+export async function clearSoldOutForRow(
+  tx: Tx,
+  actor: Actor,
+  input: { storeId: string; menuItemId: string; variantId?: string | null },
+  deps?: PosDeps,
+): Promise<{ wrote: boolean; businessDate: string }> {
+  const own = await clearSoldOut(tx, actor, input, deps);
+  const hasSize = input.variantId !== undefined && input.variantId !== null && input.variantId !== '';
+  if (!hasSize) return own;
+  const whole = await clearSoldOut(tx, actor, { storeId: input.storeId, menuItemId: input.menuItemId, variantId: null }, deps);
+  return { wrote: own.wrote || whole.wrote, businessDate: own.businessDate };
+}

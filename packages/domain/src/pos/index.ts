@@ -94,7 +94,7 @@ export type { RecordTenderCorrectionInput } from './tender-correction';
 export { checkWalletPayment, listWalletPaymentsToCheck, PAYMENT_CHECK_DAYS } from './payment-check';
 export type { WalletPaymentToCheck } from './payment-check';
 export { recordRefund } from './refund';
-export { markSoldOut, clearSoldOut, soldOutToday, listSoldOutToday, isSoldOut, soldOutSentence } from './sold-out'; // T-654 S2
+export { markSoldOut, clearSoldOut, clearSoldOutForRow, soldOutToday, listSoldOutToday, isSoldOut, soldOutSentence } from './sold-out'; // T-654 S2
 export type { SoldOutKey, SoldOutLine } from './sold-out';
 export type { RecordRefundInput, RecordRefundResult, RefundBlock, RefundSlipData } from './refund';
 export { buildV1BridgePayload, V1_BRIDGE_LAST_DATE, v1BridgeDateAllowed } from './v1-bridge-payload';

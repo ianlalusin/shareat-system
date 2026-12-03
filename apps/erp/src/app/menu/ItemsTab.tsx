@@ -111,7 +111,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
           <span>Item</span>
           <span>Store price</span>
           <span>Online price</span>
-          <span>Stock</span>
+          <span>Stock (base unit)</span>
           <span>Kitchen</span>
           <span>Add-on</span>
           <span>Sold out</span>
@@ -123,7 +123,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
           <section key={g.category.id} aria-label={g.category.name} className="space-y-0">
             <h2 className="flex items-center justify-between gap-2 border-b border-surface-border pb-1 pt-2 text-xs font-semibold uppercase text-muted">
               {g.category.name}
-              {data.canPrice && <SelectCategory ids={g.rows.map((r) => r.variantId)} category={g.category.name} />}
+              {data.canPrice && <SelectCategory ids={g.rows.filter((r) => priceLock(data, r) === null).map((r) => r.variantId)} category={g.category.name} />}
             </h2>
             <ul className="divide-y divide-surface-border">
               {g.rows.map((r) => (
@@ -131,7 +131,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                   <RowHead>
                     <div className="flex min-w-0 items-start gap-1 md:contents">
                       <div className={`shrink-0 ${cell(1)}`}>
-                        <RowCheck id={r.variantId} name={r.name} disabledBecause={priceBlock} />
+                        <RowCheck id={r.variantId} name={r.name} disabledBecause={priceLock(data, r)} />
                       </div>
                       <div className={`min-w-0 ${cell(2)}`}>
                         <div className="flex flex-wrap items-center gap-2">
@@ -141,7 +141,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                           {r.isAddon && <Badge tone="info" label="Add-on" />}
                           {r.soldOut && <Badge tone="warning" label="Sold out today" />}
                         </div>
-                        <p className="truncate text-xs text-muted md:hidden">{`Online ${r.online.text}${r.online.amount ? ` ₱${r.online.amount.replace(/\.00$/, '')}` : ''} · Stock ${stockWords(r.onHand)}`}</p>
+                        <p className="truncate text-xs text-muted md:hidden">{`Online ${r.online.text}${r.online.amount ? ` ₱${r.online.amount.replace(/\.00$/, '')}` : ''} · Stock ${stockWords(r.onHand, r.onHandUnit)}`}</p>
                       </div>
                     </div>
                     <span className={`shrink-0 ${cell(9)}`}>
@@ -162,7 +162,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                     }}
                   >
                     <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`} title="On hand at this store. A dash means stock is not counted for it.">
-                      {stockWords(r.onHand)}
+                      {stockWords(r.onHand, r.onHandUnit)}
                     </span>
                   </RowControls>
                 </MenuRow>
@@ -173,14 +173,14 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
         {rows.length === 0 && <p className="py-4 text-sm text-muted">No items match.</p>}
         <p className="pt-2 text-xs text-muted">
           {`Only items that use a stock item marked "Sold à la carte" at ${data.storeName}, and dishes made here, are listed.`}
-          {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only, or no stock link): `}
+          {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only, no stock link, or not sold here): `}
           {data.itemsLeftOut > 0 && (
             <Link href={`/menu/stores/${data.storeId}`} className={NAV_LINK}>
               see the full list
             </Link>
           )}
         </p>
-        <BatchBar storeId={data.storeId} rows={rows.map((r) => ({ id: r.variantId, name: r.name, storeAmount: r.storePrice }))} lockedBecause={priceBlock} />
+        <BatchBar storeId={data.storeId} rows={rows.map((r) => ({ id: r.variantId, name: r.name, storeAmount: r.storePrice, needsSuperAdmin: data.canPrice && !r.mayFlip }))} lockedBecause={priceBlock} />
       </div>
     </BatchProvider>
   );

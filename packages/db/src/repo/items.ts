@@ -1155,6 +1155,35 @@ export async function sellabilityAt(
   };
 }
 
+/** `sellabilityAt` for MANY items at one store in one query (the Items tab reads one per dish). Items that do not exist are absent from the map. */
+export async function sellabilityAtMany(tx: Tx, orgId: string, itemIds: readonly string[], storeId: string): Promise<Map<string, ResolvedSellability & { baseUnit: string }>> {
+  const out = new Map<string, ResolvedSellability & { baseUnit: string }>();
+  if (itemIds.length === 0) return out;
+  const ids = sql.join(itemIds.map((id) => sql`${id}`), sql`, `);
+  const rows = (await tx.execute(sql`
+    select i.id::text as item_id,
+      coalesce(o.is_purchasable, i.is_purchasable)         as is_purchasable,
+      coalesce(o.sellable_retail, i.sellable_retail)       as sellable_retail,
+      coalesce(o.sellable_wholesale, i.sellable_wholesale) as sellable_wholesale,
+      (o.id is not null)                                   as overridden,
+      i.base_unit                                          as base_unit
+    from items i
+    left join store_item_sellability o
+      on o.item_id = i.id and o.store_id = ${storeId} and o.org_id = ${orgId}
+    where i.org_id = ${orgId} and i.id in (${ids})
+  `)) as unknown as Record<string, unknown>[];
+  for (const row of rows) {
+    out.set(String(row.item_id), {
+      isPurchasable: Boolean(row.is_purchasable),
+      sellableRetail: Boolean(row.sellable_retail),
+      sellableWholesale: Boolean(row.sellable_wholesale),
+      overridden: Boolean(row.overridden),
+      baseUnit: String(row.base_unit),
+    });
+  }
+  return out;
+}
+
 /** Is this item sold wholesale ANYWHERE in the org? What a price list — an org-wide rate card —
  *  needs to know, since a rate is not quoted per store. */
 export async function sellableWholesaleAnywhere(tx: Tx, orgId: string, itemId: string): Promise<boolean> {

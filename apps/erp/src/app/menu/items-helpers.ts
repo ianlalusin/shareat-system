@@ -101,6 +101,10 @@ export interface PreviewRow {
   name: string;
   /** The store price (first menu hour); null = it has none here. */
   storeAmount: string | null;
+  /** A dayparted price this person may not set (only a super admin pairs menu hours): the batch would be refused on it. */
+  needsSuperAdmin?: boolean;
+  /** The extra-guest price of a bundle package: a rule must not take it below zero either. */
+  extraHeadAmount?: string | null;
 }
 export interface PreviewLine {
   id: string;
@@ -114,9 +118,10 @@ const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
 /** One line per ticked row: "Coke ₱150 → ₱155 online", "Coke: no store price here", "Coke ₱10 → below zero (refused)", or "Coke → not online". */
 export function batchPreview(rows: readonly PreviewRow[], rule: OnlineRule): PreviewLine[] {
   return rows.map((r) => {
+    if (r.needsSuperAdmin) return { id: r.id, text: `${r.name}: needs a super admin (it is priced by menu hours)`, problem: true };
     if (rule.kind === 'not_online') return { id: r.id, text: `${r.name} → not online`, problem: false };
     if (r.storeAmount === null) return { id: r.id, text: `${r.name}: no store price here`, problem: true };
-    const after = previewOnlinePrice(r.storeAmount, rule);
+    const after = previewOnlinePrice(r.storeAmount, rule, r.extraHeadAmount ?? null);
     if (after === null) return { id: r.id, text: `${r.name} ${peso(r.storeAmount)} → below zero (refused)`, problem: true };
     return { id: r.id, text: `${r.name} ${peso(r.storeAmount)} → ${peso(after)} online`, problem: false };
   });
@@ -125,12 +130,13 @@ export function batchPreview(rows: readonly PreviewRow[], rule: OnlineRule): Pre
 /** "6 items" / "1 item". */
 export const itemsWords = (n: number): string => `${n} ${n === 1 ? 'item' : 'items'}`;
 
-/** On hand as the row shows it: whole numbers plain, fractions to 2 places, "—" when stock is not tracked. */
-export function stockWords(onHand: string | null): string {
+/** On hand as the row shows it: whole numbers plain, fractions to 2 places, the base unit after the number ("12 kg", "48 pcs"), "—" when stock is not tracked. */
+export function stockWords(onHand: string | null, unit: string | null = null): string {
   if (onHand === null) return '—';
   const n = Number(onHand);
   if (!Number.isFinite(n)) return '—';
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+  const num = Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
+  return unit ? `${num} ${unit}` : num;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

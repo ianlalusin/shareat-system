@@ -136,6 +136,16 @@ describe('S4b - the batch preview', () => {
   });
 });
 
+describe('S4b - batch preview: who needs a super admin, and the extra-guest price', () => {
+  it('a row this person cannot price is a problem that says so [kills: Apply allowed on a row the domain refuses]', () => {
+    expect(batchPreview([{ id: 'd', name: 'Combo', storeAmount: '200.00', needsSuperAdmin: true }], { kind: 'pesos', amount: '5' })[0]).toMatchObject({ problem: true, text: expect.stringContaining('needs a super admin') });
+  });
+  it('a rule that takes the EXTRA-guest price below zero is a problem even when the main price is fine [kills: the preview ignoring extraHeadAmount]', () => {
+    expect(batchPreview([{ id: 'b', name: 'Bundle', storeAmount: '100.00', extraHeadAmount: '3.00' }], { kind: 'pesos', amount: '-5' })[0]).toMatchObject({ problem: true });
+    expect(batchPreview([{ id: 'b', name: 'Bundle', storeAmount: '100.00', extraHeadAmount: '3.00' }], { kind: 'pesos', amount: '-2' })[0]).toMatchObject({ problem: false });
+  });
+});
+
 describe('S4 - stock and flavour words', () => {
   it('stock: a dash when untracked, whole numbers plain, fractions to 2 places [kills: 0 shown for untracked]', () => {
     expect(stockWords(null)).toBe('—');
@@ -143,6 +153,10 @@ describe('S4 - stock and flavour words', () => {
     expect(stockWords('2.5')).toBe('2.5');
     expect(stockWords('0')).toBe('0');
     expect(stockWords('1.23456')).toBe('1.23');
+    expect(stockWords('12', 'kg')).toBe('12 kg');
+    expect(stockWords('48.000000', 'pcs')).toBe('48 pcs');
+    expect(stockWords('0', 'kg')).toBe('0 kg');
+    expect(stockWords(null, 'kg')).toBe('—');
   });
   it('used by N refills / packages [kills: singular/plural / the empty sentence]', () => {
     expect(flavourUsedWords(0, 0)).toBe('Not used by any refill or package');

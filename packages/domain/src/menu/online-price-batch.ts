@@ -66,8 +66,8 @@ export async function setOnlinePriceRuleBatch(actor: Actor, input: OnlinePriceBa
         }
         // A rule that would take the price below zero makes the item vanish online (resolveOfferPrice: rule_below_zero); say so now, naming it, instead of writing it.
         for (const s of storeRows) {
-          if (s.amount !== null && previewOnlinePrice(s.amount, input.rule) === null) {
-            throw refuse('setOnlinePriceRuleBatch: the rule goes below zero.', 'That would take its online price below zero.');
+          if (s.amount !== null && previewOnlinePrice(s.amount, input.rule, s.extraHeadAmount) === null) {
+            throw refuse('setOnlinePriceRuleBatch: the rule goes below zero.', `That would take the online price of ${name} below zero (the main price or the extra-guest price).`);
           }
         }
         let wrote = 0;

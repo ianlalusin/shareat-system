@@ -6,7 +6,7 @@
  * older page refuse exactly the same people. Each returns a result the row shows in words; `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { addFlavour, clearSoldOut, editFlavour, editMenuItem, markSoldOut, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
+import { addFlavour, clearSoldOutForRow, editFlavour, editMenuItem, markSoldOut, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
 import { menuRepo, refuse } from '@shareat/db';
 import { can } from '@shareat/auth';
 import { assertFieldRules } from '@shareat/domain';
@@ -60,15 +60,18 @@ export async function onlinePriceAction(fd: FormData): Promise<RowResult> {
 export async function soldOutTodayAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
   const soldOut = field(fd, 'soldOut') === '1';
+  let wrote = true;
   try {
     const storeId = needId(field(fd, 'storeId'));
     const menuItemId = needId(field(fd, 'itemId'));
     const rawVariant = field(fd, 'variantId');
     const variantId = rawVariant === '' ? null : needId(rawVariant);
-    await withOrgPrincipal(actor.orgId, (tx) => (soldOut ? markSoldOut(tx, actor, { storeId, menuItemId, variantId }) : clearSoldOut(tx, actor, { storeId, menuItemId, variantId })));
+    const r = await withOrgPrincipal(actor.orgId, (tx) => (soldOut ? markSoldOut(tx, actor, { storeId, menuItemId, variantId }) : clearSoldOutForRow(tx, actor, { storeId, menuItemId, variantId })));
+    wrote = r.wrote;
   } catch (err) {
     return fail(err);
   }
+  if (!soldOut && !wrote) return done('Nothing to clear: it was not marked sold out.');
   return done(soldOut ? 'Marked sold out for today. Every tablet greys it within seconds.' : 'Available again. Every tablet shows it within seconds.');
 }
 

@@ -5,7 +5,7 @@
  * one would be DEF-075 for the ninth time. If this ever becomes slow the answer is a materialised
  * view refreshed from these rows — derived, rebuildable, and still not authoritative.
  */
-import { and, asc, eq, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, sql } from 'drizzle-orm';
 import { stockMovements } from '../../schema/stock-ledger';
 import type { Tx } from '../client';
 import type { Quantity } from '@shareat/core/money';
@@ -137,6 +137,19 @@ export async function onHandByItemInStore(tx: Tx, storeId: string, itemId: strin
     .where(and(eq(stockMovements.storeId, storeId), eq(stockMovements.itemId, itemId)));
   if (!row || row.rows === 0) return null;
   return row.total;
+}
+
+/** `onHandByItemInStore` for MANY items in one query: a zero balance is KEPT ("0"), an item with no movement at all is absent (= not tracked, null). */
+export async function onHandByItemsInStore(tx: Tx, storeId: string, itemIds: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (itemIds.length === 0) return out;
+  const rows = await tx
+    .select({ itemId: stockMovements.itemId, total: sql<string>`coalesce(sum(${stockMovements.quantity}), 0)::text` })
+    .from(stockMovements)
+    .where(and(eq(stockMovements.storeId, storeId), inArray(stockMovements.itemId, [...itemIds])))
+    .groupBy(stockMovements.itemId);
+  for (const r of rows) out.set(r.itemId, r.total);
+  return out;
 }
 
 /** Every item with a non-zero balance in a store, for the low-stock list and the count sheet. */

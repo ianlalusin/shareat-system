@@ -94,6 +94,7 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   storePrice: '150.00',
   online: view,
   onHand: '24.000000',
+  onHandUnit: 'pcs',
   stationId: 'st1',
   isAddon: false,
   soldOut: false,
@@ -148,7 +149,8 @@ describe('Items tab - two prices on every row', () => {
   });
   it('stock on hand is shown, and a dash when untracked [kills: stock column missing / 0 for untracked]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
-    expect(text(host.querySelector(`#row-${V1}`))).toContain('24');
+    expect(text(host.querySelector(`#row-${V1} [title^="On hand"]`))).toBe('24 pcs');
+    expect(text(host)).toContain('Stock (base unit)');
     expect(text(host.querySelector(`#row-${V2} [title^="On hand"]`))).toBe('—');
   });
   it('the Add-on and Sold out today badges and switches reflect the row [kills: flags read from the wrong row]', async () => {
@@ -265,7 +267,40 @@ describe('Online price window', () => {
   });
 });
 
+describe('Online price window - an own price is kept', () => {
+  const own = { text: '₱160 (its own price)', amount: '160.00', kind: 'own' as const, figure: '' };
+  const props = { storeId: S, name: 'Coke', variantIds: [V1], view: own, storePrice: '150.00', lockedBecause: null as string | null };
+  const open = async () => {
+    const host = await mount(h(OnlinePriceCell, props));
+    await click(host.querySelector('[data-online-cell] button'));
+    return document.body;
+  };
+  it('opens on "Own price ₱160", NOT "Same as store"; Save with no change writes nothing and closes [kills: an own price silently replaced by Same as store on Save]', async () => {
+    const body = await open();
+    const select = body.querySelector('select') as HTMLSelectElement;
+    expect(select.value).toBe('own');
+    expect([...select.options].map((o) => o.textContent)).toEqual(['Own price ₱160', 'Same as store', 'Store price + or − pesos', 'Store price + or − percent', 'Not online']);
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    expect(calls).toHaveLength(0);
+    expect(body.querySelector('dialog[open]')).toBeNull();
+  });
+  it('a store-following row has no "Own price" option [kills: the option shown for every row]', async () => {
+    const host = await mount(h(OnlinePriceCell, { ...props, view }));
+    await click(host.querySelector('[data-online-cell] button'));
+    expect([...(document.body.querySelector('select') as HTMLSelectElement).options].some((o) => o.value === 'own')).toBe(false);
+  });
+});
+
 describe('Batch online pricing (S4b)', () => {
+  it('a row this person cannot batch-price (menu-hour pricing, not a super admin) has its checkbox disabled with the reason, and Select all skips it [kills: a tick the domain will refuse]', async () => {
+    const locked = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V2, name: 'Sprite', mayFlip: false })];
+    const host = await mount(h(ItemsTab, { data: { ...data, itemCategories: [{ id: 'cat-drinks', name: 'Drinks' }] } as unknown as OnePageData, rows: locked }));
+    const boxes = [...host.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
+    expect(boxes.map((b) => b.disabled)).toEqual([false, true]);
+    expect(host.querySelector(`#row-${V2} [title*="super admin"]`)).not.toBeNull();
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Select all in Drinks') ?? null);
+    expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(1);
+  });
   const tick = async (host: HTMLElement, name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
   it('no bar until something is ticked; then "Online price for 2 items" with a preview line each [kills: bar always shown / count wrong / preview missing]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));

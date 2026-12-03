@@ -87,6 +87,18 @@ describe('T-672 S4b setOnlinePriceRuleBatch', () => {
     expect(await onlineRows(c)).toBe(0);
   });
 
+  it('a bundle package: "-5 pesos" is fine on the 100.00 main price but takes the 3.00 extra-guest price below zero, so it is refused naming the package [kills: the below-zero check ignoring extraHeadAmount]', async () => {
+    const c = await cast('s4b-bundle');
+    const { variantId } = await rawItem(c, 'package', 'Unli Bundle');
+    await rawRule(c, variantId);
+    await asOrg(c.orgId, (tx) => setMenuOffer(c.admin, { storeId: c.storeA, variantId, channel: 'store', amount: '100.00', bundleHeads: 2, extraHeadAmount: '3.00' }, tx));
+    const r = await attempt(() => batch(c, [variantId], { kind: 'pesos', amount: '-5' }));
+    expectSentence(r, 'bundle extra-guest below zero');
+    expect((r.error as { userMessage: string }).userMessage).toContain('Unli Bundle');
+    expect(await onlineRows(c)).toBe(0);
+    expect((await batch(c, [variantId], { kind: 'pesos', amount: '-2' })).changed).toBe(1);
+  });
+
   it('the SAME capability as one at a time: a person without set_menu_price at the store is refused before anything is written; a manager of another store too [kills: gate dropped / gate at the wrong store]', async () => {
     const c = await cast('s4b-auth');
     const a = await variant(c, 'Coke', '150.00');

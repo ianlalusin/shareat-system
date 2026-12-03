@@ -45,7 +45,7 @@ export function describeOnlineRule(row: OnlineRowLike | null): string {
 }
 
 /** The peso amount (2-decimal text) an online rule gives for a store price, or null when it gives none (not online, or the rule would go below zero). */
-export function previewOnlinePrice(storeAmount: string, rule: OnlineRule): string | null {
+export function previewOnlinePrice(storeAmount: string, rule: OnlineRule, extraHeadAmount: string | null = null): string | null {
   const offer = ruleToOffer(rule);
   if (!offer) return null;
   const r = resolveOfferPrice({
@@ -56,7 +56,7 @@ export function previewOnlinePrice(storeAmount: string, rule: OnlineRule): strin
     extraHeadAmount: null,
     markupPercent: 'markupPercent' in offer ? offer.markupPercent : null,
     fixedMarkupAmount: 'fixedMarkupAmount' in offer ? offer.fixedMarkupAmount : null,
-    basis: { withdrawn: false, pricingMode: 'fixed', amount: storeAmount, bundleHeads: null, extraHeadAmount: null, markupPercent: null, fixedMarkupAmount: null },
+    basis: { withdrawn: false, pricingMode: 'fixed', amount: storeAmount, bundleHeads: null, extraHeadAmount, markupPercent: null, fixedMarkupAmount: null },
   });
   return 'amount' in r ? r.amount : null;
 }

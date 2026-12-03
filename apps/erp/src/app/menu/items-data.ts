@@ -28,6 +28,8 @@ export interface ItemRow {
   online: OnlineView;
   /** On hand at this store in the stock item's base unit; null = not tracked (a recipe dish, or never counted). */
   onHand: string | null;
+  /** The stock item's base unit ("kg", "pcs"): the number above is in it. Null when stock is not tracked. */
+  onHandUnit: string | null;
   stationId: string | null;
   isAddon: boolean;
   soldOut: boolean;
@@ -55,7 +57,7 @@ export interface FlavourRow {
 export interface ItemsData {
   items: ItemRow[];
   categories: { id: string; name: string }[];
-  /** À la carte dishes left off the list on purpose (wholesale-only, or no stock link at all), so the page can say so. */
+  /** À la carte ITEMS left off the list on purpose (wholesale-only, no stock link at all, or off and not sold here), so the page can say so. */
   leftOut: number;
 }
 
@@ -82,30 +84,32 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
   const { marks } = await soldOutToday(tx, orgId, store.id);
   const catalogItem = new Map(catalog.items.map((c) => [c.id, c]));
   const categoryName = new Map(sells.categories.map((c) => [c.id, c.name]));
-  const sellCache = new Map<string, StockSellability | null>();
-  const stockSellability = async (itemId: string): Promise<StockSellability | null> => {
-    if (!sellCache.has(itemId)) {
-      const r = await itemsRepo.sellabilityAt(tx, orgId, itemId, store.id);
-      sellCache.set(itemId, r ? { sellableRetail: r.sellableRetail, sellableWholesale: r.sellableWholesale } : null);
-    }
-    return sellCache.get(itemId) ?? null;
+  // Two batched reads for every stock item a "direct" rule links to (was one query per dish).
+  const directItemIds = [...new Set([...rules.values()].filter((r) => r.mode === 'direct' && r.itemId).map((r) => r.itemId as string))];
+  const sellability = await itemsRepo.sellabilityAtMany(tx, orgId, directItemIds, store.id);
+  const onHandOf = await stockLedgerRepo.onHandByItemsInStore(tx, store.id, directItemIds);
+  const stockSellability = (itemId: string): StockSellability | null => {
+    const r = sellability.get(itemId);
+    return r ? { sellableRetail: r.sellableRetail, sellableWholesale: r.sellableWholesale } : null;
   };
-  const onHandCache = new Map<string, string | null>();
 
   const rows: ItemRow[] = [];
-  let leftOut = 0;
+  // Left out is counted in ITEMS (an item with sizes is one item), and only an item with no listed size at all counts.
+  const notListed = new Set<string>();
+  const listed = new Set<string>();
   for (const it of alacarte) {
     const meta = catalogItem.get(it.itemId);
     if (!meta) continue;
     const many = it.variants.length > 1;
     for (const v of it.variants) {
       const rule = rules.get(v.variantId) ?? null;
-      const stock = rule?.mode === 'direct' && rule.itemId ? await stockSellability(rule.itemId) : undefined;
+      const stock = rule?.mode === 'direct' && rule.itemId ? stockSellability(rule.itemId) : undefined;
       const scope = listScope(rule ? { mode: rule.mode, ...(stock ? { stock } : {}) } : null, v.on);
       if (!scope.listed) {
-        if (scope.why !== 'off_and_not_retail') leftOut += 1;
+        notListed.add(it.itemId);
         continue;
       }
+      listed.add(it.itemId);
       const hoursWithoutPrice = v.on && sells.hasDayparts ? v.formSlots.filter((s) => s.amount === null).map((s) => s.daypartName ?? 'All day') : [];
       const setup: SetupRow = {
         itemId: it.itemId,
@@ -121,11 +125,8 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         notSoldHere: scope.notSoldHere && rule?.itemId ? { stockItemId: rule.itemId } : null,
       };
       const problems = needsSetup(setup, i.ctx);
-      let onHand: string | null = null;
-      if (rule?.mode === 'direct' && rule.itemId) {
-        if (!onHandCache.has(rule.itemId)) onHandCache.set(rule.itemId, await stockLedgerRepo.onHandByItemInStore(tx, store.id, rule.itemId));
-        onHand = onHandCache.get(rule.itemId) ?? null;
-      }
+      const onHand = rule?.mode === 'direct' && rule.itemId ? (onHandOf.get(rule.itemId) ?? null) : null;
+      const unit = rule?.mode === 'direct' && rule.itemId ? (sellability.get(rule.itemId)?.baseUnit ?? null) : null;
       const structural = v.on ? v.dayparted : sells.hasDayparts;
       rows.push({
         key: v.variantId,
@@ -139,6 +140,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         storePrice: v.formSlots[0]?.amount ?? null,
         online: onlineViewOf(i.offers, v.variantId, v.formSlots),
         onHand,
+        onHandUnit: unit,
         stationId: i.stationOf(it.itemId),
         isAddon: meta.soldInPackageSession,
         soldOut: isSoldOut(marks, it.itemId, v.variantId),
@@ -156,6 +158,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
     const mb = catalogItem.get(b.itemId);
     return ca - cb || (ma && mb ? compareMenuOrder(ma, mb) : 0) || a.name.localeCompare(b.name);
   });
+  const leftOut = [...notListed].filter((id) => !listed.has(id)).length;
   return { items: rows, categories: sells.categories, leftOut };
 }
 

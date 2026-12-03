@@ -54,6 +54,7 @@ export interface OnlinePriceCellProps {
   lockedBecause: string | null;
 }
 
+type WindowKind = RuleFields['kind'] | 'own';
 const KINDS: { value: RuleFields['kind']; label: string }[] = [
   { value: 'same', label: 'Same as store' },
   { value: 'pesos', label: 'Store price + or − pesos' },
@@ -82,14 +83,17 @@ export function OnlinePriceCell({ storeId, name, variantIds, view, storePrice, l
 }
 
 function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecause, onClose }: OnlinePriceCellProps & { onClose: () => void }) {
-  const startKind: RuleFields['kind'] = view.kind === 'none' ? 'not_online' : view.kind === 'own' ? 'same' : view.kind;
-  const [kind, setKind] = useState<RuleFields['kind']>(startKind);
+  // A typed own price is kept as it is: the window opens on "Own price ₱X", never on "Same as store" (which would silently replace it).
+  const startKind: WindowKind = view.kind === 'none' ? 'not_online' : view.kind;
+  const [kind, setKind] = useState<WindowKind>(startKind);
+  const options: { value: WindowKind; label: string }[] = view.kind === 'own' ? [{ value: 'own', label: `Own price ${view.amount ? peso(view.amount) : ''}`.trim() }, ...KINDS] : KINDS;
   const [sign, setSign] = useState<'+' | '-'>(view.figure.startsWith('-') ? '-' : '+');
   const [value, setValue] = useState(view.figure.replace(/^[-+]/, ''));
   const { pending, error, run } = useAnswer();
-  const parsed = ruleFromFields({ kind, sign, value });
-  const after = parsed.ok && storePrice !== null ? previewOnlinePrice(storePrice, parsed.rule) : null;
+  const parsed = ruleFromFields({ kind: kind === 'own' ? 'same' : kind, sign, value });
+  const after = parsed.ok && storePrice !== null && kind !== 'own' ? previewOnlinePrice(storePrice, parsed.rule) : null;
   const save = (): void => {
+    if (kind === 'own') return onClose(); // keeping the own price changes nothing: no write, no audit row
     if (!parsed.ok) return;
     run(() => onlinePriceAction(ruleForm(storeId, variantIds, parsed.rule)), onClose);
   };
@@ -110,15 +114,15 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
           <Button type="button" variant="secondary" icon={null} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" variant="primary" icon="save" disabled={pending || lockedBecause !== null || !parsed.ok} title={lockedBecause ?? undefined} onClick={save}>
+          <Button type="button" variant="primary" icon="save" disabled={pending || lockedBecause !== null || (kind !== 'own' && !parsed.ok)} title={lockedBecause ?? undefined} onClick={save}>
             Save online price
           </Button>
         </>
       }
     >
       <div className="space-y-3 text-sm">
-        <Select aria-label="How the online price follows the store price" value={kind} onChange={(e) => setKind(KINDS.find((k) => k.value === e.target.value)?.value ?? 'same')} className="w-full">
-          {KINDS.map((k) => (
+        <Select aria-label="How the online price follows the store price" value={kind} onChange={(e) => setKind(options.find((k) => k.value === e.target.value)?.value ?? 'same')} className="w-full">
+          {options.map((k) => (
             <option key={k.value} value={k.value}>
               {k.label}
             </option>
@@ -148,11 +152,12 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
           </div>
         )}
         {!parsed.ok && <p className="text-xs text-muted">{parsed.error}</p>}
-        {parsed.ok && storePrice !== null && kind !== 'not_online' && (
+        {parsed.ok && storePrice !== null && kind !== 'not_online' && kind !== 'own' && (
           <p className="text-sm" role="status">
             {after === null ? 'That would take the price below zero.' : `Customers pay ${peso(after)} online.`}
           </p>
         )}
+        {kind === 'own' && <p className="text-xs text-muted">It keeps its own online price and does not follow the store price. Choose another option to replace it.</p>}
         {kind === 'not_online' && <p className="text-xs text-muted">Not shown on the website or the app.</p>}
         {lockedBecause && <p className="text-xs text-muted">{lockedBecause}</p>}
       </div>

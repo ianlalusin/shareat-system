@@ -4,7 +4,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { menuRepo } from '@shareat/db';
+import { itemsRepo, menuRepo, stockLedgerRepo } from '@shareat/db';
 import { loadStoreSells, markSoldOut, setOnlinePriceRuleBatch, setMenuOffer } from '@shareat/domain';
 
 import { loadFlavours, loadItems } from '../../src/app/menu/items-data';
@@ -78,7 +78,7 @@ describe('T-672 S4 loadItems - the list\'s scope', () => {
     await rawRule(c, noStock.variantId);
     const { data } = await load(c);
     expect(data.items).toEqual([]);
-    expect(data.leftOut).toBe(1);
+    expect(data.leftOut).toBe(2); // the off wrong link now counts too (off_and_not_retail)
   });
 
   it('carries the add-on flag, today\'s sold-out mark, and the online price as a rule with its amount [kills: flags read wrong / online not loaded]', async () => {
@@ -107,6 +107,75 @@ describe('T-672 S4 loadItems - the list\'s scope', () => {
     const { data } = await load(c);
     expect(Number(data.items.find((r) => r.name === 'Water')!.onHand)).toBe(24);
     expect(data.items.find((r) => r.name === 'Juice')!.onHand).toBeNull();
+  });
+});
+
+describe('T-672 S4 loadItems - left out counts ITEMS', () => {
+  it('a no-stock dish with THREE sizes is ONE item left out, not three [kills: counting variants]', async () => {
+    const c = await cast('s4-leftitems');
+    const { itemId, variantId } = await rawItem(c, 'a_la_carte', 'Combo plate');
+    await rawRule(c, variantId);
+    for (const label of ['Small', 'Medium']) {
+      const [v] = await sql<{ id: string }[]>`insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by) values (${c.orgId}, ${itemId}, ${label}, false, 1, 'active', ${c.admin.personId}) returning id`;
+      await rawRule(c, v!.id);
+    }
+    const { data } = await load(c);
+    expect(data.items).toEqual([]);
+    expect(data.leftOut).toBe(1);
+  });
+});
+
+describe('T-672 S4 the two batched reads equal the per-item ones', () => {
+  it('sellabilityAtMany == sellabilityAt for retail, wholesale-only, a store override and a missing id; onHandByItemsInStore == onHandByItemInStore keeping a ZERO balance and omitting untracked, per store [kills: a batch that differs from the single read / a zero balance read as untracked / another store summed in]', async () => {
+    const c = await cast('s4-batch');
+    const retail = await stockItem(c, 'Batch retail', { retail: true, wholesale: false });
+    const wholesale = await stockItem(c, 'Batch wholesale', { retail: false, wholesale: true });
+    const overridden = await stockItem(c, 'Batch override', { retail: true, wholesale: false });
+    const never = await stockItem(c, 'Batch never counted', { retail: true, wholesale: false });
+    await sql`insert into store_item_sellability (org_id, store_id, item_id, sellable_retail, set_by) values (${c.orgId}, ${c.storeA}, ${overridden}, false, ${c.admin.personId})`;
+    const [t] = await sql<{ id: string }[]>`insert into location_types (org_id, code, name) values (${c.orgId}, ${uid('T').slice(0, 12)}, 'Stockroom') returning id`;
+    const mkLoc = async (storeId: string) => (await sql<{ id: string }[]>`insert into stock_locations (org_id, store_id, code, name, type_id, created_by) values (${c.orgId}, ${storeId}, 'STR', 'Stockroom', ${t!.id}, ${c.admin.personId}) returning id`)[0]!.id;
+    const locA = await mkLoc(c.storeA);
+    const locB = await mkLoc(c.storeB);
+    const move = (storeId: string, loc: string, item: string, qty: number) =>
+      sql`insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by) values (${c.orgId}, ${storeId}, ${loc}, ${item}, now(), ${qty}, 'manual_adjustment', 'admin', ${crypto.randomUUID()}, ${c.admin.personId})`;
+    await move(c.storeA, locA, retail, 10);
+    await move(c.storeA, locA, retail, -10); // counted, now exactly zero
+    await move(c.storeA, locA, wholesale, 7);
+    await move(c.storeA, locA, wholesale, 5);
+    await move(c.storeB, locB, wholesale, 500); // another store: must not count
+    const missing = crypto.randomUUID();
+    const ids = [retail, wholesale, overridden, never, missing];
+    await asOrg(c.orgId, async (tx) => {
+      const many = await itemsRepo.sellabilityAtMany(tx, c.orgId, ids, c.storeA);
+      for (const id of ids) {
+        const one = await itemsRepo.sellabilityAt(tx, c.orgId, id, c.storeA);
+        const m = many.get(id);
+        if (!one) expect(m).toBeUndefined();
+        else expect(m).toMatchObject({ isPurchasable: one.isPurchasable, sellableRetail: one.sellableRetail, sellableWholesale: one.sellableWholesale, overridden: one.overridden });
+      }
+      expect(many.get(overridden)).toMatchObject({ sellableRetail: false, overridden: true });
+      expect(many.get(retail)!.baseUnit).toBe('pcs');
+      expect((await itemsRepo.sellabilityAtMany(tx, c.orgId, [], c.storeA)).size).toBe(0);
+
+      const onHand = await stockLedgerRepo.onHandByItemsInStore(tx, c.storeA, ids);
+      for (const id of ids) expect(onHand.get(id) ?? null).toEqual(await stockLedgerRepo.onHandByItemInStore(tx, c.storeA, id));
+      expect(Number(onHand.get(retail))).toBe(0); // a zero balance is KEPT: counted, not "untracked"
+      expect(onHand.has(never)).toBe(false);
+      expect(Number(onHand.get(wholesale))).toBe(12);
+      expect((await stockLedgerRepo.onHandByItemsInStore(tx, c.storeA, [])).size).toBe(0);
+    });
+  });
+  it('the loader shows the base unit and a zero stays a zero, not a dash [kills: unit dropped / zero shown as untracked]', async () => {
+    const c = await cast('s4-unit');
+    const counted = await stockItem(c, 'Unit item', { retail: true, wholesale: false });
+    await directItem(c, 'Unit dish', counted, '30.00');
+    const [t] = await sql<{ id: string }[]>`insert into location_types (org_id, code, name) values (${c.orgId}, ${uid('T').slice(0, 12)}, 'Stockroom') returning id`;
+    const [loc] = await sql<{ id: string }[]>`insert into stock_locations (org_id, store_id, code, name, type_id, created_by) values (${c.orgId}, ${c.storeA}, 'STR', 'Stockroom', ${t!.id}, ${c.admin.personId}) returning id`;
+    for (const q of [3, -3]) await sql`insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by) values (${c.orgId}, ${c.storeA}, ${loc!.id}, ${counted}, now(), ${q}, 'manual_adjustment', 'admin', ${crypto.randomUUID()}, ${c.admin.personId})`;
+    const row = (await load(c)).data.items[0]!;
+    expect(row.onHandUnit).toBe('pcs');
+    expect(Number(row.onHand)).toBe(0);
   });
 });
 
