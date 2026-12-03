@@ -424,6 +424,9 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'kitchen/KitchenSections.tsx': { count: 3, reason: 'slaMinutes / sortOrder are ruled in the kitchen rule set, but this section is not on a CheckedForm yet (the S7 sweep owns that); T-570 marks them inputMode for the entry behaviour' },
   'payroll/rates/page.tsx': { count: 1, reason: 'dueDay is not in the payroll rule sets (the server validates 1-31); T-570 marks it inputMode' },
   'payroll/statutory-payments/new/page.tsx': { count: 1, reason: `lineAmount per agency: ${REPEATED}` },
+  // T-672 S2 — the one-page menu's controlled client fields: no form, no CheckedForm. Each saves through a server action that returns its refusal in words, and the domain re-checks the same MENU_PRICE_RULES before any write.
+  'menu/EditPackageWindow.tsx': { count: 4, reason: 'controlled window fields (price, guests covered, extra guest, sort order) saved by savePackageSetupAction; the domain field rules run on the server before any write' },
+  'menu/PackageControls.tsx': { count: 1, reason: 'the inline price cell: one controlled input, Enter saves through quickPriceAction, which runs MENU_PRICE_RULES and says a refusal under the cell' },
   'sales-days/SalesDayForm.tsx': { count: 2, reason: 'channel_* / tender_*: no field rule — judged by the salesDay.channels.tickedOrTyped business rule (T-504) and the domain parser' },
 };
 

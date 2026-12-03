@@ -3,11 +3,12 @@ import { cookies } from 'next/headers';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, FlashBanner, Input, SectionTabs } from '@/components/ui';
+import { Banner, Button, FlashBanner, Input, SectionTabs } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { isUuid, storesInScope, withOrgPrincipal } from './lib';
 import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
+import { PackagesTab } from './PackagesTab';
 import { LAST_STORE_COOKIE, RememberStore } from './RememberStore';
 
 export const metadata = { title: 'Menu - Shareat System' };
@@ -148,16 +149,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               </Link>
             </p>
           )}
-          {/* S1: the rows are read-only for now; S2 puts the price cell, kitchen select, switch and Edit window on them. */}
-          <ul className="divide-y divide-surface-border">
-            {rows.map((p) => (
-              <li key={p.itemId} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-                <span className="min-w-0 flex-1 font-semibold">{p.name}</span>
-                <span className="text-xs text-muted">{p.hoursText}</span>
-                {p.status === 'off' ? <Badge tone="closed" label="Off" /> : p.status === 'needs_setup' ? <Badge tone="warning" label={`Needs setup · ${p.problems.filter((x) => !x.info).length}`} /> : <Badge tone="success" label="Ready" />}
-              </li>
-            ))}
-          </ul>
+          <PackagesTab data={data} rows={rows} openEdit={sp.edit && isUuid(sp.edit) ? sp.edit : null} />
+          <p className="text-xs text-muted">Price edits save on Enter and show on the tablets within a minute.</p>
         </section>
       ) : (
         <p className="text-sm">

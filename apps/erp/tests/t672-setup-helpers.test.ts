@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { customersWillSee, isReady, needsSetup, needsSetupCount, problemCount, rowStatus, willSeeLines, type RefillHere, type SetupRow, type WillSeeItem } from '../src/app/menu/setup-helpers';
 
 const item = (id: string, name: string, sortOrder: number, refillIsSide = false): WillSeeItem => ({ id, name, sortOrder, refillIsSide });
-const ITEMS = [item('z1', 'Pork', 30), item('a1', 'Chicken', 10), item('m1', 'Beef', 20), item('r1', 'Rice', 40, true), item('c1', 'Cheese', 5, true), item('x1', 'Seafood', 50)];
+const ITEMS = [item('a1', 'Pork', 30), item('z1', 'Chicken', 10), item('m1', 'Beef', 20), item('r1', 'Rice', 40, true), item('c1', 'Cheese', 5, true), item('x1', 'Seafood', 50)];
 
 describe('customersWillSee', () => {
   it('lists only the refills the package lists, meats and sides apart [kills: listing every refill / mixing sides into meats]', () => {
