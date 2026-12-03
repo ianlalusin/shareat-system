@@ -3,7 +3,7 @@
 /**
  * T-671 S5 - "Add items" on a server's phone (v1's AddonsPOSModal): add-ons / a la carte to the OPEN table picked on the Refills tab, never a package. The menu comes from a
  * Server Action (a phone holds no snapshot); the picker is the till's own MenuPicker with packages hidden, behind a search box for a long list. Send is one `addLines`
- * (`addAddonsAction`), online only; the server prices it and judges the right. A resend after a lost answer carries the SAME line ids, so it is never written twice.
+ * (`addAddonsAction`) on a phone (needs the internet), or ONE `lines.added` outbox event on the paired tablet (works offline, like the till; v1 adds add-ons offline); the server prices it and judges the right. A resend after a lost answer carries the SAME line ids, so it is never written twice.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
@@ -13,6 +13,9 @@ import { MenuPicker } from '../_orders/MenuPicker';
 import type { MenuLike } from '../_orders/menu-filter';
 import type { CartLine } from '../_orders/payloads';
 import { addAddonsAction, addonMenuAction } from '../refills/actions';
+import { enqueue } from '@/lib/pos-device';
+import { usePos } from '../_shell/pos-context';
+import { actingPersonId, addLinesEvent, submitPosEvent } from '../_orders/payloads';
 import { addonLines, addonMenu } from './addons';
 
 const NO_CONNECTION = 'That did not send. Check the internet and try again.';
@@ -22,7 +25,12 @@ const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full bor
 const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { storeId: string; sessionId: string; label: string; onClose: () => void; onSent: (text: string) => void }) {
-  const [menu, setMenu] = useState<MenuLike | null>(null);
+  const pos = usePos();
+  const paired = pos?.paired ?? false;
+  // The paired tablet reads its cached snapshot (offline too); a phone asks the server.
+  const cached = paired ? ((pos?.ordersSnapshot?.menu ?? null) as MenuLike | null) : null;
+  const [fetched, setFetched] = useState<MenuLike | null>(null);
+  const menu = cached ?? fetched;
   const [cart, setCart] = useState<CartLine[]>([]);
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,11 +38,12 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
   const ids = useRef<string[]>([]);
 
   useEffect(() => {
+    if (cached) return;
     let stopped = false;
     void addonMenuAction({ storeId }).then(
       (r) => {
         if (stopped) return;
-        if (r.ok) setMenu(r.menu as MenuLike);
+        if (r.ok) setFetched(r.menu as MenuLike);
         else setProblem(r.error);
       },
       () => !stopped && setProblem(NO_CONNECTION),
@@ -42,7 +51,7 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
     return () => {
       stopped = true;
     };
-  }, [storeId]);
+  }, [storeId, cached]);
 
   const shown = useMemo(() => (menu ? addonMenu(menu, search) : null), [menu, search]);
   const change = (next: CartLine[]) => ((ids.current = []), setCart(next)); // a changed cart is a new request: new line ids
@@ -54,8 +63,15 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
     try {
       let n = 0;
       const lines = addonLines({ cart, menu, newId: () => (ids.current[n++] ??= newDeviceId()) });
-      const r = await addAddonsAction({ storeId, sessionId, lines });
-      if (!r.ok) return setProblem(r.error);
+      if (paired && pos) {
+        let k = 0;
+        const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
+        const stored = await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, addLinesEvent({ personId, menu, now: new Date(), sessionId, heads: 1, cart, newId: () => lines[k++]!.lineId }));
+        if (!stored.ok) return setProblem(stored.message);
+      } else {
+        const r = await addAddonsAction({ storeId, sessionId, lines });
+        if (!r.ok) return setProblem(r.error);
+      }
       ids.current = [];
       onSent(`Sent to the kitchen · ${label}`);
       onClose();

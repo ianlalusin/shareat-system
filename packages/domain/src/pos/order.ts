@@ -7,7 +7,7 @@
  * with the same content writes nothing; with different content it is refused.
  */
 import { randomUUID } from 'node:crypto';
-import { add, money, type Money } from '@shareat/core/money';
+import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { standLabel } from './stand-label';
@@ -204,6 +204,7 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
 
+const PHONE_NO_PRICE = 'This item has no price set, so it cannot be added from a phone. Ask at the till.';
 const PHONE_NO_PACKAGE = 'A package is sold at the till. A phone adds add-ons only.';
 const ONE_PACKAGE = 'This table already has a package. To change it, cancel the package line first.';
 
@@ -281,7 +282,10 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
         written.push({ ...common, id: s.lineId, kind: 'package', name: base, qty: s.qty, unitPrice: unit });
       }
     } else {
-      written.push({ ...common, id: s.lineId, kind: 'item', name: base, qty: s.qty, unitPrice: add(money(offer.amount), delta) });
+      const unit = add(money(offer.amount), delta);
+      // T-671 S5: v1's add-on modal refuses a price of 0 or less; so does the server phone (the tablet outbox replays through here too).
+      if (addOnsOnly && compare(unit, ZERO) <= 0) throw refuse('pos: add-on without a price', PHONE_NO_PRICE);
+      written.push({ ...common, id: s.lineId, kind: 'item', name: base, qty: s.qty, unitPrice: unit });
     }
   }
   await posV2Repo.insertLines(tx, written);

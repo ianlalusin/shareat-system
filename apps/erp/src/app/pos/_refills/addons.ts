@@ -3,26 +3,39 @@
  * The money and the rules stay in the domain: `addLines` re-prices every line, and refuses a package from a person who holds `request_pos_refill` and not `record_sale`.
  * The phone never offers a package (v1 lists none); a cashier's tablet keeps its own Orders tab ("Add items") and does not use this.
  */
+import { standLabel } from '@shareat/domain/pos/stand-label';
 import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
 import type { CartLine } from '../_orders/payloads';
 
-export const ADDON_PHONE_OFFLINE_NOTE = 'Adding items needs the internet on this phone. Ask at the till.';
 export const ADDON_NO_PACKAGE = 'A package is sold at the till. A phone adds add-ons only.';
 export const ADDON_PICK_SOMETHING = 'Pick at least one item first.';
 /** The most a request may carry (the domain's own limit is 100 lines). */
 export const ADDON_MAX_LINES = 100;
 
-/** The phone's "Add items": a phone (no pairing) whose person may ask for refills (the Server position's right), online. The tablet adds through its Orders tab. */
-export function addonAccess(a: { held: ReadonlySet<string>; paired: boolean; online: boolean }): { canAdd: boolean; note: string | null } {
-  if (a.paired || !a.held.has('request_pos_refill')) return { canAdd: false, note: null };
-  return a.online ? { canAdd: true, note: null } : { canAdd: false, note: ADDON_PHONE_OFFLINE_NOTE };
+/**
+ * "Add items" (v1's AddonsPOSModal, offered on EVERY open table like v1's SessionCard): a person who may ask for refills (the Server position's right). A paired tablet sends it through
+ * the outbox (`lines.added`), so it works offline like the till; a phone (no pairing) is a Server Action and needs the internet.
+ */
+export function addonAccess(a: { held: ReadonlySet<string>; paired: boolean; online: boolean }): { canAdd: boolean } {
+  return { canAdd: a.held.has('request_pos_refill') && (a.paired || a.online) };
 }
 
-/** The menu the phone's picker sees: no package at all, and (with a search) only the items whose name has every typed word. A category left empty goes with its items. */
+/** Every open dine-in table of the store (v1 lists all of them, a la carte only ones too), by stand number. Rows are the state poll's `openStands`. */
+export function addonTables(rows: readonly { sessionId: string; standNumber: number | null; standName?: string | null; mode?: string }[] | null): { sessionId: string; standNumber: number; standName: string | null; label: string }[] {
+  return (rows ?? [])
+    .filter((r) => r.mode !== 'take_out' && r.standNumber !== null)
+    .map((r) => ({ sessionId: r.sessionId, standNumber: r.standNumber as number, standName: r.standName ?? null, label: standLabel({ number: r.standNumber as number, name: r.standName }) }))
+    .sort((a, b) => a.standNumber - b.standNumber);
+}
+
+/**
+ * The menu the picker sees: add-ons only, like v1 (store-context `isAddon` + active), and no package. v2's flag for an add-on is `soldInPackageSession` (menu.ts: "sold in a package session";
+ * the till's pickerCatalog shows an item with it while a package is open; GLOSSARY: addon = an extra item bought during a package session). With a search, only names with every typed word.
+ */
 export function addonMenu(menu: MenuLike, search = ''): MenuLike {
   const m = asStoreMenu(menu);
   const words = search.toLowerCase().split(/\s+/).filter((w) => w !== '');
-  const items = m.items.filter((i) => i.itemType !== 'package' && words.every((w) => i.name.toLowerCase().includes(w)));
+  const items = m.items.filter((i) => i.itemType === 'a_la_carte' && i.soldInPackageSession && words.every((w) => i.name.toLowerCase().includes(w)));
   return { ...m, items };
 }
 

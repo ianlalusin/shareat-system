@@ -23,7 +23,7 @@ import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { serveAllAction } from '../kitchen/actions';
 import { confirmHeadsAction, requestRefillAction } from '../refills/actions';
 import { refillAccess } from './access';
-import { addonAccess } from './addons';
+import { addonAccess, addonTables } from './addons';
 import { PhoneAddons } from './PhoneAddons';
 import { headsRows, typedHeads, type HeadsSource } from './heads';
 import { refillEvent, refillRequestInput, splitCart, stepQty } from './payloads';
@@ -57,7 +57,7 @@ export function Refills() {
   const [heads, setHeads] = useState<Record<string, string>>({});
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  // T-671 S5: the table whose phone "Add items" panel is open.
+  // T-671 S5: the open table whose "Add items" panel is open (any open dine-in table, like v1's SessionCard).
   const [adding, setAdding] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
@@ -66,6 +66,8 @@ export function Refills() {
   const pendingIds = useRef<string[]>([]);
   const rawTables = (pos?.refillTables ?? null) as (RefillTableSource & HeadsSource)[] | null;
   const tables = useMemo(() => refillTables(rawTables ?? []), [rawTables]);
+  const openStands = (pos?.openStands ?? null) as Parameters<typeof addonTables>[0];
+  const openTables = useMemo(() => addonTables(openStands), [openStands]);
   const tickets = (pos?.refillQueue ?? null) as KitchenTicket[] | null;
   const labels = () => Object.fromEntries(tables.map((t) => [t.sessionId, standShortLabel({ number: t.standNumber, name: t.standName }) ?? String(t.standNumber)]));
   const printOutage = useOutagePrint(pos, labels);
@@ -287,7 +289,7 @@ export function Refills() {
               ) : tables.length === 0 ? (
                 <p className="text-sm text-muted">No table with a package is open.</p>
               ) : (
-                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), setAdding(null), pendingIds.current = [],setWarned(false), setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
+                <RefillStandRow tables={tables} selectedSessionId={selected} onSelect={(id) => (setSelected(id), pendingIds.current = [],setWarned(false), setQtys({}), setFlavours({}), setNotes({}), setSent(null))} />
               )}
               {table ? (
                 <>
@@ -307,15 +309,6 @@ export function Refills() {
                 ) : null}
                 </>
               ) : null}
-              {table && addon.canAdd && storeId ? (
-                adding === table.sessionId ? (
-                  <PhoneAddons storeId={storeId} sessionId={table.sessionId} label={table.label} onClose={() => setAdding(null)} onSent={setSent} />
-                ) : (
-                  <button type="button" data-erp-size="free" className={CONFIRM} onClick={() => (setSent(null), setAdding(table.sessionId))}>
-                    Add items · {table.label}
-                  </button>
-                )
-              ) : null}
               {needsFlavour ? <p className="text-sm text-muted">Choose a flavour for each meat that needs one.</p> : null}
               {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
               {pickedWarnings.length > 0 ? (
@@ -332,6 +325,23 @@ export function Refills() {
           ) : (
             <p className="text-sm text-muted">{access.note ? 'Asking for a refill is paused until the internet is back.' : 'Your sign-in cannot ask for refills.'}</p>
           )}
+
+          {addon.canAdd && storeId ? (
+            <section aria-label="Add items" className="space-y-3 border-t border-surface-border pt-4">
+              <h2 className="text-lg font-semibold">Add items</h2>
+              <p className="text-sm text-muted">Add-ons for any open table.</p>
+              {openStands === null ? (
+                <p className="text-sm text-muted">Waiting for the open tables…</p>
+              ) : openTables.length === 0 ? (
+                <p className="text-sm text-muted">No table is open.</p>
+              ) : (
+                <RefillStandRow tables={openTables} selectedSessionId={adding} onSelect={(id) => (setSent(null), setAdding(id))} />
+              )}
+              {adding && openTables.some((t) => t.sessionId === adding) ? (
+                <PhoneAddons key={adding} storeId={storeId} sessionId={adding} label={openTables.find((t) => t.sessionId === adding)!.label} onClose={() => setAdding(null)} onSent={setSent} />
+              ) : null}
+            </section>
+          ) : null}
 
           {access.canConfirmHeads && rawTables !== null ? (
             <section aria-label="Heads" className="space-y-3 border-t border-surface-border pt-4">
