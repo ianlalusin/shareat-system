@@ -161,7 +161,7 @@ export default async function MenuPricesPage({ searchParams }: { searchParams: P
               What this store sells: switch items on or off
             </Link>
             {canHours && (
-              <Link href={`/menu/hours?store=${store.id}`} className={NAV_LINK}>
+              <Link href={`/menu?store=${store.id}&tab=hours`} className={NAV_LINK}>
                 Change the menu hours
               </Link>
             )}

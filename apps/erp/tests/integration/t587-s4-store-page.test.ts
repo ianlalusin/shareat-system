@@ -201,7 +201,7 @@ describe('T-587 S4 - store page', () => {
       const names = links.map((l) => l.text);
       expect(names).toEqual(['Kitchen stations', 'Menu hours', 'Sales channels and payouts', 'Old POS (v1) link', 'Cash settings']);
       for (const l of links) expect(l.cls, l.text).toMatch(/\bmin-h-11\b/);
-      expect(html).toContain(`href="/kitchen?store=${f.storeId}"`);
+      expect(html).toContain(`href="/menu?store=${f.storeId}&amp;tab=kitchen"`);
       expect(html).toContain(`href="/settings/pos-link?store=${f.storeId}"`);
     },
     60_000,

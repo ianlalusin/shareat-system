@@ -93,11 +93,14 @@ describe('T-672 S1 - the page', () => {
     expect(html).not.toContain(`What ${b!.name}`);
   });
 
-  it('an unbuilt tab says so in one line and links to today\'s page [kills: a dead tab]', async () => {
+  it('the Hours and Kitchen stations tabs are real screens now, not a pointer to another page (T-672 S5) [kills: a dead tab]', async () => {
     const w = await world('t672-tab');
-    const html = await render(PAGE, w.c.admin, { search: { store: w.c.storeA, tab: 'hours' } });
-    expect(plain(html)).toContain('Menu hours are still on their own page.');
-    expect(html).toContain('href="/menu/hours"');
+    for (const tab of ['hours', 'kitchen']) {
+      const html = await render(PAGE, w.c.admin, { search: { store: w.c.storeA, tab } });
+      expect(plain(html)).not.toContain('still on their own page');
+      expect(html).not.toContain('href="/menu/hours"');
+      expect(html).not.toContain('href="/kitchen"');
+    }
   });
 
   it('?edit= opens the window with "Customers will see" in the ARRANGED order, and names the refill that cannot be served here [kills: id order / a ticked-but-blocked refill unmarked]', async () => {

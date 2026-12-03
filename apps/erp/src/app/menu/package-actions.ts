@@ -7,8 +7,10 @@
  * Each returns a result the row shows in words instead of redirecting: an inline edit must keep the person where they are. `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { editMenuItem, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
+import { editMenuItem, listKitchenSetup, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
+import { movedWords } from './hours-kitchen-helpers';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
+import { authorize } from '@shareat/auth';
 import { menuRepo, refuse, type Tx } from '@shareat/db';
 import { requireActor } from '../../lib/session';
 import { isUuid, menuErrorMessage, withOrgPrincipal } from './lib';
@@ -188,4 +190,36 @@ export async function saveRefillFlavoursAction(fd: FormData): Promise<RowResult>
     return fail(err);
   }
   return done('Flavours saved. The tablets show it within a minute.');
+}
+
+const MAX_BULK_KITCHEN = 500;
+
+/** T-672 S5 - "Move N items to <station>" on the Kitchen stations tab: every ticked item in ONE transaction (all or nothing), each through the same domain gate as the row select. */
+export async function bulkKitchenAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  let moved = 0;
+  let station = 'that station';
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const stationId = needId(field(fd, 'stationId'));
+    const ids = fd.getAll('itemId').filter((v): v is string => typeof v === 'string').map(needId);
+    if (ids.length === 0) throw refuse('menuOnePage: nothing ticked.', 'Tick the items to move first.');
+    if (ids.length > MAX_BULK_KITCHEN) throw refuse('menuOnePage: too many ticked.', `Too many items ticked at once. Move up to ${MAX_BULK_KITCHEN} at a time.`);
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      // The gate runs first, so an item already at the station (the no-op below) cannot tell a caller without the right where it is.
+      await authorize(tx, actor, 'manage_store_settings', { storeId });
+      const setup = await listKitchenSetup(tx, actor, { storeId });
+      station = setup.stations.find((s) => s.id === stationId)?.name ?? station;
+      const current = new Map(setup.offeredItems.map((i) => [i.itemId, i.stationId]));
+      for (const menuItemId of [...new Set(ids)]) {
+        if (!current.has(menuItemId)) throw refuse('menuOnePage: item not sold here.', 'One of the ticked items is not sold at this store any more. Reload the page.');
+        if (current.get(menuItemId) === stationId) continue;
+        const { wrote } = await setKitchenRoute(tx, actor, { storeId, menuItemId, stationId });
+        if (wrote) moved++;
+      }
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(movedWords(moved, station));
 }

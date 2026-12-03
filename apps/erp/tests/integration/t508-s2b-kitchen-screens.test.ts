@@ -109,15 +109,17 @@ const routes = async (storeId: string) =>
 /** The people who may NOT write: staff, and a manager scoped to another store. Each must end in an error banner and no write. */
 const refused = (f: Fx) => [['staff', f.staff], ['manager of another store', f.managerB]] as const;
 
-// The add-station form's label: rendered only to someone who may manage the store's kitchen (KitchenSections).
-const NEW_STATION_FORM = 'New station name';
+// The Add station button: rendered only to someone who may manage the store's kitchen (the Kitchen stations tab of /menu, T-672 S5).
+const NEW_STATION_FORM = 'Add station';
 
 describe('T-508 S2b - station actions', () => {
   it('admin and the store manager add a station', async () => {
     const f = await fixture('create');
     for (const [who, name] of [[f.admin, 'Dessert'], [f.managerA, 'Salad']] as const) {
       const o = await post(who, 'createKitchenStationAction', form({ storeId: f.storeA, name, slaMinutes: '7' }));
-      expect(o.path).toBe('/kitchen');
+      expect(o.path).toBe('/menu');
+      expect(o.nav.get('tab'), 'it comes back to the Kitchen stations tab').toBe('kitchen');
+      expect(o.nav.get('store')).toBe(f.storeA);
       expect(o.flash.error).toBeUndefined();
       expect(o.flash.ok).toBeTruthy();
     }
@@ -238,51 +240,72 @@ describe('T-508 S2b - routing actions', () => {
 
 async function render(who: Who, storeId?: string): Promise<string> {
   h.actor = who;
-  const Page = (await import('../../src/app/kitchen/page')).default;
-  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve(storeId ? { store: storeId } : {}) })) as never);
+  const Page = (await import('../../src/app/menu/page')).default;
+  return renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ tab: 'kitchen', ...(storeId ? { store: storeId } : {}) }) })) as never);
 }
+const rowOf = (html: string, itemId: string): string => html.split(`id="route-${itemId}"`)[1]?.split('</li>')[0] ?? '';
 
-describe('T-508 S2b - the /kitchen page by role', () => {
-  it('admin and the store manager see the panels; the warning panel lists exactly the unrouted offered items', async () => {
+describe('T-508 S2b / T-672 S5 - the Kitchen stations tab of /menu by role', () => {
+  it('admin and the store manager see the stations and the routing; the items with no station are listed as needing one, first', async () => {
     const f = await fixture('render');
     await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${f.orgId}, ${f.storeA}, ${f.pork}, ${f.grill}, ${f.admin.personId})`;
     for (const who of [f.admin, f.managerA]) {
       const html = await render(who, f.storeA);
-      expect(html).toContain('Kitchen stations');
-      expect(html).toContain('Kitchen routing');
-      expect(html).toContain('Not on the POS yet');
-      const panel = html.split('data-testid="not-on-pos"')[1]!.split('</ul>')[0]!;
-      expect(panel).toContain('Squid');
-      expect(panel).toContain('Cola');
-      expect(panel, 'routed item is not listed').not.toContain('Pork belly');
-      expect(panel, 'an item with no offer here is not listed').not.toContain('Beef slice');
+      expect(html).toContain('Stations');
+      expect(html).toContain('Routing');
+      expect(html).toContain('Needs a station · 2');
+      expect(rowOf(html, f.squid)).toContain('No station');
+      expect(rowOf(html, f.cola)).toContain('No station');
+      expect(rowOf(html, f.pork), 'a routed item is Ready').toContain('Ready');
+      expect(html.indexOf(`id="route-${f.squid}"`), 'no-station items come first').toBeLessThan(html.indexOf(`id="route-${f.pork}"`));
+      expect(html, 'an item with no offer here is not listed').not.toContain('Beef slice');
     }
   });
 
-  it('a manager goes straight to their only store; a store they do not hold is refused', async () => {
+  it('a manager lands on their only store; a store they do not hold never shows its kitchen', async () => {
     const f = await fixture('render-scope');
     expect(await render(f.managerA)).toContain(NEW_STATION_FORM);
-    expect(await render(f.managerB, f.storeA)).toContain('This store is not available to you.');
-    expect(await render(f.managerA, f.storeB)).toContain('This store is not available to you.');
+    // The one page falls back to a store the person holds: manager B asking for store A is shown store B (which has no kitchen items), never A's.
+    const other = await render(f.managerB, f.storeA);
+    expect(other).not.toContain('Squid');
+    expect(other).not.toContain('Pork belly');
     expect(await render(f.admin, f.storeB)).toContain(NEW_STATION_FORM);
   });
 
-  it('staff and a manager of another store see no kitchen controls', async () => {
+  it('staff see no kitchen controls; a manager of another store is shown their own store, never this one', async () => {
     const f = await fixture('render-no');
-    for (const who of [f.staff, f.managerB]) {
-      const html = await render(who, f.storeA);
-      // T-587: the page heading is "Kitchen stations" for everyone (it sits above the warning), so the heading text proves nothing.
-      // The goal is NO CONTROLS: the add-station form is a control only a manager sees, and the manager case above asserts it IS there.
-      expect(html).not.toContain(NEW_STATION_FORM);
-      expect(html).not.toContain('Kitchen routing');
-      expect(html).not.toContain('Not on the POS yet');
-    }
+    // The goal is NO CONTROLS: the Add station button and the bulk bar are controls only a manager of the store being shown sees.
+    const staff = await render(f.staff, f.storeA);
+    expect(staff).not.toContain(NEW_STATION_FORM);
+    expect(staff).not.toContain('Move the ticked items');
+    expect((staff.match(/<input[^>]*type="checkbox"[^>]*disabled/g) ?? []).length, 'the tick boxes are drawn disabled').toBeGreaterThan(0);
+    // The one page falls back to a store the person holds, so manager B asking for A never sees A's kitchen.
+    const other = await render(f.managerB, f.storeA);
+    expect(other).not.toContain('Squid');
+    expect(other).not.toContain('Pork belly');
   });
 
-  it('no warning panel once everything offered is routed', async () => {
+  it('no needs-a-station group once everything offered is routed', async () => {
     const f = await fixture('render-clear');
     await post(f.admin, 'setKitchenCategoryAction', form({ storeId: f.storeA, categoryId: f.grillCat, stationId: f.grill }));
     await post(f.admin, 'saveKitchenRoutingAction', form({ storeId: f.storeA, [`route_${f.cola}`]: f.bar }));
-    expect(await render(f.admin, f.storeA)).not.toContain('Not on the POS yet');
+    expect(await render(f.admin, f.storeA)).not.toContain('Needs a station ·');
+  });
+});
+
+describe('T-672 S5 - the old /kitchen address lands on the tab', () => {
+  it('keeps the store, drops a forged one, and is gated like the page it replaces', async () => {
+    const f = await fixture('moved');
+    h.actor = f.admin;
+    const Page = (await import('../../src/app/kitchen/page')).default;
+    const go = async (search: { store?: string }) => outcomeOf(await captureRedirect(async () => void (await Page({ searchParams: Promise.resolve(search) }))));
+    const kept = await go({ store: f.storeA });
+    expect(kept.path).toBe('/menu');
+    expect(kept.nav.get('store')).toBe(f.storeA);
+    expect(kept.nav.get('tab')).toBe('kitchen');
+    const forged = await go({ store: "x'; drop table stores" });
+    expect(forged.path).toBe('/menu');
+    expect(forged.nav.get('store')).toBeNull();
+    expect(forged.nav.get('tab')).toBe('kitchen');
   });
 });

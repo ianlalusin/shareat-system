@@ -7,6 +7,7 @@ import { can, type Actor } from '@shareat/auth';
 import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
 import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, type SellsItem, type SellsSlot } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
+import { routingOrder } from './hours-kitchen-helpers';
 import { listOverviewItems } from './lib';
 import { loadFlavours, loadItems, type FlavourRow, type ItemRow } from './items-data';
 import { onlineViewOf, type OnlineView } from './online-data';
@@ -23,6 +24,42 @@ export const TAB_LABEL: Record<MenuTab, string> = {
   kitchen: 'Kitchen stations',
 };
 export const readTab = (v: string | undefined): MenuTab => TABS.find((t) => t === v) ?? 'packages';
+
+/** One menu hour of this store for the Hours tab (the store's own clock, 'HH:MM'; days 0 = Sunday). */
+export interface HourRow {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  days: number[];
+  /** Items with a store price in this slot. */
+  pricedItems: number;
+}
+export interface RetiredHour {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+  days: number[];
+}
+/** One item of this store's kitchen routing. */
+export interface RoutingRow {
+  itemId: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  /** null = no station (the item stays off the POS). */
+  stationId: string | null;
+}
+export interface StationRow {
+  id: string;
+  name: string;
+  slaMinutes: number;
+  printOnOutage: boolean;
+  sortOrder: number;
+  /** Items that cook here. */
+  itemCount: number;
+}
 
 export interface StationChoice {
   id: string;
@@ -117,6 +154,12 @@ export interface OnePageData {
   itemsLeftOut: number;
   flavours: FlavourRow[];
   flavourGroupId: string | null;
+  /** The Hours tab: this store's active menu hours, newest rule last as the clock runs; retired ones are listed apart. */
+  hourRows: HourRow[];
+  retiredHours: RetiredHour[];
+  /** The Kitchen stations tab: the stations and every priced item with its station, items with NO station first. */
+  stationRows: StationRow[];
+  routing: RoutingRow[];
   counts: Record<MenuTab, number | null>;
   setupCounts: Record<MenuTab, number>;
 }
@@ -138,6 +181,16 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
   const offers = await menuRepo.offersInForce(tx, store.id, await menuRepo.dbNow(tx));
   const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
   const hours = daypartRows.filter((d) => d.status === 'active');
+  const hm = (t: string): string => t.slice(0, 5);
+  const hourRows: HourRow[] = hours.map((d) => ({
+    id: d.id,
+    name: d.name,
+    start: hm(d.startTime),
+    end: hm(d.endTime),
+    days: [...d.days],
+    pricedItems: sells.items.filter((i) => i.variants.some((v) => v.formSlots.some((sl) => sl.daypartId === d.id && sl.amount !== null))).length,
+  }));
+  const retiredHours: RetiredHour[] = daypartRows.filter((d) => d.status === 'retired').map((d) => ({ id: d.id, name: d.name, start: hm(d.startTime), end: hm(d.endTime), days: [...d.days] }));
 
   const missingRule = new Map(overview.map((o) => [o.id, o.missingRule]));
   const catalogItem = new Map(catalog.items.map((i) => [i.id, i]));
@@ -148,6 +201,10 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     const s = routeOf.get(itemId);
     return s && stationIds.has(s) ? s : null;
   };
+  const routing: RoutingRow[] = routingOrder(
+    kitchen.offeredItems.map((i) => ({ itemId: i.itemId, name: i.name, categoryId: i.categoryId, categoryName: i.categoryName, stationId: i.stationId && stationIds.has(i.stationId) ? i.stationId : null })),
+  );
+  const stationRows: StationRow[] = kitchen.stations.map((st) => ({ id: st.id, name: st.name, slaMinutes: st.slaMinutes, printOnOutage: st.printOnOutage, sortOrder: st.sortOrder, itemCount: routing.filter((r) => r.stationId === st.id).length }));
 
   // Refills at this store, for "refill_not_here" and the window's ticked-but-blocked marks.
   const refills = new Map<string, RefillHere>();
@@ -308,7 +365,11 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     itemsLeftOut: itemsData.leftOut,
     flavours: flavourData.rows,
     flavourGroupId: flavourData.groupId,
-    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: null, kitchen: null },
-    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: 0 },
+    hourRows,
+    retiredHours,
+    stationRows,
+    routing,
+    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length },
+    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: routing.filter((r) => r.stationId === null).length },
   };
 }

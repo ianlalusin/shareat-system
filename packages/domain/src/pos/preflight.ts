@@ -113,11 +113,11 @@ export function evaluatePreflight(f: PreflightFacts): PreflightResult {
     block('package_missing_price', `${plural(f.packagesMissingHours.length, 'package has', 'packages have')} no price for some of the store's hours, so the tablet could not sell ${f.packagesMissingHours.length === 1 ? 'it' : 'them'} then: ${nameList(f.packagesMissingHours)}.`, '/menu/prices');
   }
   if (f.packagesWithoutStation.length > 0) {
-    block('package_without_station', `${plural(f.packagesWithoutStation.length, 'package has', 'packages have')} no kitchen station, so ${f.packagesWithoutStation.length === 1 ? 'its' : 'their'} orders would never reach the kitchen: ${nameList(f.packagesWithoutStation)}.`, `/kitchen?store=${f.storeId}`);
+    block('package_without_station', `${plural(f.packagesWithoutStation.length, 'package has', 'packages have')} no kitchen station, so ${f.packagesWithoutStation.length === 1 ? 'its' : 'their'} orders would never reach the kitchen: ${nameList(f.packagesWithoutStation)}.`, `/menu?store=${f.storeId}&tab=kitchen`);
   }
 
   if (f.itemsWithoutStation.length > 0) {
-    warn('items_without_station', `${plural(f.itemsWithoutStation.length, 'menu item', 'menu items')} on sale here ${f.itemsWithoutStation.length === 1 ? 'has' : 'have'} no kitchen station, so ${f.itemsWithoutStation.length === 1 ? 'it' : 'they'} will not reach the kitchen: ${nameList(f.itemsWithoutStation)}.`, `/kitchen?store=${f.storeId}`);
+    warn('items_without_station', `${plural(f.itemsWithoutStation.length, 'menu item', 'menu items')} on sale here ${f.itemsWithoutStation.length === 1 ? 'has' : 'have'} no kitchen station, so ${f.itemsWithoutStation.length === 1 ? 'it' : 'they'} will not reach the kitchen: ${nameList(f.itemsWithoutStation)}.`, `/menu?store=${f.storeId}&tab=kitchen`);
   }
   if (f.packagesWithoutRefills.length > 0) {
     warn('packages_without_refills', `${plural(f.packagesWithoutRefills.length, 'package', 'packages')} on sale here ${f.packagesWithoutRefills.length === 1 ? 'has' : 'have'} no refill items, so no refill can be asked for: ${nameList(f.packagesWithoutRefills)}.`, '/menu');

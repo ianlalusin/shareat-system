@@ -116,6 +116,8 @@ const NAV_SHAPES = {
   // T-651: the category and item the Arrange menu screen was showing, so a Save returns to the same lists.
   category: UUID,
   menuItem: UUID,
+  // T-672 S5: the tab of the one Menu page a save returns to (Hours and Kitchen stations save and come back to their own tab).
+  tab: /^(packages|refills|flavours|items|hours|kitchen)$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,

@@ -148,7 +148,7 @@ export default async function CataloguePage({ searchParams }: { searchParams: Pr
             </Link>
           )}
           {held.has('manage_store_settings') && (
-            <Link href="/menu/hours" className={NAV_LINK}>
+            <Link href="/menu?tab=hours" className={NAV_LINK}>
               Menu hours
             </Link>
           )}

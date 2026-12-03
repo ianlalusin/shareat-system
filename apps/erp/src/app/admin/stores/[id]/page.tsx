@@ -450,8 +450,8 @@ export default async function StoreDetailPage({
             <h2 className="text-sm font-medium">Store settings</h2>
             <nav aria-label="Store settings" className="-mx-2">
               <ul>
-                <li><Link href={`/kitchen?store=${id}`} className={SECTION_LINK}>Kitchen stations</Link></li>
-                <li><Link href={`/menu/hours?store=${id}`} className={SECTION_LINK}>Menu hours</Link></li>
+                <li><Link href={`/menu?store=${id}&tab=kitchen`} className={SECTION_LINK}>Kitchen stations</Link></li>
+                <li><Link href={`/menu?store=${id}&tab=hours`} className={SECTION_LINK}>Menu hours</Link></li>
                 <li><Link href={`/settings/sales-channels?store=${id}`} className={SECTION_LINK}>Sales channels and payouts</Link></li>
                 <li><Link href={`/settings/pos-link?store=${id}`} className={SECTION_LINK}>Old POS (v1) link</Link></li>
                 <li><Link href={`/remittance?store=${id}`} className={SECTION_LINK}>Cash settings</Link></li>
