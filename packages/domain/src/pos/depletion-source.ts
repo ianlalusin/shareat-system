@@ -62,6 +62,16 @@ function lookupsFor(
   return out;
 }
 
+/** T-673 S1: whether the store reads its stock usage from the menu rules (the per-sale writer's gate; this file is the one place under pos/ that names the menu). */
+export async function storeReadsMenuRules(tx: Tx, storeId: string): Promise<boolean> {
+  return (await menuRepo.usageSourceInForce(tx, storeId)) === 'menu_rules';
+}
+
+/** T-673 S1: each variant's rule in force at a sale's own time (a plain read; the per-sale writer explodes it with plan.ts). */
+export async function ruleInForceAtSale(tx: Tx, orgId: string, variantIds: readonly string[], at: Date): Promise<Map<string, menuRepo.RuleInForce>> {
+  return menuRepo.rulesInForce(tx, orgId, variantIds, at);
+}
+
 /** Active recipes (as `rebuildLines` always read them) for every recipe the given lookups name. */
 async function loadRecipes(tx: Tx, orgId: string, lookups: readonly ReadonlyMap<string, MapLookup>[]): Promise<Map<string, RecipeLookup>> {
   const ids = new Set<string>();

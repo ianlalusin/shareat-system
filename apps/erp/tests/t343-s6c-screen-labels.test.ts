@@ -448,6 +448,8 @@ vi.mock('../src/app/inventory/usage/lib', async (importOriginal) => {
   return {
     ...actual,
     usageScreenData: (...a: unknown[]) => usageScreenDataMock(...a),
+    // T-673 S1: the page asks whether the store lowers stock at each sale; these cases are about something else.
+    saleStockNotice: async () => false,
     // T-401 S6 (release 2026-10-16): the page also reads the usage queue; an empty one (no variances, no drafts).
     usageQueueData: async (_orgId: string, _actor: unknown, _storeId: string, date: string) => ({ date, variances: [], drafts: [], cooked: [] }),
     usageRecordDetail: (...a: unknown[]) => usageRecordDetailMock(...a),

@@ -56,6 +56,8 @@ vi.mock('../src/app/inventory/usage/lib', async (importOriginal) => {
   return {
     ...actual,
     usageScreenData: (...a: unknown[]) => usageScreenDataMock(...a),
+    // T-673 S1: the page asks whether the store lowers stock at each sale; these cases are about something else.
+    saleStockNotice: async () => false,
     usageQueueData: (...a: unknown[]) => usageQueueDataMock(...a),
   };
 });

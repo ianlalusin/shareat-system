@@ -21,6 +21,7 @@ import { priceSession, type PricedSession } from './price';
 import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
+import { lowerStockForSale } from './sale-usage';
 import { foldRefillPacing } from './refill-pacing';
 import { getRefillTimings } from './refill-timings';
 import { DEPOSIT_ALREADY_USED, DEPOSIT_MORE_THAN_BILL, DEPOSIT_MORE_THAN_HELD, DEPOSIT_NOT_SEATED, DEPOSIT_NOT_THIS_TABLE } from './reservations';
@@ -390,6 +391,12 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   if (linked && linked.status === 'seated' && compare(money(await posV2Repo.heldOfReservation(tx, actor.orgId, storeId, linked.id)), money('0')) === 0) {
     await posV2Repo.updateReservation(tx, actor.orgId, storeId, linked.id, { status: 'closed', updatedAt: issuedAt, closedAt: issuedAt });
   }
+
+  // T-673 S1: the stock this sale used comes off now (a store that counts each sale live). Never refuses or rolls back the sale: its own savepoint, a finding on failure.
+  await lowerStockForSale(tx, actor, {
+    storeId, pairingId, sessionId, receiptId, receiptNo: printed, businessDate: rules!.businessDate, at: issuedAt,
+    lines: lineRows.map((l) => ({ receiptLineId: l.id, sessionLineId: l.sessionLineId, qty: l.qty })),
+  });
 
   if (!matches) {
     await audit(tx, actor, 'pos.sale_recompute_mismatch', {

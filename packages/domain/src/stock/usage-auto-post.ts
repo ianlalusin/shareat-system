@@ -20,6 +20,7 @@
  */
 import { auditLogRepo, countSessionsRepo, posMappingRepo, stockLocationsRepo, stockUsageRepo, type AuditLogSource, type Tx } from '@shareat/db';
 import { RefusalError } from '../shared/refusal';
+import { stockLoweredAtSaleOnDay } from '../pos/sale-usage';
 import { isFrozenBySessions } from './count-workflow';
 import { assertUsageSource } from '../stock-locations/rules';
 import { postLoadedUsageRecord } from './usage-post-core';
@@ -75,6 +76,10 @@ async function autoPostOne(tx: Tx, row: stockUsageRepo.DueUsageDraftRow, source:
   const record = await stockUsageRepo.getUsageRecord(tx, row.id);
   if (!record || record.status !== 'draft' || record.kind !== 'usage') return 'gone';
 
+  // T-673 S1: a store-day whose sales already took their own stock off (a per-sale movement exists that day) is not posted by the system: a pull draft there would count the same sales again. A manager decides.
+  if (await stockLoweredAtSaleOnDay(tx, record.orgId, record.storeId, record.usedOn)) {
+    throw new AutoPostRefused("Stock was lowered at each sale on this day, so its usage is already counted; count to correct any gap. A manager decides whether to post or delete this draft.");
+  }
   const roomName = await stockUsageRepo.locationName(tx, record.locationId);
   const room = await stockLocationsRepo.getLocation(tx, record.locationId);
   if (!room || !assertUsageSource(room).ok) {

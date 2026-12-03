@@ -28,7 +28,7 @@ describe('T-512 registry - closed set', () => {
   it('holds the five T-512 keys, unchanged in name (T-539 adds the POS keys on top, pinned in t539-pos-rule-keys; T-519 adds its own later) [kills: a missing or renamed T-512 key]', () => {
     const have = Object.keys(RULE_REGISTRY);
     for (const k of KEYS) expect(have, k).toContain(k);
-    expect(have.filter((k) => !(KEYS as readonly string[]).includes(k)).sort()).toEqual(['attendance.face_auto_template_margin', 'attendance.face_auto_templates', 'attendance.face_challenge_seconds', 'attendance.face_match_threshold', 'attendance.face_photo_retention_days', 'pos.business_day_start_hour', 'pos.offline_unsent_warn_amount', 'pos.offline_xslip_hours', 'pos.receipt_lookup_days', 'pos.refill_side_max', 'pos.require_pin_line_actions', 'pos.sale_variance_tolerance', 'pos.senior_id_repeat_days', 'pos.senior_pwd_discount_percent', 'pos.table_warn_minutes', 'social.draft_cap_per_channel_day', 'social.draft_cap_per_conversation_hour', 'social.message_retention_days', ...EXPENSE_ALERT_KEYS].sort()); // T-659 added the five attendance.face_* keys; T-654 added social.message_retention_days and the two social.draft_cap_* keys; T-639 added the five expenses.alert_* keys; T-575 added pos.senior_id_repeat_days; T-576 added pos.require_pin_line_actions; T-621 added the two pos.offline_* keys; T-670 added pos.refill_side_max
+    expect(have.filter((k) => !(KEYS as readonly string[]).includes(k)).sort()).toEqual(['attendance.face_auto_template_margin', 'attendance.face_auto_templates', 'attendance.face_challenge_seconds', 'attendance.face_match_threshold', 'attendance.face_photo_retention_days', 'pos.business_day_start_hour', 'pos.offline_unsent_warn_amount', 'pos.offline_xslip_hours', 'pos.receipt_lookup_days', 'pos.refill_side_max', 'pos.require_pin_line_actions', 'pos.sale_variance_tolerance', 'pos.senior_id_repeat_days', 'pos.senior_pwd_discount_percent', 'pos.table_warn_minutes', 'social.draft_cap_per_channel_day', 'social.draft_cap_per_conversation_hour', 'social.message_retention_days', 'stock.lower_at_each_sale', ...EXPENSE_ALERT_KEYS].sort()); // T-673 added stock.lower_at_each_sale; T-659 added the five attendance.face_* keys; T-654 added social.message_retention_days and the two social.draft_cap_* keys; T-639 added the five expenses.alert_* keys; T-575 added pos.senior_id_repeat_days; T-576 added pos.require_pin_line_actions; T-621 added the two pos.offline_* keys; T-670 added pos.refill_side_max
   });
 
   it('every entry carries label, help, unit, default, min, max, capability and namespace', () => {
@@ -111,7 +111,7 @@ describe('T-512 registry - closed set', () => {
     // The five T-512 keys sit in Settlement or Tax; the POS namespace is T-539's keys only.
     const ns = (keys: readonly string[]) => new Set(entries.filter(([k]) => keys.includes(k)).map(([, e]) => String(e.namespace).toLowerCase()));
     expect(ns(KEYS)).toEqual(new Set(['settlement', 'tax']));
-    expect(new Set(entries.map(([, e]) => String(e.namespace).toLowerCase()))).toEqual(new Set(['settlement', 'tax', 'pos', 'expenses', 'social', 'attendance']));
+    expect(new Set(entries.map(([, e]) => String(e.namespace).toLowerCase()))).toEqual(new Set(['settlement', 'tax', 'pos', 'expenses', 'social', 'attendance', 'stock']));
   });
 });
 

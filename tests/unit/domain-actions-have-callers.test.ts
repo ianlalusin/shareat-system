@@ -89,6 +89,8 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  lowerStockForSale:
+    'INTERNAL — T-673 S1: completeSale (the POS sale, reached by the tablet inbox) is its only caller, in the same transaction as the sale, after record_sale was authorized there; it is deliberately not exported from the domain barrel, so no screen can call it.',
   acknowledgeFaceNotice:
     'UNWIRED — T-659 S1 is the server side only (docs: shareat-coord/specs/659-face-clock-in.md); the enrolment screen (store tablet in face mode, or the ERP staff page) arrives with S2. Remove this row when that screen calls it.',
   enrolFace:
