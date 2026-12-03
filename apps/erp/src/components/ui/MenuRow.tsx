@@ -1,8 +1,8 @@
 /**
  * MenuRow - T-672 S3 (standing rule: all UI compact, minimal white space). One list row that is a grid on a laptop and TWO LINES on a phone:
  *   line 1  the name block (with its small muted sub-line) and the status badge on the right;
- *   line 2  (see RowControls.tsx, the one client island) AT MOST three quick controls and a 4th ⋯ button that opens a small modal with every other action stacked (Ian, 3 Dec 2026).
- * `RowHead` and `RowControls` are `md:contents`, so on a laptop their children are the grid cells themselves; put `md:order-N` (use `cell(N)`) on every child to
+ *   line 2  (see RowActions.tsx, the one client island) AT MOST three quick controls and a 4th ⋯ button that opens a small modal with every other action stacked (Ian, 3 Dec 2026).
+ * `RowHead` and `RowActions` are `md:contents`, so on a laptop their children are the grid cells themselves; put `md:order-N` (use `cell(N)`) on every child to
  * pick its column. T-674 reuses it for the rest of the ERP.
  */
 import type { ReactNode } from 'react';

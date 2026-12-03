@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * RowControls - the phone half of MenuRow (T-672 S3): at most 3 quick controls on a phone, then a 4th ⋯ that opens a small modal with every other action stacked.
+ * RowActions - the phone half of MenuRow (T-672 S3): at most 3 quick controls on a phone, then a 4th ⋯ that opens a small modal with every other action stacked.
  * A leaf client island (the sheet's open/closed state); `cell`, MenuRow and RowHead stay server-renderable in MenuRow.tsx.
  */
 import { createContext, useContext, useState, type ReactNode } from 'react';
@@ -80,7 +80,7 @@ function DotsIcon() {
  * small modal listing every `more` item stacked, one per line (Ian: "max 3 quick actions per row ... forth 1 must be 3 dots"). `children` render as given
  * (laptop-only cells that hide themselves on a phone).
  */
-export function RowControls({
+export function RowActions({
   controls,
   phoneMax = 3,
   more,

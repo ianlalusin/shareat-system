@@ -29,7 +29,7 @@ vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k
 
 import { MoreActions } from '../src/app/menu/PackageControls';
 import { KindPick } from '../src/app/menu/RefillControls';
-import { RowControls, SheetEditButton } from '../src/components/ui';
+import { RowActions, SheetEditButton } from '../src/components/ui';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const mounted: Array<() => void> = [];
@@ -62,9 +62,9 @@ const ctl = (k: string) => ({ key: k, node: h('button', { type: 'button' }, k) }
 const FIVE = ['price', 'on', 'edit', 'kitchen', 'extra'].map(ctl);
 const dots = (host: HTMLElement) => host.querySelector('[data-row-more]') as HTMLButtonElement;
 
-describe('RowControls phone contract', () => {
+describe('RowActions phone contract', () => {
   it('shows exactly 3 controls on a phone, the rest hidden under 768px, and one ⋯ [kills: 4th control shown / ⋯ missing / phoneMax ignored]', async () => {
-    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'a', node: h('span', null, 'A') }] } }));
+    const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'a', node: h('span', null, 'A') }] } }));
     const boxes = [...host.querySelectorAll('[data-row-control]')] as HTMLElement[];
     expect(boxes.filter((b) => !b.className.includes('max-md:hidden')).map((b) => b.dataset.rowControl)).toEqual(['price', 'on', 'edit']);
     expect(boxes.filter((b) => b.className.includes('max-md:hidden')).map((b) => b.dataset.rowControl)).toEqual(['kitchen', 'extra']);
@@ -75,16 +75,16 @@ describe('RowControls phone contract', () => {
     expect(dots(host).querySelector('svg')).not.toBeNull();
   });
   it('phoneMax is honoured [kills: 3 hard-coded]', async () => {
-    const host = await mount(h(RowControls, { controls: FIVE, phoneMax: 2 }));
+    const host = await mount(h(RowActions, { controls: FIVE, phoneMax: 2 }));
     expect([...host.querySelectorAll('[data-row-control]')].filter((b) => !b.className.includes('max-md:hidden')).length).toBe(2);
   });
   it('no ⋯ when nothing is hidden [kills: empty sheet button]', async () => {
-    const host = await mount(h(RowControls, { controls: FIVE.slice(0, 3) }));
+    const host = await mount(h(RowActions, { controls: FIVE.slice(0, 3) }));
     expect(host.querySelector('[data-row-more]')).toBeNull();
   });
   it('⋯ opens a sheet titled with the row name that lists every item stacked; closing removes it [kills: sheet missing / items dropped / Escape ignored]', async () => {
     const items = ['One', 'Two', 'Three'].map((t) => ({ key: t, label: t, value: 'v', node: h('button', { type: 'button' }, `do ${t}`) }));
-    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Pork', items } }));
+    const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items } }));
     expect(document.querySelector('[data-row-sheet]')).toBeNull();
     await act(async () => dots(host).click());
     const dialog = document.querySelector('dialog')!;
@@ -97,7 +97,7 @@ describe('RowControls phone contract', () => {
     expect(document.querySelector('[data-row-sheet]')).toBeNull();
   });
   it('tapping outside (the backdrop) closes the sheet [kills: no outside-tap close]', async () => {
-    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'a', node: h('span', null, 'A') }] } }));
+    const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'a', node: h('span', null, 'A') }] } }));
     await act(async () => dots(host).click());
     await act(async () => (document.querySelector('dialog') as HTMLElement).click());
     expect(document.querySelector('[data-row-sheet]')).toBeNull();
@@ -107,7 +107,7 @@ describe('RowControls phone contract', () => {
 describe('the sheet runs the same actions as the row', () => {
   it('Refills: Meat | Side inside the sheet sends the same kind action [kills: sheet control not wired]', async () => {
     const items = [{ key: 'kind', label: 'Kind', value: 'Meat', node: h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }) }];
-    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Pork', items } }));
+    const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items } }));
     await act(async () => dots(host).click());
     const side = [...document.querySelectorAll('dialog [role="radio"]')][1] as HTMLButtonElement;
     await act(async () => side.click());
@@ -116,7 +116,7 @@ describe('the sheet runs the same actions as the row', () => {
   it('Packages: Copy price, Move up and Move down sit in the sheet, one per line, and call the same actions [kills: action missing / wrong handler]', async () => {
     const slots = [{ daypartId: null, daypartName: null, amount: '499.00', bundleHeads: null, extraHeadAmount: null }] as never;
     const more = h(MoreActions, { storeId: S, itemId: S, name: 'Buffet', variantId: V, slots, otherStores: [{ id: V, name: 'Malvar' }], canPrice: true, canManage: true });
-    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Buffet', items: [{ key: 'more', node: h('div', { className: 'flex flex-col' }, more) }] } }));
+    const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Buffet', items: [{ key: 'more', node: h('div', { className: 'flex flex-col' }, more) }] } }));
     await act(async () => dots(host).click());
     const names = [...document.querySelectorAll('dialog button')].map((b) => b.textContent).filter((t) => /Copy|Move/.test(t ?? ''));
     expect(names).toEqual(['Copy price to Malvar', 'Move up', 'Move down']);
@@ -132,7 +132,7 @@ describe('the sheet runs the same actions as the row', () => {
     vi.useFakeTimers();
     let edits = 0;
     const edit = h('button', { type: 'button', 'data-edit-for': S, onClick: () => edits++ }, 'Edit');
-    const host = await mount(h('div', null, edit, h(RowControls, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'e', node: h(SheetEditButton, { id: S, label: 'Edit flavours' }) }] } })));
+    const host = await mount(h('div', null, edit, h(RowActions, { controls: FIVE, more: { name: 'Pork', items: [{ key: 'e', node: h(SheetEditButton, { id: S, label: 'Edit flavours' }) }] } })));
     await act(async () => dots(host).click());
     await act(async () => ([...document.querySelectorAll('dialog button')].find((b) => b.textContent?.startsWith('Edit flavours')) as HTMLButtonElement).click());
     await act(async () => {
@@ -146,7 +146,7 @@ describe('the sheet runs the same actions as the row', () => {
 
 describe('the ⋯ sheet is small, not the full-height phone panel (Ian, 3 Dec 2026)', () => {
   it('opens as a bottom sheet: sheet size, drag handle, title + X, no full-height class [kills: size="sm" (full-height on phone) / handle missing]', async () => {
-    const host = await mount(h(RowControls, { controls: FIVE, more: { name: 'Refills 390', items: [{ key: 'a', node: h('button', { type: 'button' }, 'A') }] } }));
+    const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Refills 390', items: [{ key: 'a', node: h('button', { type: 'button' }, 'A') }] } }));
     await act(async () => dots(host).click());
     const d = document.querySelector('dialog.erp-dialog') as HTMLElement;
     expect(d.getAttribute('data-size')).toBe('sheet');

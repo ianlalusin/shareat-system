@@ -11,7 +11,7 @@ const pushed: string[] = [];
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: (u: string) => pushed.push(u) }) }));
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; className?: string }) => h('a', { href: p.href, className: p.className }, p.children as never) }));
 
-import { StorePicker } from '../src/app/menu/StorePicker';
+import { StorePicker } from '../src/components/ui/StorePicker';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const mounted: Array<() => void> = [];
@@ -25,7 +25,7 @@ async function mount(n: number) {
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  await act(async () => root.render(h(StorePicker, { stores: stores(n), currentId: 's2', tab: 'refills' })));
+  await act(async () => root.render(h(StorePicker, { stores: stores(n), currentId: 's2', basePath: '/menu', params: { tab: 'refills' } })));
   mounted.push(() => root.unmount());
   return host;
 }
@@ -70,7 +70,7 @@ describe('StorePicker', () => {
       sel.value = 's4';
       sel.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(pushed).toEqual(['/menu?store=s4&tab=refills']);
+    expect(pushed).toEqual(['/menu?tab=refills&store=s4']);
   });
   it('one store: nothing is drawn [kills: a pointless picker]', async () => {
     expect((await mount(1)).textContent).toBe('');

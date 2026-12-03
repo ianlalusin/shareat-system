@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
 import { BatchBar, BatchProvider, AddonSwitch, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
 import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
 import { stockWords } from './items-helpers';
@@ -19,7 +19,7 @@ const GRID =
 
 function Status({ row }: { row: ItemRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
-  if (row.status === 'needs_setup') return <NeedsSetupBadge lines={row.problems.filter((p) => !p.info)} />;
+  if (row.status === 'needs_setup') return <StatusBadge lines={row.problems.filter((p) => !p.info)} />;
   return <Badge tone="success" label="Ready" />;
 }
 
@@ -148,7 +148,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                       <Status row={r} />
                     </span>
                   </RowHead>
-                  <RowControls
+                  <RowActions
                     controls={controls(data, r)}
                     more={{
                       name: r.name,
@@ -164,7 +164,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                     <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`} title="On hand at this store. A dash means stock is not counted for it.">
                       {stockWords(r.onHand, r.onHandUnit)}
                     </span>
-                  </RowControls>
+                  </RowActions>
                 </MenuRow>
               ))}
             </ul>

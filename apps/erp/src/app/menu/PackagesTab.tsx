@@ -2,7 +2,7 @@
  * T-672 S2 - the Packages tab: one line per package. Price per head per menu hour edits in place, the kitchen is a select, on/off is a switch, and the
  * status says Ready, Off, or "Needs setup" with a hover list that links to each fix. Edit opens the whole package in one window.
  */
-import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
 import { EditPackageWindow } from './EditPackageWindow';
 import { KitchenPick, MoreActions, PriceCell, RowMore, RowSwitch } from './PackageControls';
 import { OnlinePriceCell } from './ItemControls';
@@ -13,7 +13,7 @@ const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.4fr)_minmax(8.5rem,1.6fr)_6.
 
 function Status({ row }: { row: PackageRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
-  if (row.status === 'needs_setup') return <NeedsSetupBadge lines={row.problems.filter((p) => !p.info)} />;
+  if (row.status === 'needs_setup') return <StatusBadge lines={row.problems.filter((p) => !p.info)} />;
   return <Badge tone="success" label="Ready" />;
 }
 
@@ -126,7 +126,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                   <Status row={p} />
                 </span>
               </RowHead>
-              <RowControls
+              <RowActions
                 controls={controls(data, p, flipLock, openEdit === p.itemId)}
                 more={{
                   name: p.name,
@@ -140,7 +140,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
               >
                 <span className={`hidden text-xs md:inline ${cell(4)}`}>{p.hoursText}</span>
                 <span className={`hidden text-xs tabular-nums md:inline ${cell(6)}`}>{countsWords(p)}</span>
-              </RowControls>
+              </RowActions>
             </MenuRow>
           );
         })}

@@ -418,6 +418,8 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   // T-570 (DEF-821) — the number boxes that carry `inputMode` so the entry behaviour (filter + group) applies, and why
   // none of them can spread `nativeAttrs`: there is no field rule to spread. Counts are exact; a conversion that
   // wires a rule later must REMOVE the entry (the stale check fails loudly if it does not).
+  // T-674 S0: the kit's click-to-edit cell is generic; the caller's onSave owns the rule and hands the refusal back in words (shown under the box).
+  'components/ui/InlineCell.tsx': { count: 1, reason: 'a generic kit cell: the number box carries inputMode for the phone keypad, and the caller onSave owns validation and returns the refusal in words' },
   'channel-settlements/review/DayDetail.tsx': { count: 1, reason: 'the per-day amount box has no field rule (the settlement preview and record parse it); T-570 marks it inputMode for the entry behaviour' },
   'inventory/deliveries/inbound/[shipmentId]/page.tsx': { count: 1, reason: `receivedQuantity per line: ${REPEATED}` },
   'inventory/production/page.tsx': { count: 3, reason: 'labourCost / outputQuantity / the line quantity have no field rule in INVENTORY_PRODUCTION_RULES; the domain parses each (money, quantity 14,3)' },

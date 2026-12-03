@@ -29,7 +29,7 @@ vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k
 
 import { RowSwitch } from '../src/app/menu/PackageControls';
 import { KindPick, EditRefillWindow } from '../src/app/menu/RefillControls';
-import { MenuRow, RowControls, RowHead, cell, ToggleSwitch, Segmented, NeedsSetupBadge, ListToolbar } from '../src/components/ui';
+import { MenuRow, RowActions, RowHead, cell, Switch, Segmented, StatusBadge, Toolbar } from '../src/components/ui';
 import type { RefillRow } from '../src/app/menu/one-page-data';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -158,9 +158,9 @@ describe('EditRefillWindow', () => {
 });
 
 describe('shared compact row pieces (phone = two lines)', () => {
-  it('RowHead and RowControls are phone lines that vanish into the grid on a laptop [kills: a vertical stack on a phone / a broken laptop grid]', async () => {
+  it('RowHead and RowActions are phone lines that vanish into the grid on a laptop [kills: a vertical stack on a phone / a broken laptop grid]', async () => {
     const host = await mount(
-      h('ul', null, h(MenuRow, { grid: 'md:grid', children: [h(RowHead, { key: 'a', children: h('span', null, 'name') }), h(RowControls, { key: 'b', children: h('span', null, 'ctl') })] })),
+      h('ul', null, h(MenuRow, { grid: 'md:grid', children: [h(RowHead, { key: 'a', children: h('span', null, 'name') }), h(RowActions, { key: 'b', children: h('span', null, 'ctl') })] })),
     );
     const [head, controls] = [...host.querySelectorAll('li > div')] as HTMLElement[];
     expect(head!.className).toContain('md:contents');
@@ -173,14 +173,14 @@ describe('shared compact row pieces (phone = two lines)', () => {
     expect(cell(1)).toBe('md:order-1');
     expect(cell(8)).toBe('md:order-8');
   });
-  it('ToggleSwitch is a switch that reports the flip and obeys its block [kills: role dropped / click ignored / block ignored]', async () => {
+  it('Switch is a switch that reports the flip and obeys its block [kills: role dropped / click ignored / block ignored]', async () => {
     let flips = 0;
-    const host = await mount(h(ToggleSwitch, { on: true, label: 'Pork at this store', onToggle: () => flips++ }));
+    const host = await mount(h(Switch, { on: true, label: 'Pork at this store', onToggle: () => flips++ }));
     const b = host.querySelector('button')!;
     expect(b.getAttribute('role')).toBe('switch');
     await act(async () => b.click());
     expect(flips).toBe(1);
-    const blocked = await mount(h(ToggleSwitch, { on: false, label: 'x', onToggle: () => flips++, blockedBecause: 'No.' }));
+    const blocked = await mount(h(Switch, { on: false, label: 'x', onToggle: () => flips++, blockedBecause: 'No.' }));
     expect(blocked.querySelector('button')!.disabled).toBe(true);
   });
   it('Segmented marks the chosen option [kills: nothing marked]', async () => {
@@ -196,10 +196,10 @@ describe('shared compact row pieces (phone = two lines)', () => {
     expect(picked).toEqual(['b']);
     expect(document.activeElement).toBe(radios[1]);
   });
-  it('NeedsSetupBadge opens its list on a TAP, not only on hover [kills: hover-only list]', async () => {
-    const host = await mount(h(NeedsSetupBadge, { lines: [{ words: 'No station.', fixHref: '/a' }] }));
+  it('StatusBadge opens its list on a TAP, not only on hover [kills: hover-only list]', async () => {
+    const host = await mount(h(StatusBadge, { lines: [{ words: 'No station.', fixHref: '/a' }] }));
     const btn = host.querySelector('button')!;
-    const tip = host.querySelector('[role="tooltip"]') as HTMLElement;
+    const tip = host.querySelector('[role="dialog"]') as HTMLElement;
     expect(btn.getAttribute('aria-expanded')).toBe('false');
     expect(tip.className).toContain('invisible');
     await act(async () => btn.click());
@@ -207,18 +207,19 @@ describe('shared compact row pieces (phone = two lines)', () => {
     expect(tip.className).not.toContain('invisible');
     expect(host.querySelector('a')!.className).toContain('min-h-11');
   });
-  it('NeedsSetupBadge counts and lists each problem with a Fix link [kills: count wrong / fix link dropped]', async () => {
-    const host = await mount(h(NeedsSetupBadge, { lines: [{ words: 'No station.', fixHref: '/a' }, { words: 'Off.', fixHref: '/b' }] }));
+  it('StatusBadge counts and lists each problem with a Fix link [kills: count wrong / fix link dropped]', async () => {
+    const host = await mount(h(StatusBadge, { lines: [{ words: 'No station.', fixHref: '/a' }, { words: 'Off.', fixHref: '/b' }] }));
     expect(host.textContent).toContain('Needs setup · 2');
     expect([...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/a', '/b']);
   });
-  it('ListToolbar on a phone is ONE row: search, a Show select and the add button as a named icon [kills: wrapping toolbar / add button with no name]', async () => {
+  it('Toolbar on a phone is TWO lines (T-674 S0 fix): search alone, then the Show select + add button as a named icon [kills: search squeezed on line 1 / add button with no name]', async () => {
     const host = await mount(
-      h(ListToolbar, { hidden: { store: 's', tab: 'refills' }, q: '', noun: 'refills', show: 'all', chips: [{ key: 'all', label: 'All', href: '/x' }, { key: 'off', label: 'Off', href: '/y' }], addHref: '/add', addLabel: 'Add refill' }),
+      h(Toolbar, { hidden: { store: 's', tab: 'refills' }, q: '', noun: 'refills', show: 'all', chips: [{ key: 'all', label: 'All', href: '/x' }, { key: 'off', label: 'Off', href: '/y' }], addHref: '/add', addLabel: 'Add refill' }),
     );
     const bar = host.firstElementChild as HTMLElement;
     expect(bar.className).not.toContain('flex-col');
-    expect(bar.className).not.toContain('flex-wrap');
+    expect(bar.className).toContain('flex-wrap'); // line 1 = search at full width, line 2 = select + add
+    expect(host.querySelector('input[type="search"]')!.className).toContain('max-md:basis-full');
     expect(host.querySelector('select[name="show"]')!.className).toContain('md:hidden');
     expect(host.querySelector('nav')!.className).toContain('hidden');
     expect(host.querySelector('a[href="/add"]')!.getAttribute('aria-label')).toBe('Add refill');

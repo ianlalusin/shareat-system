@@ -6,7 +6,7 @@
  */
 import { useId, useState, useTransition, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Button, Dialog, ToggleSwitch } from '@/components/ui';
+import { Button, Dialog, Switch } from '@/components/ui';
 import { addFlavourTabAction, flavourSwitchAction, moveFlavourAction, renameFlavourTabAction, startFlavourListTabAction } from './item-actions';
 import type { RowResult } from './package-actions';
 
@@ -94,7 +94,7 @@ export function FlavourSwitch({ storeId, id, name, on, lockedBecause }: { storeI
   };
   return (
     <div className="flex flex-col items-start">
-      <ToggleSwitch on={on} label={`${name} at this store`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+      <Switch on={on} label={`${name} at this store`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}

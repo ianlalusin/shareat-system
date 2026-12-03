@@ -50,15 +50,31 @@ export { SectionTabs } from './SectionTabs';
 export type { SectionTabsProps, SectionTabItem } from './SectionTabs';
 export { SaveBar } from './SaveBar';
 
-// T-672 S3: compact list rows shared by the menu tabs (T-674 reuses them for the whole ERP).
-export { ToggleSwitch } from './ToggleSwitch';
-export type { ToggleSwitchProps } from './ToggleSwitch';
+// T-672 S3 -> T-674 S0: the one-look kit (compact list rows, tabs, store picker, toolbar, table, inline edit, switch, row actions, status, edit window, bulk bar).
+export { Switch } from './Switch';
+export type { SwitchProps } from './Switch';
 export { Segmented } from './Segmented';
 export type { SegmentedProps } from './Segmented';
 export { MenuRow, RowHead, cell } from './MenuRow';
-export { RowControls, RowNameLink, SheetEditButton, openRowEdit } from './RowControls';
-export type { RowControl, SheetItem } from './RowControls';
-export { ListToolbar } from './ListToolbar';
-export type { ListToolbarProps } from './ListToolbar';
-export { NeedsSetupBadge } from './NeedsSetupBadge';
-export type { SetupLine } from './NeedsSetupBadge';
+export { RowActions, RowNameLink, SheetEditButton, openRowEdit } from './RowActions';
+export type { RowControl, SheetItem } from './RowActions';
+export { Toolbar } from './Toolbar';
+export type { ToolbarProps } from './Toolbar';
+export { StatusBadge } from './StatusBadge';
+export type { SetupLine, StatusKind } from './StatusBadge';
+export { StorePicker, PILL_MAX, SEARCH_MIN } from './StorePicker';
+export type { StorePickerProps } from './StorePicker';
+export { RememberStore } from './RememberStore';
+export { Tabs, tabHref } from './Tabs';
+export type { TabItem, TabsProps } from './Tabs';
+export { DataTable } from './DataTable';
+export type { DataColumn, DataTableProps, DataTableState } from './DataTable';
+export { InlineCell } from './InlineCell';
+export type { InlineCellProps } from './InlineCell';
+export { EditDialog } from './EditDialog';
+export type { EditDialogProps } from './EditDialog';
+export { BulkBar } from './BulkBar';
+export type { BulkBarProps } from './BulkBar';
+// The page header is the shell's (it already sticks its buttons on top); the kit re-exports it so a page imports every piece from here.
+export { PageHeader } from '../shell/Page';
+export type { PageHeaderProps } from '../shell/Page';

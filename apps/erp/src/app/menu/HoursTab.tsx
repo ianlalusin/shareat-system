@@ -3,7 +3,7 @@
  * (the same fields and the same actions as the old /menu/hours page: createDaypartAction / updateDaypartAction / retireDaypartAction). The domain gates every write
  * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit, then ⋯ (Retire).
  */
-import { Badge, Button, cell, DialogActions, FormModal, MenuRow, RowControls, RowHead, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, Button, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
 import { createDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -117,11 +117,11 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                   </div>
                   <span className={`shrink-0 ${cell(5)}`}>{d.pricedItems > 0 ? <Badge tone="success" label="In use" /> : <Badge tone="closed" label="Not used" />}</span>
                 </RowHead>
-                <RowControls controls={controls} phoneMax={1} more={{ name: d.name, items: more }}>
+                <RowActions controls={controls} phoneMax={1} more={{ name: d.name, items: more }}>
                   <span className={`hidden tabular-nums md:inline ${cell(2)}`}>{windowText(d.start, d.end)}</span>
                   <span className={`hidden text-xs md:inline ${cell(3)}`}>{daysText(d.days)}</span>
                   <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{pricedWords(d.pricedItems)}</span>
-                </RowControls>
+                </RowActions>
               </MenuRow>
             );
           })}

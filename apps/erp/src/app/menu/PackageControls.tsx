@@ -6,7 +6,7 @@
  */
 import { useId, useState, useTransition, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Select, ToggleSwitch } from '@/components/ui';
+import { Select, Switch } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { copyPriceToStoreAction, movePackageAction, quickKitchenAction, quickPriceAction, quickSwitchAction, type RowResult } from './package-actions';
 import type { PackageRow, StationChoice } from './one-page-data';
@@ -138,7 +138,7 @@ export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause, 
   };
   return (
     <div className="flex flex-col items-start">
-      <ToggleSwitch on={on} label={`${name} at this store`} blockedBecause={blocked} busy={pending} onToggle={flip} />
+      <Switch on={on} label={`${name} at this store`} blockedBecause={blocked} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}

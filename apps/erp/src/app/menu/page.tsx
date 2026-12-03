@@ -2,14 +2,17 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
-import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, FlashBanner, ListToolbar, SectionTabs } from '@/components/ui';
+import { Page } from '@/components/shell/Page';
+import { Banner, FlashBanner, PageHeader, RememberStore, StorePicker, Tabs, Toolbar } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
 import { KITCHEN_STATION_EDIT } from '../admin/stores/typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
 import { isUuid, storesInScope, withOrgPrincipal } from './lib';
+
+/** The cookie that remembers the last store looked at on the menu. */
+const LAST_STORE_COOKIE = 'menu_store';
 import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
 import { FlavoursTab } from './FlavoursTab';
 import { HoursTab } from './HoursTab';
@@ -19,8 +22,6 @@ import { ITEM_SHOWS, ITEM_SHOW_LABEL, itemMatchesShow, type ItemShow } from './i
 import { ItemsTab } from './ItemsTab';
 import { PackagesTab } from './PackagesTab';
 import { RefillsTab } from './RefillsTab';
-import { LAST_STORE_COOKIE, RememberStore } from './RememberStore';
-import { StorePicker } from './StorePicker';
 
 export const metadata = { title: 'Menu - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -73,14 +74,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const q = readQ(sp.q);
   const show: Show = SHOWS.find((s) => s === sp.show) ?? 'all';
   const here = (t: MenuTab, extra = ''): string => `/menu?store=${data.storeId}&tab=${t}${extra}`;
-  const tabItems = TABS.map((t) => {
-    const n = data.counts[t];
-    const need = data.setupCounts[t];
-    return {
-      href: here(t),
-      label: `${TAB_LABEL[t]}${n === null ? '' : ` ${n}`}${need > 0 ? ` · ${need} needs setup` : ''}`,
-    };
-  });
+  const tabItems = TABS.map((t) => ({ key: t, label: TAB_LABEL[t], count: data.counts[t], attention: data.setupCounts[t] }));
 
   const beforeSearch = data.packages.filter((p) => show === 'all' || (show === 'on' && p.on) || (show === 'off' && !p.on) || (show === 'needs' && p.status === 'needs_setup'));
   const rows = beforeSearch.filter((p) => matchesQuery(q, p.name));
@@ -116,8 +110,9 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
   return (
     <Page density="table" className="space-y-4 max-sm:pb-20">
-      <RememberStore storeId={data.storeId} />
+      <RememberStore storeId={data.storeId} cookie={LAST_STORE_COOKIE} path="/menu" />
       <PageHeader
+        wrapActions
         title="Menu"
         description="What each store sells, at what price, and where it is cooked."
       />
@@ -132,9 +127,9 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
-      <StorePicker stores={stores} currentId={data.storeId} tab={tab} />
+      <StorePicker stores={stores} currentId={data.storeId} basePath="/menu" params={{ tab }} />
 
-      <SectionTabs items={tabItems} current={here(tab)} label="Menu sections" />
+      <Tabs basePath="/menu" params={{ store: data.storeId }} items={tabItems} current={tab} label="Menu sections" />
 
       {tab === 'hours' ? (
         <section className="space-y-2" aria-label={TAB_LABEL[tab]}>
@@ -143,7 +138,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       ) : (
         <>
           <section className="space-y-2" aria-label={TAB_LABEL[tab]}>
-            <ListToolbar
+            <Toolbar
               hidden={{
                 store: data.storeId,
                 tab,
