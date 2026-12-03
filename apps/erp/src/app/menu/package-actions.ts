@@ -7,7 +7,7 @@
  * Each returns a result the row shows in words instead of redirecting: an inline edit must keep the person where they are. `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { reorderMenuItems, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
+import { editMenuItem, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { menuRepo, refuse } from '@shareat/db';
 import { requireActor } from '../../lib/session';
@@ -54,6 +54,8 @@ export async function quickSwitchAction(fd: FormData): Promise<RowResult> {
     const variantId = needId(field(fd, 'variantId'));
     await withOrgPrincipal(actor.orgId, async (tx) => {
       if (!on) return switchVariantOff(actor, { storeId, variantId }, tx);
+      // A refill is free: it switches on with no price row (the same blank `all` row the older page sends), and has no price to check.
+      if (field(fd, 'free') === '1') return switchVariantOn(actor, { storeId, variantId, prices: [{ daypartId: null }] }, tx);
       const prices = pricesFromForm(fd);
       await checkPricesAfterGate(tx, actor, storeId, prices);
       return switchVariantOn(actor, { storeId, variantId, prices }, tx);
@@ -136,4 +138,38 @@ export async function movePackageAction(fd: FormData): Promise<RowResult> {
     return fail(err);
   }
   return done(dir < 0 ? 'Moved up. The tablets show it within a minute.' : 'Moved down. The tablets show it within a minute.');
+}
+
+/** A refill's Meat | Side switch: the same `editMenuItem` (manage_menu) the item page's box calls, with only that flag. */
+export async function quickRefillKindAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  const isSide = field(fd, 'kind') === 'side';
+  try {
+    const id = needId(field(fd, 'itemId'));
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const item = await menuRepo.getItem(tx, actor.orgId, id);
+      if (item && item.itemType !== 'refill') throw refuse('menuOnePage: not a refill.', 'This is not a refill. Reload the page and try again.');
+      return editMenuItem(actor, { id, refillIsSide: isSide }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(isSide ? 'Now a side. The tablets show it within a minute.' : 'Now a meat. The tablets show it within a minute.');
+}
+
+/** The Edit refill window's Save: the flavours this refill offers, through the same `setAllowedFlavours` (manage_menu) the item page calls. None ticked removes the link (plain refill). */
+export async function saveRefillFlavoursAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    const menuItemId = needId(field(fd, 'itemId'));
+    const optionValueIds = fd.getAll('flavourIds').filter((v): v is string => typeof v === 'string' && v !== '');
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const item = await menuRepo.getItem(tx, actor.orgId, menuItemId);
+      if (!item || item.itemType !== 'refill') throw refuse('menuOnePage: not a refill.', 'This is not a refill. Reload the page and try again.');
+      return setAllowedFlavours(actor, { menuItemId, optionValueIds }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Flavours saved. The tablets show it within a minute.');
 }

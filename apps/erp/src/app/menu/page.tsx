@@ -3,12 +3,13 @@ import { cookies } from 'next/headers';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, FlashBanner, Input, SectionTabs } from '@/components/ui';
+import { Banner, FlashBanner, ListToolbar, SectionTabs } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { isUuid, storesInScope, withOrgPrincipal } from './lib';
 import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
 import { PackagesTab } from './PackagesTab';
+import { RefillsTab } from './RefillsTab';
 import { LAST_STORE_COOKIE, RememberStore } from './RememberStore';
 import { StorePicker } from './StorePicker';
 
@@ -24,8 +25,7 @@ interface SearchParams {
 }
 
 /** Tabs whose screens arrive in later slices: for now each says so in one line and links to the page that does the job today. */
-const TODAY: Record<Exclude<MenuTab, 'packages'>, { href: (storeId: string) => string; words: string }> = {
-  refills: { href: () => '/menu/catalogue?type=refill', words: 'Refills are still set on the items page.' },
+const TODAY: Record<Exclude<MenuTab, 'packages' | 'refills'>, { href: (storeId: string) => string; words: string }> = {
   flavours: { href: () => '/menu/flavours', words: 'The flavour list is still on its own page.' },
   items: { href: (s) => `/menu/stores/${s}`, words: 'À la carte items and add-ons are still on the "What a store sells" page.' },
   hours: { href: () => '/menu/hours', words: 'Menu hours are still on their own page.' },
@@ -72,6 +72,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
   const beforeSearch = data.packages.filter((p) => show === 'all' || (show === 'on' && p.on) || (show === 'off' && !p.on) || (show === 'needs' && p.status === 'needs_setup'));
   const rows = beforeSearch.filter((p) => matchesQuery(q, p.name));
+  const refillRows = data.refills.filter((r) => (show === 'all' || (show === 'on' && r.on) || (show === 'off' && !r.on) || (show === 'needs' && r.status === 'needs_setup')) && matchesQuery(q, r.name));
+  const chipsFor = (t: MenuTab) => SHOWS.map((s) => ({ key: s, label: SHOW_LABEL[s], href: here(t, `${s === 'all' ? '' : `&show=${s}`}${q ? `&q=${encodeURIComponent(q)}` : ''}`) }));
 
   return (
     <Page density="table" className="space-y-4">
@@ -97,46 +99,30 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
       <SectionTabs items={tabItems} current={here(tab)} label="Menu sections" />
 
-      {tab === 'packages' ? (
-        <section className="space-y-3" aria-label="Packages">
-          <div className="flex flex-wrap items-center gap-2">
-            <form method="get" className="flex w-full min-w-0 items-center gap-2 md:w-auto md:flex-1">
-              <input type="hidden" name="store" value={data.storeId} />
-              <input type="hidden" name="tab" value="packages" />
-              {show !== 'all' && <input type="hidden" name="show" value={show} />}
-              <Input type="search" name="q" defaultValue={q} placeholder="Search packages" aria-label="Search packages" className="w-full max-w-72" />
-              <Button type="submit" icon={null} variant="secondary">
-                Search
-              </Button>
-            </form>
-            <nav aria-label="Show" className="flex flex-wrap gap-1 text-sm">
-              {SHOWS.map((s) => (
-                <Link
-                  key={s}
-                  href={here('packages', `${s === 'all' ? '' : `&show=${s}`}${q ? `&q=${encodeURIComponent(q)}` : ''}`)}
-                  aria-current={s === show ? 'true' : undefined}
-                  className={`inline-flex min-h-11 items-center rounded-full border px-3 font-semibold ${s === show ? 'border-ink bg-ink text-surface' : 'border-surface-border hover:bg-canvas'}`}
-                >
-                  {SHOW_LABEL[s]}
-                </Link>
-              ))}
-            </nav>
-            {data.canManage && (
-              <Link href="/menu/catalogue" className={NAV_LINK}>
-                Add package
-              </Link>
-            )}
-          </div>
-          {q && rows.length === 0 && (
+      {tab === 'packages' || tab === 'refills' ? (
+        <section className="space-y-2" aria-label={TAB_LABEL[tab]}>
+          <ListToolbar
+            hidden={{ store: data.storeId, tab, ...(show !== 'all' ? { show } : {}) }}
+            q={q}
+            noun={tab === 'packages' ? 'packages' : 'refills'}
+            show={show}
+            chips={chipsFor(tab)}
+            {...(data.canManage ? { addHref: tab === 'packages' ? '/menu/catalogue' : '/menu/catalogue?type=refill', addLabel: tab === 'packages' ? 'Add package' : 'Add refill' } : {})}
+          />
+          {q && (tab === 'packages' ? rows : refillRows).length === 0 && (
             <p className="text-sm text-muted">
               {`Nothing matches "${q}". `}
-              <Link href={clearSearchHref('/menu', { store: data.storeId, tab: 'packages', show: show === 'all' ? undefined : show })} className={NAV_LINK}>
+              <Link href={clearSearchHref('/menu', { store: data.storeId, tab, show: show === 'all' ? undefined : show })} className={NAV_LINK}>
                 Clear search
               </Link>
             </p>
           )}
-          <PackagesTab data={data} rows={rows} openEdit={sp.edit && isUuid(sp.edit) ? sp.edit : null} />
-          <p className="text-xs text-muted">Price edits save on Enter and show on the tablets within a minute.</p>
+          {tab === 'packages' ? (
+            <PackagesTab data={data} rows={rows} openEdit={sp.edit && isUuid(sp.edit) ? sp.edit : null} />
+          ) : (
+            <RefillsTab data={data} rows={refillRows} openEdit={sp.edit && isUuid(sp.edit) ? sp.edit : null} />
+          )}
+          {tab === 'packages' && <p className="text-xs text-muted">Price edits save on Enter and show on the tablets within a minute.</p>}
         </section>
       ) : (
         <p className="text-sm">

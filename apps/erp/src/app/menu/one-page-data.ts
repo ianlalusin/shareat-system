@@ -72,6 +72,25 @@ export interface PackageRow {
   hidden: HiddenRefill[];
 }
 
+/** One refill item at this store (Refills tab). A refill is free: it has no price, so "no price here" cannot apply to it. */
+export interface RefillRow {
+  itemId: string;
+  name: string;
+  sortOrder: number;
+  isSide: boolean;
+  /** The one variant a store switches on or off. */
+  variantId: string;
+  on: boolean;
+  stationId: string | null;
+  /** The flavours this refill offers (a meat only). Empty with `flavoursLinked` false = a plain refill. */
+  flavourIds: string[];
+  flavoursLinked: boolean;
+  /** How many active packages list it. */
+  packageCount: number;
+  problems: SetupProblem[];
+  status: RowStatus;
+}
+
 export interface OnePageData {
   storeId: string;
   storeName: string;
@@ -83,6 +102,7 @@ export interface OnePageData {
   canManage: boolean;
   otherStores: { id: string; name: string }[];
   packages: PackageRow[];
+  refills: RefillRow[];
   refillChoices: RefillChoice[];
   flavourChoices: FlavourChoice[];
   counts: Record<MenuTab, number | null>;
@@ -214,7 +234,40 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
         const hoursWithoutPrice = i.on && sells.hasDayparts && type !== 'refill' ? (first(i.variants)?.formSlots ?? []).filter((s) => s.amount === null).map((s) => s.daypartName ?? 'All day') : [];
         return { on: i.on, problems: needsSetup({ ...baseRow(i), refillItemIds: [], flavoursTicked: 0, hoursWithoutPrice }, ctx) };
       });
-  const refillRows = others('refill');
+  const packagesOf = new Map<string, Set<string>>();
+  for (const r of catalog.packageRefills) {
+    if (r.status !== 'active') continue;
+    const variant = catalog.variants.find((v) => v.id === r.packageVariantId);
+    if (!variant) continue;
+    const set = packagesOf.get(r.refillItemId) ?? new Set<string>();
+    set.add(variant.menuItemId);
+    packagesOf.set(r.refillItemId, set);
+  }
+  const refillRowsFull: RefillRow[] = [];
+  for (const i of sells.items.filter((x) => x.itemType === 'refill')) {
+    const main = first(i.variants);
+    const meta = catalogItem.get(i.itemId);
+    if (!main || !meta || meta.status !== 'active') continue;
+    const flav = meta.refillIsSide ? { linked: false, optionValueIds: [] as string[] } : await allowedFlavoursOf(tx, actor.orgId, { menuItemId: i.itemId });
+    const row: SetupRow = { ...baseRow(i), refillItemIds: [], flavoursTicked: flav.linked ? Math.max(1, flav.optionValueIds.length) : 0, refillIsSide: meta.refillIsSide, hoursWithoutPrice: [] };
+    const problems = needsSetup(row, ctx);
+    refillRowsFull.push({
+      itemId: i.itemId,
+      name: i.name,
+      sortOrder: meta.sortOrder,
+      isSide: meta.refillIsSide,
+      variantId: main.variantId,
+      on: i.on,
+      stationId: stationOf(i.itemId),
+      flavourIds: flav.optionValueIds,
+      flavoursLinked: flav.linked,
+      packageCount: packagesOf.get(i.itemId)?.size ?? 0,
+      problems,
+      status: rowStatus(i.on, problems),
+    });
+  }
+  refillRowsFull.sort((a, b) => compareMenuOrder({ sortOrder: a.sortOrder, name: a.name, id: a.itemId }, { sortOrder: b.sortOrder, name: b.name, id: b.itemId }));
+  const refillRows = refillRowsFull.map((r) => ({ on: r.on, problems: r.problems }));
   const itemRows = others('a_la_carte');
   const packageRows = packages.map((p) => ({ on: p.on, problems: p.problems }));
 
@@ -229,6 +282,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     canManage,
     otherStores: stores.filter((x) => x.id !== store.id),
     packages,
+    refills: refillRowsFull,
     refillChoices,
     flavourChoices,
     counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: null, kitchen: null },
