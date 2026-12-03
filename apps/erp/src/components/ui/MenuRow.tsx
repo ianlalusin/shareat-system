@@ -1,9 +1,9 @@
 /**
  * MenuRow - T-672 S3 (standing rule: all UI compact, minimal white space). One list row that is a grid on a laptop and TWO LINES on a phone:
  *   line 1  the name block (with its small muted sub-line) and the status badge on the right;
- *   line 2  the controls (price, station, switch, Edit, more) inline, wrapping only if they must.
+ *   line 2  (see RowControls.tsx, the one client island) AT MOST three quick controls and a 4th ⋯ button that opens a small modal with every other action stacked (Ian, 3 Dec 2026).
  * `RowHead` and `RowControls` are `md:contents`, so on a laptop their children are the grid cells themselves; put `md:order-N` (use `cell(N)`) on every child to
- * pick its column. Presentational, no hooks - T-674 reuses it for the rest of the ERP.
+ * pick its column. T-674 reuses it for the rest of the ERP.
  */
 import type { ReactNode } from 'react';
 
@@ -22,9 +22,4 @@ export function MenuRow({ id, grid, muted, children }: { id?: string; grid: stri
 /** Phone line 1: name on the left, status on the right. */
 export function RowHead({ children }: { children: ReactNode }) {
   return <div className="flex items-start justify-between gap-2 md:contents">{children}</div>;
-}
-
-/** Phone line 2: the controls inline. */
-export function RowControls({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-sm:flex-nowrap max-sm:gap-x-1 md:contents">{children}</div>;
 }

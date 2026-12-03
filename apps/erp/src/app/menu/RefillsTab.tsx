@@ -3,8 +3,7 @@
  * "Pick a station" when missing), Meat | Side, flavours, "in N packages", status, the on-at-this-store switch, and Edit (the flavours this refill offers).
  * Everything shared with Packages (row layout, switch, status badge) is the same component.
  */
-import Link from 'next/link';
-import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead } from '@/components/ui';
+import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
 import { KitchenPick, RowSwitch } from './PackageControls';
 import { EditRefillWindow, KindPick } from './RefillControls';
 import { problemCount } from './setup-helpers';
@@ -21,6 +20,45 @@ function Status({ row }: { row: RefillRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
+/** The row's controls in PHONE priority order (kitchen station, On switch, Edit); Meat | Side is reached through the ⋯ sheet on a phone. */
+function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowControl[] {
+  return [
+    {
+      key: 'kitchen',
+      phoneClass: 'flex-1',
+      node: (
+        <div className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
+          <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
+        </div>
+      ),
+    },
+    {
+      key: 'on',
+      node: (
+        <div className={`ml-auto md:ml-0 ${cell(7)}`}>
+          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={[]} free lockedBecause={data.canPrice ? null : 'You can see this but not change it.'} />
+        </div>
+      ),
+    },
+    {
+      key: 'edit',
+      node: (
+        <div className={cell(8)}>
+          <EditRefillWindow storeName={data.storeName} refill={r} flavourChoices={data.flavourChoices} canManage={data.canManage} defaultOpen={defaultOpen} />
+        </div>
+      ),
+    },
+    {
+      key: 'kind',
+      node: (
+        <div className={cell(3)}>
+          <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} />
+        </div>
+      ),
+    },
+  ];
+}
+
 function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow[]; data: OnePageData; openEdit: string | null }) {
   if (rows.length === 0) return null;
   return (
@@ -31,38 +69,27 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
           <MenuRow key={r.itemId} id={`row-${r.itemId}`} grid={GRID} muted={!r.on}>
             <RowHead>
               <div className={`min-w-0 ${cell(1)}`}>
-                <Link href={`/menu/items/${r.itemId}`} className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline md:min-h-6">
+                <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
                   {r.name}
-                </Link>
+                </RowNameLink>
                 <p className="truncate text-xs text-muted md:hidden">{`${flavoursWords(r)} · ${packagesWords(r.packageCount)}`}</p>
               </div>
               <span className={`shrink-0 ${cell(6)}`}>
                 <Status row={r} />
               </span>
             </RowHead>
-            <RowControls>
-              <div className={`min-w-0 flex-1 basis-20 md:flex-none ${cell(2)}`}>
-                <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
-              </div>
-              <div className={cell(3)}>
-                <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} />
-              </div>
+            <RowControls
+              controls={controls(data, r, openEdit === r.itemId)}
+              more={{
+                name: r.name,
+                items: [
+                  { key: 'kind', label: 'Kind', value: r.isSide ? 'Side' : 'Meat', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> },
+                  { key: 'edit', node: <SheetEditButton id={r.itemId} label="Edit flavours" /> },
+                ] satisfies SheetItem[],
+              }}
+            >
               <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
-              <div className={`ml-auto md:ml-0 ${cell(7)}`}>
-                <RowSwitch
-                  storeId={data.storeId}
-                  name={r.name}
-                  variantId={r.variantId}
-                  on={r.on}
-                  slots={[]}
-                  free
-                  lockedBecause={data.canPrice ? null : 'You can see this but not change it.'}
-                />
-              </div>
-              <div className={cell(8)}>
-                <EditRefillWindow storeName={data.storeName} refill={r} flavourChoices={data.flavourChoices} canManage={data.canManage} defaultOpen={openEdit === r.itemId} />
-              </div>
             </RowControls>
           </MenuRow>
         ))}

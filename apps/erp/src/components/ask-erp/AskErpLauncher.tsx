@@ -51,13 +51,21 @@ export function AskErpLauncher() {
   const dragged = useRef(false);
   // F8: the stored position is read (and clamped to THIS window) before the first paint, and again on resize / rotation; until then the tab is hidden, so it never jumps.
   const [placed, setPlaced] = useState(false);
+  // 3 Dec 2026 (T-672 phone rows): under 768px the tab is a small round button in the bottom-left corner above the safe area, not a slab on the right edge,
+  // so it never sits over a row's controls (which end at the right edge). It does not drag there.
+  const [phone, setPhone] = useState(false);
   const tab = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const fit = (d: Dock) =>
       clampDock(d, { viewportHeight: window.innerHeight, ...dockInsets(window.innerWidth), tabHeight: tab.current?.getBoundingClientRect().height || 44 });
     setDock(fit(readDock()));
     setPlaced(true);
-    const onResize = () => setDock((d) => fit(d));
+    const mq = window.matchMedia('(max-width: 767px)');
+    setPhone(mq.matches);
+    const onResize = () => {
+      setPhone(window.matchMedia('(max-width: 767px)').matches);
+      setDock((d) => fit(d));
+    };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     return () => {
@@ -111,6 +119,7 @@ export function AskErpLauncher() {
 
   if (!open) {
     const onDown = (e: ReactPointerEvent<HTMLButtonElement>) => {
+      if (phone) return;
       const box = e.currentTarget.getBoundingClientRect();
       press.current = { x: e.clientX, y: e.clientY, grab: e.clientY - box.top, moved: false };
       dragged.current = false;
@@ -143,7 +152,9 @@ export function AskErpLauncher() {
     };
     // While dragging the tab follows the pointer (top/left in px); at rest it sits on its edge at topPct of the viewport height.
     // (inline style, not classes, so the touch-target census can still resolve the className statically)
-    const style: CSSProperties = live
+    const style: CSSProperties = phone
+      ? { bottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', left: 8, borderRadius: 9999 }
+      : live
       ? { top: live.y, left: live.x - 22, borderRadius: 12 }
       : dock.side === 'left'
         ? { top: `${dock.topPct}%`, left: 0, borderRadius: '0 12px 12px 0', borderLeftWidth: 0 }

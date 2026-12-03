@@ -88,7 +88,7 @@ export function EditRefillWindow({ storeName, refill, flavourChoices, canManage,
   const [open, setOpen] = useState(defaultOpen);
   return (
     <>
-      <Button type="button" variant="secondary" icon={null} className="max-sm:px-3" aria-label={`Edit ${refill.name}`} onClick={() => setOpen(true)}>
+      <Button type="button" variant="secondary" icon={null} className="max-sm:px-3" aria-label={`Edit ${refill.name}`} data-edit-for={refill.itemId} onClick={() => setOpen(true)}>
         Edit
       </Button>
       {/* Mounted only while open, so every opening starts from what the page now holds. */}
