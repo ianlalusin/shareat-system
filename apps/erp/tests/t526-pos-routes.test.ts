@@ -102,7 +102,11 @@ describe('T-526 R3 - the shell layout and client parts', () => {
     const all = shellFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
     expect(all).toContain('aria-current');
     expect(all).toContain('Switch cashier');
-    expect(all).toMatch(/>\s*ERP\s*</);
+    // The ERP button is now the shared POS | ERP pill, POS highlighted.
+    expect(all).toMatch(/<AppSwitch current="pos"/);
+    const appSwitch = readFileSync(resolve(posDir, '..', '..', 'components', 'shell', 'AppSwitch.tsx'), 'utf8');
+    expect(appSwitch).toMatch(/aria-current=\{current === 'pos' \? 'page' : undefined\}/);
+    expect(appSwitch).toMatch(/>\s*ERP\s*</);
     expect(all).toContain('signOutAction');
     expect(all).toContain('offline sign-in');
   });

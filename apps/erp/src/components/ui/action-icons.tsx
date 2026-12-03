@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 
 export type ActionIconName =
   | 'plus' | 'check' | 'edit' | 'close' | 'trash' | 'eye' | 'filter' | 'download' | 'upload'
-  | 'search' | 'send' | 'star' | 'refresh' | 'print' | 'back' | 'next' | 'copy' | 'calculator' | 'save'
+  | 'search' | 'send' | 'star' | 'refresh' | 'print' | 'copy' | 'calculator' | 'save'
   | 'lock' | 'thumbsUp' | 'book' | 'camera';
 
 const PATHS: Record<ActionIconName, ReactNode> = {
@@ -73,8 +73,6 @@ const PATHS: Record<ActionIconName, ReactNode> = {
       <path d="M7 14h10v7H7z" />
     </>
   ),
-  back: <path d="M19 12H5m6-6-6 6 6 6" />,
-  next: <path d="M5 12h14m-6-6 6 6-6 6" />,
   copy: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="2" />
@@ -131,8 +129,6 @@ const RULES: ReadonlyArray<readonly [RegExp, ActionIconName]> = [
   [/^make default\b/i, 'star'],
   [/^(refresh|reload|recompute|rerun|re-run|retry)\b/i, 'refresh'],
   [/^print\b/i, 'print'],
-  [/^(back|previous|←)/i, 'back'],
-  [/^(next|continue|→)/i, 'next'],
   [/^(copy|duplicate)\b/i, 'copy'],
   [/^(compute|calculate|run)\b/i, 'calculator'],
 ];

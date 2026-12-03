@@ -110,22 +110,6 @@ export function SidebarProvider({
   );
 }
 
-/** POS-FIX: a prominent way back to the POS, 44 px tall, at the top of the sidebar and the phone drawer. */
-export function BackToPosLink({ onClick }: { onClick?: () => void }) {
-  return (
-    <Link
-      href="/pos"
-      onClick={onClick}
-      data-testid="back-to-pos"
-      className={`mx-2 mb-2 flex min-h-11 items-center justify-center gap-2 rounded-md bg-brand-ink px-3 text-sm font-semibold text-white hover:opacity-90 ${FOCUS_RING}`}
-    >
-      <span aria-hidden="true">←</span>
-      <span className="shell-sidebar-expanded-only">Back to POS</span>
-      <span className="sr-only shell-sidebar-collapsed-only">Back to POS</span>
-    </Link>
-  );
-}
-
 function Wordmark() {
   return (
     <Link href="/" className={`flex h-14 shrink-0 items-center px-4 text-sm font-semibold tracking-tight ${FOCUS_RING}`}>
@@ -142,12 +126,11 @@ function Wordmark() {
 
 /** The persistent ≥768 sidebar — rail or expanded, decided entirely by CSS off `data-sidebar-state`
  *  on the `SidebarProvider` wrapper (see globals.css). */
-function PersistentSidebar({ allowedHrefs, signedInAs, backToPos }: { allowedHrefs: readonly string[]; signedInAs: string | null; backToPos: boolean }) {
+function PersistentSidebar({ allowedHrefs, signedInAs }: { allowedHrefs: readonly string[]; signedInAs: string | null }) {
   const { toggleCollapse, isRailNow, expandFromRail, state } = useSidebarContext();
   return (
     <div className="shell-sidebar hidden shrink-0 flex-col border-r border-neutral-200 bg-surface dark:border-neutral-800 md:sticky md:top-0 md:flex md:h-dvh">
       <Wordmark />
-      {backToPos ? <BackToPosLink /> : null}
       <button
         type="button"
         onClick={toggleCollapse}
@@ -215,7 +198,7 @@ export function SignOutForm({ children }: { children: ReactNode }) {
 
 /** The phone (< 768) off-canvas drawer, plus its scrim. Always in the DOM (so SSR/hydration never
  *  disagree); `hidden` below the open state and always `md:hidden` regardless of it. */
-function Drawer({ allowedHrefs, backToPos }: { allowedHrefs: readonly string[]; backToPos: boolean }) {
+function Drawer({ allowedHrefs }: { allowedHrefs: readonly string[] }) {
   const { drawerOpen, closeDrawer } = useSidebarContext();
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -308,7 +291,6 @@ function Drawer({ allowedHrefs, backToPos }: { allowedHrefs: readonly string[]; 
           </button>
         </div>
         <div className="flex-1 overflow-y-auto">
-          {backToPos ? <div className="pt-2"><BackToPosLink onClick={closeDrawer} /></div> : null}
           {/* The drawer is never a rail — a heading tap is always a plain accordion toggle. */}
           <SidebarNav
             allowedHrefs={allowedHrefs}
@@ -328,11 +310,11 @@ function Drawer({ allowedHrefs, backToPos }: { allowedHrefs: readonly string[]; 
  * `ROUTE_CAPABILITY`. ⛔ Presentation only: a link this actor cannot see is ALSO refused by
  * `requirePageAccess` on the route itself, so hiding is never the thing doing the work.
  */
-export function Sidebar({ allowedHrefs, signedInAs, backToPos = false }: { allowedHrefs: readonly string[]; signedInAs: string | null; backToPos?: boolean }) {
+export function Sidebar({ allowedHrefs, signedInAs }: { allowedHrefs: readonly string[]; signedInAs: string | null }) {
   return (
     <>
-      <PersistentSidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} backToPos={backToPos} />
-      <Drawer allowedHrefs={allowedHrefs} backToPos={backToPos} />
+      <PersistentSidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} />
+      <Drawer allowedHrefs={allowedHrefs} />
     </>
   );
 }
