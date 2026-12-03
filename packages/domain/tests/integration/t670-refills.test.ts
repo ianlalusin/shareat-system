@@ -188,8 +188,13 @@ describe('T-672 S3 - a refill request queued before Side became Meat is not refu
     await asOrg(f.orgId, (tx) => editMenuItem(f.admin, { id: itemId, refillIsSide: false }, tx));
     // the audit log is append-only (a trigger), so the flip is aged by moving the clock-side column the check reads
     await sql`alter table audit_log disable trigger user`;
-    await sql`update audit_log set recorded_at = now() - ${minutesAgo + ' minutes'}::interval where entity_id = ${itemId} and action = 'menu_item_edit'`;
-    await sql`alter table audit_log enable trigger user`;
+    try {
+      await sql`update audit_log set recorded_at = now() - ${minutesAgo + ' minutes'}::interval where entity_id = ${itemId} and action = 'menu_item_edit'`;
+    } finally {
+      // `enable trigger user` would bring the append-only guard back as ORIGIN ('O'); it is ENABLE ALWAYS ('A') — t354 checks it
+      await sql`alter table audit_log enable trigger user`;
+      await sql`alter table audit_log enable always trigger audit_log_append_only`;
+    }
   };
 
   it('a side-quantity request (3) for an item flipped to a meat 2 minutes ago is accepted [kills: replay refused after the flip]', async () => {

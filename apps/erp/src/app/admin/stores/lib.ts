@@ -72,14 +72,6 @@ export async function storeDetail(actor: Actor, storeId: string): Promise<StoreD
   });
 }
 
-/** T-508 S2b: the kitchen panels' read. `null` = this viewer may not manage this store's settings, so the page draws no kitchen controls. */
-export async function kitchenForStore(actor: Actor, storeId: string): Promise<KitchenSetup | null> {
-  return withOrgPrincipal(actor.orgId, async (tx) => {
-    if (!(await can(tx, actor, 'manage_store_settings', { storeId }))) return null;
-    return listKitchenSetup(tx, actor, { storeId });
-  });
-}
-
 /**
  * T-510 S3: a store's lunch and dinner hours, for anyone who can see the page. `canManage` only decides whether the controls are drawn
  * (presentation); every write is gated again in the domain.

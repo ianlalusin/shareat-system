@@ -104,6 +104,6 @@ describe('T-669 S3 store menu checklist', () => {
 
   it('every link route resolves to a real page', () => {
     const app = path.resolve(__dirname, '../../../../apps/erp/src/app');
-    for (const route of Object.values(MENU_SETUP_ROUTE)) expect(existsSync(path.join(app, route, 'page.tsx')), route).toBe(true);
+    for (const route of Object.values(MENU_SETUP_ROUTE)) expect(existsSync(path.join(app, route.split('?')[0]!, 'page.tsx')), route).toBe(true);
   });
 });

@@ -18,7 +18,7 @@ import { copyStoreChoices } from './lib';
 /** The kinds of copy, for the browser window (a type only: the client file must not import the domain barrel). */
 export type CopyKindName = CopyKind;
 
-const PATH: Record<CopyKind, string> = { hours: '/menu/hours', prices: '/menu/prices', kitchen: '/kitchen', presets: '/admin/stores' };
+const PATH: Record<CopyKind, string> = { hours: '/menu', prices: '/menu/prices', kitchen: '/menu', presets: '/admin/stores' };
 const CAPABILITY: Record<CopyKind, Capability> = { hours: 'manage_store_settings', prices: 'set_menu_price', kitchen: 'manage_store_settings', presets: 'manage_store_settings' };
 const isKind = (v: unknown): v is CopyKind => v === 'hours' || v === 'prices' || v === 'kitchen' || v === 'presets';
 
@@ -53,7 +53,9 @@ export async function copyFromStoreAction(fd: FormData): Promise<void> {
   // T-655: the store's discounts are copied from the store's own page, so that is where it comes back to.
   const here = kind === 'presets' && isUuid(current) ? `/admin/stores/${current}` : PATH[kind];
   const actor = await requireActor(here);
-  const nav = kind === 'presets' ? {} : isUuid(current) ? { store: current } : {};
+  // Hours and kitchen copies come back to their own tab of the one Menu page (T-672 S5).
+  const tab = kind === 'hours' || kind === 'kitchen' ? { tab: kind } : {};
+  const nav = kind === 'presets' ? {} : isUuid(current) ? { store: current, ...tab } : { ...tab };
   const sourceStoreId = str(fd, 'sourceStoreId');
   const targets = [...new Set(fd.getAll('targetStoreId').filter((v): v is string => typeof v === 'string' && isUuid(v)))];
   if (!isUuid(sourceStoreId) || targets.length === 0) {

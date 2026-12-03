@@ -22,8 +22,9 @@ import { redirectWithFlash } from '@/lib/flash';
 import { retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
 import { refuse } from '@shareat/db';
+import { isUuid } from '../../menu/lib';
 import { keepTyping } from '@/lib/keep-typing';
-import { KITCHEN_ROUTING, KITCHEN_STATION_EDIT } from './typed-forms';
+import { KITCHEN_STATION_EDIT } from './typed-forms';
 
 const str = (fd: FormData, key: string): string => {
   const v = fd.get(key);
@@ -33,7 +34,9 @@ const num = (fd: FormData, key: string): number | undefined => {
   const s = str(fd, key);
   return s === '' ? undefined : Number(s);
 };
-const PAGE = '/kitchen';
+const PAGE = '/menu';
+/** Every kitchen save returns to the Kitchen stations tab of the one Menu page (T-672 S5), on the same store. */
+const here = (storeId: string): { store?: string; tab: string } => ({ ...(isUuid(storeId) ? { store: storeId } : {}), tab: 'kitchen' });
 
 export async function createKitchenStationAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PAGE);
@@ -43,9 +46,9 @@ export async function createKitchenStationAction(fd: FormData): Promise<void> {
       createKitchenStation(tx, actor, { storeId, name: str(fd, 'name'), slaMinutes: num(fd, 'slaMinutes') }),
     );
   } catch (err) {
-    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash(PAGE, here(storeId), { error: errorMessage(err) });
   }
-  return await redirectWithFlash(PAGE, { store: storeId }, { ok: 'Kitchen station added. Now choose which items cook there.' });
+  return await redirectWithFlash(PAGE, here(storeId), { ok: 'Kitchen station added. Now choose which items cook there.' });
 }
 
 export async function updateKitchenStationAction(fd: FormData): Promise<void> {
@@ -63,9 +66,9 @@ export async function updateKitchenStationAction(fd: FormData): Promise<void> {
       });
     });
   } catch (err) {
-    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, KITCHEN_STATION_EDIT, stationId, { actorId: actor.personId }) });
+    return await redirectWithFlash(PAGE, here(storeId), { error: errorMessage(err), typed: keepTyping(fd, KITCHEN_STATION_EDIT, stationId, { actorId: actor.personId }) });
   }
-  return await redirectWithFlash(PAGE, { store: storeId }, { ok: 'Kitchen station saved.' });
+  return await redirectWithFlash(PAGE, here(storeId), { ok: 'Kitchen station saved.' });
 }
 
 export async function retireKitchenStationAction(fd: FormData): Promise<void> {
@@ -81,9 +84,9 @@ export async function retireKitchenStationAction(fd: FormData): Promise<void> {
       await retireKitchenStation(tx, actor, { stationId });
     });
   } catch (err) {
-    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash(PAGE, here(storeId), { error: errorMessage(err) });
   }
-  return await redirectWithFlash(PAGE, { store: storeId }, { ok: 'Kitchen station retired.' });
+  return await redirectWithFlash(PAGE, here(storeId), { ok: 'Kitchen station retired.' });
 }
 
 /** One save for every picker: only the items whose station actually changed are written ("" = no station). */
@@ -106,9 +109,9 @@ export async function saveKitchenRoutingAction(fd: FormData): Promise<void> {
       }
     });
   } catch (err) {
-    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, KITCHEN_ROUTING, storeId, { actorId: actor.personId }) });
+    return await redirectWithFlash(PAGE, here(storeId), { error: errorMessage(err) });
   }
-  return await redirectWithFlash(PAGE, { store: storeId }, { ok: changed === 0 ? 'Nothing changed.' : `Kitchen routing saved for ${changed} item${changed === 1 ? '' : 's'}.` });
+  return await redirectWithFlash(PAGE, here(storeId), { ok: changed === 0 ? 'Nothing changed.' : `Kitchen routing saved for ${changed} item${changed === 1 ? '' : 's'}.` });
 }
 
 export async function setKitchenCategoryAction(fd: FormData): Promise<void> {
@@ -116,7 +119,7 @@ export async function setKitchenCategoryAction(fd: FormData): Promise<void> {
   const storeId = str(fd, 'storeId');
   const categoryId = str(fd, 'categoryId');
   const stationId = str(fd, 'stationId');
-  if (!categoryId || !stationId) return await redirectWithFlash(PAGE, { store: storeId }, { error: 'Choose a category and a station.' });
+  if (!categoryId || !stationId) return await redirectWithFlash(PAGE, here(storeId), { error: 'Choose a category and a station.' });
   let changed = 0;
   try {
     changed = (
@@ -125,7 +128,7 @@ export async function setKitchenCategoryAction(fd: FormData): Promise<void> {
       )
     ).changed;
   } catch (err) {
-    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash(PAGE, here(storeId), { error: errorMessage(err) });
   }
-  return await redirectWithFlash(PAGE, { store: storeId }, { ok: changed === 0 ? 'Every item in that category already cooks there.' : `${changed} item${changed === 1 ? '' : 's'} now cook there.` });
+  return await redirectWithFlash(PAGE, here(storeId), { ok: changed === 0 ? 'Every item in that category already cooks there.' : `${changed} item${changed === 1 ? '' : 's'} now cook there.` });
 }

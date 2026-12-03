@@ -82,7 +82,7 @@ describe('evaluatePreflight', () => {
   it('every item names a screen that fixes it, or null where none does; the names a warning lists are shown, at most five', () => {
     const r = run({ hasPosStoreRow: false, itemsWithoutStation: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] });
     expect(r.blocking[0]!.href).toBe(`/admin/stores/${STORE}`);
-    expect(r.warnings[0]!.href).toBe(`/kitchen?store=${STORE}`);
+    expect(r.warnings[0]!.href).toBe(`/menu?store=${STORE}&tab=kitchen`);
     expect(r.warnings[0]!.sentence).toContain('7 menu items');
     expect(r.warnings[0]!.sentence).toContain('A, B, C, D, E');
     expect(r.warnings[0]!.sentence).not.toContain('F,');

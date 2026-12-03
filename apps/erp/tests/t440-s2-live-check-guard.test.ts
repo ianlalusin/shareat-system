@@ -421,13 +421,13 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'channel-settlements/review/DayDetail.tsx': { count: 1, reason: 'the per-day amount box has no field rule (the settlement preview and record parse it); T-570 marks it inputMode for the entry behaviour' },
   'inventory/deliveries/inbound/[shipmentId]/page.tsx': { count: 1, reason: `receivedQuantity per line: ${REPEATED}` },
   'inventory/production/page.tsx': { count: 3, reason: 'labourCost / outputQuantity / the line quantity have no field rule in INVENTORY_PRODUCTION_RULES; the domain parses each (money, quantity 14,3)' },
-  'kitchen/KitchenSections.tsx': { count: 3, reason: 'slaMinutes / sortOrder are ruled in the kitchen rule set, but this section is not on a CheckedForm yet (the S7 sweep owns that); T-570 marks them inputMode for the entry behaviour' },
   'payroll/rates/page.tsx': { count: 1, reason: 'dueDay is not in the payroll rule sets (the server validates 1-31); T-570 marks it inputMode' },
   'payroll/statutory-payments/new/page.tsx': { count: 1, reason: `lineAmount per agency: ${REPEATED}` },
   // T-672 S2 — the one-page menu's controlled client fields: no form, no CheckedForm. Each saves through a server action that returns its refusal in words, and the domain re-checks the same MENU_PRICE_RULES before any write.
   'menu/EditPackageWindow.tsx': { count: 4, reason: 'controlled window fields (price, guests covered, extra guest, sort order) saved by savePackageSetupAction; the domain field rules run on the server before any write' },
   'menu/ItemControls.tsx': { count: 2, reason: 'controlled amount fields (the online price window and the batch bar), saved by onlinePriceAction through setOnlinePriceRuleBatch, which parses the figure and refuses a bad one in words before any write; the preview shows it live' },
   'menu/FlavourControls.tsx': { count: 3, reason: 'controlled inline fields (the price change at this store, the flavour name in Rename and in Add), saved by flavourSwitchAction / renameFlavourTabAction / addFlavourTabAction, which run MENU_OPTION_PRICE_RULES / MENU_OPTION_VALUE_RULES on the server before any write' },
+  'menu/KitchenTab.tsx': { count: 3, reason: 'slaMinutes / sortOrder are ruled in the kitchen rule set, but this tab is not on a CheckedForm yet (the S7 sweep owns that); T-570 marks them inputMode for the entry behaviour' },
   'menu/PackageControls.tsx': { count: 1, reason: 'the inline price cell: one controlled input, Enter saves through quickPriceAction, which runs MENU_PRICE_RULES and says a refusal under the cell' },
   'sales-days/SalesDayForm.tsx': { count: 2, reason: 'channel_* / tender_*: no field rule — judged by the salesDay.channels.tickedOrTyped business rule (T-504) and the domain parser' },
 };

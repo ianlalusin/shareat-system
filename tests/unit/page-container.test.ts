@@ -101,6 +101,10 @@ function routeOf(file: string): string {
 const OWNS_ITS_LAYOUT: Record<string, string> = {
   '/admin/pos-tablets':
     'T-655: a permanent redirect (T-667 S5: to /settings/tablets). It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
+  '/menu/hours':
+    'T-672 S5: a redirect to the Hours tab of /menu. It renders nothing, so there is no layout to wrap; old links, the soak checks and bookmarks keep working.',
+  '/kitchen':
+    'T-672 S5: a redirect to the Kitchen stations tab of /menu. It renders nothing, so there is no layout to wrap; old links, the POS preflight and bookmarks keep working.',
   '/settings/pos-tablet':
     'T-667 S5: a permanent redirect to /settings/tablets. It renders nothing, so there is no layout to wrap; old links and bookmarks keep working.',
   '/sign-in':

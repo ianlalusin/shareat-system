@@ -152,6 +152,10 @@ function linkGraph(): Map<string, Set<string>> {
  * manager never be given a link to this?* — not *"it was easier than linking it"*.
  */
 const UNLINKED_BY_DESIGN: Record<string, string> = {
+  '/kitchen':
+    'T-672 S5: a gated redirect to the Kitchen stations tab (/menu?tab=kitchen), kept only so old links and bookmarks keep working. The hub row and every in-app link go straight to the tab.',
+  '/menu/hours':
+    'T-672 S5: a gated redirect to the Hours tab (/menu?tab=hours), kept only so old links and bookmarks keep working. The hub row and every in-app link go straight to the tab.',
   '/admin/pos-tablets':
     'T-655: a permanent redirect (T-667 S5: to /settings/tablets), kept only so old links and bookmarks keep working. Nothing links to it on purpose; the hub row is Tablets.',
   '/tablet-setup':
