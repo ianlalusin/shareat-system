@@ -25,7 +25,7 @@
  */
 import { can, type Actor } from '@shareat/auth';
 import { posMappingRepo, posV2Repo, stockLayersRepo, stockLedgerRepo, stockLocationsRepo, itemsRepo, type Tx } from '@shareat/db';
-import { toBusinessDate } from '@shareat/core/datetime';
+import { businessDayRange, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
 import { ruleValue } from '../business-rules/rules';
 import { audit } from './shared';
@@ -51,6 +51,17 @@ export async function lowersStockAtEachSale(tx: Tx, orgId: string, storeId: stri
   if (!(await storeReadsMenuRules(tx, storeId))) return false;
   const pos = await posV2Repo.getPosStore(tx, orgId, storeId);
   return pos?.mode === 'live' && pos.liveFrom !== null && String(pos.liveFrom).localeCompare(businessDate) <= 0;
+}
+
+/**
+ * T-673 S1 fix: the FACT the pull and the auto-post go by. A store-day is left alone iff at least one per-sale stock movement exists for the store
+ * on that business date, whatever the flag or the usage source say today. (Read as of NOW the flag got it wrong both ways: switched Off today, the
+ * day's sales had already come off per sale and the pull took them again; switched on today, yesterday's pull was refused though nothing had been
+ * taken.) If per-sale ran for only part of the day the whole day is still refused: count to correct the gap.
+ */
+export async function stockLoweredAtSaleOnDay(tx: Tx, storeId: string, businessDate: string): Promise<boolean> {
+  const { start, end } = businessDayRange(businessDate as BusinessDate);
+  return stockLedgerRepo.anyMovementOfSourceInRange(tx, storeId, SALE_STOCK_SOURCE_TYPE, start, end);
 }
 
 /** For the usage screen: does this store lower stock at each sale today? (A person who may not record stock movements here is simply told no.) */
@@ -100,6 +111,7 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
   const shortfalls: { itemId: string; itemName: string; sold: Quantity; taken: Quantity; unit: string }[] = [];
   const needsSetup: { variantId: string; itemName: string; reason: string }[] = [];
   let current = 'stock';
+  let lateReplay: string | null = null;
   try {
     await tx.transaction(async (sp) => {
       const inner = sp as Tx;
@@ -145,7 +157,9 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
       }
 
       // A closed stock month cannot take the movement on the sale's day: it posts today instead (a late replay).
-      const day = (await closedStockPeriodSentence(inner, actor.orgId, input.businessDate, 'used')) ? toBusinessDate() : input.businessDate;
+      const closedSentence = await closedStockPeriodSentence(inner, actor.orgId, input.businessDate, 'used');
+      const day = closedSentence ? toBusinessDate() : input.businessDate;
+      lateReplay = closedSentence ? input.businessDate : null;
       const movedAt = day === input.businessDate ? input.at : new Date();
 
       const itemCache = new Map<string, NonNullable<Awaited<ReturnType<typeof itemsRepo.getItemById>>>>();
@@ -202,6 +216,12 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
       after: { receiptNo: input.receiptNo, businessDate: input.businessDate, itemName, reason },
     });
     return;
+  }
+  if (lateReplay) {
+    await audit(tx, actor, 'pos.sale_stock_late_replay', {
+      storeId, entityId: input.receiptId, pairingId: input.pairingId, at: input.at,
+      after: { receiptNo: input.receiptNo, businessDate: input.businessDate, note: `Posted today: ${lateReplay} stock month is closed` },
+    });
   }
   for (const s of shortfalls) {
     await audit(tx, actor, 'pos.sale_stock_short', {

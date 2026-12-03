@@ -232,31 +232,87 @@ describe('T-673 S1 - the tablet inbox', () => {
   });
 });
 
-describe('T-673 S1 - no double counting', () => {
-  it('the daily pull plan refuses a store-day that lowers stock at each sale, in words [kills: dropping the check in buildPlan]', async () => {
+/** A per-sale stock movement on a business day, as a real sale would leave one (the FACT the pull and the auto-post go by). */
+async function fakeSaleMovement(f: World, roomId: string | null, at: Date) {
+  await sql`
+    insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by)
+    values (${f.orgId}, ${f.storeId}, ${roomId}, ${f.stockItemId}, ${at}, -0.1, 'usage', 'pos_sale_line', ${globalThis.crypto.randomUUID()}, ${f.personId})`;
+}
+const pullFor = (f: World, dayId: string, roomId: string | null) =>
+  asOrg(f.orgId, (tx) => buildPlan(tx, f.manager, { orgId: f.orgId, storeId: f.storeId, salesDayId: dayId, locationId: roomId! }));
+const reasonOf = (o: unknown): string => (o as { reason?: string }).reason ?? '';
+const NOTICE = /Stock was lowered at each sale on this day; count to correct any gap/;
+
+async function pullDraft(f: World, roomId: string | null, dayId: string) {
+  const [rec] = await sql<{ id: string }[]>`
+    insert into stock_usage_records (org_id, store_id, location_id, kind, status, used_on, created_by) values (${f.orgId}, ${f.storeId}, ${roomId}, 'usage', 'draft', ${TODAY}, ${f.personId}) returning id`;
+  await sql`insert into stock_usage_lines (record_id, line_no, item_id, quantity) values (${rec!.id}, 1, ${f.stockItemId}, 1)`;
+  const [pull] = await sql<{ id: string }[]>`
+    insert into pos_usage_pulls (org_id, store_id, sales_day_id, location_id, snapshot_taken_at) values (${f.orgId}, ${f.storeId}, ${dayId}, ${roomId}, now()) returning id`;
+  await sql`insert into pos_usage_pull_lines (pull_id, section, line_key, pos_item_key, pos_item_name, item_id, location_id, quantity, usage_record_id)
+            values (${pull!.id}, 'direct', 'direct:x', 'x', 'X', ${f.stockItemId}, ${roomId}, 1, ${rec!.id})`;
+  return rec!.id;
+}
+
+describe('T-673 S1 - no double counting, decided by the FACT of the day', () => {
+  it('a store-day with a per-sale movement is refused by the pull, in words [kills: dropping the check in buildPlan]', async () => {
     const { f, roomId } = await stocked({ mode: 'test' });
     const dayId = await oldFeedDay(f);
-    const out = await asOrg(f.orgId, (tx) => buildPlan(tx, f.manager, { orgId: f.orgId, storeId: f.storeId, salesDayId: dayId, locationId: roomId! }));
+    await fakeSaleMovement(f, roomId, new Date());
+    const out = await pullFor(f, dayId, roomId);
     expect(out.ok).toBe(false);
-    expect((out as { reason: string }).reason).toMatch(/lowers stock at each sale/);
+    expect(reasonOf(out)).toMatch(NOTICE);
+  });
+
+  it('(a) the flag switched OFF today after sales already came off per sale: the pull STILL refuses that day, no double relief [kills: reading the flag now instead of the movements]', async () => {
+    const { f, roomId } = await stocked({ flag: false, mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    await fakeSaleMovement(f, roomId, new Date());
+    expect(reasonOf(await pullFor(f, dayId, roomId))).toMatch(NOTICE);
+  });
+
+  it('(a2) the usage source set back to the POS maps after per-sale ran: the day is still refused [kills: reading the usage source now]', async () => {
+    const { f, roomId } = await stocked({ source: 'v1_pos_map', mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    await fakeSaleMovement(f, roomId, new Date());
+    expect(reasonOf(await pullFor(f, dayId, roomId))).toMatch(NOTICE);
+  });
+
+  it('(b) a store switched on today with the flag On, whose day had NO per-sale movement: the pull is NOT refused for per-sale, so the usage is not lost [kills: refusing on the flag alone]', async () => {
+    const { f, roomId } = await stocked({ mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    expect(reasonOf(await pullFor(f, dayId, roomId))).not.toMatch(/lowered at each sale/);
+  });
+
+  it('(b2) a movement on ANOTHER day does not refuse this day; one on this day (a mid-day switch) refuses the whole day [kills: a range too wide; a range too narrow]', async () => {
+    const { f, roomId } = await stocked({ mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    await fakeSaleMovement(f, roomId, new Date(Date.now() - 2 * 86400e3));
+    expect(reasonOf(await pullFor(f, dayId, roomId))).not.toMatch(/lowered at each sale/);
+    await fakeSaleMovement(f, roomId, new Date());
+    expect(reasonOf(await pullFor(f, dayId, roomId))).toMatch(NOTICE);
   });
 
   it('the auto-post leaves a pull draft of such a store-day alone and says why; the draft stays a draft [kills: dropping the check in the auto-post]', async () => {
     const { f, roomId } = await stocked({ mode: 'test' });
     const dayId = await oldFeedDay(f);
-    const [rec] = await sql<{ id: string }[]>`
-      insert into stock_usage_records (org_id, store_id, location_id, kind, status, used_on, created_by) values (${f.orgId}, ${f.storeId}, ${roomId}, 'usage', 'draft', ${TODAY}, ${f.personId}) returning id`;
-    await sql`insert into stock_usage_lines (record_id, line_no, item_id, quantity) values (${rec!.id}, 1, ${f.stockItemId}, 1)`;
-    const [pull] = await sql<{ id: string }[]>`
-      insert into pos_usage_pulls (org_id, store_id, sales_day_id, location_id, snapshot_taken_at) values (${f.orgId}, ${f.storeId}, ${dayId}, ${roomId}, now()) returning id`;
-    await sql`insert into pos_usage_pull_lines (pull_id, section, line_key, pos_item_key, pos_item_name, item_id, location_id, quantity, usage_record_id)
-              values (${pull!.id}, 'direct', 'direct:x', 'x', 'X', ${f.stockItemId}, ${roomId}, 1, ${rec!.id})`;
+    await fakeSaleMovement(f, roomId, new Date());
+    const recId = await pullDraft(f, roomId, dayId);
     const later = new Date(Date.now() + 5 * 86400e3);
     const result = await asOrg(f.orgId, (tx) => autoPostDueUsageDrafts(tx, later));
     expect(result.posted).toHaveLength(0);
-    expect(result.skipped.map((s) => s.reason).join(' ')).toMatch(/lowers stock at each sale/);
-    const [after] = await sql<{ status: string }[]>`select status from stock_usage_records where id = ${rec!.id}`;
+    expect(result.skipped.map((x) => x.reason).join(' ')).toMatch(/lowered at each sale/);
+    const [after] = await sql<{ status: string }[]>`select status from stock_usage_records where id = ${recId}`;
     expect(after!.status).toBe('draft');
+  });
+
+  it('the auto-post does NOT refuse for per-sale when the day has no per-sale movement, even with the flag On [kills: the auto-post reading the flag now]', async () => {
+    const { f, roomId } = await stocked({ mode: 'test' });
+    const dayId = await oldFeedDay(f);
+    await pullDraft(f, roomId, dayId);
+    const later = new Date(Date.now() + 5 * 86400e3);
+    const result = await asOrg(f.orgId, (tx) => autoPostDueUsageDrafts(tx, later));
+    expect(result.skipped.map((x) => x.reason).join(' ')).not.toMatch(/lowered at each sale/);
   });
 
   it('the usage screen says so: storeLowersStockToday is true for such a store and false when the flag is off or the source is the POS maps [kills: a notice that always says no]', async () => {
@@ -266,5 +322,29 @@ describe('T-673 S1 - no double counting', () => {
     expect(await asOrg(off.f.orgId, (tx) => storeLowersStockToday(tx, off.f.manager, off.f.storeId))).toBe(false);
     const maps = await stocked({ source: 'v1_pos_map' });
     expect(await asOrg(maps.f.orgId, (tx) => storeLowersStockToday(tx, maps.f.manager, maps.f.storeId))).toBe(false);
+  });
+});
+
+describe('T-673 S1 - late replay into a closed stock month', () => {
+  it('a sale of a closed month posts today and an audit note says "Posted today: <date> stock month is closed"; an open-month sale writes no note [kills: dropping the note; noting every sale]', async () => {
+    const { f } = await stocked({ flag: false });
+    const sale = await porkSale(f, 2);
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
+    await sql`update pos_stores set mode = 'live', live_from = '2026-01-01' where store_id = ${f.storeId}`;
+    await sql`update fiscal_periods set status = 'closed' where org_id = ${f.orgId} and starts_on <= '2026-11-01'`;
+    const lines = await sql<{ id: string; session_line_id: string; qty: number }[]>`select id, session_line_id, qty from pos_sales_receipt_lines where receipt_id = ${sale.receiptId}`;
+    const run = (businessDate: string) =>
+      asOrg(f.orgId, (tx) =>
+        lowerStockForSale(tx, f.counter, {
+          storeId: f.storeId, pairingId: f.pairingId, sessionId: sale.sessionId, receiptId: sale.receiptId, receiptNo: 'X-01-000002', businessDate, at: AT(),
+          lines: lines.map((l) => ({ receiptLineId: l.id, sessionLineId: l.session_line_id, qty: l.qty })),
+        }));
+    await run('2026-11-15');
+    const notes = await auditOf(f, 'pos.sale_stock_late_replay');
+    expect(notes).toHaveLength(1);
+    expect(notes[0]!.after.note).toBe('Posted today: 2026-11-15 stock month is closed');
+    expect(await saleMovements(f)).toHaveLength(1); // it was posted, today
+    await run(TODAY);
+    expect(await auditOf(f, 'pos.sale_stock_late_replay')).toHaveLength(1); // today's month is open: nothing more to say
   });
 });

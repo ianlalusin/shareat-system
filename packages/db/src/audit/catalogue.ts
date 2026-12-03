@@ -263,6 +263,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.sale_payment_variance', 'money', 'low', 'store', 'pos_sales_receipts', 'T-558'),
   def('pos.sale_payment_shortfall', 'money', 'high', 'store', 'pos_sales_receipts', 'T-558'),
   // T-673 S1 (Ian, 3 Dec 2026, "Count each sale live"): what lowering stock at a sale could not do. The sale itself always went through (entity = the receipt). Each is read back by a derived finding.
+  def('pos.sale_stock_late_replay', 'stock', 'normal', 'store', 'pos_sales_receipts', 'T-673'),
   def('pos.sale_stock_short', 'stock', 'normal', 'store', 'pos_sales_receipts', 'T-673'),
   def('pos.sale_stock_failed', 'stock', 'high', 'store', 'pos_sales_receipts', 'T-673'),
   def('pos.sale_stock_needs_setup', 'stock', 'normal', 'store', 'pos_sales_receipts', 'T-673'),

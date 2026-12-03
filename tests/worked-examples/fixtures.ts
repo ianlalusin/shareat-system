@@ -1470,6 +1470,27 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
   },
 
   // =========================================================================================
+  // pos_sale_usage — v2-only, T-673 S1. A paid à la carte / add-on item takes its stock off at
+  // the till; the entry is the consumption entry a posted usage record writes, per receipt.
+  // =========================================================================================
+  {
+    id: 'stock.sale-usage',
+    sourceType: 'pos_sale_usage',
+    title: 'Stock used at a sale — cost of sales at the till, straight against inventory',
+    narrative: 'A receipt sells 2 pork à la carte; the recipe takes 0.400 kg, which FIFO relieved from ' +
+      'the oldest layer at ₱100.00 per kg.',
+    input: { itemId: 'MEAT-PORK-BELLY', quantity: '0.400', relievedUnitCost: '100.00', receiptId: 'RCPT-1' },
+    expect: [
+      D('5100', '40.00', null, { lineMemo: 'stock used at sale' }),
+      C('1310', '40.00', null, { lineMemo: 'inventory reduced' }),
+    ],
+    entryDate: '2026-12-03',
+    trap: 'Never recompute the cost from today\'s layers: the entry is exactly what the layers relieved at ' +
+      'the moment of the sale. One entry per receipt, account and category; nothing when the clamped ' +
+      'quantity is 0.',
+  },
+
+  // =========================================================================================
   // wastage_expense — 16 legs. v2 wastage debits 5300 and credits inventory DIRECTLY —
   // COA-ALIGNMENT §2's "Retire" table explicitly retires v1's net-zero memo-pair
   // (income__wastage_writeoff_contra): "a real economic entry, no memo needed."
