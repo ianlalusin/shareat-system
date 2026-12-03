@@ -477,7 +477,7 @@ describe('GET /api/pos/state?since=N (R8)', () => {
     expect(j.refillQueue, 'a cashier holds no request_pos_refill: null, not a 403').toBeNull();
   });
 
-  it('a kitchen-only person gets openStands null and the queue; stationId narrows the queue', async () => {
+  it('a kitchen person (serve_pos_ticket + request_pos_refill, no record_sale) gets the open tables for Add items (T-671 S5) and the queue; stationId narrows the queue', async () => {
     const f = await fixture();
     const session = await pinSession(f, f.kitchenId);
     const t = await openTable(f);
@@ -485,7 +485,7 @@ describe('GET /api/pos/state?since=N (R8)', () => {
     const res = await getState(f, session, { query: '?since=-1' });
     expect(res.status).toBe(200);
     const j = (await res.json()) as { openStands: unknown; kitchenQueue: unknown };
-    expect(j.openStands, 'no record_sale: null, not a 403').toBeNull();
+    expect(JSON.stringify(j.openStands), 'T-671 S5: request_pos_refill reads the open tables, not a 403').toContain(t.sessionId);
     expect(j.kitchenQueue).not.toBeNull();
     expect(JSON.stringify(j.kitchenQueue)).toContain(t.lineId);
 

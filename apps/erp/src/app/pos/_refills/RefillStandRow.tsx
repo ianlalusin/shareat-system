@@ -11,7 +11,7 @@ import type { RefillTable } from './tables';
 
 const STAND = 'min-h-12 min-w-12 shrink-0 snap-start rounded-2xl border px-3 text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
-export function RefillStandRow({ tables, selectedSessionId, onSelect }: { tables: RefillTable[]; selectedSessionId: string | null; onSelect: (sessionId: string) => void }) {
+export function RefillStandRow({ tables, selectedSessionId, onSelect }: { tables: Pick<RefillTable, 'sessionId' | 'standNumber' | 'standName' | 'label'>[]; selectedSessionId: string | null; onSelect: (sessionId: string) => void }) {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   // The row slides sideways, so whichever stand is chosen (tapped or reached with an arrow key) is brought into view.
   const choose = (sessionId: string) => {
