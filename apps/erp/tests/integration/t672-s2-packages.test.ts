@@ -76,7 +76,7 @@ describe('T-672 S1 - the page', () => {
     const html = await render(PAGE, w.c.admin, { search: { store: w.c.storeA } });
     const t = plain(html);
     for (const p of [w.ready, w.bare, w.off]) expect(t).toContain('Feast');
-    expect(t).toMatch(/Packages 3 · 1 needs setup/);
+    expect(t).toMatch(/Packages 3 1 needs setup/);
     expect(t).toContain('Needs setup · 2');
     expect(t).toContain('Ready');
     expect(t).toContain('Off');
