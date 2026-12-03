@@ -13,7 +13,7 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_EXPENSE_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, ConfirmDestructive, DialogActions, DisclosureCard, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DialogActions, DisclosureCard, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -228,19 +228,13 @@ export default async function ExpenseCategoriesSettingsPage({
                         <Td data-card-heading={c.category}>
                           <span className="font-medium">{c.category}</span>
                           {isUnmapped && (
-                            <span className="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-ink">
-                              no account
-                            </span>
+                            <Badge tone="warning" label="no account" className="ml-2" />
                           )}
                           {c.blockedDraftCount > 0 && (
-                            <span className="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-ink">
-                              Holding up {c.blockedDraftCount} {c.blockedDraftCount === 1 ? 'draft' : 'drafts'}
-                            </span>
+                            <Badge tone="warning" label={`Holding up ${c.blockedDraftCount} ${c.blockedDraftCount === 1 ? 'draft' : 'drafts'}`} className="ml-2" />
                           )}
                           {!c.isActive && (
-                            <span className="ml-2 rounded-full bg-closed-soft px-2 py-0.5 text-xs text-closed">
-                              retired
-                            </span>
+                            <Badge tone="closed" label="retired" className="ml-2" />
                           )}
                           {/* T-502 section 11: sub-categories, set on the ITEM (a cashier never picks one). Add, rename, retire; never delete. */}
                           <div className="mt-2 space-y-1 border-l border-surface-border pl-3">

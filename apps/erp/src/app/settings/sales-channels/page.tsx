@@ -12,7 +12,7 @@ import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_PLATFORM_CODE_RULES, SETTINGS_SALES_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, Button, ConfirmDestructive, EmptyState, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, EmptyState, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SALES_CHANNEL_EDIT } from './typed-forms';
@@ -254,8 +254,8 @@ function ChannelBand({
         <div className="min-w-0 space-y-2">
           <h2 className="break-words font-medium">{channel.name}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <Pill>{channel.isRemittedDaily ? 'Reaches the till' : 'Settles later'}</Pill>
-            <Pill>{channel.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'}</Pill>
+            <Badge tone={channel.isRemittedDaily ? 'success' : 'info'} label={channel.isRemittedDaily ? 'Reaches the till' : 'Settles later'} />
+            <Badge tone="closed" label={channel.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} />
           </div>
         </div>
 
@@ -574,11 +574,6 @@ function Radio({
       </span>
     </label>
   );
-}
-
-/** One tone for every pill: the words carry the meaning, so nothing here reads as a warning that is not one. */
-function Pill({ children }: { children: React.ReactNode }) {
-  return <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">{children}</span>;
 }
 
 function ZoneLabel({ children }: { children: React.ReactNode }) {

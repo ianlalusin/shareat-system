@@ -6,7 +6,6 @@ import { setBusinessRuleAction } from './actions';
 import { FLAG_OPTIONS, fromWords, inputValue, madeOn, rulesView, sharedDayWinners, showValue } from './lib';
 import { BUSINESS_RULE_EDIT, ruleRecordId } from './typed-forms';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { NAV_LINK } from '@/components/action-link';
 import { EditableRecord } from '@/components/forms';
 import { Badge, Field, FlashBanner, FormGrid, Input, Select, Textarea } from '@/components/ui';
@@ -36,18 +35,20 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
   const view = await rulesView(actor);
 
   return (
-    <Page density="table" className="space-y-8">
-      <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+    <Page
+      density="table"
+      className="space-y-6"
+      title="Business rules"
+      crumb={
+        <>
           <a href="/settings" className={NAV_LINK}>
             Settings
           </a>{' '}
           / Business rules
-        </p>
-        <h1 className="text-2xl font-semibold">Business rules</h1>
-        <PageDescription>The figures the system checks money against. A new value starts on a day you choose; days before keep the old value.</PageDescription>
-      </div>
-
+        </>
+      }
+      description="The figures the system checks money against. A new value starts on a day you choose; days before keep the old value."
+    >
       <FlashBanner flash={sp} />
 
       {view.groups.map((group) => (
@@ -55,7 +56,7 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
           <h2 className="text-lg font-semibold">{group.heading}</h2>
           <div className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
             {group.items.map((item) => (
-              <article key={item.key} className="space-y-3 p-4">
+              <article key={item.key} className="space-y-2 px-4 py-3">
                 <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                   <div className="min-w-0 flex-1 basis-64">
                     <h3 className="text-base font-medium">{item.label}</h3>

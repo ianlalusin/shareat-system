@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1849` 13. Decision log
-- `1850–1869` 14. Amendment protocol
-- `1870–1874` 15. Engineering standards — the industry practices this project follows
-  - `1875–1880` 15.1 Build order: walking skeleton first
-  - `1881–1892` 15.2 Golden-master testing — the most important practice here
-  - `1893–1901` 15.3 Strangler Fig, not big-bang cutover
-  - `1902–1906` 15.4 No dual-write
-  - `1907–1915` 15.5 Expand/contract migrations
-  - `1916–1924` 15.6 Observability from day zero, not later
-  - `1925–1929` 15.7 CI gates
-  - `1930–1934` 15.8 Backups and a tested restore
-  - `1935–1939` 15.9 Twelve-Factor config
-  - `1940–1947` 15.10 Append-only ledgers — but not event sourcing
-  - `1948–1952` 15.11 Defence in depth
-  - `1953–1981` 15.12 Skills are lenses, not assurance
-  - `1982–1988` 15.13 Reconciliation is a permanent feature
-- `1989–1993` 16. The accounting spine
-  - `1994–2025` 16.0 What we are actually fixing — the diagnosis
-  - `2026–2069` 16.1 The ten invariants — non-negotiable
-  - `2070–2084` 16.2 The oracle: how "correct" is tested
-  - `2085–2106` 16.3 The model — header + lines, not legs
-  - `2107–2126` 16.4 Deliberately simpler than ERPNext
-  - `2127–2196` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2197–2221` 16.6 What v1 already gets right — preserve the intent
-  - `2222–2243` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2244–2258` 16.8 What v1's accounting already gets right
-  - `2259–2302` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2303–2353` 16.10 Posting patterns — one canonical pattern per business event
-  - `2354–2386` 16.11 Inventory's accounting integration
+- `1350–1850` 13. Decision log
+- `1851–1870` 14. Amendment protocol
+- `1871–1875` 15. Engineering standards — the industry practices this project follows
+  - `1876–1881` 15.1 Build order: walking skeleton first
+  - `1882–1893` 15.2 Golden-master testing — the most important practice here
+  - `1894–1902` 15.3 Strangler Fig, not big-bang cutover
+  - `1903–1907` 15.4 No dual-write
+  - `1908–1916` 15.5 Expand/contract migrations
+  - `1917–1925` 15.6 Observability from day zero, not later
+  - `1926–1930` 15.7 CI gates
+  - `1931–1935` 15.8 Backups and a tested restore
+  - `1936–1940` 15.9 Twelve-Factor config
+  - `1941–1948` 15.10 Append-only ledgers — but not event sourcing
+  - `1949–1953` 15.11 Defence in depth
+  - `1954–1982` 15.12 Skills are lenses, not assurance
+  - `1983–1989` 15.13 Reconciliation is a permanent feature
+- `1990–1994` 16. The accounting spine
+  - `1995–2026` 16.0 What we are actually fixing — the diagnosis
+  - `2027–2070` 16.1 The ten invariants — non-negotiable
+  - `2071–2085` 16.2 The oracle: how "correct" is tested
+  - `2086–2107` 16.3 The model — header + lines, not legs
+  - `2108–2127` 16.4 Deliberately simpler than ERPNext
+  - `2128–2197` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2198–2222` 16.6 What v1 already gets right — preserve the intent
+  - `2223–2244` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2245–2259` 16.8 What v1's accounting already gets right
+  - `2260–2303` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2304–2354` 16.10 Posting patterns — one canonical pattern per business event
+  - `2355–2387` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1846,6 +1846,7 @@ just a patch.**
 | 513 | 2026-12-03 | **MENU HOURS AND KITCHEN STATIONS ARE TABS OF THE ONE MENU PAGE; THE SIDEBAR MENU GROUP IS FOUR LINKS (T-672 S5, no migration).** Ian (T-672 spec S5 and the phone rule): the Hours and Kitchen stations screens move onto `/menu`, same capabilities, and the group keeps only links that still have a reason. | **Built:** (1) **Hours tab** — the store's active menu hours as compact rows (name, from–to, days, "N items priced" in the slot, In use / Not used yet), Add hours and Edit windows reuse `DaypartFields` and `createDaypartAction` / `updateDaypartAction` / `retireDaypartAction` (one shared `RetireDaypart` so there is still ONE destructive site), the administrator's Copy from another store; retired hours listed apart; controls only with `manage_store_settings` at the store, the domain gates every write. (2) **Kitchen stations tab** — stations of this store (Add, Edit = rename/minutes/printing/order, Retire — refused while an item cooks there), then Routing: every priced item with its station, items with NO station first as "Needs a station · N" (the tab badge counts them), a row select that saves at once, and tick-then-"Move N items to …" (`bulkKitchenAction`, one transaction, all or nothing, every id checked before any write, `setKitchenRoute` per item through the same gate; "Nothing changed" when they already cook there). Search and All / Needs a station / Has a station chips. (3) **Phone** — a row's second line holds at most one quick control (Edit) and ⋯ opens the sheet with Retire. (4) **Cleanup** — sidebar Menu = Menu · Catalogue · Prices · Requests (Tables is on each store's page, Refill rules opens from the Refills tab, Kitchen stations and Menu hours are tabs); `/menu/hours` and `/kitchen` are gated redirects to `/menu?tab=…` keeping `?store` (nothing links to them as pages any more except the Settings hub rows, which still resolve through the redirect, and old bookmarks); every in-app link, flash redirect (`redirectWithFlash` gets a `tab` nav key), copy-from-store return, POS preflight and soak-check href now points at the tab; `KitchenSections.tsx` and the `kitchen.routing` keep-typing form (no screen reads it) are deleted. **Not done:** the Settings hub rows still name the old addresses (they redirect); `saveKitchenRoutingAction` / `setKitchenCategoryAction` remain for their own tests but no screen calls them now. **Tests:** t672-s5-helpers, t672-s5-dom (unit); t672-s5-tabs (integration), t508-s2b and t510-s3 rewritten for the tabs, each case with its mutant. | Yes: code only, no migration. The redirects keep every old link working; reverting the page returns the old two screens. |
 | 514 | 2026-12-03 | **EACH SALE LOWERS STOCK AT ONCE (T-673 S1, no migration).** Ian, asked how an item becomes unavailable when there is no inventory: *"the inventory must link so it automatically becomes unavailable when no inventory"*; of the options he ruled **"Count each sale live"**, then **"Yes, build it"**. | **Built:** in `completeSale` (online and the tablet inbox replay), in the sale's own transaction, every receipt line from an à la carte / add-on session line (`kind = item`) with a direct or recipe rule in force at the sale's time writes one `usage` movement per (receipt line, item) (source `pos_sale_line`, source id = the receipt line id, unique pair key) through `consume()` (FIFO layers relieved) plus the same consumption entry a posted usage record makes (Dr COGS · Cr inventory, source `pos_sale_usage`, one per receipt per account and category), at the store's DEFAULT room, with the pull's own explosion maths. **Rulings (BOSS, 3 Dec, after the builder stopped on blockers):** (1) **CLAMP, not negative** — the ledger forbids negative on-hand (deferred trigger 0063/0142) and FIFO layers depend on it, so a sale takes at most what is on hand and the layers hold; the shortfall is audited (`pos.sale_stock_short`, sold vs taken) and derived into the finding *"<item>: sold more than the stock at <store> — receive the delivery or count it"*, one per item per day. **A sale is never refused or rolled back for stock:** the stock work runs in a savepoint, any error rolls back only it and is audited (`pos.sale_stock_failed`, finding "Could not lower stock for <item> on receipt <n>: <reason>"). A recipe line whose unit cannot be converted (only g↔kg, ml↔L) takes nothing and is audited (`pos.sale_stock_needs_setup`), one finding per store and item. (2) **The setting needs no migration:** the org-wide flag `stock.lower_at_each_sale` (business rule, Settings › Business rules › Stock, default OFF), effective only for a store whose stock usage source is the menu rules AND whose new POS is live from a date on or before the sale's business date. (3) **No double counting:** such a store-day is refused by the daily pull plan ("<store> lowers stock at each sale, so <day>'s usage is already counted…") and its pull drafts are left to a manager by the 14:00 auto-post; the Usage & wastage screen says "This store lowers stock at each sale". (4) Findings are derived from `audit_log` rows, no new table. **Not in S1:** the auto sold-out switch and its clear (S2, migration 0309), the screens (S3). Refunds/voids after payment keep Ian's earlier ruling: no automatic restock. | Yes: code only, no migration. Switch Settings › Business rules › Stock › Lower stock at each sale back to Off and sales stop lowering stock from that day; movements already written stay as ordinary usage. |
 | 515 | 2026-12-04 | **THE ONE-LOOK KIT, BUILT ONCE (T-674 S0, no migration).** Ian, 3 Dec 2026: *"can this be the same layout for the whole erp? table, tabs, buttons, etc i like that to be the overall look of course excluding dashboard and staff page that i customized"*. **Built, by promoting the T-672 pieces rather than copying them**, in `components/ui/`: `PageHeader` (the shell's, re-exported; new `wrapActions` makes the phone buttons wrap in a row under the title instead of the T-652 swipe strip that clipped the menu's links; off by default, so every page not yet moved keeps T-652), `StorePicker` (was the menu's; now takes `basePath` / `param` / `params` / `remember`; buttons up to 4, dropdown 5+, search 9+, phone always dropdown) with `RememberStore`, `Tabs` (new: counts, yellow attention count, `?tab=` in the URL), `Toolbar` (was `ListToolbar`), `DataTable` (new: ~52px rows, group header rows, sticky header, numeric columns right-aligned tabular, loading / error / empty in words, stacked on a phone), `InlineCell` (new: click, type, Enter saves, Escape cancels, refusal in words), `Switch` (was `ToggleSwitch`), `RowActions` (was `RowControls`; max 3 quick controls + the ⋯ sheet), `StatusBadge` (was `NeedsSetupBadge`; now also Ready and Off), `EditDialog` (new: header, attention box, form body, sticky Cancel / Save), `BulkBar` (new: ticked rows, preview line, one action). The menu page imports the kit; `/menu` looks the same at 1280 and 390 apart from the header links now wrapping under the title. A development-only `/dev/kit` page (404 in production) shows every piece. | One look for ~150 pages needs one set of pieces first; building them from the approved menu avoids a rival copy. Rollout batches follow `docs/tasks/674-*` (settings first). | Yes: code only, no migration. Tests: `t674-s0-kit-dom.test.ts` (20 cases, 19 mutants all red). |
+| 516 | 2026-12-04 | **T-674 BATCH 1, SETTINGS: LOOK ONLY (no migration).** The Settings hub and pages take the one-look kit where it already fits: hub header and "View only" mark, Business rules header with its crumb, and the status pills on Sales channels, Expense categories and Old POS link are kit `Badge`/`PageHeader`. No business rule, action, route, label or field changed. Single-form pages (Organisation, Wastage Monitor, Usage tolerance, POS tablet, Attendance, AI hub, Inbox pages, Tablets) were left as they are: they are forms or already on the kit, with no list, tab or toolbar to swap. | Batch 1 of the rollout in `docs/tasks/674-*`; every page keeps its labels, actions and fields, so a screen cannot change meaning. | Yes: code only, no migration. |
 
 ## 14. Amendment protocol
 
