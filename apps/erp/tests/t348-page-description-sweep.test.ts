@@ -157,7 +157,7 @@ describe('T-348 S2 / T-652 — a page on <PageHeader actions> carries its prose 
 });
 
 describe('T-348 S2 — the population lands exactly, nothing dropped or doubled (SW4)', () => {
-  it('SW4: exactly 86 <PageDescription> call sites exist under app/', () => {
+  it('SW4: exactly 84 <PageDescription> call sites exist under app/', () => {
     let count = 0;
     for (const file of walk(appRoot)) {
       const content = readFileSync(file, 'utf8');
@@ -197,7 +197,8 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 85 -> 86 -> 85, T-653: /menu/flavours first carried its own <PageDescription>, then moved onto <PageHeader title description actions> (sticky header), so the net change is 0; measured by walking app/.
     // 88 -> 85, T-650 audit: the Cookbook's three pages moved into <PageHeader description>, like production/recipes; measured by walking app/.
     // 85 -> 86, T-669 S2: /menu/refill-rules carries its <PageDescription>; measured by walking app/.
-    expect(count).toBe(86);
+    // 86 -> 84, T-672 S5: /menu/hours and /kitchen became redirects to tabs of /menu, so their two <PageDescription> call sites left app/; measured by walking app/.
+    expect(count).toBe(84);
   });
 });
 

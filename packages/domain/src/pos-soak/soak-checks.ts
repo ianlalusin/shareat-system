@@ -62,8 +62,8 @@ export function evaluateSoakChecks(pre: PreflightResult, x: SoakExtra): SoakChec
   add('menu_packages', 'A package with a per-head price', hasItem(x.menu, 'package'), 'No package with a per-head price is on sale here.', '/menu');
   add('menu_refills', 'Refills linked to every package', x.menu.items.some((i) => i.itemType === 'refill') && !flagged('packages_without_refills'), 'Refills are missing or not linked to every package.', '/menu');
   add('menu_flavours', 'A package with a flavour choice', x.menu.items.some((i) => i.itemType === 'package' && i.variants.some((v) => v.optionGroups.length > 0)), 'No package offers a flavour choice.', '/menu');
-  add('kitchen_stations', 'Kitchen stations and routes', x.menu.stations.length > 0 && !flagged('items_without_station'), 'Some dishes have no kitchen station, or there are no stations.', `/kitchen?store=${id}`);
-  add('menu_dayparts', 'Lunch and dinner windows', x.menu.hours !== undefined, 'No lunch/dinner windows are set; one price applies all day.', '/menu/hours');
+  add('kitchen_stations', 'Kitchen stations and routes', x.menu.stations.length > 0 && !flagged('items_without_station'), 'Some dishes have no kitchen station, or there are no stations.', `/menu?store=${id}&tab=kitchen`);
+  add('menu_dayparts', 'Lunch and dinner windows', x.menu.hours !== undefined, 'No lunch/dinner windows are set; one price applies all day.', `/menu?store=${id}&tab=hours`);
   add('stands_presets', 'Stands and discount presets', !flagged('no_stands') && !flagged('no_discount_presets'), 'Load the stands and discount presets (pos:load-setup).', null);
   add('tablet_till', 'Tablet paired and linked to a till', !flagged('no_linked_till'), 'Pair the tablet and link it to a till.', '/settings/pos-tablet');
   add('approver', 'Someone besides the cashier can approve the close', hasSeparateApprover(x.approvers, x.sellers), "Nobody but the cashier can approve the close. Give a manager 'approve a POS refund or correction' and a PIN.", '/admin/users');

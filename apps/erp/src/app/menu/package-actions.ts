@@ -7,7 +7,8 @@
  * Each returns a result the row shows in words instead of redirecting: an inline edit must keep the person where they are. `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { editMenuItem, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
+import { editMenuItem, listKitchenSetup, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
+import { movedWords } from './hours-kitchen-helpers';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { menuRepo, refuse, type Tx } from '@shareat/db';
 import { requireActor } from '../../lib/session';
@@ -188,4 +189,31 @@ export async function saveRefillFlavoursAction(fd: FormData): Promise<RowResult>
     return fail(err);
   }
   return done('Flavours saved. The tablets show it within a minute.');
+}
+
+/** T-672 S5 - "Move N items to <station>" on the Kitchen stations tab: every ticked item in ONE transaction (all or nothing), each through the same domain gate as the row select. */
+export async function bulkKitchenAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  let moved = 0;
+  let station = 'that station';
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const stationId = needId(field(fd, 'stationId'));
+    const ids = fd.getAll('itemId').filter((v): v is string => typeof v === 'string').map(needId);
+    if (ids.length === 0) throw refuse('menuOnePage: nothing ticked.', 'Tick the items to move first.');
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const setup = await listKitchenSetup(tx, actor, { storeId });
+      station = setup.stations.find((s) => s.id === stationId)?.name ?? station;
+      const current = new Map(setup.offeredItems.map((i) => [i.itemId, i.stationId]));
+      for (const menuItemId of [...new Set(ids)]) {
+        if (!current.has(menuItemId)) throw refuse('menuOnePage: item not sold here.', 'One of the ticked items is not sold at this store any more. Reload the page.');
+        if (current.get(menuItemId) === stationId) continue;
+        const { wrote } = await setKitchenRoute(tx, actor, { storeId, menuItemId, stationId });
+        if (wrote) moved++;
+      }
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(movedWords(moved, station));
 }

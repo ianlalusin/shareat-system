@@ -186,7 +186,7 @@ function ItemRow({ item, storeId, canPrice, canPair, hasDayparts, canKitchen }: 
           <span className="inline-flex flex-wrap items-center gap-2">
             <Badge tone="warning" label="Not on the tablet: no kitchen station" />
             {canKitchen && (
-              <Link href="/kitchen" className={NAV_LINK}>
+              <Link href="/menu?tab=kitchen" className={NAV_LINK}>
                 Set up the kitchen
               </Link>
             )}

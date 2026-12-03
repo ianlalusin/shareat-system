@@ -183,7 +183,6 @@ describe('T-587 S1 renames - the sidebar label and the screen title agree', () =
   });
 
   it.each([
-    ['apps/erp/src/app/kitchen/page.tsx', 'Kitchen stations', 'Kitchen setup'],
     ['apps/erp/src/app/attendance/lane/page.tsx', 'Failed clock punches', 'The clock lane'],
     ['apps/erp/src/app/settings/pos-link/page.tsx', 'Old POS (v1) link', 'Link to POS store'],
     ['apps/erp/src/app/settings/sales-channels/page.tsx', 'Sales channels (walk-in, Grab, Foodpanda)', 'Sales channels'],

@@ -27,12 +27,8 @@ export const STORE_POS_MODE = defineTypedForm({
   fields: ['mode', 'liveFrom', 'reason'],
 });
 
-/** T-508 S2b: a kitchen station's edit form (record = station id) and the routing picker family (record = store id). */
+/** T-508 S2b: a kitchen station's edit form (record = station id). T-672 S5: the routing picker family is gone (each row saves at once, the bulk bar says its answer in words). */
 export const KITCHEN_STATION_EDIT = defineTypedForm({
   form: 'kitchen.station',
   fields: ['name', 'slaMinutes', 'printOnOutage', 'sortOrder'],
-});
-export const KITCHEN_ROUTING = defineTypedForm({
-  form: 'kitchen.routing',
-  fields: [/^route_[A-Za-z0-9-]+$/],
 });

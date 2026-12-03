@@ -7,7 +7,7 @@ const CARD = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neu
 const MUTED = 'text-neutral-600 dark:text-neutral-400';
 
 /** The form body shared by Add and Edit. Hours are the store's own clock. */
-function DaypartFields({ d }: { d?: DaypartView }) {
+export function DaypartFields({ d }: { d?: DaypartView }) {
   const days = new Set(d ? d.days : [0, 1, 2, 3, 4, 5, 6]);
   return (
     <div className="space-y-3 text-sm">
@@ -37,11 +37,29 @@ function DaypartFields({ d }: { d?: DaypartView }) {
   );
 }
 
+/** The Retire control of one menu hour (retype the name). Shared by this section and the Hours tab of /menu (T-672 S5), so there is ONE destructive site. */
+export function RetireDaypart({ storeId, daypartId, name, from }: { storeId: string; daypartId: string; name: string; from?: 'hours' | 'menu' }) {
+  return (
+    <form action={retireDaypartAction}>
+      <input type="hidden" name="storeId" value={storeId} />
+      {from ? <input type="hidden" name="from" value={from} /> : null}
+      <input type="hidden" name="daypartId" value={daypartId} />
+      <ConfirmDestructive
+        tier="retype"
+        label="Retire hours"
+        quiet
+        consequence="These hours stop being used and cannot be edited again. Nothing is deleted. It is refused while a price still follows them."
+        expectedName={name}
+      />
+    </form>
+  );
+}
+
 /**
  * T-510 S3 (R9): a store's lunch and dinner hours (menu dayparts). Everyone who can open the store page sees the list; the controls
  * are drawn only when `canManage` (`manage_store_settings` at this store), which is presentation: the domain gates every write again.
  */
-export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeId: string; dayparts: DaypartView[]; canManage: boolean; from?: 'hours' }) {
+export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeId: string; dayparts: DaypartView[]; canManage: boolean; from?: 'hours' | 'menu' }) {
   const back = from ? <input type="hidden" name="from" value={from} /> : null;
   const active = dayparts.filter((d) => d.status === 'active');
   const retired = dayparts.filter((d) => d.status === 'retired');
@@ -77,18 +95,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
                       </DialogActions>
                     </form>
                   </FormModal>
-                  <form action={retireDaypartAction}>
-                    <input type="hidden" name="storeId" value={storeId} />
-                    {back}
-                    <input type="hidden" name="daypartId" value={d.id} />
-                    <ConfirmDestructive
-                      tier="retype"
-                      label="Retire hours"
-                      quiet
-                      consequence="These hours stop being used and cannot be edited again. Nothing is deleted. It is refused while a price still follows them."
-                      expectedName={d.name}
-                    />
-                  </form>
+                  <RetireDaypart storeId={storeId} daypartId={d.id} name={d.name} from={from} />
                 </div>
               )}
             </li>

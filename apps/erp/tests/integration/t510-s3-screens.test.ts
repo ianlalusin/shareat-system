@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { createDaypart, setMenuOffer } from '@shareat/domain';
 import { time12 } from '../../src/app/menu/daypart-text';
+import { captureRedirect, outcomeOf } from '../helpers/flash-jar';
 import { asOrg, cast, expectAccessRefused, expectSentenceError, fd, plain, rawItem, rawRule, render, run, sql, type Cast } from './t401-s4-common';
 
 /**
@@ -29,6 +30,7 @@ const STORES = () => import('../../src/app/admin/stores/actions');
 const PRICES_PAGE = () => import('../../src/app/menu/prices/page');
 const STORE_PAGE = () => import('../../src/app/admin/stores/[id]/page');
 const HOURS_PAGE = () => import('../../src/app/menu/hours/page');
+const MENU_PAGE = () => import('../../src/app/menu/page');
 const STORES_LIB = () => import('../../src/app/admin/stores/lib');
 
 const p2 = (n: number) => String(((n % 24) + 24) % 24).padStart(2, '0');
@@ -69,7 +71,7 @@ describe('a store with no dayparts looks exactly as before', () => {
       expect(html).not.toMatch(/>When</i);
       expect(html).toContain('>Withdraw<');
       // The ONE allowed difference from before T-510: a person who may manage store settings gets a link to the hours page.
-      expect(html).toContain(`/menu/hours?store=${c.storeB}`);
+      expect(html).toContain(`/menu?store=${c.storeB}&amp;tab=hours`);
       const rest = plain(html).replace('Change the menu hours', '');
       expect(rest).not.toMatch(/lunch|dinner|not offered now|super admin|hours/i);
     }
@@ -211,33 +213,39 @@ describe('/admin/stores/[id]: lunch and dinner hours', () => {
   });
 });
 
-describe("/menu/hours: a store manager's door to the hours", () => {
-  it('a manager of store A opens A with controls, never B; a manager of both picks either; a cashier is refused', async () => {
+describe("the Hours tab of /menu: a store manager's door to the hours (T-672 S5; /menu/hours redirects to it)", () => {
+  const tab = (who: Cast['managerA'], store?: string) => render(MENU_PAGE, who, { search: { tab: 'hours', ...(store ? { store } : {}) } });
+  it('a manager of store A opens A with controls, never B; a manager of both picks either; the old address is gated and lands on the tab', async () => {
     const c = await cast('s3-door');
     await asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId: c.storeA, name: 'Lunch', days: ALL_DAYS, start: '08:00', end: '17:00' }, tx));
     await asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId: c.storeB, name: 'Supper', days: ALL_DAYS, start: '18:00', end: '23:00' }, tx));
 
-    const a = await render(HOURS_PAGE, c.managerA, {});
-    expect(plain(a)).toContain('Lunch 8:00 AM to 5:00 PM');
+    const a = await tab(c.managerA);
+    expect(plain(a)).toContain('Lunch');
+    expect(plain(a)).toContain('8:00 AM');
     expect(a).toContain('>Add hours<');
     expect(a).toContain(`name="storeId" value="${c.storeA}"`);
-    expect(a).toContain('name="from" value="hours"');
+    expect(a).toContain('name="from" value="menu"');
     expect(plain(a)).not.toContain('Supper');
 
-    const forged = await render(HOURS_PAGE, c.managerA, { search: { store: c.storeB } });
-    expect(plain(forged)).toContain('This store is not available to you');
-    expect(forged).not.toContain('Supper');
-    expect(forged).not.toContain('Add hours');
+    // The one page falls back to a store the person holds: asking for B shows A, never B's hours.
+    const forged = await tab(c.managerA, c.storeB);
+    expect(plain(forged)).not.toContain('Supper');
 
-    const both = await render(HOURS_PAGE, c.manager, { search: { store: c.storeB } });
-    expect(plain(both)).toContain('Supper 6:00 PM to 11:00 PM');
+    const both = await tab(c.manager, c.storeB);
+    expect(plain(both)).toContain('Supper');
+    expect(plain(both)).toContain('6:00 PM');
     expect(both).toContain('>Add hours<');
     expect(both).toContain(`name="storeId" value="${c.storeB}"`);
 
     expectAccessRefused(await render(HOURS_PAGE, c.staff, {}), 'manage_store_settings');
+    const moved = outcomeOf(await captureRedirect(() => render(HOURS_PAGE, c.managerA, { search: { store: c.storeA } })));
+    expect(moved.path).toBe('/menu');
+    expect(moved.nav.get('store')).toBe(c.storeA);
+    expect(moved.nav.get('tab')).toBe('hours');
   });
 
-  it('someone without manage_store_settings gets the list and no controls; the actions come back to /menu/hours', async () => {
+  it('someone without manage_store_settings gets the list and no controls; the actions come back to the Hours tab', async () => {
     const c = await cast('s3-door2');
     await asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId: c.storeA, name: 'Lunch', days: ALL_DAYS, start: '08:00', end: '17:00' }, tx));
     const { daypartsForStore } = await STORES_LIB();
@@ -247,10 +255,13 @@ describe("/menu/hours: a store manager's door to the hours", () => {
     expect((await daypartsForStore(c.managerA, c.storeA)).canManage).toBe(true);
     expect((await daypartsForStore(c.managerA, c.storeB)).canManage).toBe(false);
 
-    const back = await run(STORES, 'createDaypartAction', c.managerA, fd({ storeId: c.storeA, from: 'hours', name: 'Dinner', days: ['1'], start: '17:00', end: '23:00' }));
-    expect(back.flash.error).toBeUndefined();
-    expect(back.path).toBe('/menu/hours');
-    expect(back.nav.get('store')).toBe(c.storeA);
+    for (const [from, start, end] of [['menu', '17:00', '20:00'], ['hours', '20:00', '23:00']] as const) {
+      const back = await run(STORES, 'createDaypartAction', c.managerA, fd({ storeId: c.storeA, from, name: `Dinner ${from}`, days: ['1'], start, end }));
+      expect(back.flash.error).toBeUndefined();
+      expect(back.path).toBe('/menu');
+      expect(back.nav.get('store')).toBe(c.storeA);
+      expect(back.nav.get('tab')).toBe('hours');
+    }
   });
 });
 

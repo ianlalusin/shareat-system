@@ -3,6 +3,8 @@
  * "Pick a station" when missing), Meat | Side, flavours, "in N packages", status, the on-at-this-store switch, and Edit (the flavours this refill offers).
  * Everything shared with Packages (row layout, switch, status badge) is the same component.
  */
+import Link from 'next/link';
+import { NAV_LINK } from '@/components/action-link';
 import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
 import { KitchenPick, RowSwitch } from './PackageControls';
 import { EditRefillWindow, KindPick } from './RefillControls';
@@ -114,7 +116,14 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
       <Group title="MEATS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
       <Group title="SIDES · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />
       {rows.length === 0 && <p className="py-4 text-sm text-muted">No refills match.</p>}
-      {rows.length > 0 && <p className="pt-2 text-xs text-muted">{`${rows.filter((r) => problemCount(r.problems) > 0 && r.on).length} need setup. Which refills a package allows is set in the package's Edit window.`}</p>}
+      {rows.length > 0 && (
+        <p className="pt-2 text-xs text-muted">
+          {`${rows.filter((r) => problemCount(r.problems) > 0 && r.on).length} need setup. Which refills a package allows is set in the package's Edit window. `}
+          <Link href={`/menu/refill-rules?store=${data.storeId}`} className={NAV_LINK}>
+            Refill rules
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
