@@ -22,7 +22,7 @@ import {
   asOrg, closeAll, fixture, newStand, pinOf, sql, uuid, uid, RATES, HOLDER, IDNO, actorOf, signedIn,
   type Fx, type Item,
 } from './t525-pos';
-import { openStand, addLines, addLineDiscount, addCharge, completeSale, requestRefill } from '../../../src/pos';
+import { openStand, addLines, addLineDiscount, addCharge, completeSale, confirmHeads, requestRefill } from '../../../src/pos';
 
 export { asOrg, closeAll, fixture, pinOf, sql, uuid, uid, RATES, actorOf, signedIn };
 export type { Fx, Item, Tx, Actor };
@@ -192,6 +192,8 @@ export async function sell(f: World, o: SaleSpec): Promise<MadeSale> {
       storeId: f.storeId, pairingId: pairing, sessionId,
       lines: o.items.map((l, i) => ({ lineId: lineIds[i]!, menuItemId: l.item.itemId, variantId: l.item.variantId, qty: l.qty, addedAtDevice: iso(o.at) })),
     }));
+  // T-671 S1: a package table is billed only after a server has counted the heads (v1); the fixture's server counts what the cashier seated.
+  if (packageQty > 0) await asOrg(f.orgId, (tx) => confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: pairing, sessionId, headsServer: heads }));
   if (o.refill) {
     await asOrg(f.orgId, (tx) =>
       requestRefill(tx, f.admin, { storeId: f.storeId, pairingId: pairing, sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.refillRice.itemId, qty: 1, addedAtDevice: iso(o.at) }] }));

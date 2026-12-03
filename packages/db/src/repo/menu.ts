@@ -180,6 +180,7 @@ export interface InsertItemInput {
   soldALaCarte: boolean;
   soldInPackageSession: boolean;
   dinerOrderable: boolean;
+  refillIsSide?: boolean;
   sortOrder?: number;
   createdBy: string;
 }
@@ -197,6 +198,7 @@ export interface ItemPatch {
   soldALaCarte?: boolean;
   soldInPackageSession?: boolean;
   dinerOrderable?: boolean;
+  refillIsSide?: boolean;
   sortOrder?: number;
   status?: MenuStatus;
 }

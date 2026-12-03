@@ -32,7 +32,7 @@ async function load(mod: string): Promise<any> { // eslint-disable-line @typescr
 const cards = async (tickets: ReturnType<typeof ticket>[], o: { stationId?: string | null; hiddenLineIds?: ReadonlySet<string>; nowMs?: number } = {}) =>
   (await load('cards')).buildKitchenCards(tickets, { stations: STATIONS, nowMs: NOW, ...o }) as {
     sessionId: string; title: string; standNumber: number | null; takeOut: boolean; ageMinutes: number; ageLabel: string; late: boolean;
-    lines: { lineId: string; name: string; qty: number; note: string | null; tag: string | null; stationId: string | null }[];
+    lines: { lineId: string; name: string; qty: number; note: string | null; tag: string | null; stationId: string | null; qtyShown: boolean }[];
   }[];
 
 const A = id(701), B = id(702), C = id(703), D = id(704);
@@ -147,11 +147,34 @@ describe('late colour (R1 Late: read from the station, never hard-coded)', () =>
 describe('refill lines are tagged on the same card', () => {
   it('a refill line carries tag "Refill" and an ordinary line carries null, both on ONE card', async () => {
     const out = await cards([
-      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Pork belly', qty: 2, addedAtDevice: minutesAgo(6) }),
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Pork belly', qty: 1, addedAtDevice: minutesAgo(6) }),
       ticket({ sessionId: A, standNumber: 12, kind: 'item', name: 'Beef brisket', qty: 1, addedAtDevice: minutesAgo(5) }),
     ]);
     expect(out).toHaveLength(1);
     expect(out[0]!.lines.map((l) => [l.name, l.tag])).toEqual([['Pork belly', 'Refill'], ['Beef brisket', null]]);
+  });
+  // T-670 S1 (Ian, 1 Dec 2026: "refills are always 1 per order take out the qty", "Meats 1, sides keep a quantity"): a meat refill reads "Pork - Bulgogi" with no number, a side "Rice 3".
+  it('T-670: a meat refill shows "Pork - Bulgogi" and no quantity; a side shows "Rice 3"; an ordinary line keeps its quantity column', async () => {
+    const out = await cards([
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Pork - Bulgogi', qty: 1, addedAtDevice: minutesAgo(6) }),
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Rice', qty: 3, isSide: true, addedAtDevice: minutesAgo(5) }),
+      ticket({ sessionId: A, standNumber: 12, kind: 'item', name: 'Cola', qty: 2, addedAtDevice: minutesAgo(4) }),
+    ]);
+    expect(out[0]!.lines.map((l) => [l.name, l.qtyShown])).toEqual([['Pork - Bulgogi', false], ['Rice 3', false], ['Cola', true]]);
+  });
+  it('T-670: a side served in part reads the quantity still to serve ("Rice 2"); an old meat refill with a quantity above 1 keeps its number', async () => {
+    const out = await cards([
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Rice', qty: 2, isSide: true, addedAtDevice: minutesAgo(6) }),
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Pork', qty: 3, addedAtDevice: minutesAgo(5) }),
+    ]);
+    expect(out[0]!.lines.map((l) => l.name)).toEqual(['Rice 2', 'Pork 3']);
+  });
+  it('T-670: a side of 1 still shows its number ("Cheese 1"); a meat of 1 does not', async () => {
+    const out = await cards([
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Cheese', qty: 1, isSide: true, addedAtDevice: minutesAgo(6) }),
+      ticket({ sessionId: A, standNumber: 12, kind: 'refill', name: 'Pork', qty: 1, isSide: false, addedAtDevice: minutesAgo(5) }),
+    ]);
+    expect(out[0]!.lines.map((l) => l.name)).toEqual(['Cheese 1', 'Pork']);
   });
   it('a package line is not tagged', async () => {
     const out = await cards([ticket({ sessionId: A, kind: 'package', name: 'Unli Grill', qty: 4, addedAtDevice: minutesAgo(6) })]);
@@ -215,7 +238,7 @@ describe('optimistic serve (R1 Writes)', () => {
     expect(out[0]!.lines.map((l) => l.name)).toEqual(['Beef brisket']);
     expect(out[0]!.ageMinutes).toBe(8);
   });
-  it('All out hides every line of the card and the card goes', async () => {
+  it('Mark all served hides every line of the card and the card goes', async () => {
     const tickets = t();
     const out = await cards(tickets, { hiddenLineIds: new Set([tickets[0]!.lineId, tickets[1]!.lineId]) });
     expect(out.map((c) => c.title)).toEqual(['Stand 5']);

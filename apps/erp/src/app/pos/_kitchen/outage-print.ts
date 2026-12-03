@@ -5,6 +5,7 @@
  * already saved): the paper comes back as a job the screen offers to Reprint.
  */
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
+import { refillLineName, refillText } from '@shareat/domain/pos/refill-text';
 import { formatKitchenTicket, formatRefillSlip } from '@/lib/pos-print';
 import type { KitchenTicketView, PrintLayout } from '@/lib/pos-print';
 import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
@@ -69,13 +70,15 @@ interface EventLine {
 }
 
 /** The name the server stores on the line (domain `addLines`): the item, then its size, then the chosen options. The note travels apart. */
-function lineName(menu: ReturnType<typeof asStoreMenu>, l: EventLine): { name: string; stationId: string | null } {
+function lineName(menu: ReturnType<typeof asStoreMenu>, l: EventLine, refill = false): { name: string; stationId: string | null; isSide: boolean } {
   const item = menu.items.find((i) => i.id === l.menuItemId);
-  if (!item) return { name: UNKNOWN_ITEM, stationId: null }; // an order is never dropped because this tablet's menu is older than the order
+  if (!item) return { name: UNKNOWN_ITEM, stationId: null, isSide: false }; // an order is never dropped because this tablet's menu is older than the order
   const variant = item.variants.find((v) => v.id === l.variantId) ?? item.variants.find((v) => v.isDefault) ?? item.variants[0];
   const chosen = new Set(Array.isArray(l.optionValueIds) ? (l.optionValueIds as string[]) : []);
   const options = (variant?.optionGroups ?? []).flatMap((g) => g.values.filter((v) => chosen.has(v.id)).map((v) => v.name));
-  return { name: `${item.name}${variant?.label ? ` - ${variant.label}` : ''}${options.length ? ` + ${options.join(', ')}` : ''}`, stationId: item.stationId };
+  // T-670: a refill reads "Pork - Bulgogi" (the flavour after a dash, no size), exactly as the server stores it.
+  if (refill) return { name: refillLineName(item.name, options), stationId: item.stationId, isSide: item.refillIsSide === true };
+  return { name: `${item.name}${variant?.label ? ` - ${variant.label}` : ''}${options.length ? ` + ${options.join(', ')}` : ''}`, stationId: item.stationId, isSide: false };
 }
 
 async function send(printLines: Printer, job: PrintJob, tally: OutageResult): Promise<void> {
@@ -100,8 +103,8 @@ export async function printOutageForEvent(deps: OutageDeps, event: { kind: strin
 
   if (event.kind === 'refill.requested') {
     const items = lines.flatMap((l) => {
-      const n = lineName(menu, l);
-      return typeof l.qty === 'number' ? [{ name: n.name, qty: l.qty }] : [];
+      const n = lineName(menu, l, true);
+      return typeof l.qty === 'number' ? [{ name: n.name, qty: l.qty, text: refillText({ name: n.name, qty: l.qty, isSide: n.isSide }), note: typeof l.note === 'string' && l.note !== '' ? l.note : null }] : [];
     });
     if (items.length === 0) return tally;
     const label = (typeof p.sessionId === 'string' ? deps.tableLabels[p.sessionId] : null) ?? '-';

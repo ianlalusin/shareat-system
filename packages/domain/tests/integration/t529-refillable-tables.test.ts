@@ -36,7 +36,7 @@ describe('listRefillableTables', () => {
     const out = await read(f, server);
     expect(out.tables.map((t) => t.sessionId).sort()).toEqual([a.sessionId, b.sessionId].sort());
     expect(out.tables.map((t) => t.standNumber)).toEqual([...out.tables.map((t) => t.standNumber)].sort((x, y) => x - y));
-    expect(out.tables.find((t) => t.sessionId === a.sessionId)).toEqual({ sessionId: a.sessionId, standNumber: a.standNumber, standName: null, packageVariantId: f.menu.unli.variantId, packageVariantIds: [f.menu.unli.variantId], seatFlavours: [], seatFlavourIds: [], headsCashier: 3, headsServer: null });
+    expect(out.tables.find((t) => t.sessionId === a.sessionId)).toEqual({ sessionId: a.sessionId, standNumber: a.standNumber, standName: null, packageVariantId: f.menu.unli.variantId, packageVariantIds: [f.menu.unli.variantId], seatFlavours: [], seatFlavourIds: [], headsCashier: 3, headsServer: null, pacing: expect.any(Object), timings: expect.any(Object), served: { total: 0, meats: [] } }); // T-670 S3: the pacing facts and the store timings ride along
   });
 
   it('a table holding TWO package variants lists both (the first is packageVariantId), still one row for the table', async () => {
@@ -48,9 +48,10 @@ describe('listRefillableTables', () => {
               values (${f.orgId}, ${f.storeId}, ${premium.variantId}, 'store', ${null}, '599.00', ${null}, ${null}, false, ${f.personId})`;
     await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${f.orgId}, ${f.storeId}, ${premium.itemId}, ${f.grill}, ${f.personId})`;
     const t = await table(f, { heads: 2 });
-    await asOrg(f.orgId, (tx) =>
-      addLines(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: t.sessionId, lines: [{ lineId: uuid(), menuItemId: premium.itemId, variantId: premium.variantId, qty: 2, addedAtDevice: nowIso() }] }),
-    );
+    // T-670 S5: addLines now refuses a second package, so this LEGACY session (two packages, from before one-package-per-table) is built straight in the table; it must stay readable.
+    await sql`insert into table_session_lines (id, org_id, store_id, session_id, kind, menu_item_id, menu_item_variant_id, name, qty, unit_price, kitchen_station_id, added_by, added_on_pairing_id, added_at_device)
+              select gen_random_uuid(), org_id, store_id, session_id, kind, ${premium.itemId}, ${premium.variantId}, 'Premium Unli', qty, '599.00', kitchen_station_id, added_by, added_on_pairing_id, added_at_device + interval '2 seconds'
+              from table_session_lines where session_id = ${t.sessionId} and kind = 'package'`;
     const out = await read(f, server);
     expect(out.tables).toHaveLength(1);
     expect(out.tables[0]!.packageVariantId).toBe(f.menu.unli.variantId);

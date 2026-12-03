@@ -25,7 +25,7 @@ afterAll(async () => {
 
 const MENU_ACTIONS = () => import('../../src/app/menu/actions');
 const ITEM_ACTIONS = () => import('../../src/app/menu/items/[id]/actions');
-const MENU_PAGE = () => import('../../src/app/menu/page');
+const MENU_PAGE = () => import('../../src/app/menu/catalogue/page');
 const ITEM_PAGE = () => import('../../src/app/menu/items/[id]/page');
 
 const n = async (q: PromiseLike<readonly Record<string, unknown>[]>): Promise<number> => Number((await q)[0]!['n']);
@@ -128,7 +128,7 @@ describe('inline category edits', () => {
     const c = await cast('s4cat-new');
     const ok = await run(MENU_ACTIONS, 'createCategoryAction', c.admin, fd({ name: 'Soups' }));
     expect(ok.flash.ok).toBe('Category added.');
-    expect(ok.path).toBe('/menu');
+    expect(ok.path).toBe('/menu/catalogue');
     expect(await n(sql`select count(*)::int as n from menu_categories where org_id = ${c.orgId} and name = 'Soups' and status = 'active'`)).toBe(1);
 
     const dup = await run(MENU_ACTIONS, 'createCategoryAction', c.admin, fd({ name: 'soups' }));

@@ -120,6 +120,9 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-391 S3 item apply is its caller (the master-data load script); there is no screen for the buying unit yet, ' +
     'and the load is the only writer planned.',
   // ---- 1. internal: called by another domain function that is itself wired -------------------
+  serveLeftoverLines:
+    'INTERNAL — `completeSale` calls it (`pos/sale.ts`, right after the table is marked paid; online and the inbox replay share that path), so a payment clears the table\x27s leftover ' +
+    'tickets off the kitchen board (T-671 S4). The till reaches it by taking payment; the kitchen screen has its own Serve tap (`serveLine`).',
   recordCharge:
     'INTERNAL — `dispatchTradeOrder` calls it (`trade/index.ts:460`); dispatch IS the billing ' +
     'event. ⚠️ The LAST of DEF-190’s five still without a screen: a charge raised outside a trade ' +
@@ -316,8 +319,6 @@ const EXEMPT: Record<string, string> = {
     '`listReviewDays` (T-511 S5b FIX 1, builder 3, 5 Nov 2026). BOSS approved 6 Nov',
   // ---- T-524 / T-525 — the POS v2 domain and its three doors. The tablet events reach the T-524 writes through the inbox; the rest wait for screens ----
   openStand:
-    'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
-  addLines:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',
   setHeadsCashier:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',

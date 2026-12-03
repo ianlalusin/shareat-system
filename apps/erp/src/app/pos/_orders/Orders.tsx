@@ -9,7 +9,7 @@ import { standLabel, standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
-import { enqueue, reserveSeq, reserveTerminalSeq } from '@/lib/pos-device';
+import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
 import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
@@ -23,13 +23,14 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
-import { actingPersonId, addLinesEvent, cancelLineEvent, confirmVoidTable, ordersAccess, seatEvent, sendVoidNow, setHeadsEvent, submitPosEvent, takeOutEvent, voidAccess, voidSessionEvent, HEADS_MAX, HEADS_MIN, VOID_OFFLINE_NOTE } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
+import { unlockHeadsAction } from '../refills/actions';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
@@ -42,6 +43,7 @@ export function Orders() {
   const [selected, setSelected] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OrderDialogMode | null>(null);
   const [cancelling, setCancelling] = useState<{ lineId: string; name: string } | null>(null);
+  const [unlocking, setUnlocking] = useState<{ sessionId: string; label: string } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
@@ -49,7 +51,7 @@ export function Orders() {
   const [paying, setPaying] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string } | null>(null);
   // The receipt screen after Finish. It lives HERE, not in the Payment panel: the panel goes when the paid table leaves the open list (the poll), the receipt stays until Done.
-  const [receipt, setReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string; lines: string[]; notice: string | null } | null>(null);
+  const [receipt, setReceipt] = useState<{ view: ReceiptView; layout: PrintLayout; receiptNo: string; lines: string[]; notice: string | null; printed: boolean } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [extraIds, setExtraIds] = useState<Record<string, string>>({}); // a bundle's extra-heads line id, derived like the server does (uuidv5)
   const [now, setNow] = useState(0);
@@ -179,12 +181,6 @@ export function Orders() {
     };
   }, [missingExtra]);
 
-  // T-620: went offline with the Void dialog open (a cashier): close it for good, so it does not pop back up when the till is online again.
-  const voidBlocked = voidAccess({ canApprove: pos?.held?.has('approve_pos_correction') === true, online: pos?.online ?? false }) === 'blocked';
-  useEffect(() => {
-    if (voidBlocked) setVoiding(null);
-  }, [voidBlocked]);
-
   if (!pos) return null;
   const access = ordersAccess({ paired: pos.paired });
   const personId = actingPersonId(pos.offlineActorPersonId ? { personId: pos.offlineActorPersonId } : null, pos.personId);
@@ -219,22 +215,9 @@ export function Orders() {
     return build(() => addLinesEvent({ ...base, sessionId: dialog.sessionId, heads: o.heads }));
   };
 
-  // T-620: who may void a table, as the server decides it: a person who may approve corrections (no PIN, works offline), else a manager's PIN online, else not at all.
-  const voidMode = voidAccess({ canApprove: pos.held?.has('approve_pos_correction') === true, online: pos.online });
-  const confirmVoid = (v: { sessionId: string }, reason: string, pin: string): Promise<string | null> =>
-    confirmVoidTable(
-      {
-        stillSending: outbox.some((e) => sessionOf(e) === v.sessionId),
-        submit: (event) => build(() => event),
-        // A typed PIN goes to the server at once and never into the outbox. The sent copy (no PIN) keeps the table off the list until the poll catches up.
-        sendNow: (event) => sendVoidNow({ reserveSeq, fetch: (...x) => fetch(...x) }, event),
-        onSent: (event) => {
-          setSettling((cur) => [...cur, { event, sessionId: v.sessionId, versionAtDrop: version, droppedAtMs: Date.now() }]);
-          setProblem(null);
-        },
-      },
-      voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online, ...(pin ? { pin } : {}) }),
-    );
+  // T-671 S2: any cashier voids a whole table with a reason only, online or offline (saved to the outbox like any action).
+  const confirmVoid = (v: { sessionId: string }, reason: string): Promise<string | null> =>
+    build(() => voidSessionEvent({ personId, sessionId: v.sessionId, reason, now: new Date(), offline: !pos.online }));
 
   const payment = snapshot?.payment ?? null;
   const payingTile = paying ? tileOf(paying) : undefined;
@@ -245,8 +228,9 @@ export function Orders() {
   };
   const reprintFromScreen = async () => {
     if (!receipt) return;
-    const result: PrintResult = await printLines(formatReceipt({ ...receipt.view, reprint: true }, receipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
-    setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? SENTENCES.printFailed : null } : r));
+    // T-671 S3: the first print of a receipt the register did not print at payment is the ORIGINAL, not a REPRINT.
+    const result: PrintResult = await printLines(formatReceipt({ ...receipt.view, reprint: receipt.printed }, receipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
+    setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? SENTENCES.printFailed : null, printed: result === 'failed' ? r.printed : true } : r));
   };
   if (paying && payingTile) {
     const session = view.sessions[paying];
@@ -277,13 +261,14 @@ export function Orders() {
             loadLobbyClaims={pos.lobby?.approvedClaims}
             layout={printSettingsOf(payment.store).layout}
             copies={printSettingsOf(payment.store).copies}
+            autoPrint={payment.store.autoPrintReceipt === true}
             deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines }}
             sendEvent={async (event) => (await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
             newId={newDeviceId}
             onBack={() => setPaying(null)}
             onPaid={(done) => {
               setLastReceipt({ view: done.view, layout: done.layout, receiptNo: done.receiptNo });
-              setReceipt({ view: done.view, layout: done.layout, receiptNo: done.receiptNo, lines: done.lines, notice: done.notice });
+              setReceipt({ view: done.view, layout: done.layout, receiptNo: done.receiptNo, lines: done.lines, notice: done.notice, printed: done.print !== 'skipped' });
               setNotice(null);
               setPaying(null);
               setSelected(null);
@@ -303,7 +288,7 @@ export function Orders() {
 
   return (
     <div className="space-y-3">
-      {receipt ? <ReceiptScreen lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
+      {receipt ? <ReceiptScreen printed={receipt.printed} lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
       {problem ? <Banner tone="error">{problem}</Banner> : null}
       <OutageBanner />
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
@@ -328,14 +313,31 @@ export function Orders() {
           onPay={(id) => setPaying(id)}
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
-          voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: voidMode === 'blocked' ? VOID_OFFLINE_NOTE : null }}
+          unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
+          voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
             setCancelling({ lineId, name: line ? `${line.qty} × ${line.name}` : 'This line' });
           }}
         />
       </div>
-      {voiding && voidMode !== 'blocked' ? <VoidStandDialog label={voiding.label} access={voidMode} onClose={() => setVoiding(null)} onConfirm={(reason, pin) => confirmVoid(voiding, reason, pin)} /> : null}
+      {unlocking && pos.storeId ? (
+        <UnlockHeadsDialog
+          label={unlocking.label}
+          needsPin={pos.held?.has('approve_pos_correction') !== true}
+          onClose={() => setUnlocking(null)}
+          onConfirm={async (reason, pin) => {
+            // T-671 S1: online only, judged by the server (record_sale, the reason, the manager's PIN); the lock lifts when the next state read shows the count.
+            try {
+              const r = await unlockHeadsAction({ storeId: storeId ?? '', sessionId: unlocking.sessionId, reason, ...(pin ? { pin } : {}) });
+              return r.ok ? null : r.error;
+            } catch {
+              return HEADS_UNLOCK_OFFLINE;
+            }
+          }}
+        />
+      ) : null}
+      {voiding ? <VoidStandDialog label={voiding.label} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog
           lineName={cancelling.name}

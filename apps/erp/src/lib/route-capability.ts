@@ -62,6 +62,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/kitchen': 'manage_store_settings',
   // T-510 S3: lunch and dinner hours are a store manager's job too; the longer prefix wins over '/menu' (view_menu). The page lists only stores where this is held.
   '/menu/hours': 'manage_store_settings',
+  // T-669 S2: a store's refill timings; the longer prefix wins over '/menu' (view_menu). The page lists only stores where this is held.
+  '/menu/refill-rules': 'manage_store_settings',
   // T-651: arranging the order is editing categories and items, so it is the same word the writes check (manage_menu).
   '/menu/arrange': 'manage_menu',
   // T-653: the one flavour list. Read and written by whoever manages the menu.

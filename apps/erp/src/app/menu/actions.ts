@@ -18,7 +18,7 @@ import { MENU_CATEGORY } from './typed-forms';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
 
-const PATH = '/menu';
+const PATH = '/menu/catalogue';
 
 export async function createCategoryAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);

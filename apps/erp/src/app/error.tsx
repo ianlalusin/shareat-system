@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui';
+import { isStaleActionError, STALE_ACTION_SENTENCE } from '@/lib/stale-action';
 
 /**
  * T-217. `retry` (not `reset`) is the recovery callback on Next 16.3+ — confirmed against
@@ -24,6 +25,20 @@ export default function ErrorBoundary({
   useEffect(() => {
     console.error(error);
   }, [error]);
+
+  if (isStaleActionError(error)) {
+    return (
+      <main className="mx-auto max-w-lg space-y-3 p-10 text-center">
+        <h1 className="text-2xl font-semibold">Please reload</h1>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">{STALE_ACTION_SENTENCE}</p>
+        <div className="flex justify-center pt-2">
+          <Button type="button" variant="primary" onClick={() => window.location.reload()}>
+            Reload
+          </Button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto max-w-lg space-y-3 p-10 text-center">

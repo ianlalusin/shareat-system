@@ -37,7 +37,7 @@ import { addLinesEvent, seatEvent, setHeadsEvent, type CartLine } from '../../sr
 import { projectOrders, type SessionBody } from '../../src/app/pos/_orders/project';
 import type { NewPosEvent, PosEvent } from '../../src/lib/pos-device';
 import { insDaypart, insDaypartOffer, insRule, newItem } from '../../../../packages/db/tests/integration/_fixtures/t401-menu';
-import { setHeadsCashier } from '../../../../packages/domain/src/pos';
+import { confirmHeads, setHeadsCashier } from '../../../../packages/domain/src/pos';
 import { asOrg, auditRows, closeAll, fixture, newStand, pinSession, sql, uuid, type Fx } from '../../../../packages/domain/tests/integration/_fixtures/t525-pos';
 
 afterAll(closeAll);
@@ -131,10 +131,15 @@ async function sendAndPay(w: World, t: Awaited<ReturnType<typeof tableOffline>>,
     personId: w.f.counterId, sessionId: t.sessionId, receiptId, terminalNo: 1, terminalSeq, now: manila('17:05'), online: false, priced: t.priced,
     tenders: w.snapshot.tenders as never, seniors: [], rows: [{ tenderId: w.f.cash, amount: '2000.00' }],
   });
-  const events = [...t.outbox.map(({ seq, ...e }) => ({ seq, ...e })), { seq: 10, ...sale }];
-  const res = await callRoute(EVENTS, 'POST', tabletCookie(w.f), { pairingId: w.f.pairingId, events });
-  expect(res.status).toBe(200);
-  const results = ((await res.json()) as { results: { seq: number; status: string; error?: string }[] }).results;
+  // T-671: the stand reaches the server first and the heads are confirmed there; a sale 'queued' for an instant (here even stamped in the future) is not exempt from the heads lock.
+  const post = async (events: unknown[]) => {
+    const res = await callRoute(EVENTS, 'POST', tabletCookie(w.f), { pairingId: w.f.pairingId, events });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { results: { seq: number; status: string; error?: string }[] }).results;
+  };
+  const first = await post(t.outbox.map(({ seq, ...e }) => ({ seq, ...e })));
+  await asOrg(w.f.orgId, (tx) => confirmHeads(tx, w.f.admin, { storeId: w.f.storeId, pairingId: null, sessionId: t.sessionId, headsServer: 2 }));
+  const results = [...first, ...(await post([{ seq: 10, ...sale }]))];
   return { receiptId, results };
 }
 
@@ -262,6 +267,8 @@ describe('audit fix 1: a heads.set queued offline prices its extra-head line at 
   };
   /** Pays with what the tablet PREDICTED, the synthetic extra-heads line swapped for the id the server gave it (only the price can then differ). */
   const payPredicted = async (w: BundleWorld, sessionId: string, bill: ReturnType<typeof predicted>, body: SessionBody, terminalSeq: number) => {
+    // T-671 S1: the tablet pays ONLINE here, so the head count must be confirmed by a server first (the bill is locked until then, like v1): the server counted the 8.
+    await sql`update table_sessions set heads_server = heads_cashier where id = ${sessionId}`;
     const serverExtra = body.lines.find((l) => l.kind === 'package' && l.bundleHeads === null)!;
     const lines = bill.lines.map((l) => (l.lineId.startsWith('pending-extra-heads') ? { ...l, lineId: serverExtra.id } : l));
     const priced = priceBill({ lines: toPriceLines(lines), rules: w.snapshot.rules, vatRegistered: w.snapshot.store.vatRegistered });

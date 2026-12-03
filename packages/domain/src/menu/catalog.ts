@@ -104,6 +104,8 @@ export interface CreateMenuItemInput {
   soldALaCarte?: boolean;
   soldInPackageSession?: boolean;
   dinerOrderable?: boolean;
+  /** T-670: a refill that is a side (rice, cheese) keeps a quantity; a meat refill is always 1. Refills only. */
+  refillIsSide?: boolean;
   sortOrder?: number;
 }
 
@@ -124,6 +126,13 @@ function requireRefillNotSold(itemType: MenuItemType, soldALaCarte: boolean, sol
   }
 }
 
+/** T-670: only a refill can be a side. */
+function requireSideIsRefill(itemType: MenuItemType, refillIsSide: boolean, rawLabel: string): void {
+  if (refillIsSide && itemType !== 'refill') {
+    throw refuse(`${rawLabel}: only a refill can be a side.`, 'Only a refill item can be marked as a side.');
+  }
+}
+
 /** Creates the item AND its default variant (unlabelled, active) in the caller's transaction. One audit row, naming both. */
 export async function createMenuItem(actor: Actor, input: CreateMenuItemInput, tx?: Tx): Promise<{ id: string; defaultVariantId: string }> {
   return inTx(tx, actor.orgId, async (trx) => {
@@ -133,6 +142,7 @@ export async function createMenuItem(actor: Actor, input: CreateMenuItemInput, t
     const soldALaCarte = input.soldALaCarte ?? itemType === 'a_la_carte';
     const soldInPackageSession = input.soldInPackageSession ?? false;
     requireRefillNotSold(itemType, soldALaCarte, soldInPackageSession, 'createMenuItem');
+    requireSideIsRefill(itemType, input.refillIsSide ?? false, 'createMenuItem');
     await requireCategory(trx, actor, input.categoryId);
     if (await menuRepo.findItemByTypeAndName(trx, actor.orgId, itemType, name)) {
       throw refuse(`createMenuItem: a ${itemType} item named "${name}" exists.`, `There is already an item called "${name}" of that type.`);
@@ -146,6 +156,7 @@ export async function createMenuItem(actor: Actor, input: CreateMenuItemInput, t
       soldALaCarte,
       soldInPackageSession,
       dinerOrderable: input.dinerOrderable ?? true,
+      refillIsSide: input.refillIsSide ?? false,
       sortOrder: input.sortOrder ?? (await menuRepo.nextSortOrder(trx, { kind: 'items', orgId: actor.orgId, categoryId: input.categoryId }, MENU_ORDER_STEP)),
       createdBy: actor.personId,
     });
@@ -170,6 +181,7 @@ export interface EditMenuItemInput {
   soldALaCarte?: boolean;
   soldInPackageSession?: boolean;
   dinerOrderable?: boolean;
+  refillIsSide?: boolean;
   sortOrder?: number;
   status?: MenuStatus;
 }
@@ -192,10 +204,11 @@ export async function editMenuItem(actor: Actor, input: EditMenuItemInput, tx?: 
         soldALaCarte: input.soldALaCarte,
         soldInPackageSession: input.soldInPackageSession,
         dinerOrderable: input.dinerOrderable,
+        refillIsSide: input.refillIsSide,
         sortOrder: input.sortOrder,
         status: input.status,
       },
-      ['categoryId', 'name', 'description', 'itemType', 'soldALaCarte', 'soldInPackageSession', 'dinerOrderable', 'sortOrder', 'status'],
+      ['categoryId', 'name', 'description', 'itemType', 'soldALaCarte', 'soldInPackageSession', 'dinerOrderable', 'refillIsSide', 'sortOrder', 'status'],
     );
     if (Object.keys(patch).length === 0) return { id: row.id };
 
@@ -205,6 +218,7 @@ export async function editMenuItem(actor: Actor, input: EditMenuItemInput, tx?: 
       patch.soldInPackageSession ?? row.soldInPackageSession,
       'editMenuItem',
     );
+    requireSideIsRefill(patch.itemType ?? row.itemType, patch.refillIsSide ?? row.refillIsSide, 'editMenuItem');
     if (patch.categoryId) await requireCategory(trx, actor, patch.categoryId);
     if (patch.name !== undefined || patch.itemType !== undefined) {
       const same = await menuRepo.findItemByTypeAndName(trx, actor.orgId, patch.itemType ?? row.itemType, patch.name ?? row.name);

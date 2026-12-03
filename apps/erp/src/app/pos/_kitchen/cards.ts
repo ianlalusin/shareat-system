@@ -3,6 +3,7 @@
  * ITS OWN station's SLA (read from the menu's stations, never a number in this file), refill lines tagged. No React, no clock: `nowMs` comes in.
  */
 import { standLabel } from '@shareat/domain/pos/stand-label';
+import { refillText } from '@shareat/domain/pos/refill-text';
 import type { MenuMetaStation } from './menu-meta';
 
 /** T-524 `listKitchenQueue` ticket (`packages/domain/src/pos/sale.ts`). */
@@ -20,6 +21,11 @@ export interface KitchenTicket {
   stationId: string | null;
   addedAtDevice: string;
   askedBy?: string | null;
+  /** T-668: `qty` above is what is STILL TO SERVE; these are what the table asked for and what is already out (an older body has neither). */
+  orderedQty?: number;
+  servedQty?: number;
+  /** T-670: a refill of a side (rice, cheese). A meat refill is one and prints without a number. */
+  isSide?: boolean;
 }
 export interface KitchenCardLine {
   lineId: string;
@@ -28,6 +34,8 @@ export interface KitchenCardLine {
   note: string | null;
   tag: 'Refill' | null;
   stationId: string | null;
+  /** T-670: false for a refill, whose name already reads "Pork - Bulgogi" (a meat) or "Rice 3" (a side). */
+  qtyShown: boolean;
 }
 export interface KitchenCard {
   sessionId: string;
@@ -75,7 +83,10 @@ export function buildKitchenCards(
         ageMinutes,
         ageLabel: `${ageMinutes} min`,
         late,
-        lines: lines.map((l) => ({ lineId: l.lineId, name: l.name, qty: l.qty, note: l.note, tag: l.kind === 'refill' ? ('Refill' as const) : null, stationId: l.stationId })),
+        lines: lines.map((l) => {
+          const refill = l.kind === 'refill';
+          return { lineId: l.lineId, name: refill ? refillText({ name: l.name, qty: l.qty, isSide: l.isSide === true }) : l.name, qty: l.qty, note: l.note, tag: refill ? ('Refill' as const) : null, stationId: l.stationId, qtyShown: !refill };
+        }),
       };
     });
 }
@@ -83,4 +94,20 @@ export function buildKitchenCards(
 /** All first, then every station in the order the menu gives them. */
 export function stationChips(stations: readonly Pick<MenuMetaStation, 'id' | 'name'>[]): { id: string | null; label: string }[] {
   return [{ id: null, label: 'All' }, ...stations.map((s) => ({ id: s.id, label: s.name }))];
+}
+
+/** T-668: the quantity dialog's number, kept whole and between 1 and what is left. A typed or stepped value outside that is pulled back in; garbage becomes 1. */
+export const clampServeQty = (n: number, left: number): number => Math.max(1, Math.min(Math.max(1, Math.floor(left)), Number.isFinite(n) ? Math.floor(n) : 1));
+
+/**
+ * T-668: lines the kitchen has just partly served and the next poll has not confirmed yet. `from` is what was left when the tap was made: the entry counts only while the
+ * server still says that (a changed number means the poll caught up, so the entry is ignored and dropped). A line with nothing left disappears, as does a card with no lines.
+ */
+export type PartlyServed = Readonly<Record<string, { from: number; by: number }>>;
+export function applyPartlyServed(tickets: readonly KitchenTicket[], partly: PartlyServed): KitchenTicket[] {
+  return tickets.flatMap((t) => {
+    const p = partly[t.lineId];
+    const qty = p && p.from === t.qty ? t.qty - p.by : t.qty;
+    return qty > 0 ? [{ ...t, qty }] : [];
+  });
 }

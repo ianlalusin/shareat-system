@@ -115,6 +115,9 @@
     ]
   },
   "unresolved": {
+    "app/pos/receipts/ReceiptTable.tsx": [
+      "className could not be resolved statically (dynamic expression outside the known shapes)"
+    ],
     "app/settings/tablets/StoreCard.tsx": [
       "intrinsic checkbox/radio box, independent of font size — not resolvable from source (Ian’s ruling, §6.1)"
     ],
@@ -253,7 +256,7 @@
   },
   "_totals": {
     "fail": 46,
-    "unresolved": 51,
-    "total": 1967
+    "unresolved": 52,
+    "total": 2038
   }
 }

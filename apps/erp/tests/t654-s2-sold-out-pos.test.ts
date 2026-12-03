@@ -123,7 +123,8 @@ describe('the screens and the route', () => {
     expect(refills).toContain("pos.held?.has('record_sale')");
     expect(refills).toContain('<SoldOutControl');
     expect(refills).toContain('Sold out today');
-    expect(refills).toMatch(/aria-label=\{`More \$\{m\.name\}`\} disabled=\{sold\}/);
+    expect(refills).toMatch(/aria-pressed=\{qty > 0\} disabled=\{sold\}/); // T-670: a meat is a toggle; a sold-out meat cannot be picked
+    expect(refills).toMatch(/aria-label=\{`More \$\{m\.name\}`\} disabled=\{sold \|\| qty >= sideMax\}/);
   });
   it('every control is a 48 px touch target and the panel offers the whole item and each size', () => {
     const control = read('app/pos/_shell/SoldOutControl.tsx');
