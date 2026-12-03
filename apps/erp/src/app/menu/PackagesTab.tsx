@@ -6,11 +6,11 @@ import Link from 'next/link';
 import { Badge } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { EditPackageWindow } from './EditPackageWindow';
-import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
-import { problemCount, willSeeLines, type SetupProblem } from './setup-helpers';
+import { KitchenPick, PriceCell, RowMore, RowSwitch } from './PackageControls';
+import { hiddenLine, PAIR_WORDS, problemCount, willSeeLines, type SetupProblem } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(11rem,1.6fr)_minmax(13rem,2fr)_7rem_9rem_8rem_9rem_5rem_9rem] md:items-center md:gap-x-3';
+const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.4fr)_minmax(8.5rem,1.6fr)_4.5rem_7.5rem_6.5rem_7.5rem_5.5rem_6.5rem] md:items-center md:gap-x-2';
 
 export function NeedsSetupHover({ problems }: { problems: readonly SetupProblem[] }) {
   const real = problems.filter((p) => !p.info);
@@ -42,8 +42,11 @@ function Status({ row }: { row: PackageRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
-function priceLock(d: OnePageData): string | null {
-  return d.canPrice ? null : 'You can see prices here but not change them.';
+/** Why a price cannot be typed here, in words (null = it can). A dayparted store's prices are a super admin's: the domain refuses anyone else, so the cell says so up front. */
+export function priceLock(d: OnePageData, p: PackageRow): string | null {
+  if (!d.canPrice) return 'You can see prices here but not change them.';
+  if (!p.mayFlip) return PAIR_WORDS;
+  return null;
 }
 
 export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows: PackageRow[]; openEdit: string | null }) {
@@ -73,10 +76,11 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                   {p.isBundle && <Badge tone="info" label="Bundle" />}
                 </div>
                 <p className="truncate text-xs text-muted">{see.other ? `${see.headline} + ${see.other.replace('Other refills: ', '')}` : see.headline}</p>
+                {hiddenLine(data.storeName, p.hidden) && <p className="truncate text-xs text-muted">{hiddenLine(data.storeName, p.hidden)}</p>}
               </div>
               <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
                 {p.slots.map((s, i) => (
-                  <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={p.variantId} slots={p.slots} slotIndex={i} lockedBecause={priceLock(data) ?? (p.isBundle ? 'A bundle is priced in Edit.' : p.on ? null : 'It is off here. Switch it on, or open Edit to price it.')} />
+                  <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={p.variantId} slots={p.slots} slotIndex={i} lockedBecause={priceLock(data, p) ?? (p.isBundle ? 'A bundle is priced in Edit.' : p.on ? null : 'It is off here. Switch it on, or open Edit to price it.')} />
                 ))}
                 {p.isBundle && p.slots[0]?.bundleHeads != null && <span className="self-center text-xs text-muted">{`for up to ${p.slots[0].bundleHeads}`}</span>}
               </div>
@@ -100,22 +104,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                   canManage={data.canManage}
                   defaultOpen={openEdit === p.itemId}
                 />
-                <details className="relative">
-                  <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`More for ${p.name}`}>
-                    ⋯
-                  </summary>
-                  <div className="absolute right-0 z-20 mt-1 flex w-56 flex-col rounded-[12px] border border-surface-border bg-surface p-2 text-sm shadow-lg">
-                    <Link href={`/menu/items/${p.itemId}`} className={NAV_LINK}>
-                      Open the item page (retire, sizes)
-                    </Link>
-                    <Link href={`/menu/arrange`} className={NAV_LINK}>
-                      Move up or down
-                    </Link>
-                    <Link href={`/menu/prices?store=${data.storeId}`} className={NAV_LINK}>
-                      Prices at every store
-                    </Link>
-                  </div>
-                </details>
+                <RowMore storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} />
               </div>
             </li>
           );

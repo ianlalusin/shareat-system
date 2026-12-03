@@ -102,13 +102,16 @@ describe('T-672 S1 - the page', () => {
 
   it('?edit= opens the window with "Customers will see" in the ARRANGED order, and names the refill that cannot be served here [kills: id order / a ticked-but-blocked refill unmarked]', async () => {
     const w = await world('t672-window');
-    // Chicken loses its station: ticked in the package but cannot be served here.
+    const served = plain(await render(PAGE, w.c.admin, { search: { store: w.c.storeA, tab: 'packages', edit: w.ready.itemId } }));
+    expect(served).toMatch(/Chicken, Pork/); // sort order 10 then 20, though Pork may sort first by id
+    // Chicken loses its station: still ticked, but the tablet hides it, so the preview leaves it out and the line under it names it.
     await sql`delete from kitchen_routes where menu_item_id = ${w.chicken.itemId}`;
     const html = plain(await render(PAGE, w.c.admin, { search: { store: w.c.storeA, tab: 'packages', edit: w.ready.itemId } }));
     expect(html).toContain('Edit package:');
     expect(html).toContain('Customers will see');
-    expect(html).toMatch(/Chicken, Pork/); // sort order 10 then 20, though Pork may sort first by id
+    expect(html).not.toMatch(/Chicken, Pork/);
     expect(html).toMatch(/Chicken[^]*No station at/);
+    expect(html).toContain('(no kitchen station)');
     expect(html).toContain('Same at every store');
   });
 });

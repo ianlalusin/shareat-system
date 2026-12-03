@@ -5,10 +5,14 @@
  * the on/off switch and the kitchen select. Each calls one server action and shows its answer; none of them leaves the page.
  */
 import { useId, useState, useTransition, type KeyboardEvent } from 'react';
-import type { SellsSlot } from '@shareat/domain';
-import { Button, Select } from '@/components/ui';
-import { quickKitchenAction, quickPriceAction, quickSwitchAction, type RowResult } from './package-actions';
-import type { StationChoice } from './one-page-data';
+import Link from 'next/link';
+import { Select } from '@/components/ui';
+import { NAV_LINK } from '@/components/action-link';
+import { copyPriceToStoreAction, movePackageAction, quickKitchenAction, quickPriceAction, quickSwitchAction, type RowResult } from './package-actions';
+import type { PackageRow, StationChoice } from './one-page-data';
+
+/** One menu hour's price row (the domain's `SellsSlot`, taken from the row type so this client file never imports the domain barrel). */
+type SellsSlot = PackageRow['slots'][number];
 
 /** One server answer, kept where the control can show it. */
 function useAnswer() {
@@ -130,19 +134,21 @@ export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause }
   };
   return (
     <div className="flex flex-col items-start">
-      <Button
+      <button
         type="button"
         role="switch"
         aria-checked={on}
         aria-label={`${name} at this store`}
         title={blocked ?? (on ? 'Switch off' : 'Switch on')}
-        variant={on ? 'primary' : 'secondary'}
-        icon={null}
         disabled={blocked !== null || pending}
         onClick={flip}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {on ? 'On' : 'Off'}
-      </Button>
+        <span aria-hidden="true" className={`relative inline-block h-6 w-11 rounded-full border transition-colors ${on ? 'border-success bg-success' : 'border-field-border bg-canvas'}`}>
+          <span className={`absolute top-0.5 rounded-full bg-surface shadow transition-all ${on ? 'left-5' : 'left-0.5'}`} style={{ height: '1.125rem', width: '1.125rem' }} />
+        </span>
+        <span className="text-xs font-semibold">{on ? 'On' : 'Off'}</span>
+      </button>
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}
@@ -177,7 +183,7 @@ export function KitchenPick({ storeId, itemId, stationId, stations, lockedBecaus
         title={lockedBecause ?? undefined}
         invalid={value === ''}
         onChange={(e) => change(e.target.value)}
-        className="w-32"
+        className="w-full"
       >
         {value === '' && <option value="">Pick a station</option>}
         {stations.map((s) => (
@@ -192,5 +198,73 @@ export function KitchenPick({ storeId, itemId, stationId, stations, lockedBecaus
         </p>
       )}
     </div>
+  );
+}
+
+export interface RowMoreProps {
+  storeId: string;
+  itemId: string;
+  name: string;
+  variantId: string;
+  slots: SellsSlot[];
+  otherStores: { id: string; name: string }[];
+  canPrice: boolean;
+  canManage: boolean;
+}
+
+/** The ⋯ menu of a package row: copy its price to another store, move it up or down, and (on the catalogue, where it belongs) retire it. */
+export function RowMore({ storeId, itemId, name, variantId, slots, otherStores, canPrice, canManage }: RowMoreProps) {
+  const { pending, error, run } = useAnswer();
+  const [said, setSaid] = useState<string | null>(null);
+  const call = (make: () => FormData, action: (fd: FormData) => Promise<RowResult>): void => {
+    setSaid(null);
+    run(() => action(make()), () => setSaid('Done.'));
+  };
+  const copy = (target: { id: string }): FormData => {
+    const fd = new FormData();
+    fd.set('storeId', target.id);
+    fd.set('variantId', variantId);
+    priceRows(fd, slots);
+    return fd;
+  };
+  const move = (direction: 'up' | 'down'): FormData => {
+    const fd = new FormData();
+    fd.set('itemId', itemId);
+    fd.set('direction', direction);
+    return fd;
+  };
+  const item = 'inline-flex min-h-11 w-full items-center rounded-[8px] px-2 text-left hover:bg-canvas disabled:cursor-not-allowed disabled:text-muted';
+  return (
+    <details className="relative">
+      <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`More for ${name}`}>
+        ⋯
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 flex w-60 flex-col rounded-[12px] border border-surface-border bg-surface p-2 text-sm shadow-lg">
+        {otherStores.map((o) => (
+          <button key={o.id} type="button" className={item} disabled={!canPrice || pending} title={canPrice ? undefined : 'You can see prices but not change them.'} onClick={() => call(() => copy(o), copyPriceToStoreAction)}>
+            {`Copy price to ${o.name}`}
+          </button>
+        ))}
+        <button type="button" className={item} disabled={!canManage || pending} title={canManage ? undefined : 'Only a menu manager can rearrange the menu.'} onClick={() => call(() => move('up'), movePackageAction)}>
+          Move up
+        </button>
+        <button type="button" className={item} disabled={!canManage || pending} title={canManage ? undefined : 'Only a menu manager can rearrange the menu.'} onClick={() => call(() => move('down'), movePackageAction)}>
+          Move down
+        </button>
+        <Link href={`/menu/catalogue`} className={NAV_LINK}>
+          Retire (on the catalogue)
+        </Link>
+        {said && !error && (
+          <p role="status" className="px-2 text-xs text-success">
+            {said}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="px-2 text-xs text-danger">
+            {error}
+          </p>
+        )}
+      </div>
+    </details>
   );
 }

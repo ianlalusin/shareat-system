@@ -8,9 +8,10 @@
  */
 import { assertFieldRules, allowedFlavoursOf, editMenuItem, setAllowedFlavours, setKitchenRoute, setPackageRefills, switchVariantOn, type SwitchPrice } from '@shareat/domain';
 import { MENU_PRICE_RULES } from '@shareat/domain/field-rules';
-import type { Actor } from '@shareat/auth';
+import { can, type Actor } from '@shareat/auth';
 import { menuRepo, refuse, type Tx } from '@shareat/db';
 import { isUuid } from './lib';
+import { clampLimits } from './setup-helpers';
 
 export const SETUP_SECTIONS = ['price', 'kitchen', 'sort', 'refills', 'flavours'] as const;
 export type SetupSection = (typeof SETUP_SECTIONS)[number];
@@ -28,6 +29,9 @@ export interface PackageSetupInput {
   sortOrder?: number;
   refillItemIds?: string[];
   flavourIds?: string[];
+  /** Guests must pick this few / this many flavours (a package that had none starts at 1 to 3). */
+  flavourMin?: number;
+  flavourMax?: number;
 }
 
 const text = (fd: FormData, key: string): string[] => fd.getAll(key).map((v) => (typeof v === 'string' ? v.trim() : ''));
@@ -48,6 +52,14 @@ export function pricesFromForm(fd: FormData): SwitchPrice[] {
       ...(extra !== undefined ? { extraHeadAmount: extra } : {}),
     };
   });
+}
+
+/**
+ * The field check, AFTER the gate (T-440 S9 iii, as `switchOnAction`): a person who may not price at this store is refused by the capability first, never told
+ * about a typo in a form they cannot use.
+ */
+export async function checkPricesAfterGate(tx: Tx, actor: Actor, storeId: string, prices: readonly SwitchPrice[]): Promise<void> {
+  if (await can(tx, actor, 'set_menu_price', { storeId })) checkPrices(prices);
 }
 
 /** The same field check the older price form runs, in words. */
@@ -76,17 +88,16 @@ export function packageSetupFromForm(fd: FormData): PackageSetupInput {
     input.sortOrder = Number(sort);
   }
   if (sections.includes('refills')) input.refillItemIds = ids('refillItemIds');
-  if (sections.includes('flavours')) input.flavourIds = ids('flavourIds');
+  if (sections.includes('flavours')) {
+    input.flavourIds = ids('flavourIds');
+    const [lo, hi] = [field(fd, 'flavourMin'), field(fd, 'flavourMax')];
+    if (lo !== '') input.flavourMin = Number(lo);
+    if (hi !== '') input.flavourMax = Number(hi);
+  }
   return input;
 }
 
-/** Package flavour limits when none are set yet (the domain's own: 1 to 3), kept inside the number ticked. */
-const clampLimits = (min: number | null, max: number | null, count: number): { min: number; max: number } => ({
-  min: Math.min(min ?? 1, count),
-  max: Math.min(max ?? 3, count),
-});
-
-export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetupInput): Promise<{ sections: SetupSection[] }> {
+export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetupInput): Promise<{ sections: SetupSection[]; notes: string[] }> {
   for (const id of [input.storeId, input.itemId, input.mainVariantId, ...input.variantIds]) {
     if (!isUuid(id)) throw refuse('savePackageSetup: an id is not an id.', 'Reload the page and try again.');
   }
@@ -98,11 +109,12 @@ export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetup
   }
   if (!input.variantIds.includes(input.mainVariantId)) throw refuse('savePackageSetup: the main variant is not listed.', 'Reload the page and try again.');
   const done: SetupSection[] = [];
+  const notes: string[] = [];
   const has = (s: SetupSection): boolean => input.sections.includes(s);
 
   if (has('price')) {
     const prices = input.prices ?? [];
-    checkPrices(prices);
+    await checkPricesAfterGate(tx, actor, input.storeId, prices);
     // A package that is off is switched on by saving a price: that is what `switchVariantOn` is, and the window says so.
     await switchVariantOn(actor, { storeId: input.storeId, variantId: input.mainVariantId, prices }, tx);
     done.push('price');
@@ -117,17 +129,30 @@ export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetup
     done.push('sort');
   }
   if (has('refills')) {
-    for (const vid of input.variantIds) await setPackageRefills(actor, { packageVariantId: vid, refillItemIds: input.refillItemIds ?? [] }, tx);
+    for (const vid of input.variantIds) {
+      // A retired refill is never re-sent: it is dropped (the set REPLACES the old one, so its link goes) and said so in the note.
+      const keep: string[] = [];
+      for (const id of new Set(input.refillItemIds ?? [])) {
+        const r = await menuRepo.getItem(tx, actor.orgId, id);
+        if (r && r.status !== 'active') notes.push(`Retired refill ${r.name} removed`);
+        else keep.push(id);
+      }
+      for (const id of await menuRepo.refillItemIdsOfPackage(tx, actor.orgId, vid)) {
+        const r = await menuRepo.getItem(tx, actor.orgId, id);
+        if (r && r.status !== 'active' && !keep.includes(id)) notes.push(`Retired refill ${r.name} removed`);
+      }
+      await setPackageRefills(actor, { packageVariantId: vid, refillItemIds: keep }, tx);
+    }
     done.push('refills');
   }
   if (has('flavours')) {
     const wanted = input.flavourIds ?? [];
     for (const vid of input.variantIds) {
       const was = await allowedFlavoursOf(tx, actor.orgId, { variantId: vid });
-      const limits = clampLimits(was.min, was.max, wanted.length);
+      const limits = clampLimits(input.flavourMin ?? was.min, input.flavourMax ?? was.max, wanted.length);
       await setAllowedFlavours(actor, { variantId: vid, optionValueIds: wanted, ...(wanted.length > 0 ? limits : {}) }, tx);
     }
     done.push('flavours');
   }
-  return { sections: done };
+  return { sections: done, notes: [...new Set(notes)] };
 }

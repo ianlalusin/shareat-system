@@ -7,19 +7,20 @@
  * Each returns a result the row shows in words instead of redirecting: an inline edit must keep the person where they are. `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
-import { refuse } from '@shareat/db';
+import { reorderMenuItems, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
+import { compareMenuOrder } from '@shareat/domain/menu/order';
+import { menuRepo, refuse } from '@shareat/db';
 import { requireActor } from '../../lib/session';
 import { isUuid, menuErrorMessage, withOrgPrincipal } from './lib';
-import { checkPrices, field, packageSetupFromForm, pricesFromForm, savePackageSetup, type SetupSection } from './package-save';
+import { checkPricesAfterGate, field, packageSetupFromForm, pricesFromForm, savePackageSetup, type SetupSection } from './package-save';
 
-export type RowResult = { ok: true; message: string } | { ok: false; error: string };
+export type RowResult = { ok: true; message: string; note?: string } | { ok: false; error: string };
 
 const PATH = '/menu';
 const fail = (err: unknown): RowResult => ({ ok: false, error: menuErrorMessage(err) });
-const done = (message: string): RowResult => {
+const done = (message: string, note?: string): RowResult => {
   revalidatePath(PATH);
-  return { ok: true, message };
+  return { ok: true, message, ...(note ? { note } : {}) };
 };
 const needId = (v: string): string => {
   if (!isUuid(v)) throw refuse('menuOnePage: an id is not an id.', 'Reload the page and try again.');
@@ -34,8 +35,8 @@ export async function quickPriceAction(fd: FormData): Promise<RowResult> {
     const variantId = needId(field(fd, 'variantId'));
     const prices = pricesFromForm(fd);
     await withOrgPrincipal(actor.orgId, async (tx) => {
-      // The field check runs first so a typo is said in words; the domain's own gate still refuses anyone who may not price here.
-      checkPrices(prices);
+      // The gate first, then the field check (T-440 S9 iii): a person who may not price here is refused by the capability, not by a typo message.
+      await checkPricesAfterGate(tx, actor, storeId, prices);
       return switchVariantOn(actor, { storeId, variantId, prices }, tx);
     });
   } catch (err) {
@@ -54,7 +55,7 @@ export async function quickSwitchAction(fd: FormData): Promise<RowResult> {
     await withOrgPrincipal(actor.orgId, async (tx) => {
       if (!on) return switchVariantOff(actor, { storeId, variantId }, tx);
       const prices = pricesFromForm(fd);
-      checkPrices(prices);
+      await checkPricesAfterGate(tx, actor, storeId, prices);
       return switchVariantOn(actor, { storeId, variantId, prices }, tx);
     });
   } catch (err) {
@@ -81,11 +82,58 @@ export async function quickKitchenAction(fd: FormData): Promise<RowResult> {
 export async function savePackageSetupAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
   let sections: SetupSection[];
+  let notes: string[];
   try {
     const input = packageSetupFromForm(fd);
-    ({ sections } = await withOrgPrincipal(actor.orgId, (tx) => savePackageSetup(tx, actor, input)));
+    ({ sections, notes } = await withOrgPrincipal(actor.orgId, (tx) => savePackageSetup(tx, actor, input)));
   } catch (err) {
     return fail(err);
   }
-  return done(sections.length === 0 ? 'Nothing was changed.' : 'Saved. The tablets show it within a minute.');
+  const note = notes.join('. ');
+  return done(sections.length === 0 ? 'Nothing was changed.' : `Saved. The tablets show it within a minute.${note ? ` ${note}.` : ''}`, note || undefined);
+}
+
+/**
+ * "Copy price to <other store>" (the row's ⋯ menu): this package's price rows, written to the other store through the same `switchVariantOn` the older page uses,
+ * so the same capability (`set_menu_price` AT THE OTHER STORE) decides. The other store's own menu hours are the domain's to accept or refuse in words.
+ */
+export async function copyPriceToStoreAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const variantId = needId(field(fd, 'variantId'));
+    const prices = pricesFromForm(fd);
+    if (prices.every((p) => p.amount === undefined)) throw refuse('menuOnePage: nothing to copy.', 'Give this package a price here first, then copy it.');
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      await checkPricesAfterGate(tx, actor, storeId, prices);
+      return switchVariantOn(actor, { storeId, variantId, prices }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(`Price copied. The tablets there show it within a minute.`);
+}
+
+/** Move a package one place up or down among its category's items (the arranged order every tablet shows), through `reorderMenuItems`: the same function `reorderItemsAction` calls. */
+export async function movePackageAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  const dir = field(fd, 'direction') === 'up' ? -1 : 1;
+  try {
+    const itemId = needId(field(fd, 'itemId'));
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const item = await menuRepo.getItem(tx, actor.orgId, itemId);
+      if (!item) throw refuse('menuOnePage: item not found.', 'This item is gone. Reload the page.');
+      const catalog = await menuRepo.catalogOfOrg(tx, actor.orgId);
+      const peers = catalog.items.filter((i) => i.categoryId === item.categoryId && i.status === 'active').sort(compareMenuOrder);
+      const at = peers.findIndex((i) => i.id === item.id);
+      const to = at + dir;
+      if (at < 0 || to < 0 || to >= peers.length) throw refuse('menuOnePage: already at the end.', dir < 0 ? 'It is already first in its category.' : 'It is already last in its category.');
+      const ids = peers.map((i) => i.id);
+      [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+      return reorderMenuItems(actor, { categoryId: item.categoryId, ids }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(dir < 0 ? 'Moved up. The tablets show it within a minute.' : 'Moved down. The tablets show it within a minute.');
 }

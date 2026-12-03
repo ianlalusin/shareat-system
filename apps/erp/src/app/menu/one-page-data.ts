@@ -8,7 +8,7 @@ import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
 import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, type SellsItem, type SellsSlot } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { listOverviewItems } from './lib';
-import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
+import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type HiddenRefill, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
 
 export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen'] as const;
 export type MenuTab = (typeof TABS)[number];
@@ -33,6 +33,8 @@ export interface RefillChoice {
   sortOrder: number;
   /** Words for a refill that cannot be served here ("No station at Lipa"); null when it can. */
   blockedHere: string | null;
+  /** Why the tablet will not show it here: off, or no kitchen station. Null when it can be served. */
+  blockedKind: HiddenRefill['kind'] | null;
 }
 export interface FlavourChoice {
   id: string;
@@ -58,11 +60,16 @@ export interface PackageRow {
   stationId: string | null;
   refillItemIds: string[];
   flavourIds: string[];
+  /** A flavour link with no value rows allows EVERY flavour: then `flavourIds` holds them all and this is true. */
+  flavoursEvery: boolean;
   flavourMin: number | null;
   flavourMax: number | null;
   problems: SetupProblem[];
   status: RowStatus;
+  /** What the tablet will actually show at this store (active refills that are on and have a station here). */
   willSee: WillSee;
+  /** Active refills the package lists that the tablet hides here, with why. */
+  hidden: HiddenRefill[];
 }
 
 export interface OnePageData {
@@ -74,6 +81,7 @@ export interface OnePageData {
   canPair: boolean;
   canKitchen: boolean;
   canManage: boolean;
+  otherStores: { id: string; name: string }[];
   packages: PackageRow[];
   refillChoices: RefillChoice[];
   flavourChoices: FlavourChoice[];
@@ -118,9 +126,15 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     .map((i) => {
       const here = refills.get(i.id);
       let blockedHere: string | null = null;
-      if (!here || !here.on) blockedHere = `Not on at ${store.name}`;
-      else if (!here.hasStation) blockedHere = `No station at ${store.name}`;
-      return { id: i.id, name: i.name, isSide: i.refillIsSide, sortOrder: i.sortOrder, blockedHere };
+      let blockedKind: HiddenRefill['kind'] | null = null;
+      if (!here || !here.on) {
+        blockedHere = `Not on at ${store.name}`;
+        blockedKind = 'off';
+      } else if (!here.hasStation) {
+        blockedHere = `No station at ${store.name}`;
+        blockedKind = 'no_station';
+      }
+      return { id: i.id, name: i.name, isSide: i.refillIsSide, sortOrder: i.sortOrder, blockedHere, blockedKind };
     });
   const flavourGroup = await menuRepo.getFlavoursGroup(tx, actor.orgId);
   const flavourChoices: FlavourChoice[] = flavourGroup
@@ -129,6 +143,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
         .sort(compareMenuOrder)
         .map((v) => ({ id: v.id, name: v.name }))
     : [];
+  const activeRefill = new Set(catalog.items.filter((i) => i.itemType === 'refill' && i.status === 'active').map((i) => i.id));
   const willSeeItems = catalog.items.filter((i) => i.itemType === 'refill').map((i) => ({ id: i.id, name: i.name, sortOrder: i.sortOrder, refillIsSide: i.refillIsSide }));
 
   const baseRow = (i: SellsItem): Omit<SetupRow, 'refillItemIds' | 'flavoursTicked'> => ({
@@ -149,10 +164,20 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     if (!main) continue;
     const slots = main.formSlots;
     const hoursWithoutPrice = main.on && sells.hasDayparts ? slots.filter((s) => s.amount === null).map((s) => s.daypartName ?? 'All day') : [];
-    const refillItemIds = catalog.packageRefills.filter((r) => r.packageVariantId === main.variantId).map((r) => r.refillItemId);
+    // ACTIVE refills only: a retired refill (its link or the item) is not on the tablet and not in any count.
+    const refillItemIds = catalog.packageRefills.filter((r) => r.packageVariantId === main.variantId && r.status === 'active' && activeRefill.has(r.refillItemId)).map((r) => r.refillItemId);
+    const choiceOf = new Map(refillChoices.map((c) => [c.id, c]));
+    const hidden: HiddenRefill[] = refillItemIds.flatMap((id) => {
+      const c = choiceOf.get(id);
+      return c?.blockedKind ? [{ name: c.name, kind: c.blockedKind }] : [];
+    });
+    const servable = refillItemIds.filter((id) => choiceOf.get(id)?.blockedKind === null);
     const flav = await allowedFlavoursOf(tx, actor.orgId, { variantId: main.variantId });
     const itemFlav = flav.linked ? flav : await allowedFlavoursOf(tx, actor.orgId, { menuItemId: i.itemId });
-    const row: SetupRow = { ...baseRow(i), refillItemIds, flavoursTicked: itemFlav.optionValueIds.length, hoursWithoutPrice };
+    // A link with NO value rows means every flavour (project.ts): it is linked, not "none".
+    const flavoursEvery = itemFlav.linked && itemFlav.optionValueIds.length === 0;
+    const flavourIds = flavoursEvery ? flavourChoices.map((f) => f.id) : itemFlav.optionValueIds;
+    const row: SetupRow = { ...baseRow(i), refillItemIds, flavoursTicked: itemFlav.linked ? Math.max(1, flavourIds.length) : 0, hoursWithoutPrice };
     const problems = needsSetup(row, ctx);
     const structural = main.on ? main.dayparted : sells.hasDayparts;
     packages.push({
@@ -170,12 +195,14 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
       hoursText: slots.map((s) => s.daypartName ?? 'All day').join(', '),
       stationId: stationOf(i.itemId),
       refillItemIds,
-      flavourIds: itemFlav.optionValueIds,
+      flavourIds,
+      flavoursEvery,
       flavourMin: itemFlav.min,
       flavourMax: itemFlav.max,
       problems,
       status: rowStatus(i.on, problems),
-      willSee: customersWillSee({ refillItemIds }, willSeeItems),
+      willSee: customersWillSee({ refillItemIds: servable }, willSeeItems),
+      hidden,
     });
   }
 
@@ -200,6 +227,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     canPair,
     canKitchen,
     canManage,
+    otherStores: stores.filter((x) => x.id !== store.id),
     packages,
     refillChoices,
     flavourChoices,

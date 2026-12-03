@@ -24,7 +24,7 @@ describe('T-651 /menu/arrange', () => {
     expect(page).toContain('if (refusal) return refusal');
     expect(ROUTE_CAPABILITY['/menu/arrange']).toBe('manage_menu');
     expect(CRUMB_PAGES).toContain('/menu/arrange');
-    expect(crumbSteps('/menu/arrange').map((s) => s.label)).toEqual(['Items', 'Arrange order']);
+    expect(crumbSteps('/menu/arrange').map((s) => s.label)).toEqual(['Menu', 'Arrange order']);
   });
 
   it('every row has Move up / Move down buttons named with the row, at least 44px tall, and nothing is saved until Save [kills: a drag-only list]', () => {

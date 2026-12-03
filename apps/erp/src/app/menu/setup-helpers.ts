@@ -94,6 +94,30 @@ export interface SetupContext {
   refills: ReadonlyMap<string, RefillHere>;
 }
 
+/** What "no flavours ticked" really does (see refill-flavours `packageAllows`): the package start asks nothing, refills keep each meat's own flavours. */
+export const NO_FLAVOURS_WORDS = "No flavours ticked: the package asks for no flavour, and refills offer each meat's own flavours.";
+export const NO_FLAVOURS_HINT = "None ticked: the package asks for no flavour, and refills offer each meat's own flavours. Ticked flavours also limit what refills offer.";
+
+/** A dayparted store's prices are a super admin's (the domain refuses anyone else): the price fields say so instead of refusing after Save. */
+export const PAIR_WORDS = 'This store prices by menu hours, so only a super admin can change prices here.';
+
+/** The package flavour limits the domain starts from (1 to 3), kept inside the number ticked. The window and the save use this one clamp. */
+export const clampLimits = (min: number | null, max: number | null, count: number): { min: number; max: number } => ({
+  min: Math.min(Math.max(min ?? 1, 0), count),
+  max: Math.max(Math.min(max ?? 3, count), 1),
+});
+
+/** One refill a package lists that the tablet will not show at this store. */
+export interface HiddenRefill {
+  name: string;
+  kind: 'off' | 'no_station';
+}
+/** "Hidden at Lipa: Chicken (no kitchen station)"; null when nothing is hidden. */
+export function hiddenLine(storeName: string, hidden: readonly HiddenRefill[]): string | null {
+  if (hidden.length === 0) return null;
+  return `Hidden at ${storeName}: ${hidden.map((h) => `${h.name} (${h.kind === 'no_station' ? 'no kitchen station' : 'not on'})`).join(', ')}`;
+}
+
 const tab = (storeId: string, t: string, extra = ''): string => `/menu?store=${storeId}&tab=${t}${extra}`;
 
 export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
@@ -126,7 +150,7 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
       }
     }
     if (row.flavoursTicked === 0) {
-      out.push({ code: 'no_flavours_ticked', words: 'No flavours ticked: guests are not asked to pick a flavour for this package.', fixHref: edit, info: true });
+      out.push({ code: 'no_flavours_ticked', words: NO_FLAVOURS_WORDS, fixHref: edit, info: true });
     }
   }
   if (row.itemType !== 'refill' && row.hoursWithoutPrice.length > 0) {

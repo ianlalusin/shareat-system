@@ -10,6 +10,7 @@ import { isUuid, storesInScope, withOrgPrincipal } from './lib';
 import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
 import { PackagesTab } from './PackagesTab';
 import { LAST_STORE_COOKIE, RememberStore } from './RememberStore';
+import { StorePicker } from './StorePicker';
 
 export const metadata = { title: 'Menu - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -92,29 +93,14 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
-      {stores.length > 1 && (
-        <nav aria-label="Store" className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted">Store</span>
-          {stores.map((s) =>
-            s.id === data.storeId ? (
-              <span key={s.id} aria-current="page" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 font-semibold text-surface">
-                {s.name}
-              </span>
-            ) : (
-              <Link key={s.id} href={`/menu?store=${s.id}&tab=${tab}`} className="inline-flex min-h-11 items-center rounded-full border border-surface-border px-4 font-semibold hover:bg-canvas">
-                {s.name}
-              </Link>
-            ),
-          )}
-        </nav>
-      )}
+      <StorePicker stores={stores} currentId={data.storeId} tab={tab} />
 
       <SectionTabs items={tabItems} current={here(tab)} label="Menu sections" />
 
       {tab === 'packages' ? (
         <section className="space-y-3" aria-label="Packages">
           <div className="flex flex-wrap items-center gap-2">
-            <form method="get" className="flex min-w-0 flex-1 items-center gap-2">
+            <form method="get" className="flex w-full min-w-0 items-center gap-2 md:w-auto md:flex-1">
               <input type="hidden" name="store" value={data.storeId} />
               <input type="hidden" name="tab" value="packages" />
               {show !== 'all' && <input type="hidden" name="show" value={show} />}
