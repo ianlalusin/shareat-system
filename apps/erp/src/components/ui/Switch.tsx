@@ -1,8 +1,8 @@
 /**
- * ToggleSwitch - T-672 S3 (shared by the menu's Packages and Refills rows; T-674 reuses it across the ERP). A presentational on/off switch: the caller owns what a
+ * Switch - T-672 S3 (shared by the menu's Packages and Refills rows; T-674 reuses it across the ERP). A presentational on/off switch: the caller owns what a
  * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks.
  */
-export interface ToggleSwitchProps {
+export interface SwitchProps {
   readonly on: boolean;
   readonly label: string;
   readonly onToggle: () => void;
@@ -11,7 +11,7 @@ export interface ToggleSwitchProps {
   readonly busy?: boolean;
 }
 
-export function ToggleSwitch({ on, label, onToggle, blockedBecause = null, busy = false }: ToggleSwitchProps) {
+export function Switch({ on, label, onToggle, blockedBecause = null, busy = false }: SwitchProps) {
   return (
     <button
       type="button"

@@ -1,0 +1,102 @@
+'use client';
+
+/**
+ * InlineCell - the T-674 kit's click-to-edit cell: it shows the value as a 44px button; a click turns it into a box, Enter saves, Escape puts the old value
+ * back, and leaving the box without Enter changes nothing. `onSave` returns null when it worked, or the reason in words, which is shown under the box while it
+ * stays open so the person can fix it. The caller owns what saving does (a server action); this only owns the typing.
+ */
+import { useId, useRef, useState } from 'react';
+
+export interface InlineCellProps {
+  readonly value: string;
+  /** Names the cell for a screen reader and the edit box, e.g. "Price of Pork". */
+  readonly label: string;
+  readonly onSave: (next: string) => Promise<string | null> | string | null;
+  readonly numeric?: boolean;
+  /** What to show for an empty value (default a dash). */
+  readonly emptyWords?: string;
+  readonly disabled?: boolean;
+}
+
+export function InlineCell({ value, label, onSave, numeric = false, emptyWords = '-', disabled = false }: InlineCellProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const errId = useId();
+  const input = useRef<HTMLInputElement>(null);
+
+  const cancel = () => {
+    setEditing(false);
+    setError(null);
+    setDraft(value);
+  };
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    let result: string | null;
+    try {
+      result = await onSave(draft);
+    } catch {
+      result = 'That did not save. Try again.';
+    }
+    setBusy(false);
+    if (result === null) {
+      setEditing(false);
+      setError(null);
+    } else {
+      setError(result);
+      input.current?.focus();
+    }
+  };
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={`${label}: ${value === '' ? emptyWords : value}. Edit.`}
+        onClick={() => {
+          setDraft(value);
+          setEditing(true);
+        }}
+        className={`inline-flex min-h-11 min-w-11 items-center rounded-[8px] px-2 hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50 ${numeric ? 'justify-end tabular-nums' : ''}`}
+      >
+        {value === '' ? <span className="text-muted">{emptyWords}</span> : value}
+      </button>
+    );
+  }
+  return (
+    <span className="inline-flex flex-col gap-0.5">
+      <input
+        ref={input}
+        autoFocus
+        value={draft}
+        disabled={busy}
+        inputMode={numeric ? 'decimal' : undefined}
+        aria-label={label}
+        aria-invalid={error !== null}
+        aria-describedby={error !== null ? errId : undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          if (!busy && error === null) cancel();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            void save();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancel();
+          }
+        }}
+        className={`min-h-11 w-full max-w-36 rounded-[12px] border bg-field px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${error !== null ? 'border-danger' : 'border-field-border'} ${numeric ? 'text-right tabular-nums' : ''}`}
+      />
+      {error !== null && (
+        <span id={errId} role="alert" className="text-xs text-danger">
+          {error}
+        </span>
+      )}
+    </span>
+  );
+}

@@ -6,7 +6,7 @@
  * Each calls one server action and shows its answer in words; none leaves the page.
  */
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
-import { Button, Checkbox, Dialog, Segmented, Select, ToggleSwitch } from '@/components/ui';
+import { Button, Checkbox, Dialog, Segmented, Select, Switch } from '@/components/ui';
 import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
 import { addonFlagAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
 import type { RowResult } from './package-actions';
@@ -178,7 +178,7 @@ export function AddonSwitch({ itemId, name, on, lockedBecause }: { itemId: strin
   };
   return (
     <div className="flex flex-col items-start">
-      <ToggleSwitch on={on} label={`${name} is an add-on`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+      <Switch on={on} label={`${name} is an add-on`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}
@@ -200,7 +200,7 @@ export function SoldOutSwitch({ storeId, itemId, variantId, name, soldOut, locke
   };
   return (
     <div className="flex flex-col items-start">
-      <ToggleSwitch on={soldOut} label={`${name} sold out today`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+      <Switch on={soldOut} label={`${name} sold out today`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}

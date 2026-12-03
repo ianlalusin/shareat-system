@@ -1,0 +1,232 @@
+// @vitest-environment happy-dom
+/**
+ * T-674 S0 - the one-look kit (apps/erp/src/components/ui): a DOM test for each new or promoted piece. happy-dom does not run CSS, so "what a phone shows" is
+ * read from the contract the classes carry. Each case says [kills: ...] the mutant it goes red on (scripts in C:/shareat/t674s0-mut.sh).
+ * Already covered by their own files, unchanged by the rename: StorePicker sizes (t672-store-picker-dom), RowActions phone cap (t672-phone-more-dom), Switch,
+ * StatusBadge tap-to-open (t672-s3-refills-dom).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement as h } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined }), usePathname: () => '/', useSearchParams: () => new URLSearchParams(), notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));
+vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, className: p.className, 'aria-current': p['aria-current'] as string | undefined }, p.children as never) }));
+
+vi.mock('@/lib/page-access', () => ({ requirePageAccess: async () => ({ actor: {}, refusal: null }) }));
+import DevKitPage from '../src/app/dev/kit/page';
+import { BulkBar, DataTable, EditDialog, InlineCell, PageHeader, RememberStore, StatusBadge, StorePicker, Switch, Tabs } from '../src/components/ui';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+const mounted: Array<() => void> = [];
+beforeEach(() => {
+  (HTMLDialogElement.prototype as unknown as { showModal: () => void }).showModal = function (this: HTMLElement) {
+    this.setAttribute('open', '');
+  };
+  (HTMLDialogElement.prototype as unknown as { close: () => void }).close = function (this: HTMLElement) {
+    this.removeAttribute('open');
+    this.dispatchEvent(new Event('close'));
+  };
+});
+afterEach(async () => {
+  for (const stop of mounted.splice(0)) await act(async () => stop());
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+async function mount(el: ReturnType<typeof h>) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(el));
+  mounted.push(() => root.unmount());
+  return host;
+}
+const type = async (input: HTMLInputElement, v: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+const key = async (el: HTMLElement, k: string) => act(async () => void el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })));
+const click = async (el: Element) => act(async () => void (el as HTMLElement).click());
+
+describe('InlineCell', () => {
+  it('click opens a box, Enter saves what was typed and closes [kills: Enter ignored / saves the old value]', async () => {
+    const saved: string[] = [];
+    const host = await mount(h(InlineCell, { value: '10', label: 'Price of Pork', onSave: (v: string) => (saved.push(v), null) }));
+    await click(host.querySelector('button')!);
+    const box = host.querySelector('input')!;
+    await type(box, '12');
+    await key(box, 'Enter');
+    expect(saved).toEqual(['12']);
+    expect(host.querySelector('input')).toBeNull();
+  });
+  it('Escape cancels: nothing is saved and the old value is back [kills: Escape saves / Escape ignored]', async () => {
+    const saved: string[] = [];
+    const host = await mount(h(InlineCell, { value: '10', label: 'Price of Pork', onSave: (v: string) => (saved.push(v), null) }));
+    await click(host.querySelector('button')!);
+    const box = host.querySelector('input')!;
+    await type(box, '99');
+    await key(box, 'Escape');
+    expect(saved).toEqual([]);
+    expect(host.querySelector('input')).toBeNull();
+    expect(host.querySelector('button')!.textContent).toBe('10');
+  });
+  it('a refusal is shown in words and the box stays open [kills: error swallowed / box closes on error]', async () => {
+    const host = await mount(h(InlineCell, { value: '10', label: 'Price of Pork', onSave: () => 'Price must be above zero.' }));
+    await click(host.querySelector('button')!);
+    const box = host.querySelector('input')!;
+    await type(box, '0');
+    await key(box, 'Enter');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Price must be above zero.');
+    expect(host.querySelector('input')).not.toBeNull();
+    expect(host.querySelector('input')!.getAttribute('aria-invalid')).toBe('true');
+  });
+});
+
+describe('Switch', () => {
+  it('is a switch that reports the flip [kills: role dropped / click ignored]', async () => {
+    let flips = 0;
+    const host = await mount(h(Switch, { on: false, label: 'Pork', onToggle: () => flips++ }));
+    const sw = host.querySelector('[role="switch"]')!;
+    expect(sw.getAttribute('aria-checked')).toBe('false');
+    await click(sw);
+    expect(flips).toBe(1);
+  });
+});
+
+describe('StatusBadge', () => {
+  it('says Ready and Off in words without a list, and Needs setup with a list [kills: status prop ignored]', async () => {
+    expect((await mount(h(StatusBadge, { status: 'ready' }))).textContent).toBe('Ready');
+    expect((await mount(h(StatusBadge, { status: 'off' }))).textContent).toBe('Off');
+    const need = await mount(h(StatusBadge, { lines: [{ words: 'No price.', fixHref: '/x' }] }));
+    expect(need.textContent).toContain('Needs setup · 1');
+    expect(need.querySelector('a')?.getAttribute('href')).toBe('/x');
+  });
+});
+
+describe('Tabs', () => {
+  const html = (current: string) =>
+    renderToStaticMarkup(
+      h(Tabs, { basePath: '/menu', params: { store: 'S1' }, current, label: 'Menu sections', items: [{ key: 'packages', label: 'Packages', count: 5, attention: 2 }, { key: 'hours', label: 'Hours', count: null, attention: 0 }] }),
+    );
+  it('every tab is a link with ?tab= in the URL and the store kept [kills: tab not in URL / params dropped]', () => {
+    const out = html('packages');
+    expect(out).toContain('href="/menu?store=S1&amp;tab=packages"');
+    expect(out).toContain('href="/menu?store=S1&amp;tab=hours"');
+  });
+  it('shows the count, and a yellow attention count only above zero; marks the current tab [kills: count dropped / attention always on / current not marked]', () => {
+    const out = html('packages');
+    expect(out).toContain('>5<');
+    expect(out).toContain('data-tab-attention');
+    expect(out).toContain('2 needs setup');
+    expect(out).toContain('bg-warning-soft');
+    expect(out.match(/aria-current="page"/g)).toHaveLength(1);
+    expect(out.split('Hours')[1]).not.toContain('needs setup');
+  });
+});
+
+describe('DataTable', () => {
+  const rows = [{ id: 'a', g: 'Meats', name: 'Pork', price: '120.00' }, { id: 'b', g: 'Meats', name: 'Beef', price: '150.00' }, { id: 'c', g: 'Sides', name: 'Rice', price: '30.00' }];
+  const cols = [{ key: 'n', header: 'Name', cell: (r: (typeof rows)[number]) => r.name }, { key: 'p', header: 'Price', numeric: true, cell: (r: (typeof rows)[number]) => r.price }];
+  const render = (extra: object = {}) => renderToStaticMarkup(h(DataTable<(typeof rows)[number]>, { label: 'Items', columns: cols, rows, rowKey: (r) => r.id, emptyWords: 'No items yet.', ...extra }));
+  it('draws one group header per group, in order [kills: group header per row / none]', () => {
+    const out = render({ groupBy: (r: (typeof rows)[number]) => r.g });
+    expect(out.match(/data-group-row/g)).toHaveLength(2);
+  });
+  it('numeric columns are right-aligned with tabular figures, and every cell carries its column name for the phone stack [kills: numeric left / no data-label]', () => {
+    const out = render();
+    expect(out).toContain('tabular-nums md:text-right');
+    expect(out).toContain('data-label="Price"');
+    expect(out).toContain('text-right">Price');
+  });
+  it('says loading, error and empty in words [kills: a state renders the table / silent empty]', () => {
+    expect(render({ state: 'loading' })).toContain('Loading...');
+    expect(render({ state: 'error' })).toContain('did not load');
+    expect(render({ rows: [] })).toContain('No items yet.');
+    expect(render({ rows: [] })).not.toContain('<table');
+  });
+});
+
+describe('EditDialog', () => {
+  it('shows the attention box, and Cancel closes while Save runs the save [kills: attention dropped / Save not wired / Cancel not wired]', async () => {
+    let saves = 0;
+    let closes = 0;
+    await mount(h(EditDialog, { open: true, title: 'Edit Pork', attention: ['No price at Lipa.'], onSave: () => void saves++, onClose: () => void closes++ }, h('input', { 'aria-label': 'Name' })));
+    const dlg = document.querySelector('dialog')!;
+    expect(dlg.querySelector('[data-edit-attention]')?.textContent).toContain('No price at Lipa.');
+    const buttons = [...dlg.querySelectorAll('[data-edit-footer] button')];
+    expect(buttons.map((b) => b.textContent)).toEqual(['Cancel', 'Save']);
+    await act(async () => void dlg.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(saves).toBe(1);
+    await click(buttons[0]!);
+    expect(closes).toBeGreaterThan(0);
+  });
+  it('a refusal is shown beside the buttons [kills: error not shown]', async () => {
+    await mount(h(EditDialog, { open: true, title: 'Edit', error: 'Name is taken.', onSave: () => undefined, onClose: () => undefined }));
+    expect(document.querySelector('[data-edit-footer] [role="alert"]')?.textContent).toBe('Name is taken.');
+  });
+});
+
+describe('BulkBar', () => {
+  it('shows nothing when nothing is ticked [kills: bar always shown]', () => {
+    expect(renderToStaticMarkup(h(BulkBar, { count: 0, noun: 'item', actionLabel: 'Switch on', preview: 'x', onApply: () => undefined, onClear: () => undefined }))).toBe('');
+  });
+  it('says how many, previews the action, and applies / clears [kills: preview dropped / apply not wired / clear not wired]', async () => {
+    let applied = 0;
+    let cleared = 0;
+    const host = await mount(h(BulkBar, { count: 3, noun: 'item', actionLabel: 'Switch on', preview: 'Switch on at Lipa.', onApply: () => void applied++, onClear: () => void cleared++ }));
+    expect(host.textContent).toContain('3 items ticked');
+    expect(host.querySelector('[data-bulk-preview]')?.textContent).toBe('Switch on at Lipa.');
+    const [clear, apply] = [...host.querySelectorAll('button')];
+    await click(apply!);
+    await click(clear!);
+    expect([applied, cleared]).toEqual([1, 1]);
+  });
+});
+
+describe('StorePicker remembers the last store', () => {
+  const written: string[] = [];
+  beforeEach(() => {
+    written.length = 0;
+    vi.spyOn(document, 'cookie', 'set').mockImplementation((v: string) => void written.push(v));
+  });
+  it('writes the cookie for the current store, on the page path [kills: remember ignored]', async () => {
+    await mount(h(StorePicker, { stores: [{ id: 's1', name: 'A' }, { id: 's2', name: 'B' }], currentId: 's2', basePath: '/menu', remember: 'kit_store' }));
+    expect(written.some((c) => c.startsWith('kit_store=s2; path=/menu'))).toBe(true);
+  });
+  it('without remember it writes nothing [kills: always writes]', async () => {
+    await mount(h(StorePicker, { stores: [{ id: 's1', name: 'A' }, { id: 's2', name: 'B' }], currentId: 's2', basePath: '/menu' }));
+    expect(written).toEqual([]);
+  });
+  it('RememberStore alone does the same for a one-store page [kills: cookie not written]', async () => {
+    await mount(h(RememberStore, { storeId: 's9', cookie: 'kit_store', path: '/menu' }));
+    expect(written.some((c) => c.startsWith('kit_store=s9; path=/menu'))).toBe(true);
+  });
+});
+
+describe('PageHeader on a phone', () => {
+  it('wrapActions: the title takes the full line and the buttons wrap under it, not a swipe strip [kills: wrapActions ignored]', () => {
+    const out = renderToStaticMarkup(h(PageHeader, { title: 'Menu', actions: h('a', null, 'x'), wrapActions: true }));
+    expect(out).toContain('data-wrap-actions');
+    expect(out).toContain('max-md:basis-full');
+    expect(out).toContain('flex-wrap');
+    expect(out).not.toContain('data-sticky-actions');
+    expect(out).not.toContain('overflow-x-auto');
+    expect(out).not.toContain('flex-nowrap');
+  });
+  it('without it nothing changes: the T-652 swipe strip stays [kills: default flipped]', () => {
+    const out = renderToStaticMarkup(h(PageHeader, { title: 'Menu', actions: h('a', null, 'x') }));
+    expect(out).toContain('data-sticky-actions');
+    expect(out).not.toContain('data-wrap-actions');
+  });
+});
+
+describe('/dev/kit', () => {
+  it('is a 404 in production and renders in development [kills: guard removed]', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    await expect(DevKitPage()).rejects.toThrow(/NEXT_NOT_FOUND/);
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(await DevKitPage()).toBeTruthy();
+    vi.unstubAllEnvs();
+  });
+});

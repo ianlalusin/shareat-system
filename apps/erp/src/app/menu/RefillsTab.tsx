@@ -3,7 +3,7 @@
  * "Pick a station" when missing), Meat | Side, flavours, "in N packages", status, the on-at-this-store switch, and Edit (the flavours this refill offers).
  * Everything shared with Packages (row layout, switch, status badge) is the same component.
  */
-import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
 import { KitchenPick, RowSwitch } from './PackageControls';
 import { EditRefillWindow, KindPick } from './RefillControls';
 import { problemCount } from './setup-helpers';
@@ -16,7 +16,7 @@ export const packagesWords = (n: number): string => (n === 0 ? 'in no package' :
 
 function Status({ row }: { row: RefillRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
-  if (row.status === 'needs_setup') return <NeedsSetupBadge lines={row.problems.filter((p) => !p.info)} />;
+  if (row.status === 'needs_setup') return <StatusBadge lines={row.problems.filter((p) => !p.info)} />;
   return <Badge tone="success" label="Ready" />;
 }
 
@@ -78,7 +78,7 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
                 <Status row={r} />
               </span>
             </RowHead>
-            <RowControls
+            <RowActions
               controls={controls(data, r, openEdit === r.itemId)}
               more={{
                 name: r.name,
@@ -90,7 +90,7 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
             >
               <span className={`hidden text-xs tabular-nums md:inline ${cell(4)}`}>{flavoursWords(r)}</span>
               <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{packagesWords(r.packageCount)}</span>
-            </RowControls>
+            </RowActions>
           </MenuRow>
         ))}
       </ul>

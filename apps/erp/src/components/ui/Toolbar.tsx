@@ -1,5 +1,5 @@
 /**
- * ListToolbar - T-672 S3. The search + filter row above a list tab. On a laptop: a search box, the filter chips and an "add" link. On a phone it is ONE row:
+ * Toolbar - T-672 S3. The search + filter row above a list tab. On a laptop: a search box, the filter chips and an "add" link. On a phone it is ONE row:
  * the search box, a small filter select and the add link as an icon button (chips would not fit). A plain GET form, so it works without scripts: the select
  * submits with Search. Presentational, no hooks.
  */
@@ -8,7 +8,7 @@ import { ActionIcon } from './action-icons';
 import { Input } from './Input';
 import { Select } from './Select';
 
-export interface ListToolbarProps {
+export interface ToolbarProps {
   readonly hidden: Record<string, string>;
   readonly q: string;
   readonly noun: string;
@@ -18,7 +18,7 @@ export interface ListToolbarProps {
   readonly addLabel?: string;
 }
 
-export function ListToolbar({ hidden, q, noun, show, chips, addHref, addLabel }: ListToolbarProps) {
+export function Toolbar({ hidden, q, noun, show, chips, addHref, addLabel }: ToolbarProps) {
   return (
     <div className="flex items-center gap-2">
       <form method="get" className="flex min-w-0 flex-1 items-center gap-2 md:max-w-md">
