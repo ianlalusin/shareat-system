@@ -144,11 +144,11 @@ describe('T-526b item 4 - phone width (below sm)', () => {
     expect(phone).not.toMatch(/role="menu(item)?"|aria-haspopup/); // a plain disclosure, not an ARIA menu
     expect(phone).toContain('aria-expanded={menuOpen}');
     expect(phone).toContain('Switch cashier');
-    expect(phone).toMatch(/\{showErp \?[\s\S]*ERP/);
+    expect(phone).toMatch(/\{showErp \?[\s\S]*AppSwitch/);
     // the tablet block keeps Switch cashier and ERP in the bar from sm up
     const tablet = header.slice(header.indexOf('hidden items-center gap-3 sm:flex'), header.indexOf('relative sm:hidden'));
     expect(tablet).toContain('Switch cashier');
-    expect(tablet).toContain('ERP');
+    expect(tablet).toContain('AppSwitch');
   });
 });
 

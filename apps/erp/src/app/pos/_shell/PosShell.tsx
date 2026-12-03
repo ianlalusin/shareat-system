@@ -32,6 +32,7 @@ import { usePosState } from './use-pos-state';
 import { useUpdateGate } from './use-update-gate';
 import { useOfflineXSlip } from './use-offline-xslip';
 import { useOutageReplay } from '../_kitchen/use-outage-replay';
+import { AppSwitch } from '../../../components/shell/AppSwitch';
 import { BirthdayPrompt } from '../_lobby/BirthdayPrompt';
 import { songGutterClass } from '../_lobby/song-gutter';
 import { useLobbyPoll } from '../_lobby/use-lobby-poll';
@@ -239,11 +240,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
               <Button icon={null} className="min-h-12" onClick={switchCashier}>
                 Switch cashier
               </Button>
-              {showErp ? (
-                <a href={erpHref} className="min-h-12 inline-flex items-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink">
-                  ERP
-                </a>
-              ) : null}
+              {showErp ? <AppSwitch current="pos" erpHref={erpHref} /> : null}
             </div>
             {/* Phone: one round avatar button; the person, Switch cashier and ERP live in its small menu so the bar stays one row. */}
             <div ref={menuRef} className="relative sm:hidden">
@@ -272,11 +269,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
                   <button type="button" data-menu-item className={MENU_ITEM} onClick={() => (setMenuOpen(false), switchCashier())}>
                     Switch cashier
                   </button>
-                  {showErp ? (
-                    <a data-menu-item href={erpHref} className={MENU_ITEM}>
-                      ERP
-                    </a>
-                  ) : null}
+                  {showErp ? <div className="flex justify-center px-3 py-2"><AppSwitch current="pos" erpHref={erpHref} menuItems /></div> : null}
                 </div>
               ) : null}
             </div>
