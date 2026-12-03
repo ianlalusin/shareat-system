@@ -7,7 +7,7 @@
  * back with the domain's own sentence. The station filter is applied here from the same poll (one queue, no extra request) and remembered per device. Read-only without
  * `serve_pos_ticket`, and while the store tablet is offline (there is no `line.served` outbox kind: the printed tickets carry the kitchen through an outage).
  * T-671 S4 (v1): a short beep for a NEW ticket (never for a refresh; sound starts only after the first tap, so "Tap to turn on sound" shows until then) and a Recently served
- * view (last 2 hours) with Recall, which puts a line back on the board.
+ * view (last 2 hours): a read-only list, no button that changes anything (Ian: the cashier voids a wrong item).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
@@ -48,9 +48,8 @@ export function Kitchen() {
   const [showServed, setShowServed] = useState(false);
   const [soundOn, setSoundOn] = useState(false);
   const [sound] = useState(createSound);
-  // The line ids this screen has already seen (null until the first poll lands, so opening the screen never beeps for the board) and the ones the cook recalled themselves.
+  // The line ids this screen has already seen (null until the first poll lands, so opening the screen never beeps for the board).
   const seen = useRef<Set<string> | null>(null);
-  const quiet = useRef(new Set<string>());
   // Lines whose request is in flight: a double tap, or Mark all served over a line already being served, never sends a second request.
   const inFlight = useRef(new Set<string>());
   const tickets = (pos?.kitchenQueue ?? null) as KitchenTicket[] | null;
@@ -76,9 +75,8 @@ export function Kitchen() {
   useEffect(() => {
     if (!tickets) return;
     const mine = tickets.filter((t) => !stationId || t.stationId === stationId).map((t) => t.lineId);
-    if (newTicketLineIds(seen.current, mine, quiet.current).length > 0) sound.beep();
+    if (newTicketLineIds(seen.current, mine).length > 0) sound.beep();
     seen.current = new Set(tickets.map((t) => t.lineId));
-    for (const id of [...quiet.current]) if (!seen.current.has(id)) quiet.current.delete(id);
   }, [tickets, sound, stationId]);
   // The remembered chip is read once the stations are known, so a retired station reads as All (never a chip that does not exist).
   const stationKey = stations.map((s) => s.id).join(',');
@@ -203,7 +201,7 @@ export function Kitchen() {
         </div>
       </div>
       {showServed && storeId ? (
-        <RecentlyServed storeId={storeId} stationId={stationId} canRecall={access.canServe} onRecalled={(id) => quiet.current.add(id)} />
+        <RecentlyServed storeId={storeId} stationId={stationId} />
       ) : tickets === null ? (
         <p className="text-sm text-muted">Waiting for the tickets…</p>
       ) : cards.length === 0 ? (

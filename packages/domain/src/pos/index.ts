@@ -2,7 +2,7 @@
 export { priceSession } from './price';
 export type { PriceDiscountInput, PriceLineInput, PriceSnapshot, PricedDiscount, PricedLine, PricedSession } from './price';
 export type { PosDeps, PosRules } from './shared';
-export { openStand, addLines, confirmHeads, unlockHeads, setHeadsCashier, requestRefill, serveLine, recallLine, serveLeftoverLines, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
+export { openStand, addLines, confirmHeads, unlockHeads, setHeadsCashier, requestRefill, serveLine, serveLeftoverLines, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
 export type { LineInput, OpenStandInput } from './order';
 export { addLineDiscount, removeLineDiscount, applyPresetToAllLines } from './discounts';
 export type { AddLineDiscountInput } from './discounts';

@@ -1,13 +1,13 @@
 /**
  * T-671 S4 (v1: the kitchen screen beeps when a new ticket arrives) - the pure part, and the one browser call.
  * `newTicketLineIds` says which lines of a poll are NEW to this screen: the very first poll is never new (opening the screen must not beep for the whole board), a line the
- * screen has already seen is never new (a refresh, a part-serve and the clock tick all keep the same line id), and a line the cook just recalled is not new to them (`quiet`).
+ * screen has already seen is never new (a refresh, a part-serve and the clock tick all keep the same line id).
  * `beep` plays a short tone; a browser lets sound start only after the person has tapped the page once, so `soundReady` says whether that has happened and the screen shows
  * "Tap to turn on sound" until it does.
  */
-export function newTicketLineIds(seen: ReadonlySet<string> | null, lineIds: readonly string[], quiet: ReadonlySet<string> = new Set()): string[] {
+export function newTicketLineIds(seen: ReadonlySet<string> | null, lineIds: readonly string[]): string[] {
   if (seen === null) return [];
-  return lineIds.filter((id) => !seen.has(id) && !quiet.has(id));
+  return lineIds.filter((id) => !seen.has(id));
 }
 
 interface Osc {

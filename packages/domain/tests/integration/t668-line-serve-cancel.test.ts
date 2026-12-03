@@ -211,15 +211,13 @@ describe('T-668 kitchen cancel: who, why, and after the table is paid', () => {
       payments: [{ tenderId: f.cash, amount: fmt(50000), toCheck: false }], seniors: [],
     };
     await asOrg(f.orgId, (tx) => P.completeSale(tx, f.counter, input, RATES));
-    // T-671 S4: the payment itself marks the table's leftover ticket served, so nothing is left to cancel; a RECALL (the one way back) puts it on the board again on the paid table.
+    // T-671 S4: the payment itself marks the table's leftover ticket served, so nothing is left to cancel, and a served line never goes back (Ian, 3 Dec 2026: the cashier voids the item).
     expect(await row(t.lineId)).toMatchObject({ kitchen_status: 'served', served_qty: 2 });
-    expect(await asOrg(f.orgId, (tx) => P.recallLine(tx, f.kitchen, { storeId: f.storeId, pairingId: null, lineId: t.lineId }))).toEqual({ wrote: true });
     expect(await refusal(kitchenCancel(f, t.lineId))).toContain('already paid');
-    const err = await sql`update table_session_lines set cancelled_qty = 2, kitchen_status = 'cancelled' where id = ${t.lineId}`.then(() => null, (e: { code?: string }) => e);
+    // the database refuses a direct write too (the guard runs before the checks, so the status can stay 'served')
+    const err = await sql`update table_session_lines set cancelled_qty = 1 where id = ${t.lineId}`.then(() => null, (e: { code?: string }) => e);
     expect(err?.code).toBe('23001');
-    // ...but a late serve after payment still works (the kitchen marks food out after the bill is paid).
-    expect(await serve(f, t.lineId, 1)).toEqual({ wrote: true });
-    expect(await row(t.lineId)).toMatchObject({ served_qty: 1, kitchen_status: 'queued' });
+    expect(await row(t.lineId)).toMatchObject({ kitchen_status: 'served', served_qty: 2, cancelled_qty: 0 });
   });
 });
 

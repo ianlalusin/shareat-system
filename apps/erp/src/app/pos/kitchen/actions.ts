@@ -6,7 +6,7 @@
  * authorizes `serve_pos_ticket` at the store. ⛔ No rule is re-implemented here.
  * A domain refusal comes back as a RESULT with the domain's own sentence (the caller is a client component, which must not see a thrown error).
  */
-import { cancelLineRemaining, grantLineApproval, LINE_ACTION_NEEDS_PIN, listRecentlyServed, recallLine, serveLine } from '@shareat/domain';
+import { cancelLineRemaining, grantLineApproval, LINE_ACTION_NEEDS_PIN, listRecentlyServed, serveLine } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -115,15 +115,3 @@ export async function recentlyServedAction(input: { storeId: string }): Promise<
   }
 }
 
-/** T-671 S4 - Recall: put a served line back on the board. Who and when are the signed-in person and now (the domain audits both). */
-export async function recallLineAction(input: { storeId: string; lineId: string }): Promise<ServeResult> {
-  const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
-  try {
-    const r = await withOrgPrincipal(actor.orgId, (tx) => recallLine(tx, actor, { storeId: store.storeId, pairingId: null, lineId: input.lineId }));
-    return { ok: true, wrote: r.wrote };
-  } catch (err) {
-    return { ok: false, error: errorMessage(err) };
-  }
-}

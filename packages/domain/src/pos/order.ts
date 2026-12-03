@@ -667,44 +667,8 @@ export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: str
   return n;
 }
 
-/** T-671 S4: how far back the Recently served view reaches, and so how old a served line may be and still be recalled (Ian's spec: "last 2 h"). */
+/** T-671 S4: how far back the Recently served view reaches, (Ian's spec: "last 2 h"). The list is read-only: Ian, 3 Dec 2026, "Server cant undo that, cashier voids item if needed" - there is no recall. */
 export const RECENTLY_SERVED_HOURS = 2;
-
-// ======================================================================================================================================================================
-// T-671 S4 RECALL - ONE REMOVABLE BLOCK (v1 has no recall; Ian decides whether it stays). To remove: delete `recallLine` below, `markLineRecalled` in the repo, the recall branch of
-// `table_session_lines_guard` (a new migration), `recallLineAction` and apps/erp/src/app/pos/_kitchen/recall.tsx. Nothing else calls it: serving, payment, the refill report and
-// the Recently served list work without it.
-// ======================================================================================================================================================================
-/**
- * T-671 S4 (v1: the recently served view, with Recall): put a served line back on the board. Kitchen staff (`serve_pos_ticket`); a kitchen browser has no pairing. Only a line
- * served in the last RECENTLY_SERVED_HOURS, never one of a voided table. Recalling a line already on the board answers `wrote: false` (a double tap). It changes no bill: a line is
- * charged qty - cancelled_qty. Audited `pos.line_recalled` with who (the audit actor) and when, and what the line had been served as.
- */
-export async function recallLine(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; lineId: string; now?: Date }): Promise<{ wrote: boolean }> {
-  await authorize(tx, actor, 'serve_pos_ticket', { storeId: input.storeId });
-  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
-  const found = await posV2Repo.getLine(tx, actor.orgId, input.storeId, uuidInput(input.lineId, 'The line id'));
-  if (!found) throw gone('pos: line not found', 'line');
-  if (found.kitchenStatus === 'queued') return { wrote: false };
-  if (found.kitchenStatus === 'cancelled') throw refuse('pos: line cancelled', 'That line was cancelled.');
-  // The table first, then the line (the order completeSale takes them in), so a recall racing a payment cannot deadlock.
-  const session = await posV2Repo.lockSession(tx, actor.orgId, input.storeId, found.sessionId);
-  if (session?.status === 'voided') throw refuse('pos: table voided', 'That table was voided.');
-  const line = (await posV2Repo.getLine(tx, actor.orgId, input.storeId, found.id, { forUpdate: true })) ?? found;
-  if (line.kitchenStatus === 'queued') return { wrote: false };
-  const now = input.now ?? new Date();
-  if (!line.servedAtDevice || line.servedAtDevice.getTime() < now.getTime() - RECENTLY_SERVED_HOURS * 3_600_000) {
-    throw refuse('pos: served too long ago', `That was served more than ${RECENTLY_SERVED_HOURS} hours ago and cannot be recalled.`);
-  }
-  if (!(await posV2Repo.markLineRecalled(tx, actor.orgId, input.storeId, line.id, actor.personId, now))) return { wrote: false };
-  await audit(tx, actor, 'pos.line_recalled', {
-    storeId: input.storeId, entityId: line.id, pairingId, at: now,
-    before: { status: 'served', servedQty: line.servedQty, servedAt: line.servedAtDevice.toISOString(), ...(line.servedBy ? { servedBy: line.servedBy } : {}) },
-    after: { status: 'queued', name: line.name, qty: line.qty - line.cancelledQty, servedQty: 0 },
-  });
-  await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
-  return { wrote: true };
-}
 
 /**
  * Cancel what is still to serve on a line. Shared by the till (`cancelLine`) and the kitchen (`cancelLineRemaining`); the caller has authorized. The part already

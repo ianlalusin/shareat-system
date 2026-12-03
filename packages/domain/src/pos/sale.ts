@@ -528,7 +528,7 @@ export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: s
 
 /**
  * T-671 S4: the Recently served view - lines served or cancelled in the last RECENTLY_SERVED_HOURS at this store, newest serve first (at most 100), each with who served it and when. Same
- * authority as the queue itself (store scope); the Recall button needs `serve_pos_ticket`, which `recallLine` checks.
+ * authority as the queue itself (store scope).
  */
 export async function listRecentlyServed(tx: Tx, actor: Actor, input: { storeId: string; now?: Date }) {
   await requireStoreScope(tx, actor, input.storeId);

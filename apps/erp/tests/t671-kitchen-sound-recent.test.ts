@@ -1,24 +1,23 @@
 // @vitest-environment happy-dom
 /**
- * T-671 S4 - the Kitchen screen works like v1's: a short beep for a NEW ticket and a Recently served view (last 2 hours) with Recall. Rendered for real in happy-dom with the
+ * T-671 S4 - the Kitchen screen works like v1's: a short beep for a NEW ticket and a Recently served view (last 2 hours) (read-only). Rendered for real in happy-dom with the
  * Server Actions and the browser's AudioContext replaced by fakes. Spec C:\shareat\671-spec.md; Ian, 2 Dec 2026: "copy v1 and improve".
  *   beep      only after the first tap (the browser's autoplay rule), with "Tap to turn on sound" shown until then; never for the first poll, never for a refresh of a ticket
- *             already on the screen (same line id, a part-serve lowering its number), never when a line leaves, never for a line the cook just recalled themselves
- *   view      Recently served lists the rows with table, who and when; Recall sends the line and the row goes; no Recall without serve_pos_ticket or offline; a refusal shows
- *   compact   a Recall tap is 44px (min-h-11), rows are stacked
+ *             already on the screen (same line id, a part-serve lowering its number), never when a line leaves
+ *   view      Recently served lists the rows with table, who and when; no button at all, just "Served by mistake? Ask the cashier to void the item."
+ *   compact   rows are stacked
  */
 import { createElement, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { id, MENU, minutesAgo, ST, STORE, ticket } from './helpers/t529-fixtures';
 
-const ACT = vi.hoisted(() => ({ serveLine: vi.fn(), serveAll: vi.fn(), cancelLine: vi.fn(), recently: vi.fn(), recall: vi.fn() }));
+const ACT = vi.hoisted(() => ({ serveLine: vi.fn(), serveAll: vi.fn(), cancelLine: vi.fn(), recently: vi.fn() }));
 vi.mock('../src/app/pos/kitchen/actions', () => ({
   serveLineAction: (...a: unknown[]) => ACT.serveLine(...a),
   serveAllAction: (...a: unknown[]) => ACT.serveAll(...a),
   cancelLineAction: (...a: unknown[]) => ACT.cancelLine(...a),
   recentlyServedAction: (...a: unknown[]) => ACT.recently(...a),
-  recallLineAction: (...a: unknown[]) => ACT.recall(...a),
 }));
 
 import { Kitchen } from '../src/app/pos/_kitchen/Kitchen';
@@ -84,10 +83,9 @@ const RICE = ticket({ sessionId: id(8002), standNumber: 3, name: 'Rice', qty: 1,
 const held = new Set(['serve_pos_ticket']);
 
 describe('newTicketLineIds (pure)', () => {
-  it('the first poll (nothing seen yet) is never new; a seen line is not new; a quiet (own recall) line is not new; a fresh line is', () => {
+  it('the first poll (nothing seen yet) is never new; a seen line is not new; a fresh line is', () => {
     expect(newTicketLineIds(null, ['a', 'b'])).toEqual([]);
     expect(newTicketLineIds(new Set(['a']), ['a', 'b'])).toEqual(['b']);
-    expect(newTicketLineIds(new Set(['a']), ['a', 'b', 'c'], new Set(['c']))).toEqual(['b']);
     expect(newTicketLineIds(new Set(['a']), ['a'])).toEqual([]);
   });
 });
@@ -143,21 +141,6 @@ describe('the new-ticket beep', () => {
     expect(AUDIO.beeps).toBe(1);
   });
 
-  it('a line the cook just recalled does not beep when it comes back on the board', async () => {
-    ACT.recently.mockResolvedValue({ ok: true, tickets: [{ lineId: COLA.lineId, sessionId: A, standNumber: 7, sessionMode: 'dine_in', kind: 'item', name: 'Cola', qty: 1, servedAtDevice: new Date().toISOString(), servedBy: 'Kit Kitchen' }] });
-    ACT.recall.mockResolvedValue({ ok: true, wrote: true });
-    await show(ctx({ kitchenQueue: [PORK], held }));
-    await tap();
-    await flush();
-    await show(ctx({ kitchenQueue: [PORK], held, stateVersion: 2 }));
-    await click(button(/Recently served/)!);
-    await flush();
-    await click(host.querySelector('button[aria-label^="Recall:"]')!);
-    await flush();
-    await click(button(/Back to the board/)!);
-    await show(ctx({ kitchenQueue: [PORK, COLA], held, stateVersion: 3 }));
-    expect(AUDIO.beeps).toBe(0);
-  });
 });
 
 describe('audit fixes: the station chip, cancelled lines, keyboard unlock', () => {
@@ -196,7 +179,7 @@ describe('audit fixes: the station chip, cancelled lines, keyboard unlock', () =
 
   const row = (lineId: string, o: Record<string, unknown>) => ({ lineId, sessionId: A, standNumber: 7, sessionMode: 'dine_in', stationId: ST.grill, status: 'served', kind: 'item', name: 'Pork belly', qty: 1, servedAtDevice: new Date().toISOString(), servedBy: 'Kit Kitchen', ...o });
 
-  it('Recently served follows the selected station chip and labels cancelled lines (no Recall on them)', async () => {
+  it('Recently served follows the selected station chip and labels cancelled lines', async () => {
     const G = row(id(9101), { name: 'Pork belly' });
     const D = row(id(9102), { name: 'Cola', stationId: ST.drinks });
     const DX = row(id(9103), { name: 'Iced tea', stationId: ST.drinks, status: 'cancelled' });
@@ -211,7 +194,7 @@ describe('audit fixes: the station chip, cancelled lines, keyboard unlock', () =
     expect(cancelled.textContent).toContain('cancelled');
     expect(cancelled.textContent).toContain('Cancelled');
     expect(cancelled.querySelector('button')).toBeNull();
-    expect(host.querySelector(`[data-line="${D.lineId}"] button`)).not.toBeNull();
+    expect(host.querySelector(`[data-line="${D.lineId}"] button`)).toBeNull();
     await click(button(/Back to the board/)!);
     await click(chip('All'));
     await click(button(/Recently served/)!);
@@ -244,38 +227,17 @@ describe('Recently served', () => {
     expect(host.querySelector('[data-session]')).not.toBeNull();
   });
 
-  it('Recall sends the line, and the row goes; a 44px tap', async () => {
-    ACT.recently.mockResolvedValue({ ok: true, tickets: [SERVED, SERVED2] });
-    ACT.recall.mockResolvedValue({ ok: true, wrote: true });
-    await open();
-    const btn = host.querySelector(`[data-line="${SERVED.lineId}"] button`) as HTMLButtonElement;
-    expect(btn.className).toContain('min-h-11');
-    await click(btn);
-    await flush();
-    expect(ACT.recall).toHaveBeenCalledWith({ storeId: STORE, lineId: SERVED.lineId });
-    expect(host.querySelector(`[data-line="${SERVED.lineId}"]`)).toBeNull();
-    expect(host.querySelector(`[data-line="${SERVED2.lineId}"]`)).not.toBeNull();
-  });
-
-  it('a refused recall keeps the row and shows the domain sentence', async () => {
+  it('has no button that changes anything, only the words for a mistake: ask the cashier to void the item', async () => {
     ACT.recently.mockResolvedValue({ ok: true, tickets: [SERVED] });
-    ACT.recall.mockResolvedValue({ ok: false, error: 'That was served more than 2 hours ago and cannot be recalled.' });
     await open();
-    await click(host.querySelector(`[data-line="${SERVED.lineId}"] button`)!);
-    await flush();
-    expect(host.textContent).toContain('That was served more than 2 hours ago and cannot be recalled.');
-    expect(host.querySelector(`[data-line="${SERVED.lineId}"]`)).not.toBeNull();
-  });
-
-  it('without serve_pos_ticket, or offline, the rows show and there is NO Recall button', async () => {
-    ACT.recently.mockResolvedValue({ ok: true, tickets: [SERVED] });
-    await open({ held: new Set() });
-    expect(host.querySelector(`[data-line="${SERVED.lineId}"]`)).not.toBeNull();
-    expect(host.querySelector('button[aria-label^="Recall:"]')).toBeNull();
+    expect(host.querySelector('[aria-label="Recently served"] button')).toBeNull();
+    expect(host.querySelector('[aria-label="Recently served"]')!.textContent).toContain('Served by mistake? Ask the cashier to void the item.');
+    expect(ACT.serveLine).not.toHaveBeenCalled();
     await act(async () => root.unmount());
     root = createRoot(host);
-    await open({ online: false });
-    expect(host.querySelector('button[aria-label^="Recall:"]')).toBeNull();
+    await open({ held: new Set() });
+    expect(host.querySelector(`[data-line="${SERVED.lineId}"]`)).not.toBeNull();
+    expect(host.querySelector('[aria-label="Recently served"] button')).toBeNull();
   });
 
   it('an empty list says so in one line', async () => {

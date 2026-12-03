@@ -5,9 +5,9 @@ import { afterAll, describe, expect, it } from 'vitest';
  * Real Postgres, the real domain, the real migration 0308. Every rule has a mutant that turns it red (see the T-671 S4 report).
  *
  *   payment clears the board   completeSale (online AND the inbox replay) marks every still-queued line of the paid table served, audited like a tap (`pos.line_served`, via payment)
- *   recall                     a served line goes back on the board, who + when audited; only within 2 hours; never on a voided table; kitchen staff only
- *   recently served            the last 2 hours at this store, newest first, who served; not queued, cancelled, voided or older lines
- *   guard (0308)               served -> queued is refused unless the same UPDATE stamps who recalled
+ *   no recall                  a served line never goes back (Ian, 3 Dec 2026: the cashier voids the item); the database refuses served -> queued
+ *   recently served            the last 2 hours at this store, newest first, who served; not queued, voided or older lines; cancelled ones are listed, labelled (read-only)
+ *   guard (0308)               paid_cleared_qty only goes up, never above served_qty
  */
 import { actorOf, asOrg, auditRows, closeAll, fixture, makeServer0240, newStand, nowIso, plainDay, RATES, signedIn, sql, uuid, type Fx } from './_fixtures/t525-pos';
 import * as P from '../../src/pos';
@@ -33,12 +33,10 @@ async function table(f: Fx, qtys: number[]) {
   return { sessionId, lineIds };
 }
 const row = async (lineId: string) =>
-  (await sql<{ kitchen_status: string; served_qty: number; cancelled_qty: number; qty: number; served_at_device: Date | null; served_by: string | null; recalled_by: string | null; recalled_at: Date | null }[]>`
-    select kitchen_status, served_qty, cancelled_qty, qty, served_at_device, served_by, recalled_by, recalled_at from table_session_lines where id = ${lineId}`)[0]!;
+  (await sql<{ kitchen_status: string; served_qty: number; cancelled_qty: number; qty: number; served_at_device: Date | null; served_by: string | null }[]>`
+    select kitchen_status, served_qty, cancelled_qty, qty, served_at_device, served_by from table_session_lines where id = ${lineId}`)[0]!;
 const serve = (f: Fx, lineId: string, qty?: number, who = f.kitchen) =>
   asOrg(f.orgId, (tx) => P.serveLine(tx, who, { storeId: f.storeId, pairingId: null, lineId, servedAtDevice: nowIso(), ...(qty === undefined ? {} : { qty }) }));
-const recall = (f: Fx, lineId: string, o: { who?: typeof f.kitchen; now?: Date } = {}) =>
-  asOrg(f.orgId, (tx) => P.recallLine(tx, o.who ?? f.kitchen, { storeId: f.storeId, pairingId: null, lineId, ...(o.now ? { now: o.now } : {}) }));
 const refusal = async (p: Promise<unknown>) => p.then(() => 'DID NOT REFUSE', (e: Error & { userMessage?: string }) => e.userMessage ?? e.message);
 const queue = async (f: Fx) => (await asOrg(f.orgId, (tx) => listKitchenQueue(tx, f.kitchen, { storeId: f.storeId }))).tickets;
 const recent = async (f: Fx, now?: Date) => (await asOrg(f.orgId, (tx) => listRecentlyServed(tx, f.kitchen, { storeId: f.storeId, ...(now ? { now } : {}) }))).tickets;
@@ -170,7 +168,7 @@ describe('T-671 S4 payment clearing: the polling counter and the refill report',
     expect(await version()).toBe(v + 1);
   });
 
-  it('what a payment cleared is remembered (paid_cleared_qty) apart from what the kitchen served, and a recall forgets it', async () => {
+  it('what a payment cleared is remembered (paid_cleared_qty) apart from what the kitchen served', async () => {
     const f = await fixture();
     const t = await table(f, [3]);
     const id = t.lineIds[0]!;
@@ -178,107 +176,29 @@ describe('T-671 S4 payment clearing: the polling counter and the refill report',
     await pay(f, t.sessionId, [{ id, net: 75000 }]);
     const cleared = async () => (await sql<{ served_qty: number; paid_cleared_qty: number }[]>`select served_qty, paid_cleared_qty from table_session_lines where id = ${id}`)[0]!;
     expect(await cleared()).toEqual({ served_qty: 3, paid_cleared_qty: 2 });
-    await recall(f, id);
-    expect(await cleared()).toEqual({ served_qty: 0, paid_cleared_qty: 0 });
+    const lower = await sql`update table_session_lines set paid_cleared_qty = 0 where id = ${id}`.then(() => 'DID NOT REFUSE', (e: Error) => e.message);
+    expect(lower, 'paid_cleared_qty only goes up').toMatch(/only go up/);
+    expect(await cleared()).toEqual({ served_qty: 3, paid_cleared_qty: 2 });
   });
 });
 
-describe('T-671 S4 recall', () => {
-  it('a served line comes back on the board with its full quantity; who and when are on the line and in the audit; the audit also keeps what it had been served as', async () => {
-    const f = await fixture();
-    const t = await table(f, [3]);
-    const id = t.lineIds[0]!;
-    await serve(f, id);
-    expect(await queue(f)).not.toContainEqual(expect.objectContaining({ lineId: id }));
-    const before = Date.now();
-    expect(await recall(f, id)).toEqual({ wrote: true });
-    const r = await row(id);
-    expect(r).toMatchObject({ kitchen_status: 'queued', served_qty: 0, served_at_device: null, served_by: null, recalled_by: f.kitchenId });
-    expect(r.recalled_at!.getTime()).toBeGreaterThanOrEqual(before - 1000);
-    const q = (await queue(f)).find((x) => x.lineId === id)!;
-    expect(q).toMatchObject({ qty: 3, orderedQty: 3, servedQty: 0 });
-    const [a] = await auditRows(f, 'pos.line_recalled');
-    expect(a).toMatchObject({ actor_person_id: f.kitchenId, entity_id: id });
-    expect(a!.before).toMatchObject({ status: 'served', servedQty: 3, servedBy: f.kitchenId });
-    expect(a!.after).toMatchObject({ status: 'queued', qty: 3, servedQty: 0 });
-    expect(await serve(f, id), 'it can be served again').toEqual({ wrote: true });
-  });
-
-  it('recalling a line already on the board, or recalling twice, changes nothing (wrote false) and audits once', async () => {
-    const f = await fixture();
-    const t = await table(f, [1]);
-    const id = t.lineIds[0]!;
-    expect(await recall(f, id), 'never served').toEqual({ wrote: false });
-    await serve(f, id);
-    expect(await recall(f, id)).toEqual({ wrote: true });
-    expect(await recall(f, id)).toEqual({ wrote: false });
-    expect(await auditRows(f, 'pos.line_recalled')).toHaveLength(1);
-  });
-
-  it('a line served at PAYMENT can be recalled; the receipt and the bill do not change', async () => {
-    const f = await fixture();
-    const t = await table(f, [2]);
-    const id = t.lineIds[0]!;
-    await pay(f, t.sessionId, [{ id, net: 50000 }]);
-    const receipt = async () => (await sql<{ total: string; qty: number }[]>`select r.total::text total, l.qty from pos_sales_receipts r join pos_sales_receipt_lines l on l.receipt_id = r.id where r.table_session_id = ${t.sessionId}`)[0];
-    const was = await receipt();
-    expect(await recall(f, id)).toEqual({ wrote: true });
-    expect((await queue(f)).map((x) => x.lineId)).toContain(id);
-    expect(await receipt()).toEqual(was);
-    expect(was).toEqual({ total: '500.00', qty: 2 });
-    expect((await sql<{ status: string }[]>`select status from table_sessions where id = ${t.sessionId}`)[0]!.status).toBe('paid');
-  });
-
-  it('only a line served in the last 2 hours: 1h59m is recalled, 2h01m is refused in plain words', async () => {
-    const f = await fixture();
-    const t = await table(f, [1, 1]);
-    const [a, b] = t.lineIds as [string, string];
-    await serve(f, a);
-    await serve(f, b);
-    expect(await recall(f, a, { now: new Date(Date.now() + 2 * HOUR - 60_000) })).toEqual({ wrote: true });
-    expect(await refusal(recall(f, b, { now: new Date(Date.now() + 2 * HOUR + 60_000) }))).toBe('That was served more than 2 hours ago and cannot be recalled.');
-    expect(await row(b)).toMatchObject({ kitchen_status: 'served' });
-  });
-
-  it('a cancelled line and a line of a voided table cannot be recalled', async () => {
-    const f = await fixture();
-    const t = await table(f, [1, 1]);
-    const [a, b] = t.lineIds as [string, string];
-    await asOrg(f.orgId, (tx) => P.cancelLineRemaining(tx, f.kitchen, { storeId: f.storeId, pairingId: null, lineId: a, reason: 'Out of stock' }, RATES));
-    expect(await refusal(recall(f, a))).toBe('That line was cancelled.');
-    await serve(f, b);
-    await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: t.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
-    expect(await refusal(recall(f, b))).toBe('That table was voided.');
-    expect(await row(b)).toMatchObject({ kitchen_status: 'served' });
-  });
-
-  it('only someone who may serve at the store can recall (a server without serve_pos_ticket is refused; nothing moves)', async () => {
-    const f = await fixture();
-    const server = await makeServer0240(f);
-    const t = await table(f, [1]);
-    await serve(f, t.lineIds[0]!);
-    expect(await refusal(recall(f, t.lineIds[0]!, { who: server }))).not.toBe('DID NOT REFUSE');
-    expect(await row(t.lineIds[0]!)).toMatchObject({ kitchen_status: 'served', recalled_by: null });
-    expect(await auditRows(f, 'pos.line_recalled')).toHaveLength(0);
-  });
-
-  it('the database guard: served -> queued with no recall stamp is refused, and a recall may not touch the cancelled quantity', async () => {
+describe('T-671 S4 no recall (Ian, 3 Dec 2026: "Server cant undo that, cashier voids item if needed")', () => {
+  it('a served line can never go back to queued: the database refuses the move, with or without anything else changed', async () => {
     const f = await fixture();
     const t = await table(f, [2]);
     const id = t.lineIds[0]!;
     await serve(f, id);
-    const bare = await sql`update table_session_lines set kitchen_status = 'queued', served_qty = 0, served_at_device = null, served_by = null where id = ${id}`.then(() => 'DID NOT REFUSE', (e: Error) => e.message);
-    expect(bare).toMatch(/only moves queued -> served|only go up|frozen/);
-    // a recall on a VOIDED session is refused by the database itself (the domain refuses first; this is the guard behind it)
-    const v = await table(f, [1]);
-    await serve(f, v.lineIds[0]!);
-    await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: v.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
-    const voided = await sql`update table_session_lines set kitchen_status = 'queued', served_qty = 0, served_at_device = null, served_by = null, recalled_by = ${f.kitchenId}, recalled_at = now() where id = ${v.lineIds[0]!}`.then(() => 'DID NOT REFUSE', (e: Error) => e.message);
-    expect(voided).toMatch(/voided table session cannot be recalled/);
-    expect(await row(v.lineIds[0]!)).toMatchObject({ kitchen_status: 'served' });
-    const sneaky = await sql`update table_session_lines set kitchen_status = 'queued', served_qty = 0, served_at_device = null, served_by = null, recalled_by = ${f.kitchenId}, recalled_at = now(), note = 'changed' where id = ${id}`.then(() => 'DID NOT REFUSE', (e: Error) => e.message);
-    expect(sneaky).toMatch(/recall changes only/);
+    const back = await sql`update table_session_lines set kitchen_status = 'queued', served_qty = 0, served_at_device = null, served_by = null where id = ${id}`.then(() => 'DID NOT REFUSE', (e: Error) => e.message);
+    expect(back).toMatch(/only moves queued -> served|only go up|frozen/);
+    const lower = await sql`update table_session_lines set served_qty = 1 where id = ${id}`.then(() => 'DID NOT REFUSE', (e: Error) => e.message);
+    expect(lower).toMatch(/only go up|frozen|check/);
     expect(await row(id)).toMatchObject({ kitchen_status: 'served', served_qty: 2 });
+  });
+
+  it('the table has no recall columns and the domain has no recallLine', async () => {
+    const cols = await sql<{ column_name: string }[]>`select column_name from information_schema.columns where table_name = 'table_session_lines' and column_name like 'recalled%'`;
+    expect(cols).toEqual([]);
+    expect(typeof (P as Record<string, unknown>).recallLine).toBe('undefined');
   });
 });
 
@@ -307,15 +227,13 @@ describe('T-671 S4 recently served', () => {
     expect((await recent(f)).map((x) => x.lineId)).not.toContain(v.lineIds[0]);
   });
 
-  it('is this store only: another store is refused, and a recalled line leaves the list', async () => {
+  it('is this store only: another store is refused', async () => {
     const f = await fixture();
     const [other] = await sql<{ id: string }[]>`select id from stores where org_id = ${f.orgId} and id <> ${f.storeId} limit 1`;
     expect(await refusal(asOrg(f.orgId, (tx) => listRecentlyServed(tx, f.kitchen, { storeId: other!.id })))).not.toBe('DID NOT REFUSE');
     const t = await table(f, [1]);
     await serve(f, t.lineIds[0]!);
     expect((await recent(f)).map((x) => x.lineId)).toContain(t.lineIds[0]);
-    await recall(f, t.lineIds[0]!);
-    expect((await recent(f)).map((x) => x.lineId)).not.toContain(t.lineIds[0]);
     void actorOf;
   });
 });

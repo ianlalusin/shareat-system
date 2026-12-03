@@ -253,7 +253,6 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
-  def('pos.line_recalled', 'order', 'normal', 'store', 'table_session_lines', 'T-671'),
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),
   def('pos.discount_removed', 'order', 'normal', 'store', 'table_session_line_discounts', 'T-524', { clientSources: ['pos'] }),
   // T-524 took over two reserved T-402 entries (pos.session_voided, pos.discount_removed): same label, now written, entity moved to the v2 tables.

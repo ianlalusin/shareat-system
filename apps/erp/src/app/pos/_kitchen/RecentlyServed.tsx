@@ -1,17 +1,16 @@
 'use client';
 
 /**
- * T-671 S4 (v1: the recently served view, with Recall) - the lines served or cancelled in the last 2 hours at this store (the selected station chip's only; cancelled ones are labelled), newest first, one compact row each: what, which table,
- * who served it and when, and a Recall button that puts the line back on the board. Opened from the Kitchen header; reads on demand and again every few seconds while open.
- * Without `canRecall` (no `serve_pos_ticket`, or the tablet is offline) the rows show and no button is drawn. Recall is online only, like Serve.
+ * T-671 S4 (v1: the recently served view) - the lines served or cancelled in the last 2 hours at this store (the selected station chip's only; cancelled ones are labelled), newest first, one compact row each: what, which table,
+ * who served it and when. READ-ONLY - Ian, 3 Dec 2026: "Server cant undo that, cashier voids item if needed", so no button changes anything. Opened from the Kitchen header; reads on demand and again every few seconds while open.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/ui';
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { recentlyServedAction, type ServedTicket } from '../kitchen/actions';
-import { RecallButton } from './recall';
 
 const REFRESH_MS = 10_000;
+export const SERVED_BY_MISTAKE = 'Served by mistake? Ask the cashier to void the item.';
 const NO_CONNECTION = 'That did not save. Check the internet and try again.';
 
 /** "12:05" in the browser's own time, or "" for a date that does not parse. */
@@ -23,7 +22,7 @@ export const servedClock = (iso: string): string => {
 /** The rows of the selected station chip (null = All). A line with no station shows only under All, exactly like the board. */
 export const rowsOfStation = (rows: readonly ServedTicket[], stationId: string | null): ServedTicket[] => (stationId ? rows.filter((r) => r.stationId === stationId) : [...rows]);
 
-export function RecentlyServed({ storeId, stationId = null, canRecall, onRecalled }: { storeId: string; stationId?: string | null; canRecall: boolean; onRecalled: (lineId: string) => void }) {
+export function RecentlyServed({ storeId, stationId = null }: { storeId: string; stationId?: string | null }) {
   const [rows, setRows] = useState<ServedTicket[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -47,6 +46,7 @@ export function RecentlyServed({ storeId, stationId = null, canRecall, onRecalle
   const shownRows = rowsOfStation(rows ?? [], stationId);
   return (
     <section aria-label="Recently served" className="space-y-1">
+      <p className="px-1 text-xs text-muted">{SERVED_BY_MISTAKE}</p>
       {problem ? <Banner tone="error">{problem}</Banner> : null}
       {rows === null ? (
         <p className="text-sm text-muted">Loading…</p>
@@ -65,20 +65,7 @@ export function RecentlyServed({ storeId, stationId = null, canRecall, onRecalle
                     {t.servedBy ? ` by ${t.servedBy}` : ''}
                   </p>
                 </div>
-                {t.status === 'cancelled' ? (
-                  <span className="shrink-0 rounded-full border border-surface-border px-3 py-1 text-xs font-semibold text-muted">Cancelled</span>
-                ) : canRecall ? (
-                  <RecallButton
-                    storeId={storeId}
-                    lineId={t.lineId}
-                    label={`${t.name}, ${table}`}
-                    onProblem={setProblem}
-                    onDone={(id) => {
-                      onRecalled(id);
-                      setRows((cur) => (cur ?? []).filter((x) => x.lineId !== id));
-                    }}
-                  />
-                ) : null}
+                {t.status === 'cancelled' ? <span className="shrink-0 rounded-full border border-surface-border px-3 py-1 text-xs font-semibold text-muted">Cancelled</span> : null}
               </li>
             );
           })}

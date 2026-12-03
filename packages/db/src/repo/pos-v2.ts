@@ -393,7 +393,7 @@ export async function listQueuedLinesOfSession(tx: Tx, orgId: string, storeId: s
 /**
  * T-671 S4: the lines served OR cancelled since `since` (this store, newest first, at most `limit`), with the table and who did it - the Recently served view (v1's history shows both,
  * labelled). A cancelled line carries no time of its own, so its time and person are those of its `pos.line_cancelled` audit row. A voided table's lines are left out (nothing to cook for
- * it). Refills are included: a refill served by mistake needs recalling too. `status` says which; `at` and `by` are when and who (the server, or the person who cancelled).
+ * it). Refills are included. `status` says which; `at` and `by` are when and who (the server, or the person who cancelled).
  */
 export async function listRecentlyServedLines(tx: Tx, orgId: string, storeId: string, since: Date, limit: number) {
   const base = { line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, refillIsSide: menuItems.refillIsSide };
@@ -429,19 +429,6 @@ export async function listRecentlyServedLines(tx: Tx, orgId: string, storeId: st
   return [...served.map((r) => ({ ...r, status: 'served' as const })), ...cancelled.map((r) => ({ ...r, status: 'cancelled' as const }))]
     .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime() || a.line.id.localeCompare(b.line.id))
     .slice(0, limit);
-}
-
-/**
- * T-671 S4: put a served line back on the board. One conditional UPDATE (status must still be 'served'), so two recalls racing change one row and the loser gets false.
- * served_qty goes to 0 and served_at / served_by clear (the 0302 shape check); recalled_by / recalled_at say who and when. Migration 0308's guard allows exactly this move.
- */
-export async function markLineRecalled(tx: Tx, orgId: string, storeId: string, lineId: string, by: string, at: Date): Promise<boolean> {
-  const rows = await tx
-    .update(tableSessionLines)
-    .set({ servedQty: 0, paidClearedQty: 0, kitchenStatus: 'queued', servedBy: null, servedAtDevice: null, recalledBy: by, recalledAt: at })
-    .where(and(eq(tableSessionLines.id, lineId), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId), eq(tableSessionLines.kitchenStatus, 'served')))
-    .returning({ id: tableSessionLines.id });
-  return rows.length === 1;
 }
 
 /**

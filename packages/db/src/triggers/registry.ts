@@ -1542,7 +1542,7 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     mode: 'always',
     kind: 'history_guard',
     reason:
-      'No line is inserted into a paid or voided session (reads the PARENT session status, as journal_lines does for its entry); kitchen_status moves queued -> served | cancelled once; served_qty / cancelled_qty only go up and cancelled_qty never rises on a paid or voided session; every other column is frozen (0238, T-523 R5; 0302, T-668). ONE EXCEPTION, a RECALL (0308, T-671 S4): served -> queued with served_qty and paid_cleared_qty back to 0 is allowed only in the one UPDATE that also stamps recalled_by and a later recalled_at, changes nothing else (cancelled_qty, qty, price frozen), and never on a voided session; paid_cleared_qty otherwise only rises, up to served_qty.',
+      'No line is inserted into a paid or voided session (reads the PARENT session status, as journal_lines does for its entry); kitchen_status moves queued -> served | cancelled once; served_qty / cancelled_qty only go up and cancelled_qty never rises on a paid or voided session; every other column is frozen (0238, T-523 R5; 0302, T-668).  paid_cleared_qty (0308, T-671 S4) only rises, up to served_qty. There is no way back: a served line never returns to queued (Ian, 3 Dec 2026).',
   },
   pos_sales_receipts_session_guard: {
     table: 'pos_sales_receipts',
