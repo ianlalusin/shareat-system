@@ -82,8 +82,10 @@ export interface SetupRow {
   categoryRetired: boolean;
   /** Package: the refill items it lists. */
   refillItemIds: readonly string[];
-  /** Package: how many flavours are ticked (0 = none). */
+  /** Package or refill: how many flavours are ticked (0 = none). */
   flavoursTicked: number;
+  /** Refill only: a side (rice, cheese) rather than a meat. Only a meat can have flavours. */
+  refillIsSide?: boolean;
   /** Names of menu hours at this store in which the item has no price (only when the store prices by hours). */
   hoursWithoutPrice: readonly string[];
 }
@@ -96,6 +98,8 @@ export interface SetupContext {
 
 /** What "no flavours ticked" really does (see refill-flavours `packageAllows`): the package start asks nothing, refills keep each meat's own flavours. */
 export const NO_FLAVOURS_WORDS = "No flavours ticked: the package asks for no flavour, and refills offer each meat's own flavours.";
+/** A meat refill with no flavour link is a plain refill: nothing is asked. Information only. */
+export const PLAIN_REFILL_WORDS = 'No flavours ticked: this is a plain refill, guests are not asked for a flavour.';
 export const NO_FLAVOURS_HINT = "None ticked: the package asks for no flavour, and refills offer each meat's own flavours. Ticked flavours also limit what refills offer.";
 
 /** A dayparted store's prices are a super admin's (the domain refuses anyone else): the price fields say so instead of refusing after Save. */
@@ -152,6 +156,9 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
     if (row.flavoursTicked === 0) {
       out.push({ code: 'no_flavours_ticked', words: NO_FLAVOURS_WORDS, fixHref: edit, info: true });
     }
+  }
+  if (row.itemType === 'refill' && row.refillIsSide === false && row.flavoursTicked === 0) {
+    out.push({ code: 'no_flavours_ticked', words: PLAIN_REFILL_WORDS, fixHref: tab(ctx.storeId, 'refills', `&edit=${row.itemId}`), info: true });
   }
   if (row.itemType !== 'refill' && row.hoursWithoutPrice.length > 0) {
     out.push({ code: 'no_hours_price', words: `No price for ${row.hoursWithoutPrice.join(' and ')} at ${at}.`, fixHref: row.itemType === 'package' ? edit : tab(ctx.storeId, 'items'), info: false });

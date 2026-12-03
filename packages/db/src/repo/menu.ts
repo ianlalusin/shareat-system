@@ -70,6 +70,20 @@ export async function dbNow(tx: Tx): Promise<Date> {
   return new Date(rows[0]!.t);
 }
 
+/**
+ * T-672 S3: was this item a SIDE until an edit recorded in the last `seconds`? Read from the audit row of the edit (its `before` still says side), so an item that was never
+ * a side, or was flipped long ago, answers no. The kind of an item is a plain column, not versioned by time, so this is how an offline request can be judged by what it was when queued.
+ */
+export async function wasSideWithin(tx: Tx, orgId: string, itemId: string, seconds: number): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from audit_log
+    where org_id = ${orgId} and entity_id = ${itemId} and action = 'menu_item_edit'
+      and recorded_at > now() - make_interval(secs => ${seconds})
+      and coalesce(before->>'refillIsSide', before->>'refill_is_side') = 'true'
+    limit 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
 /** The same instant a "from now" history row is stored at (`NOW_MS`): `now()` rounded up to the millisecond. */
 export async function nowCeilMs(tx: Tx): Promise<Date> {
   const rows = (await tx.execute(sql`select ${NOW_MS} as t`)) as unknown as { t: string | Date }[];

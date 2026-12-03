@@ -49,3 +49,16 @@ export { DisclosureCard } from './DisclosureCard';
 export { SectionTabs } from './SectionTabs';
 export type { SectionTabsProps, SectionTabItem } from './SectionTabs';
 export { SaveBar } from './SaveBar';
+
+// T-672 S3: compact list rows shared by the menu tabs (T-674 reuses them for the whole ERP).
+export { ToggleSwitch } from './ToggleSwitch';
+export type { ToggleSwitchProps } from './ToggleSwitch';
+export { Segmented } from './Segmented';
+export type { SegmentedProps } from './Segmented';
+export { MenuRow, RowHead, cell } from './MenuRow';
+export { RowControls, RowNameLink, SheetEditButton, openRowEdit } from './RowControls';
+export type { RowControl, SheetItem } from './RowControls';
+export { ListToolbar } from './ListToolbar';
+export type { ListToolbarProps } from './ListToolbar';
+export { NeedsSetupBadge } from './NeedsSetupBadge';
+export type { SetupLine } from './NeedsSetupBadge';

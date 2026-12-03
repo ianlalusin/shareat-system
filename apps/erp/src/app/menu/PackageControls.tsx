@@ -6,7 +6,7 @@
  */
 import { useId, useState, useTransition, type KeyboardEvent } from 'react';
 import Link from 'next/link';
-import { Select } from '@/components/ui';
+import { Select, ToggleSwitch } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { copyPriceToStoreAction, movePackageAction, quickKitchenAction, quickPriceAction, quickSwitchAction, type RowResult } from './package-actions';
 import type { PackageRow, StationChoice } from './one-page-data';
@@ -98,7 +98,7 @@ export function PriceCell({ storeId, variantId, slots, slotIndex, lockedBecause 
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKey}
           data-erp-control="single"
-          className="min-h-11 w-full max-w-28 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted aria-[invalid=true]:border-danger"
+          className="min-h-11 w-full max-w-28 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink max-sm:max-w-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted aria-[invalid=true]:border-danger"
         />
       </label>
       {error && (
@@ -116,39 +116,27 @@ export interface RowSwitchProps {
   variantId: string;
   on: boolean;
   slots: SellsSlot[];
-  /** Why the switch cannot be flipped, in words; null = it can. */
   lockedBecause: string | null;
+  /** A refill: free, no price rows; switching on needs none. */
+  free?: boolean;
 }
 
-export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause }: RowSwitchProps) {
+export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause, free = false }: RowSwitchProps) {
   const { pending, error, run } = useAnswer();
-  const unpriced = !on && slots.some((s) => s.amount === null);
+  const unpriced = !free && !on && slots.some((s) => s.amount === null);
   const blocked = lockedBecause ?? (unpriced ? 'Give it a price first (Edit), then switch it on.' : null);
   const flip = (): void => {
     const fd = new FormData();
     fd.set('storeId', storeId);
     fd.set('variantId', variantId);
     fd.set('mode', on ? 'off' : 'on');
-    if (!on) priceRows(fd, slots);
+    if (free) fd.set('free', '1');
+    else if (!on) priceRows(fd, slots);
     run(() => quickSwitchAction(fd));
   };
   return (
     <div className="flex flex-col items-start">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={`${name} at this store`}
-        title={blocked ?? (on ? 'Switch off' : 'Switch on')}
-        disabled={blocked !== null || pending}
-        onClick={flip}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50"
-      >
-        <span aria-hidden="true" className={`relative inline-block h-6 w-11 rounded-full border transition-colors ${on ? 'border-success bg-success' : 'border-field-border bg-canvas'}`}>
-          <span className={`absolute top-0.5 rounded-full bg-surface shadow transition-all ${on ? 'left-5' : 'left-0.5'}`} style={{ height: '1.125rem', width: '1.125rem' }} />
-        </span>
-        <span className="text-xs font-semibold">{on ? 'On' : 'Off'}</span>
-      </button>
+      <ToggleSwitch on={on} label={`${name} at this store`} blockedBecause={blocked} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}
@@ -213,7 +201,21 @@ export interface RowMoreProps {
 }
 
 /** The ⋯ menu of a package row: copy its price to another store, move it up or down, and (on the catalogue, where it belongs) retire it. */
-export function RowMore({ storeId, itemId, name, variantId, slots, otherStores, canPrice, canManage }: RowMoreProps) {
+export function RowMore(props: RowMoreProps) {
+  return (
+    <details className="relative">
+      <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`More for ${props.name}`}>
+        ⋯
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 flex w-60 flex-col rounded-[12px] border border-surface-border bg-surface p-2 text-sm shadow-lg">
+        <MoreActions {...props} />
+      </div>
+    </details>
+  );
+}
+
+/** The actions behind a package row's ⋯: the laptop menu and the phone sheet render this same list, so both call the same handlers. */
+export function MoreActions({ storeId, itemId, name, variantId, slots, otherStores, canPrice, canManage }: RowMoreProps) {
   const { pending, error, run } = useAnswer();
   const [said, setSaid] = useState<string | null>(null);
   const call = (make: () => FormData, action: (fd: FormData) => Promise<RowResult>): void => {
@@ -235,11 +237,7 @@ export function RowMore({ storeId, itemId, name, variantId, slots, otherStores, 
   };
   const item = 'inline-flex min-h-11 w-full items-center rounded-[8px] px-2 text-left hover:bg-canvas disabled:cursor-not-allowed disabled:text-muted';
   return (
-    <details className="relative">
-      <summary className="inline-flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`More for ${name}`}>
-        ⋯
-      </summary>
-      <div className="absolute right-0 z-20 mt-1 flex w-60 flex-col rounded-[12px] border border-surface-border bg-surface p-2 text-sm shadow-lg">
+    <>
         {otherStores.map((o) => (
           <button key={o.id} type="button" className={item} disabled={!canPrice || pending} title={canPrice ? undefined : 'You can see prices but not change them.'} onClick={() => call(() => copy(o), copyPriceToStoreAction)}>
             {`Copy price to ${o.name}`}
@@ -264,7 +262,6 @@ export function RowMore({ storeId, itemId, name, variantId, slots, otherStores, 
             {error}
           </p>
         )}
-      </div>
-    </details>
+    </>
   );
 }
