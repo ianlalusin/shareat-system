@@ -7,7 +7,7 @@
  * there.
  */
 import { itemsRepo, posMappingRepo, stockLedgerRepo, stockUsageRepo } from '@shareat/db';
-import { listCookUsageForDay, listStoreUsageQueue, listUsageVariances, type CookUsageLine, type UsageVariance } from '@shareat/domain';
+import { listCookUsageForDay, listStoreUsageQueue, listUsageVariances, storeLowersStockToday, type CookUsageLine, type UsageVariance } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
 
@@ -123,4 +123,9 @@ export async function usageQueueData(orgId: string, actor: Actor, storeId: strin
     ]);
     return { date, variances, drafts, cooked };
   });
+}
+
+/** T-673 S1: does this store lower stock at each sale today? (the banner on the usage screen) */
+export async function saleStockNotice(actor: Actor, storeId: string): Promise<boolean> {
+  return withOrgPrincipal(actor.orgId, (tx) => storeLowersStockToday(tx, actor, storeId));
 }

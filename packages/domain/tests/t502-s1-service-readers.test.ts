@@ -94,6 +94,7 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'packages/domain/src/cutover/tie-out.ts': 'STOCK',
   'packages/domain/src/deliveries/documents.ts': 'STOCK',
   'packages/domain/src/deliveries/receive.ts': 'ACCOUNT',
+  'packages/domain/src/pos/sale-usage.ts': 'STOCK', // T-673 S1: a paid sale takes stock off for its items; a service item has no stock (it takes nothing, and cogsCategoryForItemKind refuses it)
   'packages/domain/src/production/index.ts': 'STOCK',
   'packages/domain/src/production/validate.ts': 'STOCK',
   'packages/domain/src/stock/count-workflow.ts': 'STOCK',

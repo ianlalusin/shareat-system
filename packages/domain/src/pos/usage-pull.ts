@@ -61,6 +61,7 @@ import { toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { addQuantity, compareQuantity, quantity, subtractQuantity, ZERO_QUANTITY } from '../stock/quantity';
 import { assertUsageSource } from '../stock-locations/rules';
 import { loadDepletionLookups, planInstant } from './depletion-source';
+import { stockLoweredAtSaleOnDay } from './sale-usage';
 import { explodePosSales, type PlanLine, type PlanSection, type PosSoldItemInput } from './plan';
 import { sameItemsProjection, soldItemsFromFeed } from './v1-sold-items';
 
@@ -124,6 +125,8 @@ const SENTENCES = {
   postedChanged: (name: string) =>
     `The mapping or recipe for ${name} changed after part of this section was posted. Void the pull and build the day again.`,
   noItems: (d: string, total: string) => `POS sent no sold items for ${d}, but the day has ${total} in sales, so usage can't be pulled. Tell the office.`,
+  /** T-673 S1: the day's à la carte sales already took their stock off, one by one; a pull would take it a second time. */
+  perSale: (store: string, d: string) => `${store}, ${d}: Stock was lowered at each sale on this day; count to correct any gap. There is no daily pull to build for it.`,
   unreadable: (d: string) => `POS's stored sold items for ${d} can't be read, so usage can't be pulled. Tell the office.`,
 } as const;
 
@@ -207,6 +210,8 @@ export async function buildPlan(tx: Tx, actor: Actor, input: BuildPlanInput): Pr
     return { ok: false, reason: `The sales day for ${humanDate(salesDay.businessDate as BusinessDate)} has been voided, so usage can't be recorded against it.` };
   }
 
+  // T-673 S1: a store that lowers stock at each sale has nothing for a pull to take, or it would count each sale twice. Whole store-day, decided by the FACT (a per-sale movement exists that day), not by today's flag.
+  if (await stockLoweredAtSaleOnDay(tx, input.orgId, input.storeId, salesDay.businessDate)) return fail(SENTENCES.perSale(await storeNameOf(tx, input.orgId, input.storeId), when(salesDay.businessDate)));
   // T-375 S5-lite: the day's source. A typed day has no stored sold items (Q-D); none is fetched live.
   // T-382 R7: a feed day uses its STORED sold items whether or not the store is still linked (days imported before an
   // unlink stay as they are, stock usage included), so the link is no longer read for it.
