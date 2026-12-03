@@ -169,12 +169,13 @@ export default async function SalesChannelsSettingsPage({
           emptyWords="No active channel at this store yet."
           columns={[
             { key: 'name', header: 'Channel', cell: (c) => <span className="break-words font-medium">{c.name}</span> },
-            { key: 'money', header: 'Where the money goes', cell: (c) => <MoneyCell channel={c} storeId={storeId} accounts={accounts} walletNames={walletNames} canSetPlatformCode={canSetPlatformCode} canMoveReceivable={canMoveReceivable} moveRequestId={moveRequestId} /> },
-            { key: 'wastage', header: 'When an order is wasted or refunded', cell: (c) => <Badge tone="closed" label={c.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} /> },
+            { key: 'money', header: 'Where the money goes', phoneClass: 'max-md:before:hidden', cell: (c) => <MoneyCell channel={c} storeId={storeId} accounts={accounts} walletNames={walletNames} canSetPlatformCode={canSetPlatformCode} canMoveReceivable={canMoveReceivable} moveRequestId={moveRequestId} /> },
+            { key: 'wastage', header: 'When an order is wasted or refunded', phoneClass: 'max-md:before:hidden', cell: (c) => <Badge tone="closed" label={c.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} /> },
             { key: 'status', header: 'Status', phoneRight: true, cell: () => <Badge tone="success" label="Active" /> },
             {
               key: 'actions',
               header: 'Actions',
+              phoneBare: true,
               cell: (c) => (
                 <div className="md:flex md:items-center md:gap-2 md:whitespace-nowrap">
                 <RowActions
@@ -207,24 +208,30 @@ export default async function SalesChannelsSettingsPage({
                         </EditableRecord>
                       ),
                     },
-                    {
-                      key: 'retire',
-                      node: (
-                        <form action={setSalesChannelActiveAction} className="min-w-0 max-w-full">
-                          <input type="hidden" name="storeId" value={storeId} />
-                          <input type="hidden" name="channelId" value={c.id} />
-                          <input type="hidden" name="name" value={c.name} />
-                          <input type="hidden" name="isActive" value="false" />
-                          <ConfirmDestructive
-                            tier="confirm"
-                            quiet
-                            label="Retire this channel"
-                            consequence="It stays on everything already recorded, and anything still open against it can still be resolved. You can bring it back later."
-                          />
-                        </form>
-                      ),
-                    },
                   ]}
+                  moreOnLaptop
+                  more={{
+                    name: c.name,
+                    items: [
+                      {
+                        key: 'retire',
+                        node: (
+                          <form action={setSalesChannelActiveAction} className="min-w-0 max-w-full">
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="channelId" value={c.id} />
+                            <input type="hidden" name="name" value={c.name} />
+                            <input type="hidden" name="isActive" value="false" />
+                            <ConfirmDestructive
+                              tier="confirm"
+                              quiet
+                              label="Retire this channel"
+                              consequence="It stays on everything already recorded, and anything still open against it can still be resolved. You can bring it back later."
+                            />
+                          </form>
+                        ),
+                      },
+                    ],
+                  }}
                 />
                 </div>
               ),
@@ -306,7 +313,7 @@ function MoneyCell({
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
         <Badge tone="success" label="Reaches the till" />
-        <span>Reaches the till on the day, like cash and cards.</span>
+        <span className="max-md:hidden">Reaches the till on the day, like cash and cards.</span>
       </div>
     );
   }
@@ -314,7 +321,7 @@ function MoneyCell({
     <div className="min-w-0 space-y-1 text-sm">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Badge tone="info" label="Settles later" />
-        <span>{platformish ? 'Owed by the platform until it pays out.' : 'Owed to us until it is settled.'}</span>
+        <span className="max-md:hidden">{platformish ? 'Owed by the platform until it pays out.' : 'Owed to us until it is settled.'}</span>
       </div>
       <details className="text-sm">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted md:min-h-8">Settlement details</summary>

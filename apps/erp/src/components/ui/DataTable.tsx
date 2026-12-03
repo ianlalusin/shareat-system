@@ -12,6 +12,10 @@ export interface DataColumn<Row> {
   readonly numeric?: boolean;
   /** On a phone this cell sits at the right of line 1, beside the name (the first column): a status badge. Other columns go on line 2. */
   readonly phoneRight?: boolean;
+  /** On a phone this cell has no column name in front of it (an actions cell) and sits at the right of its line. */
+  readonly phoneBare?: boolean;
+  /** Extra classes for this cell on a phone only (with the max-md: prefix), e.g. to let a one-line value grow and truncate. */
+  readonly phoneClass?: string;
   readonly cell: (row: Row) => ReactNode;
 }
 
@@ -68,9 +72,9 @@ export function DataTable<Row>({ label, columns, rows, rowKey, groupBy, state = 
             out.push(
               <tr key={rowKey(row)} data-phone-row className="hover:bg-canvas max-md:flex max-md:!h-auto max-md:flex-wrap max-md:items-baseline max-md:gap-x-3 max-md:border-t max-md:border-surface-border max-md:px-3 max-md:py-1.5 max-md:after:order-1 max-md:after:basis-full max-md:after:content-[''] md:h-[52px]">
                 {columns.map((c, i) => {
-                  const phone = i === 0 ? 'max-md:min-w-0 max-md:flex-1 max-md:font-medium' : c.phoneRight ? 'max-md:shrink-0' : 'max-md:order-2 max-md:inline-flex max-md:items-baseline max-md:gap-1 max-md:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]';
+                  const phone = i === 0 ? 'max-md:min-w-0 max-md:flex-1 max-md:font-medium' : c.phoneRight ? 'max-md:shrink-0' : c.phoneBare ? 'max-md:order-2 max-md:ml-auto max-md:shrink-0' : 'max-md:order-2 max-md:inline-flex max-md:items-baseline max-md:gap-1 max-md:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]';
                   return (
-                    <td key={c.key} data-label={c.header} className={`px-3 py-1 max-md:px-0 max-md:py-0 ${phone} md:border-t md:border-surface-border ${c.numeric ? 'tabular-nums md:text-right' : ''}`}>
+                    <td key={c.key} data-label={c.header} className={`px-3 py-1 max-md:px-0 max-md:py-0 ${phone} ${c.phoneClass ?? ''} md:border-t md:border-surface-border ${c.numeric ? 'tabular-nums md:text-right' : ''}`}>
                       {c.cell(row)}
                     </td>
                   );

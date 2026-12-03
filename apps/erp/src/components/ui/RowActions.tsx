@@ -84,11 +84,14 @@ export function RowActions({
   controls,
   phoneMax = 3,
   more,
+  moreOnLaptop,
   children,
 }: {
   controls?: readonly RowControl[];
   phoneMax?: number;
   more?: { name: string; items: readonly SheetItem[] };
+  /** Show the ⋯ button on a laptop too (destructive, rarely used actions live behind it). Default: phone only. */
+  moreOnLaptop?: boolean;
   children?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -107,7 +110,7 @@ export function RowActions({
             data-row-more
             aria-label={`More actions for ${more.name}`}
             aria-haspopup="dialog"
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden"
+            className={moreOnLaptop ? 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' : 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden'}
             onClick={() => setOpen(true)}
           >
             <DotsIcon />
