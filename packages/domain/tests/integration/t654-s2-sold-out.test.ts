@@ -9,7 +9,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { AuthorizationError } from '@shareat/auth';
 import { RefusalError } from '@shareat/db';
-import { addLines, clearSoldOut, isSoldOut, listSoldOutToday, markSoldOut, openStand, requestRefill, soldOutToday } from '../../src/pos';
+import { addLines, clearSoldOut, clearSoldOutForRow, isSoldOut, listSoldOutToday, markSoldOut, openStand, requestRefill, soldOutToday } from '../../src/pos';
 import { applyPosEvents } from '../../src/pos/inbox';
 import { buildPosSnapshot, readPosState } from '../../src/pos/snapshot';
 import { toBusinessDate } from '@shareat/core/datetime';
@@ -41,6 +41,25 @@ const clear = (f: Fx, item: Target, who: Fx['counter'] = f.counter, storeId = f.
   asOrg(f.orgId, (tx) => clearSoldOut(tx, who, { storeId, menuItemId: item.itemId, variantId: item.size ? (item.variantId ?? null) : null }, RATES));
 const rows = (f: Fx) => sql<{ id: string; business_date: string; cleared_at: Date | null; variant_id: string | null }[]>`select id, business_date::text, cleared_at, variant_id from menu_sold_out where org_id = ${f.orgId} order by set_at, id`;
 const stateVersion = async (f: Fx): Promise<number> => Number((await sql<{ v: string }[]>`select state_version::text as v from pos_stores where org_id = ${f.orgId} and store_id = ${f.storeId}`)[0]!.v);
+
+describe('T-672 S4 - clearing from a size row on the Items tab', () => {
+  it('a WHOLE-item mark shown on a size row is cleared from that row; clearing again says nothing was marked [kills: the row clearing only its own size, so "Available again" lied and the item stayed sold out]', async () => {
+    const f = await fixture();
+    await mark(f, f.menu.pork); // the whole item
+    const sizeInput = { storeId: f.storeId, menuItemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId };
+    const first = await asOrg(f.orgId, (tx) => clearSoldOutForRow(tx, f.counter, sizeInput, RATES));
+    expect(first.wrote).toBe(true);
+    expect((await rows(f)).every((r) => r.cleared_at !== null)).toBe(true);
+    const again = await asOrg(f.orgId, (tx) => clearSoldOutForRow(tx, f.counter, sizeInput, RATES));
+    expect(again.wrote).toBe(false);
+  });
+  it('a mark on this size alone is still cleared [kills: a size mark the row cannot clear]', async () => {
+    const f = await fixture();
+    await mark(f, { itemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId, size: true });
+    const r = await asOrg(f.orgId, (tx) => clearSoldOutForRow(tx, f.counter, { storeId: f.storeId, menuItemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId }, RATES));
+    expect(r.wrote).toBe(true);
+  });
+});
 
 describe('T-654 S2 - the marks: one per day, only for their day', () => {
   it('marking twice writes ONE active row; the database refuses a second active row for the same store, item, size and day; clearing allows a fresh mark [kills: a day with two active rows]', async () => {

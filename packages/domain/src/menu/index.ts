@@ -11,6 +11,8 @@ export * from './reorder';
 export * from './pricing';
 export * from './requests';
 export * from './resolve-price';
+export * from './online-price-rule';
+export { setOnlinePriceRuleBatch, ONLINE_BATCH_MAX, type OnlinePriceBatchInput } from './online-price-batch';
 export { loadStoreSells, switchOptionValue, switchVariantOff, switchVariantOn } from './store-menu';
 export type { SellsFlavour, SellsItem, SellsSlot, SellsVariant, StoreSells, SwitchPrice } from './store-menu';
 export { loadStoreMenu } from './load-store-menu';

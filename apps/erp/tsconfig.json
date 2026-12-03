@@ -29,6 +29,7 @@
       "@shareat/domain/pos/refill-pacing": ["../../packages/domain/src/pos/refill-pacing.ts"],
       "@shareat/domain/pos/id-mask": ["../../packages/domain/src/pos/id-mask.ts"],
       "@shareat/domain/menu/order": ["../../packages/domain/src/menu/order.ts"],
+      "@shareat/domain/menu/online-price-rule": ["../../packages/domain/src/menu/online-price-rule.ts"],
       "@shareat/domain": ["../../packages/domain/src/index.ts"]
     }
   },

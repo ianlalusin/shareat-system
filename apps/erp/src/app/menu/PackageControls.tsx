@@ -51,16 +51,18 @@ export interface PriceCellProps {
   slotIndex: number;
   /** Why the cell cannot be edited, in words; null = editable. */
   lockedBecause: string | null;
+  /** A package is priced per guest (the default); an à la carte item is priced each (T-672 S4). */
+  each?: boolean;
 }
 
-export function PriceCell({ storeId, variantId, slots, slotIndex, lockedBecause }: PriceCellProps) {
+export function PriceCell({ storeId, variantId, slots, slotIndex, lockedBecause, each = false }: PriceCellProps) {
   const slot = slots[slotIndex];
   const original = slot?.amount ?? '';
   const [value, setValue] = useState(original);
   const { pending, error, run, clear } = useAnswer();
   const errorId = useId();
   if (!slot) return null;
-  const label = slot.daypartName ?? 'Price';
+  const label = slot.daypartName ?? (each ? 'Store' : 'Price');
   const save = (): void => {
     const next = plain(value);
     if (next === plain(original)) return;
@@ -92,7 +94,7 @@ export function PriceCell({ storeId, variantId, slots, slotIndex, lockedBecause 
           value={value}
           disabled={lockedBecause !== null || pending}
           title={lockedBecause ?? 'Type a price and press Enter to save, Escape to cancel'}
-          aria-label={`${label} price per head`}
+          aria-label={each ? `${label} price` : `${label} price per head`}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? errorId : undefined}
           onChange={(e) => setValue(e.target.value)}

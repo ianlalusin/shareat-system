@@ -1,0 +1,174 @@
+'use server';
+
+/**
+ * T-672 S4 - the server actions of the one-page menu's Flavours and À la carte & add-ons tabs, and the ONLINE price (also used by the Packages tab). Thin adapters, as
+ * `package-actions.ts`: the gate lives INSIDE the domain functions (`set_menu_price` at the store, `manage_menu`, `record_sale` at the store), so a row control and the
+ * older page refuse exactly the same people. Each returns a result the row shows in words; `revalidatePath` redraws the page.
+ */
+import { revalidatePath } from 'next/cache';
+import { addFlavour, clearSoldOutForRow, editFlavour, editMenuItem, markSoldOut, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
+import { menuRepo, refuse } from '@shareat/db';
+import { can } from '@shareat/auth';
+import { assertFieldRules } from '@shareat/domain';
+import { MENU_OPTION_PRICE_RULES, MENU_OPTION_VALUE_RULES } from '@shareat/domain/field-rules';
+import { requireActor } from '../../lib/session';
+import { isUuid, menuErrorMessage, withOrgPrincipal } from './lib';
+import { field } from './package-save';
+import { ruleFromForm } from './items-helpers';
+import type { RowResult } from './package-actions';
+
+const PATH = '/menu';
+const fail = (err: unknown): RowResult => ({ ok: false, error: menuErrorMessage(err) });
+const done = (message: string): RowResult => {
+  revalidatePath(PATH);
+  return { ok: true, message };
+};
+const needId = (v: string): string => {
+  if (!isUuid(v)) throw refuse('menuOnePage: an id is not an id.', 'Reload the page and try again.');
+  return v;
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Online price (the Items tab, the Packages tab, and the batch bar)
+// ---------------------------------------------------------------------------------------------------------------------
+/**
+ * Set the online price rule of one or many variants at one store: `variantId` repeats once per variant, `kind` is same | pesos | percent | not_online, `value` the
+ * signed figure. One transaction through `setOnlinePriceRuleBatch` (all or nothing; the refusal names the first item that failed).
+ */
+export async function onlinePriceAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  let count = 0;
+  let wording = '';
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const variantIds = fd.getAll('variantId').filter((v): v is string => typeof v === 'string' && v !== '').map(needId);
+    const rule = ruleFromForm(field(fd, 'kind'), field(fd, 'value'));
+    if (!rule) throw refuse('menuOnePage: unknown online rule.', 'Choose how the online price follows the store price.');
+    const r = await withOrgPrincipal(actor.orgId, (tx) => setOnlinePriceRuleBatch(actor, { storeId, variantIds, rule }, tx));
+    count = variantIds.length;
+    wording = r.changed === 0 ? 'It was already set that way.' : 'The website and the app show it within a minute.';
+  } catch (err) {
+    return fail(err);
+  }
+  return done(count > 1 ? `Online price set for ${count} items. ${wording}` : `Online price saved. ${wording}`);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// À la carte & add-ons
+// ---------------------------------------------------------------------------------------------------------------------
+/** "Sold out today" switch: the same `markSoldOut` / `clearSoldOut` the POS route calls (`record_sale` at the store); the mark is today's only. */
+export async function soldOutTodayAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  const soldOut = field(fd, 'soldOut') === '1';
+  let wrote = true;
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const menuItemId = needId(field(fd, 'itemId'));
+    const rawVariant = field(fd, 'variantId');
+    const variantId = rawVariant === '' ? null : needId(rawVariant);
+    const r = await withOrgPrincipal(actor.orgId, (tx) => (soldOut ? markSoldOut(tx, actor, { storeId, menuItemId, variantId }) : clearSoldOutForRow(tx, actor, { storeId, menuItemId, variantId })));
+    wrote = r.wrote;
+  } catch (err) {
+    return fail(err);
+  }
+  if (!soldOut && !wrote) return done('Nothing to clear: it was not marked sold out.');
+  return done(soldOut ? 'Marked sold out for today. Every tablet greys it within seconds.' : 'Available again. Every tablet shows it within seconds.');
+}
+
+/** The Add-on switch: the `soldInPackageSession` flag the POS add-on picker reads (T-671 S5), through `editMenuItem` (`manage_menu`) with only that flag. */
+export async function addonFlagAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  const on = field(fd, 'mode') === 'on';
+  try {
+    const id = needId(field(fd, 'itemId'));
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const item = await menuRepo.getItem(tx, actor.orgId, id);
+      if (!item || item.itemType !== 'a_la_carte') throw refuse('menuOnePage: not an à la carte item.', 'Only an à la carte item can be an add-on. Reload the page and try again.');
+      await editMenuItem(actor, { id, soldInPackageSession: on }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(on ? 'Now an add-on: a server can add it to a table from the phone.' : 'No longer an add-on.');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Flavours
+// ---------------------------------------------------------------------------------------------------------------------
+export async function startFlavourListTabAction(): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => startFlavourList(actor, tx));
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Your flavour list is ready. Add the flavours below.');
+}
+
+export async function addFlavourTabAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      // The field check runs only for a caller addFlavour's own authorize() lets in (T-440 S9 iii).
+      if (await can(tx, actor, 'manage_menu', {})) assertFieldRules(MENU_OPTION_VALUE_RULES, fd);
+      return addFlavour(actor, { name: field(fd, 'name') }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Flavour added. Switch it on at this store to offer it here.');
+}
+
+export async function renameFlavourTabAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    const id = needId(field(fd, 'id'));
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      if (await can(tx, actor, 'manage_menu', {})) assertFieldRules(MENU_OPTION_VALUE_RULES, fd);
+      return editFlavour(actor, { id, name: field(fd, 'name') }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Flavour renamed.');
+}
+
+/** One flavour on or off at this store, with its price change: the same `switchOptionValue` the store page's flavour form calls. */
+export async function flavourSwitchAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  const on = field(fd, 'mode') === 'on';
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const optionValueId = needId(field(fd, 'optionValueId'));
+    const priceDelta = field(fd, 'priceDelta');
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      if (on && (await can(tx, actor, 'set_menu_price', { storeId }))) assertFieldRules(MENU_OPTION_PRICE_RULES, { priceDelta });
+      return switchOptionValue(actor, { storeId, optionValueId, on, ...(priceDelta !== '' ? { priceDelta } : {}) }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(on ? 'Flavour saved. The tablets show it within a minute.' : 'Flavour switched off at this store.');
+}
+
+/** Move a flavour one place up or down (the arranged order every package and refill shows), through `reorderMenuOptionValues`. */
+export async function moveFlavourAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  const dir = field(fd, 'direction') === 'up' ? -1 : 1;
+  try {
+    const optionGroupId = needId(field(fd, 'optionGroupId'));
+    const id = needId(field(fd, 'id'));
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const values = (await menuRepo.valuesOfGroup(tx, actor.orgId, optionGroupId)).filter((v) => v.status === 'active').sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      const at = values.findIndex((v) => v.id === id);
+      const to = at + dir;
+      if (at < 0 || to < 0 || to >= values.length) throw refuse('menuOnePage: already at the end.', dir < 0 ? 'It is already first.' : 'It is already last.');
+      const ids = values.map((v) => v.id);
+      [ids[at], ids[to]] = [ids[to]!, ids[at]!];
+      return reorderMenuOptionValues(actor, { optionGroupId, ids }, tx);
+    });
+  } catch (err) {
+    return fail(err);
+  }
+  return done(dir < 0 ? 'Moved up.' : 'Moved down.');
+}

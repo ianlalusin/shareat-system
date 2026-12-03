@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 
-const ORDER = ['md:order-1', 'md:order-2', 'md:order-3', 'md:order-4', 'md:order-5', 'md:order-6', 'md:order-7', 'md:order-8', 'md:order-9'] as const;
+const ORDER = ['md:order-1', 'md:order-2', 'md:order-3', 'md:order-4', 'md:order-5', 'md:order-6', 'md:order-7', 'md:order-8', 'md:order-9', 'md:order-10', 'md:order-11', 'md:order-12'] as const;
 /** The laptop column of a child (1 = first). */
 export const cell = (n: number): string => ORDER[n - 1] ?? '';
 

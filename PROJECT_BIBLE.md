@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1845` 13. Decision log
-- `1846–1865` 14. Amendment protocol
-- `1866–1870` 15. Engineering standards — the industry practices this project follows
-  - `1871–1876` 15.1 Build order: walking skeleton first
-  - `1877–1888` 15.2 Golden-master testing — the most important practice here
-  - `1889–1897` 15.3 Strangler Fig, not big-bang cutover
-  - `1898–1902` 15.4 No dual-write
-  - `1903–1911` 15.5 Expand/contract migrations
-  - `1912–1920` 15.6 Observability from day zero, not later
-  - `1921–1925` 15.7 CI gates
-  - `1926–1930` 15.8 Backups and a tested restore
-  - `1931–1935` 15.9 Twelve-Factor config
-  - `1936–1943` 15.10 Append-only ledgers — but not event sourcing
-  - `1944–1948` 15.11 Defence in depth
-  - `1949–1977` 15.12 Skills are lenses, not assurance
-  - `1978–1984` 15.13 Reconciliation is a permanent feature
-- `1985–1989` 16. The accounting spine
-  - `1990–2021` 16.0 What we are actually fixing — the diagnosis
-  - `2022–2065` 16.1 The ten invariants — non-negotiable
-  - `2066–2080` 16.2 The oracle: how "correct" is tested
-  - `2081–2102` 16.3 The model — header + lines, not legs
-  - `2103–2122` 16.4 Deliberately simpler than ERPNext
-  - `2123–2192` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2193–2217` 16.6 What v1 already gets right — preserve the intent
-  - `2218–2239` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2240–2254` 16.8 What v1's accounting already gets right
-  - `2255–2298` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2299–2349` 16.10 Posting patterns — one canonical pattern per business event
-  - `2350–2382` 16.11 Inventory's accounting integration
+- `1350–1846` 13. Decision log
+- `1847–1866` 14. Amendment protocol
+- `1867–1871` 15. Engineering standards — the industry practices this project follows
+  - `1872–1877` 15.1 Build order: walking skeleton first
+  - `1878–1889` 15.2 Golden-master testing — the most important practice here
+  - `1890–1898` 15.3 Strangler Fig, not big-bang cutover
+  - `1899–1903` 15.4 No dual-write
+  - `1904–1912` 15.5 Expand/contract migrations
+  - `1913–1921` 15.6 Observability from day zero, not later
+  - `1922–1926` 15.7 CI gates
+  - `1927–1931` 15.8 Backups and a tested restore
+  - `1932–1936` 15.9 Twelve-Factor config
+  - `1937–1944` 15.10 Append-only ledgers — but not event sourcing
+  - `1945–1949` 15.11 Defence in depth
+  - `1950–1978` 15.12 Skills are lenses, not assurance
+  - `1979–1985` 15.13 Reconciliation is a permanent feature
+- `1986–1990` 16. The accounting spine
+  - `1991–2022` 16.0 What we are actually fixing — the diagnosis
+  - `2023–2066` 16.1 The ten invariants — non-negotiable
+  - `2067–2081` 16.2 The oracle: how "correct" is tested
+  - `2082–2103` 16.3 The model — header + lines, not legs
+  - `2104–2123` 16.4 Deliberately simpler than ERPNext
+  - `2124–2193` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2194–2218` 16.6 What v1 already gets right — preserve the intent
+  - `2219–2240` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2241–2255` 16.8 What v1's accounting already gets right
+  - `2256–2299` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2300–2350` 16.10 Posting patterns — one canonical pattern per business event
+  - `2351–2383` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1842,6 +1842,7 @@ just a patch.**
 | 509 | 2026-12-03 | **MENU SETTINGS ARE ONE PAGE: `/menu` WITH A STORE PICKER AND TABS; EVERY ROW EDITS IN PLACE AND SAYS WHAT STOPS IT REACHING THE TABLET (T-672 S1/S2, no migration).** Ian, 3 Dec 2026: *"i also want the menu settings to be like v1 tables for easy navigation, tabs, quick actions on rows. so i dont have to jump to different pages just to configure a menu that is seldomly changed"*; *"v1 doesnt flag if an item has unsatisfied requirements like no location so it can be improved"*; the v1 "Customers will see" box *"is important"*. Rulings: allowed refills and flavours stay **"Same at every store"**; mockup **"Approve, build it"**. **Built:** `/menu?store=&tab=` (packages, refills, flavours, items, hours or kitchen) (store remembered in a cookie, only ever one the person's scope holds); the old catalogue page (categories, `+ Item`) MOVED unchanged to `/menu/catalogue` and is linked from the header. The Packages tab: inline price cell (Enter saves, Escape cancels, a refusal said under the cell), kitchen select, On/Off switch, Ready / Off / Needs setup with a hover list that links to each fix, and an Edit window in v1's field order whose ONE save (`savePackageSetupAction`) calls the existing domain functions in one transaction, sending only the sections that changed. **Two pure rules, tested with a mutant per code:** `customersWillSee` (meats then other refills, in the ARRANGED order, not id order) and `needsSetup` (`no_price_here`, `no_station`, `no_stock_rule`, `no_refills_linked`, `refill_not_here` named, `no_flavours_ticked` information only, `category_retired`, `no_hours_price`). The tab count is rows that are ON and not ready. **Divergence from the spec text, recorded:** "None ticked = every flavour" is wrong in v2 (T-653: none ticked removes the link, guests get no flavour choice), so the window and the setup note say that instead. A package that is off is switched on by saving a price in the window (that is what `switchVariantOn` is), and the window says so; the inline cell refuses an off row. Refills, Flavours, À la carte, Hours and Kitchen tabs link to today's pages until S3-S5. | Ian asked for one place to configure a rarely changed menu, and for v1's gap (no warning when an item cannot reach the tablet) to be closed. Reuses every existing domain function and gate, so no rule is new and nothing diverges between this page and the pages it replaces. | Yes: code only, no migration; the old pages still work. |
 | 510 | 2026-12-03 | **ONE POS-ERP SWITCH, IN THE TOP BAR (no migration).** Ian: "the back to pos button can be back to erp too no new button is needed on POS" and "so switching is 1 place it can also be a toggle and be relocated so it does not eat sidebar space". The sidebar "Back to POS" link and the POS bar's "ERP" button are gone; one shared `AppSwitch` (a two-segment pill, current app highlighted, 44 px, `aria-current`) sits in the ERP top bar (a slim bar on desktop, the phone header beside the logo) and in the POS top bar. Visibility is unchanged: ERP side by `backToPosVisible`, POS side by holding an ERP screen. | One switch in one place frees the sidebar and the POS bar of a button each, and one component serves both apps so they cannot drift. Files: `components/shell/AppSwitch.tsx`, `TopBar.tsx`, `PosShell.tsx`. | Yes: UI only, no migration. |
 | 511 | 2026-12-03 | **THE REFILLS TAB, AND EVERY MENU ROW IS TWO LINES ON A PHONE (T-672 S3, no migration).** Ian's standing rule: *all UI compact, minimal white space*. **Built:** the Refills tab (MEATS · 1 per order, SIDES · keep a quantity): kitchen select (red "Pick a station"), Meat \| Side (`editMenuItem` `refillIsSide`, `manage_menu`), flavours, "in N packages", Ready / Needs setup / Off, the on-at-this-store switch (`switchVariantOn` with the blank all-day row a refill takes, so it has no price check; `switchVariantOff`), and an Edit window = the refill's allowed flavours through `setAllowedFlavours` (Select all; none ticked removes the link = a plain refill; a side has none). A meat with no flavour link is `no_flavours_ticked`, information only. A refill is free, so `no_price_here` never applies to it. **One row shape for both tabs**, extracted to `components/ui/` for T-674: `MenuRow`/`RowHead`/`RowControls` (line 1 name + muted sub-line + status badge, line 2 price, station, switch, Edit/more inline, no wrap; a laptop grid via `md:contents` + `md:order-N`), `ToggleSwitch`, `Segmented`, `NeedsSetupBadge`, `ListToolbar` (search + Show select + icon-only Add on ONE phone row; chips on a laptop). Phone switch drops the On/Off word (the badge says it). | The Refills tab was the next slice of one-page menu setup; the phone rule came from seeing rows stack into four lines. Reuses existing domain functions and gates. | Yes: code only, no migration. **Audit fixes (3 Dec 2026):** flipping Meat to Side clears the refill's flavour link in the same write (the domain also refuses flavours on a side, and the menu projection ignores a link left on one); Side to Meat asks first, and an offline request queued before that flip (read from the edit's audit row, 10-minute grace, never above the side limit) is not refused; the refill switch acts on all of the refill's variants at the store; arrow keys and one tab stop on Meat \| Side; the Needs-setup list opens on tap; 44px Fix and name links on a phone. |
+| 512 | 2026-12-03 | **THE FLAVOURS AND À LA CARTE & ADD-ONS TABS, TWO PRICES ON EVERY ROW, AND BATCH ONLINE PRICING (T-672 S4 + S4b, no migration).** Ian: *"ala carte add ons must be linked to items marked as we sell … we sell on branch in wholesale must not clutter this list … the price has to be 2 prices linked, store and online … online prices must have a quick set up like store price +- peso or % … batch pricing set up for online so i can just mark items then apply store price +5 pesos."* | **Rulings built:** (1) **List scope** — an à la carte menu item is listed when its direct stock link points at a stock item "Sold à la carte" AT THIS STORE (`itemsRepo.sellabilityAt`, the per-store answer) or it is a made-here dish (recipe rule); **wholesale-only stock never appears**; a link to a stock item sold neither way is listed only while the item is ON, flagged `not_sold_here` ("Not marked Sold à la carte at Lipa. Fix it on the stock item", linking to the stock item); `no_stock` items are left out and counted under the list ("N items are left out", linking to the old store page). (2) **Two prices** — Store price is the inline cell; Online price shows its rule in words ("Store + ₱50", "Store − 1%", "Same as store", "₱160 (its own price)", "Not online") with the resolved peso amount beside it, computed by the one `resolveOfferPrice`, never re-stated. A small window changes it: Same as store (a peso rule of 0.00, so it FOLLOWS the store price) / + or − pesos / + or − percent / Not online (withdraws the online row). The Packages tab shows the same two prices. (3) **Batch** — `setOnlinePriceRuleBatch` (domain, `menu/online-price-batch.ts`): `set_menu_price` at the store first, then `setMenuOffer` per variant and per menu hour (the online row mirrors each store row's daypart; a non-super-admin is refused by the pairing rule in words), ONE transaction, all or nothing, the refusal names the first item ("Unpriced Tea: It has no store price here… Nothing was changed."), a rule that would take a price below zero is refused naming the item (not written and left to vanish online), one audit row per variant exactly as when set singly, and re-applying the same rule writes nothing. The screen: checkbox column + "Select all in <category>" + a bar "Online price for N items: Store price [+ −] [₱ %] [value] Apply" with a preview line per ticked row before Apply; Apply stays off until every line is good. (4) **Add-on switch** is `soldInPackageSession` (the flag the POS add-on picker reads) through `editMenuItem` (`manage_menu`); **Sold out today** is a thin adapter over `markSoldOut` / `clearSoldOut` (`record_sale` at the store, the same functions as the POS route), per size when a dish has several. (5) **Stock** column is `stockLedgerRepo.onHandByItemInStore`, "—" when untracked; auto-unavailable at zero stock stays T-673. (6) **Flavours tab** — the one T-653 list: add, rename, move up/down, on/off at this store with the price change (a new on starts at no change; the cell edits it on Enter), "Used by N refills · N packages", and Needs setup when a package that is ON here ticks a flavour that is OFF here (named, at most three). Retire and merge stay on the old flavours page (linked). **Not done:** per-store Edit window for an à la carte dish (Edit goes to the item page); a recipe dish shows no stock quantity. **Tests:** t672-s4-helpers, t672-s4-dom (unit); t672-s4-online-batch, t672-s4-items-loader (integration), each case with its mutant. | Yes: code only, no migration; the old pages still work. An online rule is set back with Same as store or Not online, and re-applying a batch rule writes nothing new. |
 
 ## 14. Amendment protocol
 
