@@ -85,6 +85,7 @@ export function RowActions({
   phoneMax = 3,
   more,
   moreOnLaptop,
+  openMore = false,
   children,
 }: {
   controls?: readonly RowControl[];
@@ -92,9 +93,11 @@ export function RowActions({
   more?: { name: string; items: readonly SheetItem[] };
   /** Show the ⋯ button on a laptop too (destructive, rarely used actions live behind it). Default: phone only. */
   moreOnLaptop?: boolean;
+  /** Start with the ⋯ sheet open (a refused save of an editor inside it came back with typed values, which must be visible). */
+  openMore?: boolean;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openMore);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:flex-nowrap max-md:gap-x-1 md:contents">
       {children}

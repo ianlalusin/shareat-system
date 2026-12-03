@@ -156,7 +156,7 @@ export default async function SalesChannelsSettingsPage({
       {active.length === 0 && (
         <Banner tone="warning">
           <strong>This store has no active sales channel, so it cannot trade.</strong> A sales day
-          has nowhere to land without one. Add the first below. For most stores that is a
+          has nowhere to land without one. Add the first with Add channel. For most stores that is a
           walk-in channel whose money reaches the till.
         </Banner>
       )}
@@ -313,7 +313,7 @@ function MoneyCell({
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
         <Badge tone="success" label="Reaches the till" />
-        <span className="max-md:hidden">Reaches the till on the day, like cash and cards.</span>
+        <span className="min-w-0 text-muted md:text-ink" data-money-sentence>Reaches the till on the day, like cash and cards.</span>
       </div>
     );
   }
@@ -321,7 +321,7 @@ function MoneyCell({
     <div className="min-w-0 space-y-1 text-sm">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <Badge tone="info" label="Settles later" />
-        <span className="max-md:hidden">{platformish ? 'Owed by the platform until it pays out.' : 'Owed to us until it is settled.'}</span>
+        <span className="min-w-0 text-muted md:text-ink" data-money-sentence>{platformish ? 'Owed by the platform until it pays out.' : 'Owed to us until it is settled.'}</span>
       </div>
       <details className="text-sm">
         <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted md:min-h-8">Settlement details</summary>

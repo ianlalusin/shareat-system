@@ -272,6 +272,10 @@ export default async function ExpenseCategoriesSettingsPage({
                 const mapped = accountByCode.get(c.accountCode ?? '');
                 const subs = subcategories.filter((s) => s.categoryId === c.id);
                 const controls: RowControl[] = [];
+                // A refused save of an editor that lives in the ⋯ sheet: open the sheet so the typed values are visible.
+                const sheetHoldsTyped = mapped
+                  ? typedFor(sp, EXPENSE_CATEGORY_ACCOUNT, c.id, actor.personId) !== null
+                  : !c.isSystem && typedFor(sp, EXPENSE_CATEGORY_RENAME, c.id, actor.personId) !== null;
                 const sheetItems: SheetItem[] = [];
                 // Phone row rule (Ian): at most 3 quick controls, the rest behind the three dots. Edit is the visible control; "Set account" and "Retire category" sit behind them,
                 // unless the category has NO account: then "Set account" is the visible control (it is what unblocks posting) and Edit moves behind the dots.
@@ -415,7 +419,7 @@ export default async function ExpenseCategoriesSettingsPage({
                 });
                 return (
                   <div className="md:flex md:items-center md:gap-2 md:whitespace-nowrap">
-                    <RowActions controls={controls} moreOnLaptop more={{ name: c.category, items: sheetItems }} />
+                    <RowActions controls={controls} moreOnLaptop openMore={sheetHoldsTyped} more={{ name: c.category, items: sheetItems }} />
                   </div>
                 );
               },

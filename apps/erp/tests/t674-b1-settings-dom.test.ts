@@ -80,7 +80,7 @@ describe('business rule groups are tabs routed by ?tab=', () => {
     expect(page).toContain('keys.find((k) => k === sp.tab) ?? keys[0]');
     expect(page).toContain('view.groups.find((g) => g.key === tab)');
     expect(page).not.toContain('view.groups.map((group) =>');
-    expect(page).not.toContain('crumb=');
+    expect(page).toContain('crumb={<><a href="/settings"');
   });
 });
 
@@ -105,5 +105,44 @@ describe('the Add dialogs hold the existing add forms, same action', () => {
     expect(page).toContain('action={setCategoryActiveAction}');
     expect(page).toContain('<DataTable');
     expect(page).toContain('<Toolbar');
+  });
+});
+
+describe('audit fixes (queue 79)', () => {
+  const src = (p: string) => readFileSync(join(__dirname, '..', 'src', p), 'utf8');
+  it('RowActions openMore starts the ⋯ sheet open so a refused editor inside it is visible; default stays closed [kills: openMore ignored, always open]', async () => {
+    const { RowActions } = await import('../src/components/ui/RowActions');
+    const more = { name: 'Rent', items: [{ key: 'a', node: h('p', { 'data-typed-editor': true }, 'editor') }] };
+    expect(mount(h(RowActions, { more, openMore: true })).querySelector('[data-typed-editor]')).not.toBeNull();
+    expect(mount(h(RowActions, { more })).querySelector('[data-typed-editor]')).toBeNull();
+  });
+  it('expense categories opens the sheet when the typed view sits in it [kills: openMore not passed, wrong form checked]', () => {
+    const page = src('app/settings/expense-categories/page.tsx');
+    expect(page).toContain('openMore={sheetHoldsTyped}');
+    expect(page).toMatch(/sheetHoldsTyped = mapped\s*\? typedFor\(sp, EXPENSE_CATEGORY_ACCOUNT[^\n]*\n\s*: !c\.isSystem && typedFor\(sp, EXPENSE_CATEGORY_RENAME/);
+  });
+  it('a rule save and a refusal both return to the rule\'s own tab, and the flash accepts every group [kills: {} nav, tab regex missing a group]', () => {
+    const actions = src('app/settings/business-rules/actions.ts');
+    expect(actions).toContain("const nav = { tab: key.split('.')[0] ?? '' }");
+    expect(actions.match(/redirectWithFlash\('\/settings\/business-rules', nav,/g)).toHaveLength(2);
+    expect(actions).not.toContain("redirectWithFlash('/settings/business-rules', {}");
+    const flash = src('lib/flash.ts');
+    for (const g of ['settlement', 'tax', 'pos', 'expenses', 'social', 'attendance', 'stock']) expect(flash.split(/\r?\n/).find((l) => l.trim().startsWith('tab: /'))).toContain(`|${g}`);
+  });
+  it('a rule with a scheduled change shows a "Changes on" badge beside its value and its tab counts "scheduled" [kills: badge dropped, attention dropped, wrong words]', () => {
+    const page = src('app/settings/business-rules/page.tsx');
+    expect(page).toContain('data-scheduled-badge');
+    expect(page).toContain('`Changes on ${showDay(');
+    expect(page).toContain('attention: g.items.filter((i) => i.scheduled.length > 0).length');
+    expect(page).toContain('attentionWords="scheduled"');
+    const html = renderToStaticMarkup(h(Tabs, { basePath: '/x', items: [{ key: 'tax', label: 'Tax', count: 2, attention: 1 }], current: 'tax', label: 'g', attentionWords: 'scheduled' }));
+    expect(html).toContain('1 scheduled');
+  });
+  it('sales channels: banner says "Add the first with Add channel"; the two money sentences show on a phone too [kills: old wording, max-md:hidden back]', () => {
+    const page = src('app/settings/sales-channels/page.tsx');
+    expect(page).toContain('Add the first with Add channel');
+    expect(page).not.toContain('Add the first below');
+    expect(page.match(/data-money-sentence/g)).toHaveLength(2);
+    expect(page).not.toMatch(/max-md:hidden">(Reaches the till on the day|\{platformish)/);
   });
 });

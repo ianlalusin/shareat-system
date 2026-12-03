@@ -3,8 +3,9 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { setBusinessRuleAction } from './actions';
-import { FLAG_OPTIONS, fromWords, inputValue, madeOn, rulesView, sharedDayWinners, showValue } from './lib';
+import { FLAG_OPTIONS, fromWords, inputValue, madeOn, rulesView, sharedDayWinners, showDay, showValue } from './lib';
 import { BUSINESS_RULE_EDIT, ruleRecordId } from './typed-forms';
+import { NAV_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { MoreLine } from './MoreLine';
 import { EditableRecord } from '@/components/forms';
@@ -37,18 +38,19 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
   const keys = view.groups.map((g) => g.key);
   const tab = keys.find((k) => k === sp.tab) ?? keys[0] ?? 'settlement';
   const group = view.groups.find((g) => g.key === tab) ?? view.groups[0];
-  const tabItems = view.groups.map((g) => ({ key: g.key, label: g.heading, count: g.items.length }));
+  const tabItems = view.groups.map((g) => ({ key: g.key, label: g.heading, count: g.items.length, attention: g.items.filter((i) => i.scheduled.length > 0).length }));
 
   return (
     <Page
       density="table"
       className="space-y-4"
       title="Business rules"
+      crumb={<><a href="/settings" className={NAV_LINK}>Settings</a> / Business rules</>}
       description="The figures the system checks money against. A new value starts on a day you choose; days before keep the old value."
     >
       <FlashBanner flash={sp} />
 
-      <Tabs basePath="/settings/business-rules" items={tabItems} current={tab} label="Business rule groups" />
+      <Tabs basePath="/settings/business-rules" items={tabItems} current={tab} label="Business rule groups" attentionWords="scheduled" />
 
       {group && (
         <section aria-label={group.heading} data-rules-tab={group.key} className="rounded-[20px] border border-surface-border bg-surface">
@@ -64,6 +66,9 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
                 <p className="text-right">
                   <span className="sr-only">In force today</span>
                   <span className="text-lg font-semibold tabular-nums">{showValue(item.unit, item.current)}</span>
+                  {item.scheduled.length > 0 && (
+                    <span data-scheduled-badge className="ml-2 align-middle"><Badge tone="info" label={`Changes on ${showDay(item.scheduled.map((c) => c.effectiveFrom).sort()[0]!)}`} /></span>
+                  )}
                 </p>
                 <div className="col-span-2 flex justify-end md:col-span-1">
                   <EditableRecord
