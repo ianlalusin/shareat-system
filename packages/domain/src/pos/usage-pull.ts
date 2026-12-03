@@ -211,7 +211,7 @@ export async function buildPlan(tx: Tx, actor: Actor, input: BuildPlanInput): Pr
   }
 
   // T-673 S1: a store that lowers stock at each sale has nothing for a pull to take, or it would count each sale twice. Whole store-day, decided by the FACT (a per-sale movement exists that day), not by today's flag.
-  if (await stockLoweredAtSaleOnDay(tx, input.storeId, salesDay.businessDate)) return fail(SENTENCES.perSale(await storeNameOf(tx, input.orgId, input.storeId), when(salesDay.businessDate)));
+  if (await stockLoweredAtSaleOnDay(tx, input.orgId, input.storeId, salesDay.businessDate)) return fail(SENTENCES.perSale(await storeNameOf(tx, input.orgId, input.storeId), when(salesDay.businessDate)));
   // T-375 S5-lite: the day's source. A typed day has no stored sold items (Q-D); none is fetched live.
   // T-382 R7: a feed day uses its STORED sold items whether or not the store is still linked (days imported before an
   // unlink stay as they are, stock usage included), so the link is no longer read for it.

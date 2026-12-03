@@ -28,7 +28,8 @@ import { posMappingRepo, posV2Repo, stockLayersRepo, stockLedgerRepo, stockLocat
 import { businessDayRange, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
 import { ruleValue } from '../business-rules/rules';
-import { audit } from './shared';
+import { readPosRules } from '../business-rules/pos-rules';
+import { audit, businessDateOf } from './shared';
 import { consume } from '../stock/consume';
 import { postConsumption } from '../stock/consumption-posting';
 import { closedStockPeriodSentence } from '../stock/period-guard';
@@ -59,15 +60,21 @@ export async function lowersStockAtEachSale(tx: Tx, orgId: string, storeId: stri
  * day's sales had already come off per sale and the pull took them again; switched on today, yesterday's pull was refused though nothing had been
  * taken.) If per-sale ran for only part of the day the whole day is still refused: count to correct the gap.
  */
-export async function stockLoweredAtSaleOnDay(tx: Tx, storeId: string, businessDate: string): Promise<boolean> {
-  const { start, end } = businessDayRange(businessDate as BusinessDate);
+export async function stockLoweredAtSaleOnDay(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<boolean> {
+  // The business day does NOT start at midnight: a sale at 02:10 belongs to the day before (`startHourDate`, hour = `pos.business_day_start_hour`).
+  // Window the day the same way, or a 02:10 sale lands in the NEXT calendar day's window and the pull of its own day counts the same sales again.
+  const { businessDayStartHour } = await readPosRules(tx, orgId, businessDate);
+  const range = businessDayRange(businessDate as BusinessDate);
+  const shift = businessDayStartHour * 3_600_000;
+  const start = new Date(range.start.getTime() + shift);
+  const end = new Date(range.end.getTime() + shift);
   return stockLedgerRepo.anyMovementOfSourceInRange(tx, storeId, SALE_STOCK_SOURCE_TYPE, start, end);
 }
 
 /** For the usage screen: does this store lower stock at each sale today? (A person who may not record stock movements here is simply told no.) */
 export async function storeLowersStockToday(tx: Tx, actor: Actor, storeId: string): Promise<boolean> {
   if (!(await can(tx, actor, 'record_stock_movement', { storeId }))) return false;
-  return lowersStockAtEachSale(tx, actor.orgId, storeId, toBusinessDate());
+  return lowersStockAtEachSale(tx, actor.orgId, storeId, await businessDateOf(tx, actor.orgId, storeId, undefined));
 }
 
 export interface SaleStockInput {

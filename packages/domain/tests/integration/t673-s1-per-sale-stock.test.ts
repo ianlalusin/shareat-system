@@ -16,7 +16,7 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 import { findingsRepo } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { autoPostDueUsageDrafts, buildPlan, storeLowersStockToday } from '@shareat/domain';
-import { lowerStockForSale } from '../../src/pos/sale-usage';
+import { lowerStockForSale, stockLoweredAtSaleOnDay } from '../../src/pos/sale-usage';
 import { applyPosEvents } from '../../src/pos/inbox';
 import { plainDay } from './_fixtures/t525-pos';
 import { asOrg, closeAll, sell, sql, world, type World } from './_fixtures/t531-day-close';
@@ -25,7 +25,8 @@ afterAll(async () => {
   await closeAll();
 });
 
-const TODAY = toBusinessDate();
+// The BUSINESS date of now, not the calendar date: the business day starts at 04:00 (pos.business_day_start_hour), so between midnight and 04:00 it is yesterday (CI ran 02:05 Manila).
+const TODAY = toBusinessDate(new Date(Date.now() - 4 * 3_600_000));
 // Offers and rules cannot be back-dated, so a sale's device time is ~now (like every POS test).
 const AT = () => new Date();
 
@@ -346,5 +347,37 @@ describe('T-673 S1 - late replay into a closed stock month', () => {
     expect(await saleMovements(f)).toHaveLength(1); // it was posted, today
     await run(TODAY);
     expect(await auditOf(f, 'pos.sale_stock_late_replay')).toHaveLength(1); // today's month is open: nothing more to say
+  });
+});
+
+describe('T-673 S1 - after midnight, before the business day starts (CI failure 4 Dec 02:05 Manila)', () => {
+  const nextDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10);
+
+  it('a sale at 02:10 the morning after still lowers stock, and its OWN day (not the next) is the one the pull leaves alone [kills: windowing the day at midnight instead of at the start hour]', async () => {
+    const { f } = await stocked({ cost: '100' });
+    // 02:10 Manila the day after TODAY is business day TODAY (04:00 start). Offers cannot be back-dated, so never earlier than now.
+    const at = new Date(Math.max(Date.now(), Date.parse(`${nextDay(TODAY)}T02:10:00+08:00`)));
+    await porkSale(f, 2, at);
+    const moves = await saleMovements(f);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]).toMatchObject({ quantity: '-0.400', kind: 'usage' });
+    const [m] = await sql<{ moved_at: Date }[]>`select moved_at from stock_movements where id = ${moves[0]!.id}`;
+    expect(m!.moved_at.getTime()).toBe(at.getTime());
+    expect(await asOrg(f.orgId, (tx) => stockLoweredAtSaleOnDay(tx, f.orgId, f.storeId, TODAY))).toBe(true);
+    expect(await asOrg(f.orgId, (tx) => stockLoweredAtSaleOnDay(tx, f.orgId, f.storeId, nextDay(TODAY)))).toBe(false);
+  });
+
+  it('the business-day window: 02:10 belongs to the day before, 04:00 starts the next [kills: no start-hour shift, either direction]', async () => {
+    const { f, roomId } = await stocked({ mode: 'test' });
+    const D = nextDay(TODAY);
+    const lowered = (day: string) => asOrg(f.orgId, (tx) => stockLoweredAtSaleOnDay(tx, f.orgId, f.storeId, day));
+    await fakeSaleMovement(f, roomId, new Date(`${nextDay(D)}T02:10:00+08:00`)); // business day D
+    expect(await lowered(D)).toBe(true);
+    expect(await lowered(nextDay(D))).toBe(false);
+    const { f: g, roomId: gRoom } = await stocked({ mode: 'test' }); // a second store: the ledger is append-only
+    const loweredG = (day: string) => asOrg(g.orgId, (tx) => stockLoweredAtSaleOnDay(tx, g.orgId, g.storeId, day));
+    await fakeSaleMovement(g, gRoom, new Date(`${nextDay(D)}T04:00:00+08:00`)); // exactly the start of business day D+1
+    expect(await loweredG(D)).toBe(false);
+    expect(await loweredG(nextDay(D))).toBe(true);
   });
 });
