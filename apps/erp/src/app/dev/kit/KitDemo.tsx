@@ -124,7 +124,7 @@ export function KitDemo() {
           columns={[
             { key: 'n', header: 'Name', cell: (r) => r.name },
             { key: 'p', header: 'Price', numeric: true, cell: (r) => r.price },
-            { key: 's', header: 'Status', cell: (r) => <StatusBadge status={r.on ? 'ready' : 'off'} /> },
+            { key: 's', header: 'Status', phoneRight: true, cell: (r) => <StatusBadge status={r.on ? 'ready' : 'off'} /> },
           ]}
         />
         <DataTable label="Empty" rows={[]} rowKey={(r: { id: string }) => r.id} emptyWords="No packages yet. Add one to start selling." columns={[]} />

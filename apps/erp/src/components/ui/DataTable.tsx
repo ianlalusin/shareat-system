@@ -10,6 +10,8 @@ export interface DataColumn<Row> {
   readonly header: string;
   /** A number column: right-aligned, tabular figures. */
   readonly numeric?: boolean;
+  /** On a phone this cell sits at the right of line 1, beside the name (the first column): a status badge. Other columns go on line 2. */
+  readonly phoneRight?: boolean;
   readonly cell: (row: Row) => ReactNode;
 }
 
@@ -38,8 +40,8 @@ export function DataTable<Row>({ label, columns, rows, rowKey, groupBy, state = 
   if (rows.length === 0) return <p data-table-state="empty" className={MESSAGE}>{emptyWords}</p>;
   let lastGroup: string | null = null;
   return (
-    <div className="rounded-[20px] border border-surface-border bg-surface">
-      <table aria-label={label} className="w-full border-collapse text-sm text-ink max-md:block">
+    <div className="rounded-[20px] border border-surface-border bg-surface max-md:overflow-hidden">
+      <table aria-label={label} data-phone-own className="w-full border-collapse text-sm text-ink max-md:block">
         <thead className="max-md:sr-only">
           <tr>
             {columns.map((c) => (
@@ -56,24 +58,23 @@ export function DataTable<Row>({ label, columns, rows, rowKey, groupBy, state = 
             if (g !== null && g !== lastGroup) {
               lastGroup = g;
               out.push(
-                <tr key={`group-${g}`} data-group-row className="max-md:block">
-                  <th colSpan={columns.length} scope="colgroup" className="border-t border-surface-border bg-canvas px-3 py-1.5 text-left text-xs font-semibold text-muted max-md:block">
+                <tr key={`group-${g}`} data-group-row className="max-md:block max-md:!h-auto">
+                  <th colSpan={columns.length} scope="colgroup" className="border-t border-surface-border bg-canvas px-3 py-1.5 text-left text-xs font-semibold text-muted max-md:block max-md:py-1">
                     {g}
                   </th>
                 </tr>,
               );
             }
             out.push(
-              <tr key={rowKey(row)} className="hover:bg-canvas max-md:block max-md:border-t max-md:border-surface-border max-md:py-1 md:h-[52px]">
-                {columns.map((c) => (
-                  <td
-                    key={c.key}
-                    data-label={c.header}
-                    className={`px-3 py-1 max-md:flex max-md:items-center max-md:justify-between max-md:gap-3 max-md:before:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)] md:border-t md:border-surface-border ${c.numeric ? 'tabular-nums md:text-right' : ''}`}
-                  >
-                    {c.cell(row)}
-                  </td>
-                ))}
+              <tr key={rowKey(row)} data-phone-row className="hover:bg-canvas max-md:flex max-md:!h-auto max-md:flex-wrap max-md:items-baseline max-md:gap-x-3 max-md:border-t max-md:border-surface-border max-md:px-3 max-md:py-1.5 max-md:after:order-1 max-md:after:basis-full max-md:after:content-[''] md:h-[52px]">
+                {columns.map((c, i) => {
+                  const phone = i === 0 ? 'max-md:min-w-0 max-md:flex-1 max-md:font-medium' : c.phoneRight ? 'max-md:shrink-0' : 'max-md:order-2 max-md:inline-flex max-md:items-baseline max-md:gap-1 max-md:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]';
+                  return (
+                    <td key={c.key} data-label={c.header} className={`px-3 py-1 max-md:px-0 max-md:py-0 ${phone} md:border-t md:border-surface-border ${c.numeric ? 'tabular-nums md:text-right' : ''}`}>
+                      {c.cell(row)}
+                    </td>
+                  );
+                })}
               </tr>,
             );
             return out;

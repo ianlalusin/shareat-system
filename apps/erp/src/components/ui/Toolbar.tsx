@@ -20,20 +20,20 @@ export interface ToolbarProps {
 
 export function Toolbar({ hidden, q, noun, show, chips, addHref, addLabel }: ToolbarProps) {
   return (
-    <div className="flex items-center gap-2">
-      <form method="get" className="flex min-w-0 flex-1 items-center gap-2 md:max-w-md">
+    <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+      <form method="get" data-toolbar-form className="contents md:flex md:min-w-0 md:max-w-md md:flex-1 md:items-center md:gap-2">
         {Object.entries(hidden).map(([k, v]) => (
           <input key={k} type="hidden" name={k} value={v} />
         ))}
-        <Input type="search" name="q" defaultValue={q} placeholder={`Search ${noun}`} aria-label={`Search ${noun}`} className="min-w-0 flex-1 max-sm:!w-auto md:min-w-48 md:flex-1" />
-        <Select name="show" defaultValue={show} aria-label="Show" className="shrink-0 max-sm:!w-24 md:hidden">
+        <Input type="search" name="q" defaultValue={q} placeholder={`Search ${noun}`} aria-label={`Search ${noun}`} className="min-w-0 max-md:order-1 max-md:!w-full max-md:basis-full md:min-w-48 md:flex-1" />
+        <Select name="show" defaultValue={show} aria-label="Show" className="shrink-0 max-md:order-2 max-md:!w-auto max-md:flex-1 md:hidden">
           {chips.map((c) => (
             <option key={c.key} value={c.key}>
               {c.label}
             </option>
           ))}
         </Select>
-        <button type="submit" aria-label="Search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-surface-border text-sm font-semibold hover:bg-canvas">
+        <button type="submit" aria-label="Search" className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-surface-border max-md:order-3 text-sm font-semibold hover:bg-canvas">
           <ActionIcon name="search" size={18} />
         </button>
       </form>
@@ -45,7 +45,7 @@ export function Toolbar({ hidden, q, noun, show, chips, addHref, addLabel }: Too
         ))}
       </nav>
       {addHref && addLabel && (
-        <Link href={addHref} aria-label={addLabel} title={addLabel} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-semibold text-surface md:ml-auto md:px-4">
+        <Link href={addHref} aria-label={addLabel} title={addLabel} className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-ink text-lg font-semibold text-surface max-md:order-4 md:ml-auto md:px-4">
           <ActionIcon name="plus" size={18} />
           <span className="sr-only md:not-sr-only md:ml-2 md:text-sm">{addLabel}</span>
         </Link>

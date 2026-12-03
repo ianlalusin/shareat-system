@@ -139,6 +139,22 @@ describe('DataTable', () => {
     expect(out).toContain('data-label="Price"');
     expect(out).toContain('text-right">Price');
   });
+  it('phone rows opt out of the avatar-card layer and lay out as name + right cell, then the rest inline [kills: avatar layer applied / no phone-own opt-out / phoneRight ignored]', () => {
+    const out = render({ columns: [...cols, { key: 's', header: 'Status', phoneRight: true, cell: () => 'On' }] });
+    expect(out).toContain('data-phone-own');
+    expect(out).toContain('max-md:flex-wrap');
+    expect(out).toMatch(/data-label="Status" class="[^"]*max-md:shrink-0/);
+    expect(out).toMatch(/data-label="Price" class="[^"]*max-md:order-2[^"]*max-md:inline-flex/);
+    expect(out).not.toContain('max-md:justify-between');
+    expect(out).not.toContain('data-card-avatar');
+  });
+  it('the phone-card enhancer leaves a data-phone-own table alone: no avatar attribute, no toggle cell [kills: enhancer ignores opt-out]', async () => {
+    const { enhancePhoneTables } = await import('../src/components/ui/phone-table-cards');
+    const host = document.createElement('div');
+    host.innerHTML = render();
+    enhancePhoneTables(host);
+    expect(host.querySelector('[data-card-avatar],[data-phone-cards],[data-card-toggle-cell]')).toBeNull();
+  });
   it('says loading, error and empty in words [kills: a state renders the table / silent empty]', () => {
     expect(render({ state: 'loading' })).toContain('Loading...');
     expect(render({ state: 'error' })).toContain('did not load');
@@ -181,6 +197,29 @@ describe('BulkBar', () => {
     await click(apply!);
     await click(clear!);
     expect([applied, cleared]).toEqual([1, 1]);
+  });
+});
+
+describe('BulkBar on a phone', () => {
+  const bar = () => renderToStaticMarkup(h(BulkBar, { count: 2, noun: 'item', actionLabel: 'Switch on', preview: 'A long sentence about what will happen.', onApply: () => undefined, onClear: () => undefined }));
+  it('stacks: the bar is a column on a phone, a row from md, and Clear + the action share one right-aligned 44px line [kills: bar stays a row / buttons not grouped / buttons under 44px]', () => {
+    const out = bar();
+    expect(out).toMatch(/<section[^>]*class="[^"]*flex-col[^"]*md:flex-row/);
+    expect(out).toMatch(/data-bulk-preview="true" class="[^"]*min-w-0[^"]*md:flex-1/);
+    expect(out).not.toMatch(/data-bulk-preview="true" class="[^"]*(?<!md:)flex-1/);
+    expect(out).toMatch(/data-bulk-actions="true" class="[^"]*justify-end[^"]*md:contents/);
+    expect((out.match(/<button[^>]*min-h-11/g) ?? []).length).toBe(2);
+  });
+});
+
+describe('Toolbar on a phone', () => {
+  it('search takes the whole first line; the select and the add button wrap to line 2 [kills: search squeezed / form not contents]', async () => {
+    const { Toolbar } = await import('../src/components/ui');
+    const out = renderToStaticMarkup(h(Toolbar, { hidden: {}, q: '', noun: 'packages', show: 'all', chips: [{ key: 'all', label: 'All', href: '/' }], addHref: '/x', addLabel: 'Add package' }));
+    expect(out).toMatch(/<form[^>]*class="contents md:flex/);
+    expect(out).toMatch(/class="[^"]*max-md:basis-full[^"]*" type="search"/);
+    expect(out).toMatch(/<select[^>]*class="[^"]*max-md:flex-1/);
+    expect(out).toMatch(/<div class="flex flex-wrap/);
   });
 });
 

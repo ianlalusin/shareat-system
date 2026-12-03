@@ -23,17 +23,19 @@ export function BulkBar({ count, noun, nounPlural, actionLabel, preview, onApply
   if (count <= 0) return null;
   const plural = nounPlural ?? `${noun}s`;
   return (
-    <section aria-label="Bulk action" data-bulk-bar className="sticky bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[20px] border border-surface-border bg-surface px-4 py-2 shadow-lg">
+    <section aria-label="Bulk action" data-bulk-bar className="sticky bottom-0 z-20 flex flex-col gap-1 rounded-[20px] md:flex-row md:flex-wrap md:items-center md:gap-x-4 border border-surface-border bg-surface px-4 py-2 shadow-lg">
       <p className="text-sm font-semibold tabular-nums">{`${count} ${count === 1 ? noun : plural} ticked`}</p>
-      <p data-bulk-preview className="min-w-0 flex-1 text-sm text-muted">
+      <p data-bulk-preview className="min-w-0 text-sm text-muted md:flex-1">
         {preview}
       </p>
-      <Button type="button" variant="ghost" icon={null} onClick={onClear} disabled={busy}>
-        Clear
-      </Button>
-      <Button type="button" variant="primary" icon={null} onClick={onApply} disabled={busy}>
-        {busy ? 'Working...' : actionLabel}
-      </Button>
+      <div data-bulk-actions className="flex items-center justify-end gap-2 md:contents">
+        <Button type="button" variant="ghost" icon={null} onClick={onClear} disabled={busy}>
+          Clear
+        </Button>
+        <Button type="button" variant="primary" icon={null} onClick={onApply} disabled={busy}>
+          {busy ? 'Working...' : actionLabel}
+        </Button>
+      </div>
     </section>
   );
 }

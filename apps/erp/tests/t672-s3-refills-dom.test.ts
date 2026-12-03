@@ -212,13 +212,14 @@ describe('shared compact row pieces (phone = two lines)', () => {
     expect(host.textContent).toContain('Needs setup · 2');
     expect([...host.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/a', '/b']);
   });
-  it('Toolbar on a phone is ONE row: search, a Show select and the add button as a named icon [kills: wrapping toolbar / add button with no name]', async () => {
+  it('Toolbar on a phone is TWO lines (T-674 S0 fix): search alone, then the Show select + add button as a named icon [kills: search squeezed on line 1 / add button with no name]', async () => {
     const host = await mount(
       h(Toolbar, { hidden: { store: 's', tab: 'refills' }, q: '', noun: 'refills', show: 'all', chips: [{ key: 'all', label: 'All', href: '/x' }, { key: 'off', label: 'Off', href: '/y' }], addHref: '/add', addLabel: 'Add refill' }),
     );
     const bar = host.firstElementChild as HTMLElement;
     expect(bar.className).not.toContain('flex-col');
-    expect(bar.className).not.toContain('flex-wrap');
+    expect(bar.className).toContain('flex-wrap'); // line 1 = search at full width, line 2 = select + add
+    expect(host.querySelector('input[type="search"]')!.className).toContain('max-md:basis-full');
     expect(host.querySelector('select[name="show"]')!.className).toContain('md:hidden');
     expect(host.querySelector('nav')!.className).toContain('hidden');
     expect(host.querySelector('a[href="/add"]')!.getAttribute('aria-label')).toBe('Add refill');

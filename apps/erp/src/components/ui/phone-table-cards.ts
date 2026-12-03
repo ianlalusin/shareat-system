@@ -150,6 +150,7 @@ function summarizeRow(table: HTMLTableElement, row: HTMLTableRowElement) {
 }
 
 function enhanceTable(table: HTMLTableElement) {
+  if (table.hasAttribute('data-phone-own')) return; // the kit DataTable lays out its own phone rows
   const rows = Array.from(table.rows).filter(row => row.closest('table') === table);
   const headRows = rows.filter(row => row.parentElement === table.tHead);
   const headers = cellGrid(headRows);
