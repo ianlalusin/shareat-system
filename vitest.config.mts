@@ -77,6 +77,7 @@ const alias = {
   '@shareat/domain/pos/id-mask': `${root}packages/domain/src/pos/id-mask.ts`,
   // T-651 - the menu order rule, a db-free leaf the POS tablet bundle imports; exact entry before the bare name.
   '@shareat/domain/menu/order': `${root}packages/domain/src/menu/order.ts`,
+  '@shareat/domain/menu/online-price-rule': `${root}packages/domain/src/menu/online-price-rule.ts`,
   '@shareat/domain': `${root}packages/domain/src/index.ts`,
   // ⚠️ The subpath goes BEFORE the bare name: these are exact-match aliases applied in order, and
   // T-237's `@shareat/auth/errors` leaf (the error classes without `@shareat/db` behind them) is

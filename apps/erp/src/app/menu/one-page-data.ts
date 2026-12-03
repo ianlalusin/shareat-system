@@ -8,6 +8,8 @@ import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
 import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, type SellsItem, type SellsSlot } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { listOverviewItems } from './lib';
+import { loadFlavours, loadItems, type FlavourRow, type ItemRow } from './items-data';
+import { onlineViewOf, type OnlineView } from './online-data';
 import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type HiddenRefill, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
 
 export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen'] as const;
@@ -70,6 +72,8 @@ export interface PackageRow {
   willSee: WillSee;
   /** Active refills the package lists that the tablet hides here, with why. */
   hidden: HiddenRefill[];
+  /** The online price: its rule in words and the peso amount (T-672 S4: two prices on every screen). */
+  online: OnlineView;
 }
 
 /** One refill item at this store (Refills tab). A refill is free: it has no price, so "no price here" cannot apply to it. */
@@ -100,11 +104,19 @@ export interface OnePageData {
   canPair: boolean;
   canKitchen: boolean;
   canManage: boolean;
+  /** `record_sale` at this store: may mark an item sold out today. */
+  canSell: boolean;
   otherStores: { id: string; name: string }[];
   packages: PackageRow[];
   refills: RefillRow[];
   refillChoices: RefillChoice[];
   flavourChoices: FlavourChoice[];
+  items: ItemRow[];
+  itemCategories: { id: string; name: string }[];
+  /** À la carte dishes left off the Items list on purpose (wholesale-only or no stock link). */
+  itemsLeftOut: number;
+  flavours: FlavourRow[];
+  flavourGroupId: string | null;
   counts: Record<MenuTab, number | null>;
   setupCounts: Record<MenuTab, number>;
 }
@@ -112,7 +124,7 @@ export interface OnePageData {
 const first = <T>(xs: readonly T[]): T | undefined => xs[0];
 
 export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; name: string }, stores: { id: string; name: string }[]): Promise<OnePageData> {
-  const [sells, overview, kitchen, catalog, daypartRows, canPrice, canKitchen, canManage] = await Promise.all([
+  const [sells, overview, kitchen, catalog, daypartRows, canPrice, canKitchen, canManage, canSell] = await Promise.all([
     loadStoreSells(tx, actor.orgId, store.id, stores),
     listOverviewItems(tx, actor.orgId, store.id),
     listKitchenSetup(tx, actor, { storeId: store.id }),
@@ -121,7 +133,9 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     can(tx, actor, 'set_menu_price', { storeId: store.id }),
     can(tx, actor, 'manage_store_settings', { storeId: store.id }),
     can(tx, actor, 'manage_menu', {}),
+    can(tx, actor, 'record_sale', { storeId: store.id }),
   ]);
+  const offers = await menuRepo.offersInForce(tx, store.id, await menuRepo.dbNow(tx));
   const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
   const hours = daypartRows.filter((d) => d.status === 'active');
 
@@ -223,6 +237,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
       status: rowStatus(i.on, problems),
       willSee: customersWillSee({ refillItemIds: servable }, willSeeItems),
       hidden,
+      online: onlineViewOf(offers, main.variantId, slots),
     });
   }
 
@@ -268,7 +283,9 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
   }
   refillRowsFull.sort((a, b) => compareMenuOrder({ sortOrder: a.sortOrder, name: a.name, id: a.itemId }, { sortOrder: b.sortOrder, name: b.name, id: b.itemId }));
   const refillRows = refillRowsFull.map((r) => ({ on: r.on, problems: r.problems }));
-  const itemRows = others('a_la_carte');
+  const itemsData = await loadItems({ tx, orgId: actor.orgId, store, sells, catalog, stationOf, missingRule, retiredCategory, offers, ctx, canPair, canPrice });
+  const itemRows = itemsData.items.map((r) => ({ on: r.on, problems: r.problems }));
+  const flavourData = await loadFlavours(tx, actor.orgId, store, catalog, new Set(packages.filter((p) => p.on).map((p) => p.itemId)));
   const packageRows = packages.map((p) => ({ on: p.on, problems: p.problems }));
 
   return {
@@ -280,12 +297,18 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     canPair,
     canKitchen,
     canManage,
+    canSell,
     otherStores: stores.filter((x) => x.id !== store.id),
     packages,
     refills: refillRowsFull,
     refillChoices,
     flavourChoices,
+    items: itemsData.items,
+    itemCategories: itemsData.categories,
+    itemsLeftOut: itemsData.leftOut,
+    flavours: flavourData.rows,
+    flavourGroupId: flavourData.groupId,
     counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: null, kitchen: null },
-    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: 0, items: needsSetupCount(itemRows), hours: 0, kitchen: 0 },
+    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: 0 },
   };
 }

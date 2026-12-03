@@ -51,7 +51,8 @@ export type SetupCode =
   | 'refill_not_here'
   | 'no_flavours_ticked'
   | 'category_retired'
-  | 'no_hours_price';
+  | 'no_hours_price'
+  | 'not_sold_here';
 
 export interface SetupProblem {
   code: SetupCode;
@@ -88,6 +89,8 @@ export interface SetupRow {
   refillIsSide?: boolean;
   /** Names of menu hours at this store in which the item has no price (only when the store prices by hours). */
   hoursWithoutPrice: readonly string[];
+  /** À la carte: the stock item it takes from is NOT marked "Sold à la carte" at this store (T-672 S4 amendment). `stockItemId` is where the fix is made. */
+  notSoldHere?: { stockItemId: string } | null;
 }
 
 export interface SetupContext {
@@ -162,6 +165,9 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
   }
   if (row.itemType !== 'refill' && row.hoursWithoutPrice.length > 0) {
     out.push({ code: 'no_hours_price', words: `No price for ${row.hoursWithoutPrice.join(' and ')} at ${at}.`, fixHref: row.itemType === 'package' ? edit : tab(ctx.storeId, 'items'), info: false });
+  }
+  if (row.notSoldHere) {
+    out.push({ code: 'not_sold_here', words: `Not marked Sold à la carte at ${at}. Fix it on the stock item.`, fixHref: `/items/${row.notSoldHere.stockItemId}`, info: false });
   }
   return out;
 }

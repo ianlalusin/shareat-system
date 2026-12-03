@@ -166,6 +166,7 @@ const pkg: PackageRow = {
   status: 'needs_setup',
   willSee: { meats: ['Pork'], sides: [] },
   hidden: [],
+  online: { text: 'Same as store', amount: '299.00', kind: 'same', figure: '' },
 };
 const refillChoices = [
   { id: 'r-pork', name: 'Pork', isSide: false, sortOrder: 20, blockedHere: null, blockedKind: null },

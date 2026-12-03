@@ -13,6 +13,7 @@
     "./pos/refill-pacing": "./src/pos/refill-pacing.ts",
     "./pos/id-mask": "./src/pos/id-mask.ts",
     "./menu/order": "./src/menu/order.ts",
+    "./menu/online-price-rule": "./src/menu/online-price-rule.ts",
     "./money-lines": "./src/shared/money-lines.ts",
     "./money-input": "./src/shared/money-input.ts",
     "./item-code": "./src/items/code.ts",

@@ -426,6 +426,8 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'payroll/statutory-payments/new/page.tsx': { count: 1, reason: `lineAmount per agency: ${REPEATED}` },
   // T-672 S2 — the one-page menu's controlled client fields: no form, no CheckedForm. Each saves through a server action that returns its refusal in words, and the domain re-checks the same MENU_PRICE_RULES before any write.
   'menu/EditPackageWindow.tsx': { count: 4, reason: 'controlled window fields (price, guests covered, extra guest, sort order) saved by savePackageSetupAction; the domain field rules run on the server before any write' },
+  'menu/ItemControls.tsx': { count: 2, reason: 'controlled amount fields (the online price window and the batch bar), saved by onlinePriceAction through setOnlinePriceRuleBatch, which parses the figure and refuses a bad one in words before any write; the preview shows it live' },
+  'menu/FlavourControls.tsx': { count: 3, reason: 'controlled inline fields (the price change at this store, the flavour name in Rename and in Add), saved by flavourSwitchAction / renameFlavourTabAction / addFlavourTabAction, which run MENU_OPTION_PRICE_RULES / MENU_OPTION_VALUE_RULES on the server before any write' },
   'menu/PackageControls.tsx': { count: 1, reason: 'the inline price cell: one controlled input, Enter saves through quickPriceAction, which runs MENU_PRICE_RULES and says a refusal under the cell' },
   'sales-days/SalesDayForm.tsx': { count: 2, reason: 'channel_* / tender_*: no field rule — judged by the salesDay.channels.tickedOrTyped business rule (T-504) and the domain parser' },
 };

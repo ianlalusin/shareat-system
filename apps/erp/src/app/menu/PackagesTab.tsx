@@ -5,10 +5,11 @@
 import { Badge, cell, MenuRow, NeedsSetupBadge, RowControls, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
 import { EditPackageWindow } from './EditPackageWindow';
 import { KitchenPick, MoreActions, PriceCell, RowMore, RowSwitch } from './PackageControls';
+import { OnlinePriceCell } from './ItemControls';
 import { hiddenLine, PAIR_WORDS, willSeeLines } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.4fr)_minmax(8.5rem,1.6fr)_4.5rem_7.5rem_6.5rem_7.5rem_5.5rem_6.5rem] md:items-center md:gap-x-2';
+const GRID = 'md:grid md:grid-cols-[minmax(7.5rem,1.4fr)_minmax(8.5rem,1.6fr)_6.5rem_4.5rem_7.5rem_6.5rem_7.5rem_5.5rem_6.5rem] md:items-center md:gap-x-2';
 
 function Status({ row }: { row: PackageRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
@@ -43,7 +44,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
       key: 'on',
       phoneClass: 'ml-auto',
       node: (
-        <div className={`ml-auto md:ml-0 ${cell(7)}`}>
+        <div className={`ml-auto md:ml-0 ${cell(8)}`}>
           <RowSwitch storeId={data.storeId} name={p.name} variantId={p.variantId} on={p.on} slots={p.slots} lockedBecause={flipLock} />
         </div>
       ),
@@ -51,7 +52,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
     {
       key: 'edit',
       node: (
-        <div className={`flex items-center gap-1 ${cell(8)}`}>
+        <div className={`flex items-center gap-1 ${cell(9)}`}>
           <EditPackageWindow
             storeId={data.storeId}
             storeName={data.storeName}
@@ -71,9 +72,17 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
       ),
     },
     {
+      key: 'online',
+      node: (
+        <div className={`min-w-0 ${cell(3)}`}>
+          <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} />
+        </div>
+      ),
+    },
+    {
       key: 'kitchen',
       node: (
-        <div className={`min-w-0 md:flex-none ${cell(4)}`}>
+        <div className={`min-w-0 md:flex-none ${cell(5)}`}>
           <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} />
         </div>
       ),
@@ -87,6 +96,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
       <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
         <span>Package</span>
         <span>Price per head</span>
+        <span>Online price</span>
         <span>Hours</span>
         <span>Kitchen</span>
         <span>Refills · flavours</span>
@@ -112,7 +122,7 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                   <p className="truncate text-xs text-muted md:hidden">{`${p.hoursText} · ${countsWords(p)}`}</p>
                   {hiddenLine(data.storeName, p.hidden) && <p className="truncate text-xs text-muted">{hiddenLine(data.storeName, p.hidden)}</p>}
                 </div>
-                <span className={`shrink-0 ${cell(6)}`}>
+                <span className={`shrink-0 ${cell(7)}`}>
                   <Status row={p} />
                 </span>
               </RowHead>
@@ -121,14 +131,15 @@ export function PackagesTab({ data, rows, openEdit }: { data: OnePageData; rows:
                 more={{
                   name: p.name,
                   items: [
+                    { key: 'online', label: 'Online price', value: `${p.online.text}${p.online.amount ? ` · ₱${p.online.amount.replace(/.00$/, '')}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={p.name} variantIds={p.variantIds} view={p.online} storePrice={p.slots[0]?.amount ?? null} lockedBecause={priceLock(data, p)} /> },
                     { key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === p.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={p.itemId} stationId={p.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} /> },
                     { key: 'edit', node: <SheetEditButton id={p.itemId} label="Edit package" /> },
                     { key: 'more', node: <div className="flex flex-col"><MoreActions storeId={data.storeId} itemId={p.itemId} name={p.name} variantId={p.variantId} slots={p.slots} otherStores={data.otherStores} canPrice={data.canPrice} canManage={data.canManage} /></div> },
                   ] satisfies SheetItem[],
                 }}
               >
-                <span className={`hidden text-xs md:inline ${cell(3)}`}>{p.hoursText}</span>
-                <span className={`hidden text-xs tabular-nums md:inline ${cell(5)}`}>{countsWords(p)}</span>
+                <span className={`hidden text-xs md:inline ${cell(4)}`}>{p.hoursText}</span>
+                <span className={`hidden text-xs tabular-nums md:inline ${cell(6)}`}>{countsWords(p)}</span>
               </RowControls>
             </MenuRow>
           );

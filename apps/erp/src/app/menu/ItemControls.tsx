@@ -1,0 +1,363 @@
+'use client';
+
+/**
+ * T-672 S4 - the controls of the À la carte & add-ons tab that are not shared with Packages: the ONLINE price (its rule in words, the peso amount, and a small window to
+ * change it), the Add-on and Sold out today switches, and the batch bar ("Online price for 6 items: Store price + 5 Apply", with a preview before Apply).
+ * Each calls one server action and shows its answer in words; none leaves the page.
+ */
+import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
+import { Button, Checkbox, Dialog, Segmented, Select, ToggleSwitch } from '@/components/ui';
+import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
+import { addonFlagAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
+import type { RowResult } from './package-actions';
+import { batchPreview, itemsWords, ruleFromFields, ruleToFields, type PreviewRow, type RuleFields } from './items-helpers';
+import type { OnlineView } from './online-data';
+
+const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
+
+function useAnswer() {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const run = (call: () => Promise<RowResult>, onOk?: (r: RowResult & { ok: true }) => void): void => {
+    setError(null);
+    start(async () => {
+      const r = await call();
+      if (r.ok) onOk?.(r);
+      else setError(r.error);
+    });
+  };
+  return { pending, error, run, clear: () => setError(null) };
+}
+
+/** The form the online-price action reads, from the typed fields. */
+function ruleForm(storeId: string, variantIds: readonly string[], rule: OnlineRule): FormData {
+  const fd = new FormData();
+  fd.set('storeId', storeId);
+  for (const id of variantIds) fd.append('variantId', id);
+  const f = ruleToFields(rule);
+  fd.set('kind', f.kind);
+  fd.set('value', f.value);
+  return fd;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The online price cell
+// ---------------------------------------------------------------------------------------------------------------------
+export interface OnlinePriceCellProps {
+  storeId: string;
+  name: string;
+  /** Every variant of the row (a package or dish has almost always one). */
+  variantIds: string[];
+  view: OnlineView;
+  /** The store price the rule follows (first menu hour); null = none here yet. */
+  storePrice: string | null;
+  lockedBecause: string | null;
+}
+
+const KINDS: { value: RuleFields['kind']; label: string }[] = [
+  { value: 'same', label: 'Same as store' },
+  { value: 'pesos', label: 'Store price + or − pesos' },
+  { value: 'percent', label: 'Store price + or − percent' },
+  { value: 'not_online', label: 'Not online' },
+];
+
+/** The online price as the row shows it: the rule in words, the peso amount beside it, and "Change" for the small window. */
+export function OnlinePriceCell({ storeId, name, variantIds, view, storePrice, lockedBecause }: OnlinePriceCellProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex min-w-0 flex-col" data-online-cell>
+      <button
+        type="button"
+        className="inline-flex min-h-11 min-w-0 flex-col items-start justify-center rounded-[8px] px-1 text-left text-xs hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink md:min-h-9"
+        aria-label={`Online price of ${name}: ${view.text}${view.amount ? `, ${peso(view.amount)}` : ''}. Change`}
+        title={lockedBecause ?? 'Change the online price'}
+        onClick={() => setOpen(true)}
+      >
+        <span className="truncate">{view.text}</span>
+        {view.amount !== null && <span className="font-semibold tabular-nums">{peso(view.amount)}</span>}
+      </button>
+      {open && <OnlineWindow storeId={storeId} name={name} variantIds={variantIds} view={view} storePrice={storePrice} lockedBecause={lockedBecause} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecause, onClose }: OnlinePriceCellProps & { onClose: () => void }) {
+  const startKind: RuleFields['kind'] = view.kind === 'none' ? 'not_online' : view.kind === 'own' ? 'same' : view.kind;
+  const [kind, setKind] = useState<RuleFields['kind']>(startKind);
+  const [sign, setSign] = useState<'+' | '-'>(view.figure.startsWith('-') ? '-' : '+');
+  const [value, setValue] = useState(view.figure.replace(/^[-+]/, ''));
+  const { pending, error, run } = useAnswer();
+  const parsed = ruleFromFields({ kind, sign, value });
+  const after = parsed.ok && storePrice !== null ? previewOnlinePrice(storePrice, parsed.rule) : null;
+  const save = (): void => {
+    if (!parsed.ok) return;
+    run(() => onlinePriceAction(ruleForm(storeId, variantIds, parsed.rule)), onClose);
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="sm"
+      title={`Online price: ${name}`}
+      description={storePrice === null ? 'It has no store price here yet.' : `The store price is ${peso(storePrice)}. The online price follows it automatically when it changes.`}
+      footer={
+        <>
+          {error && (
+            <p role="alert" className="w-full text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <Button type="button" variant="secondary" icon={null} onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="button" variant="primary" icon="save" disabled={pending || lockedBecause !== null || !parsed.ok} title={lockedBecause ?? undefined} onClick={save}>
+            Save online price
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3 text-sm">
+        <Select aria-label="How the online price follows the store price" value={kind} onChange={(e) => setKind(KINDS.find((k) => k.value === e.target.value)?.value ?? 'same')} className="w-full">
+          {KINDS.map((k) => (
+            <option key={k.value} value={k.value}>
+              {k.label}
+            </option>
+          ))}
+        </Select>
+        {(kind === 'pesos' || kind === 'percent') && (
+          <div className="flex items-center gap-2">
+            <Segmented
+              label="Add or take off"
+              value={sign}
+              options={[
+                { value: '+', label: '+' },
+                { value: '-', label: '−' },
+              ]}
+              onPick={setSign}
+            />
+            <span aria-hidden="true">{kind === 'pesos' ? '₱' : '%'}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label={kind === 'pesos' ? 'Pesos to add or take off' : 'Percent to add or take off'}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              data-erp-control="single"
+              className="min-h-11 w-full max-w-24 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            />
+          </div>
+        )}
+        {!parsed.ok && <p className="text-xs text-muted">{parsed.error}</p>}
+        {parsed.ok && storePrice !== null && kind !== 'not_online' && (
+          <p className="text-sm" role="status">
+            {after === null ? 'That would take the price below zero.' : `Customers pay ${peso(after)} online.`}
+          </p>
+        )}
+        {kind === 'not_online' && <p className="text-xs text-muted">Not shown on the website or the app.</p>}
+        {lockedBecause && <p className="text-xs text-muted">{lockedBecause}</p>}
+      </div>
+    </Dialog>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Switches
+// ---------------------------------------------------------------------------------------------------------------------
+export function AddonSwitch({ itemId, name, on, lockedBecause }: { itemId: string; name: string; on: boolean; lockedBecause: string | null }) {
+  const { pending, error, run } = useAnswer();
+  const flip = (): void => {
+    const fd = new FormData();
+    fd.set('itemId', itemId);
+    fd.set('mode', on ? 'off' : 'on');
+    run(() => addonFlagAction(fd));
+  };
+  return (
+    <div className="flex flex-col items-start">
+      <ToggleSwitch on={on} label={`${name} is an add-on`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+      {error && (
+        <p role="alert" className="max-w-56 text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function SoldOutSwitch({ storeId, itemId, variantId, name, soldOut, lockedBecause }: { storeId: string; itemId: string; variantId: string | null; name: string; soldOut: boolean; lockedBecause: string | null }) {
+  const { pending, error, run } = useAnswer();
+  const flip = (): void => {
+    const fd = new FormData();
+    fd.set('storeId', storeId);
+    fd.set('itemId', itemId);
+    fd.set('variantId', variantId ?? '');
+    fd.set('soldOut', soldOut ? '0' : '1');
+    run(() => soldOutTodayAction(fd));
+  };
+  return (
+    <div className="flex flex-col items-start">
+      <ToggleSwitch on={soldOut} label={`${name} sold out today`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+      {error && (
+        <p role="alert" className="max-w-56 text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Batch online pricing: tick rows, then one bar
+// ---------------------------------------------------------------------------------------------------------------------
+interface BatchState {
+  selected: ReadonlySet<string>;
+  toggle: (id: string) => void;
+  setMany: (ids: readonly string[], on: boolean) => void;
+  clear: () => void;
+}
+const BatchCtx = createContext<BatchState | null>(null);
+
+export function BatchProvider({ children }: { children: ReactNode }) {
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const state = useMemo<BatchState>(
+    () => ({
+      selected,
+      toggle: (id) =>
+        setSelected((cur) => {
+          const next = new Set(cur);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        }),
+      setMany: (ids, on) =>
+        setSelected((cur) => {
+          const next = new Set(cur);
+          for (const id of ids) if (on) next.add(id);
+          else next.delete(id);
+          return next;
+        }),
+      clear: () => setSelected(new Set()),
+    }),
+    [selected],
+  );
+  return <BatchCtx.Provider value={state}>{children}</BatchCtx.Provider>;
+}
+
+const useBatch = (): BatchState => {
+  const v = useContext(BatchCtx);
+  if (!v) throw new Error('BatchProvider is missing');
+  return v;
+};
+
+export function RowCheck({ id, name, disabledBecause }: { id: string; name: string; disabledBecause: string | null }) {
+  const b = useBatch();
+  return (
+    <span title={disabledBecause ?? undefined}>
+      <Checkbox label={<span className="sr-only">{`Select ${name}`}</span>} checked={b.selected.has(id)} disabled={disabledBecause !== null} onChange={() => b.toggle(id)} />
+    </span>
+  );
+}
+
+/** "Select all in <category>": ticks every row of the category that is showing; ticks nothing the search has hidden. */
+export function SelectCategory({ ids, category }: { ids: string[]; category: string }) {
+  const b = useBatch();
+  const all = ids.length > 0 && ids.every((id) => b.selected.has(id));
+  return (
+    <button type="button" className="min-h-11 text-xs font-normal normal-case text-muted underline underline-offset-4 hover:text-ink md:min-h-6" onClick={() => b.setMany(ids, !all)}>
+      {all ? `Clear ${category}` : `Select all in ${category}`}
+    </button>
+  );
+}
+
+export function BatchBar({ storeId, rows, lockedBecause }: { storeId: string; rows: PreviewRow[]; lockedBecause: string | null }) {
+  const b = useBatch();
+  const [sign, setSign] = useState<'+' | '-'>('+');
+  const [unit, setUnit] = useState<'pesos' | 'percent'>('pesos');
+  const [value, setValue] = useState('');
+  const { pending, error, run, clear } = useAnswer();
+  const [said, setSaid] = useState<string | null>(null);
+  const ticked = rows.filter((r) => b.selected.has(r.id));
+  if (ticked.length === 0 && !said) return null;
+  const parsed = ruleFromFields({ kind: unit, sign, value });
+  const lines = parsed.ok ? batchPreview(ticked, parsed.rule) : [];
+  const blocked = lockedBecause ?? (!parsed.ok ? parsed.error : lines.some((l) => l.problem) ? 'Untick the items marked in red: they have no store price here, or the price would go below zero.' : null);
+  const apply = (): void => {
+    if (!parsed.ok) return;
+    setSaid(null);
+    run(
+      () => onlinePriceAction(ruleForm(storeId, ticked.map((r) => r.id), parsed.rule)),
+      (r) => {
+        setSaid(r.message);
+        b.clear();
+        setValue('');
+      },
+    );
+  };
+  return (
+    <section aria-label="Online price for the ticked items" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-3 shadow-lg max-sm:bottom-20">
+      {ticked.length > 0 && (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold">{`Online price for ${itemsWords(ticked.length)}:`}</span>
+            <span className="rounded-full bg-canvas px-2 py-1 text-xs">Store price</span>
+            <Segmented
+              label="Add or take off"
+              value={sign}
+              options={[
+                { value: '+', label: '+' },
+                { value: '-', label: '−' },
+              ]}
+              onPick={(v) => {
+                setSign(v);
+                clear();
+              }}
+            />
+            <Segmented
+              label="Pesos or percent"
+              value={unit}
+              options={[
+                { value: 'pesos', label: '₱' },
+                { value: 'percent', label: '%' },
+              ]}
+              onPick={setUnit}
+            />
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label="Amount to add or take off"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              data-erp-control="single"
+              className="min-h-11 w-full max-w-20 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            />
+            <Button type="button" variant="primary" icon={null} disabled={pending || blocked !== null} title={blocked ?? undefined} onClick={apply}>
+              Apply
+            </Button>
+            <Button type="button" variant="secondary" icon={null} disabled={pending} onClick={() => b.clear()}>
+              Clear ticks
+            </Button>
+          </div>
+          {parsed.ok && (
+            <ul aria-label="Preview" className="max-h-32 space-y-0.5 overflow-auto text-xs">
+              {lines.map((l) => (
+                <li key={l.id} className={l.problem ? 'text-danger' : 'text-muted'}>
+                  {l.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!parsed.ok && value !== '' && <p className="text-xs text-muted">{parsed.error}</p>}
+        </>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      {said && !error && (
+        <p role="status" className="text-sm text-success">
+          {said}
+        </p>
+      )}
+    </section>
+  );
+}

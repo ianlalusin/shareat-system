@@ -1,0 +1,416 @@
+// @vitest-environment happy-dom
+/**
+ * T-672 S4 / S4b - the À la carte & add-ons and Flavours tabs in a real DOM. Server actions are stubbed: what is under test is what the person sees and what is sent.
+ * Each case says [kills: ...] the mutant it goes red on.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, createElement as h } from 'react';
+import { createRoot } from 'react-dom/client';
+
+const { calls, state, make } = vi.hoisted(() => {
+  const calls: { name: string; fd: FormData }[] = [];
+  const state: { answer: { ok: true; message: string; note?: string } | { ok: false; error: string } } = { answer: { ok: true, message: 'ok' } };
+  const make = (name: string) => async (fd: FormData) => {
+    calls.push({ name, fd });
+    return state.answer;
+  };
+  return { calls, state, make };
+});
+vi.mock('../src/app/menu/package-actions', () => ({
+  quickPriceAction: make('price'),
+  quickSwitchAction: make('switch'),
+  quickKitchenAction: make('kitchen'),
+  savePackageSetupAction: make('save'),
+  copyPriceToStoreAction: make('copy'),
+  movePackageAction: make('move'),
+}));
+vi.mock('../src/app/menu/item-actions', () => ({
+  onlinePriceAction: make('online'),
+  soldOutTodayAction: make('soldout'),
+  addonFlagAction: make('addon'),
+  startFlavourListTabAction: make('startFlavours'),
+  addFlavourTabAction: make('addFlavour'),
+  renameFlavourTabAction: make('renameFlavour'),
+  flavourSwitchAction: make('flavourSwitch'),
+  moveFlavourAction: make('moveFlavour'),
+}));
+vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], className: p.className }, p.children as never) }));
+
+import { ItemsTab } from '../src/app/menu/ItemsTab';
+import { FlavoursTab } from '../src/app/menu/FlavoursTab';
+import { OnlinePriceCell, AddonSwitch, SoldOutSwitch } from '../src/app/menu/ItemControls';
+import type { OnePageData } from '../src/app/menu/one-page-data';
+import type { ItemRow, FlavourRow } from '../src/app/menu/items-data';
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+const mounted: Array<() => void> = [];
+beforeEach(() => {
+  calls.length = 0;
+  state.answer = { ok: true, message: 'ok' };
+  (HTMLDialogElement.prototype as unknown as { showModal: () => void }).showModal = function (this: HTMLElement) {
+    this.setAttribute('open', '');
+  };
+  (HTMLDialogElement.prototype as unknown as { close: () => void }).close = function (this: HTMLElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(async () => {
+  for (const stop of mounted.splice(0)) await act(async () => stop());
+  document.body.replaceChildren();
+});
+async function mount(el: ReturnType<typeof h>) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  await act(async () => root.render(el));
+  mounted.push(() => root.unmount());
+  return host;
+}
+async function typeInto(el: HTMLInputElement, value: string) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+async function click(el: Element | null) {
+  expect(el, 'element to click is missing').not.toBeNull();
+  await act(async () => (el as HTMLElement).click());
+}
+const byLabel = (root: ParentNode, label: string): HTMLElement | null => root.querySelector(`[aria-label="${label}"]`);
+const text = (el: Element | null): string => el?.textContent ?? '';
+
+const S = '11111111-1111-4111-8111-111111111111';
+const V1 = '22222222-2222-4222-8222-222222222221';
+const V2 = '22222222-2222-4222-8222-222222222222';
+const V3 = '22222222-2222-4222-8222-222222222223';
+const view = { text: 'Same as store', amount: '150.00', kind: 'same' as const, figure: '' };
+const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRow => ({
+  key: o.variantId,
+  itemId: `item-${o.variantId}`,
+  categoryId: 'cat-drinks',
+  categoryName: 'Drinks',
+  on: true,
+  slots: [{ daypartId: null, daypartName: null, amount: '150.00', bundleHeads: null, extraHeadAmount: null }],
+  storePrice: '150.00',
+  online: view,
+  onHand: '24.000000',
+  stationId: 'st1',
+  isAddon: false,
+  soldOut: false,
+  soldOutVariantId: null,
+  mayFlip: true,
+  problems: [],
+  status: 'ready',
+  ...o,
+});
+const rows: ItemRow[] = [
+  item({ variantId: V1, name: 'Coke' }),
+  item({ variantId: V2, name: 'Sprite', storePrice: '120.00', onHand: null, isAddon: true, soldOut: true }),
+  item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides', storePrice: '80.00', slots: [{ daypartId: null, daypartName: null, amount: '80.00', bundleHeads: null, extraHeadAmount: null }] }),
+];
+const data = {
+  storeId: S,
+  storeName: 'Lipa',
+  hasDayparts: false,
+  stations: [{ id: 'st1', name: 'Bar' }],
+  canPrice: true,
+  canPair: true,
+  canKitchen: true,
+  canManage: true,
+  canSell: true,
+  otherStores: [],
+  packages: [],
+  refills: [],
+  refillChoices: [],
+  flavourChoices: [],
+  items: rows,
+  itemCategories: [
+    { id: 'cat-drinks', name: 'Drinks' },
+    { id: 'cat-sides', name: 'Sides' },
+  ],
+  itemsLeftOut: 2,
+  flavours: [],
+  flavourGroupId: 'grp1',
+  counts: { packages: 0, refills: 0, flavours: 0, items: 3, hours: null, kitchen: null },
+  setupCounts: { packages: 0, refills: 0, flavours: 0, items: 0, hours: 0, kitchen: 0 },
+} as unknown as OnePageData;
+
+describe('Items tab - two prices on every row', () => {
+  it('shows Store price and the Online price as its rule WITH the peso amount, grouped by category [kills: online price missing / amount missing / no grouping]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    expect(host.querySelectorAll('section[aria-label="Drinks"] li').length).toBe(2);
+    expect(host.querySelectorAll('section[aria-label="Sides"] li').length).toBe(1);
+    const cell = host.querySelector('#row-' + V1 + ' [data-online-cell]');
+    expect(text(cell)).toContain('Same as store');
+    expect(text(cell)).toContain('₱150');
+    const store = host.querySelector<HTMLInputElement>(`#row-${V1} input[aria-label="Store price"]`);
+    expect(store?.value).toBe('150.00');
+  });
+  it('stock on hand is shown, and a dash when untracked [kills: stock column missing / 0 for untracked]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    expect(text(host.querySelector(`#row-${V1}`))).toContain('24');
+    expect(text(host.querySelector(`#row-${V2} [title^="On hand"]`))).toBe('—');
+  });
+  it('the Add-on and Sold out today badges and switches reflect the row [kills: flags read from the wrong row]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    const sprite = host.querySelector(`#row-${V2}`)!;
+    expect(text(sprite)).toContain('Add-on');
+    expect(text(sprite)).toContain('Sold out today');
+    expect(sprite.querySelector('[role="switch"][aria-label="Sprite is an add-on"]')?.getAttribute('aria-checked')).toBe('true');
+    expect(sprite.querySelector('[role="switch"][aria-label="Sprite sold out today"]')?.getAttribute('aria-checked')).toBe('true');
+    const coke = host.querySelector(`#row-${V1}`)!;
+    expect(coke.querySelector('[role="switch"][aria-label="Coke sold out today"]')?.getAttribute('aria-checked')).toBe('false');
+  });
+  it('says what was left out and links to the full list [kills: wholesale items silently vanishing]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    expect(text(host)).toContain('2 items are left out');
+    expect(host.querySelector(`a[href="/menu/stores/${S}"]`)).not.toBeNull();
+  });
+  it('phone: the second line shows price, On and Edit, then the ⋯ (everything else is in the sheet) [kills: more than 3 quick controls on a phone]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    const li = host.querySelector(`#row-${V1}`)!;
+    const shown = [...li.querySelectorAll('[data-row-control][data-phone="show"]')].map((n) => n.getAttribute('data-row-control'));
+    expect(shown).toEqual(['price', 'on', 'edit']);
+    expect(li.querySelector('[data-row-more]')).not.toBeNull();
+  });
+});
+
+describe('Sold out today and Add-on switches', () => {
+  it('Sold out today sends the store, the item, and soldOut=1 (and 0 to put it back); a sized dish sends its size [kills: wrong flag / store missing / size dropped]', async () => {
+    const host = await mount(h(SoldOutSwitch, { storeId: S, itemId: 'i1', variantId: V1, name: 'Coke', soldOut: false, lockedBecause: null }));
+    await click(host.querySelector('[role="switch"]'));
+    expect(calls[0]!.name).toBe('soldout');
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ storeId: S, itemId: 'i1', variantId: V1, soldOut: '1' });
+    document.body.replaceChildren();
+    const host2 = await mount(h(SoldOutSwitch, { storeId: S, itemId: 'i1', variantId: null, name: 'Coke', soldOut: true, lockedBecause: null }));
+    await click(host2.querySelector('[role="switch"]'));
+    expect(Object.fromEntries(calls[1]!.fd.entries())).toMatchObject({ soldOut: '0', variantId: '' });
+  });
+  it('a person who may not mark sold out sees it disabled with the reason; a refusal is said in words [kills: lock ignored / error swallowed]', async () => {
+    const host = await mount(h(SoldOutSwitch, { storeId: S, itemId: 'i1', variantId: null, name: 'Coke', soldOut: false, lockedBecause: 'Only people who take orders can.' }));
+    const sw = host.querySelector<HTMLButtonElement>('[role="switch"]')!;
+    expect(sw.disabled).toBe(true);
+    expect(sw.title).toBe('Only people who take orders can.');
+    document.body.replaceChildren();
+    state.answer = { ok: false, error: 'You cannot mark items sold out here.' };
+    const host2 = await mount(h(SoldOutSwitch, { storeId: S, itemId: 'i1', variantId: null, name: 'Coke', soldOut: false, lockedBecause: null }));
+    await click(host2.querySelector('[role="switch"]'));
+    expect(text(host2.querySelector('[role="alert"]'))).toBe('You cannot mark items sold out here.');
+  });
+  it('the Add-on switch sends the item and the direction [kills: direction inverted]', async () => {
+    const host = await mount(h(AddonSwitch, { itemId: 'i1', name: 'Coke', on: false, lockedBecause: null }));
+    await click(host.querySelector('[role="switch"]'));
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ itemId: 'i1', mode: 'on' });
+  });
+});
+
+async function pickKind(body: ParentNode, kind: string) {
+  const sel = body.querySelector<HTMLSelectElement>('select[aria-label="How the online price follows the store price"]')!;
+  await act(async () => {
+    sel.value = kind;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+describe('Online price window', () => {
+  const cellProps: { storeId: string; name: string; variantIds: string[]; view: typeof view; storePrice: string | null; lockedBecause: string | null } = { storeId: S, name: 'Coke', variantIds: [V1], view, storePrice: '150.00', lockedBecause: null };
+  const open = async (props = cellProps) => {
+    const host = await mount(h(OnlinePriceCell, props));
+    await click(host.querySelector('[data-online-cell] button'));
+    return document.body;
+  };
+  it('choosing + pesos and typing 5 previews "Customers pay ₱155 online" and Save sends kind pesos, value 5 for that variant [kills: preview not live / sign lost / wrong variant]', async () => {
+    const body = await open();
+    await pickKind(body, 'pesos');
+    await typeInto(body.querySelector('input[aria-label="Pesos to add or take off"]')!, '5');
+    expect(text(body.querySelector('[role="status"]'))).toBe('Customers pay ₱155 online.');
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    expect(calls[0]!.name).toBe('online');
+    expect(calls[0]!.fd.getAll('variantId')).toEqual([V1]);
+    expect(calls[0]!.fd.get('kind')).toBe('pesos');
+    expect(calls[0]!.fd.get('value')).toBe('5');
+  });
+  it('the − button sends a negative figure [kills: − treated as +]', async () => {
+    const body = await open();
+    await pickKind(body, 'percent');
+    await click([...body.querySelectorAll('[role="radio"]')].find((b) => b.textContent === '−') ?? null);
+    await typeInto(body.querySelector('input[aria-label="Percent to add or take off"]')!, '1');
+    expect(text(body.querySelector('[role="status"]'))).toBe('Customers pay ₱148.50 online.');
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    expect(calls[0]!.fd.get('kind')).toBe('percent');
+    expect(calls[0]!.fd.get('value')).toBe('-1');
+  });
+  it('Save is disabled until a figure is typed, and "Not online" needs none [kills: saving a blank as 0]', async () => {
+    const body = await open();
+    await pickKind(body, 'pesos');
+    const save = () => [...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') as HTMLButtonElement;
+    expect(save().disabled).toBe(true);
+    await pickKind(body, 'not_online');
+    expect(save().disabled).toBe(false);
+    await click(save());
+    expect(calls[0]!.fd.get('kind')).toBe('not_online');
+  });
+  it('a refusal stays in the window in words [kills: error swallowed / window closed on a failure]', async () => {
+    state.answer = { ok: false, error: 'Coke: It has no store price here.' };
+    const body = await open();
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    expect(text(body.querySelector('[role="alert"]'))).toBe('Coke: It has no store price here.');
+    expect(body.querySelector('dialog[open]')).not.toBeNull();
+  });
+  it('a locked cell cannot save and says why [kills: lock ignored]', async () => {
+    const body = await open({ ...cellProps, lockedBecause: 'You can see prices here but not change them.' });
+    const save = [...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(text(body)).toContain('You can see prices here but not change them.');
+  });
+});
+
+describe('Batch online pricing (S4b)', () => {
+  const tick = async (host: HTMLElement, name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
+  it('no bar until something is ticked; then "Online price for 2 items" with a preview line each [kills: bar always shown / count wrong / preview missing]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    expect(host.querySelector('section[aria-label="Online price for the ticked items"]')).toBeNull();
+    await tick(host, 'Coke');
+    await tick(host, 'Fries');
+    const bar = host.querySelector('section[aria-label="Online price for the ticked items"]')!;
+    expect(text(bar)).toContain('Online price for 2 items:');
+    await typeInto(bar.querySelector('input[aria-label="Amount to add or take off"]')!, '5');
+    expect([...bar.querySelectorAll('ul[aria-label="Preview"] li')].map((l) => l.textContent)).toEqual(['Coke ₱150 → ₱155 online', 'Fries ₱80 → ₱85 online']);
+  });
+  it('Apply sends every ticked variant in ONE call with the rule, then clears the ticks and says so [kills: one call per item / unticked sent / ticks left behind]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    await tick(host, 'Coke');
+    await tick(host, 'Sprite');
+    const bar = () => host.querySelector('section[aria-label="Online price for the ticked items"]')!;
+    await typeInto(bar().querySelector('input[aria-label="Amount to add or take off"]')!, '5');
+    state.answer = { ok: true, message: 'Online price set for 2 items.' };
+    await click([...bar().querySelectorAll('button')].find((b) => b.textContent === 'Apply') ?? null);
+    expect(calls.length).toBe(1);
+    expect(calls[0]!.fd.getAll('variantId')).toEqual([V1, V2]);
+    expect(Object.fromEntries([...calls[0]!.fd.entries()].filter(([k]) => k !== 'variantId'))).toEqual({ storeId: S, kind: 'pesos', value: '5' });
+    expect(text(bar())).toContain('Online price set for 2 items.');
+    expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
+  });
+  it('the − and % choices change the rule sent [kills: sign/unit ignored]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    await tick(host, 'Coke');
+    const bar = () => host.querySelector('section[aria-label="Online price for the ticked items"]')!;
+    await click([...bar().querySelectorAll('[role="radio"]')].find((b) => b.textContent === '−') ?? null);
+    await click([...bar().querySelectorAll('[role="radio"]')].find((b) => b.textContent === '%') ?? null);
+    await typeInto(bar().querySelector('input[aria-label="Amount to add or take off"]')!, '1');
+    expect([...bar().querySelectorAll('ul[aria-label="Preview"] li')].map((l) => l.textContent)).toEqual(['Coke ₱150 → ₱148.50 online']);
+    await click([...bar().querySelectorAll('button')].find((b) => b.textContent === 'Apply') ?? null);
+    expect(calls[0]!.fd.get('kind')).toBe('percent');
+    expect(calls[0]!.fd.get('value')).toBe('-1');
+  });
+  it('an item with no store price is marked and Apply is disabled with the reason [kills: Apply allowed on a row the domain refuses]', async () => {
+    const noPrice = [...rows, item({ variantId: '22222222-2222-4222-8222-222222222229', name: 'Tea', storePrice: null, on: false })];
+    const host = await mount(h(ItemsTab, { data: { ...data, items: noPrice } as OnePageData, rows: noPrice }));
+    await tick(host, 'Tea');
+    const bar = host.querySelector('section[aria-label="Online price for the ticked items"]')!;
+    await typeInto(bar.querySelector('input[aria-label="Amount to add or take off"]')!, '5');
+    expect(text(bar.querySelector('ul[aria-label="Preview"] li'))).toBe('Tea: no store price here');
+    const apply = [...bar.querySelectorAll('button')].find((b) => b.textContent === 'Apply') as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(apply.title).toContain('Untick');
+  });
+  it('a blank amount keeps Apply off and says what to type [kills: blank applied as 0]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    await tick(host, 'Coke');
+    const bar = host.querySelector('section[aria-label="Online price for the ticked items"]')!;
+    const apply = [...bar.querySelectorAll('button')].find((b) => b.textContent === 'Apply') as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    expect(apply.title).toBe('Type how many pesos to add or take off.');
+  });
+  it('"Select all in Drinks" ticks the category\'s rows only, and again clears them [kills: ticking every category / no toggle]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    const all = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Select all in Drinks')!;
+    await click(all);
+    expect([...host.querySelectorAll('input[type="checkbox"]:checked')].length).toBe(2);
+    expect(text(host.querySelector('section[aria-label="Online price for the ticked items"]'))).toContain('2 items');
+    expect(host.querySelector('section[aria-label="Sides"] input[type="checkbox"]')).toHaveProperty('checked', false);
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Clear Drinks') ?? null);
+    expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
+  });
+  it('a person who may not price cannot tick [kills: checkboxes shown to read-only people]', async () => {
+    const host = await mount(h(ItemsTab, { data: { ...data, canPrice: false } as OnePageData, rows }));
+    expect(host.querySelectorAll('input[type="checkbox"]:disabled').length).toBe(3);
+    expect(host.querySelector('button[class*="underline"]')).toBeNull();
+  });
+});
+
+describe('Flavours tab', () => {
+  const flavours: FlavourRow[] = [
+    { id: 'f1', name: 'Garlic', sortOrder: 1, on: true, priceDelta: '0.00', refills: 3, packages: 2, setupWords: null },
+    { id: 'f2', name: 'Spicy', sortOrder: 2, on: false, priceDelta: null, refills: 1, packages: 1, setupWords: 'Off at Lipa, but Pork ticks it. Switch it on here, or untick it on the package.' },
+  ];
+  const fdata = { ...data, flavours } as unknown as OnePageData;
+  it('lists each flavour with who uses it, the price change here, status and the switch [kills: used-by missing / status wrong]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    const garlic = host.querySelector('#row-f1')!;
+    expect(text(garlic)).toContain('Used by 3 refills · 2 packages');
+    expect(text(garlic)).toContain('Ready');
+    expect(garlic.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('true');
+    const spicy = host.querySelector('#row-f2')!;
+    expect(text(spicy)).toContain('Needs setup');
+    expect(spicy.querySelector('[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
+    expect(spicy.querySelector<HTMLInputElement>('input[aria-label="Spicy price change at this store"]')?.disabled).toBe(true);
+  });
+  it('switching a flavour on sends the store, the flavour, on, and a 0.00 change; off sends no change [kills: wrong direction / no default delta]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    await click(host.querySelector('#row-f2 [role="switch"]'));
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ storeId: S, optionValueId: 'f2', mode: 'on', priceDelta: '0.00' });
+    await click(host.querySelector('#row-f1 [role="switch"]'));
+    expect(Object.fromEntries(calls[1]!.fd.entries())).toEqual({ storeId: S, optionValueId: 'f1', mode: 'off' });
+  });
+  it('the price change saves on Enter and Escape puts it back [kills: Enter ignored / Escape keeps the typing]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    const input = host.querySelector<HTMLInputElement>('input[aria-label="Garlic price change at this store"]')!;
+    await typeInto(input, '10');
+    await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+    expect(input.value).toBe('0.00');
+    expect(calls.length).toBe(0);
+    await typeInto(input, '10');
+    await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ storeId: S, optionValueId: 'f1', mode: 'on', priceDelta: '10' });
+  });
+  it('adding a flavour sends the name and clears the box; a refusal is said in words [kills: name not sent / box left full / error swallowed]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    const box = host.querySelector<HTMLInputElement>('input[aria-label="New flavour"]')!;
+    await typeInto(box, 'Honey');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Add flavour') ?? null);
+    expect(calls[0]!.fd.get('name')).toBe('Honey');
+    expect(box.value).toBe('');
+    state.answer = { ok: false, error: 'A flavour called Honey already exists.' };
+    await typeInto(box, 'Honey');
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Add flavour') ?? null);
+    expect(text(host.querySelector('form [role="alert"]'))).toBe('A flavour called Honey already exists.');
+  });
+  it('rename sends the id and the new name [kills: rename sends the old name / wrong id]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    await click(byLabel(host.querySelector('#row-f1')!, 'Rename Garlic'));
+    const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Flavour name"]')!;
+    await typeInto(input, 'Roasted garlic');
+    await click([...document.body.querySelectorAll('button')].find((b) => b.textContent === 'Save name') ?? null);
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ id: 'f1', name: 'Roasted garlic' });
+  });
+  it('Move up and Move down send the list and the direction [kills: direction swapped]', async () => {
+    const host = await mount(h(FlavoursTab, { data: fdata, rows: flavours, hasAny: true }));
+    const more = host.querySelector('#row-f2 details')!;
+    await click([...more.querySelectorAll('button')].find((b) => b.textContent === 'Move up') ?? null);
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ optionGroupId: 'grp1', id: 'f2', direction: 'up' });
+  });
+  it('with no flavour list yet it offers to start one (a manager) or says who can (everyone else) [kills: a blank tab]', async () => {
+    const host = await mount(h(FlavoursTab, { data: { ...fdata, flavourGroupId: null } as unknown as OnePageData, rows: [], hasAny: false }));
+    await click([...host.querySelectorAll('button')].find((b) => b.textContent === 'Start your flavour list') ?? null);
+    expect(calls[0]!.name).toBe('startFlavours');
+    document.body.replaceChildren();
+    const host2 = await mount(h(FlavoursTab, { data: { ...fdata, flavourGroupId: null, canManage: false } as unknown as OnePageData, rows: [], hasAny: false }));
+    expect(text(host2)).toContain('Only a menu manager can start it.');
+  });
+  it('a person who cannot manage cannot add or rename [kills: controls shown to read-only people]', async () => {
+    const host = await mount(h(FlavoursTab, { data: { ...fdata, canManage: false } as OnePageData, rows: flavours, hasAny: true }));
+    expect(host.querySelector<HTMLInputElement>('input[aria-label="New flavour"]')?.disabled).toBe(true);
+    expect(byLabel(host, 'Rename Garlic')).toHaveProperty('disabled', true);
+  });
+});
