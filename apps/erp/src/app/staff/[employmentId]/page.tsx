@@ -127,6 +127,53 @@ export default async function EmploymentDetailPage({
     </>
   );
 
+  // One modal, shown in the header and again in the Access card so the PIN can be set from either place.
+  const issuePinModal = isEnded ? null : (
+            /*
+              ⛔ T-302 — the warning sits BEFORE the field on purpose. A person now holds ONE PIN for the
+              whole organisation, so issuing one here changes the six digits they type at every other
+              store too. A confirmation after the write would not be a control, and "this affects
+              somewhere else" is not something an admin can act on — so it names the stores.
+            */
+            <FormModal
+              trigger={livePin ? 'Re-issue PIN' : 'Issue PIN'}
+              triggerVariant={livePin ? 'secondary' : 'primary'}
+              triggerIcon={null}
+              title={livePin ? 'Re-issue sign-in PIN' : 'Issue sign-in PIN'}
+              size="md"
+            >
+              <div className="space-y-3">
+                {otherBranches.branches.length + otherBranches.hiddenCount > 0 && (
+                  <Banner tone="warning">
+                    This person works at{' '}
+                    <strong>
+                      {[detail.storeName, ...otherBranches.branches.map((b) => b.storeName)].join(', ')}
+                      {otherBranches.hiddenCount > 0 &&
+                        ` and ${otherBranches.hiddenCount} other store${otherBranches.hiddenCount === 1 ? '' : 's'}`}
+                    </strong>. They have one PIN
+                    for the whole business, so issuing a new one here{' '}
+                    <strong>changes the PIN they use there too</strong>. Tell them the new digits before
+                    their next shift at any of these stores.
+                  </Banner>
+                )}
+                <CheckedForm rules={STAFF_PIN_RULES} action={issuePinAction} className="flex flex-wrap items-end gap-3">
+                  <input type="hidden" name="employmentId" value={employmentId} />
+                  <Field label={`${livePin ? 'New PIN' : 'PIN'} (6 digits)`} rule={STAFF_PIN_RULES.pin} className="flex-1 sm:min-w-48">
+                    <Input {...nativeAttrs(STAFF_PIN_RULES.pin)} placeholder="000000" className="w-full font-mono" />
+                  </Field>
+                  <Button type="submit" variant="primary">
+                    {livePin ? 'Re-issue PIN' : 'Issue PIN'}
+                  </Button>
+                </CheckedForm>
+                {livePin && (
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Re-issuing replaces the current PIN and signs this person out everywhere right now, not only at {detail.storeName}.
+                  </p>
+                )}
+              </div>
+            </FormModal>
+  );
+
   return (
     <Page view="detail" sectioned density="table">
       <div className="space-y-2">
@@ -273,51 +320,7 @@ export default async function EmploymentDetailPage({
               <p className="text-xs text-muted">Staff code {detail.employment.staffCode}</p>
             </div>
           </div>
-          {!isEnded && (
-            /*
-              ⛔ T-302 — the warning sits BEFORE the field on purpose. A person now holds ONE PIN for the
-              whole organisation, so issuing one here changes the six digits they type at every other
-              store too. A confirmation after the write would not be a control, and "this affects
-              somewhere else" is not something an admin can act on — so it names the stores.
-            */
-            <FormModal
-              trigger={livePin ? 'Re-issue PIN' : 'Issue PIN'}
-              triggerVariant={livePin ? 'secondary' : 'primary'}
-              triggerIcon={null}
-              title={livePin ? 'Re-issue sign-in PIN' : 'Issue sign-in PIN'}
-              size="md"
-            >
-              <div className="space-y-3">
-                {otherBranches.branches.length + otherBranches.hiddenCount > 0 && (
-                  <Banner tone="warning">
-                    This person works at{' '}
-                    <strong>
-                      {[detail.storeName, ...otherBranches.branches.map((b) => b.storeName)].join(', ')}
-                      {otherBranches.hiddenCount > 0 &&
-                        ` and ${otherBranches.hiddenCount} other store${otherBranches.hiddenCount === 1 ? '' : 's'}`}
-                    </strong>. They have one PIN
-                    for the whole business, so issuing a new one here{' '}
-                    <strong>changes the PIN they use there too</strong>. Tell them the new digits before
-                    their next shift at any of these stores.
-                  </Banner>
-                )}
-                <CheckedForm rules={STAFF_PIN_RULES} action={issuePinAction} className="flex flex-wrap items-end gap-3">
-                  <input type="hidden" name="employmentId" value={employmentId} />
-                  <Field label={`${livePin ? 'New PIN' : 'PIN'} (6 digits)`} rule={STAFF_PIN_RULES.pin} className="flex-1 sm:min-w-48">
-                    <Input {...nativeAttrs(STAFF_PIN_RULES.pin)} placeholder="000000" className="w-full font-mono" />
-                  </Field>
-                  <Button type="submit" variant="primary">
-                    {livePin ? 'Re-issue PIN' : 'Issue PIN'}
-                  </Button>
-                </CheckedForm>
-                {livePin && (
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                    Re-issuing replaces the current PIN and signs this person out everywhere right now, not only at {detail.storeName}.
-                  </p>
-                )}
-              </div>
-            </FormModal>
-          )}
+          {issuePinModal}
         </div>
         {isEnded && (
           <p className="inline-block rounded bg-neutral-100 px-2 py-1 text-xs text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400">
@@ -404,6 +407,7 @@ export default async function EmploymentDetailPage({
                     )
                   )}
                 </span>
+                {!livePin && issuePinModal}
               </li>
               <li className={ACCESS_ROW}>
                 <span className="min-w-0">
