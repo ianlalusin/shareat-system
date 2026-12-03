@@ -160,7 +160,7 @@ describe('the ⋯ sheet is small, not the full-height phone panel (Ian, 3 Dec 20
     const { readFileSync } = await import('node:fs');
     const css = readFileSync('apps/erp/src/app/globals.css', 'utf8');
     const rule = css.match(/\.erp-dialog\[data-size="sheet"\]\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(rule).toMatch(/height:\s*auto/);
+    expect(rule).toMatch(/height:\s*fit-content/);
     expect(rule).toMatch(/max-height:\s*60dvh/);
     expect(rule).toMatch(/border-radius:\s*20px 20px 0 0/);
     expect(css.indexOf('.erp-dialog[data-size="sheet"] {')).toBeGreaterThan(css.indexOf('height: 100dvh'));
