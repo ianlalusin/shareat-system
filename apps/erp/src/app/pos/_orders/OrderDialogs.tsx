@@ -11,7 +11,7 @@ import { Dialog } from '@/components/ui';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
 import { MenuPicker } from './MenuPicker';
 import type { MenuLike } from './menu-filter';
-import { CANCEL_REASONS, CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
+import { CANCEL_REASONS, VOID_TABLE_REASONS, HEADS_UNLOCK_REASONS, CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
 import { seatStandChoices, type Tile } from './project';
 import { useHoldSheetOpen } from '../_lobby/sheet-open';
 import { LineApprovalField } from '../_shell/LineApprovalField';
@@ -163,7 +163,7 @@ export function OrderDialog({ mode, menu, stands, tiles, onClose, onSend, at, pr
           </label>
         ) : null}
         {menu ? (
-          <MenuPicker menu={menu} packageOpen={mode.kind === 'add' ? mode.packageOpen : false} hidePackages={mode.kind === 'take_out' || (mode.kind === 'add' && mode.takeOut)} heads={pickerHeads} cart={cart} onChange={setCart} at={at} />
+          <MenuPicker menu={menu} packageOpen={mode.kind === 'add' ? mode.packageOpen : false} hidePackages={mode.kind === 'take_out' || (mode.kind === 'add' && (mode.takeOut || mode.packageOpen))} heads={pickerHeads} cart={cart} onChange={setCart} at={at} />
         ) : (
           <p className="text-sm text-muted">The menu is not on this tablet yet. It loads once the tablet has been online.</p>
         )}
@@ -245,22 +245,21 @@ export function CancelLineDialog({ lineName, approvalMode = 'none', onClose, onC
 }
 
 /**
- * T-620: void a whole unpaid table. `access` is `voidAccess()` without `blocked` (a blocked till never opens this): `pin` adds the manager PIN box and the confirm needs it;
- * `direct` (the signed-in person may approve) has none. The server's refusal sentence (wrong PIN, table already paid) comes back from `onConfirm` and the table stays.
+ * T-620 / T-671 S2: void a whole unpaid table with a reason only (Ian: "Like v1: reason only") - any cashier, online or offline, no PIN. The server's refusal sentence (table already paid)
+ * comes back from `onConfirm` and the table stays.
  */
-export function VoidStandDialog({ label, access, onClose, onConfirm }: { label: string; access: 'direct' | 'pin'; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
-  const [pin, setPin] = useState('');
+export function VoidStandDialog({ label, onClose, onConfirm }: { label: string; onClose: () => void; onConfirm: (reason: string) => Promise<string | null> }) {
   const [pick, setPick] = useState<string | null>(null);
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const typed = other.trim();
   const reason = pick === 'Other' ? typed : pick;
-  const ready = reason !== null && reason.length >= CANCEL_REASON_MIN && !(access === 'pin' && pin === '');
+  const ready = reason !== null && reason.length >= CANCEL_REASON_MIN;
   const confirm = async () => {
     if (!reason) return;
     setBusy(true);
-    const message = await onConfirm(reason, access === 'pin' ? pin : '');
+    const message = await onConfirm(reason);
     setBusy(false);
     if (message) setError(message);
     else onClose();
@@ -282,7 +281,7 @@ export function VoidStandDialog({ label, access, onClose, onConfirm }: { label: 
       }
     >
       <div className="space-y-2" role="group" aria-label="Reason">
-        {CANCEL_REASONS.map((r) => (
+        {VOID_TABLE_REASONS.map((r) => (
           <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? chosen : idle}`} onClick={() => setPick(r)}>
             {r}
           </button>
@@ -293,7 +292,60 @@ export function VoidStandDialog({ label, access, onClose, onConfirm }: { label: 
             <input type="text" data-erp-size="free" className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
           </label>
         ) : null}
-        <LineApprovalField mode={access === 'pin' ? 'pin' : 'none'} pin={pin} onPin={setPin} />
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * T-671 S1: a manager opens the bill of a table no server has counted heads for (v1's bill lock has no way round; this one is audited). A reason from a short list, and the manager's PIN
+ * unless the signed-in person may approve. The server's sentence (wrong PIN, no internet) comes back from `onConfirm` and the dialog stays.
+ */
+export function UnlockHeadsDialog({ label, needsPin, onClose, onConfirm }: { label: string; needsPin: boolean; onClose: () => void; onConfirm: (reason: string, pin: string) => Promise<string | null> }) {
+  const [pin, setPin] = useState('');
+  const [pick, setPick] = useState<string | null>(null);
+  const [other, setOther] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const reason = pick === 'Other' ? other.trim() : pick;
+  const ready = reason !== null && reason.length >= CANCEL_REASON_MIN && !(needsPin && pin === '');
+  const confirm = async () => {
+    if (!reason) return;
+    setBusy(true);
+    const message = await onConfirm(reason, needsPin ? pin : '');
+    setBusy(false);
+    if (message) setError(message);
+    else onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Unlock the bill for ${label}?`}
+      description="No server has counted the heads yet. Unlocking bills the cashier's count. It is recorded with your reason."
+      size="sm"
+      footer={
+        <div className="space-y-2">
+          {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
+          <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={confirm}>
+            {busy ? 'Unlocking…' : 'Unlock bill'}
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-2" role="group" aria-label="Reason">
+        {HEADS_UNLOCK_REASONS.map((r) => (
+          <button key={r} type="button" data-erp-size="free" aria-pressed={pick === r} className={`${REASON} ${pick === r ? chosen : idle}`} onClick={() => setPick(r)}>
+            {r}
+          </button>
+        ))}
+        {pick === 'Other' ? (
+          <label className="block space-y-2 text-sm font-semibold text-muted">
+            <span className="block">Reason</span>
+            <input type="text" data-erp-size="free" className={FIELD} value={other} onChange={(e) => setOther(e.target.value.slice(0, CANCEL_REASON_MAX))} />
+          </label>
+        ) : null}
+        <LineApprovalField mode={needsPin ? 'pin' : 'none'} pin={pin} onPin={setPin} />
       </div>
     </Dialog>
   );

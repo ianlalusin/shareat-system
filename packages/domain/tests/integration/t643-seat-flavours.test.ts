@@ -39,15 +39,27 @@ async function seatingFlavours(f: Fx, sortOrders: number[] = [0, 1, 2, 3]) {
 
 /** One table, one package line per entry of `picks` (each pick = that line's flavour ids, or undefined for none). Returns the session id. */
 const seatLines = async (f: Fx, picks: (string[] | undefined)[]) => {
-  const stand = await newStand(f);
-  const sessionId = uuid();
-  await asOrg(f.orgId, (tx) =>
-    openStand(tx, f.counter, {
-      storeId: f.storeId, pairingId: f.pairingId, sessionId, mode: 'dine_in', standId: stand.id, headsCashier: 2, openedAtDevice: nowIso(),
-      // Each line is stamped one second after the last: the table list orders lines by that stamp, and equal stamps fall back to the random line id (order would flip run to run).
-      lines: picks.map((optionValueIds, i) => ({ lineId: uuid(), menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 2, addedAtDevice: new Date(Date.now() + i * 1000).toISOString(), ...(optionValueIds ? { optionValueIds } : {}) })),
-    }),
-  );
+  // T-670 S5: a table takes ONE package through the server now, so the extra package lines of this LEGACY shape (several lines on one table, from before) are seated on
+  // a throwaway table and copied onto the real one in the database (a written line is frozen, so it cannot be moved). Each line is stamped one second after the last: the table list orders lines by that stamp, and equal stamps fall back to the random line id (order would flip run to run).
+  const seatOne = async (optionValueIds: string[] | undefined, i: number) => {
+    const stand = await newStand(f);
+    const sessionId = uuid();
+    await asOrg(f.orgId, (tx) =>
+      openStand(tx, f.counter, {
+        storeId: f.storeId, pairingId: f.pairingId, sessionId, mode: 'dine_in', standId: stand.id, headsCashier: 2, openedAtDevice: nowIso(),
+        lines: [{ lineId: uuid(), menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 2, addedAtDevice: new Date(Date.now() + i * 1000).toISOString(), ...(optionValueIds ? { optionValueIds } : {}) }],
+      }),
+    );
+    return sessionId;
+  };
+  const sessionId = await seatOne(picks[0], 0);
+  for (const [i, pick] of picks.entries()) {
+    if (i === 0) continue;
+    const other = await seatOne(pick, i);
+    await sql`insert into table_session_lines (id, org_id, store_id, session_id, kind, menu_item_id, menu_item_variant_id, name, qty, unit_price, kitchen_station_id, added_by, added_on_pairing_id, added_at_device, option_value_ids)
+              select gen_random_uuid(), org_id, store_id, ${sessionId}, kind, menu_item_id, menu_item_variant_id, name, qty, unit_price, kitchen_station_id, added_by, added_on_pairing_id, added_at_device, option_value_ids
+              from table_session_lines where session_id = ${other}`;
+  }
   return sessionId;
 };
 const seat = (f: Fx, optionValueIds?: string[]) => seatLines(f, [optionValueIds]);

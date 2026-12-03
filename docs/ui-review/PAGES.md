@@ -114,6 +114,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /loans | apps/erp/src/app/loans/page.tsx | 2026-11-15 | minor | G4 | T-589 B3d, #289, #288, T-589 B6, #298 | good: Clean table on desktop and cards on phone. |
 | /loans/[id] | apps/erp/src/app/loans/[id]/page.tsx | 2026-11-15 | minor | G4 | T-589 B3d, #288, T-589 B4b, #294 | good: Figures and actions clear at both widths. |
 | /menu | apps/erp/src/app/menu/page.tsx | 2026-11-15 | fix | G2 | #278, T-589 B3c, #289, #287, #279, T-589 B4b, #294 | could improve: Desktop works; on phone the filters stack and push the list down. |
+| /menu/catalogue | apps/erp/src/app/menu/catalogue/page.tsx | 2026-11-15 | fix | G2 | T-672 S1 (the old /menu page, moved here unchanged) | could improve: the old Menu page, moved; on phone the filters stack and push the list down. |
 | /menu/hours | apps/erp/src/app/menu/hours/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287 | good: Clear empty state with one obvious Add hours button. |
 | /menu/refill-rules | apps/erp/src/app/menu/refill-rules/page.tsx | 2026-12-01 | not reviewed | not captured | T-669 S2 | New page: three numbers per store and Copy from another store. |
 | /menu/items/[id] | apps/erp/src/app/menu/items/[id]/page.tsx | 2026-11-15 | fix | G2 | #278, T-589 B3c, #287, #279, T-589 B4b, #294, T-599 S5 | could improve: Long stacked page; the variant save icon is disabled with little explanation. |

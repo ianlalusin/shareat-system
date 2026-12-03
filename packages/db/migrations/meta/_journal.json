@@ -1842,6 +1842,20 @@
       "when": 1812511907084,
       "tag": "0306_t670_refill_is_side",
       "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1812598307084,
+      "tag": "0307_t671_auto_print_receipt",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1812684707084,
+      "tag": "0308_t671_paid_cleared",
+      "breakpoints": true
     }
   ]
 }

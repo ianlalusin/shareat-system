@@ -7,13 +7,14 @@
  * with the same content writes nothing; with different content it is refused.
  */
 import { randomUUID } from 'node:crypto';
-import { add, money, type Money } from '@shareat/core/money';
+import { add, compare, money, ZERO, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { posV2Repo, type Tx } from '@shareat/db';
 import { standLabel } from './stand-label';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readRefillSideMax } from '../business-rules/pos-rules';
 import { refillLineName } from './refill-text';
+import { packageAllows, packageFlavours, type FlavourRef } from './refill-flavours';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
@@ -32,6 +33,7 @@ import {
   type PosDeps,
 } from './shared';
 import { gateLineAction, type LineApprovalInput } from './line-approval';
+import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
 
 type SessionRow = posV2Repo.TableSessionRow;
@@ -138,12 +140,17 @@ const lineName = (item: ProjectedItem, variant: ProjectedVariant, names: readonl
  * T-566: a refill carries at most ONE flavour (an option value of the meat's variant), required when a group with a flavour on sale has `minSelections` above 0
  * (v1 `requiresFlavor`). The allowed / on-sale / group-max rules are `optionDelta`'s; only its sentence is v1's. The refill is free: the delta is dropped.
  */
-function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined): string[] {
+function refillFlavour(item: ProjectedItem, variant: ProjectedVariant, chosen: readonly string[] | undefined, pkg: readonly FlavourRef[]): string[] {
   const ids = [...new Set(chosen ?? [])];
   if (ids.length > 1) throw refuse('pos: one flavour per refill', `Choose one flavour for ${item.name}.`);
+  // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): what a refill offers is the meat's own flavours that the table's package also allows. A package with NO flavour links = no limit (v1; BOSS audit ruling): the meat's own flavours.
   if (ids.length === 0) {
-    if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
+    if (variant.optionGroups.some((g) => g.minSelections > 0 && g.values.some((v) => v.channels.store.orderable && packageAllows(pkg, v)))) throw refuse('pos: flavour required', `Choose a flavour for ${item.name}.`);
     return [];
+  }
+  const asked = variant.optionGroups.flatMap((g) => g.values).find((v) => v.id === ids[0]);
+  if (asked !== undefined && !packageAllows(pkg, asked)) {
+    throw refuse('pos: flavour not in the package', `${asked.name} is not one of the flavours this table's package allows.`);
   }
   try {
     optionDelta(item, variant, ids);
@@ -197,12 +204,16 @@ function checkLineShape(l: LineInput): { lineId: string; qty: number; note: stri
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
 
+const PHONE_NO_PRICE = 'This item has no price set, so it cannot be added from a phone. Ask at the till.';
+const PHONE_NO_PACKAGE = 'A package is sold at the till. A phone adds add-ons only.';
+const ONE_PACKAGE = 'This table already has a package. To change it, cancel the package line first.';
+
 /**
  * R4: prices and writes the new lines of one session (the session is already locked and open). A package line's input qty is the HEADS; a
  * "(up to N)" bundle becomes one line qty 1 at the bundle amount plus, above N heads, a second line at the extra-head amount whose id is
  * derived from the first (ruling 3), so a replay makes the same id. Returns how many session lines were written (0 = a full replay).
  */
-async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, lines: LineInput[]): Promise<{ written: posV2Repo.NewSessionLine[]; inputs: number }> {
+async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, lines: LineInput[], addOnsOnly = false): Promise<{ written: posV2Repo.NewSessionLine[]; inputs: number }> {
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 100) throw refuse('pos: bad line count', 'Add between 1 and 100 lines at a time.');
   const menus = new MenuAt(tx, actor.orgId, ctx.storeId);
   const shaped = lines.map((l) => ({ l, ...checkLineShape(l) }));
@@ -210,6 +221,9 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, ctx.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));
   const written: posV2Repo.NewSessionLine[] = [];
   let fresh = 0;
+  let newPackages = 0;
+  let hasPackage: boolean | undefined;
+  const tableHasPackage = async (): Promise<boolean> => (hasPackage ??= (await loadLiveLines(tx, actor.orgId, ctx.storeId, session.id)).some((l) => l.kind === 'package'));
   // T-654 S2: what the store had marked sold out AT THE MOMENT OF EACH LINE (its own device time), read once per distinct moment (and only for a line that is new).
   const soldAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
   for (const s of shaped) {
@@ -229,7 +243,15 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
     if (!sold) soldAt.set(s.at.getTime(), (sold = await soldOutToday(tx, actor.orgId, ctx.storeId, undefined, s.at)));
     if (isSoldOut(sold.marks, item.id, variant.id)) throw refuse('pos: sold out today', soldOutSentence(item.name));
     if (item.itemType === 'refill') throw refuse('pos: refill via addLines', `${item.name} is a refill: ask for it from the refill screen.`);
+    // T-671 S5: a server's phone (no `record_sale`) adds add-ons only - a package is sold at the till (v1's AddonsPOSModal lists no packages).
+    if (item.itemType === 'package' && addOnsOnly) throw refuse('pos: package on a phone', PHONE_NO_PACKAGE);
     if (item.itemType === 'package' && session.mode !== 'dine_in') throw refuse('pos: package on take-out', 'A package can only be sold to a table, not take-out.');
+    // T-670 S5 (Ian, 2 Dec 2026: "only 1 package is allowed per table also"): a table carries ONE package. A second package, or another variant of it, is refused whoever adds it
+    // (cashier, server phone, lobby seat, a replayed outbox): this one function writes them all. A package line already cancelled (voided) does not count.
+    if (item.itemType === 'package') {
+      if (newPackages > 0 || (await tableHasPackage())) throw refuse('pos: one package per table', ONE_PACKAGE);
+      newPackages++;
+    }
     if (offer.amount === null) throw refuse('pos: no amount', `${item.name} has no price here yet.`);
     const { delta, names } = optionDelta(item, variant, s.l.optionValueIds);
     const base = lineName(item, variant, names);
@@ -260,7 +282,10 @@ async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingI
         written.push({ ...common, id: s.lineId, kind: 'package', name: base, qty: s.qty, unitPrice: unit });
       }
     } else {
-      written.push({ ...common, id: s.lineId, kind: 'item', name: base, qty: s.qty, unitPrice: add(money(offer.amount), delta) });
+      const unit = add(money(offer.amount), delta);
+      // T-671 S5: v1's add-on modal refuses a price of 0 or less; so does the server phone (the tablet outbox replays through here too).
+      if (addOnsOnly && compare(unit, ZERO) <= 0) throw refuse('pos: add-on without a price', PHONE_NO_PRICE);
+      written.push({ ...common, id: s.lineId, kind: 'item', name: base, qty: s.qty, unitPrice: unit });
     }
   }
   await posV2Repo.insertLines(tx, written);
@@ -336,7 +361,9 @@ export { isUniqueViolation };
 // R4 addLines (phone ok)
 // ---------------------------------------------------------------------------------------------------------------------
 export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; lines: LineInput[] }): Promise<{ wrote: boolean }> {
-  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  // T-671 S5: `record_sale` (the till), or - for a server's phone - `request_pos_refill` (the Server position's right), which adds ADD-ONS only, never a package.
+  const addOnsOnly = !(await can(tx, actor, 'record_sale', { storeId: input.storeId }));
+  await authorize(tx, actor, addOnsOnly ? 'request_pos_refill' : 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const session = await posV2Repo.lockSession(tx, actor.orgId, input.storeId, sessionId);
@@ -344,11 +371,11 @@ export async function addLines(tx: Tx, actor: Actor, input: { storeId: string; p
   // A full replay of lines already recorded is answered before the session's state is judged (the table may have been paid since).
   const known = await posV2Repo.getLinesByIds(tx, actor.orgId, input.storeId, (input.lines ?? []).map((l) => String(l.lineId)));
   if (known.length === (input.lines ?? []).length && known.length > 0) {
-    await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines); // checks sameness only; nothing fresh to write
+    await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines, addOnsOnly); // checks sameness only; nothing fresh to write
     return { wrote: false };
   }
   assertOpen(session);
-  const { written, inputs } = await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines);
+  const { written, inputs } = await writeLines(tx, actor, { storeId: input.storeId, pairingId }, session, input.lines, addOnsOnly);
   if (inputs === 0) return { wrote: false };
   const at = deviceTime(input.lines[0]!.addedAtDevice, 'The time of the order');
   await audit(tx, actor, 'pos.lines_added', { storeId: input.storeId, entityId: sessionId, pairingId, at, after: { lines: lineAudit(written) } });
@@ -487,6 +514,29 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   return changeHeads(tx, actor, input, pairingId, { headsServer });
 }
 
+/**
+ * T-671 S1 (Ian: "Yes, exactly like v1"; the manager's way out is ours): unlock the bill of a table whose heads no server has counted. Needs `record_sale` and a reason, plus a manager's PIN unless
+ * the signed-in person holds `approve_pos_correction` here (`postSaleApprover`; a wrong PIN is charged in its own transaction). Online only. It counts the table as confirmed at the cashier's number
+ * (`headsServer = headsCashier`), so the billed heads (the higher count) do not change, and audits `pos.heads_unlocked` with the reason and who approved.
+ */
+export async function unlockHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; reason: string; approval?: { pin: string } }): Promise<{ wrote: boolean }> {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
+  const { reason } = assertFieldRules(POS_REASON_RULES, { reason: input.reason });
+  const sessionId = uuidInput(input.sessionId, 'The table id');
+  const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
+  if (session.headsServer !== null) return { wrote: false };
+  const approverId = await postSaleApprover(tx, actor, input.storeId, input.approval?.pin);
+  await posV2Repo.setSessionHeads(tx, actor.orgId, input.storeId, sessionId, { headsServer: session.headsCashier });
+  await audit(tx, actor, 'pos.heads_unlocked', {
+    storeId: input.storeId, entityId: sessionId, pairingId, at: new Date(),
+    before: { headsCashier: session.headsCashier, headsServer: null },
+    after: { headsServer: session.headsCashier, reason, approvedBy: approverId },
+  });
+  await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
+  return { wrote: true };
+}
+
 export async function setHeadsCashier(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; headsCashier: number; atDevice?: string | Date }): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
@@ -522,7 +572,8 @@ export async function requestRefill(
   }
   await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
   const live = await loadLiveLines(tx, actor.orgId, input.storeId, sessionId);
-  const packageVariants = new Set(live.filter((l) => l.kind === 'package').map((l) => l.menuItemVariantId));
+  const packageLines = live.filter((l) => l.kind === 'package');
+  const packageVariants = new Set(packageLines.map((l) => l.menuItemVariantId));
   const menus = new MenuAt(tx, actor.orgId, input.storeId);
   const rows: posV2Repo.NewSessionLine[] = [];
   const soldRefillsAt = new Map<number, Awaited<ReturnType<typeof soldOutToday>>>();
@@ -549,7 +600,9 @@ export async function requestRefill(
     } else if (s.qty !== 1) {
       throw refuse('pos: one per meat', `${item.name} is one refill per request. Ask again for another.`);
     }
-    const chosen = refillFlavour(item, variant, s.l.optionValueIds);
+    // T-670 S4: the flavours come from the table's package (a legacy session holding several uses the FIRST that lists this meat).
+    const pkgVariant = packageLines.map((l) => menu.menu.items.flatMap((i) => i.variants).find((v) => v.id === l.menuItemVariantId)).find((v) => v !== undefined && v.refillItemIds.includes(item.id));
+    const chosen = refillFlavour(item, variant, s.l.optionValueIds, packageFlavours(pkgVariant));
     const flavourNames = variant.optionGroups.flatMap((g) => g.values.filter((v) => chosen.includes(v.id)).map((v) => v.name));
     rows.push({
       id: s.lineId, orgId: actor.orgId, storeId: input.storeId, sessionId, kind: 'refill', menuItemId: item.id, menuItemVariantId: variant.id,
@@ -581,18 +634,50 @@ export async function serveLine(tx: Tx, actor: Actor, input: { storeId: string; 
   if (left <= 0) return { wrote: false };
   const qty = input.qty === undefined ? left : wholeNumber(input.qty, { what: 'The number served', min: 1, max: 999 });
   if (qty > left) throw refuse('pos: serve more than is left', `Only ${left} ${line.name} ${left === 1 ? 'is' : 'are'} left to serve.`);
-  if (!(await posV2Repo.markLineServed(tx, actor.orgId, input.storeId, line.id, actor.personId, at, qty))) {
+  await writeServe(tx, actor, { storeId: input.storeId, pairingId, line, at, qty });
+  return { wrote: true };
+}
+
+/**
+ * T-524 R5 + T-671 S4: the ONE place a serve is written - the conditional update, the `pos.line_served` audit, the state bump. The kitchen's tap (`serveLine`) and the payment that
+ * clears the table's leftover tickets (`serveLeftoverLines`) both go through here, so the two leave the same trail. `via: 'payment'` is the only difference in the audit body.
+ */
+async function writeServe(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; line: Awaited<ReturnType<typeof posV2Repo.getLine>> & object; at: Date; qty: number; via?: 'payment' }): Promise<boolean> {
+  const { line, qty, at } = o;
+  if (!(await posV2Repo.markLineServed(tx, actor.orgId, o.storeId, line.id, actor.personId, at, qty, { byPayment: o.via === 'payment' }))) {
+    // A payment never fails because the kitchen got there first: that line is already served, nothing is left to clear.
+    if (o.via === 'payment') return false;
     // Another tap took the last of it between the read and the write.
     throw refuse('pos: serve more than is left', `${line.name} was just served. Refresh the ticket.`);
   }
   await audit(tx, actor, 'pos.line_served', {
-    storeId: input.storeId, entityId: line.id, pairingId, at,
+    storeId: o.storeId, entityId: line.id, pairingId: o.pairingId, at,
     before: { status: line.kitchenStatus, servedQty: line.servedQty },
-    after: { status: line.servedQty + qty + line.cancelledQty === line.qty ? 'served' : 'queued', name: line.name, qty, servedQty: line.servedQty + qty },
+    after: { status: line.servedQty + qty + line.cancelledQty === line.qty ? 'served' : 'queued', name: line.name, qty, servedQty: line.servedQty + qty, ...(o.via ? { via: o.via } : {}) },
   });
-  await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
-  return { wrote: true };
+  // A payment is ONE write to the polling counter (completeSale bumps it once), however many tickets it clears.
+  if (o.via !== 'payment') await posV2Repo.bumpStateVersion(tx, actor.orgId, o.storeId);
+  return true;
 }
+
+/**
+ * T-671 S4 (v1: paying a table clears its tickets): called by `completeSale` - online and when the inbox replays a sale - inside the sale's transaction, with the table's session
+ * lock held. Every line of the table still on the board is marked served for what is left (a refill too), each with the same `pos.line_served` audit as a tap, `via: 'payment'`,
+ * by the cashier who took the payment at the time of the sale. A line with nothing left, or already off the board, is not touched. Authorized by the sale itself.
+ */
+export async function serveLeftoverLines(tx: Tx, actor: Actor, o: { storeId: string; pairingId: string | null; sessionId: string; at: Date }): Promise<number> {
+  let n = 0;
+  // FOR UPDATE (session lock first, then the lines): a kitchen Serve tap that commits meanwhile is waited for, so the remainder is computed from what is true now.
+  for (const line of await posV2Repo.listQueuedLinesOfSession(tx, actor.orgId, o.storeId, o.sessionId, { forUpdate: true })) {
+    const qty = toServe(line);
+    if (qty <= 0) continue;
+    if (await writeServe(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, line, at: o.at, qty, via: 'payment' })) n += 1;
+  }
+  return n;
+}
+
+/** T-671 S4: how far back the Recently served view reaches, (Ian's spec: "last 2 h"). The list is read-only: Ian, 3 Dec 2026, "Server cant undo that, cashier voids item if needed" - there is no recall. */
+export const RECENTLY_SERVED_HOURS = 2;
 
 /**
  * Cancel what is still to serve on a line. Shared by the till (`cancelLine`) and the kitchen (`cancelLineRemaining`); the caller has authorized. The part already

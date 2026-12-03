@@ -26,7 +26,7 @@ export const NO_TILL_NUMBER = 'This tablet has no till number yet. Ask a manager
 
 export interface PosSnapshot {
   body: {
-    store: { storeId: string; /** T-601 S5: the store code the server puts in the receipt number; an older cached snapshot lacks it. */ code: string; name: string; mode: string; terminalNo: number; vatRegistered: boolean; receiptPaperMm: number; receiptCopies: number; /** T-585: who the receipt says issued it (legal name, TIN + branch, address, contact); an older cached snapshot lacks it. */ identity: ReceiptIdentity };
+    store: { storeId: string; /** T-601 S5: the store code the server puts in the receipt number; an older cached snapshot lacks it. */ code: string; name: string; mode: string; terminalNo: number; vatRegistered: boolean; receiptPaperMm: number; receiptCopies: number; /** T-671 S3: print at payment (default off, like v1); an older cached snapshot lacks it (= off). */ autoPrintReceipt: boolean; /** T-585: who the receipt says issued it (legal name, TIN + branch, address, contact); an older cached snapshot lacks it. */ identity: ReceiptIdentity };
     menu: Awaited<ReturnType<typeof loadStoreMenu>>;
     /** T-654 S2: what the store marked sold out for its CURRENT business day (the whole item has variantId null), so an offline tablet greys it too. The state poll carries the live list. An older cached snapshot lacks it. */
     soldOut: { menuItemId: string; variantId: string | null }[];
@@ -72,7 +72,7 @@ export async function buildPosSnapshot(tx: Tx, input: { pairing: PosPairing }, d
   }
 
   const body: PosSnapshot['body'] = {
-    store: { storeId, code: storeRow?.code ?? '', name: storeRow?.name ?? '', mode: store.mode, terminalNo: terminal.terminalNo, receiptPaperMm: terminal.receiptPaperMm, receiptCopies: terminal.receiptCopies, vatRegistered: (await posV2Repo.getOrgTaxType(tx, orgId)) === 'vat', identity: receiptIdentityOf((await organizationsRepo.identityOf(tx, orgId)) ?? { name: '', legalName: null, tin: null }, storeRow ?? { tinBranchCode: null, address: null, contactNumber: null }) }, // T-528 R1: the tablet prices with the org's own VAT status
+    store: { storeId, code: storeRow?.code ?? '', name: storeRow?.name ?? '', mode: store.mode, terminalNo: terminal.terminalNo, receiptPaperMm: terminal.receiptPaperMm, receiptCopies: terminal.receiptCopies, autoPrintReceipt: terminal.autoPrintReceipt, vatRegistered: (await posV2Repo.getOrgTaxType(tx, orgId)) === 'vat', identity: receiptIdentityOf((await organizationsRepo.identityOf(tx, orgId)) ?? { name: '', legalName: null, tin: null }, storeRow ?? { tinBranchCode: null, address: null, contactNumber: null }) }, // T-528 R1: the tablet prices with the org's own VAT status
     menu,
     ...(await (async () => {
       const s = await soldOutToday(tx, orgId, storeId, deps);
@@ -134,7 +134,8 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
     const stateVersion = (await posV2Repo.getStateVersion(tx, actor.orgId, input.storeId)) ?? 0;
     if (input.since === stateVersion) return { status: 'not_modified' };
     const at = { storeId: input.storeId };
-    const openStands = (await can(tx, actor, 'record_sale', at)) ? (await listOpenStands(tx, actor, at)).stands : null;
+    // T-671 S5 (v1 SessionCard shows "Add-on" on EVERY open table): a server (request_pos_refill, no record_sale) reads the open tables too, to pick the one to add add-ons to.
+    const openStands = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? (await listOpenStands(tx, actor, at)).stands : null;
     const kitchenQueue = (await can(tx, actor, 'serve_pos_ticket', at))
       ? (await listKitchenQueue(tx, actor, input.stationId ? { ...at, stationId: input.stationId } : at)).tickets
       : null;

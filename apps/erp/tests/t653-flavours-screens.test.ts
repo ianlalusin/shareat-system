@@ -83,7 +83,7 @@ describe('T-653 the Flavours page', () => {
     expect(page).not.toContain('<h1');
     expect(page).toContain('Do this when no table is being seated: tablets keep the old flavours for up to 5 minutes.');
     expect(page).toContain('Not offered at any store yet');
-    const menu = read('page.tsx');
+    const menu = read('catalogue/page.tsx');
     expect(menu).toContain('href="/menu/flavours"');
   });
 });

@@ -24,7 +24,7 @@ describe('T-651 /menu/arrange', () => {
     expect(page).toContain('if (refusal) return refusal');
     expect(ROUTE_CAPABILITY['/menu/arrange']).toBe('manage_menu');
     expect(CRUMB_PAGES).toContain('/menu/arrange');
-    expect(crumbSteps('/menu/arrange').map((s) => s.label)).toEqual(['Items', 'Arrange order']);
+    expect(crumbSteps('/menu/arrange').map((s) => s.label)).toEqual(['Menu', 'Arrange order']);
   });
 
   it('every row has Move up / Move down buttons named with the row, at least 44px tall, and nothing is saved until Save [kills: a drag-only list]', () => {
@@ -43,7 +43,7 @@ describe('T-651 /menu/arrange', () => {
   it('the category and item forms no longer carry a bare Sort order box; they link to Arrange order instead [kills: the number box coming back]', () => {
     expect(Object.keys(MENU_CATEGORY_RULES)).not.toContain('sortOrder');
     expect(Object.keys(MENU_ITEM_EDIT_RULES)).not.toContain('sortOrder');
-    for (const f of ['page.tsx', 'items/[id]/page.tsx']) {
+    for (const f of ['catalogue/page.tsx', 'items/[id]/page.tsx']) {
       expect(code(read(f)), f).not.toMatch(/Sort order/);
       expect(code(read(f)), f).toContain('Arrange order');
     }

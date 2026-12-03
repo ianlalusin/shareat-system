@@ -9,7 +9,7 @@
 import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
-import { authorize, can, verifyPosManagerApproval, type Actor } from '@shareat/auth';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { advisoryLocksRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -18,7 +18,7 @@ import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES, POS_STATUTORY_HOLDER_RUL
 import { availableByPayment, keptOf, tenderNetsAfterCorrections } from './tender-correction';
 import { refundRoutes, refundAmountsOfLine, refundNoOf } from './refund';
 import { priceSession, type PricedSession } from './price';
-import { isUniqueViolation, lockOpenSession } from './order';
+import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftoverLines } from './order';
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { foldRefillPacing } from './refill-pacing';
@@ -28,6 +28,8 @@ import {
   audit,
   billedHeads,
   businessDateAndRules,
+  HEADS_UNCONFIRMED,
+  headsLocked,
   businessDateOf,
   deviceTime,
   loadLiveCharges,
@@ -54,7 +56,7 @@ export interface VoidInput {
   reason: string;
   voidedAtDevice: string | Date;
   offline: boolean;
-  /** The manager's PIN. The terminal person is resolved here from the store's terminal link, never taken from the input (audit F8). */
+  /** T-671 S2: not needed any more (a whole-table void takes a reason only); an older tablet may still send it and it is ignored. */
   approval?: { pin: string };
 }
 
@@ -69,14 +71,9 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   if ((await posV2Repo.getTableSession(tx, actor.orgId, input.storeId, sessionId))?.status === 'voided') return { wrote: false };
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
 
-  // The approver is the actor when the actor may approve a correction here, otherwise a manager's PIN (online only: offline the tablet already refused, row 356).
-  let approverId = actor.personId;
-  if (!(await can(tx, actor, 'approve_pos_correction', { storeId: input.storeId }))) {
-    if (offline) throw refuse('pos: void needs approval online', 'A manager must approve voiding a table, and that needs the internet.');
-    if (!input.approval) throw refuse('pos: void needs approval', 'A manager must approve voiding a table. Ask for a manager PIN.');
-    // T-667 S4 (audit F8): a wrong PIN charges the SIGNED-IN CASHIER (the actor), never a value the device names.
-    approverId = (await verifyPosManagerApproval(tx, { orgId: actor.orgId, erpStoreId: input.storeId, pin: input.approval.pin, cashierPersonId: actor.personId })).approverPersonId;
-  }
+  // T-671 S2 (Ian, 2 Dec 2026, "Like v1: reason only"): any cashier with record_sale at the store voids a whole table with a reason - no manager PIN, online or offline
+  // (v1 void-session-dialog). Who and why are audited. A PIN an older tablet still sends is ignored. Line voids keep their store PIN setting (cancelLine).
+  const approverId = actor.personId;
 
   // Lines and discounts first: the database refuses to change them once the session is closed.
   const lines = await posV2Repo.listSessionLines(tx, actor.orgId, input.storeId, session.id);
@@ -166,6 +163,9 @@ async function replayMatches(tx: Tx, actor: Actor, input: CompleteSaleInput, pri
   return recorded.every((r) => r.dinerNo === null || holders.some((h) => h.dinerNo === r.dinerNo && card(h) === card(r)));
 }
 
+/** Why 2 minutes: a sale that reached the server sooner than this was not queued offline; a client claiming `offline` on it is skipping the heads lock. */
+const OFFLINE_MIN_AGE_MS = 2 * 60_000;
+
 export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInput, deps?: PosDeps): Promise<{ wrote: boolean; receiptId: string }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
@@ -194,6 +194,10 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
   if (session.status !== 'open') throw refuse(`pos: session is ${session.status}`, session.status === 'voided' ? 'This table was voided.' : 'This table is already paid.');
   const lines = await loadLiveLines(tx, actor.orgId, storeId, sessionId);
   if (lines.length === 0) throw refuse('pos: nothing to pay', 'There is nothing on this table to pay for.');
+  // T-671 S1: the bill is locked until a server has counted the heads (v1). A sale taken OFFLINE is already paid in the till's hand and was judged by the tablet's own lock, so it is recorded, never refused.
+  // Audit S1: `offline` is the client's word, so it is honoured only if the sale really sat in the outbox: taken at least OFFLINE_MIN_AGE_MS before the server got it.
+  const reallyQueued = offline && (deps?.now?.() ?? new Date()).getTime() - issuedAt.getTime() >= OFFLINE_MIN_AGE_MS;
+  if (!reallyQueued && headsLocked(session, lines)) throw refuse('pos: heads not confirmed', HEADS_UNCONFIRMED);
   // Audit F2: a rule breach, not a total mismatch: the senior/PWD guests on the package can never outnumber the billed heads.
   const statutoryOnPackage = lines.filter((l) => l.kind === 'package').flatMap((l) => l.discounts).filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
   if (statutoryOnPackage > billedHeads(session.headsCashier, session.headsServer)) {
@@ -367,6 +371,8 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     rows.map((r, i) => ({ orgId: actor.orgId, receiptId, tenderId: r.tenderId, amount: r.amount, changeGiven: i === changeRow ? change : money('0'), referenceNo: r.referenceNo, toCheck: r.toCheck })),
   );
   await posV2Repo.markSessionPaid(tx, actor.orgId, storeId, sessionId);
+  // T-671 S4 (v1: paying a table clears its tickets): whatever of this table is still on the kitchen board is marked served now, so no ticket for a paid table is left to cook. Online and inbox replay both come through here.
+  await serveLeftoverLines(tx, actor, { storeId, pairingId, sessionId, at: issuedAt });
   // T-628: the deposit event, written in the sale's own transaction (consume-once: the partial uniques refuse a second one, a race included), then the reservation closes when nothing is left held.
   const linked = depositReservation ?? (await posV2Repo.getReservationBySession(tx, actor.orgId, storeId, sessionId));
   if (depositReservation) {
@@ -518,6 +524,22 @@ export async function listKitchenQueue(tx: Tx, actor: Actor, input: { storeId: s
   await requireStoreScope(tx, actor, input.storeId);
   const rows = await posV2Repo.listQueuedLines(tx, actor.orgId, input.storeId, input.stationId ? { stationId: uuidInput(input.stationId, 'The station') } : {});
   return { stateVersion: await stateVersionOf(tx, actor, input.storeId), tickets: rows.map(ticket) };
+}
+
+/**
+ * T-671 S4: the Recently served view - lines served or cancelled in the last RECENTLY_SERVED_HOURS at this store, newest serve first (at most 100), each with who served it and when. Same
+ * authority as the queue itself (store scope).
+ */
+export async function listRecentlyServed(tx: Tx, actor: Actor, input: { storeId: string; now?: Date }) {
+  await requireStoreScope(tx, actor, input.storeId);
+  const since = new Date((input.now ?? new Date()).getTime() - RECENTLY_SERVED_HOURS * 3_600_000);
+  const rows = await posV2Repo.listRecentlyServedLines(tx, actor.orgId, input.storeId, since, 100);
+  return {
+    stateVersion: await stateVersionOf(tx, actor, input.storeId),
+    // `status` is 'served' or 'cancelled' (v1's history shows both). `servedAtDevice` / `servedBy` are WHEN and WHO of that act (the server, or whoever cancelled). A cancelled row shows the
+    // quantity that was cancelled; a served row what was served.
+    tickets: rows.map((r) => ({ ...ticket({ ...r, askedBy: null }), askedBy: null, status: r.status, qty: r.status === 'served' ? r.line.servedQty : r.line.cancelledQty, servedAtDevice: new Date(r.at), servedBy: r.by })),
+  };
 }
 
 export async function listRefillQueue(tx: Tx, actor: Actor, input: { storeId: string }) {

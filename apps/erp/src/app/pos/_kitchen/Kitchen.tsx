@@ -6,6 +6,8 @@
  * left ("2 Pork Belly" becomes "1 Pork Belly"). A line served for good leaves its card at once (optimistic); the next poll confirms, and a refusal brings the line
  * back with the domain's own sentence. The station filter is applied here from the same poll (one queue, no extra request) and remembered per device. Read-only without
  * `serve_pos_ticket`, and while the store tablet is offline (there is no `line.served` outbox kind: the printed tickets carry the kitchen through an outage).
+ * T-671 S4 (v1): a short beep for a NEW ticket (never for a refresh; sound starts only after the first tap, so "Tap to turn on sound" shows until then) and a Recently served
+ * view (last 2 hours): a read-only list, no button that changes anything (Ian: the cashier voids a wrong item).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
@@ -14,12 +16,15 @@ import { cancelLineAction, serveAllAction, serveLineAction } from '../kitchen/ac
 import { kitchenAccess } from './access';
 import { applyPartlyServed, buildKitchenCards, stationChips, type KitchenTicket, type PartlyServed } from './cards';
 import { KitchenBoard } from './KitchenBoard';
+import { RecentlyServed } from './RecentlyServed';
+import { createSound, newTicketLineIds } from './new-ticket-sound';
 import { CancelLineDialog, ServeQtyDialog } from './KitchenDialogs';
 import { useMenuMeta } from './use-menu-meta';
 import { readStationFilter, saveStationFilter } from './station-filter';
 import { StationChips } from './StationChips';
 
 const CLOCK_MS = 15_000;
+const HEADER_BTN = 'min-h-11 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const NO_CONNECTION = 'That did not save. Check the internet and try again.';
 const storage = (): Storage | null => {
   try {
@@ -40,6 +45,11 @@ export function Kitchen() {
   const [cancelDialog, setCancelDialog] = useState<{ lineId: string; needsPin: boolean } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [now, setNow] = useState(0);
+  const [showServed, setShowServed] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
+  const [sound] = useState(createSound);
+  // The line ids this screen has already seen (null until the first poll lands, so opening the screen never beeps for the board).
+  const seen = useRef<Set<string> | null>(null);
   // Lines whose request is in flight: a double tap, or Mark all served over a line already being served, never sends a second request.
   const inFlight = useRef(new Set<string>());
   const tickets = (pos?.kitchenQueue ?? null) as KitchenTicket[] | null;
@@ -49,6 +59,25 @@ export function Kitchen() {
     const t = setInterval(() => setNow(Date.now()), CLOCK_MS);
     return () => clearInterval(t);
   }, []);
+  // T-671 S4: sound starts after the first tap anywhere on the page (the browser's rule); until then the header shows the hint.
+  useEffect(() => {
+    const unlock = () => void sound.turnOn().then((on) => on && setSoundOn(true));
+    unlock(); // a page the person has already tapped starts at once; otherwise this stays suspended and the tap (or a key) below does it
+    document.addEventListener('pointerdown', unlock, { once: true });
+    document.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      document.removeEventListener('pointerdown', unlock);
+      document.removeEventListener('keydown', unlock);
+    };
+  }, [sound]);
+  // T-671 S4 (v1: the beep is for the ACTIVE station's tickets only): a beep when a line of the SELECTED station chip that this screen has not seen shows up. Every line on the poll is
+  // remembered as seen, whatever its station, so changing the chip never beeps for what is already on the board. A refresh of a ticket already held (same line id) is silent.
+  useEffect(() => {
+    if (!tickets) return;
+    const mine = tickets.filter((t) => !stationId || t.stationId === stationId).map((t) => t.lineId);
+    if (newTicketLineIds(seen.current, mine).length > 0) sound.beep();
+    seen.current = new Set(tickets.map((t) => t.lineId));
+  }, [tickets, sound, stationId]);
   // The remembered chip is read once the stations are known, so a retired station reads as All (never a chip that does not exist).
   const stationKey = stations.map((s) => s.id).join(',');
   useEffect(() => {
@@ -159,9 +188,21 @@ export function Kitchen() {
       {access.note ? <Banner tone="info">{access.note}</Banner> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <StationChips chips={stationChips(stations)} selected={stationId} onSelect={choose} />
-        <p className="text-sm text-muted">{access.canServe ? 'Oldest first · tap ✓ when a dish goes out' : 'Oldest first'}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          {!soundOn ? (
+            <button type="button" data-erp-size="free" data-kitchen-sound="hint" className={HEADER_BTN} onClick={() => void sound.turnOn().then((on) => on && setSoundOn(true))}>
+              Tap to turn on sound
+            </button>
+          ) : null}
+          <button type="button" data-erp-size="free" className={HEADER_BTN} aria-pressed={showServed} onClick={() => setShowServed((v) => !v)}>
+            {showServed ? 'Back to the board' : 'Recently served'}
+          </button>
+          {showServed ? null : <p className="text-sm text-muted">{access.canServe ? 'Oldest first · tap ✓ when a dish goes out' : 'Oldest first'}</p>}
+        </div>
       </div>
-      {tickets === null ? (
+      {showServed && storeId ? (
+        <RecentlyServed storeId={storeId} stationId={stationId} />
+      ) : tickets === null ? (
         <p className="text-sm text-muted">Waiting for the tickets…</p>
       ) : cards.length === 0 ? (
         <p className="rounded-2xl border border-surface-border bg-surface px-4 py-6 text-base text-muted">Nothing waiting{stationId ? ' at this station' : ''}. New orders show up here.</p>

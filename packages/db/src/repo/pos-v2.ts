@@ -54,6 +54,7 @@ import {
   type TableSessionLineRow,
   type TableSessionRow,
 } from '../../schema/pos-v2';
+import { auditLog } from '../../schema/audit-log';
 import { employments } from '../../schema/employment';
 import { menuItems, menuOptionGroups, menuOptionValues } from '../../schema/menu';
 import { persons } from '../../schema/persons';
@@ -353,7 +354,7 @@ export async function getLinesByIds(tx: Tx, orgId: string, storeId: string, ids:
  * T-668: serve `qty` more of a line. One conditional UPDATE, so two taps racing over the last unit cannot both win: the loser changes no row and gets `false`.
  * kitchen_status becomes 'served' only when served + cancelled reaches qty; served_at_device / served_by carry the LATEST serve.
  */
-export async function markLineServed(tx: Tx, orgId: string, storeId: string, lineId: string, by: string, at: Date, qty: number): Promise<boolean> {
+export async function markLineServed(tx: Tx, orgId: string, storeId: string, lineId: string, by: string, at: Date, qty: number, o: { byPayment?: boolean } = {}): Promise<boolean> {
   const rows = await tx
     .update(tableSessionLines)
     .set({
@@ -361,6 +362,8 @@ export async function markLineServed(tx: Tx, orgId: string, storeId: string, lin
       kitchenStatus: sql`case when ${tableSessionLines.servedQty} + ${tableSessionLines.cancelledQty} + ${qty} = ${tableSessionLines.qty} then 'served' else 'queued' end`,
       servedBy: by,
       servedAtDevice: at,
+      // T-671 S4: a serve made by a payment is remembered, so the refill report does not count food nobody brought.
+      ...(o.byPayment ? { paidClearedQty: sql`${tableSessionLines.paidClearedQty} + ${qty}` } : {}),
     })
     .where(
       and(
@@ -372,6 +375,60 @@ export async function markLineServed(tx: Tx, orgId: string, storeId: string, lin
     )
     .returning({ id: tableSessionLines.id });
   return rows.length === 1;
+}
+
+/**
+ * T-671 S4: the lines of one table still on the kitchen board (status queued), oldest first. The caller holds the session lock. `forUpdate` locks the rows read (lock order: session,
+ * then lines): a kitchen Serve tap committing meanwhile is waited for, and the row comes back as that tap left it.
+ */
+export async function listQueuedLinesOfSession(tx: Tx, orgId: string, storeId: string, sessionId: string, o: { forUpdate?: boolean } = {}): Promise<TableSessionLineRow[]> {
+  const q = tx
+    .select()
+    .from(tableSessionLines)
+    .where(and(eq(tableSessionLines.sessionId, sessionId), eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId), eq(tableSessionLines.kitchenStatus, 'queued')))
+    .orderBy(asc(tableSessionLines.addedAtDevice), asc(tableSessionLines.id));
+  return o.forUpdate ? q.for('update') : q;
+}
+
+/**
+ * T-671 S4: the lines served OR cancelled since `since` (this store, newest first, at most `limit`), with the table and who did it - the Recently served view (v1's history shows both,
+ * labelled). A cancelled line carries no time of its own, so its time and person are those of its `pos.line_cancelled` audit row. A voided table's lines are left out (nothing to cook for
+ * it). Refills are included. `status` says which; `at` and `by` are when and who (the server, or the person who cancelled).
+ */
+export async function listRecentlyServedLines(tx: Tx, orgId: string, storeId: string, since: Date, limit: number) {
+  const base = { line: tableSessionLines, standNumber: posStands.number, standName: posStands.name, sessionMode: tableSessions.mode, refillIsSide: menuItems.refillIsSide };
+  const served = await tx
+    .select({ ...base, by: persons.displayName, at: sql<Date>`${tableSessionLines.servedAtDevice}` })
+    .from(tableSessionLines)
+    .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId)))
+    .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
+    .leftJoin(persons, and(eq(persons.orgId, tableSessionLines.orgId), eq(persons.id, tableSessionLines.servedBy)))
+    .where(
+      and(
+        eq(tableSessionLines.orgId, orgId),
+        eq(tableSessionLines.storeId, storeId),
+        eq(tableSessionLines.kitchenStatus, 'served'),
+        gte(tableSessionLines.servedAtDevice, since),
+        ne(tableSessions.status, 'voided'),
+      ),
+    )
+    .orderBy(desc(tableSessionLines.servedAtDevice), asc(tableSessionLines.id))
+    .limit(limit);
+  const cancelled = await tx
+    .select({ ...base, by: persons.displayName, at: auditLog.recordedAt })
+    .from(tableSessionLines)
+    .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .innerJoin(auditLog, and(eq(auditLog.orgId, tableSessionLines.orgId), eq(auditLog.action, 'pos.line_cancelled'), eq(auditLog.entityId, tableSessionLines.id), gte(auditLog.recordedAt, since)))
+    .leftJoin(menuItems, and(eq(menuItems.orgId, tableSessionLines.orgId), eq(menuItems.id, tableSessionLines.menuItemId)))
+    .leftJoin(posStands, and(eq(posStands.id, tableSessions.standId), eq(posStands.storeId, tableSessions.storeId)))
+    .leftJoin(persons, and(eq(persons.orgId, tableSessionLines.orgId), eq(persons.id, auditLog.actorPersonId)))
+    .where(and(eq(tableSessionLines.orgId, orgId), eq(tableSessionLines.storeId, storeId), eq(tableSessionLines.kitchenStatus, 'cancelled'), ne(tableSessions.status, 'voided')))
+    .orderBy(desc(auditLog.recordedAt), asc(tableSessionLines.id))
+    .limit(limit);
+  return [...served.map((r) => ({ ...r, status: 'served' as const })), ...cancelled.map((r) => ({ ...r, status: 'cancelled' as const }))]
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime() || a.line.id.localeCompare(b.line.id))
+    .slice(0, limit);
 }
 
 /**
@@ -1079,6 +1136,7 @@ export interface TillRow {
   readonly pairingLabel: string | null;
   readonly receiptPaperMm: number;
   readonly receiptCopies: number;
+  readonly autoPrintReceipt: boolean;
 }
 
 /** The store's tills in number order, each with the label of the tablet acting as it (null when none). */
@@ -1091,6 +1149,7 @@ export async function listTillsForStore(tx: Tx, orgId: string, storeId: string):
       pairingLabel: posTabletPairings.label,
       receiptPaperMm: posTerminals.receiptPaperMm,
       receiptCopies: posTerminals.receiptCopies,
+      autoPrintReceipt: posTerminals.autoPrintReceipt,
     })
     .from(posTerminals)
     .leftJoin(posTabletPairings, eq(posTabletPairings.id, posTerminals.pairingId))
@@ -1160,10 +1219,10 @@ export async function setTillPairing(tx: Tx, orgId: string, storeId: string, ter
     .where(and(eq(posTerminals.id, terminalId), eq(posTerminals.orgId, orgId), eq(posTerminals.storeId, storeId)));
 }
 
-export async function setTillPrinter(tx: Tx, orgId: string, storeId: string, terminalId: string, receiptPaperMm: number, receiptCopies: number): Promise<void> {
+export async function setTillPrinter(tx: Tx, orgId: string, storeId: string, terminalId: string, receiptPaperMm: number, receiptCopies: number, autoPrintReceipt: boolean): Promise<void> {
   await tx
     .update(posTerminals)
-    .set({ receiptPaperMm, receiptCopies, updatedAt: sql`now()` })
+    .set({ receiptPaperMm, receiptCopies, autoPrintReceipt, updatedAt: sql`now()` })
     .where(and(eq(posTerminals.id, terminalId), eq(posTerminals.orgId, orgId), eq(posTerminals.storeId, storeId)));
 }
 
@@ -2069,15 +2128,15 @@ export async function closeDeposits(tx: Tx, orgId: string, storeId: string, dayC
 
 /**
  * T-670 S2: how many of each meat (and side) a table has had SERVED as a refill. Refills are never on the bill (Ian, 1 Dec 2026: "dont add the free refill lines onto the
- * bill"), so their counts live here, read from the served part of the refill lines (served_qty). One row per table and refill item, a table with none served is absent.
+ * bill"), so their counts live here, read from the served part of the refill lines (served_qty, less what a payment cleared: T-671 S4). One row per table and refill item, a table with none served is absent.
  * `sessionId` narrows it to one table.
  */
 export async function refillServedCounts(tx: Tx, orgId: string, storeId: string, o: { sessionId?: string } = {}) {
   const rows = (await tx.execute(sql`
-    select l.session_id as session_id, l.menu_item_id as menu_item_id, i.name as name, sum(l.served_qty)::int as served_qty
+    select l.session_id as session_id, l.menu_item_id as menu_item_id, i.name as name, sum(l.served_qty - l.paid_cleared_qty)::int as served_qty
       from table_session_lines l
       join menu_items i on i.org_id = l.org_id and i.id = l.menu_item_id
-     where l.org_id = ${orgId} and l.store_id = ${storeId} and l.kind = 'refill' and l.served_qty > 0
+     where l.org_id = ${orgId} and l.store_id = ${storeId} and l.kind = 'refill' and l.served_qty - l.paid_cleared_qty > 0
        ${o.sessionId ? sql`and l.session_id = ${o.sessionId}` : sql``}
      group by l.session_id, l.menu_item_id, i.name
      order by l.session_id, i.name`)) as unknown as { session_id: string; menu_item_id: string; name: string; served_qty: number }[];

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { RefusalError } from '@shareat/db';
-import { addLines, listRefillableTables, listRefillQueue, openStand, requestRefill, serveLine } from '../../src/pos';
+import { addLines, listRefillableTables, listRefillQueue, openStand, requestRefill, serveLeftoverLines, serveLine } from '../../src/pos';
 import { editMenuItem } from '../../src/menu';
 import { asOrg, closeAll, fixture, makeServer0240, newStand, nowIso, sql, uuid, type Fx } from './_fixtures/t525-pos';
 import { insOptionOffer, insRule, newItem, newOption } from '../../../db/tests/integration/_fixtures/t401-menu';
@@ -42,6 +42,8 @@ async function setup(f: Fx) {
     await openStand(tx, f.counter, { ...base, sessionId, mode: 'dine_in', standId: st.id, headsCashier: 2, openedAtDevice: nowIso() });
     await addLines(tx, f.counter, { ...base, sessionId, lines: [{ lineId: uuid(), menuItemId: f.menu.unli.itemId, variantId: f.menu.unli.variantId, qty: 2, addedAtDevice: nowIso() }] });
   });
+  // T-670 S4: a refill offers only the flavours its package allows, so the package is linked to the same flavour list (a link with no rows = every flavour on it).
+  await sql`insert into menu_option_group_links (org_id, option_group_id, menu_item_id, status, created_by) values (${f.orgId}, ${bulgogi.groupId}, ${f.menu.unli.itemId}, 'active', ${f.personId})`;
   const server = await makeServer0240(f);
   return { refill, bulgogi: bulgogi.valueId, sessionId, server, rice: f.menu.refillRice.itemId };
 }
@@ -163,5 +165,20 @@ describe('T-670 S3 - the refill tables carry the pacing facts (advisory: nothing
     await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: l.lineId, servedAtDevice: nowIso() }));
     expect(await ask(f, x, [row(x.refill.itemId)])).toEqual({ wrote: true });
     expect(await rows(x.sessionId)).toHaveLength(2);
+  });
+});
+
+describe('T-671 S4 - the refill report counts what was brought, not what a payment cleared', () => {
+  it('a side refill of 3: the kitchen serves 1, the payment clears the other 2 -> the table report says 1 served', async () => {
+    const f = await fixture();
+    const x = await setup(f);
+    const l = row(x.rice, { qty: 3 });
+    expect(await ask(f, x, [l])).toEqual({ wrote: true });
+    await asOrg(f.orgId, (tx) => serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: l.lineId, servedAtDevice: nowIso(), qty: 1 }));
+    const served = async () => (await asOrg(f.orgId, (tx) => listRefillableTables(tx, x.server, { storeId: f.storeId }))).tables.find((t) => t.sessionId === x.sessionId)!.served;
+    expect((await served()).total).toBe(1);
+    await asOrg(f.orgId, (tx) => serveLeftoverLines(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: x.sessionId, at: new Date() }));
+    expect((await sql<{ served_qty: number; paid_cleared_qty: number }[]>`select served_qty, paid_cleared_qty from table_session_lines where id = ${l.lineId}`)[0]).toEqual({ served_qty: 3, paid_cleared_qty: 2 });
+    expect((await served()).total, 'the 2 a payment cleared were never brought').toBe(1);
   });
 });

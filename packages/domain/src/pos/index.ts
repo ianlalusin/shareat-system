@@ -2,7 +2,7 @@
 export { priceSession } from './price';
 export type { PriceDiscountInput, PriceLineInput, PriceSnapshot, PricedDiscount, PricedLine, PricedSession } from './price';
 export type { PosDeps, PosRules } from './shared';
-export { openStand, addLines, confirmHeads, setHeadsCashier, requestRefill, serveLine, cancelLine, cancelLineRemaining } from './order';
+export { openStand, addLines, confirmHeads, unlockHeads, setHeadsCashier, requestRefill, serveLine, serveLeftoverLines, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
 export type { LineInput, OpenStandInput } from './order';
 export { addLineDiscount, removeLineDiscount, applyPresetToAllLines } from './discounts';
 export type { AddLineDiscountInput } from './discounts';
@@ -40,7 +40,7 @@ export type {
   DepositBlock,
 } from './reservations';
 export { receiptPaperOf, recordReceiptReprint, maskIdNumber, type ReceiptPaper } from './receipt-paper';
-export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
+export { voidUnpaidSession, completeSale, currentBusinessDate, getSessionBill, listOpenStands, listRefillableTables, listKitchenQueue, listRecentlyServed, listRefillQueue, listTodaysSalesReceipts, findSalesReceiptByNo } from './sale';
 export type { CompleteSaleInput, VoidInput } from './sale';
 export { grantLineApproval, LINE_ACTION_NEEDS_PIN } from './line-approval';
 export type { LineApprovalGrant } from './line-approval';

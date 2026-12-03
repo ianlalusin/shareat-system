@@ -87,6 +87,13 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                       ))}
                     </Select>
                   </label>
+                  <label className="inline-flex items-center gap-2 text-sm text-ink">
+                    Print automatically at payment
+                    <Select name="autoPrintReceipt" form={`printer-${t.id}`} defaultValue={t.autoPrintReceipt ? 'on' : 'off'} aria-label={`Print automatically at payment for cash register ${t.terminalNo}`}>
+                      <option value="off">No</option>
+                      <option value="on">Yes</option>
+                    </Select>
+                  </label>
                   <form id={`printer-${t.id}`} action={setTillPrinterAction}>
                     <input type="hidden" name="storeId" value={store.id} />
                     <input type="hidden" name="returnTo" value={returnTo} />
