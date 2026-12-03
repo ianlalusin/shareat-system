@@ -141,6 +141,19 @@ describe('T-672 S5 - bulk move to a station (bulkKitchenAction)', () => {
     const forged = await bulk(c.admin, { storeId: 'not-an-id', stationId: bar, itemId: [a.itemId] });
     expect(forged.ok).toBe(false);
   });
+  it('authorizes BEFORE the "Nothing changed" answer, and refuses more than 500 ticked [kills: a no-op move answers a caller without the right / unbounded id list]', async () => {
+    const c = await cast('t672s5-bulk-noop-gate');
+    const bar = await station(c, 'Bar');
+    const a = await dish(c, 'Dish A');
+    expect((await bulk(c.admin, { storeId: c.storeA, stationId: bar, itemId: [a.itemId] })).ok).toBe(true);
+    const staff = await bulk(c.staff, { storeId: c.storeA, stationId: bar, itemId: [a.itemId] });
+    expect(staff.ok, 'already there, but staff may not even learn that').toBe(false);
+    expect(!staff.ok && staff.error).not.toMatch(/Nothing changed/);
+    const many = Array.from({ length: 501 }, () => a.itemId);
+    const big = await bulk(c.admin, { storeId: c.storeA, stationId: bar, itemId: many });
+    expect(big.ok).toBe(false);
+    expect(!big.ok && big.error).toMatch(/Too many items/);
+  });
 });
 
 void fd;

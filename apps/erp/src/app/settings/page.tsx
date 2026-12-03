@@ -70,9 +70,9 @@ export default async function SettingsPage() {
           panel never leaves a hole beside a tall one. */}
       <div className="lg:columns-2 lg:gap-4">
         <Section title="This store" held={held}>
-          <SettingsRow href="/menu/hours" title="Menu hours" hint="The lunch and dinner hours a menu price can follow." writeCap="manage_store_settings" />
+          <SettingsRow href="/menu?tab=hours" title="Menu hours" hint="The lunch and dinner hours a menu price can follow." writeCap="manage_store_settings" />
           <SettingsRow href="/admin/stores" title="Tables, discounts and charges" also="Table names, Discounts, Charges" hint="Open a store to name its tables and set the discounts and charges the till offers there." writeCap="manage_stores" />
-          <SettingsRow href="/kitchen" title="Kitchen stations" also="Kitchen setup" hint="Which kitchen station cooks each item." writeCap="manage_store_settings" />
+          <SettingsRow href="/menu?tab=kitchen" title="Kitchen stations" also="Kitchen setup" hint="Which kitchen station cooks each item." writeCap="manage_store_settings" />
           <SettingsRow
             href="/settings/sales-channels"
             title="Sales channels (walk-in, Grab, Foodpanda)"

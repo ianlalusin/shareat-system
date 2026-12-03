@@ -40,9 +40,9 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
 type Row = { section: string; label: string; href: string; also?: string };
 const ROWS: Row[] = [
-  { section: 'This store', label: 'Menu hours', href: '/menu/hours' },
+  { section: 'This store', label: 'Menu hours', href: '/menu?tab=hours' },
   { section: 'This store', label: 'Tables, discounts and charges', href: '/admin/stores', also: 'Table names, Discounts, Charges' }, // T-655
-  { section: 'This store', label: 'Kitchen stations', href: '/kitchen', also: 'Kitchen setup' },
+  { section: 'This store', label: 'Kitchen stations', href: '/menu?tab=kitchen', also: 'Kitchen setup' },
   { section: 'This store', label: 'Sales channels (walk-in, Grab, Foodpanda)', href: '/settings/sales-channels' },
   { section: 'This store', label: 'Wastage Monitor', href: '/settings/wastage-monitor' },
   { section: 'This store', label: 'Attendance &amp; payroll', href: '/settings/attendance' },
@@ -137,7 +137,7 @@ describe('T-587 S1 hub - a store manager sees only what the route map lets a man
     for (const href of ADMIN_ONLY) expect(rowLink(html, href), href).toBe(false);
     expect(html).not.toContain('People and access');
     expect(html).toContain('This store');
-    for (const href of ['/menu/hours', '/kitchen', '/settings/sales-channels', '/settings/wastage-monitor', '/settings/attendance', '/staff?view=positions'])
+    for (const href of ['/menu?tab=hours', '/menu?tab=kitchen', '/settings/sales-channels', '/settings/wastage-monitor', '/settings/attendance', '/staff?view=positions'])
       expect(rowLink(html, href), href).toBe(true);
   });
 

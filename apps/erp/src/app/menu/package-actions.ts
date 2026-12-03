@@ -10,6 +10,7 @@ import { revalidatePath } from 'next/cache';
 import { editMenuItem, listKitchenSetup, reorderMenuItems, setAllowedFlavours, switchVariantOff, switchVariantOn, setKitchenRoute } from '@shareat/domain';
 import { movedWords } from './hours-kitchen-helpers';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
+import { authorize } from '@shareat/auth';
 import { menuRepo, refuse, type Tx } from '@shareat/db';
 import { requireActor } from '../../lib/session';
 import { isUuid, menuErrorMessage, withOrgPrincipal } from './lib';
@@ -191,6 +192,8 @@ export async function saveRefillFlavoursAction(fd: FormData): Promise<RowResult>
   return done('Flavours saved. The tablets show it within a minute.');
 }
 
+const MAX_BULK_KITCHEN = 500;
+
 /** T-672 S5 - "Move N items to <station>" on the Kitchen stations tab: every ticked item in ONE transaction (all or nothing), each through the same domain gate as the row select. */
 export async function bulkKitchenAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
@@ -201,7 +204,10 @@ export async function bulkKitchenAction(fd: FormData): Promise<RowResult> {
     const stationId = needId(field(fd, 'stationId'));
     const ids = fd.getAll('itemId').filter((v): v is string => typeof v === 'string').map(needId);
     if (ids.length === 0) throw refuse('menuOnePage: nothing ticked.', 'Tick the items to move first.');
+    if (ids.length > MAX_BULK_KITCHEN) throw refuse('menuOnePage: too many ticked.', `Too many items ticked at once. Move up to ${MAX_BULK_KITCHEN} at a time.`);
     await withOrgPrincipal(actor.orgId, async (tx) => {
+      // The gate runs first, so an item already at the station (the no-op below) cannot tell a caller without the right where it is.
+      await authorize(tx, actor, 'manage_store_settings', { storeId });
       const setup = await listKitchenSetup(tx, actor, { storeId });
       station = setup.stations.find((s) => s.id === stationId)?.name ?? station;
       const current = new Map(setup.offeredItems.map((i) => [i.itemId, i.stationId]));

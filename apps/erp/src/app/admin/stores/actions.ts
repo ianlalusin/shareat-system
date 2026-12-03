@@ -375,7 +375,7 @@ export async function createDaypartAction(fd: FormData): Promise<void> {
     return await redirectWithFlash(to.path, to.nav, { error: errorMessage(err) });
   }
   return await redirectWithFlash(to.path, to.nav, {
-    ok: canPair ? 'Hours added. Now choose which prices follow them, under Menu prices.' : 'Hours added. A super admin chooses which prices follow them.',
+    ok: canPair ? 'Hours added. Now choose which prices follow them, on the Menu page, Hours tab.' : 'Hours added. A super admin chooses which prices follow them.',
   });
 }
 

@@ -120,17 +120,15 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       <PageHeader
         title="Menu"
         description="What each store sells, at what price, and where it is cooked."
-        actions={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <Link href="/menu/catalogue" className={NAV_LINK}>
-              All items and categories
-            </Link>
-            <Link href="/menu/requests" className={NAV_LINK}>
-              Request an item
-            </Link>
-          </div>
-        }
       />
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <Link href="/menu/catalogue" className={NAV_LINK}>
+          All items and categories
+        </Link>
+        <Link href="/menu/requests" className={NAV_LINK}>
+          Request an item
+        </Link>
+      </div>
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
