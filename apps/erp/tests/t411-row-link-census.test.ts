@@ -37,15 +37,8 @@ const ROW_LINK: readonly string[] = [
   'app/documents/page.tsx', // T-584: each issued document row opens the document
   'app/expenses/page.tsx',
   'app/fixed-assets/page.tsx',
-  'app/inventory/counts/page.tsx',
   'app/inventory/deliveries/[id]/page.tsx',
-  'app/inventory/deliveries/page.tsx',
-  'app/inventory/deliveries/inbound/page.tsx', // T-398 S5: each shipment row opens its receipt page (LinkRow/RowLink)
-  'app/inventory/production/page.tsx',
-  'app/inventory/production/recipes/page.tsx', // T-413, swept at the 2026-10-16 combined release
-  'app/inventory/cookbook/page.tsx', // T-650 S3: each cookbook recipe row opens its page (LinkRow/RowLink)
   'app/inventory/usage/[id]/page.tsx',
-  'app/inventory/usage/page.tsx',
   'app/items/page.tsx',
   'app/liabilities/page.tsx',
   'app/loans/page.tsx',
@@ -98,9 +91,6 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/franchise/views.tsx', // T-398 S6d: franchisor sales/stock result tables, no per-row record page
   'app/inventory/counts/[id]/page.tsx',
   'app/inventory/deliveries/inbound/[shipmentId]/page.tsx', // T-398 S5: shipment line items, no per-row record page
-  'app/inventory/low-stock/page.tsx',
-  'app/inventory/returns/page.tsx',
-  'app/inventory/transfers/page.tsx',
   'app/liabilities/[id]/page.tsx',
   'app/loans/[id]/page.tsx',
   'app/menu/usage-source/page.tsx',
@@ -121,7 +111,6 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/expenses/[id]/page.tsx',
   'app/findings/scorecard/page.tsx',
   'app/fixed-assets/[id]/page.tsx',
-  'app/inventory/page.tsx',
   'app/inventory/production/[id]/page.tsx',
   'app/inventory/production/recipes/[id]/page.tsx', // T-413: read-only ingredient lines, no row destination
   'app/inventory/cookbook/[id]/page.tsx', // T-650 S3: read-only ingredient lines, no row destination

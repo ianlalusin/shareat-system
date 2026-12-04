@@ -16,6 +16,9 @@
  * variable inside the try, and the single redirect at the end reads it.
  */
 import { redirectWithFlash } from '@/lib/flash';
+import { inventoryNav } from '../nav';
+
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'progress', 'closed']);
 import { keepTyping } from '@/lib/keep-typing';
 import { COUNT_LINE } from './typed-forms';
 import { revalidatePath } from 'next/cache';
@@ -85,7 +88,7 @@ export async function openCountSessionAction(fd: FormData): Promise<void> {
   }
 
   if (errorText || !sessionId) {
-    return await redirectWithFlash('/inventory/counts', { store: storeId }, { error: errorText ?? 'Could not open the count.' });
+    return await redirectWithFlash('/inventory/counts', nav(fd), { error: errorText ?? 'Could not open the count.' });
   }
   revalidatePath('/inventory/counts');
   return await redirectWithFlash(`/inventory/counts/${sessionId}`, {}, { ok: 'Count opened. The room is frozen for every other stock writer.' });

@@ -198,21 +198,9 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/inventory/cookbook/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/inventory/counts/[id]/page.tsx",
     "tables": 1,
     "sharedTables": 0,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/counts/page.tsx",
-    "tables": 0,
-    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -228,37 +216,7 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/inventory/deliveries/inbound/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/deliveries/page.tsx",
-    "tables": 0,
-    "sharedTables": 1,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/low-stock/page.tsx",
-    "tables": 0,
-    "sharedTables": 2,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/page.tsx",
-    "tables": 0,
-    "sharedTables": 1,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/inventory/production/[id]/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/production/page.tsx",
     "tables": 1,
     "sharedTables": 0,
     "headerless": 0
@@ -270,39 +228,15 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/inventory/production/recipes/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/inventory/production/slicer-pay/page.tsx",
     "tables": 0,
     "sharedTables": 2,
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/inventory/returns/page.tsx",
-    "tables": 2,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/transfers/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/inventory/usage/[id]/page.tsx",
     "tables": 1,
     "sharedTables": 0,
-    "headerless": 0
-  },
-  {
-    "file": "apps/erp/src/app/inventory/usage/page.tsx",
-    "tables": 0,
-    "sharedTables": 4,
     "headerless": 0
   },
   {

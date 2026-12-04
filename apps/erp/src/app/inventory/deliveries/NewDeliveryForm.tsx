@@ -43,6 +43,7 @@ interface LineDraft {
 export function NewDeliveryForm({
   action: createDeliveryAction,
   storeId,
+  tab = 'all',
   suppliers,
   items,
   locations,
@@ -50,6 +51,7 @@ export function NewDeliveryForm({
 }: {
   action: (fd: FormData) => void | Promise<void>;
   storeId: string;
+  tab?: string;
   suppliers: readonly SupplierOption[];
   items: readonly ItemOption[];
   locations: readonly LocationOption[];
@@ -107,6 +109,7 @@ export function NewDeliveryForm({
   return (
     <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} className="mt-3 space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
+      <input type="hidden" name="tab" value={tab} />
 
       <FormSection title="Document">
         <FormGrid layout="fields">

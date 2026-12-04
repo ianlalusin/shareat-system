@@ -675,6 +675,12 @@ html { scrollbar-gutter: stable; }
   border-inline-end: 1px solid var(--surface-border);
   border-block-end: 1px solid var(--surface-border);
 }
+/* T-674 b2: the kit DataTable stacks each row on a phone (data-phone-own). The grid above must not leak in: no box round a cell,
+   only the hairline between rows (the row's own border-t). Laptop keeps the grid. */
+@media (max-width: 767.98px) {
+  .erp-page table[data-phone-own] { border: 0; background: transparent; }
+  .erp-page table[data-phone-own] :is(th, td) { border-inline-end: 0; border-block-end: 0; }
+}
 .erp-page :where(thead th) {
   background: var(--workspace-stripe);
   border-block-end: 2px solid var(--field-border);

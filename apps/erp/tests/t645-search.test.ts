@@ -108,21 +108,11 @@ describe('pages keep their params while searching', () => {
     expect(rowKeeps(searchRow(s.replace('<KeepParams params={{ kind }} />', '')), 'kind')).toBe(false);
   });
 
-  it('/inventory keeps the store (the select is a field of the same FilterRow as the box)', () => {
-    const s = src('inventory/page.tsx');
-    expect(rowKeeps(searchRow(s), 'store')).toBe(true);
-    // mutant: the box moved out into its own row -> q and store no longer submit together
-    const box = '<SearchBox q={q} placeholder="Item name or code…" />';
-    expect(s).toContain(box);
-    expect(rowKeeps(searchRow(s.replace(box, `</FilterRow><FilterRow>${box}`)), 'store')).toBe(false);
-  });
-
   it.each([
     ['ap/page.tsx', ['status', 'selfVerified']],
     ['menu/catalogue/page.tsx', ['type', 'status', 'filter', 'store']],
     ['menu/prices/page.tsx', ['store']],
     ['menu/usage-source/page.tsx', ['store', 'compare']],
-    ['inventory/low-stock/page.tsx', ['store']],
     ['commissary/catalogue/page.tsx', ['commissary', 'branch']],
     ['commissary/orders/page.tsx', ['store']],
     ['trade/orders/page.tsx', ['store']],
@@ -149,8 +139,6 @@ describe('pages keep their params while searching', () => {
     'menu/prices/page.tsx',
     'menu/usage-source/page.tsx',
     'customers/page.tsx',
-    'inventory/page.tsx',
-    'inventory/low-stock/page.tsx',
     'ap/page.tsx',
     'staff/page.tsx',
     'commissary/catalogue/page.tsx',
@@ -167,6 +155,18 @@ describe('pages keep their params while searching', () => {
     const roots = shownRoots(s);
     expect(roots.length, `${file} has no SearchCount`).toBeGreaterThan(0);
     for (const id of roots) expect(derivesFromMatch(s, id), `${file}: SearchCount counts ${id}, which is not matchesQuery output`).toBe(true);
+  });
+
+  // T-674 b2: the two Inventory search pages use the kit Toolbar (a GET form whose hidden fields carry the store) instead of a FilterRow + SearchBox.
+  it.each(['inventory/page.tsx', 'inventory/low-stock/page.tsx'])('%s (kit Toolbar): reads q through readQ, keeps the store as a hidden field, counts and empties on the FILTERED list', (file) => {
+    const s = src(file);
+    expect(s).toContain('<Toolbar hidden={{ store: storeId }} q={q}');
+    expect(s.replace('hidden={{ store: storeId }}', 'hidden={{}}')).not.toContain('<Toolbar hidden={{ store: storeId }}');
+    expect(s).toMatch(/const q = readQ\(sp\.q\)/);
+    expect(s).toContain('<NoMatches');
+    const roots = shownRoots(s);
+    expect(roots.length, file + ' has no SearchCount').toBeGreaterThan(0);
+    for (const id of roots) expect(derivesFromMatch(s, id), file + ': SearchCount counts ' + id + ', which is not matchesQuery output').toBe(true);
   });
 
   it('mutants: a bare sp.q, or a count over the unfiltered list, go red', () => {

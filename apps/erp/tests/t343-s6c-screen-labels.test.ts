@@ -58,6 +58,7 @@ vi.mock('../src/lib/session', () => ({
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} }),
   notFound: () => {
     throw new Error('notFound() called unexpectedly — every render fixture in this file resolves');
   },
@@ -509,9 +510,8 @@ describe('R1 — usage list: a damage_storage row shows its label; NewUsageForm 
     expect(visibleText).toContain(WASTAGE_REASON_LABEL.damage_storage);
     expect(visibleText).not.toContain('damage storage');
 
-    // T-568: the shared <Td> primitive renders a native <td>; the Reason column is the only
-    // muted cell in this table.
-    const reasonCells = [...html.matchAll(/<td class="[^"]*text-muted[^"]*">([\s\S]*?)<\/td>/g)].map(
+    // T-674 b2: the kit DataTable cell holds a muted <span>; the Reason column is the only muted span in this table.
+    const reasonCells = [...html.matchAll(/<span class="text-muted">([\s\S]*?)<\/span>/g)].map(
       (m) => stripTags(m[1]!),
     );
     expect(reasonCells, 'expected one Reason cell per record').toHaveLength(2);

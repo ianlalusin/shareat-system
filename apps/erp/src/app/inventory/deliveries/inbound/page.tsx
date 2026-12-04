@@ -3,7 +3,8 @@ import { requirePageAccess } from '../../../../lib/page-access';
 import { peso } from '../../../../lib/format';
 import { inboundList } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, FlashBanner, LinkRow, RowLink } from '@/components/ui';
+import { Badge, DataTable, FlashBanner } from '@/components/ui';
+import { NameLink, OpenLink } from '../../ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -23,15 +24,20 @@ export default async function InboundShipmentsPage({
   const shipments = await inboundList(actor, showVoid);
 
   return (
-    <Page density="table" className="space-y-6">
-      <PageHeader title="Shipments to receive" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Shipments to receive"
+        description={<>
             Goods another company in your group has sent you. Count what arrived, line by line, and receive it: your stock goes up and the
             amount you owe the sender is recorded in your own books.
-          </>} actions={
+          </>}
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <Link href="/inventory/deliveries" className={NAV_LINK}>
           ← Deliveries
         </Link>
-      } />
+      </div>
 
       <FlashBanner flash={sp} />
 
@@ -47,38 +53,20 @@ export default async function InboundShipmentsPage({
         )}
       </p>
 
-      {shipments.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">Nothing has been sent to you yet.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full min-w-[640px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Shipped</th>
-                <th className="px-3 py-2 text-right font-medium">Items</th>
-                <th className="px-3 py-2 text-right font-medium">Billed</th>
-                <th className="px-3 py-2 text-right font-medium">Received</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shipments.map((s) => (
-                <LinkRow key={s.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-2">
-                    <RowLink href={`/inventory/deliveries/inbound/${s.id}`}>{formatBusinessDayLong(s.shippedOn)}</RowLink>
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{s.lines.length}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(s.billedTotal)}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{s.receivedTotal !== null ? peso(s.receivedTotal) : '—'}</td>
-                  <td className="px-3 py-2">
-                    <Badge status={s.status} />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        label="Shipments to receive"
+        rows={shipments}
+        rowKey={(s) => s.id}
+        emptyWords="Nothing has been sent to you yet."
+        columns={[
+          { key: 'shipped', header: 'Shipped', cell: (s) => <NameLink href={`/inventory/deliveries/inbound/${s.id}`}>{formatBusinessDayLong(s.shippedOn)}</NameLink> },
+          { key: 'status', header: 'Status', phoneRight: true, cell: (s) => <Badge status={s.status} /> },
+          { key: 'items', header: 'Items', numeric: true, cell: (s) => s.lines.length },
+          { key: 'billed', header: 'Billed', numeric: true, cell: (s) => <span className="font-mono">{peso(s.billedTotal)}</span> },
+          { key: 'received', header: 'Received', numeric: true, cell: (s) => <span className="font-mono">{s.receivedTotal !== null ? peso(s.receivedTotal) : '—'}</span> },
+          { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (s) => <OpenLink href={`/inventory/deliveries/inbound/${s.id}`} label="Open" name={formatBusinessDayLong(s.shippedOn)} /> },
+        ]}
+      />
     </Page>
   );
 }

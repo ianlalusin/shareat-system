@@ -11,6 +11,9 @@
  * `commissary/catalogue/actions.ts` established.
  */
 import { redirectWithFlash } from '@/lib/flash';
+import { inventoryNav } from '../nav';
+
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'active', 'inactive']);
 import { can } from '@shareat/auth';
 import { INVENTORY_LOCATION_RULES } from '@shareat/domain/field-rules';
 import { keepTyping } from '@/lib/keep-typing';
@@ -93,10 +96,10 @@ export async function setupRoomsAction(fd: FormData): Promise<void> {
         ? `Rooms set up: ${result.created.map((c) => c.code).join(', ')}.`
         : 'This store already has its rooms — nothing to add.';
   } catch (err) {
-    return await redirectWithFlash('/inventory/locations', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/locations', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/locations');
-  return await redirectWithFlash('/inventory/locations', { store: storeId }, { ok: message });
+  return await redirectWithFlash('/inventory/locations', nav(fd), { ok: message });
 }
 
 export async function createLocationAction(fd: FormData): Promise<void> {
@@ -121,10 +124,10 @@ export async function createLocationAction(fd: FormData): Promise<void> {
     });
     message = 'Room created.';
   } catch (err) {
-    return await redirectWithFlash('/inventory/locations', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/locations', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/locations');
-  return await redirectWithFlash('/inventory/locations', { store: storeId }, { ok: message });
+  return await redirectWithFlash('/inventory/locations', nav(fd), { ok: message });
 }
 
 export async function updateLocationAction(fd: FormData): Promise<void> {
@@ -147,10 +150,10 @@ export async function updateLocationAction(fd: FormData): Promise<void> {
     );
     message = 'Room updated.';
   } catch (err) {
-    return await redirectWithFlash('/inventory/locations', { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, LOCATION_EDIT, id, { actorId: actor.personId }) });
+    return await redirectWithFlash('/inventory/locations', nav(fd), { error: errorMessage(err), typed: keepTyping(fd, LOCATION_EDIT, id, { actorId: actor.personId }) });
   }
   revalidatePath('/inventory/locations');
-  return await redirectWithFlash('/inventory/locations', { store: storeId }, { ok: message });
+  return await redirectWithFlash('/inventory/locations', nav(fd), { ok: message });
 }
 
 export async function setDefaultAction(fd: FormData): Promise<void> {
@@ -163,10 +166,10 @@ export async function setDefaultAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => setDefaultLocation(tx, actor, { id }));
     message = 'Default room updated.';
   } catch (err) {
-    return await redirectWithFlash('/inventory/locations', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/locations', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/locations');
-  return await redirectWithFlash('/inventory/locations', { store: storeId }, { ok: message });
+  return await redirectWithFlash('/inventory/locations', nav(fd), { ok: message });
 }
 
 export async function deactivateLocationAction(fd: FormData): Promise<void> {
@@ -182,10 +185,10 @@ export async function deactivateLocationAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => deactivateLocation(tx, actor, { id }));
     message = 'Room deactivated.';
   } catch (err) {
-    return await redirectWithFlash('/inventory/locations', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/locations', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/locations');
-  return await redirectWithFlash('/inventory/locations', { store: storeId }, { ok: message });
+  return await redirectWithFlash('/inventory/locations', nav(fd), { ok: message });
 }
 
 export async function reactivateLocationAction(fd: FormData): Promise<void> {
@@ -198,8 +201,8 @@ export async function reactivateLocationAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => reactivateLocation(tx, actor, { id }));
     message = 'Room reactivated.';
   } catch (err) {
-    return await redirectWithFlash('/inventory/locations', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/locations', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/locations');
-  return await redirectWithFlash('/inventory/locations', { store: storeId }, { ok: message });
+  return await redirectWithFlash('/inventory/locations', nav(fd), { ok: message });
 }

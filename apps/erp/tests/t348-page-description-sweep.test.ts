@@ -198,8 +198,10 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 88 -> 85, T-650 audit: the Cookbook's three pages moved into <PageHeader description>, like production/recipes; measured by walking app/.
     // 85 -> 86, T-669 S2: /menu/refill-rules carries its <PageDescription>; measured by walking app/.
     // 86 -> 84, T-672 S5: /menu/hours and /kitchen became redirects to tabs of /menu, so their two <PageDescription> call sites left app/; measured by walking app/.
-    // 84 -> 82, T-674 batch 1: /settings and /settings/business-rules moved into <PageHeader description> (Page title/description); measured by walking app/. 82 -> 81, T-675: /remittance moved into <Page title description>.
-    expect(count).toBe(81);
+    // 84 -> 82, T-674 batch 1: /settings and /settings/business-rules moved into <PageHeader description> (Page title/description); measured by walking app/.
+    // 84 -> 83, T-674 b2: /inventory/counts moved its description into <PageHeader description>; measured by walking app/.
+    // T-675: /remittance moved into <Page title description>; 81 -> 80 after merging main (measured).
+    expect(count).toBe(80);
   });
 });
 
