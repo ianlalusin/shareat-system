@@ -5,7 +5,7 @@
  * `listBusinessRules` checks the same capability itself. No rule is decided here: which row is in force, the labels and the bounds all
  * come from the domain's registry and rule book.
  */
-import { listBusinessRules, type BusinessRuleChange, type BusinessRuleItem } from '@shareat/domain';
+import { listBusinessRules, stockLoweringToday, type BusinessRuleChange, type BusinessRuleItem } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { addDays, mediumBusinessDate, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { peso } from '../../../lib/format';
@@ -29,15 +29,21 @@ export interface RulesView {
   readonly today: string;
   /** The day the change form starts on unless the admin picks another. */
   readonly tomorrow: string;
+  /** T-673 S3: the stores the "Lower stock at each sale" setting applies to today (On AND menu-rules usage AND new POS live). */
+  readonly lowersStockAt: readonly { readonly id: string; readonly name: string }[];
+  /** The setting's On/Off word on the stores' own business date (the same day the store list uses), not the calendar today. */
+  readonly lowersStockFlagOn: boolean;
   readonly groups: readonly { readonly key: string; readonly heading: string; readonly items: readonly BusinessRuleItem[] }[];
 }
 
 export async function rulesView(actor: Actor): Promise<RulesView> {
-  const items = await withOrgPrincipal(actor.orgId, (tx) => listBusinessRules(tx, actor));
+  const [items, lowering] = await withOrgPrincipal(actor.orgId, async (tx) => [await listBusinessRules(tx, actor), await stockLoweringToday(tx, actor)] as const);
   const today = toBusinessDate();
   return {
     today,
     tomorrow: addDays(today, 1),
+    lowersStockAt: lowering.stores,
+    lowersStockFlagOn: lowering.flagOn,
     groups: RULE_GROUPS.map((g) => ({ key: g.namespace, heading: g.heading, items: items.filter((i) => i.namespace === g.namespace) })),
   };
 }
@@ -106,4 +112,10 @@ export function fromWords(change: BusinessRuleChange): string {
 /** The Manila day a row was made. */
 export function madeOn(change: BusinessRuleChange): string {
   return showDay(toBusinessDate(change.createdAt));
+}
+
+/** The one line under the "Lower stock at each sale" rule: which stores it applies to today, in words. */
+export function lowersStockWords(on: boolean, stores: readonly { name: string }[]): string {
+  if (stores.length > 0) return `Applies today to: ${stores.map((s) => s.name).join(', ')}.`;
+  return on ? 'Applies to no store today: a store needs its usage source set to the menu rules and its new POS live.' : 'Applies to no store while it is Off.';
 }

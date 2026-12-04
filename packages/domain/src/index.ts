@@ -109,7 +109,7 @@ export * from './pos/plan';
 export * from './pos/item-map';
 export * from './pos/usage-pull';
 export * from './pos/depletion-source';
-export { storeLowersStockToday } from './pos/sale-usage';
+export { storeLowersStockToday, saleStockStatus, stockLoweringToday, type SaleStockStatus } from './pos/sale-usage';
 // T-524 — the POS v2 domain (stands, orders, kitchen, per-line discounts, pay with a server recompute).
 export * from './pos';
 // T-210 — the daily sales pull, for the POS-day reconciliation report.

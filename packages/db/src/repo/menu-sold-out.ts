@@ -224,3 +224,27 @@ export async function sweptStoreDates(tx: Tx, orgId: string, since: Date): Promi
       and f->>'kind' = 'notice' and f->>'reason' = 'swept'`);
   return new Set((rows as unknown as { store_id: string; business_date: string }[]).map((r) => `${r.store_id}|${r.business_date}`));
 }
+
+// ---------------------------------------------------------------------------------------------
+// T-673 S3: why an item is sold out (the menu page's badge)
+// ---------------------------------------------------------------------------------------------
+export interface SoldOutWhy {
+  menuItemId: string;
+  /** NULL = the whole item. */
+  variantId: string | null;
+  reason: string;
+  setAt: Date;
+  /** The person who set it; for an automatic mark this is the system actor. */
+  setByName: string;
+}
+
+/** The active marks of one store and day with the reason and who set them: a plain read for the menu page. */
+export async function activeWhy(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<SoldOutWhy[]> {
+  const rows = (await tx.execute(sql`
+    select m.menu_item_id::text as menu_item_id, m.variant_id::text as variant_id, m.reason, m.set_at, p.display_name as set_by_name
+      from menu_sold_out m
+      join persons p on p.org_id = m.org_id and p.id = m.set_by_person_id
+     where m.org_id = ${orgId} and m.store_id = ${storeId} and m.business_date = ${businessDate} and m.cleared_at is null
+  `)) as unknown as { menu_item_id: string; variant_id: string | null; reason: string; set_at: Date | string; set_by_name: string }[];
+  return rows.map((r) => ({ menuItemId: r.menu_item_id, variantId: r.variant_id, reason: r.reason, setAt: new Date(r.set_at), setByName: r.set_by_name }));
+}
