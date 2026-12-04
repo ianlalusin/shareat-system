@@ -114,7 +114,11 @@ describe('audit fixes (queue 79)', () => {
     const { RowActions } = await import('../src/components/ui/RowActions');
     const more = { name: 'Rent', items: [{ key: 'a', node: h('p', { 'data-typed-editor': true }, 'editor') }] };
     expect(mount(h(RowActions, { more, openMore: true })).querySelector('[data-typed-editor]')).not.toBeNull();
-    expect(mount(h(RowActions, { more })).querySelector('[data-typed-editor]')).toBeNull();
+    // closed: the editor still exists exactly once (server HTML, no-JS), but in the hidden holder - never in an open sheet
+    const closed = mount(h(RowActions, { more }));
+    expect(closed.querySelectorAll('[data-typed-editor]')).toHaveLength(1);
+    expect(closed.querySelector('[data-row-sheet-closed] [data-typed-editor]')).not.toBeNull();
+    expect(closed.querySelector('[data-row-sheet]')).toBeNull();
   });
   it('expense categories opens the sheet when the typed view sits in it [kills: openMore not passed, wrong form checked]', () => {
     const page = src('app/settings/expense-categories/page.tsx');

@@ -53,14 +53,13 @@ export function SheetEditButton({ id, label }: { id: string; label: string }) {
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 w-full items-center justify-between rounded-[8px] px-2 text-left text-sm hover:bg-canvas"
+      className="inline-flex min-h-11 w-full items-center rounded-[8px] px-2 text-left text-sm hover:bg-canvas"
       onClick={() => {
         close();
         setTimeout(() => openRowEdit(id), 0);
       }}
     >
       {label}
-      <span aria-hidden="true">›</span>
     </button>
   );
 }
@@ -118,10 +117,10 @@ export function RowActions({
           >
             <DotsIcon />
           </button>
-          {open && (
-            <Dialog open onClose={() => setOpen(false)} size="sheet" title={more.name}>
+          {(() => {
+            const list = (
               <SheetClose.Provider value={() => setOpen(false)}>
-                <ul data-row-sheet className="flex flex-col gap-1">
+                <ul {...(open ? { 'data-row-sheet': '' } : {})} className="flex flex-col gap-1">
                   {more.items.map((it) => (
                     <li key={it.key} className="flex flex-col gap-0.5">
                       {it.label && (
@@ -135,8 +134,19 @@ export function RowActions({
                   ))}
                 </ul>
               </SheetClose.Provider>
-            </Dialog>
-          )}
+            );
+            // The items always exist in the page, in exactly one place: inside the sheet while it is open, otherwise in a hidden
+            // holder - so the server HTML carries each form (no-JS and typed values survive) and no id/name is ever duplicated.
+            return open ? (
+              <Dialog open onClose={() => setOpen(false)} size="sheet" title={more.name}>
+                {list}
+              </Dialog>
+            ) : (
+              <div hidden data-row-sheet-closed>
+                {list}
+              </div>
+            );
+          })()}
         </>
       )}
     </div>
