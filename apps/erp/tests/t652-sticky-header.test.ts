@@ -31,7 +31,8 @@ describe('T-652 rule 1 - the header row sticks only when the page has actions', 
     expect(withActions).toContain('flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible" data-sticky-actions');
     expect(withActions).toContain('min-w-0');
     expect(read('app/globals.css')).toContain('[data-sticky-actions] > :is(div, nav, form, span) { flex-wrap: nowrap; flex-shrink: 0; }');
-    expect(read('app/inventory/page.tsx')).toContain('aria-label="Inventory sections" className="flex min-w-0 max-w-full flex-nowrap');
+    // T-674 b2: the hub's section links are the kit's tab strip (it scrolls sideways on a phone), no longer a header action strip.
+    expect(read('app/inventory/page.tsx')).toContain('<TabsStrip label="Inventory sections">');
   });
   it('F4: the description sits close under the sticky row (mt-1, as in the old look)', () => {
     expect(withActions).toContain('mt-1">D</p>');

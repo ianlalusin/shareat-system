@@ -10,8 +10,8 @@ import { NewTransferForm } from './NewTransferForm';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, FormModal, Input, Select } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormModal, Input, RowActions, Tabs } from '@/components/ui';
+import { LinkRowBar, StoreBar, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_TRANSFER_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -22,6 +22,7 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   store?: string;
+  tab?: string;
 }
 
 export default async function TransfersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -89,112 +90,143 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
 
   const locName = new Map(locations.map((l) => [l.id, l.name]));
   const itemName = new Map(items.map((i) => [i.id, `${i.name} (${i.baseUnit})`]));
+  const tab = pickTab(sp.tab, ['all', 'draft', 'in_transit'] as const, 'all');
+  const shown = tab === 'all' ? open : open.filter((t) => t.status === tab);
+  const routeOf = (t: (typeof open)[number]) => `${locName.get(t.fromLocationId) ?? '?'} → ${locName.get(t.toLocationId) ?? '?'}`;
 
   return (
-    <Page density="table" className="">
-      <PageHeader title="Stock transfers" description={<>
-        Move stock from one room to another within one store. Only the quantity moves; the cost stays the same.
-      </>} actions={
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Stock transfers"
+        description={<>
+          Move stock from one room to another within one store. Only the quantity moves; the cost stays the same.
+        </>}
+        actions={
+          locations.length < 2 ? null : (
+            <FormModal trigger="+ New transfer" title="New transfer" size="lg">
+              <NewTransferForm
+                storeId={storeId}
+                tab={tab}
+                locations={locations.map((l) => ({ id: l.id, label: l.name }))}
+                items={items}
+              />
+            </FormModal>
+          )
+        }
+      />
+      <LinkRowBar>
         <Link href="/inventory" className={NAV_LINK}>
           ← Stock on hand
         </Link>
-      } />
+      </LinkRowBar>
       <FlashBanner flash={sp} />
 
-      <FilterRow className="mt-6">
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
+      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/transfers" params={{ tab }} />
 
-      {locations.length < 2 ? (
-        <p className="mt-8 text-sm text-warning-ink">
+      {locations.length < 2 && (
+        <p className="text-sm text-warning-ink">
           This store needs at least two active rooms before you can transfer stock. Add one under Rooms.
         </p>
-      ) : (
-        <div className="mt-8 flex justify-end">
-          <FormModal trigger="+ New transfer" title="New transfer" size="lg">
-            <NewTransferForm
-              storeId={storeId}
-              locations={locations.map((l) => ({ id: l.id, label: l.name }))}
-              items={items}
-            />
-          </FormModal>
-        </div>
       )}
 
-      <h2 className="mt-10 text-lg font-medium">In flight</h2>
-      {open.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">Nothing draft or dispatched right now.</p>
-      ) : (
-        <table className="mt-3 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-              <th className="py-2 pr-4 font-medium">Route</th>
-              <th className="py-2 pr-4 font-medium">Lines</th>
-              <th className="py-2 pr-4 font-medium">Status</th>
-              <th className="py-2 font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {open.map((t) => (
-              <tr key={t.id} className="border-b border-neutral-200 align-top dark:border-neutral-800">
-                <td className="py-2 pr-4">
-                  {locName.get(t.fromLocationId) ?? '?'} → {locName.get(t.toLocationId) ?? '?'}
-                </td>
-                <td className="py-2 pr-4 text-neutral-600 dark:text-neutral-400">
-                  {t.lines.map((l, i) => (
-                    <div key={i}>
-                      {itemName.get(l.itemId) ?? l.itemId} <span className="tabular-nums">{l.quantity}</span>
-                    </div>
-                  ))}
-                </td>
-                <td className="py-2 pr-4">
-                  <Badge status={t.status} />
-                </td>
-                <td className="py-2">
-                  <div className="flex flex-wrap gap-2">
-                    {t.status === 'draft' && (
-                      <form action={dispatchTransferAction}>
-                        <input type="hidden" name="transferId" value={t.id} />
-                        <Button type="submit" variant="secondary">
-                          Dispatch
-                        </Button>
-                      </form>
-                    )}
-                    {t.status === 'in_transit' && (
-                      <form action={receiveTransferAction}>
-                        <input type="hidden" name="transferId" value={t.id} />
-                        <Button type="submit" variant="secondary">
-                          Receive
-                        </Button>
-                      </form>
-                    )}
-                    <CheckedForm rules={INVENTORY_TRANSFER_VOID_RULES} action={voidTransferAction} className="flex items-center gap-1">
-                      <input type="hidden" name="transferId" value={t.id} />
-                      <Field label={<span className="sr-only">Void reason</span>} rule={INVENTORY_TRANSFER_VOID_RULES.reason}>
-                        <Input {...nativeAttrs(INVENTORY_TRANSFER_VOID_RULES.reason)} placeholder="void reason" className="w-28" />
-                      </Field>
-                      <ConfirmDestructive
-                        tier="admin-pin"
-                        label="Void transfer"
-                        consequence="Reverses this stock transfer. An administrator must approve with their own PIN."
-                      />
-                    </CheckedForm>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <h2 className="text-lg font-medium">In flight</h2>
+      <Tabs
+        basePath="/inventory/transfers"
+        params={{ store: storeId }}
+        label="Transfer status"
+        current={tab}
+        attentionWords="on the way"
+        items={[
+          { key: 'all', label: 'All', count: open.length },
+          { key: 'draft', label: 'Draft', count: open.filter((t) => t.status === 'draft').length },
+          { key: 'in_transit', label: 'In transit', count: open.filter((t) => t.status === 'in_transit').length, attention: open.filter((t) => t.status === 'in_transit').length },
+        ]}
+      />
+      <DataTable
+        label="Transfers in flight"
+        rows={shown}
+        rowKey={(t) => t.id}
+        emptyWords="Nothing draft or dispatched right now."
+        columns={[
+          { key: 'route', header: 'Route', cell: (t) => <span className="font-medium">{routeOf(t)}</span> },
+          { key: 'status', header: 'Status', phoneRight: true, cell: (t) => <Badge status={t.status} /> },
+          {
+            key: 'lines',
+            header: 'Lines',
+            cell: (t) => (
+              <span className="text-muted max-md:truncate">
+                {t.lines.map((l, i) => (
+                  <span key={i}>
+                    {i > 0 ? ' · ' : ''}
+                    {itemName.get(l.itemId) ?? l.itemId} <span className="tabular-nums">{l.quantity}</span>
+                  </span>
+                ))}
+              </span>
+            ),
+          },
+          {
+            key: 'action',
+            header: 'Action',
+            phoneBare: true,
+            cell: (t) => (
+              <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                <RowActions
+                  moreOnLaptop
+                  more={{
+                    name: routeOf(t),
+                    items: [
+                      {
+                        key: 'void',
+                        node: (
+                          <CheckedForm rules={INVENTORY_TRANSFER_VOID_RULES} action={voidTransferAction} className="flex flex-col gap-2">
+                            <input type="hidden" name="transferId" value={t.id} />
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="tab" value={tab} />
+                            <Field label="Void reason" rule={INVENTORY_TRANSFER_VOID_RULES.reason}>
+                              <Input {...nativeAttrs(INVENTORY_TRANSFER_VOID_RULES.reason)} placeholder="void reason" className="w-full" />
+                            </Field>
+                            <ConfirmDestructive
+                              tier="admin-pin"
+                              label="Void transfer"
+                              consequence="Reverses this stock transfer. An administrator must approve with their own PIN."
+                            />
+                          </CheckedForm>
+                        ),
+                      },
+                    ],
+                  }}
+                  controls={[
+                    {
+                      key: 'step',
+                      node:
+                        t.status === 'draft' ? (
+                          <form action={dispatchTransferAction}>
+                            <input type="hidden" name="transferId" value={t.id} />
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="tab" value={tab} />
+                            <Button type="submit" variant="secondary" icon={null}>
+                              Dispatch
+                            </Button>
+                          </form>
+                        ) : t.status === 'in_transit' ? (
+                          <form action={receiveTransferAction}>
+                            <input type="hidden" name="transferId" value={t.id} />
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="tab" value={tab} />
+                            <Button type="submit" variant="secondary" icon={null}>
+                              Receive
+                            </Button>
+                          </form>
+                        ) : null,
+                    },
+                  ]}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
     </Page>
   );
 }

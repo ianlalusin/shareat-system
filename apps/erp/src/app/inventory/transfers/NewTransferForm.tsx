@@ -10,10 +10,12 @@ import { TwoWayPicker, type PickerOption } from '../../../components/two-way-pic
 
 export function NewTransferForm({
   storeId,
+  tab = 'all',
   locations,
   items,
 }: {
   storeId: string;
+  tab?: string;
   locations: readonly PickerOption[];
   items: readonly { id: string; name: string }[];
 }) {
@@ -23,6 +25,7 @@ export function NewTransferForm({
   return (
     <CheckedForm rules={INVENTORY_TRANSFER_RULES} action={createTransferAction} className="mt-3 space-y-3">
       <input type="hidden" name="storeId" value={storeId} />
+      <input type="hidden" name="tab" value={tab} />
       <FormGrid>
 
       <TwoWayPicker

@@ -27,6 +27,7 @@ vi.mock('next/navigation', () => ({
   // T-448: the page's "+ New record" FormModal reads the address to close itself after a save.
   usePathname: () => '/inventory/usage',
   useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} }),
   notFound: () => {
     throw new Error('notFound() called unexpectedly');
   },

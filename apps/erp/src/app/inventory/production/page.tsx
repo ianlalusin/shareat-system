@@ -6,10 +6,10 @@ import { productionScreenData } from './lib';
 import { cookbookShortcut } from './recipes/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ActionIcon } from '@/components/ui/action-icons';
-import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Banner, Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Tabs } from '@/components/ui';
+import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { FILTER_CHIP, FILTER_CHIP_ON, NAV_LINK } from '@/components/action-link';
 
@@ -18,6 +18,7 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   store?: string;
+  tab?: string;
   kind?: string;
   error?: string;
   ok?: string;
@@ -63,74 +64,25 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   const slicedInputs = inputItems.filter((i) => i.kind === 'meat_sliced');
   const slicedOutputs = items.filter((i) => i.kind === 'meat_sliced');
   const itemName = new Map(items.map((i) => [i.id, i]));
+  const tab = pickTab(sp.tab, ['all', 'draft', 'posted', 'void'] as const, 'all');
+  const shownRecords = tab === 'all' ? records : records.filter((r) => r.status === tab);
+  const draftCount = records.filter((r) => r.status === 'draft').length;
+  const cookNeedsRecipe = kind === 'cook' && recipes.length === 0;
 
   return (
-    <Page density="table" className="space-y-8">
-      <PageHeader title="Production" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Production"
+        description={<>
             A slicing run or prep batch takes the inputs out of stock and puts the outputs in. A floor worker records it; a manager posts it.
-          </>} actions={
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
-            ← Stock on hand
-          </Link>
-          <Link href={`/inventory/production/slicer-pay?store=${storeId}`} className={NAV_LINK}>
-            Slicer pay
-          </Link>
-        </div>
-      } />
-
-      <FlashBanner flash={sp} />
-
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
-
-      {locations.length === 0 ? (
-        <Banner tone="warning">
-          This store has no active operating room yet — a production run can only be recorded from
-          one. Add one under{' '}
-          <Link href={`/inventory/locations?store=${storeId}`} className={NAV_LINK}>
-            Locations
-          </Link>
-          .
-        </Banner>
-      ) : (
-        <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <h2 className="text-sm font-medium">New record</h2>
-          <nav className="mt-3 flex flex-wrap gap-2 text-sm" aria-label="Kind of record">
-            {KINDS.map((k) => (
-              <Link
-                key={k}
-                href={`/inventory/production?store=${storeId}&kind=${k}`}
-                aria-current={k === kind ? 'page' : undefined}
-                className={k === kind ? FILTER_CHIP_ON : FILTER_CHIP}
-              >
-                {KIND_LABEL[k]}
-              </Link>
-            ))}
-          </nav>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-          {kind === 'cook' && recipes.length === 0 ? (
-            <>
-              <Banner tone="warning">
-                A cook starts from a recipe, and there is no active recipe yet. Ask an admin to add one; recipes can only be added by an admin.
-              </Banner>
-              {cookbookLink}
-            </>
-          ) : (
-          <>
+          </>}
+        actions={
+          locations.length === 0 || cookNeedsRecipe ? null : (
           <FormModal trigger="+ New production record" title={`New production record — ${KIND_LABEL[kind]}`} size="lg">
           <CheckedForm rules={INVENTORY_PRODUCTION_RULES} action={saveProductionDraftAction} className="mt-3 space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="tab" value={tab} />
             <input type="hidden" name="kind" value={kind} />
             <FormGrid>
               <Field label={<span className="text-neutral-600 dark:text-neutral-400">Room</span>} className="text-sm">
@@ -203,48 +155,82 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
             </DialogActions>
           </CheckedForm>
           </FormModal>
-          {cookbookLink}
-          </>
+          )
+        }
+      />
+      <LinkRowBar>
+        <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
+          ← Stock on hand
+        </Link>
+        <Link href={`/inventory/production/slicer-pay?store=${storeId}`} className={NAV_LINK}>
+          Slicer pay
+        </Link>
+      </LinkRowBar>
+
+      <FlashBanner flash={sp} />
+
+      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/production" params={{ kind, tab }} />
+
+      {locations.length === 0 ? (
+        <Banner tone="warning">
+          This store has no active operating room yet — a production run can only be recorded from
+          one. Add one under{' '}
+          <Link href={`/inventory/locations?store=${storeId}`} className={NAV_LINK}>
+            Locations
+          </Link>
+          .
+        </Banner>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-sm font-medium">New record</h2>
+          <nav className="flex flex-wrap gap-2 text-sm" aria-label="Kind of record">
+            {KINDS.map((k) => (
+              <Link
+                key={k}
+                href={`/inventory/production?store=${storeId}&kind=${k}`}
+                aria-current={k === kind ? 'page' : undefined}
+                className={k === kind ? FILTER_CHIP_ON : FILTER_CHIP}
+              >
+                {KIND_LABEL[k]}
+              </Link>
+            ))}
+          </nav>
+          {cookNeedsRecipe && (
+            <Banner tone="warning">
+              A cook starts from a recipe, and there is no active recipe yet. Ask an admin to add one; recipes can only be added by an admin.
+            </Banner>
           )}
-          </div>
-        </section>
+          {cookbookLink}
+        </div>
       )}
 
-      <section>
-        <h2 className="text-lg font-medium">Records</h2>
-        {records.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">Nothing recorded yet.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table className="w-full min-w-[560px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Kind</th>
-                  <th className="px-3 py-2 font-medium">Revision</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {records.map((r) => (
-                  <LinkRow key={r.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">
-                      <RowLink href={`/inventory/production/${r.id}`}>
-                        {formatBusinessDayLong(r.producedOn)}
-                      </RowLink>
-                    </td>
-                    <td className="px-3 py-2">{KIND_LABEL[r.kind] ?? r.kind}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.revision}</td>
-                    <td className="px-3 py-2">
-                      <Badge status={r.status} />
-                    </td>
-                  </LinkRow>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+      <h2 className="text-lg font-medium">Records</h2>
+      <Tabs
+        basePath="/inventory/production"
+        params={{ store: storeId, kind }}
+        label="Record status"
+        current={tab}
+        attentionWords="waiting to be posted"
+        items={[
+          { key: 'all', label: 'All', count: records.length },
+          { key: 'draft', label: 'Draft', count: draftCount, attention: draftCount },
+          { key: 'posted', label: 'Posted', count: records.filter((r) => r.status === 'posted').length },
+          { key: 'void', label: 'Void', count: records.filter((r) => r.status === 'void').length },
+        ]}
+      />
+      <DataTable
+        label="Production records"
+        rows={shownRecords}
+        rowKey={(r) => r.id}
+        emptyWords={records.length === 0 ? 'Nothing recorded yet.' : 'No records in this tab.'}
+        columns={[
+          { key: 'date', header: 'Date', cell: (r) => <NameLink href={`/inventory/production/${r.id}`}>{formatBusinessDayLong(r.producedOn)}</NameLink> },
+          { key: 'status', header: 'Status', phoneRight: true, cell: (r) => <Badge status={r.status} /> },
+          { key: 'kind', header: 'Kind', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
+          { key: 'revision', header: 'Revision', numeric: true, cell: (r) => r.revision },
+          { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (r) => <OpenLink href={`/inventory/production/${r.id}`} label="Open" name={formatBusinessDayLong(r.producedOn)} /> },
+        ]}
+      />
     </Page>
   );
 }
