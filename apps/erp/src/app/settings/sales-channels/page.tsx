@@ -167,10 +167,11 @@ export default async function SalesChannelsSettingsPage({
           rows={active}
           rowKey={(c) => c.id}
           emptyWords="No active channel at this store yet."
+          noun="channels"
           columns={[
             { key: 'name', header: 'Channel', cell: (c) => <span className="break-words font-medium">{c.name}</span> },
             { key: 'money', header: 'Where the money goes', phoneClass: 'max-md:before:hidden', cell: (c) => <MoneyCell channel={c} storeId={storeId} accounts={accounts} walletNames={walletNames} canSetPlatformCode={canSetPlatformCode} canMoveReceivable={canMoveReceivable} moveRequestId={moveRequestId} /> },
-            { key: 'wastage', header: 'When an order is wasted or refunded', phoneClass: 'max-md:before:hidden', cell: (c) => <Badge tone="closed" label={c.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} /> },
+            { key: 'wastage', header: 'When an order is wasted or refunded', filter: 'values', phoneClass: 'max-md:before:hidden', cell: (c) => <Badge tone="closed" label={c.wastageTypeMode === 'tracked' ? 'Wastage reviewed' : 'Wastage decided on the spot'} /> },
             { key: 'status', header: 'Status', phoneRight: true, cell: () => <Badge tone="success" label="Active" /> },
             {
               key: 'actions',

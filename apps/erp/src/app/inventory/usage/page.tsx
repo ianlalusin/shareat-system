@@ -144,12 +144,13 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           rowKey={(v) => v.itemId}
           emptyWords="Nothing to check for this date: no POS plan covers an item that day."
           columns={[
-            { key: 'item', header: 'Item', cell: (v) => v.itemName },
-            { key: 'expected', header: 'Expected', numeric: true, cell: (v) => plainQty(v.expected) },
-            { key: 'recorded', header: 'Recorded', numeric: true, cell: (v) => plainQty(v.actual) },
-            { key: 'cooked', header: 'Used in cooking', numeric: true, cell: (v) => (v.cooked && plainQty(v.cooked) !== '0' ? plainQty(v.cooked) : '') },
+            { key: 'item', sortable: false, header: 'Item', cell: (v) => v.itemName },
+            { key: 'expected', sortable: false, header: 'Expected', numeric: true, cell: (v) => plainQty(v.expected) },
+            { key: 'recorded', sortable: false, header: 'Recorded', numeric: true, cell: (v) => plainQty(v.actual) },
+            { key: 'cooked', sortable: false, header: 'Used in cooking', numeric: true, cell: (v) => (v.cooked && plainQty(v.cooked) !== '0' ? plainQty(v.cooked) : '') },
             {
               key: 'check',
+              sortable: false,
               header: 'Check',
               phoneRight: true,
               cell: (v) => (
@@ -175,10 +176,10 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           rowKey={(c) => `${c.recordId}-${c.itemId}-${queue.cooked.indexOf(c)}`}
           emptyWords="No cooking from a recipe was recorded for this date."
           columns={[
-            { key: 'item', header: 'Item', cell: (c) => c.itemName },
-            { key: 'status', header: 'Status', phoneRight: true, cell: (c) => (c.isDraft ? <span className="text-xs text-warning-ink">Draft — not posted yet</span> : 'Posted') },
-            { key: 'qty', header: 'Quantity', numeric: true, cell: (c) => <span className={c.isDraft ? 'text-muted' : ''}>{plainQty(c.quantity)} {c.unit}</span> },
-            { key: 'from', header: 'From', cell: (c) => <NameLink href={`/inventory/production/${c.recordId}`}>Recipe: {c.recipeName}</NameLink> },
+            { key: 'item', sortable: false, header: 'Item', cell: (c) => c.itemName },
+            { key: 'status', sortable: false, header: 'Status', phoneRight: true, cell: (c) => (c.isDraft ? <span className="text-xs text-warning-ink">Draft — not posted yet</span> : 'Posted') },
+            { key: 'qty', sortable: false, header: 'Quantity', numeric: true, cell: (c) => <span className={c.isDraft ? 'text-muted' : ''}>{plainQty(c.quantity)} {c.unit}</span> },
+            { key: 'from', sortable: false, header: 'From', cell: (c) => <NameLink href={`/inventory/production/${c.recordId}`}>Recipe: {c.recipeName}</NameLink> },
           ]}
         />
       </section>
@@ -191,7 +192,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
           rowKey={(d) => d.id}
           emptyWords="No usage drafts are waiting."
           columns={[
-            { key: 'date', header: 'Date', cell: (d) => <NameLink href={`/inventory/usage/${d.id}`}>{formatBusinessDayLong(d.usedOn)}</NameLink> },
+            { key: 'date', sortable: false, header: 'Date', cell: (d) => <NameLink href={`/inventory/usage/${d.id}`}>{formatBusinessDayLong(d.usedOn)}</NameLink> },
             {
               key: 'status',
               header: 'Status',
