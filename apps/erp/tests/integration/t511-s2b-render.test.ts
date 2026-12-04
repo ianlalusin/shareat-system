@@ -197,7 +197,8 @@ describe('T-511 S2b / T-592 - /settings/sales-channels: the store-code form, by 
       expect(withName(s, 'receivableAccountCode')).toBe(false);
     }
     const shared = all.filter((s) => withName(s, 'wastageTypeMode'));
-    expect(shared.length, 'the shared edit forms (one per channel + the add form) are still there').toBeGreaterThanOrEqual(3);
+    // T-674 b1: the add form moved into the header's Add channel dialog (Page actions, which this test's Page stub does not draw); one edit form per channel remains here.
+    expect(shared.length, 'the shared edit forms (one per channel) are still there').toBeGreaterThanOrEqual(2);
     for (const s of shared) {
       expect(withName(s, 'platform'), 'the shared form must not carry a platform control').toBe(false);
       expect(withName(s, 'code'), 'the shared form must not carry a code control').toBe(false);

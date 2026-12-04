@@ -32,7 +32,7 @@ import { Page } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Old POS (v1) link — Shareat System' };
@@ -142,13 +142,9 @@ function StoreCard({
         <span className="font-medium">{row.storeName}</span>
         <span className="flex items-center gap-2">
           {link ? (
-            <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
-              Linked to {link.posStoreName}
-            </span>
+            <Badge tone="success" label={`Linked to ${link.posStoreName}`} />
           ) : (
-            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-ink">
-              Not linked — sales are typed
-            </span>
+            <Badge tone="warning" label="Not linked — sales are typed" />
           )}
           <ChevronIcon className="size-4 text-muted transition group-open:rotate-180" />
         </span>
@@ -365,7 +361,7 @@ const ACCOUNT_HINT =
 const KIND_TEXT = { cash: 'Cash', wallet: 'Paid to an account' } as const;
 
 function KindPill({ kind }: { kind: keyof typeof KIND_TEXT }) {
-  return <span className="inline-flex rounded-full border border-surface-border bg-canvas px-2 py-0.5 text-xs text-ink">{KIND_TEXT[kind]}</span>;
+  return <Badge tone="closed" label={KIND_TEXT[kind]} />;
 }
 
 /**
@@ -381,7 +377,7 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
       <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
         <span className="font-medium">Payment options (all stores)</span>
         <span className="flex items-center gap-2">
-          <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">{usedAtAStore} of {active.length} used at a store</span>
+          <Badge tone="success" label={`${usedAtAStore} of ${active.length} used at a store`} />
           <ChevronIcon className="size-4 text-muted transition group-open:rotate-180" />
         </span>
       </summary>
@@ -611,7 +607,7 @@ function TendersSection({
                 <Td>
                   {tender?.isActive ? (
                     <>
-                      <span className="inline-flex rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">On</span>
+                      <Badge tone="success" label="On" />
                       {tender.kind === 'wallet' && <span className="mt-1 block text-xs text-muted">{tender.moneyAccountName ?? 'No account'}</span>}
                     </>
                   ) : (
