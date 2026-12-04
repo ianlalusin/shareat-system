@@ -9,13 +9,15 @@ import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, EmptyState, FlashBanner, FormModal, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, DataTable, EmptyState, FlashBanner, FormModal, Input, Tabs } from '@/components/ui';
+import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
 
 export const metadata = { title: 'Usage & wastage — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   store?: string;
+  tab?: string;
   date?: string;
   error?: string;
   ok?: string;
@@ -59,16 +61,42 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   // T-673 S1: a store that counts each sale live takes no daily pull; say so, so nobody waits for one.
   const perSale = await saleStockNotice(actor, storeId);
 
+  const tab = pickTab(sp.tab, ['all', 'draft', 'posted', 'void'] as const, 'all');
+  const shownRecords = tab === 'all' ? records : records.filter((r) => r.status === tab);
+  const draftCount = records.filter((r) => r.status === 'draft').length;
+  const dateParam: Record<string, string> = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? { date: sp.date } : {};
+
   return (
-    <Page density="table" className="space-y-8">
-      <PageHeader title="Usage &amp; wastage" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Usage &amp; wastage"
+        description={<>
             A floor worker records what was consumed or spoiled; a manager posts it. Posting is the
             only step that moves stock and hits the books.
-          </>} actions={
+          </>}
+        actions={
+          /* T-448: the new-record form opens from a button. */
+          locations.length > 0 ? (
+            <FormModal trigger="+ New record" title="New record" size="lg">
+              <NewUsageForm
+                action={saveUsageDraftAction}
+                storeId={storeId}
+                locations={locations}
+                departments={departments}
+                items={items}
+                reasons={WASTAGE_REASONS.map((value) => ({ value, label: WASTAGE_REASON_LABEL[value] }))}
+                today={toBusinessDate()}
+              />
+            </FormModal>
+          ) : null
+        }
+      />
+      <LinkRowBar>
         <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
           ← Stock on hand
         </Link>
-      } />
+      </LinkRowBar>
       {perSale && (
         <Banner tone="info">
           This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is no daily POS usage pull for it and nothing to wait for.
@@ -77,140 +105,6 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
       )}
 
       <FlashBanner flash={sp} />
-
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Check date</span>
-          <Input type="date" name="date" defaultValue={date} />
-        </label>
-      </FilterRow>
-
-      {/* T-401 S6: the check. Per item the POS plan covers on that day: what the plan expects, what staff recorded, inside or outside the band. */}
-      <section>
-        <h2 className="text-lg font-medium">Usage check for {formatBusinessDayLong(date)}</h2>
-        {queue.variances.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-            Nothing to check for this date: no POS plan covers an item that day.
-          </p>
-        ) : (
-          <Table card={{ title: 'Item', keys: ['Expected', 'Recorded'] }}>
-            <thead>
-              <tr>
-                <Th>Item</Th>
-                <Th numeric>Expected</Th>
-                <Th numeric>Recorded</Th>
-                <Th numeric>Used in cooking</Th>
-                <Th>Check</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {queue.variances.map((v) => (
-                <tr key={v.itemId}>
-                  <Td>{v.itemName}</Td>
-                  <NumTd>{plainQty(v.expected)}</NumTd>
-                  <NumTd>{plainQty(v.actual)}</NumTd>
-                  <NumTd>{v.cooked && plainQty(v.cooked) !== '0' ? plainQty(v.cooked) : ''}</NumTd>
-                  <Td className={v.withinBand ? 'text-success' : 'text-danger'}>
-                    {v.withinBand ? `Within ${pctOf(v.tolerance)}` : `Outside ${pctOf(v.tolerance)}`}
-                    {!v.withinBand && plainQty(v.actual) === '0' ? ' (nothing recorded yet)' : ''}
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </section>
-
-      {/* T-419: display only. Cooking from a recipe took these out of stock when it was posted; they are not recorded or posted from here. */}
-      <section>
-        <h2 className="text-lg font-medium">Used in cooking on {formatBusinessDayLong(date)}</h2>
-        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
-          Taken from stock when the cooking was posted. Drafts have not taken anything yet.
-        </p>
-        {queue.cooked.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No cooking from a recipe was recorded for this date.</p>
-        ) : (
-          <Table card={{ title: 'Item', subtitle: 'From', keys: ['Quantity'] }}>
-            <thead>
-              <tr>
-                <Th>Item</Th>
-                <Th numeric>Quantity</Th>
-                <Th>From</Th>
-                <Th>Status</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {queue.cooked.map((c, i) => (
-                <LinkRow key={`${c.recordId}-${c.itemId}-${i}`}>
-                  <Td>{c.itemName}</Td>
-                  <NumTd className={c.isDraft ? 'text-muted' : ''}>
-                    {plainQty(c.quantity)} {c.unit}
-                  </NumTd>
-                  <Td>
-                    <RowLink href={`/inventory/production/${c.recordId}`}>
-                      Recipe: {c.recipeName}
-                    </RowLink>
-                  </Td>
-                  <Td>
-                    {c.isDraft ? <span className="text-xs text-warning-ink">Draft — not posted yet</span> : 'Posted'}
-                  </Td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </section>
-
-      <section>
-        <h2 className="text-lg font-medium">Drafts waiting for a manager</h2>
-        {queue.drafts.length === 0 ? (
-          <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No usage drafts are waiting.</p>
-        ) : (
-          <Table card={{ title: 'Room', subtitle: 'Date', keys: ['Status'] }}>
-            <thead>
-              <tr>
-                <Th>Date</Th>
-                <Th>Room</Th>
-                <Th>Written by</Th>
-                <Th>Lines</Th>
-                <Th>Status</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {queue.drafts.map((d) => (
-                <LinkRow key={d.id}>
-                  <Td>
-                    <RowLink href={`/inventory/usage/${d.id}`}>
-                      {formatBusinessDayLong(d.usedOn)}
-                    </RowLink>
-                  </Td>
-                  <Td>{d.locationName}</Td>
-                  <Td>{d.createdByName}</Td>
-                  <Td className="text-muted">
-                    {d.lines.map((l) => `${l.itemName} ${plainQty(l.quantity)} ${l.unit}`).join('; ')}
-                  </Td>
-                  <Td>
-                    <Badge status={d.status} />
-                    {d.pullVoided && (
-                      <span className="ml-2 text-xs text-warning-ink">The POS usage import was voided. Check this draft against what was really used.</span>
-                    )}
-                  </Td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </section>
 
       {locations.length === 0 ? (
         <Banner tone="warning">
@@ -223,24 +117,109 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </Banner>
       ) : null}
 
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-medium">Records</h2>
-          {/* T-448: the new-record form opens from a button. */}
-          {locations.length > 0 ? (
-            <FormModal trigger="+ New record" title="New record" size="lg">
-              <NewUsageForm
-                action={saveUsageDraftAction}
-                storeId={storeId}
-                locations={locations}
-                departments={departments}
-                items={items}
-                reasons={WASTAGE_REASONS.map((value) => ({ value, label: WASTAGE_REASON_LABEL[value] }))}
-                today={toBusinessDate()}
-              />
-            </FormModal>
-          ) : null}
-        </div>
+      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/usage" params={{ ...dateParam, tab }} />
+      <FilterRow>
+        <input type="hidden" name="store" value={storeId} />
+        <input type="hidden" name="tab" value={tab} />
+        <label className="text-sm">
+          <span className="block text-neutral-600 dark:text-neutral-400">Check date</span>
+          <Input type="date" name="date" defaultValue={date} />
+        </label>
+      </FilterRow>
+
+      {/* T-401 S6: the check. Per item the POS plan covers on that day: what the plan expects, what staff recorded, inside or outside the band. */}
+      <section className="space-y-2">
+        <h2 className="text-lg font-medium">Usage check for {formatBusinessDayLong(date)}</h2>
+        <DataTable
+          label="Usage check"
+          rows={queue.variances}
+          rowKey={(v) => v.itemId}
+          emptyWords="Nothing to check for this date: no POS plan covers an item that day."
+          columns={[
+            { key: 'item', header: 'Item', cell: (v) => v.itemName },
+            { key: 'expected', header: 'Expected', numeric: true, cell: (v) => plainQty(v.expected) },
+            { key: 'recorded', header: 'Recorded', numeric: true, cell: (v) => plainQty(v.actual) },
+            { key: 'cooked', header: 'Used in cooking', numeric: true, cell: (v) => (v.cooked && plainQty(v.cooked) !== '0' ? plainQty(v.cooked) : '') },
+            {
+              key: 'check',
+              header: 'Check',
+              phoneRight: true,
+              cell: (v) => (
+                <span className={v.withinBand ? 'text-success' : 'text-danger'}>
+                  {v.withinBand ? `Within ${pctOf(v.tolerance)}` : `Outside ${pctOf(v.tolerance)}`}
+                  {!v.withinBand && plainQty(v.actual) === '0' ? ' (nothing recorded yet)' : ''}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </section>
+
+      {/* T-419: display only. Cooking from a recipe took these out of stock when it was posted; they are not recorded or posted from here. */}
+      <section className="space-y-2">
+        <h2 className="text-lg font-medium">Used in cooking on {formatBusinessDayLong(date)}</h2>
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">
+          Taken from stock when the cooking was posted. Drafts have not taken anything yet.
+        </p>
+        <DataTable
+          label="Used in cooking"
+          rows={queue.cooked}
+          rowKey={(c) => `${c.recordId}-${c.itemId}-${queue.cooked.indexOf(c)}`}
+          emptyWords="No cooking from a recipe was recorded for this date."
+          columns={[
+            { key: 'item', header: 'Item', cell: (c) => c.itemName },
+            { key: 'status', header: 'Status', phoneRight: true, cell: (c) => (c.isDraft ? <span className="text-xs text-warning-ink">Draft — not posted yet</span> : 'Posted') },
+            { key: 'qty', header: 'Quantity', numeric: true, cell: (c) => <span className={c.isDraft ? 'text-muted' : ''}>{plainQty(c.quantity)} {c.unit}</span> },
+            { key: 'from', header: 'From', cell: (c) => <NameLink href={`/inventory/production/${c.recordId}`}>Recipe: {c.recipeName}</NameLink> },
+          ]}
+        />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-medium">Drafts waiting for a manager</h2>
+        <DataTable
+          label="Usage drafts"
+          rows={queue.drafts}
+          rowKey={(d) => d.id}
+          emptyWords="No usage drafts are waiting."
+          columns={[
+            { key: 'date', header: 'Date', cell: (d) => <NameLink href={`/inventory/usage/${d.id}`}>{formatBusinessDayLong(d.usedOn)}</NameLink> },
+            {
+              key: 'status',
+              header: 'Status',
+              phoneRight: true,
+              cell: (d) => (
+                <>
+                  <Badge status={d.status} />
+                  {d.pullVoided && (
+                    <span className="ml-2 text-xs text-warning-ink">The POS usage import was voided. Check this draft against what was really used.</span>
+                  )}
+                </>
+              ),
+            },
+            { key: 'room', header: 'Room', cell: (d) => d.locationName },
+            { key: 'by', header: 'Written by', cell: (d) => d.createdByName },
+            { key: 'lines', header: 'Lines', cell: (d) => <span className="text-muted max-md:truncate">{d.lines.map((l) => `${l.itemName} ${plainQty(l.quantity)} ${l.unit}`).join('; ')}</span> },
+            { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (d) => <OpenLink href={`/inventory/usage/${d.id}`} label="Open" name={formatBusinessDayLong(d.usedOn)} /> },
+          ]}
+        />
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-medium">Records</h2>
+        <Tabs
+          basePath="/inventory/usage"
+          params={{ store: storeId, ...dateParam }}
+          label="Record status"
+          current={tab}
+          attentionWords="waiting for a manager"
+          items={[
+            { key: 'all', label: 'All', count: records.length },
+            { key: 'draft', label: 'Draft', count: draftCount, attention: draftCount },
+            { key: 'posted', label: 'Posted', count: records.filter((r) => r.status === 'posted').length },
+            { key: 'void', label: 'Cancelled', count: records.filter((r) => r.status === 'void').length },
+          ]}
+        />
         {records.length === 0 ? (
           <EmptyState
             illustration="truck"
@@ -248,36 +227,21 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             body="A draft records what was consumed or spoiled. Posting is the step that moves stock."
           />
         ) : (
-          <Table card={{ title: 'Kind', subtitle: 'Date', keys: ['Status'] }}>
-            <thead>
-              <tr>
-                <Th>Date</Th>
-                <Th>Kind</Th>
-                <Th>Room</Th>
-                <Th>Reason</Th>
-                <Th numeric>Lines</Th>
-                <Th>Status</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {records.map((r) => (
-                <LinkRow key={r.id}>
-                  <Td>
-                    <RowLink href={`/inventory/usage/${r.id}`}>
-                      {formatBusinessDayLong(r.usedOn)}
-                    </RowLink>
-                  </Td>
-                  <Td>{KIND_LABEL[r.kind] ?? r.kind}</Td>
-                  <Td>{r.locationName}</Td>
-                  <Td className="text-muted">{r.reasonCode ? wastageReasonLabel(r.reasonCode) : '—'}</Td>
-                  <NumTd>{r.lineCount}</NumTd>
-                  <Td>
-                    <Badge status={r.status} />
-                  </Td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </Table>
+          <DataTable
+            label="Usage records"
+            rows={shownRecords}
+            rowKey={(r) => r.id}
+            emptyWords="No records in this tab."
+            columns={[
+              { key: 'date', header: 'Date', cell: (r) => <NameLink href={`/inventory/usage/${r.id}`}>{formatBusinessDayLong(r.usedOn)}</NameLink> },
+              { key: 'status', header: 'Status', phoneRight: true, cell: (r) => <Badge status={r.status} /> },
+              { key: 'kind', header: 'Kind', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
+              { key: 'room', header: 'Room', cell: (r) => r.locationName },
+              { key: 'reason', header: 'Reason', cell: (r) => <span className="text-muted">{r.reasonCode ? wastageReasonLabel(r.reasonCode) : '—'}</span> },
+              { key: 'lines', header: 'Lines', numeric: true, cell: (r) => r.lineCount },
+              { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (r) => <OpenLink href={`/inventory/usage/${r.id}`} label="Open" name={formatBusinessDayLong(r.usedOn)} /> },
+            ]}
+          />
         )}
       </section>
     </Page>

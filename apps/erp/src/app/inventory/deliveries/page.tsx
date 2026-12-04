@@ -6,8 +6,8 @@ import { deliveryFormData, deliveryRegister } from './lib';
 import { NewDeliveryForm } from './NewDeliveryForm';
 import { createDeliveryAction } from './actions';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, EmptyState, FlashBanner, FormModal, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
-import { FilterRow } from '@/components/FilterRow';
+import { Badge, DataTable, EmptyState, FlashBanner, FormModal, Tabs } from '@/components/ui';
+import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -16,6 +16,7 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   store?: string;
+  tab?: string;
   ok?: string;
   error?: string;
   warning?: string;
@@ -43,40 +44,20 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
     deliveryRegister(actor.orgId, storeId),
   ]);
 
+  const tab = pickTab(sp.tab, ['all', 'draft', 'received', 'void'] as const, 'all');
+  const drafts = deliveries.filter((d) => d.status === 'draft').length;
+  const shown = tab === 'all' ? deliveries : deliveries.filter((d) => d.status === tab);
+
   return (
-    <Page density="table" className="space-y-8">
-      <PageHeader title="Deliveries" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Deliveries"
+        description={<>
             Record what is coming, then receive what actually arrived. Receiving is how stock enters the store.
-          </>} actions={
-        <div className="flex flex-wrap items-baseline gap-4">
-          <Link href="/inventory/deliveries/inbound" className={NAV_LINK}>
-            Shipments to receive
-          </Link>
-          <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
-            ← Stock on hand
-          </Link>
-        </div>
-      } />
-
-      <FlashBanner flash={sp} />
-
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
-
-      <section>
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-medium">Register</h2>
-          {/* T-448: the new-delivery form opens from a button. */}
+          </>}
+        actions={
+          /* T-448: the new-delivery form opens from a button. */
           <FormModal trigger="+ New delivery" title="New delivery" size="lg">
             <NewDeliveryForm
               action={createDeliveryAction}
@@ -87,50 +68,58 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
               today={toBusinessDate()}
             />
           </FormModal>
-        </div>
-        {deliveries.length === 0 ? (
-          <EmptyState
-            illustration="truck"
-            title="Nothing recorded yet"
-            body="Use New delivery to record goods that are on the way."
-          />
-        ) : (
-          <div className="mt-3">
-            <Table card={{ title: 'Kind', subtitle: 'Date', keys: ['Total', 'Status'] }}>
-              <thead>
-                <tr>
-                  <Th>Date</Th>
-                  <Th>Kind</Th>
-                  <Th>Supplier</Th>
-                  <Th>Reference</Th>
-                  <Th numeric>Lines</Th>
-                  <Th numeric>Total</Th>
-                  <Th>Status</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {deliveries.map((d) => (
-                  <LinkRow key={d.id}>
-                    <Td>
-                      <RowLink href={`/inventory/deliveries/${d.id}`}>
-                        {formatBusinessDayLong(d.deliveredOn)}
-                      </RowLink>
-                    </Td>
-                    <Td>{KIND_LABEL[d.kind] ?? d.kind}</Td>
-                    <Td className="text-muted">{d.supplierName ?? '—'}</Td>
-                    <Td className="text-muted">{d.referenceNo ?? '—'}</Td>
-                    <NumTd>{d.lineCount}</NumTd>
-                    <NumTd className="font-mono">{peso(d.total)}</NumTd>
-                    <Td>
-                      <Badge status={d.status} />
-                    </Td>
-                  </LinkRow>
-                ))}
-              </tbody>
-            </Table>
-          </div>
-        )}
-      </section>
+        }
+      />
+      <LinkRowBar>
+        <Link href="/inventory/deliveries/inbound" className={NAV_LINK}>
+          Shipments to receive
+        </Link>
+        <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
+          ← Stock on hand
+        </Link>
+      </LinkRowBar>
+
+      <FlashBanner flash={sp} />
+
+      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/deliveries" params={{ tab }} />
+      <Tabs
+        basePath="/inventory/deliveries"
+        params={{ store: storeId }}
+        label="Delivery status"
+        current={tab}
+        attentionWords="waiting to be received"
+        items={[
+          { key: 'all', label: 'All', count: deliveries.length },
+          { key: 'draft', label: 'Draft', count: drafts, attention: drafts },
+          { key: 'received', label: 'Received', count: deliveries.filter((d) => d.status === 'received').length },
+          { key: 'void', label: 'Cancelled', count: deliveries.filter((d) => d.status === 'void').length },
+        ]}
+      />
+
+      {deliveries.length === 0 ? (
+        <EmptyState
+          illustration="truck"
+          title="Nothing recorded yet"
+          body="Use New delivery to record goods that are on the way."
+        />
+      ) : (
+        <DataTable
+          label="Deliveries"
+          rows={shown}
+          rowKey={(d) => d.id}
+          emptyWords="No deliveries in this tab."
+          columns={[
+            { key: 'date', header: 'Date', cell: (d) => <NameLink href={`/inventory/deliveries/${d.id}`}>{formatBusinessDayLong(d.deliveredOn)}</NameLink> },
+            { key: 'status', header: 'Status', phoneRight: true, cell: (d) => <Badge status={d.status} /> },
+            { key: 'kind', header: 'Kind', cell: (d) => KIND_LABEL[d.kind] ?? d.kind },
+            { key: 'supplier', header: 'Supplier', cell: (d) => <span className="text-muted">{d.supplierName ?? '—'}</span> },
+            { key: 'ref', header: 'Reference', cell: (d) => <span className="text-muted">{d.referenceNo ?? '—'}</span> },
+            { key: 'lines', header: 'Lines', numeric: true, cell: (d) => d.lineCount },
+            { key: 'total', header: 'Total', numeric: true, cell: (d) => <span className="font-mono">{peso(d.total)}</span> },
+            { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (d) => <OpenLink href={`/inventory/deliveries/${d.id}`} label="Open" name={formatBusinessDayLong(d.deliveredOn)} /> },
+          ]}
+        />
+      )}
     </Page>
   );
 }

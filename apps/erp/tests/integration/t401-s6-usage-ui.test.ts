@@ -179,7 +179,8 @@ describe('B2 - the queue page shows the band per covered item and who wrote each
     const Page = (await import('../../src/app/inventory/usage/page')).default as (p: unknown) => Promise<unknown>;
     const html = text(renderToStaticMarkup((await Page({ searchParams: Promise.resolve({ store: w.a.storeId, date: DAY }) })) as never));
     const rowOf = (name: string): string => {
-      const i = html.indexOf(name);
+      // T-674 b2: the New record dialog now sits in the header (its item options name every item), so look from the check section on.
+      const i = html.indexOf(name, html.indexOf('Usage check for'));
       expect(i, `the queue page names ${name}`).toBeGreaterThan(-1);
       const rest = html.slice(i);
       const end = rest.search(/<\/tr>|<\/li>|<\/section>/);

@@ -6,10 +6,10 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_THRESHOLD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, Card, EmptyState, Field, FlashBanner, HelpTip, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { Button, Card, DataTable, EmptyState, Field, FlashBanner, HelpTip, Input, Toolbar } from '@/components/ui';
+import { LinkRowBar, StoreBar } from '../ui';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
-import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
+import { NoMatches, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -68,32 +68,26 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
   const clearHref = clearSearchHref('/inventory/low-stock', { store: storeId });
 
   return (
-    <Page density="table" className="">
-      <PageHeader title="Low stock" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Low stock"
+        description={<>
         Items running low at this store. The list is worked out fresh each time you open the page.
-      </>} actions={
+      </>}
+      />
+      <LinkRowBar>
         <Link href="/inventory" className={NAV_LINK}>
           ← Stock on hand
         </Link>
-      } />
+      </LinkRowBar>
 
       <FlashBanner flash={sp} />
 
-      <FilterRow className="mt-6">
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-        <SearchBox q={q} placeholder="Item name or code…" />
-      </FilterRow>
+      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/low-stock" {...(q ? { params: { q } } : {})} />
+      <Toolbar hidden={{ store: storeId }} q={q} noun="items" show="all" chips={[]} />
 
-      <h2 className="mt-8 text-lg font-semibold">At or below threshold</h2>
+      <h2 className="text-lg font-semibold">At or below threshold</h2>
       <SearchCount q={q} shown={lowShown.length} total={low.length} />
       {q && low.length > 0 && lowShown.length === 0 ? (
         <NoMatches q={q} clearHref={clearHref} />
@@ -104,28 +98,18 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
           body="That is only meaningful for items that have a threshold. Set one below and this list will start working."
         />
       ) : (
-        <Table card={{ title: 'Item', keys: ['On hand', 'Short by'] }}>
-          <thead>
-            <tr>
-              <Th>Item</Th>
-              <Th numeric>On hand</Th>
-              <Th numeric>Threshold</Th>
-              <Th numeric>Short by</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {lowShown.map((row) => (
-              <tr key={row.itemId}>
-                <Td className="font-medium">{row.itemName}</Td>
-                <NumTd>
-                  {row.onHand} {row.baseUnit}
-                </NumTd>
-                <NumTd>{row.threshold}</NumTd>
-                <NumTd className="font-medium text-warning-ink">{row.shortfall}</NumTd>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <DataTable
+          label="Items at or below threshold"
+          rows={lowShown}
+          rowKey={(row) => row.itemId}
+          emptyWords="Nothing is low."
+          columns={[
+            { key: 'item', header: 'Item', cell: (row) => <span className="font-medium">{row.itemName}</span> },
+            { key: 'short', header: 'Short by', numeric: true, phoneRight: true, cell: (row) => <span className="font-medium text-warning-ink">{row.shortfall}</span> },
+            { key: 'onhand', header: 'On hand', numeric: true, cell: (row) => <>{row.onHand} {row.baseUnit}</> },
+            { key: 'threshold', header: 'Threshold', numeric: true, cell: (row) => row.threshold },
+          ]}
+        />
       )}
 
       {/*
@@ -135,7 +119,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         never block the person who cannot.
       */}
       {missing.length > 0 && (
-        <Card className="mt-8 border-warning bg-warning-soft">
+        <Card className="border-warning bg-warning-soft">
           <h2 className="text-sm font-semibold text-warning-ink">
             {missing.length} item{missing.length === 1 ? '' : 's'} moving in this store with no
             threshold
@@ -153,60 +137,61 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         </Card>
       )}
 
-      <h2 className="mt-10 flex items-center gap-1 text-lg font-medium">
+      <h2 className="flex items-center gap-1 text-lg font-medium">
         Thresholds
         {/* T-448: the long explanation is a (?) tip, not a paragraph. */}
         <HelpTip label="Thresholds">
           A threshold of 0 means “tell me the moment it runs out”. Clearing the box removes the
           threshold entirely — a different state, and the item then falls off the list.
         </HelpTip>
+        <HelpTip label="Threshold">A number of 0 or more. Blank means no threshold.</HelpTip>
       </h2>
       <SearchCount q={q} shown={itemsShown.length} total={items.length} />
       {q && itemsShown.length === 0 ? (
         <NoMatches q={q} clearHref={clearHref} />
       ) : (
-      <Table card={{ title: 'Item', subtitle: 'Unit' }}>
-        <thead>
-          <tr>
-            <Th>Item</Th>
-            <Th>Unit</Th>
-            <Th>
-              <span className="inline-flex items-center gap-1">
-                Threshold
-                <HelpTip label="Threshold">A number of 0 or more. Blank means no threshold.</HelpTip>
-              </span>
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {itemsShown.map((item) => (
-            <tr key={item.id}>
-              <Td>
-                <span className="font-medium">{item.name}</span>
-                <span className="ml-2 font-mono text-xs text-muted">{item.code}</span>
-              </Td>
-              <Td className="text-muted">{item.baseUnit}</Td>
-              <Td>
-                {thresholdByItem.has(item.id) ? (
+        <DataTable
+          label="Thresholds"
+          rows={itemsShown}
+          rowKey={(item) => item.id}
+          emptyWords="No items yet."
+          columns={[
+            {
+              key: 'item',
+              header: 'Item',
+              cell: (item) => (
+                <>
+                  <span className="font-medium">{item.name}</span>
+                  <span className="ml-2 font-mono text-xs text-muted">{item.code}</span>
+                </>
+              ),
+            },
+            { key: 'unit', header: 'Unit', cell: (item) => <span className="text-muted">{item.baseUnit}</span> },
+            {
+              key: 'threshold',
+              header: 'Threshold',
+              cell: (item) =>
+                thresholdByItem.has(item.id) ? (
                   <div className="flex items-center gap-3">
-                  <span className="tabular-nums">{thresholdByItem.get(item.id)}</span>
-                  <EditableRecord
-                    action={setThresholdAction}
-                    rules={INVENTORY_THRESHOLD_RULES}
-                    label={`${item.name} threshold`}
-                    hidden={{ storeId, itemId: item.id }}
-                    typed={typedFor(sp, LOW_STOCK_THRESHOLD, item.id, actor.personId)}
-                  >
-                    <Field label={<span className="sr-only">{`${item.name} threshold`}</span>} rule={INVENTORY_THRESHOLD_RULES.threshold}>
-                      <Input
-                        {...nativeAttrs(INVENTORY_THRESHOLD_RULES.threshold)}
-                        aria-label={`${item.name} threshold`}
-                        defaultValue={thresholdByItem.get(item.id) ?? ''}
-                        placeholder="Not set"
-                        className="w-28 tabular-nums"
-                      />
-                    </Field>
-                  </EditableRecord>
+                    <span className="tabular-nums">{thresholdByItem.get(item.id)}</span>
+                    <EditableRecord
+                      action={setThresholdAction}
+                      rules={INVENTORY_THRESHOLD_RULES}
+                      label={`${item.name} threshold`}
+                      quiet
+                      hidden={{ storeId, itemId: item.id }}
+                      typed={typedFor(sp, LOW_STOCK_THRESHOLD, item.id, actor.personId)}
+                    >
+                      <Field label={<span className="sr-only">{`${item.name} threshold`}</span>} rule={INVENTORY_THRESHOLD_RULES.threshold}>
+                        <Input
+                          {...nativeAttrs(INVENTORY_THRESHOLD_RULES.threshold)}
+                          aria-label={`${item.name} threshold`}
+                          defaultValue={thresholdByItem.get(item.id) ?? ''}
+                          placeholder="Not set"
+                          className="w-full max-w-28 tabular-nums"
+                        />
+                      </Field>
+                    </EditableRecord>
                   </div>
                 ) : (
                   <CheckedForm rules={INVENTORY_THRESHOLD_RULES} action={setThresholdAction} className="flex flex-nowrap items-center gap-2">
@@ -218,19 +203,17 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
                         aria-label={`${item.name} threshold`}
                         defaultValue={thresholdByItem.get(item.id) ?? ''}
                         placeholder="Not set"
-                        className="w-24 tabular-nums"
+                        className="w-full max-w-24 tabular-nums"
                       />
                     </Field>
                     <Button type="submit" variant="secondary" className="text-xs">
                       Save
                     </Button>
                   </CheckedForm>
-                )}
-              </Td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+                ),
+            },
+          ]}
+        />
       )}
     </Page>
   );

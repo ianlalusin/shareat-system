@@ -7,10 +7,10 @@ import { recordReturnAction, refundCreditAction, voidReturnAction } from './acti
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, Select } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, RowActions } from '@/components/ui';
+import { LinkRowBar, StoreBar } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_REFUND_RULES, INVENTORY_RETURN_RULES, INVENTORY_RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -133,32 +133,26 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const locName = new Map(locations.map((l) => [l.id, l.name]));
 
   return (
-    <Page density="table" className="">
-      <PageHeader title="Supplier returns" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Supplier returns"
+        description={<>
         The goods go back to the supplier and we hold a credit with them. The books pick the right account for you.
-      </>} actions={
+      </>}
+      />
+      <LinkRowBar>
         <Link href="/inventory" className={NAV_LINK}>
           ← Stock on hand
         </Link>
-      } />
+      </LinkRowBar>
 
       <FlashBanner flash={sp} />
 
-      <FilterRow className="mt-6">
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
+      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/returns" />
 
       {credits.size > 0 && (
-        <section className="mt-8 rounded-lg border border-warning-ink bg-warning-soft p-4">
+        <section className="rounded-[20px] border border-warning-ink bg-warning-soft p-4">
           <h2 className="text-sm font-medium">Spendable supplier credit</h2>
           <ul className="mt-2 text-sm">
             {[...credits.entries()].map(([supplierId, balance]) => (
@@ -186,31 +180,32 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
         </section>
       )}
 
-      <h2 className="mt-10 text-lg font-medium">Returnable lines</h2>
-      {returnableLines.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
-          Nothing received at this store has any quantity left to return.
-        </p>
-      ) : (
-        <table className="mt-3 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-              <th className="py-2 pr-4 font-medium">Supplier</th>
-              <th className="py-2 pr-4 font-medium">Item</th>
-              <th className="py-2 pr-4 text-right font-medium">Returnable</th>
-              <th className="py-2 font-medium">Record</th>
-            </tr>
-          </thead>
-          <tbody>
-            {returnableLines.map((l) => (
-              <tr key={l.delivery_line_id} className="border-b border-neutral-200 align-top dark:border-neutral-800">
-                <td className="py-2 pr-4">{l.supplier_name}</td>
-                <td className="py-2 pr-4">
-                  {l.item_name} <span className="text-xs text-neutral-500">({l.base_unit})</span>
-                </td>
-                <td className="py-2 pr-4 text-right tabular-nums">{l.returnable}</td>
-                <td className="py-2">
-                  <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="flex flex-wrap items-center gap-2">
+      <h2 className="text-lg font-medium">Returnable lines</h2>
+      <DataTable
+        label="Returnable lines"
+        rows={returnableLines}
+        rowKey={(l) => l.delivery_line_id}
+        emptyWords="Nothing received at this store has any quantity left to return."
+        columns={[
+          {
+            key: 'item',
+            header: 'Item',
+            cell: (l) => (
+              <>
+                {l.item_name} <span className="text-xs text-muted">({l.base_unit})</span>
+              </>
+            ),
+          },
+          { key: 'supplier', header: 'Supplier', cell: (l) => <span className="text-muted">{l.supplier_name}</span> },
+          { key: 'returnable', header: 'Returnable', numeric: true, cell: (l) => l.returnable },
+          {
+            key: 'record',
+            header: 'Record',
+            phoneBare: true,
+            cell: (l) =>
+              l.location_id ? (
+                <FormModal trigger="Return" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Return ${l.item_name}`} title={`Return ${l.item_name} to ${l.supplier_name}`} size="sm">
+                  <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-3">
                     <input type="hidden" name="storeId" value={storeId} />
                     <input type="hidden" name="supplierId" value={l.supplier_id} />
                     <input type="hidden" name="deliveryId" value={l.delivery_id} />
@@ -218,67 +213,78 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                     <input type="hidden" name="itemId" value={l.item_id} />
                     <input type="hidden" name="itemKind" value={l.item_kind} />
                     <input type="hidden" name="locationId" value={l.location_id ?? ''} />
-                    <Field label={<span className="sr-only">Quantity</span>} rule={INVENTORY_RETURN_RULES.quantity}>
-                      <Input {...nativeAttrs(INVENTORY_RETURN_RULES.quantity)} placeholder={`up to ${l.returnable}`} className="w-24 tabular-nums" />
-                    </Field>
-                    <Field label={<span className="sr-only">Reason</span>} rule={INVENTORY_RETURN_RULES.reason}>
-                      <Input {...nativeAttrs(INVENTORY_RETURN_RULES.reason)} placeholder="reason" className="w-32" />
-                    </Field>
-                    <Button type="submit" variant="secondary" disabled={!l.location_id}>
-                      Return
-                    </Button>
-                  </CheckedForm>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-
-      <h2 className="mt-10 text-lg font-medium">Recent</h2>
-      {recent.length === 0 ? (
-        <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No returns recorded yet at this store.</p>
-      ) : (
-        <table className="mt-3 w-full border-collapse text-sm">
-          <thead>
-            <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-              <th className="py-2 pr-4 font-medium">Date</th>
-              <th className="py-2 pr-4 font-medium">Supplier</th>
-              <th className="py-2 pr-4 font-medium">Basis</th>
-              <th className="py-2 pr-4 font-medium">Status</th>
-              <th className="py-2 font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {recent.map((r) => (
-              <tr key={r.id} className="border-b border-neutral-200 dark:border-neutral-800">
-                <td className="py-2 pr-4">{formatBusinessDayLong(r.returnedOn)}</td>
-                <td className="py-2 pr-4">{supplierName.get(r.supplierId) ?? r.supplierId}</td>
-                <td className="py-2 pr-4">{BASIS_LABEL[r.creditBasis] ?? r.creditBasis}</td>
-                <td className="py-2 pr-4">
-                  <Badge status={r.status} />
-                </td>
-                <td className="py-2">
-                  {r.status === 'posted' && (
-                    <CheckedForm rules={INVENTORY_RETURN_VOID_RULES} action={voidReturnAction} className="flex items-center gap-1">
-                      <input type="hidden" name="returnId" value={r.id} />
-                      <input type="hidden" name="store" value={storeId} />
-                      <Field label={<span className="sr-only">Void reason</span>} rule={INVENTORY_RETURN_VOID_RULES.reason}>
-                        <Input {...nativeAttrs(INVENTORY_RETURN_VOID_RULES.reason)} placeholder="void reason" className="w-28" />
+                    <FormGrid layout="fields">
+                      <Field label="Quantity" width="name" rule={INVENTORY_RETURN_RULES.quantity}>
+                        <Input {...nativeAttrs(INVENTORY_RETURN_RULES.quantity)} placeholder={`up to ${l.returnable}`} className="w-full tabular-nums" />
                       </Field>
-                      <ConfirmDestructive
-                        tier="admin-pin"
-                        label="Void supplier return"
-                        consequence="Gives the stock back and reverses the credit. An administrator must approve with their own PIN."
-                      />
-                    </CheckedForm>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+                      <Field label="Reason" width="name" rule={INVENTORY_RETURN_RULES.reason}>
+                        <Input {...nativeAttrs(INVENTORY_RETURN_RULES.reason)} placeholder="reason" className="w-full" />
+                      </Field>
+                    </FormGrid>
+                    <DialogActions>
+                      <Button type="submit" variant="primary" icon={null}>
+                        Return
+                      </Button>
+                    </DialogActions>
+                  </CheckedForm>
+                </FormModal>
+              ) : (
+                <Button type="button" variant="secondary" icon={null} disabled>
+                  Return
+                </Button>
+              ),
+          },
+        ]}
+      />
+
+      <h2 className="text-lg font-medium">Recent</h2>
+      <DataTable
+        label="Recent returns"
+        rows={recent}
+        rowKey={(r) => r.id}
+        emptyWords="No returns recorded yet at this store."
+        columns={[
+          { key: 'date', header: 'Date', cell: (r) => formatBusinessDayLong(r.returnedOn) },
+          { key: 'status', header: 'Status', phoneRight: true, cell: (r) => <Badge status={r.status} /> },
+          { key: 'supplier', header: 'Supplier', cell: (r) => supplierName.get(r.supplierId) ?? r.supplierId },
+          { key: 'basis', header: 'Basis', cell: (r) => <span className="text-muted">{BASIS_LABEL[r.creditBasis] ?? r.creditBasis}</span> },
+          {
+            key: 'action',
+            header: 'Action',
+            phoneBare: true,
+            cell: (r) =>
+              r.status === 'posted' ? (
+                <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                  <RowActions
+                    moreOnLaptop
+                    more={{
+                      name: `return of ${formatBusinessDayLong(r.returnedOn)}`,
+                      items: [
+                        {
+                          key: 'void',
+                          node: (
+                            <CheckedForm rules={INVENTORY_RETURN_VOID_RULES} action={voidReturnAction} className="flex flex-col gap-2">
+                              <input type="hidden" name="returnId" value={r.id} />
+                              <input type="hidden" name="store" value={storeId} />
+                              <Field label="Void reason" rule={INVENTORY_RETURN_VOID_RULES.reason}>
+                                <Input {...nativeAttrs(INVENTORY_RETURN_VOID_RULES.reason)} placeholder="void reason" className="w-full" />
+                              </Field>
+                              <ConfirmDestructive
+                                tier="admin-pin"
+                                label="Void supplier return"
+                                consequence="Gives the stock back and reverses the credit. An administrator must approve with their own PIN."
+                              />
+                            </CheckedForm>
+                          ),
+                        },
+                      ],
+                    }}
+                  />
+                </div>
+              ) : null,
+          },
+        ]}
+      />
     </Page>
   );
 }
