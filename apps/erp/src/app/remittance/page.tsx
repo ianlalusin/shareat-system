@@ -125,6 +125,7 @@ export default async function RemittancePage({
     {
       key: 'date',
       header: 'Date',
+      sortValue: (d) => d.businessDate,
       cell: (d) => (
         <span className="whitespace-nowrap">
           {formatBusinessDayLong(d.businessDate)}
@@ -132,10 +133,10 @@ export default async function RemittancePage({
         </span>
       ),
     },
-    { key: 'movement', header: 'Cashier movement', numeric: true, cell: (d) => <span className="font-mono">{peso(d.movement)}</span> },
-    { key: 'settled', header: 'Settled', numeric: true, cell: (d) => <span className="font-mono">{peso(d.allocated)}</span> },
-    { key: 'owed', header: 'Still owed', numeric: true, cell: (d) => <span className="font-mono">{peso(d.owed)}</span> },
-    { key: 'state', header: 'State', phoneRight: true, cell: (d) => <Badge tone={STATE_TONE[d.state]} label={STATE_LABEL[d.state] ?? d.state} /> },
+    { key: 'movement', header: 'Cashier movement', numeric: true, sortValue: (d) => Number(d.movement), cell: (d) => <span className="font-mono">{peso(d.movement)}</span> },
+    { key: 'settled', header: 'Settled', numeric: true, sortValue: (d) => Number(d.allocated), cell: (d) => <span className="font-mono">{peso(d.allocated)}</span> },
+    { key: 'owed', header: 'Still owed', numeric: true, sortValue: (d) => Number(d.owed), cell: (d) => <span className="font-mono">{peso(d.owed)}</span> },
+    { key: 'state', header: 'State', phoneRight: true, filter: 'values', filterValue: (d) => STATE_LABEL[d.state] ?? d.state, cell: (d) => <Badge tone={STATE_TONE[d.state]} label={STATE_LABEL[d.state] ?? d.state} /> },
   ];
 
   return (
@@ -343,7 +344,7 @@ export default async function RemittancePage({
           {days.length === 0 ? (
             <p className="text-sm text-muted">Nothing has moved through the cashier yet.</p>
           ) : (
-            <DataTable label="Not yet remitted" columns={dayColumns} rows={notRemitted} rowKey={(d) => d.businessDate} emptyWords="Every day is remitted." />
+            <DataTable label="Not yet remitted" columns={dayColumns} rows={notRemitted} rowKey={(d) => d.businessDate} emptyWords="Every day is remitted." noun="days" pagePrefix="owed" />
           )}
         </div>
 
@@ -571,7 +572,7 @@ export default async function RemittancePage({
       {days.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Remitted days</h2>
-          <DataTable label="Remitted days" columns={dayColumns} rows={remitted} rowKey={(d) => d.businessDate} emptyWords="No day has been remitted yet." pagePrefix="remitted" />
+          <DataTable label="Remitted days" columns={dayColumns} rows={remitted} rowKey={(d) => d.businessDate} emptyWords="No day has been remitted yet." noun="days" pagePrefix="remitted" />
         </section>
       )}
     </Page>

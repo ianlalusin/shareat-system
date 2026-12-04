@@ -116,17 +116,17 @@ describe('DataTable paging', () => {
   });
 
   it('a changed filter sends the table back to page 1', async () => {
-    query = 'q=a&page=3';
+    query = 'q=r&page=3';
     const { el, rerender } = await mount(table(rowsOf(84)));
     expect(ids(el)[0]).toBe('r21');
-    query = 'q=b&page=3';
+    query = 'q=r1&page=3';
     await rerender(table(rowsOf(84)));
-    expect(replaced.at(-1)).toBe('/x?q=b');
+    expect(replaced.at(-1)).toBe('/x?q=r1');
   });
 });
 
 describe('AttentionDisclosure', () => {
-  const card = (open?: boolean) => h(AttentionDisclosure, { id: 'v', count: 2, what: 'unresolved remittance variances', open }, h('form', { 'data-card': '' }, 'the card'));
+  const card = (open?: boolean) => h(AttentionDisclosure, { id: 'v', count: 2, what: 'unresolved remittance variances', open, children: h('form', { 'data-card': '' }, 'the card') });
   it('is a compact "! 2 …" button; the card is inside, closed', async () => {
     const { el } = await mount(card());
     const d = el.querySelector('details')!;
