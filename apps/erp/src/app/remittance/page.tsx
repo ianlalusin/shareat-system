@@ -31,6 +31,7 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { CASH_POLICY_EDIT } from './typed-forms';
+import { splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { AttentionDisclosure, Badge, Button, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, StorePicker, type DataColumn } from '@/components/ui';
@@ -118,8 +119,7 @@ export default async function RemittancePage({
     );
   }
 
-  const notRemitted = days.filter((d) => compare(money(d.owed), ZERO) > 0 || d.state === 'unremitted' || d.state === 'partially_remitted');
-  const remitted = days.filter((d) => !notRemitted.includes(d));
+  const { notRemitted, remittedNewestFirst } = splitDays(days);
   const STATE_TONE = { nothing_owed: 'closed', unremitted: 'warning', partially_remitted: 'progress', remitted: 'success' } as const;
   const dayColumns: DataColumn<(typeof days)[number]>[] = [
     {
@@ -165,6 +165,7 @@ export default async function RemittancePage({
         never a blocked till" — so nothing here stops a handover, a sale, or a verification.
       */}
       {findings.length > 0 && (
+        <AttentionDisclosure id="custody-findings" count={findings.length} what={`cash-custody ${findings.length === 1 ? 'finding' : 'findings'}`}>
         <section className="space-y-2 rounded-lg border border-warning bg-warning-soft p-4">
           <div className="text-sm font-medium text-warning-ink">
             {findings.length} cash-custody {findings.length === 1 ? 'finding' : 'findings'}
@@ -186,6 +187,7 @@ export default async function RemittancePage({
             ))}
           </ul>
         </section>
+        </AttentionDisclosure>
       )}
 
       {/*
@@ -201,7 +203,7 @@ export default async function RemittancePage({
           store-scoped either way (finding 5). */}
       {/* T-675 (Ian, 4 Dec 2026): the card folds into a compact "!" button so it never covers the days. Nothing typed is kept by these forms, so it starts closed. */}
       {(variances.length > 0 || orgVarianceCount > 0) && (
-        <AttentionDisclosure id="variances" count={variances.length} what={`unresolved remittance ${variances.length === 1 ? 'variance' : 'variances'}`}>
+        <AttentionDisclosure id="variances" count={Math.max(variances.length, orgVarianceCount)} what={`unresolved remittance ${Math.max(variances.length, orgVarianceCount) === 1 ? 'variance' : 'variances'}${variances.length === 0 ? ' at other stores' : ''}`}>
         <section className="space-y-3 rounded-lg border border-warning bg-warning-soft p-4">
           <div className="text-sm text-warning-ink">
             <strong className="font-medium">
@@ -571,8 +573,8 @@ export default async function RemittancePage({
       {/* T-675: the remitted days sit at the bottom so the days still owed are always the first thing seen. */}
       {days.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-medium">Remitted days</h2>
-          <DataTable label="Remitted days" columns={dayColumns} rows={remitted} rowKey={(d) => d.businessDate} emptyWords="No day has been remitted yet." noun="days" pagePrefix="remitted" />
+          <h2 className="font-medium">Remitted and closed days</h2>
+          <DataTable label="Remitted and closed days" columns={dayColumns} rows={remittedNewestFirst} rowKey={(d) => d.businessDate} emptyWords="No day has been remitted yet." noun="days" pagePrefix="remitted" />
         </section>
       )}
     </Page>

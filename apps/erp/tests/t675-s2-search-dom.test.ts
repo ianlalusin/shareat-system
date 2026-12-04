@@ -10,17 +10,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement as h } from 'react';
 import { createRoot } from 'react-dom/client';
 
+const realReplaceState = History.prototype.replaceState;
 let query = '';
+/** The URL the person is on: what useSearchParams reads AND what the table reads live from window.location. */
+function setQuery(q: string) {
+  query = q;
+  realReplaceState.call(window.history, null, '', q ? `/x?${q}` : '/x');
+}
 const replaced: string[] = [];
 vi.mock('next/navigation', () => ({
   usePathname: () => '/x',
   useSearchParams: () => new URLSearchParams(query),
-  useRouter: () => ({
-    replace: (url: string) => {
-      replaced.push(url);
-      query = url.includes('?') ? url.split('?')[1]! : '';
-    },
-  }),
 }));
 
 import { DataTable } from '../src/components/ui/DataTable';
@@ -29,8 +29,15 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 (HTMLDialogElement.prototype as unknown as { showModal: () => void }).showModal = function (this: HTMLElement) { this.setAttribute('open', ''); };
 const mounted: Array<() => void> = [];
 beforeEach(() => {
-  query = '';
+  setQuery('');
   replaced.length = 0;
+  // The table updates the URL with history.replaceState (no server round-trip); this fake keeps `query` in step like Next's useSearchParams does.
+  (window as unknown as { happyDOM: { setURL(u: string): void } }).happyDOM.setURL('http://localhost/x');
+  vi.spyOn(window.history, 'replaceState').mockImplementation((st, t, url) => {
+    realReplaceState.call(window.history, st, t, url);
+    replaced.push(String(url));
+    query = String(url).includes('?') ? String(url).split('?')[1]! : '';
+  });
   vi.useFakeTimers();
 });
 afterEach(async () => {
@@ -85,22 +92,22 @@ describe('search', () => {
   });
 
   it('is case- and accent-insensitive and matches any visible text column', async () => {
-    query = 'q=CAFE';
+    setQuery('q=CAFE');
     const { el } = await mount(table(rows()));
     expect(names(el)).toEqual(['Café Latte']);
-    query = 'q=cola';
+    setQuery('q=cola');
     const two = await mount(table(rows()));
     expect(names(two.el)).toEqual(['Cola']);
-    query = 'q=drink';
+    setQuery('q=drink');
     const three = await mount(table(rows()));
     expect(names(three.el).length).toBe(3); // the Kind column is searched too
-    query = 'q=edit';
+    setQuery('q=edit');
     const four = await mount(table(rows())); // an actions column is not searched
     expect(four.el.querySelector('[data-table-state="no-match"]')).not.toBeNull();
   });
 
   it('a new search goes back to page 1 in the same URL write', async () => {
-    query = 'page=2';
+    setQuery('page=2');
     const { el } = await mount(table(rows(30)));
     await typeInto(search(el), 'tea');
     await act(async () => vi.advanceTimersByTime(200));
@@ -110,7 +117,7 @@ describe('search', () => {
   it('says how many records, and "n of N" when narrowed', async () => {
     const a = await mount(table(rows()));
     expect(a.el.querySelector('[data-table-count]')!.textContent).toBe('8 items');
-    query = 'q=co';
+    setQuery('q=co');
     const b = await mount(table(rows()));
     expect(b.el.querySelector('[data-table-count]')!.textContent).toBe('2 of 8');
   });
@@ -124,12 +131,12 @@ describe('sorting', () => {
     await act(async () => headerBtn(el, 'Amount').click());
     expect(replaced.at(-1)).toBe('/x?sort=amount');
     await act(async () => headerBtn(el, 'Amount').click()); // URL is a fake: the component still sees the old query
-    query = 'sort=amount';
+    setQuery('sort=amount');
     const asc = await mount(table(rows()));
     expect(th(asc.el, 'Amount').getAttribute('aria-sort')).toBe('ascending');
     await act(async () => headerBtn(asc.el, 'Amount').click());
     expect(replaced.at(-1)).toBe('/x?sort=amount&dir=desc');
-    query = 'sort=amount&dir=desc';
+    setQuery('sort=amount&dir=desc');
     const desc = await mount(table(rows()));
     expect(th(desc.el, 'Amount').getAttribute('aria-sort')).toBe('descending');
     await act(async () => headerBtn(desc.el, 'Amount').click());
@@ -137,17 +144,17 @@ describe('sorting', () => {
   });
 
   it('money sorts by its raw number, not by the "₱..." words', async () => {
-    query = 'sort=amount';
+    setQuery('sort=amount');
     const { el } = await mount(table(rows()));
     // By words "₱1,000.00" < "₱12.00" < "₱5.00"; by value 5 < 12 < 70 < 95 < 900 < 1000 < 1500 < 20000.
     expect(names(el)).toEqual(['Milo', 'Beer', 'Water', 'Cola', 'Café Latte', 'Coke Zero', 'Juice', 'Tea']);
   });
 
   it('descending reverses; a date sorts by its raw ISO value, not its long words', async () => {
-    query = 'sort=amount&dir=desc';
+    setQuery('sort=amount&dir=desc');
     const a = await mount(table(rows()));
     expect(names(a.el)[0]).toBe('Tea');
-    query = 'sort=date';
+    setQuery('sort=date');
     const data = rows();
     const b = await mount(table(data));
     const expected = [...data].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0)).map((r) => r.name);
@@ -161,7 +168,7 @@ describe('sorting', () => {
   });
 
   it('inside groups the group order stays and rows sort within each group', async () => {
-    query = 'sort=amount';
+    setQuery('sort=amount');
     const data = rows(8);
     const { el } = await mount(table(data, { groupBy: (r: R) => r.kind }));
     expect([...el.querySelectorAll('tr[data-group-row]')].map((g) => g.textContent)).toEqual(['Food', 'Drink', 'Other']);
@@ -180,18 +187,18 @@ describe('filter chips', () => {
     const { el } = await mount(table(rows()));
     await act(async () => chip(el, 'Drink').click());
     expect(replaced.at(-1)).toBe('/x?f_kind=Drink');
-    query = 'f_kind=Drink';
+    setQuery('f_kind=Drink');
     const filtered = await mount(table(rows()));
     expect(names(filtered.el)).toHaveLength(3);
     expect(chip(filtered.el, 'Drink').getAttribute('aria-pressed')).toBe('true');
-    query = 'q=co';
+    setQuery('q=co');
     const narrowed = await mount(table(rows()));
     // "co" leaves Café Latte (Food)? no - "co" matches Coke Zero (Drink) and Cola (Other).
     expect([...chipsBar(narrowed.el).querySelectorAll('button')].map((b) => b.textContent)).toEqual(['All', 'Food0', 'Drink1', 'Other1']);
   });
 
   it('a chip click on the pressed chip clears it', async () => {
-    query = 'f_kind=Food';
+    setQuery('f_kind=Food');
     const { el } = await mount(table(rows()));
     await act(async () => chip(el, 'Food').click());
     expect(replaced.at(-1)).toBe('/x');
@@ -200,12 +207,12 @@ describe('filter chips', () => {
 
 describe('prefix', () => {
   it('q, sort, dir and f_ read the table prefix: the other table does not see them', async () => {
-    query = 'remitted_q=water&remitted_sort=amount&remitted_dir=desc';
+    setQuery('remitted_q=water&remitted_sort=amount&remitted_dir=desc');
     const { el } = await mount(h('div', null, table(rows(30), { label: 'A' }), table(rows(30), { label: 'B', pagePrefix: 'remitted' })));
     expect(names(el, 'A')).toHaveLength(10);
     expect(names(el, 'B').every((n) => /^Water/.test(n!))).toBe(true);
     expect(names(el, 'B').length).toBeGreaterThan(0);
-    query = 'remitted_f_kind=Food';
+    setQuery('remitted_f_kind=Food');
     const f = await mount(h('div', null, table(rows(30), { label: 'A' }), table(rows(30), { label: 'B', pagePrefix: 'remitted' })));
     expect(f.el.querySelector('table[aria-label="B"]')!.textContent).not.toContain('Drink');
     expect(f.el.querySelector('table[aria-label="A"]')!.textContent).toContain('Drink');
@@ -219,13 +226,13 @@ describe('prefix', () => {
     expect(replaced.at(-1)).toBe('/x?remitted_q=tea');
     const sortBtn = el.querySelectorAll('table[aria-label="B"] th button')[1] as HTMLButtonElement;
     await act(async () => sortBtn.click());
-    expect(replaced.at(-1)).toBe('/x?remitted_sort=amount');
+    expect(replaced.at(-1)).toBe('/x?remitted_q=tea&remitted_sort=amount'); // the pending-then-live read keeps the search
   });
 });
 
 describe('empty result', () => {
   it('says what matched nothing and Clear search clears q and every filter', async () => {
-    query = 'q=coke&f_kind=Food&page=2';
+    setQuery('q=coke&f_kind=Food&page=2');
     const { el } = await mount(table(rows()));
     const p = el.querySelector('[data-table-state="no-match"]')!;
     expect(p.textContent).toBe('No items match "coke". Clear search');
@@ -248,7 +255,7 @@ describe('noise rule', () => {
     expect(el.querySelector('[data-table-controls]')).not.toBeNull();
   });
   it('6 rows with a search active keep the control row (so it can be cleared)', async () => {
-    query = 'q=co';
+    setQuery('q=co');
     const { el } = await mount(table(rows(6)));
     expect(el.querySelector('[data-table-controls]')).not.toBeNull();
   });
@@ -256,7 +263,7 @@ describe('noise rule', () => {
 
 describe('toolbar mode', () => {
   it('no second search box; ?q= is not applied here; sorting, the count and the column chips stay', async () => {
-    query = 'q=zzz';
+    setQuery('q=zzz');
     const { el } = await mount(table(rows(), { toolbar: true }));
     expect(el.querySelector('input[type="search"]')).toBeNull();
     expect(chipsBar(el)).not.toBeNull();
@@ -267,7 +274,7 @@ describe('toolbar mode', () => {
 
 describe('phone', () => {
   it('Filter · n and Sort: <column> buttons open 44px bottom sheets', async () => {
-    query = 'f_kind=Food&sort=amount&dir=desc';
+    setQuery('f_kind=Food&sort=amount&dir=desc');
     const { el } = await mount(table(rows()));
     const filterBtn = el.querySelector('[data-open-sheet="filter"]') as HTMLButtonElement;
     const sortBtn = el.querySelector('[data-open-sheet="sort"]') as HTMLButtonElement;

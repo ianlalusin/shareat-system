@@ -82,7 +82,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey, groupBy, state = 
       cells: cs,
       texts: columns.map((c, i) => (c.searchable === false || c.phoneBare ? '' : c.searchText ? c.searchText(row) : wordsOf(cs[i]))),
       sorts: columns.map((c, i) => (c.sortValue ? c.sortValue(row) : wordsOf(cs[i]))),
-      filters: columns.map((c, i) => (c.filter === 'values' ? (c.filterValue ? c.filterValue(row) : wordsOf(cs[i])).replace(/s+/g, ' ').trim() : null)),
+      filters: columns.map((c, i) => (c.filter === 'values' ? (c.filterValue ? c.filterValue(row) : wordsOf(cs[i])).replace(/\s+/g, ' ').trim() : null)),
     };
   });
   const cols = columns.map(({ key, header, numeric, phoneRight, phoneBare, phoneClass, sortable, filter }) => ({ key, header, numeric, phoneRight, phoneBare, phoneClass, sortable: sortable !== false && !phoneBare, filter }));

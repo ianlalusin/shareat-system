@@ -9,7 +9,7 @@
  * width search and a "Filter" and a "Sort" button that open bottom sheets. A table of six rows or fewer with nothing active shows none of it.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { Dialog } from './Dialog';
 import { Input } from './Input';
 
@@ -96,7 +96,6 @@ function Chevron({ state }: { readonly state: 'asc' | 'desc' | 'none' }) {
 }
 
 export function PagedTable({ label, columns, items, prefix, noun = 'records', toolbar = false }: { readonly label: string; readonly columns: readonly PagedColumn[]; readonly items: readonly PagedItem[]; readonly prefix?: string; readonly noun?: string; readonly toolbar?: boolean }) {
-  const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
   const names = paramNames(prefix);
@@ -148,14 +147,26 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [own]);
 
+  // shortcut: paging, sorting, filtering and search all run in the browser over the rows already loaded, so the URL is updated with history.replaceState (Next
+  // keeps useSearchParams in sync) and the server page does NOT re-run its queries. Rows on other pages are unmounted, not hidden - they are not in the DOM.
   function go(change: Record<string, string | null>) {
-    const next = new URLSearchParams(sp.toString());
+    // A pending debounced search is flushed into this change, so a chip, sort or size click never loses what was typed and the timer cannot fire later.
+    if (timer.current !== undefined) {
+      clearTimeout(timer.current);
+      timer.current = undefined;
+      if (!(names.q in change)) {
+        pushed.current = text.trim();
+        change = { [names.q]: text.trim() || null, ...change };
+      }
+    }
+    // Live parameters, never the ones this render captured: two quick changes must not undo each other.
+    const next = new URLSearchParams(window.location.search);
     for (const [k, v] of Object.entries(change)) {
       if (v === null) next.delete(k);
       else next.set(k, v);
     }
     const out = next.toString();
-    router.replace(out ? `${pathname}?${out}` : pathname, { scroll: false });
+    window.history.replaceState(window.history.state, '', out ? `${pathname}?${out}` : pathname);
   }
 
   // The search box: typing is debounced; the URL is the state.
@@ -173,6 +184,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
     setText(value);
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
+      timer.current = undefined;
       pushed.current = value.trim();
       go({ [names.q]: value.trim() || null, [names.page]: null });
     }, SEARCH_DEBOUNCE_MS);
@@ -191,6 +203,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
   }
   function clearAll() {
     clearTimeout(timer.current);
+    timer.current = undefined;
     pushed.current = '';
     setText('');
     go({ [names.q]: null, [names.page]: null, ...Object.fromEntries(filterCols.map(({ c }) => [names.f + c.key, null])) });
@@ -286,10 +299,15 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
                   className={`sticky top-0 z-10 bg-canvas px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:top-14 ${c.numeric ? 'text-right' : 'text-left'}`}
                 >
                   {c.sortable ? (
-                    <button type="button" onClick={() => cycle(c.key, i)} className={`inline-flex min-h-11 items-center gap-1 uppercase tracking-wide hover:text-ink md:min-h-8 ${c.numeric ? 'flex-row-reverse' : ''}`}>
-                      <span>{c.header}</span>
-                      <Chevron state={sortIdx === i ? dir : 'none'} />
-                    </button>
+                    <>
+                      {/* Below md the header is sr-only and the Sort sheet replaces these buttons: they are display:none there (out of the tab order), the words stay for a screen reader. */}
+                      <span className="md:hidden">{c.header}</span>
+                      {/* Desktop: the look is a 32px row, the tap area is 44px (the ::before reaches 6px past the button above and below). */}
+                      <button type="button" onClick={() => cycle(c.key, i)} data-sort-button className={`relative min-h-11 items-center gap-1 uppercase tracking-wide hover:text-ink max-md:hidden md:inline-flex md:min-h-8 before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] ${c.numeric ? 'flex-row-reverse' : ''}`}>
+                        <span>{c.header}</span>
+                        <Chevron state={sortIdx === i ? dir : 'none'} />
+                      </button>
+                    </>
                   ) : (
                     c.header
                   )}

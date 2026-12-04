@@ -137,7 +137,7 @@ describe('DataTable', () => {
     const out = render();
     expect(out).toContain('tabular-nums md:text-right');
     expect(out).toContain('data-label="Price"');
-    expect(out).toContain('text-right"><button'); // T-675 S2: the header is a sort button now
+    expect(out).toContain('text-right"><span class="md:hidden">Price</span><button'); // T-675 S2: the header is a sort button now
     expect(out).toContain('<span>Price</span>');
   });
   it('phone rows opt out of the avatar-card layer and lay out as name + right cell, then the rest inline [kills: avatar layer applied / no phone-own opt-out / phoneRight ignored]', () => {
