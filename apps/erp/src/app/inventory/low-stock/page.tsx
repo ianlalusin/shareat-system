@@ -141,10 +141,9 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
         Thresholds
         {/* T-448: the long explanation is a (?) tip, not a paragraph. */}
         <HelpTip label="Thresholds">
-          A threshold of 0 means “tell me the moment it runs out”. Clearing the box removes the
-          threshold entirely — a different state, and the item then falls off the list.
+          A threshold is a number of 0 or more. 0 means “tell me the moment it runs out”. Clearing the box
+          removes the threshold entirely — a different state, and the item then falls off the list.
         </HelpTip>
-        <HelpTip label="Threshold">A number of 0 or more. Blank means no threshold.</HelpTip>
       </h2>
       <SearchCount q={q} shown={itemsShown.length} total={items.length} />
       {q && itemsShown.length === 0 ? (

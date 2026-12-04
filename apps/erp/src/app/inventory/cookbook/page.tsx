@@ -55,6 +55,7 @@ export default async function CookbookPage({ searchParams }: { searchParams: Pro
       <Tabs
         basePath={COOKBOOK_PATH}
         param="status"
+        params={q ? { q } : {}}
         label="Show cookbook recipes"
         current={status}
         items={[

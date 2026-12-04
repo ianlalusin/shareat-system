@@ -62,6 +62,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
             <NewDeliveryForm
               action={createDeliveryAction}
               storeId={storeId}
+              tab={tab}
               suppliers={formData.suppliers}
               items={formData.items}
               locations={formData.locations}
@@ -92,7 +93,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
           { key: 'all', label: 'All', count: deliveries.length },
           { key: 'draft', label: 'Draft', count: drafts, attention: drafts },
           { key: 'received', label: 'Received', count: deliveries.filter((d) => d.status === 'received').length },
-          { key: 'void', label: 'Cancelled', count: deliveries.filter((d) => d.status === 'void').length },
+          { key: 'void', label: 'Void', count: deliveries.filter((d) => d.status === 'void').length },
         ]}
       />
 

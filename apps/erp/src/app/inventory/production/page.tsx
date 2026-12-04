@@ -82,6 +82,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           <FormModal trigger="+ New production record" title={`New production record — ${KIND_LABEL[kind]}`} size="lg">
           <CheckedForm rules={INVENTORY_PRODUCTION_RULES} action={saveProductionDraftAction} className="mt-3 space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="tab" value={tab} />
             <input type="hidden" name="kind" value={kind} />
             <FormGrid>
               <Field label={<span className="text-neutral-600 dark:text-neutral-400">Room</span>} className="text-sm">
@@ -214,7 +215,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           { key: 'all', label: 'All', count: records.length },
           { key: 'draft', label: 'Draft', count: draftCount, attention: draftCount },
           { key: 'posted', label: 'Posted', count: records.filter((r) => r.status === 'posted').length },
-          { key: 'void', label: 'Cancelled', count: records.filter((r) => r.status === 'void').length },
+          { key: 'void', label: 'Void', count: records.filter((r) => r.status === 'void').length },
         ]}
       />
       <DataTable

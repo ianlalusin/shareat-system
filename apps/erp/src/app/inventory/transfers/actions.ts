@@ -24,6 +24,9 @@ import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
 import { redirectWithFlash } from '@/lib/flash';
 import { errorMessage } from '@/lib/constraint-messages';
+import { inventoryNav } from '../nav';
+
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'in_transit']);
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -60,7 +63,7 @@ export async function createTransferAction(fd: FormData): Promise<void> {
     if (!result.ok) throw new Error(result.reason);
   } catch (err) {
     // DEF-280: a thrown server-action error reaches a production page as a digest; the sentence has to travel as a flash.
-    return await redirectWithFlash('/inventory/transfers', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/transfers', nav(fd), { error: errorMessage(err) });
   }
 
   revalidatePath('/inventory/transfers');
@@ -73,7 +76,7 @@ export async function dispatchTransferAction(fd: FormData): Promise<void> {
     const result = await withOrgPrincipal(actor.orgId, (tx) => dispatch(tx, actor, transferId));
     if (!result.ok) throw new Error(result.reason);
   } catch (err) {
-    return await redirectWithFlash('/inventory/transfers', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/transfers', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/transfers');
 }
@@ -85,7 +88,7 @@ export async function receiveTransferAction(fd: FormData): Promise<void> {
     const result = await withOrgPrincipal(actor.orgId, (tx) => receiveTransfer(tx, actor, transferId));
     if (!result.ok) throw new Error(result.reason);
   } catch (err) {
-    return await redirectWithFlash('/inventory/transfers', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/transfers', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/transfers');
 }
@@ -106,8 +109,8 @@ export async function voidTransferAction(fd: FormData): Promise<void> {
     });
     if (!result.ok) throw new Error(result.reason);
   } catch (err) {
-    return await redirectWithFlash('/inventory/transfers', {}, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/transfers', nav(fd), { error: errorMessage(err) });
   }
   revalidatePath('/inventory/transfers');
-  return await redirectWithFlash('/inventory/transfers', {}, { ok: 'Transfer voided.' });
+  return await redirectWithFlash('/inventory/transfers', nav(fd), { ok: 'Transfer voided.' });
 }

@@ -81,6 +81,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
             <FormModal trigger="+ Add room" title="Add a room" size="md">
               <CheckedForm rules={INVENTORY_LOCATION_RULES} action={createLocationAction} className="space-y-3">
                 <input type="hidden" name="storeId" value={storeId} />
+                <input type="hidden" name="tab" value={tab} />
                 <FormGrid layout="fields">
                   <Field label="Code" width="code" rule={INVENTORY_LOCATION_RULES.code}>
                     <Input {...nativeAttrs(INVENTORY_LOCATION_RULES.code)} />
@@ -149,6 +150,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
           </p>
           <form action={setupRoomsAction} className="mt-3">
             <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="tab" value={tab} />
             <Button type="submit" variant="primary">
               Set up rooms
             </Button>
@@ -207,7 +209,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                     return (
                       <span className="text-sm text-muted">
                         <strong className="font-medium text-ink">Nothing stored here yet</strong>
-                        <span className="max-md:hidden"> Stock lands here through a delivery, a transfer or a count.</span>{' '}
+                        <span className="block truncate text-xs md:inline md:text-sm"> Stock lands here through a delivery, a transfer or a count.</span>{' '}
                         <Link href={`/inventory/deliveries?store=${storeId}`} className="inline-flex min-h-11 items-center underline underline-offset-4">
                           Record a delivery
                         </Link>
@@ -236,7 +238,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                               action={updateLocationAction}
                               label={loc.name}
                               quiet
-                              hidden={{ storeId, id: loc.id }}
+                              hidden={{ storeId, id: loc.id, tab }}
                               typed={typedFor(sp, LOCATION_EDIT, loc.id, actor.personId)}
                             >
                               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -270,6 +272,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                                 node: (
                                   <form action={reactivateLocationAction}>
                                     <input type="hidden" name="storeId" value={storeId} />
+                                    <input type="hidden" name="tab" value={tab} />
                                     <input type="hidden" name="id" value={loc.id} />
                                     <Button type="submit" variant="secondary" icon={null} className="text-xs">
                                       Reactivate
@@ -290,6 +293,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                                   node: (
                                     <form action={setDefaultAction}>
                                       <input type="hidden" name="storeId" value={storeId} />
+                                      <input type="hidden" name="tab" value={tab} />
                                       <input type="hidden" name="id" value={loc.id} />
                                       <Button type="submit" variant="secondary" icon={null} className="text-xs">
                                         Make default
@@ -312,6 +316,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                                   node: (
                                     <form action={deactivateLocationAction}>
                                       <input type="hidden" name="storeId" value={storeId} />
+                                      <input type="hidden" name="tab" value={tab} />
                                       <input type="hidden" name="id" value={loc.id} />
                                       <ConfirmDestructive tier="retype" label="Deactivate room" consequence="Deactivates this room." expectedName={loc.name} />
                                     </form>

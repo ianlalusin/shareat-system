@@ -82,6 +82,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
               <NewUsageForm
                 action={saveUsageDraftAction}
                 storeId={storeId}
+                tab={tab}
+                checkDate={sp.date && /^d{4}-d{2}-d{2}$/.test(sp.date) ? sp.date : ''}
                 locations={locations}
                 departments={departments}
                 items={items}
@@ -217,7 +219,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             { key: 'all', label: 'All', count: records.length },
             { key: 'draft', label: 'Draft', count: draftCount, attention: draftCount },
             { key: 'posted', label: 'Posted', count: records.filter((r) => r.status === 'posted').length },
-            { key: 'void', label: 'Cancelled', count: records.filter((r) => r.status === 'void').length },
+            { key: 'void', label: 'Void', count: records.filter((r) => r.status === 'void').length },
           ]}
         />
         {records.length === 0 ? (

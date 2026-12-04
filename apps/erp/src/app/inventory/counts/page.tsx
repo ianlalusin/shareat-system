@@ -76,6 +76,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
           </p>
           <CheckedForm rules={INVENTORY_COUNT_OPEN_RULES} action={openCountSessionAction} className="mt-3 space-y-3">
             <input type="hidden" name="storeId" value={storeId} />
+            <input type="hidden" name="tab" value={tab} />
             <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {locations.map((l) => (
                 <label key={l.id} className="flex items-center gap-2 text-sm">
@@ -135,7 +136,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
         <EmptyState
           illustration="magnifier"
           title="No counts recorded for this store"
-          body="Open a count above, tick the rooms to freeze, and the resulting lines will appear here."
+          body="Open a count with Open count, tick the rooms to freeze, and the resulting lines will appear here."
         />
       ) : (
         <DataTable

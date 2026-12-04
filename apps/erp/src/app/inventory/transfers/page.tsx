@@ -107,6 +107,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
             <FormModal trigger="+ New transfer" title="New transfer" size="lg">
               <NewTransferForm
                 storeId={storeId}
+                tab={tab}
                 locations={locations.map((l) => ({ id: l.id, label: l.name }))}
                 items={items}
               />
@@ -180,6 +181,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                         node: (
                           <CheckedForm rules={INVENTORY_TRANSFER_VOID_RULES} action={voidTransferAction} className="flex flex-col gap-2">
                             <input type="hidden" name="transferId" value={t.id} />
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="tab" value={tab} />
                             <Field label="Void reason" rule={INVENTORY_TRANSFER_VOID_RULES.reason}>
                               <Input {...nativeAttrs(INVENTORY_TRANSFER_VOID_RULES.reason)} placeholder="void reason" className="w-full" />
                             </Field>
@@ -200,6 +203,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                         t.status === 'draft' ? (
                           <form action={dispatchTransferAction}>
                             <input type="hidden" name="transferId" value={t.id} />
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="tab" value={tab} />
                             <Button type="submit" variant="secondary" icon={null}>
                               Dispatch
                             </Button>
@@ -207,6 +212,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                         ) : t.status === 'in_transit' ? (
                           <form action={receiveTransferAction}>
                             <input type="hidden" name="transferId" value={t.id} />
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="tab" value={tab} />
                             <Button type="submit" variant="secondary" icon={null}>
                               Receive
                             </Button>

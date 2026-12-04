@@ -59,6 +59,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
       <Tabs
         basePath={RECIPES_PATH}
         param="status"
+        params={q ? { q } : {}}
         label="Show recipes"
         current={status}
         items={[
