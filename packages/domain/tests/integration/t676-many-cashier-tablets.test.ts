@@ -6,7 +6,7 @@
  */
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { AuthorizationError, signInOnPairedTablet, staffCodeToTabletEmployeeId, supersededNoticeForTablet, unpairPosTablet } from '@shareat/auth';
+import { AuthorizationError, setPin, signInOnPairedTablet, verifyPosManagerApproval, staffCodeToTabletEmployeeId, supersededNoticeForTablet, unpairPosTablet } from '@shareat/auth';
 import { posV2Repo, RefusalError } from '@shareat/db';
 import { asOrg, auditRows, closeAll, fixture, makeStaff, pinOf, plainDay, RATES, sql, type Fx } from './_fixtures/t525-pos';
 import { applyPosEvents } from '../../src/pos/inbox';
@@ -260,5 +260,57 @@ describe('R8 unpairing a tablet whose till has sales since its last Z', () => {
     expect((await sql<{ revoked_at: Date | null }[]>`select revoked_at from pos_tablet_pairings where id = ${t1!.id}`)[0]!.revoked_at, 'nothing was revoked').toBeNull();
     // Tablet 2's till has sold nothing: it can go.
     await expect(asOrg(f.orgId, (tx) => unpairPosTablet(tx, f.manager, { pairingId: t2!.id, confirmLabel: 'Tablet 2' }))).resolves.toMatchObject({ label: 'Tablet 2' });
+  });
+});
+
+describe("T-676 audit fixes", () => {
+  it("1: a tablet signing in AGAIN never signs a DIFFERENT tablet out (limit 2: T2 then T1, T1 again -> T2 live, T1 exactly one live) [mutant: count the signing-in device's own old session / no own-session end]", async () => {
+    const f = await fixture();
+    const [t1, t2] = await tablets(f, 2);
+    const [a, b] = [await cashier(f, "Ann"), await cashier(f, "Bea")];
+    await setLimit(f, 2);
+    await signIn(t2!.token, b);
+    await signIn(t1!.token, a);
+    await signIn(t1!.token, a); // Tablet 1 again
+    const ids = await liveIds(f);
+    expect(ids.filter((d) => d === t2!.id), "Tablet 2 stays signed in").toHaveLength(1);
+    expect(ids.filter((d) => d === t1!.id), "Tablet 1 has exactly one live session").toHaveLength(1);
+    const t2rows = (await live(f)).filter((r) => r.device_id === t2!.id);
+    expect(t2rows.every((r) => r.ended_reason === null)).toBe(true);
+  });
+
+  it("2/3: a PIN REISSUE ends sessions 'superseded' but records no superseding session, so there is NO notice; an eviction records the link and names the tablet [mutant: notice from ended_reason alone / 1-second issued_at match]", async () => {
+    const f = await fixture();
+    const [t1, t2] = await tablets(f, 2);
+    const [a, b] = [await cashier(f, "Ann"), await cashier(f, "Bea")];
+    const id = (t: { id: string }) => ({ pairingId: t.id, orgId: f.orgId, storeId: f.storeId, label: "" });
+    await setLimit(f, 2);
+    await signIn(t1!.token, a);
+    await signIn(t2!.token, b); // both live (another sign-in happened within the second)
+    await asOrg(f.orgId, (tx) => setPin(tx, { orgId: f.orgId, personId: a.personId, storeId: f.storeId, pin: "582913" })); // reissue ends Ann's session: reason superseded, no link
+    const rows = await sql<{ device_id: string; ended_reason: string | null; superseded_by_session_id: string | null }[]>`
+      select device_id, ended_reason, superseded_by_session_id from sessions where device_id = ${t1!.id}`;
+    expect(rows[0]).toMatchObject({ ended_reason: "superseded", superseded_by_session_id: null });
+    expect(await supersededNoticeForTablet(id(t1!)), "a PIN reissue says nothing").toBeNull();
+    // an EVICTION records the link and the notice names the evicting tablet
+    await setLimit(f, 1);
+    const c = await cashier(f, "Cy");
+    await signIn(t1!.token, c); // evicts Tablet 2 (limit 1)
+    const evicted = await sql<{ superseded_by_session_id: string | null }[]>`select superseded_by_session_id from sessions where device_id = ${t2!.id} order by issued_at desc limit 1`;
+    expect(evicted[0]!.superseded_by_session_id, "link recorded").toBeTruthy();
+    expect(await supersededNoticeForTablet(id(t2!))).toEqual({ byTablet: t1!.label });
+  });
+
+  it("5: a manager PIN unlock is not a sign-in: it creates no session and evicts nobody (limit 1)", async () => {
+    const f = await fixture();
+    const [t1] = await tablets(f, 2);
+    const a = await cashier(f, "Ann");
+    await signIn(t1!.token, a);
+    const before = await sql<{ n: number }[]>`select count(*)::int n from sessions`;
+    const mgrPin = await pinOf(f, f.manager.personId);
+    await verifyPosManagerApproval(null, { orgId: f.orgId, erpStoreId: f.storeId, pin: mgrPin, cashierPersonId: a.personId });
+    expect(await liveIds(f), "Ann stays signed in").toEqual([t1!.id]);
+    const after = await sql<{ n: number }[]>`select count(*)::int n from sessions`;
+    expect(after[0]!.n, "no session issued").toBe(before[0]!.n);
   });
 });

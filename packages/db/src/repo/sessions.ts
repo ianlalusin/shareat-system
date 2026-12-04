@@ -320,6 +320,24 @@ export async function endSession(tx: Tx, id: string, reason: SessionEndReason): 
     .where(and(eq(sessions.id, id), isNull(sessions.endedAt)));
 }
 
+/** T-676: ends a session because ANOTHER cashier sign-in evicted it over the store's limit, and records which session did it (the only thing that lets the PIN screen say "Signed in on Tablet X instead"). */
+export async function endSessionSupersededBy(tx: Tx, id: string, bySessionId: string): Promise<void> {
+  await tx
+    .update(sessions)
+    .set({ endedAt: sql`now()`, endedReason: 'superseded', supersededBySessionId: bySessionId })
+    .where(and(eq(sessions.id, id), isNull(sessions.endedAt)));
+}
+
+/** T-676: ends this one device's own live PIN sessions (a tablet signing in again replaces its own sign-in; it never touches another device). Returns the count. */
+export async function endLivePinSessionsForDevice(tx: Tx, deviceId: string, reason: SessionEndReason): Promise<number> {
+  const ended = await tx
+    .update(sessions)
+    .set({ endedAt: sql`now()`, endedReason: reason })
+    .where(and(eq(sessions.deviceId, deviceId), eq(sessions.credentialKind, 'pin'), isNull(sessions.endedAt)))
+    .returning({ id: sessions.id });
+  return ended.length;
+}
+
 /**
  * Ends every live session for a person, optionally limited to one store.
  *
@@ -413,30 +431,28 @@ export async function listLiveCashierSessionsForStore(tx: Tx, orgId: string, sto
 }
 
 /**
- * Why this tablet is signed out, if it is because ANOTHER tablet signed in: the tablet's newest PIN session, when it ended 'superseded' within `maxAgeHours`.
- * `byTablet` = the label of the tablet whose sign-in did it (the session issued in the same transaction, so `issued_at = ended_at`), or null when that cannot be told.
+ * Why this tablet is signed out, if it is because ANOTHER tablet signed in: the tablet's newest PIN session, when it ended 'superseded' WITH a recorded superseding session
+ * (`superseded_by_session_id`, written only by a cashier sign-in eviction) within `maxAgeHours`. A PIN reissue also ends sessions 'superseded' but records no link, so it says nothing.
+ * `byTablet` = the label of the tablet the superseding session was issued on, same store only, or null when that tablet cannot be named.
  * Nothing here reveals a person, a store or a pairing id.
  */
 export async function supersededNoticeForPairing(tx: Tx, pairingId: string, maxAgeHours: number): Promise<{ byTablet: string | null } | undefined> {
   const [last] = (await tx.execute(sql`
-    select s.ended_reason, s.ended_at,
+    select s.ended_reason, s.superseded_by_session_id,
            (s.ended_at > now() - make_interval(hours => ${maxAgeHours})) as recent
       from sessions s
      where s.device_id = ${pairingId}::text and s.credential_kind = 'pin'
      order by s.issued_at desc, s.id desc
      limit 1
-  `)) as unknown as { ended_reason: string | null; ended_at: Date | string | null; recent: boolean | null }[];
-  if (!last || last.ended_reason !== 'superseded' || !last.recent) return undefined;
+  `)) as unknown as { ended_reason: string | null; superseded_by_session_id: string | null; recent: boolean | null }[];
+  if (!last || last.ended_reason !== 'superseded' || !last.superseded_by_session_id || !last.recent) return undefined;
   const [by] = (await tx.execute(sql`
     select p.label
       from sessions s2
       join pos_tablet_pairings p on p.id::text = s2.device_id
       join pos_tablet_pairings me on me.id = ${pairingId}::uuid
-     where s2.device_id <> ${pairingId}::text
+     where s2.id = ${last.superseded_by_session_id}::uuid
        and p.store_id = me.store_id and p.org_id = me.org_id
-       and s2.credential_kind = 'pin'
-       and abs(extract(epoch from (s2.issued_at - ${new Date(last.ended_at!).toISOString()}::timestamptz))) < 1
-     order by s2.issued_at desc
      limit 1
   `)) as unknown as { label: string }[];
   return { byTablet: by?.label ?? null };

@@ -682,8 +682,11 @@ async function runStaffCodeSignIn(
   // ⛔ Re-checked under the pairing's row lock before the session exists: an un-pair that landed after `resolvePosTablet` refuses here.
   if (!(await posTabletPairingsRepo.touchLastUsed(tx, input.orgId, input.pairingId))) throw new AuthenticationError(TABLET_NOT_PAIRED);
   const limit = (await posV2Repo.getMaxCashierSessions(tx, input.orgId, input.storeId)) ?? 1;
-  const live = await sessionsRepo.listLiveCashierSessionsForStore(tx, input.orgId, input.storeId);
-  for (const old of live.slice(0, Math.max(0, live.length + 1 - limit))) await sessionsRepo.endSession(tx, old.id, 'superseded');
+  // ⭐ A tablet signing in AGAIN replaces its OWN sign-in: end this device's live PIN sessions first (a plain sign-out, no notice), then count only the OTHER tablets against limit - 1,
+  // so a re-sign-in on Tablet 1 can never sign Tablet 2 out just because Tablet 1's own old session was counted.
+  await sessionsRepo.endLivePinSessionsForDevice(tx, input.pairingId, 'signed_out');
+  const others = await sessionsRepo.listLiveCashierSessionsForStore(tx, input.orgId, input.storeId);
+  const evict = others.slice(0, Math.max(0, others.length + 1 - limit));
 
   const signedIn = await issue(tx, {
     personId: employment.personId,
@@ -693,6 +696,8 @@ async function runStaffCodeSignIn(
     deviceId: input.pairingId,
     ttlMs: PIN_SESSION_TTL_MS,
   });
+  // The evicted sessions end AFTER the new one exists so each records WHICH session superseded it (the only source of the "Signed in on Tablet X instead" line). Same transaction.
+  for (const old of evict) await sessionsRepo.endSessionSupersededBy(tx, old.id, signedIn.sessionId);
   await auditLogRepo.append(tx, input.orgId, {
     actorPersonId: signedIn.personId,
     action: 'auth.pin_signin_succeeded',
