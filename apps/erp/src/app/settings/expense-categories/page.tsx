@@ -189,10 +189,14 @@ export default async function ExpenseCategoriesSettingsPage({
           rowKey={(c) => c.id}
           groupBy={(c) => `${groupWord(c.group)} · ${groupMeta(grouped.get(c.group) ?? [])}`}
           emptyWords="No categories yet."
+          noun="categories"
+          toolbar
           columns={[
             {
               key: 'name',
               header: 'Category',
+              searchText: (c) => [c.category, ...subcategories.filter((s) => s.categoryId === c.id).map((s) => s.name)].join(' '),
+              sortValue: (c) => c.category,
               cell: (c) => {
                 const subs = subcategories.filter((s) => s.categoryId === c.id);
                 return (
@@ -251,6 +255,7 @@ export default async function ExpenseCategoriesSettingsPage({
             {
               key: 'account',
               header: 'Posts to',
+              sortValue: (c) => c.accountCode,
               cell: (c) => {
                 const mapped = accountByCode.get(c.accountCode ?? '');
                 return mapped ? (
@@ -263,7 +268,7 @@ export default async function ExpenseCategoriesSettingsPage({
               },
               phoneClass: 'max-md:min-w-0 max-md:flex-1 max-md:before:shrink-0 max-md:before:whitespace-nowrap',
             },
-            { key: 'status', header: 'Status', phoneRight: true, cell: (c) => (c.isActive ? <Badge tone="success" label="Active" /> : <Badge tone="closed" label="retired" />) },
+            { key: 'status', header: 'Status', phoneRight: true, filter: 'values', filterValue: (c) => (c.isActive ? 'Active' : 'Retired'), cell: (c) => (c.isActive ? <Badge tone="success" label="Active" /> : <Badge tone="closed" label="retired" />) },
             {
               key: 'actions',
               header: 'Actions',
