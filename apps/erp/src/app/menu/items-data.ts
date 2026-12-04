@@ -77,6 +77,8 @@ export interface ItemsInput {
   ctx: SetupContext;
   canPair: boolean;
   canPrice: boolean;
+  /** manage_store_settings at this store: only they see WHO marked an item sold out. */
+  canSeeWho?: boolean;
 }
 
 export async function loadItems(i: ItemsInput): Promise<ItemsData> {
@@ -148,7 +150,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         stationId: i.stationOf(it.itemId),
         isAddon: meta.soldInPackageSession,
         soldOut: isSoldOut(marks, it.itemId, v.variantId),
-        soldOutWhy: soldOutWhyOf(whyMarks, it.itemId, v.variantId),
+        soldOutWhy: soldOutWhyOf(whyMarks, it.itemId, v.variantId, i.canSeeWho ?? false),
         soldOutVariantId: many ? v.variantId : null,
         mayFlip: i.canPrice && (i.canPair || !structural),
         problems,
@@ -220,9 +222,9 @@ export async function loadFlavours(tx: Tx, orgId: string, store: { id: string; n
 }
 
 /** The mark that sold this size out (its own size, else the whole item), as words for the row: who and when, and whether the system did it. A person's mark wins over an automatic one. */
-export function soldOutWhyOf(marks: readonly soldOutRepo.SoldOutWhy[], itemId: string, variantId: string): ItemRow['soldOutWhy'] {
+export function soldOutWhyOf(marks: readonly soldOutRepo.SoldOutWhy[], itemId: string, variantId: string, canSeeWho = false): ItemRow['soldOutWhy'] {
   const mine = marks.filter((m) => m.menuItemId === itemId && (m.variantId === null || m.variantId === variantId));
   const m = mine.find((x) => x.reason !== 'auto_stock') ?? mine[0];
   if (!m) return null;
-  return { auto: m.reason === 'auto_stock', by: m.setByName, at: formatBusinessDateTime(m.setAt, { hour: 'numeric', minute: '2-digit' }) };
+  return { auto: m.reason === 'auto_stock', by: canSeeWho ? m.setByName : 'staff', at: formatBusinessDateTime(m.setAt, { hour: 'numeric', minute: '2-digit' }) };
 }

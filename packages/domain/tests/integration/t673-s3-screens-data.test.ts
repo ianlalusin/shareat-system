@@ -15,7 +15,8 @@ if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDb
 import { toBusinessDate } from '@shareat/core/datetime';
 import { soldOutRepo } from '@shareat/db';
 import { markSoldOut } from '../../src/pos';
-import { saleStockStatus, storesLoweringStockToday } from '../../src/pos/sale-usage';
+import { businessDateOf } from '../../src/pos/shared';
+import { saleStockStatus, stockLoweringToday } from '../../src/pos/sale-usage';
 import { asOrg, closeAll, sql, world, type World } from './_fixtures/t531-day-close';
 
 afterAll(async () => {
@@ -26,6 +27,7 @@ const TODAY = toBusinessDate(new Date(Date.now() - 4 * 3_600_000));
 const flagOn = (f: World) => sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
 const source = (f: World, s: 'menu_rules' | 'v1_pos_map') => sql`insert into menu_usage_source_switches (org_id, store_id, source, reason, created_by) values (${f.orgId}, ${f.storeId}, ${s}, 'test', ${f.adminId})`;
 const status = (f: World) => asOrg(f.orgId, (tx) => saleStockStatus(tx, f.orgId, f.storeId));
+const storesLoweringStockToday = async (tx: Parameters<typeof stockLoweringToday>[0], a: Parameters<typeof stockLoweringToday>[1]) => (await stockLoweringToday(tx, a)).stores;
 const admin = (f: World) => ({ personId: f.adminId, orgId: f.orgId });
 
 describe('saleStockStatus: the three answers the menu page shows', () => {
@@ -67,6 +69,26 @@ describe('storesLoweringStockToday: the line under the business rule', () => {
     expect((await asOrg(f.orgId, (tx) => storesLoweringStockToday(tx, admin(f)))).map((s) => s.id)).toEqual([f.storeId]);
     const nobody = await asOrg(f.orgId, (tx) => storesLoweringStockToday(tx, { personId: f.counterId, orgId: f.orgId }));
     expect(nobody).toEqual([]);
+  });
+  it('a closed store is left out of the list and of the On/Off word [kills: closed store listed]', async () => {
+    const f = await world('live', TODAY);
+    await flagOn(f);
+    await source(f, 'menu_rules');
+    await sql`update stores set is_active = false where org_id = ${f.orgId}`;
+    expect(await asOrg(f.orgId, (tx) => storesLoweringStockToday(tx, admin(f)))).toEqual([]);
+    expect((await asOrg(f.orgId, (tx) => stockLoweringToday(tx, admin(f)))).flagOn).toBe(false);
+  });
+  // Manila hour now; the case needs the day to start LATER than now so the business date is still yesterday (impossible only in the 23:00 hour).
+  const manilaHour = new Date(Date.now() + 8 * 3_600_000).getUTCHours();
+  it.skipIf(manilaHour === 23)('the On/Off word is read on each store own business date, not the calendar day: a rule starting today is Off while the business day is still yesterday [kills: word on the calendar date]', async () => {
+    const f = await world('live', TODAY);
+    await source(f, 'menu_rules');
+    const calendarToday = toBusinessDate();
+    const yesterday = new Date(Date.parse(`${calendarToday}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'pos.business_day_start_hour', ${String(manilaHour + 1)}, ${yesterday}, ${f.adminId}, 'test')`;
+    expect(await asOrg(f.orgId, (tx) => businessDateOf(tx, f.orgId, f.storeId, undefined))).toBe(yesterday);
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', ${calendarToday}, ${f.adminId}, 'test')`;
+    expect(await asOrg(f.orgId, (tx) => stockLoweringToday(tx, admin(f)))).toEqual({ stores: [], flagOn: false });
   });
   it('setting Off: no store [kills: list ignores the setting]', async () => {
     const f = await world('live', TODAY);

@@ -117,7 +117,8 @@ const NAV_SHAPES = {
   category: UUID,
   menuItem: UUID,
   // T-672 S5: the tab of the one Menu page a save returns to (Hours and Kitchen stations save and come back to their own tab).
-  tab: /^(packages|refills|flavours|items|hours|kitchen)$/,
+  // T-674 B1: the business-rule groups are tabs too (a refused or saved rule returns to the group it was in).
+  tab: /^(packages|refills|flavours|items|hours|kitchen|settlement|tax|pos|expenses|social|attendance|stock)$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,

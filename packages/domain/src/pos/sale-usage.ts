@@ -90,13 +90,21 @@ export async function saleStockStatus(tx: Tx, orgId: string, storeId: string): P
   return { orgFlagOn, lowers, whyNot: lowers ? null : 'pos_not_live' };
 }
 
-/** For Settings > Business rules: the stores the setting applies to today. Only a person who manages business rules gets the list. */
-export async function storesLoweringStockToday(tx: Tx, actor: Actor): Promise<{ id: string; name: string }[]> {
-  if (!(await can(tx, actor, 'manage_business_rules', {}))) return [];
-  const all = await storesRepo.listForOrg(tx, actor.orgId);
-  const out: { id: string; name: string }[] = [];
-  for (const s of all) if (await lowersStockAtEachSale(tx, actor.orgId, s.id, await businessDateOf(tx, actor.orgId, s.id, undefined))) out.push({ id: s.id, name: s.name });
-  return out;
+/**
+ * For Settings > Business rules: the stores the setting applies to today, plus the org-wide setting's On/Off word, both read on each ACTIVE store's own business date (pos.business_day_start_hour), so the word
+ * and the list can never disagree about which day "today" is. `flagOn` is true when the setting is On at any active store. A closed store is left out of both.
+ */
+export async function stockLoweringToday(tx: Tx, actor: Actor): Promise<{ stores: { id: string; name: string }[]; flagOn: boolean }> {
+  if (!(await can(tx, actor, 'manage_business_rules', {}))) return { stores: [], flagOn: false };
+  const all = (await storesRepo.listForOrg(tx, actor.orgId)).filter((s) => s.isActive);
+  const stores: { id: string; name: string }[] = [];
+  let flagOn = false;
+  for (const s of all) {
+    const day = await businessDateOf(tx, actor.orgId, s.id, undefined);
+    if ((await ruleValue(tx, actor.orgId, 'stock.lower_at_each_sale', day)).flag()) flagOn = true;
+    if (await lowersStockAtEachSale(tx, actor.orgId, s.id, day)) stores.push({ id: s.id, name: s.name });
+  }
+  return { stores, flagOn };
 }
 
 export interface SaleStockInput {

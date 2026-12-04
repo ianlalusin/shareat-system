@@ -3,13 +3,13 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { setBusinessRuleAction } from './actions';
-import { FLAG_OPTIONS, fromWords, inputValue, lowersStockWords, madeOn, rulesView, sharedDayWinners, showValue } from './lib';
+import { FLAG_OPTIONS, fromWords, inputValue, lowersStockWords, madeOn, rulesView, sharedDayWinners, showDay, showValue } from './lib';
 import { BUSINESS_RULE_EDIT, ruleRecordId } from './typed-forms';
-import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { NAV_LINK } from '@/components/action-link';
+import { Page } from '@/components/shell/Page';
+import { MoreLine } from './MoreLine';
 import { EditableRecord } from '@/components/forms';
-import { Badge, Field, FlashBanner, FormGrid, Input, Select, Textarea } from '@/components/ui';
+import { Badge, Field, FlashBanner, FormGrid, Input, Select, Tabs, Textarea } from '@/components/ui';
 import { SETTINGS_BUSINESS_RULE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
 export const metadata = { title: 'Business rules — Shareat System' };
@@ -29,90 +29,97 @@ const NEW_VALUE_LABEL: Record<BusinessRuleItem['unit'], string> = { money: 'New 
  * The figures the system checks money against, each changed from a date the admin chooses. A change never rewrites the past: days before
  * the date keep the old value, and every change keeps who made it and why. Admin only (`manage_business_rules`).
  */
-export default async function BusinessRulesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
+export default async function BusinessRulesPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; tab?: string }> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/settings/business-rules');
   if (refusal) return refusal;
   const view = await rulesView(actor);
 
-  return (
-    <Page density="table" className="space-y-8">
-      <div>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          <a href="/settings" className={NAV_LINK}>
-            Settings
-          </a>{' '}
-          / Business rules
-        </p>
-        <h1 className="text-2xl font-semibold">Business rules</h1>
-        <PageDescription>The figures the system checks money against. A new value starts on a day you choose; days before keep the old value.</PageDescription>
-      </div>
+  const keys = view.groups.map((g) => g.key);
+  const tab = keys.find((k) => k === sp.tab) ?? keys[0] ?? 'settlement';
+  const group = view.groups.find((g) => g.key === tab) ?? view.groups[0];
+  const tabItems = view.groups.map((g) => ({ key: g.key, label: g.heading, count: g.items.length, attention: g.items.filter((i) => i.scheduled.length > 0).length }));
 
+  return (
+    <Page
+      density="table"
+      className="space-y-4"
+      title="Business rules"
+      crumb={<><a href="/settings" className={NAV_LINK}>Settings</a> / Business rules</>}
+      description="The figures the system checks money against. A new value starts on a day you choose; days before keep the old value."
+    >
       <FlashBanner flash={sp} />
 
-      {view.groups.map((group) => (
-        <section key={group.heading} className="space-y-3">
-          <h2 className="text-lg font-semibold">{group.heading}</h2>
-          <div className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-            {group.items.map((item) => (
-              <article key={item.key} className="space-y-3 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                  <div className="min-w-0 flex-1 basis-64">
-                    <h3 className="text-base font-medium">{item.label}</h3>
-                    <p className="mt-1 max-w-prose text-sm text-neutral-600 dark:text-neutral-400">{item.help}</p>
-                    {item.key === 'stock.lower_at_each_sale' && (
-                      <p data-lowers-stock-at className="mt-1 text-sm font-medium">
-                        {lowersStockWords(inputValue('flag', item.current) === '1', view.lowersStockAt)}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <p>
-                      <span className="block text-xs text-neutral-500 dark:text-neutral-400">In force today</span>
-                      <span className="text-xl font-semibold tabular-nums">{showValue(item.unit, item.current)}</span>
-                    </p>
-                    <EditableRecord
-                      action={setBusinessRuleAction}
-                      label={item.label}
-                      hidden={{ key: item.key }}
-                      editText="Change from a date"
-                      rules={SETTINGS_BUSINESS_RULE_RULES}
-                      typed={typedFor(sp, BUSINESS_RULE_EDIT, ruleRecordId(item.key), actor.personId)}
-                    >
-                      <FormGrid>
-                        <Field label={NEW_VALUE_LABEL[item.unit]} rule={SETTINGS_BUSINESS_RULE_RULES.value}>
-                          {/* An hour or a count of minutes is a whole-number box (step 1; 0 to 23, 1 to 600, or the days range): the field rule's pattern alone would let 4.5 through; the writer refuses a fraction too. */}
-                          {item.unit === 'flag' ? (
-                            // An on/off rule is a two-choice list that posts "1" or "0" (T-575); the writer refuses anything else.
-                            <Select {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.value)} defaultValue={inputValue('flag', item.current)}>
-                              {FLAG_OPTIONS.map((o) => (
-                                <option key={o.value} value={o.value}>
-                                  {o.label}
-                                </option>
-                              ))}
-                            </Select>
-                          ) : (
-                            <Input {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.value)} {...(item.unit === 'hour' ? HOUR_BOX : item.unit === 'minutes' ? MINUTES_BOX : item.unit === 'days' || item.unit === 'hours' || item.unit === 'count' ? { type: 'number', inputMode: 'numeric', step: 1, min: Number(item.min), max: Number(item.max) } as const : { inputMode: 'decimal' as const })} defaultValue={inputValue(item.unit, item.current)} className="w-full text-right" />
-                          )}
-                        </Field>
-                        <Field label="Starts on" rule={SETTINGS_BUSINESS_RULE_RULES.effectiveFrom}>
-                          <Input {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.effectiveFrom)} type="date" min={view.today} defaultValue={view.tomorrow} className="w-full" />
-                        </Field>
-                        <Field label="Why is it changing?" span="full" rule={SETTINGS_BUSINESS_RULE_RULES.reason}>
-                          <Textarea {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.reason)} rows={3} className="w-full" />
-                        </Field>
-                      </FormGrid>
-                    </EditableRecord>
-                  </div>
-                </div>
+      <Tabs basePath="/settings/business-rules" items={tabItems} current={tab} label="Business rule groups" attentionWords="scheduled" />
 
-                <Scheduled item={item} winners={sharedDayWinners(item)} />
-                <History item={item} today={view.today} winners={sharedDayWinners(item)} />
+      {group && (
+        <section aria-label={group.heading} data-rules-tab={group.key} className="rounded-[20px] border border-surface-border bg-surface">
+          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_10rem] gap-x-4 rounded-t-[20px] bg-canvas px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:grid">
+            <span>{group.heading}</span>
+            <span className="text-right">In force today</span>
+            <span />
+          </div>
+          <div className="divide-y divide-surface-border">
+            {group.items.map((item) => (
+              <article key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-2 md:min-h-[52px] md:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+                <h3 className="min-w-0 truncate text-base font-medium">{item.label}</h3>
+                <p className="text-right">
+                  <span className="sr-only">In force today</span>
+                  <span className="text-lg font-semibold tabular-nums">{showValue(item.unit, item.current)}</span>
+                  {item.scheduled.length > 0 && (
+                    <span data-scheduled-badge className="ml-2 align-middle"><Badge tone="info" label={`Changes on ${showDay(item.scheduled.map((c) => c.effectiveFrom).sort()[0]!)}`} /></span>
+                  )}
+                </p>
+                <div className="col-span-2 flex justify-end md:col-span-1">
+                  <EditableRecord
+                    action={setBusinessRuleAction}
+                    label={item.label}
+                    hidden={{ key: item.key }}
+                    editText="Change from a date"
+                    rules={SETTINGS_BUSINESS_RULE_RULES}
+                    typed={typedFor(sp, BUSINESS_RULE_EDIT, ruleRecordId(item.key), actor.personId)}
+                  >
+                    <FormGrid>
+                      <Field label={NEW_VALUE_LABEL[item.unit]} rule={SETTINGS_BUSINESS_RULE_RULES.value}>
+                        {/* An hour or a count of minutes is a whole-number box (step 1; 0 to 23, 1 to 600, or the days range): the field rule's pattern alone would let 4.5 through; the writer refuses a fraction too. */}
+                        {item.unit === 'flag' ? (
+                          // An on/off rule is a two-choice list that posts "1" or "0" (T-575); the writer refuses anything else.
+                          <Select {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.value)} defaultValue={inputValue('flag', item.current)}>
+                            {FLAG_OPTIONS.map((o) => (
+                              <option key={o.value} value={o.value}>
+                                {o.label}
+                              </option>
+                            ))}
+                          </Select>
+                        ) : (
+                          <Input {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.value)} {...(item.unit === 'hour' ? HOUR_BOX : item.unit === 'minutes' ? MINUTES_BOX : item.unit === 'days' || item.unit === 'hours' || item.unit === 'count' ? { type: 'number', inputMode: 'numeric', step: 1, min: Number(item.min), max: Number(item.max) } as const : { inputMode: 'decimal' as const })} defaultValue={inputValue(item.unit, item.current)} className="w-full text-right" />
+                        )}
+                      </Field>
+                      <Field label="Starts on" rule={SETTINGS_BUSINESS_RULE_RULES.effectiveFrom}>
+                        <Input {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.effectiveFrom)} type="date" min={view.today} defaultValue={view.tomorrow} className="w-full" />
+                      </Field>
+                      <Field label="Why is it changing?" span="full" rule={SETTINGS_BUSINESS_RULE_RULES.reason}>
+                        <Textarea {...nativeAttrs(SETTINGS_BUSINESS_RULE_RULES.reason)} rows={3} className="w-full" />
+                      </Field>
+                    </FormGrid>
+                  </EditableRecord>
+                </div>
+                {item.key === 'stock.lower_at_each_sale' && (
+                  <p data-lowers-stock-at className="col-span-2 text-sm font-medium md:col-span-3">
+                    {lowersStockWords(view.lowersStockFlagOn, view.lowersStockAt)}
+                  </p>
+                )}
+                <div className="col-span-2 md:col-span-3">
+                  <MoreLine text={item.help}>
+                    <Scheduled item={item} winners={sharedDayWinners(item)} />
+                    <History item={item} today={view.today} winners={sharedDayWinners(item)} />
+                  </MoreLine>
+                </div>
               </article>
             ))}
           </div>
         </section>
-      ))}
+      )}
     </Page>
   );
 }

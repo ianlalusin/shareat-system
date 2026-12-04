@@ -3,7 +3,7 @@ import { WASTAGE_REASONS, WASTAGE_REASON_LABEL, wastageReasonLabel } from '@shar
 import { addDays, formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { storePageScope } from '../../../lib/store-scope';
 import { saveUsageDraftAction } from './actions';
-import { saleStockNotice, usageQueueData, usageScreenData } from './lib';
+import { canOpenFindings, saleStockNotice, usageQueueData, usageScreenData } from './lib';
 import { NewUsageForm } from './NewUsageForm';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -58,6 +58,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const queue = await usageQueueData(actor.orgId, actor, storeId, date);
   // T-673 S1: a store that counts each sale live takes no daily pull; say so, so nobody waits for one.
   const perSale = await saleStockNotice(actor, storeId);
+  const findingsOpen = perSale && (await canOpenFindings(actor, storeId));
 
   return (
     <Page density="table" className="space-y-8">
@@ -73,9 +74,11 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         <Banner tone="info">
           This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is no daily POS usage pull for it and nothing to wait for.
           This applies to stores that read their usage from the menu rules and sell on the new POS, when the Lower stock at each sale setting is On.{' '}
-          <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
-            See sales that sold more than the stock
-          </Link>
+          {findingsOpen ? (
+            <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
+              See sales that sold more than the stock
+            </Link>
+          ) : null}
         </Banner>
       )}
 

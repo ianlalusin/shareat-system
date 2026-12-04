@@ -5,7 +5,7 @@
  * `listBusinessRules` checks the same capability itself. No rule is decided here: which row is in force, the labels and the bounds all
  * come from the domain's registry and rule book.
  */
-import { listBusinessRules, storesLoweringStockToday, type BusinessRuleChange, type BusinessRuleItem } from '@shareat/domain';
+import { listBusinessRules, stockLoweringToday, type BusinessRuleChange, type BusinessRuleItem } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { addDays, mediumBusinessDate, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { peso } from '../../../lib/format';
@@ -31,17 +31,20 @@ export interface RulesView {
   readonly tomorrow: string;
   /** T-673 S3: the stores the "Lower stock at each sale" setting applies to today (On AND menu-rules usage AND new POS live). */
   readonly lowersStockAt: readonly { readonly id: string; readonly name: string }[];
-  readonly groups: readonly { readonly heading: string; readonly items: readonly BusinessRuleItem[] }[];
+  /** The setting's On/Off word on the stores' own business date (the same day the store list uses), not the calendar today. */
+  readonly lowersStockFlagOn: boolean;
+  readonly groups: readonly { readonly key: string; readonly heading: string; readonly items: readonly BusinessRuleItem[] }[];
 }
 
 export async function rulesView(actor: Actor): Promise<RulesView> {
-  const [items, lowersStockAt] = await withOrgPrincipal(actor.orgId, async (tx) => [await listBusinessRules(tx, actor), await storesLoweringStockToday(tx, actor)] as const);
+  const [items, lowering] = await withOrgPrincipal(actor.orgId, async (tx) => [await listBusinessRules(tx, actor), await stockLoweringToday(tx, actor)] as const);
   const today = toBusinessDate();
   return {
     today,
     tomorrow: addDays(today, 1),
-    lowersStockAt,
-    groups: RULE_GROUPS.map((g) => ({ heading: g.heading, items: items.filter((i) => i.namespace === g.namespace) })),
+    lowersStockAt: lowering.stores,
+    lowersStockFlagOn: lowering.flagOn,
+    groups: RULE_GROUPS.map((g) => ({ key: g.namespace, heading: g.heading, items: items.filter((i) => i.namespace === g.namespace) })),
   };
 }
 

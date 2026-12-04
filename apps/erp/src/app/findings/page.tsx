@@ -10,6 +10,7 @@ import {
 import {
   bySeverityThenStatus,
   filterFindings,
+  firstParam,
   findingFixLinks,
   findingTitle,
   findingsFor,
@@ -24,6 +25,7 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { classifyHoles, missedMonths, type ClassifiedHolePiece, type MissedMonthRow } from '@shareat/domain';
 import { heldCapabilities } from '@shareat/auth';
 // T-345 Amendment R3.4 — the Manila month, not UTC.
+import { listStores } from '../expenses/lib';
 import { currentPeriod } from '../fixed-assets/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
@@ -39,7 +41,7 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   period?: string;
   /** T-673 S3: one store's findings. */
-  store?: string;
+  store?: string | string[];
   /** T-673 S3: `saleStock` keeps only the sale stock shortfalls. */
   only?: string;
   error?: string;
@@ -81,8 +83,11 @@ export default async function FindingsPage({
   // transaction, and it swallows its own failure: the log is accountability, the page is the work.
   await noteFindingView(actor.orgId, actor.personId);
 
-  const rows = filterFindings(feed.findings, { store: sp.store, only: sp.only }).sort(bySeverityThenStatus);
-  const filtered = sp.only === 'saleStock' || Boolean(sp.store);
+  const storeParam = firstParam(sp.store);
+  // The banner names the store, but only one this viewer may see (a store outside their scope stays "one store").
+  const storeName = storeParam && (!storeIds || storeIds.includes(storeParam)) ? (await listStores(actor.orgId)).find((s) => s.id === storeParam)?.name : undefined;
+  const rows = filterFindings(feed.findings, { store: storeParam, only: sp.only }).sort(bySeverityThenStatus);
+  const filtered = sp.only === 'saleStock' || Boolean(storeParam);
   const hard = rows.filter((f) => f.severity === 'hard');
   const soft = rows.filter((f) => f.severity === 'soft');
 
@@ -188,7 +193,7 @@ export default async function FindingsPage({
 
       {filtered && (
         <p data-findings-filter className="text-sm text-muted">
-          {sp.only === 'saleStock' ? 'Showing the sale stock shortfalls' : 'Showing the findings'}{sp.store ? ' for one store' : ''}.{' '}
+          {sp.only === 'saleStock' ? 'Showing the sale stock shortfalls' : 'Showing the findings'}{storeParam ? ` for ${storeName ?? 'one store'}` : ''}.{' '}
           <Link href={`/findings?period=${period}`} className={NAV_LINK}>
             Show everything
           </Link>

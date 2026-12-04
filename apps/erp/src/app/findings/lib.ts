@@ -188,6 +188,11 @@ export async function scorecardFor(orgId: string, range: { from: string; to: str
 /** The findings S1 derives from a sale that could not fully lower stock. Not tied to a month: they show for the last 7 days. */
 export const SALE_STOCK_KINDS: readonly string[] = ['saleStockShort', 'saleStockFailed', 'saleStockNeedsSetup'];
 
+/** A repeated query param (`?store=a&store=b`) arrives as an array: the first value wins. */
+export function firstParam(v: string | string[] | undefined): string | undefined {
+  return Array.isArray(v) ? v[0] : v;
+}
+
 /** `?only=saleStock` keeps just those; `?store=` keeps one store's findings. Anything else is ignored (an unknown value never hides findings). */
 export function filterFindings<T extends { kind: string; storeId: string | null }>(rows: readonly T[], f: { store?: string | undefined; only?: string | undefined }): T[] {
   return rows.filter((r) => (f.only !== 'saleStock' || SALE_STOCK_KINDS.includes(r.kind)) && (!f.store || r.storeId === f.store));

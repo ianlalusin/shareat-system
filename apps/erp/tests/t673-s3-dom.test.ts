@@ -36,11 +36,11 @@ vi.mock('../src/app/menu/item-actions', () => ({
 }));
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, 'aria-label': p['aria-label'], className: p.className }, p.children as never) }));
 
-import { ItemsTab } from '../src/app/menu/ItemsTab';
+import { ItemsTab, SoldOutBadge } from '../src/app/menu/ItemsTab';
 import { SaleStockNotice } from '../src/app/menu/SaleStockNotice';
 import { soldOutWhyOf } from '../src/app/menu/items-data';
 import { lowersStockWords } from '../src/app/settings/business-rules/lib';
-import { filterFindings, findingFixLinks } from '../src/app/findings/lib';
+import { filterFindings, findingFixLinks, firstParam } from '../src/app/findings/lib';
 import type { OnePageData } from '../src/app/menu/one-page-data';
 import type { ItemRow } from '../src/app/menu/items-data';
 
@@ -170,10 +170,17 @@ describe('soldOutWhyOf picks the right mark', () => {
   const at = new Date('2026-12-04T06:05:00Z');
   const mark = (o: Partial<{ menuItemId: string; variantId: string | null; reason: string; setByName: string }>) => ({ menuItemId: 'i1', variantId: null, reason: 'manual', setByName: 'Ana', setAt: at, ...o });
   it('a person mark wins over the system one; another size mark is not this size [kills: auto shadows a person / size mix-up]', () => {
-    expect(soldOutWhyOf([mark({ reason: 'auto_stock', setByName: 'sys' }), mark({})], 'i1', 'v1')).toMatchObject({ auto: false, by: 'Ana' });
+    expect(soldOutWhyOf([mark({ reason: 'auto_stock', setByName: 'sys' }), mark({})], 'i1', 'v1', true)).toMatchObject({ auto: false, by: 'Ana' });
     expect(soldOutWhyOf([mark({ variantId: 'v2' })], 'i1', 'v1')).toBeNull();
     expect(soldOutWhyOf([mark({ reason: 'auto_stock', variantId: 'v1' })], 'i1', 'v1')).toMatchObject({ auto: true });
     expect(soldOutWhyOf([], 'i1', 'v1')).toBeNull();
+  });
+  it('the name of the person is only for a viewer who manages the store settings; everyone else reads "staff" and still gets the time [kills: name shown to every viewer]', async () => {
+    expect(soldOutWhyOf([mark({})], 'i1', 'v1', false)).toMatchObject({ auto: false, by: 'staff', at: expect.any(String) });
+    expect(soldOutWhyOf([mark({})], 'i1', 'v1')).toMatchObject({ by: 'staff' });
+    const host = await mount(h(SoldOutBadge, { why: soldOutWhyOf([mark({})], 'i1', 'v1', false) }));
+    expect(host.innerHTML).toContain('Marked sold out by staff at ');
+    expect(host.innerHTML).not.toContain('Ana');
   });
 });
 
@@ -189,9 +196,15 @@ describe('store notice on the menu page', () => {
     expect(host.querySelector('a')?.getAttribute('href')).toBe(`/menu/usage-source?store=${S}`);
   });
   it('setting On but the new POS is not live: says so and links to the store page [kills: reasons swapped]', async () => {
-    const host = await mount(h(SaleStockNotice, { status: { orgFlagOn: true, lowers: false, whyNot: 'pos_not_live' }, storeId: S, storeName: 'Lipa' }));
+    const host = await mount(h(SaleStockNotice, { status: { orgFlagOn: true, lowers: false, whyNot: 'pos_not_live' }, storeId: S, storeName: 'Lipa', canManageStores: true }));
     expect(text(host)).toContain('new POS is not live');
     expect(host.querySelector('a')?.getAttribute('href')).toBe(`/admin/stores/${S}`);
+  });
+  it('not live, but the viewer cannot manage stores: plain words, no link to the store page [kills: store link shown to everyone]', async () => {
+    const host = await mount(h(SaleStockNotice, { status: { orgFlagOn: true, lowers: false, whyNot: 'pos_not_live' }, storeId: S, storeName: 'Lipa', canManageStores: false }));
+    expect(text(host)).toContain('new POS is not live');
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.innerHTML).not.toContain('/admin/stores');
   });
   it('setting Off: nothing is drawn [kills: notice shown while Off]', async () => {
     const host = await mount(h(SaleStockNotice, { status: { orgFlagOn: false, lowers: false, whyNot: null }, storeId: S, storeName: 'Lipa' }));
@@ -204,6 +217,15 @@ describe('business rules line', () => {
     expect(lowersStockWords(true, [{ name: 'Lipa' }, { name: 'Tanauan' }])).toBe('Applies today to: Lipa, Tanauan.');
     expect(lowersStockWords(true, [])).toContain('usage source set to the menu rules');
     expect(lowersStockWords(false, [])).toContain('while it is Off');
+  });
+});
+
+describe('findings: a repeated ?store= takes the first value', () => {
+  it('array -> first, string -> itself, missing -> undefined [kills: last value wins / array passed through]', () => {
+    expect(firstParam(['a', 'b'])).toBe('a');
+    expect(firstParam('c')).toBe('c');
+    expect(firstParam(undefined)).toBeUndefined();
+    expect(firstParam([])).toBeUndefined();
   });
 });
 

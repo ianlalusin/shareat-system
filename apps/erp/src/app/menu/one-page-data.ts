@@ -145,6 +145,8 @@ export interface OnePageData {
   canSell: boolean;
   /** T-673 S3: does a sale at this store lower stock itself today, and if the setting is On but this store is not covered, why. */
   saleStock: SaleStockStatus;
+  /** manage_stores (org): may follow the "Go live" link to the store page. */
+  canManageStores: boolean;
   otherStores: { id: string; name: string }[];
   packages: PackageRow[];
   refills: RefillRow[];
@@ -181,6 +183,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     can(tx, actor, 'record_sale', { storeId: store.id }),
   ]);
   const saleStock = await saleStockStatus(tx, actor.orgId, store.id);
+  const canManageStores = await can(tx, actor, 'manage_stores', {});
   const offers = await menuRepo.offersInForce(tx, store.id, await menuRepo.dbNow(tx));
   const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
   const hours = daypartRows.filter((d) => d.status === 'active');
@@ -343,7 +346,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
   }
   refillRowsFull.sort((a, b) => compareMenuOrder({ sortOrder: a.sortOrder, name: a.name, id: a.itemId }, { sortOrder: b.sortOrder, name: b.name, id: b.itemId }));
   const refillRows = refillRowsFull.map((r) => ({ on: r.on, problems: r.problems }));
-  const itemsData = await loadItems({ tx, orgId: actor.orgId, store, sells, catalog, stationOf, missingRule, retiredCategory, offers, ctx, canPair, canPrice });
+  const itemsData = await loadItems({ tx, orgId: actor.orgId, store, sells, catalog, stationOf, missingRule, retiredCategory, offers, ctx, canPair, canPrice, canSeeWho: canKitchen });
   const itemRows = itemsData.items.map((r) => ({ on: r.on, problems: r.problems }));
   const flavourData = await loadFlavours(tx, actor.orgId, store, catalog, new Set(packages.filter((p) => p.on).map((p) => p.itemId)));
   const packageRows = packages.map((p) => ({ on: p.on, problems: p.problems }));
@@ -359,6 +362,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     canManage,
     canSell,
     saleStock,
+    canManageStores,
     otherStores: stores.filter((x) => x.id !== store.id),
     packages,
     refills: refillRowsFull,

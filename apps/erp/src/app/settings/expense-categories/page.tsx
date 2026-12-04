@@ -13,8 +13,7 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_EXPENSE_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, ConfirmDestructive, DialogActions, DisclosureCard, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
-import { FilterRow } from '@/components/FilterRow';
+import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, Toolbar, type RowControl, type SheetItem } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { EXPENSE_CATEGORY_ACCOUNT, EXPENSE_CATEGORY_RENAME, EXPENSE_SUBCATEGORY_RENAME } from './typed-forms';
@@ -30,6 +29,8 @@ interface SearchParams {
   ok?: string;
   error?: string;
   group?: string;
+  /** The Toolbar's phone select posts `show`; it is the same group choice as `group`. */
+  show?: string;
   q?: string;
 }
 
@@ -70,7 +71,7 @@ export default async function ExpenseCategoriesSettingsPage({
   const blockedTotal = unmapped.reduce((n, c) => n + c.blockedDraftCount, 0);
   const accountByCode = new Map(accounts.map((a) => [a.code, a]));
   const groupFilter =
-    sp.group && ['CAPEX', 'COGS', 'OPEX', 'PERSONAL'].includes(sp.group) ? sp.group : '';
+    [sp.group, sp.show].find((g) => g && ['CAPEX', 'COGS', 'OPEX', 'PERSONAL'].includes(g)) ?? '';
   const query = (sp.q ?? '').trim().toLowerCase();
   const filtered = categories.filter((c) => {
     if (groupFilter && c.group !== groupFilter) return false;
@@ -85,16 +86,8 @@ export default async function ExpenseCategoriesSettingsPage({
     rows.push(category);
     grouped.set(category.group, rows);
   }
-  const groups = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const ordered = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).flatMap(([, rows]) => rows);
 
-  /** T-599 S9: a group opens by itself when a typed refill is waiting in it. */
-  const anyTypedInGroup = (rows: typeof filtered) =>
-    rows.some(
-      (c) =>
-        typedFor(sp, EXPENSE_CATEGORY_RENAME, c.id, actor.personId) !== null ||
-        typedFor(sp, EXPENSE_CATEGORY_ACCOUNT, c.id, actor.personId) !== null ||
-        subcategories.some((x) => x.categoryId === c.id && typedFor(sp, EXPENSE_SUBCATEGORY_RENAME, x.id, actor.personId) !== null),
-    );
   const groupMeta = (rows: typeof filtered) => {
     const none = rows.filter((c) => c.accountCode === null).length;
     return `${rows.length} ${rows.length === 1 ? 'category' : 'categories'} · ${none === 0 ? 'all mapped' : `${none} with no account`}`;
@@ -168,22 +161,16 @@ export default async function ExpenseCategoriesSettingsPage({
         )}
       </p>
 
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-muted">Group</span>
-          <Select name="group" defaultValue={groupFilter} className="mt-1">
-            <option value="">All groups</option>
-            <option value="CAPEX">{GROUP_WORDS.CAPEX}</option>
-            <option value="COGS">{GROUP_WORDS.COGS}</option>
-            <option value="OPEX">{GROUP_WORDS.OPEX}</option>
-            <option value="PERSONAL">{GROUP_WORDS.PERSONAL}</option>
-          </Select>
-        </label>
-        <label className="min-w-48 flex-1 text-sm">
-          <span className="block text-muted">Search</span>
-          <Input name="q" defaultValue={sp.q ?? ''} placeholder="Category or account" className="mt-1 w-full" />
-        </label>
-      </FilterRow>
+      <Toolbar
+        hidden={{}}
+        q={sp.q ?? ''}
+        noun="categories"
+        show={groupFilter === '' ? 'all' : groupFilter}
+        chips={[
+          { key: 'all', label: 'All groups', href: '/settings/expense-categories' },
+          ...(['CAPEX', 'COGS', 'OPEX', 'PERSONAL'] as const).map((g) => ({ key: g, label: groupWord(g), href: `/settings/expense-categories?group=${g}` })),
+        ]}
+      />
 
       <p className="text-xs text-muted">
         {filtered.length} of {categories.length} categories · {unmapped.length} with no account
@@ -196,206 +183,250 @@ export default async function ExpenseCategoriesSettingsPage({
           body="Clear the group or search to see the rest."
         />
       ) : (
-        <div className="space-y-3">
-          {groups.map(([groupName, rows]) => (
-            <DisclosureCard
-              key={groupName}
-              id={`group-${groupName}`}
-              title={groupWord(groupName)}
-              action={null}
-              meta={groupMeta(rows)}
-              open={rows.some((c) => c.accountCode === null) || groupFilter !== '' || (sp.q ?? '') !== '' || anyTypedInGroup(rows)}
-            >
-              <Table card={{ title: 'Category', subtitle: 'Posts to' }}>
-                <thead>
-                  <tr>
-                    <Th>Category</Th>
-                    <Th>Posts to</Th>
-                    <Th className="w-28" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((c) => {
-                    const isUnmapped = c.accountCode === null;
-                    const mapped = accountByCode.get(c.accountCode ?? '');
-                    return (
-                      <tr
-                        key={c.id}
-                        className={
-                          !c.isActive ? 'opacity-60' : isUnmapped ? 'bg-warning-soft/40' : undefined
-                        }
-                      >
-                        <Td data-card-heading={c.category}>
-                          <span className="font-medium">{c.category}</span>
-                          {isUnmapped && (
-                            <span className="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-ink">
-                              no account
-                            </span>
-                          )}
-                          {c.blockedDraftCount > 0 && (
-                            <span className="ml-2 rounded-full bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning-ink">
-                              Holding up {c.blockedDraftCount} {c.blockedDraftCount === 1 ? 'draft' : 'drafts'}
-                            </span>
-                          )}
-                          {!c.isActive && (
-                            <span className="ml-2 rounded-full bg-closed-soft px-2 py-0.5 text-xs text-closed">
-                              retired
-                            </span>
-                          )}
-                          {/* T-502 section 11: sub-categories, set on the ITEM (a cashier never picks one). Add, rename, retire; never delete. */}
-                          <div className="mt-2 space-y-1 border-l border-surface-border pl-3">
-                            {subcategories.filter((s) => s.categoryId === c.id).map((s) => (
-                              <div key={s.id} className={`flex flex-wrap items-center gap-2 text-xs ${s.isActive ? '' : 'opacity-60'}`}>
-                                <span>{s.name}{!s.isActive ? ' (retired)' : ''}</span>
-                                <EditableRecord action={renameSubcategoryAction} label={s.name} hidden={{ subcategoryId: s.id }} typed={typedFor(sp, EXPENSE_SUBCATEGORY_RENAME, s.id, actor.personId)}>
-                                  <FormGrid layout="fields">
-                                    <Field label="Name" width="name">
-                                      <Input name="name" defaultValue={s.name} aria-label={`Name of ${s.name}`} className="w-full" />
-                                    </Field>
-                                  </FormGrid>
-                                </EditableRecord>
-                                <form action={setSubcategoryActiveAction}>
-                                  <input type="hidden" name="subcategoryId" value={s.id} />
-                                  <input type="hidden" name="isActive" value={s.isActive ? 'false' : 'true'} />
-                                  <button type="submit" className={`${ACTION_LINK} text-muted hover:text-ink`}>
-                                    {s.isActive ? 'Retire' : 'Reinstate'}
-                                  </button>
-                                </form>
-                              </div>
-                            ))}
-                            <FormModal trigger="+ Sub-category" triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
-                              <form action={createSubcategoryAction} className="space-y-3">
-                                <input type="hidden" name="categoryId" value={c.id} />
-                                <FormGrid layout="fields">
-                                  <Field label="Name" width="name">
-                                    <Input name="name" placeholder="Pork" className="w-full" />
-                                  </Field>
-                                </FormGrid>
-                                <DialogActions>
-                                  <Button type="submit" variant="primary">Save</Button>
-                                </DialogActions>
-                              </form>
-                            </FormModal>
-                          </div>
-                        </Td>
-                        <Td>
-                          {mapped ? (
-                            <span>
-                              {c.accountCode} · {mapped.name}
-                            </span>
-                          ) : (
-                            <span className="text-warning-ink">No account: blocks posting</span>
-                          )}
-                        </Td>
-                        <Td className="text-right whitespace-nowrap">
-                          <div data-card-ignore className="flex flex-wrap items-center justify-end gap-1 md:flex-nowrap">
-                            {!c.isSystem && (
-                              <EditableRecord
-                                action={renameCategoryAction}
-                                label={c.category}
-                                hidden={{ categoryId: c.id }}
-                                typed={typedFor(sp, EXPENSE_CATEGORY_RENAME, c.id, actor.personId)}
-                                rules={SETTINGS_EXPENSE_CATEGORY_RULES}
-                              >
-                                <FormGrid layout="fields">
-                                  <Field label="Name" width="name" rule={SETTINGS_EXPENSE_CATEGORY_RULES.category}>
-                                    <Input
-                                      {...nativeAttrs(SETTINGS_EXPENSE_CATEGORY_RULES.category)}
-                                      defaultValue={c.category}
-                                      aria-label={`Name of ${c.category}`}
-                                      className="w-full"
-                                    />
-                                  </Field>
-                                </FormGrid>
-                              </EditableRecord>
-                            )}
-                            {mapped ? (
-                              <EditableRecord
-                                action={setCategoryAccountAction}
-                                label={`account for ${c.category}`}
-                                hidden={{ categoryId: c.id, categoryLabel: c.category }}
-                                typed={typedFor(sp, EXPENSE_CATEGORY_ACCOUNT, c.id, actor.personId)}
-                              >
-                                <FormGrid layout="fields">
-                                  <Field label="Posts to" width="name">
-                                    <Select
-                                      name="accountCode"
-                                      defaultValue={c.accountCode ?? ''}
-                                      className="w-full"
-                                      aria-label={`Account for ${c.category}`}
-                                    >
-                                      {/* ⭐ A real choice, not a placeholder: picking it CLEARS the mapping.
-                                          `account_code` is nullable on purpose so a wrong mapping is
-                                          removable — a wrong account posts silently, an absent one refuses. */}
-                                      <option value="">No account (blocks posting)</option>
-                                      {accounts.map((a) => (
-                                        <option key={a.code} value={a.code}>
-                                          {a.code} · {a.name}
-                                        </option>
-                                      ))}
-                                    </Select>
-                                  </Field>
-                                </FormGrid>
-                              </EditableRecord>
-                            ) : (
-                              <FormModal trigger="Set account" triggerLabel={`Set account for ${c.category}`} title={`Set account for ${c.category}`} size="sm">
-                                <form action={setCategoryAccountAction} className="space-y-3">
-                                  <input type="hidden" name="categoryId" value={c.id} />
-                                  <input type="hidden" name="categoryLabel" value={c.category} />
-                                  <FormGrid layout="fields">
-                                    <Field label="Posts to" width="name">
-                                      <Select
-                                        name="accountCode"
-                                        defaultValue=""
-                                        className="w-full"
-                                        aria-label={`Account for ${c.category}`}
-                                      >
-                                        <option value="">No account (blocks posting)</option>
-                                        {accounts.map((a) => (
-                                          <option key={a.code} value={a.code}>
-                                            {a.code} · {a.name}
-                                          </option>
-                                        ))}
-                                      </Select>
-                                    </Field>
-                                  </FormGrid>
-                                  <DialogActions>
-                                    <Button type="submit" variant="primary">
-                                      Save
-                                    </Button>
-                                  </DialogActions>
-                                </form>
-                              </FormModal>
-                            )}
-                            <form action={setCategoryActiveAction} className="contents">
-                              <input type="hidden" name="categoryId" value={c.id} />
-                              <input type="hidden" name="categoryLabel" value={c.category} />
-                              <input type="hidden" name="isActive" value={c.isActive ? 'false' : 'true'} />
-                              {c.isActive ? (
-                                <ConfirmDestructive
-                                  tier="confirm"
-                                  quiet
-                                  label="Retire category"
-                                  consequence="It stays on every expense already recorded in it and stops being offered for new ones. You can reinstate it later."
-                                />
-                              ) : (
-                                <button type="submit" className={`${ACTION_LINK} text-xs text-muted hover:text-ink`}>
-                                  Reinstate
-                                </button>
-                              )}
+        <DataTable
+          label="Expense categories"
+          rows={ordered}
+          rowKey={(c) => c.id}
+          groupBy={(c) => `${groupWord(c.group)} · ${groupMeta(grouped.get(c.group) ?? [])}`}
+          emptyWords="No categories yet."
+          columns={[
+            {
+              key: 'name',
+              header: 'Category',
+              cell: (c) => {
+                const subs = subcategories.filter((s) => s.categoryId === c.id);
+                return (
+                  <div className={`min-w-0 ${c.isActive ? '' : 'opacity-60'}`}>
+                    <div data-card-heading={c.category} className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{c.category}</span>
+                      {c.accountCode === null && <Badge tone="warning" label="no account" />}
+                      {c.blockedDraftCount > 0 && (
+                        <Badge tone="warning" label={`Holding up ${c.blockedDraftCount} ${c.blockedDraftCount === 1 ? 'draft' : 'drafts'}`} />
+                      )}
+                    </div>
+                    {/* T-502 section 11: sub-categories, set on the ITEM (a cashier never picks one). Add, rename, retire; never delete. */}
+                    {subs.length > 0 && (
+                    <details className="text-xs" open={subs.some((x) => typedFor(sp, EXPENSE_SUBCATEGORY_RENAME, x.id, actor.personId) !== null)}>
+                      <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted md:min-h-8">{subs.length} {subs.length === 1 ? 'sub-category' : 'sub-categories'}</summary>
+                      <div className="space-y-1 border-l border-surface-border pb-2 pl-3">
+                        {subs.map((s) => (
+                          <div key={s.id} className={`flex flex-wrap items-center gap-2 text-xs ${s.isActive ? '' : 'opacity-60'}`}>
+                            <span>{s.name}{!s.isActive ? ' (retired)' : ''}</span>
+                            <EditableRecord action={renameSubcategoryAction} label={s.name} hidden={{ subcategoryId: s.id }} typed={typedFor(sp, EXPENSE_SUBCATEGORY_RENAME, s.id, actor.personId)}>
+                              <FormGrid layout="fields">
+                                <Field label="Name" width="name">
+                                  <Input name="name" defaultValue={s.name} aria-label={`Name of ${s.name}`} className="w-full" />
+                                </Field>
+                              </FormGrid>
+                            </EditableRecord>
+                            <form action={setSubcategoryActiveAction}>
+                              <input type="hidden" name="subcategoryId" value={s.id} />
+                              <input type="hidden" name="isActive" value={s.isActive ? 'false' : 'true'} />
+                              <button type="submit" className={`${ACTION_LINK} text-muted hover:text-ink`}>
+                                {s.isActive ? 'Retire' : 'Reinstate'}
+                              </button>
                             </form>
                           </div>
-                        </Td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-            </DisclosureCard>
-          ))}
-        </div>
+                        ))}
+                        <FormModal trigger="+ Sub-category" triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
+                          <form action={createSubcategoryAction} className="space-y-3">
+                            <input type="hidden" name="categoryId" value={c.id} />
+                            <FormGrid layout="fields">
+                              <Field label="Name" width="name">
+                                <Input name="name" placeholder="Pork" className="w-full" />
+                              </Field>
+                            </FormGrid>
+                            <DialogActions>
+                              <Button type="submit" variant="primary">Save</Button>
+                            </DialogActions>
+                          </form>
+                        </FormModal>
+                      </div>
+                    </details>
+                    )}
+                  </div>
+                );
+              },
+            },
+            {
+              key: 'account',
+              header: 'Posts to',
+              cell: (c) => {
+                const mapped = accountByCode.get(c.accountCode ?? '');
+                return mapped ? (
+                  <span className="min-w-0 max-md:truncate max-md:text-muted">
+                    {c.accountCode} · {mapped.name}
+                  </span>
+                ) : (
+                  <span className="min-w-0 text-warning-ink max-md:truncate">No account: blocks posting</span>
+                );
+              },
+              phoneClass: 'max-md:min-w-0 max-md:flex-1 max-md:before:shrink-0 max-md:before:whitespace-nowrap',
+            },
+            { key: 'status', header: 'Status', phoneRight: true, cell: (c) => (c.isActive ? <Badge tone="success" label="Active" /> : <Badge tone="closed" label="retired" />) },
+            {
+              key: 'actions',
+              header: 'Actions',
+              phoneBare: true,
+              cell: (c) => {
+                const mapped = accountByCode.get(c.accountCode ?? '');
+                const subs = subcategories.filter((s) => s.categoryId === c.id);
+                const controls: RowControl[] = [];
+                // A refused save of an editor that lives in the ⋯ sheet: open the sheet so the typed values are visible.
+                const sheetHoldsTyped = mapped
+                  ? typedFor(sp, EXPENSE_CATEGORY_ACCOUNT, c.id, actor.personId) !== null
+                  : !c.isSystem && typedFor(sp, EXPENSE_CATEGORY_RENAME, c.id, actor.personId) !== null;
+                const sheetItems: SheetItem[] = [];
+                // Phone row rule (Ian): at most 3 quick controls, the rest behind the three dots. Edit is the visible control; "Set account" and "Retire category" sit behind them,
+                // unless the category has NO account: then "Set account" is the visible control (it is what unblocks posting) and Edit moves behind the dots.
+                const rename: SheetItem | null = c.isSystem
+                  ? null
+                  : {
+                      key: 'rename',
+                      node: (
+                        <EditableRecord
+                          action={renameCategoryAction}
+                          label={c.category}
+                          hidden={{ categoryId: c.id }}
+                          typed={typedFor(sp, EXPENSE_CATEGORY_RENAME, c.id, actor.personId)}
+                          rules={SETTINGS_EXPENSE_CATEGORY_RULES}
+                        >
+                          <FormGrid layout="fields">
+                            <Field label="Name" width="name" rule={SETTINGS_EXPENSE_CATEGORY_RULES.category}>
+                              <Input
+                                {...nativeAttrs(SETTINGS_EXPENSE_CATEGORY_RULES.category)}
+                                defaultValue={c.category}
+                                aria-label={`Name of ${c.category}`}
+                                className="w-full"
+                              />
+                            </Field>
+                          </FormGrid>
+                        </EditableRecord>
+                      ),
+                    };
+                if (mapped) {
+                  if (rename) controls.push(rename);
+                  sheetItems.push({
+                    key: 'account',
+                    node: (
+                      <EditableRecord
+                        action={setCategoryAccountAction}
+                        label={`account for ${c.category}`}
+                        hidden={{ categoryId: c.id, categoryLabel: c.category }}
+                        typed={typedFor(sp, EXPENSE_CATEGORY_ACCOUNT, c.id, actor.personId)}
+                      >
+                        <FormGrid layout="fields">
+                          <Field label="Posts to" width="name">
+                            <Select
+                              name="accountCode"
+                              defaultValue={c.accountCode ?? ''}
+                              className="w-full"
+                              aria-label={`Account for ${c.category}`}
+                            >
+                              {/* ⭐ A real choice, not a placeholder: picking it CLEARS the mapping.
+                                  `account_code` is nullable on purpose so a wrong mapping is
+                                  removable — a wrong account posts silently, an absent one refuses. */}
+                              <option value="">No account (blocks posting)</option>
+                              {accounts.map((a) => (
+                                <option key={a.code} value={a.code}>
+                                  {a.code} · {a.name}
+                                </option>
+                              ))}
+                            </Select>
+                          </Field>
+                        </FormGrid>
+                      </EditableRecord>
+                    ),
+                  });
+                } else {
+                  controls.push({
+                    key: 'account',
+                    node: (
+                      <FormModal trigger="Set account" triggerLabel={`Set account for ${c.category}`} title={`Set account for ${c.category}`} size="sm">
+                        <form action={setCategoryAccountAction} className="space-y-3">
+                          <input type="hidden" name="categoryId" value={c.id} />
+                          <input type="hidden" name="categoryLabel" value={c.category} />
+                          <FormGrid layout="fields">
+                            <Field label="Posts to" width="name">
+                              <Select
+                                name="accountCode"
+                                defaultValue=""
+                                className="w-full"
+                                aria-label={`Account for ${c.category}`}
+                              >
+                                <option value="">No account (blocks posting)</option>
+                                {accounts.map((a) => (
+                                  <option key={a.code} value={a.code}>
+                                    {a.code} · {a.name}
+                                  </option>
+                                ))}
+                              </Select>
+                            </Field>
+                          </FormGrid>
+                          <DialogActions>
+                            <Button type="submit" variant="primary">
+                              Save
+                            </Button>
+                          </DialogActions>
+                        </form>
+                      </FormModal>
+                    ),
+                  });
+                  if (rename) sheetItems.push(rename);
+                }
+                if (subs.length === 0) {
+                  // No "Sub-categories (0)" line in the row; adding the first one lives behind the dots.
+                  sheetItems.push({
+                    key: 'sub',
+                    node: (
+                      <FormModal trigger="+ Sub-category" triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
+                        <form action={createSubcategoryAction} className="space-y-3">
+                          <input type="hidden" name="categoryId" value={c.id} />
+                          <FormGrid layout="fields">
+                            <Field label="Name" width="name">
+                              <Input name="name" placeholder="Pork" className="w-full" />
+                            </Field>
+                          </FormGrid>
+                          <DialogActions>
+                            <Button type="submit" variant="primary">Save</Button>
+                          </DialogActions>
+                        </form>
+                      </FormModal>
+                    ),
+                  });
+                }
+                sheetItems.push({
+                  key: 'retire',
+                  node: (
+                    <form action={setCategoryActiveAction} className="contents">
+                      <input type="hidden" name="categoryId" value={c.id} />
+                      <input type="hidden" name="categoryLabel" value={c.category} />
+                      <input type="hidden" name="isActive" value={c.isActive ? 'false' : 'true'} />
+                      {c.isActive ? (
+                        <ConfirmDestructive
+                          tier="confirm"
+                          quiet
+                          label="Retire category"
+                          consequence="It stays on every expense already recorded in it and stops being offered for new ones. You can reinstate it later."
+                        />
+                      ) : (
+                        <button type="submit" className={`${ACTION_LINK} text-xs text-muted hover:text-ink`}>
+                          Reinstate
+                        </button>
+                      )}
+                    </form>
+                  ),
+                });
+                return (
+                  <div className="md:flex md:items-center md:gap-2 md:whitespace-nowrap">
+                    <RowActions controls={controls} moreOnLaptop openMore={sheetHoldsTyped} more={{ name: c.category, items: sheetItems }} />
+                  </div>
+                );
+              },
+            },
+          ]}
+        />
       )}
-
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
         Stuck drafts show up on the{' '}

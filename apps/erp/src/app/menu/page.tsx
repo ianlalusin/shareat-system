@@ -129,7 +129,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
       <StorePicker stores={stores} currentId={data.storeId} basePath="/menu" params={{ tab }} />
-      <SaleStockNotice status={data.saleStock} storeId={data.storeId} storeName={data.storeName} />
+      <SaleStockNotice status={data.saleStock} storeId={data.storeId} storeName={data.storeName} canManageStores={data.canManageStores} />
 
       <Tabs basePath="/menu" params={{ store: data.storeId }} items={tabItems} current={tab} label="Menu sections" />
 

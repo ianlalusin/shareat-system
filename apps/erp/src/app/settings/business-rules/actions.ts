@@ -25,11 +25,13 @@ export async function setBusinessRuleAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/settings/business-rules');
   const key = str(fd, 'key');
   const input = { key, value: str(fd, 'value'), effectiveFrom: str(fd, 'effectiveFrom'), reason: str(fd, 'reason') };
+  // The rule's group is the tab it was edited on (its key is `<group>.<name>`): save or refusal comes back to that tab.
+  const nav = { tab: key.split('.')[0] ?? '' };
   try {
     await withOrgPrincipal(actor.orgId, (tx) => setBusinessRule(tx, actor, input));
   } catch (err) {
-    return await redirectWithFlash('/settings/business-rules', {}, { error: errorMessage(err), typed: keepTyping(fd, BUSINESS_RULE_EDIT, ruleRecordId(key), { actorId: actor.personId }) });
+    return await redirectWithFlash('/settings/business-rules', nav, { error: errorMessage(err), typed: keepTyping(fd, BUSINESS_RULE_EDIT, ruleRecordId(key), { actorId: actor.personId }) });
   }
   revalidatePath('/settings/business-rules');
-  return await redirectWithFlash('/settings/business-rules', {}, { ok: 'The new value is saved. It applies from the day you chose; days before it keep the old value.' });
+  return await redirectWithFlash('/settings/business-rules', nav, { ok: 'The new value is saved. It applies from the day you chose; days before it keep the old value.' });
 }
