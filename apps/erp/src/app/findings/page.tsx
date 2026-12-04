@@ -9,6 +9,9 @@ import {
 } from './actions';
 import {
   bySeverityThenStatus,
+  filterFindings,
+  firstParam,
+  findingFixLinks,
   findingTitle,
   findingsFor,
   lastCompletedPeriod,
@@ -22,6 +25,7 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { classifyHoles, missedMonths, type ClassifiedHolePiece, type MissedMonthRow } from '@shareat/domain';
 import { heldCapabilities } from '@shareat/auth';
 // T-345 Amendment R3.4 — the Manila month, not UTC.
+import { listStores } from '../expenses/lib';
 import { currentPeriod } from '../fixed-assets/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
@@ -36,6 +40,10 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   period?: string;
+  /** T-673 S3: one store's findings. */
+  store?: string | string[];
+  /** T-673 S3: `saleStock` keeps only the sale stock shortfalls. */
+  only?: string;
   error?: string;
   ok?: string;
 }
@@ -75,7 +83,11 @@ export default async function FindingsPage({
   // transaction, and it swallows its own failure: the log is accountability, the page is the work.
   await noteFindingView(actor.orgId, actor.personId);
 
-  const rows = [...feed.findings].sort(bySeverityThenStatus);
+  const storeParam = firstParam(sp.store);
+  // The banner names the store, but only one this viewer may see (a store outside their scope stays "one store").
+  const storeName = storeParam && (!storeIds || storeIds.includes(storeParam)) ? (await listStores(actor.orgId)).find((s) => s.id === storeParam)?.name : undefined;
+  const rows = filterFindings(feed.findings, { store: storeParam, only: sp.only }).sort(bySeverityThenStatus);
+  const filtered = sp.only === 'saleStock' || Boolean(storeParam);
   const hard = rows.filter((f) => f.severity === 'hard');
   const soft = rows.filter((f) => f.severity === 'soft');
 
@@ -179,6 +191,15 @@ export default async function FindingsPage({
         />
       )}
 
+      {filtered && (
+        <p data-findings-filter className="text-sm text-muted">
+          {sp.only === 'saleStock' ? 'Showing the sale stock shortfalls' : 'Showing the findings'}{storeParam ? ` for ${storeName ?? 'one store'}` : ''}.{' '}
+          <Link href={`/findings?period=${period}`} className={NAV_LINK}>
+            Show everything
+          </Link>
+        </p>
+      )}
+
       {rows.length === 0 && (
         <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
           No problems found by the checks this system runs. That does not prove nothing is wrong,
@@ -206,6 +227,21 @@ export default async function FindingsPage({
         />
       )}
     </Page>
+  );
+}
+
+/** T-673 S3: where a sale-stock finding is fixed, in words (receive the delivery or count it). */
+function FixLinks({ kind, storeId }: { kind: string; storeId: string | null }) {
+  const links = findingFixLinks(kind, storeId);
+  if (links.length === 0) return null;
+  return (
+    <p data-fix-links className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {links.map((l) => (
+        <Link key={l.href} href={l.href} className={NAV_LINK}>
+          {l.label}
+        </Link>
+      ))}
+    </p>
   );
 }
 
@@ -257,6 +293,7 @@ function FindingGroup({
           </summary>
           <div className="space-y-2 border-t border-surface-border p-4">
             <p className="text-sm">{f.detail}</p>
+            <FixLinks kind={f.kind} storeId={f.storeId} />
             {f.status === 'open' ? (
               <form action={acknowledgeFindingAction} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="findingKey" value={f.key} />
