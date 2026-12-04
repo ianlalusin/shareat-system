@@ -70,6 +70,10 @@ async function stocked(o: { kg?: string; cost?: string; flag?: boolean; source?:
   return { f, roomId };
 }
 
+/** T-673 S2: an item that runs out is sold out by itself, and the till refuses it; staff press "Available again" (a person's clear) before the next sale of what S1 is measuring. */
+const availableAgain = (f: World) =>
+  sql`update menu_sold_out set cleared_at = now(), cleared_by_person_id = ${f.counterId} where org_id = ${f.orgId} and cleared_at is null`;
+
 const porkSale = (f: World, qty = 1, at: Date = AT()) =>
   sell(f, { at, items: [{ item: f.menu.pork, qty }], pay: [{ tenderId: f.cash, amount: String(qty * 250 + 1000) + '.00' }] });
 
@@ -139,6 +143,7 @@ describe('T-673 S1 - each sale lowers stock', () => {
     expect(short!.after).toMatchObject({ sold: '0.600', taken: '0.300', itemId: f.stockItemId });
     expect(await auditOf(f, 'pos.sale_stock_failed')).toHaveLength(0);
     // a second sale with nothing left: still goes through, takes nothing, no movement, a second audit row
+    await availableAgain(f);
     await porkSale(f, 1);
     expect(await saleMovements(f)).toHaveLength(1);
     expect(await onHand(f)).toBe('0.000');
@@ -148,7 +153,9 @@ describe('T-673 S1 - each sale lowers stock', () => {
   it('the derived finding names the item and the store, and there is ONE per item per day however many sales ran short [kills: no finding; one finding per sale]', async () => {
     const { f } = await stocked({ kg: '0.3' });
     await porkSale(f, 3);
+    await availableAgain(f);
     await porkSale(f, 1);
+    await availableAgain(f);
     await porkSale(f, 2);
     const name = await stockName(f);
     const found = await asOrg(f.orgId, (tx) => findingsRepo.saleStockShort(tx, f.orgId));

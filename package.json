@@ -52,6 +52,7 @@
     "budget-reissue": "tsx scripts/budget-reissue.ts",
     "recurring-expense-draft": "tsx scripts/recurring-expense-draft.ts",
     "usage-auto-post": "tsx scripts/usage-auto-post.ts",
+    "sold-out-day-start": "tsx scripts/sold-out-day-start.ts",
     "pos-day-import": "tsx scripts/pos-day-import.ts",
     "pos-receipt-bridge": "tsx scripts/pos-receipt-bridge.ts",
     "lobby-nightly": "tsx scripts/lobby-nightly.ts",

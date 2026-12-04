@@ -40,6 +40,7 @@ import { runOrderWastageBackstop } from '../wastage/orders';
 import { sweepOrphanedFiles } from '../files';
 import { fiscalPeriodSeedWindow } from '../organizations';
 import { autoPostDueUsageDrafts } from '../stock/usage-auto-post';
+import { evaluateDayStartForOrg } from '../stock/auto-sold-out';
 import { classifyHoles } from '../fiscal-periods';
 
 import { money, toBusinessDate } from '@shareat/core';
@@ -1370,6 +1371,61 @@ export async function usageAutoPostSweep(
       };
     });
     outcomes.push({ orgName: org.name, posted: run.posted, skipped, ...(run.error ? { error: run.error } : {}) });
+    if (run.error || run.failed > 0) failed = true;
+  }
+  return { outcomes, hadFailures: failed };
+}
+
+// =====================================================================================
+
+/**
+ * ⭐ **T-673 S2 - the sold-out day-start sweep, HOURLY (nothing about the business day's start is hard-coded).** Marks, for every live store whose sales lower stock themselves,
+ * the à-la-carte sizes whose stock is already at zero as sold out for the new business day (`stock/auto-sold-out.ts` holds the rules). A store is swept ONCE per business date: the date is the store's own
+ * (`businessDateOf`: it moves on at that store's configured `pos.business_day_start_hour`, not at midnight), so the sweep marks nothing before that hour has passed, a store already swept for its
+ * current date is skipped (a `swept` notice in this job's own `scheduler_runs` row), and changing the hour needs no timer change. Idempotent: a run that fires twice marks nothing new.
+ * One org at a time under that org's system principal, through `runJobForOrg` (job `sold_out_day_start`); a store that fails is a failure line, so the run is `partial`.
+ */
+export interface SoldOutDayStartOutcome {
+  readonly orgName: string;
+  readonly stores: number;
+  readonly marked: number;
+  readonly skipped: number;
+  readonly error?: string;
+}
+
+export interface SoldOutDayStartSweepResult {
+  readonly outcomes: SoldOutDayStartOutcome[];
+  readonly hadFailures: boolean;
+}
+
+export async function soldOutDayStartSweep(options: { orgId?: string; now: Date; trigger?: 'cron' | 'manual' }): Promise<SoldOutDayStartSweepResult> {
+  const { now } = options;
+  const trigger = options.trigger ?? 'cron';
+  const period = toBusinessDate(now).slice(0, 7);
+  const orgs = await listOrgsToRun(options.orgId);
+  const outcomes: SoldOutDayStartOutcome[] = [];
+  let failed = false;
+  for (const org of orgs) {
+    let stores = 0;
+    let marked = 0;
+    let skipped = 0;
+    const run = await runJobForOrg(org, 'sold_out_day_start', period, trigger, async () => {
+      const result = await asSystem(org.id, (tx) => evaluateDayStartForOrg(tx, org.id, now));
+      stores = result.stores;
+      marked = result.marked;
+      skipped = result.skipped;
+      return {
+        posted: result.marked,
+        skipped: result.skipped,
+        failures: [
+          ...result.failures.map((f) => ({ subjectId: f.storeId, subjectName: f.storeId, reason: f.reason })),
+          // the "already swept" record the next hourly run reads back (a notice: said, never counted as a failure)
+          ...result.swept.map((s) => ({ subjectId: s.storeId, subjectName: s.businessDate, reason: 'swept', kind: 'notice' as const })),
+        ],
+        detail: `checked ${result.stores} stores - marked ${result.marked} sold out, ${result.skipped} already swept today`,
+      };
+    });
+    outcomes.push({ orgName: org.name, stores, marked, skipped, ...(run.error ? { error: run.error } : {}) });
     if (run.error || run.failed > 0) failed = true;
   }
   return { outcomes, hadFailures: failed };

@@ -21,10 +21,11 @@
  * is what makes the plan still true by the time it is applied.
  */
 import { decimal, money, type Money } from '@shareat/core/money';
-import { stockLayersRepo, stockLedgerRepo, type Tx } from '@shareat/db';
+import { stockLayersRepo, type Tx } from '@shareat/db';
 import { planConsumption, planReversal, type ConsumedLine, type CostLayer } from './layers';
 import { fromThousandths, quantity, toThousandths, type Quantity } from './quantity';
 import type { StockMovementKind } from '@shareat/db/schema';
+import { recordMovement } from './record-movement';
 
 export interface ConsumeInput {
   readonly orgId: string;
@@ -72,7 +73,7 @@ export async function consume(tx: Tx, input: ConsumeInput): Promise<ConsumeOutco
 
   // 3. The OUT movement. ⚠️ Negative: the ledger is signed, and the sign is applied here rather
   //    than asked of every caller.
-  const movement = await stockLedgerRepo.insertMovement(tx, {
+  const movement = await recordMovement(tx, {
     orgId: input.orgId,
     storeId: input.storeId,
     locationId: input.locationId,
@@ -135,7 +136,7 @@ export async function reverseConsumption(
   const plan = planReversal(consumed, input.quantity);
   if (!plan.ok) return plan;
 
-  const movement = await stockLedgerRepo.insertMovement(tx, {
+  const movement = await recordMovement(tx, {
     orgId: input.orgId,
     storeId: input.storeId,
     locationId: input.locationId,

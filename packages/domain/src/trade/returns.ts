@@ -47,6 +47,7 @@ import { RETURN_RECORD_RULES } from '../field-rules/trade';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence, closedStockPeriodSentenceToday } from '../stock/period-guard';
 import { RETURN_ALREADY_VOIDED } from '../stock/supplier-returns';
+import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
 export const RETURN_REVENUE_CODE = '4950';
 export const CUSTOMER_RETURN_UNSELLABLE_REASON = 'customer_return_unsellable' as const;
@@ -173,7 +174,7 @@ interface PreparedLine {
  */
 type ScopedReturnInput = RecordCustomerReturnInput & { readonly orgId: string };
 
-export async function recordCustomerReturn(
+async function recordCustomerReturnUnbatched(
   tx: Tx,
   publicInput: RecordCustomerReturnInput,
 ): Promise<RecordCustomerReturnOutcome> {
@@ -496,7 +497,7 @@ async function recordInternalReturn(
 
     // The commissary receives a fresh layer back, at the same value — a straight return has no
     // margin to carry (unlike a T-133 dispatch, this is not a sale of processing work).
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: input.orgId, storeId: commissaryStoreId, locationId: commissaryLocation.id, itemId: item.id,
       movedAt, quantity: p.quantity, kind: 'transfer_in', sourceType: 'customer_return', sourceId: returnId,
       createdBy: input.actor.personId,
@@ -565,7 +566,7 @@ const RETURN_VOID_OUT_OF_REACH = 'That return does not exist, or it is not at a 
  * the return's own store-credit contribution must still be present in the customer's live
  * balance, since credit is pooled and fungible, not tracked per-return.
  */
-export async function voidCustomerReturn(
+async function voidCustomerReturnUnbatched(
   tx: Tx,
   actor: Actor,
   returnId: string,
@@ -740,3 +741,7 @@ export async function applyCredit(
   };
   return run(tx);
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const recordCustomerReturn = (...args: Parameters<typeof recordCustomerReturnUnbatched>): ReturnType<typeof recordCustomerReturnUnbatched> => withSoldOutBatch(args[0], () => recordCustomerReturnUnbatched(...args));
+export const voidCustomerReturn = (...args: Parameters<typeof voidCustomerReturnUnbatched>): ReturnType<typeof voidCustomerReturnUnbatched> => withSoldOutBatch(args[0], () => voidCustomerReturnUnbatched(...args));

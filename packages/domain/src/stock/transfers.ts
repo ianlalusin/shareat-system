@@ -23,6 +23,7 @@ import {
   DEFAULT_STUCK_TRANSFER_THRESHOLD_DAYS,
   validateTransferRequest,
 } from './transfer-rules';
+import { recordMovement, recordMovements, withSoldOutBatch } from './record-movement';
 
 export interface TransferLineInput {
   readonly itemId: string;
@@ -82,7 +83,7 @@ async function checkSufficiency(
  * ⭐ One-step "transfer now" — room-to-room in a commissary is instantaneous. Create, dispatch and
  * receive commit in ONE transaction; `in_transit` is never persisted (invariant 4).
  */
-export async function transferNow(tx: Tx, input: CreateTransferInput): Promise<TransferOutcome> {
+async function transferNowUnbatched(tx: Tx, input: CreateTransferInput): Promise<TransferOutcome> {
   await authorize(tx, input.actor, 'transfer_stock', { storeId: input.storeId });
   // ⭐ `authorize` has just proven this store belongs to the actor's org, so deriving the org from
   // the actor is the only reading that can be self-consistent (T-231/DEF-210).
@@ -123,7 +124,7 @@ export async function transferNow(tx: Tx, input: CreateTransferInput): Promise<T
   const lines = await stockTransfersRepo.getTransferLines(tx, transferId);
 
   for (const line of lines) {
-    const outMovement = await stockLedgerRepo.insertMovement(tx, {
+    const outMovement = await recordMovement(tx, {
       orgId,
       storeId: input.storeId,
       locationId: input.fromLocationId,
@@ -137,7 +138,7 @@ export async function transferNow(tx: Tx, input: CreateTransferInput): Promise<T
     });
     await stockTransfersRepo.setLineOutMovement(tx, line.id, outMovement.id);
 
-    const inMovement = await stockLedgerRepo.insertMovement(tx, {
+    const inMovement = await recordMovement(tx, {
       orgId,
       storeId: input.storeId,
       locationId: input.toLocationId,
@@ -179,7 +180,7 @@ export async function saveDraft(tx: Tx, input: CreateTransferInput): Promise<Tra
 }
 
 /** Writes the OUT leg and reserves the quantity at the destination. */
-export async function dispatch(tx: Tx, actor: Actor, transferId: string): Promise<TransferOutcome> {
+async function dispatchUnbatched(tx: Tx, actor: Actor, transferId: string): Promise<TransferOutcome> {
   const transfer = await stockTransfersRepo.getTransfer(tx, transferId);
   if (!transfer) return { ok: false, reason: `transfer ${transferId} does not exist` };
   await authorize(tx, actor, 'transfer_stock', { storeId: transfer.storeId });
@@ -202,7 +203,7 @@ export async function dispatch(tx: Tx, actor: Actor, transferId: string): Promis
   if (!sufficiency.ok) return sufficiency;
 
   for (const line of lines) {
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: transfer.orgId,
       storeId: transfer.storeId,
       locationId: transfer.fromLocationId,
@@ -230,7 +231,7 @@ export async function dispatch(tx: Tx, actor: Actor, transferId: string): Promis
 }
 
 /** Writes the IN leg and resolves the destination reservation. */
-export async function receiveTransfer(tx: Tx, actor: Actor, transferId: string): Promise<TransferOutcome> {
+async function receiveTransferUnbatched(tx: Tx, actor: Actor, transferId: string): Promise<TransferOutcome> {
   const transfer = await stockTransfersRepo.getTransfer(tx, transferId);
   if (!transfer) return { ok: false, reason: `transfer ${transferId} does not exist` };
   await authorize(tx, actor, 'transfer_stock', { storeId: transfer.storeId });
@@ -246,7 +247,7 @@ export async function receiveTransfer(tx: Tx, actor: Actor, transferId: string):
   const lines = await stockTransfersRepo.getTransferLines(tx, transferId);
 
   for (const line of lines) {
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: transfer.orgId,
       storeId: transfer.storeId,
       locationId: transfer.toLocationId,
@@ -274,7 +275,7 @@ export async function receiveTransfer(tx: Tx, actor: Actor, transferId: string):
  * live reservation. `received` (two-step OR immediate) has both legs and, for two-step, an
  * ALREADY-released reservation that must not be released again (invariant 5, tested explicitly).
  */
-export async function voidTransfer(
+async function voidTransferUnbatched(
   tx: Tx,
   actor: Actor,
   transferId: string,
@@ -298,9 +299,11 @@ export async function voidTransfer(
   const lines = await stockTransfersRepo.getTransferLines(tx, transferId);
 
   if (transfer.status === 'in_transit' || transfer.status === 'received') {
+    // The reversal rows go in as ONE batch (the sold-out state settles once, on the net), then the reservations are released.
+    const reversals: stockLedgerRepo.RecordMovementInput[] = [];
     for (const line of lines) {
       if (line.outMovementId) {
-        await stockLedgerRepo.insertMovement(tx, {
+        reversals.push({
           orgId: transfer.orgId,
           storeId: transfer.storeId,
           locationId: transfer.fromLocationId,
@@ -316,7 +319,7 @@ export async function voidTransfer(
         });
       }
       if (line.inMovementId) {
-        await stockLedgerRepo.insertMovement(tx, {
+        reversals.push({
           orgId: transfer.orgId,
           storeId: transfer.storeId,
           locationId: transfer.toLocationId,
@@ -331,6 +334,9 @@ export async function voidTransfer(
           createdBy: actor.personId,
         });
       }
+    }
+    await recordMovements(tx, reversals);
+    for (const line of lines) {
       // ⭐ No-op when receive already resolved it (invariant 5's double-release guard). Only a
       // still-in-transit void actually releases anything here.
       await stockTransfersRepo.releaseReservation(tx, transferId, line.itemId, now);
@@ -362,3 +368,9 @@ export async function stuckTransfers(
     dispatchedAt: r.dispatchedAt,
   }));
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const transferNow = (...args: Parameters<typeof transferNowUnbatched>): ReturnType<typeof transferNowUnbatched> => withSoldOutBatch(args[0], () => transferNowUnbatched(...args));
+export const dispatch = (...args: Parameters<typeof dispatchUnbatched>): ReturnType<typeof dispatchUnbatched> => withSoldOutBatch(args[0], () => dispatchUnbatched(...args));
+export const receiveTransfer = (...args: Parameters<typeof receiveTransferUnbatched>): ReturnType<typeof receiveTransferUnbatched> => withSoldOutBatch(args[0], () => receiveTransferUnbatched(...args));
+export const voidTransfer = (...args: Parameters<typeof voidTransferUnbatched>): ReturnType<typeof voidTransferUnbatched> => withSoldOutBatch(args[0], () => voidTransferUnbatched(...args));

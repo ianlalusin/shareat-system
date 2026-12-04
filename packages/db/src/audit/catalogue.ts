@@ -170,6 +170,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-654 S2: staff marked a menu item (or one size) sold out for the store's business day, or put it back. Store-scoped; payload carries ids, the business date and the item name, no person data.
   def('menu.sold_out_set', 'menu_price', 'normal', 'store', 'menu_sold_out', 'T-654'),
   def('menu.sold_out_cleared', 'menu_price', 'normal', 'store', 'menu_sold_out', 'T-654'),
+  // T-673 S2: the SYSTEM marked a menu item sold out because its stock reached zero, or put it back because stock arrived. Store-scoped; ids, the business date, the item name and the reason; no person data.
+  def('menu.sold_out_auto_set', 'menu_price', 'normal', 'store', 'menu_sold_out', 'T-673', { actor: 'system' }),
+  def('menu.sold_out_auto_cleared', 'menu_price', 'normal', 'store', 'menu_sold_out', 'T-673', { actor: 'system' }),
   // T-654 S1 re-audit: a person settled a reply stuck pending as "it reached Facebook" (sent) or "it did not" (failed). Entity = the social_messages row; no text. Store-scoped.
   def('social_message.send_resolved', 'customer', 'normal', 'store', 'social_messages', 'T-654'),
   def('social_message.purged', 'data', 'normal', 'org', 'social_messages', 'T-654', ADMIN),

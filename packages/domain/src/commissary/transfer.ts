@@ -93,7 +93,7 @@
  * this task's scope entirely.
  */
 import { add, compare, decimal, fromCentavos, isZero, subtract, toCentavos, ZERO, type Money } from '@shareat/core/money';
-import { advisoryLocksRepo, deliveriesRepo, stockLayersRepo, stockLedgerRepo, tradeDiscrepanciesRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, deliveriesRepo, stockLayersRepo, tradeDiscrepanciesRepo, type Tx } from '@shareat/db';
 import type { ShortageReason } from '@shareat/db/schema';
 import { consume } from '../stock/consume';
 import { repeatedItemSentence } from '../stock/usage';
@@ -103,6 +103,7 @@ import { lineCost } from '../stock/layers';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { quantity, subtractQuantity, toThousandths, type Quantity } from '../stock/quantity';
 import { internalFault } from '../shared/refusal';
+import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
 export const IN_TRANSIT_ACCOUNT = '1340';
 export const DUE_FROM_ACCOUNT = '1250';
@@ -195,7 +196,7 @@ export interface DispatchInput {
  * is the *commissary's* data problem and refusing makes them fix it. ⚠️ The same predicate fails
  * OPEN at receipt (see `confirmReceipt`), and the asymmetry is deliberate.
  */
-export async function dispatchOrder(
+async function dispatchOrderUnbatched(
   tx: Tx,
   input: DispatchInput,
 ): Promise<Outcome<{
@@ -378,7 +379,7 @@ export interface ConfirmReceiptResult {
  * arrived and leaves the difference in `1340` for T-174 to dispose of. ⛔ Blocking here is what
  * forced v1's retroactive AR credits.
  */
-export async function confirmReceipt(
+async function confirmReceiptUnbatched(
   tx: Tx,
   input: ConfirmReceiptInput,
 ): Promise<Outcome<ConfirmReceiptResult>> {
@@ -462,7 +463,7 @@ export async function confirmReceipt(
     // writes nothing new. `source_id` is a uuid, so it is the `trade_order_lines` id when the
     // caller supplied it (every real path does), and the order for a bare transfer with no rows.
     // ⚠️ The layer below keeps the ORDER as its source; nothing reads either back by id (grepped).
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: input.orgId, storeId: input.branchStoreId, locationId: line.branchLocationId,
       itemId: line.branchItemId, movedAt: new Date(`${input.receivedOn}T00:00:00Z`),
       quantity: bookedByLineId.get(line.lineId)!, kind: 'transfer_in',
@@ -682,3 +683,7 @@ export async function postInternalFreight(
 
   return { entryId: posted.entryId };
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const dispatchOrder = (...args: Parameters<typeof dispatchOrderUnbatched>): ReturnType<typeof dispatchOrderUnbatched> => withSoldOutBatch(args[0], () => dispatchOrderUnbatched(...args));
+export const confirmReceipt = (...args: Parameters<typeof confirmReceiptUnbatched>): ReturnType<typeof confirmReceiptUnbatched> => withSoldOutBatch(args[0], () => confirmReceiptUnbatched(...args));

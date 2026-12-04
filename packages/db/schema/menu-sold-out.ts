@@ -9,11 +9,14 @@
  * whole item being variant NULL) and the column-level UPDATE grant (cleared_*) are hand-added in migration 0297. No DELETE is granted: a sold-out mark is a fact about a day.
  */
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, index, pgTable, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import { check, date, foreignKey, index, pgTable, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 import { menuItemVariants, menuItems } from './menu';
 import { organizations } from './organizations';
 import { persons } from './persons';
 import { stores } from './stores';
+
+export const MENU_SOLD_OUT_REASONS = ['manual', 'auto_stock'] as const;
+export type MenuSoldOutReason = (typeof MENU_SOLD_OUT_REASONS)[number];
 
 export const menuSoldOut = pgTable(
   'menu_sold_out',
@@ -38,11 +41,14 @@ export const menuSoldOut = pgTable(
     setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
     clearedByPersonId: uuid('cleared_by_person_id').references(() => persons.id, { onDelete: 'restrict' }),
     clearedAt: timestamp('cleared_at', { withTimezone: true }),
+    /** T-673 S2, migration 0309: 'manual' = a person marked it; 'auto_stock' = the system did, because stock reached zero (only these are ever cleared by the system). */
+    reason: text('reason', { enum: MENU_SOLD_OUT_REASONS }).notNull().default('manual'),
   },
   (t) => [
     unique('menu_sold_out_org_id_unique').on(t.orgId, t.id),
     index('menu_sold_out_store_date_idx').on(t.storeId, t.businessDate),
     // NOTE: menu_sold_out_active_unique UNIQUE (store_id, menu_item_id, COALESCE(variant_id, nil uuid), business_date) WHERE cleared_at IS NULL, hand-added in migration 0297.
+    check('menu_sold_out_reason_check', sql`${t.reason} in ('manual','auto_stock')`),
     check('menu_sold_out_cleared_pair_check', sql`(${t.clearedAt} is null) = (${t.clearedByPersonId} is null)`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'menu_sold_out_store_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.menuItemId], foreignColumns: [menuItems.orgId, menuItems.id], name: 'menu_sold_out_item_same_org_fk' }).onDelete('restrict'),
