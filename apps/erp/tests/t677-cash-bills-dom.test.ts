@@ -68,13 +68,13 @@ describe('T-677 cash bill buttons', () => {
     await click(tender('Cash'));
     expect(amountOf(rows()[0]!)).toContain('1,796'); // the balance was filled in
     await click(bill$(100));
-    expect(amountOf(rows()[0]!)).toBe('₱100.00');
+    expect(amountOf(rows()[0]!)).toBe('₱100');
     await click(bill$(50));
-    expect(amountOf(rows()[0]!)).toBe('₱150.00');
+    expect(amountOf(rows()[0]!)).toBe('₱150');
     await click(clear$());
     await click(bill$(1000));
     await click(bill$(500));
-    expect(amountOf(rows()[0]!)).toBe('₱1,500.00');
+    expect(amountOf(rows()[0]!)).toBe('₱1,500');
   });
 
   it('Clear resets the cash amount to 0', async () => {
@@ -98,27 +98,78 @@ describe('T-677 cash bill buttons', () => {
     expect(clear$()).toBeNull();
   });
 
-  it('keypad is hidden until the amount box is tapped, shows on focus, hides when a bill is used', async () => {
+  it('keypad is hidden until the amount box is tapped, and hides when a bill is used', async () => {
     await click(tender('Cash'));
     expect(pad().hidden).toBe(true);
     await click(amountBox(0));
     expect(pad().hidden).toBe(false);
     await click(bill$(100));
     expect(pad().hidden).toBe(true);
-    await act(async () => amountBox(0).focus());
-    expect(pad().hidden).toBe(false);
   });
 
-  it('keypad still types when open, and hides when focus leaves the payment area', async () => {
+  it('keypad hides on a pointerdown outside the amount box and the pad; stays for presses inside; listener removed on unmount', async () => {
+    await click(tender('Cash'));
+    await click(amountBox(0));
+    await act(async () => pad().querySelector('button')!.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect(pad().hidden).toBe(false);
+    await act(async () => amountBox(0).dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect(pad().hidden).toBe(false);
+    await act(async () => document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })));
+    expect(pad().hidden).toBe(true);
+    const rm = vi.spyOn(document, 'removeEventListener');
+    await click(amountBox(0));
+    await act(async () => root.unmount());
+    expect(rm.mock.calls.some((c) => c[0] === 'pointerdown')).toBe(true);
+    root = createRoot(host); // afterEach unmounts a live root
+  });
+
+  it('keypad still types when open', async () => {
     await click(tender('Cash'));
     await click(amountBox(0));
     await click([...pad().querySelectorAll('button')].find((b) => b.textContent === '7'));
     expect(amountOf(rows()[0]!)).toBe('₱7');
-    await act(async () => {
-      amountBox(0).focus();
-      amountBox(0).blur();
-    });
-    expect(pad().hidden).toBe(true);
+  });
+
+  it('tapping the amount box does NOT make the auto-filled balance count as typed: Cash, tap box, 1,000 = 1,000 (not 2,796)', async () => {
+    await click(tender('Cash'));
+    expect(amountOf(rows()[0]!)).toContain('1,796');
+    await click(amountBox(0));
+    await click(bill$(1000));
+    expect(amountOf(rows()[0]!)).toContain('1,000');
+    expect(amountOf(rows()[0]!)).not.toContain('2,796');
+  });
+
+  it('auto-filled is per row: tapping row A box, then a bill on untouched auto-filled row B replaces B balance', async () => {
+    await click(tender('Cash'));
+    await click(bill$(500)); // row A = 500, typed
+    await click([...host.querySelectorAll('button')].find((b) => /Split/.test(b.textContent ?? '')));
+    await click(tender('Cash')); // row B auto-filled with the 1,296 balance
+    expect(amountOf(rows()[1]!)).toContain('1,296');
+    await click(amountBox(0)); // opens the pad on A; B untouched
+    await click(amountBox(1));
+    await click(bill$(100));
+    expect(amountOf(rows()[1]!)).toContain('100');
+    expect(amountOf(rows()[1]!)).not.toContain('1,396');
+    expect(amountOf(rows()[0]!)).toContain('500');
+  });
+
+  it('a keypad digit after a bill appends instead of being ignored: bill 100, key 5 gives 1005 (shown 1,005)', async () => {
+    await click(tender('Cash'));
+    await click(amountBox(0));
+    await click(bill$(100)); // pad closes, amount "100"
+    const open = [...host.querySelectorAll('[data-region="amount-pad"] button')].find((b) => b.textContent === '5') as HTMLElement;
+    await act(async () => open.click()); // hidden pad buttons are still clickable in the DOM
+    expect(amountOf(rows()[0]!)).toBe('₱1,005');
+  });
+
+  it('one Clear only: with Cash active the keypad has no Clear of its own (Del stays); a wallet row keeps the pad Clear', async () => {
+    await click(tender('Cash'));
+    const names = () => [...pad().querySelectorAll('button')].map((b) => b.textContent);
+    expect(names()).not.toContain('Clear');
+    expect(names()).toContain('Del');
+    expect(host.querySelectorAll('button[aria-label="Clear cash amount"]').length).toBe(1);
+    await click(tender('GCash'));
+    expect(names()).toContain('Clear');
   });
 
   it('split: the bill buttons add to the CURRENT cash line only', async () => {
@@ -128,10 +179,10 @@ describe('T-677 cash bill buttons', () => {
     await click(tender('Cash'));
     await click(bill$(100));
     await click(bill$(50));
-    expect(rows().map(amountOf)).toEqual(['₱500.00', '₱150.00']);
+    expect(rows().map(amountOf)).toEqual(['₱500.00', '₱150']);
     await click(amountBox(0));
     await click(bill$(200));
-    expect(rows().map(amountOf)).toEqual(['₱700.00', '₱150.00']);
+    expect(rows().map(amountOf)).toEqual(['₱700', '₱150.00']);
   });
 
   it('Exact is still there and fills the balance', async () => {

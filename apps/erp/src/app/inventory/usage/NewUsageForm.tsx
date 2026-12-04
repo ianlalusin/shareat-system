@@ -35,6 +35,8 @@ interface LineDraft {
 export function NewUsageForm({
   action,
   storeId,
+  tab = 'all',
+  checkDate = '',
   locations,
   departments,
   items,
@@ -43,6 +45,8 @@ export function NewUsageForm({
 }: {
   action: (fd: FormData) => void | Promise<void>;
   storeId: string;
+  tab?: string;
+  checkDate?: string;
   locations: readonly LocationOption[];
   departments: readonly DepartmentOption[];
   items: readonly ItemOption[];
@@ -79,6 +83,8 @@ export function NewUsageForm({
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
+      <input type="hidden" name="tab" value={tab} />
+      <input type="hidden" name="checkDate" value={checkDate} />
 
       <FormGrid layout="fields">
         <Field label="Room" width="name" className={FLABEL}>

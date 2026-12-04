@@ -14,6 +14,9 @@
  * never reference a file that was not actually written.
  */
 import { redirectWithFlash } from '@/lib/flash';
+import { inventoryNav } from '../nav';
+
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'received', 'void']);
 import { revalidatePath } from 'next/cache';
 import { can } from '@shareat/auth';
 import { assertFieldRules, claimUpload, createDeliveryDocument, receiveDeliveryDocument } from '@shareat/domain';
@@ -174,7 +177,7 @@ export async function createDeliveryAction(fd: FormData): Promise<void> {
     deliveryId = result.deliveryId;
     warning = result.warnings.map((w) => w.message).join(' ');
   } catch (err) {
-    return await redirectWithFlash('/inventory/deliveries', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/deliveries', nav(fd), { error: errorMessage(err) });
   }
 
   revalidatePath('/inventory/deliveries');

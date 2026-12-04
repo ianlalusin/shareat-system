@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, FlashBanner, LinkRow, RowLink } from '@/components/ui';
+import { Badge, DataTable, FlashBanner, Tabs, Toolbar } from '@/components/ui';
+import { LinkRowBar, NameLink, OpenLink } from '../../ui';
+import { NAV_LINK } from '@/components/action-link';
+import { matchesQuery, readQ } from '@/lib/search';
 import { withFlash } from '@/lib/flash';
 import { COOKBOOK_PATH, RECIPES_PATH, canManageRecipes, fmtQty, recipeList } from './lib';
 
@@ -10,94 +13,76 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   status?: string;
+  q?: string;
   error?: string;
   ok?: string;
 }
-
-const FILTERS = [
-  ['active', 'Active'],
-  ['retired', 'Retired'],
-  ['all', 'All'],
-] as const;
 
 export default async function RecipesPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess(RECIPES_PATH);
   if (refusal) return refusal;
+  const q = readQ(sp.q);
   const status = sp.status === 'retired' || sp.status === 'all' ? sp.status : 'active';
-  const [rows, canManage] = await Promise.all([recipeList(actor.orgId, status), canManageRecipes(actor.orgId, actor)]);
+  const [everything, canManage] = await Promise.all([recipeList(actor.orgId, 'all'), canManageRecipes(actor.orgId, actor)]);
+  const activeCount = everything.filter((r) => r.status === 'active').length;
+  const retiredCount = everything.filter((r) => r.status !== 'active').length;
+  const rows = everything.filter((r) => (status === 'all' ? true : status === 'retired' ? r.status !== 'active' : r.status === 'active') && matchesQuery(q, r.name, r.outputName));
 
   return (
-    <Page density="table" className="space-y-6">
-      <PageHeader title="Products we make" description={<>
+    <Page density="table" className="space-y-4">
+      <PageHeader
+        wrapActions
+        title="Products we make"
+        description={<>
             The recipes for things we stock and sell, like the home-made sauce. A cook works out its ingredients from the recipe, and each recipe can be limited to the stores that make it. How to cook a dish we do not stock is in the Cookbook. Only an admin changes a recipe.
-          </>} actions={
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          {canManage && (
+          </>}
+        actions={
+          canManage ? (
             <Link href="/inventory/production/recipes/new" className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 py-2.5 font-semibold text-white">
               New recipe
             </Link>
-          )}
-          <Link href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center underline underline-offset-4">
-            Cookbook
-          </Link>
-          <Link href="/inventory/production" className="inline-flex min-h-11 items-center underline underline-offset-4">
-            ← Production
-          </Link>
-        </div>
-      } />
+          ) : null
+        }
+      />
+      <LinkRowBar>
+        <Link href={COOKBOOK_PATH} className={NAV_LINK}>
+          Cookbook
+        </Link>
+        <Link href="/inventory/production" className={NAV_LINK}>
+          ← Production
+        </Link>
+      </LinkRowBar>
 
       <FlashBanner flash={sp} />
 
-      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Show recipes">
-        {FILTERS.map(([key, label]) => (
-          <Link
-            key={key}
-            href={`${RECIPES_PATH}?status=${key}`}
-            aria-current={key === status ? 'page' : undefined}
-            className={
-              key === status
-                ? 'inline-flex min-h-11 items-center rounded-md border border-neutral-900 px-3 py-1 font-medium dark:border-neutral-100'
-                : 'inline-flex min-h-11 items-center rounded-md border border-neutral-200 px-3 py-1 underline-offset-4 hover:underline dark:border-neutral-800'
-            }
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
+      <Tabs
+        basePath={RECIPES_PATH}
+        param="status"
+        params={q ? { q } : {}}
+        label="Show recipes"
+        current={status}
+        items={[
+          { key: 'active', label: 'Active', count: activeCount },
+          { key: 'retired', label: 'Retired', count: retiredCount },
+          { key: 'all', label: 'All', count: everything.length },
+        ]}
+      />
+      <Toolbar hidden={{ status }} q={q} noun="recipes" show="all" chips={[]} />
 
-      {rows.length === 0 ? (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">No recipes to show here.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table className="w-full min-w-[560px] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Recipe</th>
-                <th className="px-3 py-2 font-medium">Makes</th>
-                <th className="px-3 py-2 font-medium">Ingredients</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <LinkRow key={r.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-2">
-                    <RowLink href={`${RECIPES_PATH}/${r.id}`}>
-                      {r.name}
-                    </RowLink>
-                  </td>
-                  <td className="px-3 py-2">{`Makes ${fmtQty(r.outputQuantity)} ${r.outputUnit} of ${r.outputName}`}</td>
-                  <td className="px-3 py-2">{`${r.ingredientCount} ingredient${r.ingredientCount === 1 ? '' : 's'}`}</td>
-                  <td className="px-3 py-2">
-                    <Badge status={r.status} />
-                  </td>
-                </LinkRow>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        label="Recipes"
+        rows={rows}
+        rowKey={(r) => r.id}
+        emptyWords={q ? `Nothing matches “${q}”.` : 'No recipes to show here.'}
+        columns={[
+          { key: 'name', header: 'Recipe', cell: (r) => <NameLink href={`${RECIPES_PATH}/${r.id}`}>{r.name}</NameLink> },
+          { key: 'status', header: 'Status', phoneRight: true, cell: (r) => <Badge status={r.status} /> },
+          { key: 'makes', header: 'Makes', cell: (r) => `Makes ${fmtQty(r.outputQuantity)} ${r.outputUnit} of ${r.outputName}` },
+          { key: 'ingredients', header: 'Ingredients', cell: (r) => `${r.ingredientCount} ingredient${r.ingredientCount === 1 ? '' : 's'}` },
+          { key: 'open', header: 'Open', phoneBare: true, phoneClass: 'max-md:hidden', cell: (r) => <OpenLink href={`${RECIPES_PATH}/${r.id}`} label="Open" name={r.name} /> },
+        ]}
+      />
     </Page>
   );
 }

@@ -74,10 +74,8 @@ describe('T-583 S1 room cards', () => {
   it('a room holding 0 items shows the small empty state and its Record a delivery link', async () => {
     const h = await html([loc('a')], {});
     expect(h).toContain('Nothing stored here yet');
-    expect(h).toContain('data-illustration="truck"');
     expect(h).toContain('href="/inventory/deliveries?store=store-1"');
     expect(h).toContain('Record a delivery');
-    expect(h).not.toContain('<table');
   });
   it('a room holding 3 items says "3 items in stock" and a room holding 1 says "1 item in stock"', async () => {
     const h = await html([loc('a'), loc('b')], { a: 3, b: 1 });

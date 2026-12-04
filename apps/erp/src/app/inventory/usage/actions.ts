@@ -17,6 +17,9 @@
  * thrown inside its own `try` would be caught and re-reported as a garbled error.
  */
 import { redirectWithFlash } from '@/lib/flash';
+import { inventoryNav } from '../nav';
+
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'posted', 'void'], { date: true });
 import { revalidatePath } from 'next/cache';
 import { assertFieldRules, deleteUsageDraft, postUsage, replenishAfterUsage, saveUsageDraft, voidPosUsagePull, voidUsage } from '@shareat/domain';
 import { INVENTORY_POS_VOID_RULES, INVENTORY_USAGE_VOID_RULES } from '@shareat/domain/field-rules';
@@ -92,10 +95,10 @@ export async function saveUsageDraftAction(fd: FormData): Promise<void> {
       saveUsageDraft(tx, actor, { orgId: actor.orgId, storeId, locationId, kind, usedOn, reasonCode, departmentId, lines }),
     );
   } catch (err) {
-    return await redirectWithFlash('/inventory/usage', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/usage', nav(fd), { error: errorMessage(err) });
   }
   if (!result.ok) {
-    return await redirectWithFlash('/inventory/usage', { store: storeId }, { error: result.reason });
+    return await redirectWithFlash('/inventory/usage', nav(fd), { error: result.reason });
   }
 
   revalidatePath('/inventory/usage');
@@ -170,7 +173,7 @@ export async function deleteUsageDraftAction(fd: FormData): Promise<void> {
   }
 
   revalidatePath('/inventory/usage');
-  return await redirectWithFlash('/inventory/usage', { store: storeId }, { ok: 'Draft deleted.' });
+  return await redirectWithFlash('/inventory/usage', nav(fd), { ok: 'Draft deleted.' });
 }
 
 export async function voidUsageAction(fd: FormData): Promise<void> {

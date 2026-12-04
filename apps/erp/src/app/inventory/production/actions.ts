@@ -7,6 +7,9 @@
  * `inventory/usage/actions.ts`. The actor comes from the session, never the form.
  */
 import { redirectWithFlash } from '@/lib/flash';
+import { inventoryNav } from '../nav';
+
+const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'posted', 'void']);
 import { revalidatePath } from 'next/cache';
 import {
   assertFieldRules,
@@ -72,7 +75,7 @@ export async function saveProductionDraftAction(fd: FormData): Promise<void> {
   let outputs = parseLines(fd, 'output');
 
   if (kind !== 'slice' && kind !== 'cook' && kind !== 'convert') {
-    return await redirectWithFlash('/inventory/production', { store: storeId }, { error: `unknown kind "${kind}"` });
+    return await redirectWithFlash('/inventory/production', nav(fd), { error: `unknown kind "${kind}"` });
   }
 
   let result: Awaited<ReturnType<typeof createProductionDraft>> | undefined;
@@ -100,9 +103,9 @@ export async function saveProductionDraftAction(fd: FormData): Promise<void> {
       });
     });
   } catch (err) {
-    return await redirectWithFlash('/inventory/production', { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash('/inventory/production', nav(fd), { error: errorMessage(err) });
   }
-  if (!result.ok) return await redirectWithFlash('/inventory/production', { store: storeId }, { error: result.reason });
+  if (!result.ok) return await redirectWithFlash('/inventory/production', nav(fd), { error: result.reason });
 
   revalidatePath('/inventory/production');
   return await redirectWithFlash(`/inventory/production/${result.recordId}`, {}, { ok: `Draft saved. Nothing has posted — post is the step that moves stock and hits the books.${result.labourNote ? ` Labour is ₱0.00: ${result.labourNote}` : ''}` });

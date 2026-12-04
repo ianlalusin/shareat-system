@@ -131,8 +131,8 @@ describe('S4 L9: transfers are NOT wired', () => {
     // T-412: voidTransferAction (only) now redirects with a plain error/ok banner - a wrong administrator PIN has to be SHOWN, and a
     // thrown server-action error reaches the person as a digest. Still no stamp.
     // T-598 S8 (DEF-280): dispatch/receive/create stopped throwing for the same reason - a refusal is carried back as an error banner (no stamp).
-    expect(body('inventory/transfers/actions.ts', 'dispatchTransferAction')).toMatch(/redirectWithFlash\([^)]*error:/);
-    expect(body('inventory/transfers/actions.ts', 'receiveTransferAction')).toMatch(/redirectWithFlash\([^)]*error:/);
+    expect(body('inventory/transfers/actions.ts', 'dispatchTransferAction')).toMatch(/redirectWithFlash\([^;]*error:/);
+    expect(body('inventory/transfers/actions.ts', 'receiveTransferAction')).toMatch(/redirectWithFlash\([^;]*error:/);
     for (const fn of ['dispatchTransferAction', 'receiveTransferAction', 'voidTransferAction']) {
       expect(body('inventory/transfers/actions.ts', fn)).not.toMatch(/stamp/);
     }

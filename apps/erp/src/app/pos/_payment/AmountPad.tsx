@@ -12,7 +12,7 @@ const KEY_DEL = 'min-h-12 min-w-12 h-12 col-start-7 row-start-1 rounded-2xl bord
 const KEY_CLEAR = 'min-h-12 min-w-12 h-12 col-span-2 col-start-6 row-start-2 rounded-2xl border border-field-border bg-surface text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '.'] as const;
 
-export function AmountPad({ onKey, onBack, onClear, disabled, label = 'Amount keypad' }: { onKey: (key: string) => void; onBack: () => void; onClear: () => void; disabled?: boolean; label?: string }) {
+export function AmountPad({ onKey, onBack, onClear, disabled, label = 'Amount keypad', hideClear }: { onKey: (key: string) => void; onBack: () => void; onClear: () => void; disabled?: boolean; label?: string; hideClear?: boolean }) {
   return (
     <div className="grid grid-cols-7 gap-2" role="group" aria-label={label}>
       {KEYS.map((k) => (
@@ -23,9 +23,11 @@ export function AmountPad({ onKey, onBack, onClear, disabled, label = 'Amount ke
       <button type="button" className={KEY_DEL} data-erp-size="free" disabled={disabled} onClick={onBack} aria-label="Delete last digit">
         Del
       </button>
-      <button type="button" className={KEY_CLEAR} data-erp-size="free" disabled={disabled} onClick={onClear} aria-label="Clear amount">
-        Clear
-      </button>
+      {hideClear ? null : (
+        <button type="button" className={KEY_CLEAR} data-erp-size="free" disabled={disabled} onClick={onClear} aria-label="Clear amount">
+          Clear
+        </button>
+      )}
     </div>
   );
 }
