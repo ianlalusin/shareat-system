@@ -41,7 +41,7 @@ function functionText(source: string, name: string): string {
 describe('T-398 S5e J2 - the 06:30 reconciliation is a registered, hosted job', () => {
   it('inter_entity_reconcile is in SCHEDULER_JOBS (so every run writes a scheduler_runs row). Mutant: left out of the registry', () => {
     expect(SCHEDULER_JOBS as readonly string[]).toContain('inter_entity_reconcile');
-    expect(SCHEDULER_JOBS.length).toBe(15);
+    expect(SCHEDULER_JOBS.length).toBe(16); // 16 since T-673 S2's sold_out_day_start
   });
 
   it('the timer fires daily at 06:30 ASIA/MANILA and is persistent. Mutants: the zone removed (UTC 06:30 = 14:30 Manila); no catch-up after a reboot', () => {

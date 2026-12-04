@@ -22,6 +22,7 @@ import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftove
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { lowerStockForSale } from './sale-usage';
+import { evaluateAfterSale } from '../stock/auto-sold-out';
 import { foldRefillPacing } from './refill-pacing';
 import { getRefillTimings } from './refill-timings';
 import { DEPOSIT_ALREADY_USED, DEPOSIT_MORE_THAN_BILL, DEPOSIT_MORE_THAN_HELD, DEPOSIT_NOT_SEATED, DEPOSIT_NOT_THIS_TABLE } from './reservations';
@@ -397,6 +398,8 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     storeId, pairingId, sessionId, receiptId, receiptNo: printed, businessDate: rules!.businessDate, at: issuedAt,
     lines: lineRows.map((l) => ({ receiptLineId: l.id, sessionLineId: l.sessionLineId, qty: l.qty })),
   });
+  // T-673 S2: what that sale used may have run something out: mark it sold out (its own savepoint; a failure here never touches the sale).
+  await evaluateAfterSale(tx, actor.orgId, { storeId, sessionId, businessDate: rules!.businessDate, at: issuedAt, sessionLineIds: lineRows.map((l) => l.sessionLineId) });
 
   if (!matches) {
     await audit(tx, actor, 'pos.sale_recompute_mismatch', {

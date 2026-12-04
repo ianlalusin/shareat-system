@@ -13,7 +13,9 @@ const stripComments = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, '').
 const code = (rel: string): string => stripComments(readFileSync(join(ROOT, rel), 'utf8'));
 
 function bodyOf(src: string, fn: string): string {
-  const start = src.indexOf(`export async function ${fn}(`);
+  // T-673 S2: a stock writer may be an un-exported inner function behind an exported withSoldOutBatch wrapper
+  const exported = src.indexOf(`export async function ${fn}(`);
+  const start = exported > -1 ? exported : src.indexOf(`async function ${fn}(`);
   expect(start, `${fn} not found`).toBeGreaterThan(-1);
   const next = src.indexOf('\nexport ', start + 10);
   return src.slice(start, next === -1 ? undefined : next);
@@ -35,7 +37,7 @@ describe('T-595 lock order: customer row before charge rows', () => {
     expect(read).toBeGreaterThan(lock);
   });
   it('voidCustomerReturn takes lockForCredit( before it reads the credit (spendableStoreCredit() and before reverseEntry( [kills: a return void reading credit org-wide with no lock]', () => {
-    const body = bodyOf(code('packages/domain/src/trade/returns.ts'), 'voidCustomerReturn');
+    const body = bodyOf(code('packages/domain/src/trade/returns.ts'), 'voidCustomerReturnUnbatched');
     const lock = body.search(/lockForCredit\(/);
     const read = body.search(/spendableStoreCredit\(/);
     const reverse = body.search(/reverseEntry\(/);

@@ -1856,6 +1856,13 @@
       "when": 1812684707084,
       "tag": "0308_t671_paid_cleared",
       "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1812771107084,
+      "tag": "0309_t673_s2_auto_sold_out",
+      "breakpoints": true
     }
   ]
 }
