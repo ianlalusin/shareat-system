@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1851` 13. Decision log
-- `1852–1871` 14. Amendment protocol
-- `1872–1876` 15. Engineering standards — the industry practices this project follows
-  - `1877–1882` 15.1 Build order: walking skeleton first
-  - `1883–1894` 15.2 Golden-master testing — the most important practice here
-  - `1895–1903` 15.3 Strangler Fig, not big-bang cutover
-  - `1904–1908` 15.4 No dual-write
-  - `1909–1917` 15.5 Expand/contract migrations
-  - `1918–1926` 15.6 Observability from day zero, not later
-  - `1927–1931` 15.7 CI gates
-  - `1932–1936` 15.8 Backups and a tested restore
-  - `1937–1941` 15.9 Twelve-Factor config
-  - `1942–1949` 15.10 Append-only ledgers — but not event sourcing
-  - `1950–1954` 15.11 Defence in depth
-  - `1955–1983` 15.12 Skills are lenses, not assurance
-  - `1984–1990` 15.13 Reconciliation is a permanent feature
-- `1991–1995` 16. The accounting spine
-  - `1996–2027` 16.0 What we are actually fixing — the diagnosis
-  - `2028–2071` 16.1 The ten invariants — non-negotiable
-  - `2072–2086` 16.2 The oracle: how "correct" is tested
-  - `2087–2108` 16.3 The model — header + lines, not legs
-  - `2109–2128` 16.4 Deliberately simpler than ERPNext
-  - `2129–2198` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2199–2223` 16.6 What v1 already gets right — preserve the intent
-  - `2224–2245` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2246–2260` 16.8 What v1's accounting already gets right
-  - `2261–2304` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2305–2355` 16.10 Posting patterns — one canonical pattern per business event
-  - `2356–2388` 16.11 Inventory's accounting integration
+- `1350–1852` 13. Decision log
+- `1853–1872` 14. Amendment protocol
+- `1873–1877` 15. Engineering standards — the industry practices this project follows
+  - `1878–1883` 15.1 Build order: walking skeleton first
+  - `1884–1895` 15.2 Golden-master testing — the most important practice here
+  - `1896–1904` 15.3 Strangler Fig, not big-bang cutover
+  - `1905–1909` 15.4 No dual-write
+  - `1910–1918` 15.5 Expand/contract migrations
+  - `1919–1927` 15.6 Observability from day zero, not later
+  - `1928–1932` 15.7 CI gates
+  - `1933–1937` 15.8 Backups and a tested restore
+  - `1938–1942` 15.9 Twelve-Factor config
+  - `1943–1950` 15.10 Append-only ledgers — but not event sourcing
+  - `1951–1955` 15.11 Defence in depth
+  - `1956–1984` 15.12 Skills are lenses, not assurance
+  - `1985–1991` 15.13 Reconciliation is a permanent feature
+- `1992–1996` 16. The accounting spine
+  - `1997–2028` 16.0 What we are actually fixing — the diagnosis
+  - `2029–2072` 16.1 The ten invariants — non-negotiable
+  - `2073–2087` 16.2 The oracle: how "correct" is tested
+  - `2088–2109` 16.3 The model — header + lines, not legs
+  - `2110–2129` 16.4 Deliberately simpler than ERPNext
+  - `2130–2199` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2200–2224` 16.6 What v1 already gets right — preserve the intent
+  - `2225–2246` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2247–2261` 16.8 What v1's accounting already gets right
+  - `2262–2305` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2306–2356` 16.10 Posting patterns — one canonical pattern per business event
+  - `2357–2389` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1848,6 +1848,7 @@ just a patch.**
 | 515 | 2026-12-04 | **THE ONE-LOOK KIT, BUILT ONCE (T-674 S0, no migration).** Ian, 3 Dec 2026: *"can this be the same layout for the whole erp? table, tabs, buttons, etc i like that to be the overall look of course excluding dashboard and staff page that i customized"*. **Built, by promoting the T-672 pieces rather than copying them**, in `components/ui/`: `PageHeader` (the shell's, re-exported; new `wrapActions` makes the phone buttons wrap in a row under the title instead of the T-652 swipe strip that clipped the menu's links; off by default, so every page not yet moved keeps T-652), `StorePicker` (was the menu's; now takes `basePath` / `param` / `params` / `remember`; buttons up to 4, dropdown 5+, search 9+, phone always dropdown) with `RememberStore`, `Tabs` (new: counts, yellow attention count, `?tab=` in the URL), `Toolbar` (was `ListToolbar`), `DataTable` (new: ~52px rows, group header rows, sticky header, numeric columns right-aligned tabular, loading / error / empty in words, stacked on a phone), `InlineCell` (new: click, type, Enter saves, Escape cancels, refusal in words), `Switch` (was `ToggleSwitch`), `RowActions` (was `RowControls`; max 3 quick controls + the ⋯ sheet), `StatusBadge` (was `NeedsSetupBadge`; now also Ready and Off), `EditDialog` (new: header, attention box, form body, sticky Cancel / Save), `BulkBar` (new: ticked rows, preview line, one action). The menu page imports the kit; `/menu` looks the same at 1280 and 390 apart from the header links now wrapping under the title. A development-only `/dev/kit` page (404 in production) shows every piece. | One look for ~150 pages needs one set of pieces first; building them from the approved menu avoids a rival copy. Rollout batches follow `docs/tasks/674-*` (settings first). | Yes: code only, no migration. Tests: `t674-s0-kit-dom.test.ts` (20 cases, 19 mutants all red). |
 | 516 | 2026-12-04 | **AN ITEM IS SOLD OUT BY ITSELF WHEN ITS STOCK HITS ZERO (T-673 S2, MIGRATION 0309).** Ian, 3 Dec: *"the inventory must link so it automatically becomes unavailable when no inventory"* (with row 514's "Count each sale live"). | **Built:** `menu_sold_out.reason` (`manual` default, or `auto_stock`) + the `sold_out_day_start` scheduler job (HOURLY, never a fixed clock time: a store is swept once per business date, only after its own `pos.business_day_start_hour` has passed, Ian ruling 4 Dec; recorded as a `swept` notice in the job's own run row, no new column). `stock/auto-sold-out.ts` marks an à-la-carte / add-on SIZE whose rule in force is direct or recipe and whose direct stock item or ANY recipe ingredient has a STORE-WIDE on-hand (sum across rooms) of 0 or less — for the store's BUSINESS day (the day starts at `pos.business_day_start_hour`, not midnight) — set by the org's existing system person ("POS usage pull (system)"), audited `menu.sold_out_auto_set`, tablets told through the existing state bump. It runs after each paid sale (`sale.ts`, its own savepoint: a failure never touches the sale), after any non-sale stock-out, and once per store per business date by the hourly sweep. Every multi-row stock writer settles ONCE per call on the NET state (`withSoldOutBatch` in `record-movement.ts`): one gate read per store per batch, no transient-zero mark-and-clear noise; only the sizes that use a touched item are read; a swallowed hook failure is logged with its store and items. A staff "Sold out" pressed over a system mark clears that system row as the person and writes a MANUAL row, so the next stock-in never un-sells staff's mark. Only where `lowersStockAtEachSale` (org flag, menu-rules source, new POS live). An item the store has NEVER moved is untracked and never marked. **Auto clear:** ONE hook, `stock/record-movement.ts` — every domain stock writer (delivery receipt, transfers, count adjustment, production, returns, consume) now calls `recordMovement`, not `insertMovement` (a unit guard enforces it) — a stock-in clears the system's `auto_stock` rows that no longer depend on a zero (audited `menu.sold_out_auto_cleared`); a `manual` row is NEVER cleared by the system. **Staff override (spec rule 7):** a person's "Available again" is the override and its `cleared_at` is the override time; the system does not re-mark that size that business day unless a sale or stock-out happens AFTER it (a sale's own device time is compared, so an offline replay of an earlier sale does not undo it); the system's own clear is not an override. The migration needs no new actor or override column: the existing system person and a person's `cleared_at` carry both. A non-sale stock-out (wastage, transfer out, a count down) also evaluates, because rule 7 speaks of "another sale or stock-out". Risk Ian was told (spec): zero is only as true as deliveries and counts — a delivery not received in the ERP makes a false zero; staff tap "Available again" and the manager is told to receive or count. S3 (screens: stock column, the auto/manual badge) is not built. | Yes - stop the job's timer and unset `stock.lower_at_each_sale`; `reason` is inert. |
 | 517 | 2026-12-04 | **T-674 BATCH 1, SETTINGS: LOOK ONLY (no migration).** The Settings hub and pages take the one-look kit where it already fits: hub header and "View only" mark, Business rules header with its crumb, and the status pills on Sales channels, Expense categories and Old POS link are kit `Badge`/`PageHeader`. No business rule, action, route, label or field changed. Single-form pages (Organisation, Wastage Monitor, Usage tolerance, POS tablet, Attendance, AI hub, Inbox pages, Tablets) were left as they are: they are forms or already on the kit, with no list, tab or toolbar to swap. | Batch 1 of the rollout in `docs/tasks/674-*`; every page keeps its labels, actions and fields, so a screen cannot change meaning. | Yes: code only, no migration. |
+| 518 | 2026-12-04 | **REMITTANCE LOOKS LIKE THE KIT, ITS YELLOW CARD FOLDS, AND EVERY KIT TABLE PAGES (T-675, no migration).** Ian, 4 Dec 2026, on a screenshot of /remittance: *"hide the yellow card into an exclamation button or to a collapsible card rather than blocking the view. Add a separate table for remitted days put the table at the bottom so the unremitted days is always seen. paginate all tables in the app default to 10 so pages dont get long add a 20,30,50 pages selector to display in one page"*. Built: kit `AttentionDisclosure` (a compact warning button "! N what" that opens the full card in place; starts open only when the page returns a flash with typed values for a form inside it); remittance keeps the same form, action and words inside it, splits the end-day reports into "Not yet remitted" (with "Ready to remit") on top and "Remitted days" at the bottom, and takes StorePicker, DataTable and Badge; kit `DataTable` pages itself (10 rows by default; "Rows per page" 10/20/30/50; Previous/Next and "11–20 of 84"; `?page=` and `?size=`, or `<prefix>_page` / `<prefix>_size` when a page has two tables; group header rows not counted; back to page 1 when a search or filter changes; hidden at 10 rows or fewer). | Paging is client-side over the rows a page already loads (shortcut: move a page to server-side paging when its list can pass about 1,000 rows). Tables not yet on the kit page as their T-674 batch converts them. No money rule, action, label or capability changed. | Yes: code only, no migration. |
 
 ## 14. Amendment protocol
 

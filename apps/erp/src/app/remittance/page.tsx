@@ -33,7 +33,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { CASH_POLICY_EDIT } from './typed-forms';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { Button, ConfirmDestructive, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions } from '@/components/ui';
+import { AttentionDisclosure, Badge, Button, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, StorePicker, type DataColumn } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -118,19 +118,42 @@ export default async function RemittancePage({
     );
   }
 
+  const notRemitted = days.filter((d) => compare(money(d.owed), ZERO) > 0 || d.state === 'unremitted' || d.state === 'partially_remitted');
+  const remitted = days.filter((d) => !notRemitted.includes(d));
+  const STATE_TONE = { nothing_owed: 'closed', unremitted: 'warning', partially_remitted: 'progress', remitted: 'success' } as const;
+  const dayColumns: DataColumn<(typeof days)[number]>[] = [
+    {
+      key: 'date',
+      header: 'Date',
+      cell: (d) => (
+        <span className="whitespace-nowrap">
+          {formatBusinessDayLong(d.businessDate)}
+          {!d.remittable && <span className="ml-2"><Badge tone="closed" label={d.salesDayStatus ? `day ${d.salesDayStatus}` : 'no sales day'} /></span>}
+        </span>
+      ),
+    },
+    { key: 'movement', header: 'Cashier movement', numeric: true, cell: (d) => <span className="font-mono">{peso(d.movement)}</span> },
+    { key: 'settled', header: 'Settled', numeric: true, cell: (d) => <span className="font-mono">{peso(d.allocated)}</span> },
+    { key: 'owed', header: 'Still owed', numeric: true, cell: (d) => <span className="font-mono">{peso(d.owed)}</span> },
+    { key: 'state', header: 'State', phoneRight: true, cell: (d) => <Badge tone={STATE_TONE[d.state]} label={STATE_LABEL[d.state] ?? d.state} /> },
+  ];
+
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Remittance</h1>
-        <PageDescription>
+    <Page
+      density="table"
+      title="Remittance"
+      description={
+        <>
           What the cashier holds, day by day, and the handover that clears it. A day is owed{' '}
           <strong>everything the cashier touched</strong> — sales, collections and returns in;
           expenses paid from the till, cash requests and advances out. One handover can settle
           several days.
-        </PageDescription>
-      </div>
-
+        </>
+      }
+    >
       <FlashBanner flash={sp} />
+
+      <StorePicker stores={stores.map((s) => ({ id: s.id, name: `${s.name} (${s.code})` }))} currentId={storeId} basePath="/remittance" />
 
       {/*
         ⭐ T-152 — the ceiling, the cadence, and DEF-082's float.
@@ -175,7 +198,9 @@ export default async function RemittancePage({
           ANYTHING unresolved in the org, even 0 at the CURRENT store, so a variance elsewhere is
           counted and visible, never hidden by the store picker. Rows and controls stay
           store-scoped either way (finding 5). */}
+      {/* T-675 (Ian, 4 Dec 2026): the card folds into a compact "!" button so it never covers the days. Nothing typed is kept by these forms, so it starts closed. */}
       {(variances.length > 0 || orgVarianceCount > 0) && (
+        <AttentionDisclosure id="variances" count={variances.length} what={`unresolved remittance ${variances.length === 1 ? 'variance' : 'variances'}`}>
         <section className="space-y-3 rounded-lg border border-warning bg-warning-soft p-4">
           <div className="text-sm text-warning-ink">
             <strong className="font-medium">
@@ -301,79 +326,26 @@ export default async function RemittancePage({
             </form>
           ))}
         </section>
-      )}
-
-      {/* ── Store picker ─────────────────────────────────────────────────────────────── */}
-      {stores.length > 1 && (
-        <form className="flex flex-wrap items-end gap-2 gap-y-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Store</span>
-            <Select name="store" defaultValue={storeId} className="w-full">
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Button type="submit">Show</Button>
-        </form>
+        </AttentionDisclosure>
       )}
 
       {/* ── The end-day reports ──────────────────────────────────────────────────────── */}
-      <section className="space-y-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-medium">End-day reports</h2>
-          <span className="text-sm text-neutral-600 dark:text-neutral-400">
-            Ready to remit:{' '}
-            <span className="font-mono font-medium tabular-nums">{peso(totalRemittable)}</span>
-          </span>
-        </div>
-
-        {days.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Nothing has moved through the cashier yet.
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-            <table className="w-full min-w-[720px] border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 text-right font-medium">Cashier movement</th>
-                  <th className="px-3 py-2 text-right font-medium">Settled</th>
-                  <th className="px-3 py-2 text-right font-medium">Still owed</th>
-                  <th className="px-3 py-2 font-medium">State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {days.map((d) => (
-                  <tr
-                    key={d.businessDate}
-                    className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
-                  >
-                    <td className="px-3 py-2 whitespace-nowrap">
-                      {formatBusinessDayLong(d.businessDate)}
-                      {!d.remittable && (
-                        <span className="ml-2 rounded bg-closed-soft px-1.5 py-0.5 text-xs font-medium text-closed">
-                          {d.salesDayStatus ? `day ${d.salesDayStatus}` : 'no sales day'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
-                      {peso(d.movement)}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
-                      {peso(d.allocated)}
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(d.owed)}</td>
-                    <td className="px-3 py-2 text-xs">{STATE_LABEL[d.state]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className="space-y-4">
+        <h2 className="font-medium">End-day reports</h2>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-semibold">Not yet remitted</h3>
+            <span className="text-sm text-muted">
+              Ready to remit:{' '}
+              <span className="font-mono font-medium tabular-nums">{peso(totalRemittable)}</span>
+            </span>
           </div>
-        )}
+          {days.length === 0 ? (
+            <p className="text-sm text-muted">Nothing has moved through the cashier yet.</p>
+          ) : (
+            <DataTable label="Not yet remitted" columns={dayColumns} rows={notRemitted} rowKey={(d) => d.businessDate} emptyWords="Every day is remitted." />
+          )}
+        </div>
 
         {/* ⚠️ Named rather than hidden: a day with money in it that cannot yet be SETTLED is a
             thing somebody has to act on — verify the sales day — and silently excluding it from
@@ -593,6 +565,13 @@ export default async function RemittancePage({
             Going over the ceiling never blocks a sale or a handover. It shows a warning at the top
             of this page.
           </p>
+        </section>
+      )}
+      {/* T-675: the remitted days sit at the bottom so the days still owed are always the first thing seen. */}
+      {days.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-medium">Remitted days</h2>
+          <DataTable label="Remitted days" columns={dayColumns} rows={remitted} rowKey={(d) => d.businessDate} emptyWords="No day has been remitted yet." pagePrefix="remitted" />
         </section>
       )}
     </Page>
