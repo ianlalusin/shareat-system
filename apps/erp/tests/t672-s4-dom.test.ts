@@ -139,8 +139,8 @@ const data = {
 describe('Items tab - two prices on every row', () => {
   it('shows Store price and the Online price as its rule WITH the peso amount, grouped by category [kills: online price missing / amount missing / no grouping]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
-    expect(host.querySelectorAll('section[aria-label="Drinks"] li').length).toBe(2);
-    expect(host.querySelectorAll('section[aria-label="Sides"] li').length).toBe(1);
+    expect(host.querySelectorAll('section[aria-label="Drinks"] li[id]').length).toBe(2);
+    expect(host.querySelectorAll('section[aria-label="Sides"] li[id]').length).toBe(1);
     const cell = host.querySelector('#row-' + V1 + ' [data-online-cell]');
     expect(text(cell)).toContain('Same as store');
     expect(text(cell)).toContain('₱150');

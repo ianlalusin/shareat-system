@@ -53,14 +53,13 @@ export function SheetEditButton({ id, label }: { id: string; label: string }) {
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 w-full items-center justify-between rounded-[8px] px-2 text-left text-sm hover:bg-canvas"
+      className="inline-flex min-h-11 w-full items-center rounded-[8px] px-2 text-left text-sm hover:bg-canvas"
       onClick={() => {
         close();
         setTimeout(() => openRowEdit(id), 0);
       }}
     >
       {label}
-      <span aria-hidden="true">›</span>
     </button>
   );
 }
@@ -84,14 +83,20 @@ export function RowActions({
   controls,
   phoneMax = 3,
   more,
+  moreOnLaptop,
+  openMore = false,
   children,
 }: {
   controls?: readonly RowControl[];
   phoneMax?: number;
   more?: { name: string; items: readonly SheetItem[] };
+  /** Show the ⋯ button on a laptop too (destructive, rarely used actions live behind it). Default: phone only. */
+  moreOnLaptop?: boolean;
+  /** Start with the ⋯ sheet open (a refused save of an editor inside it came back with typed values, which must be visible). */
+  openMore?: boolean;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(openMore);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:flex-nowrap max-md:gap-x-1 md:contents">
       {children}
@@ -107,15 +112,15 @@ export function RowActions({
             data-row-more
             aria-label={`More actions for ${more.name}`}
             aria-haspopup="dialog"
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden"
+            className={moreOnLaptop ? 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink' : 'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink md:hidden'}
             onClick={() => setOpen(true)}
           >
             <DotsIcon />
           </button>
-          {open && (
-            <Dialog open onClose={() => setOpen(false)} size="sheet" title={more.name}>
+          {(() => {
+            const list = (
               <SheetClose.Provider value={() => setOpen(false)}>
-                <ul data-row-sheet className="flex flex-col gap-1">
+                <ul {...(open ? { 'data-row-sheet': '' } : {})} className="flex flex-col gap-1">
                   {more.items.map((it) => (
                     <li key={it.key} className="flex flex-col gap-0.5">
                       {it.label && (
@@ -129,8 +134,19 @@ export function RowActions({
                   ))}
                 </ul>
               </SheetClose.Provider>
-            </Dialog>
-          )}
+            );
+            // The items always exist in the page, in exactly one place: inside the sheet while it is open, otherwise in a hidden
+            // holder - so the server HTML carries each form (no-JS and typed values survive) and no id/name is ever duplicated.
+            return open ? (
+              <Dialog open onClose={() => setOpen(false)} size="sheet" title={more.name}>
+                {list}
+              </Dialog>
+            ) : (
+              <div hidden data-row-sheet-closed>
+                {list}
+              </div>
+            );
+          })()}
         </>
       )}
     </div>

@@ -4,7 +4,6 @@ import { withOrgPrincipal } from '../expenses/lib';
 import { requirePageAccess } from '../../lib/page-access';
 import { navHrefAllowed } from '../../lib/route-capability';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { FindSetting } from './FindSetting';
 
 export const metadata = { title: 'Settings — Shareat System' };
@@ -53,14 +52,16 @@ export default async function SettingsPage() {
   const held = await withOrgPrincipal(actor.orgId, (tx) => heldCapabilities(tx, actor));
 
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <PageDescription>
+    <Page
+      density="table"
+      title="Settings"
+      description={
+        <>
           Everything you set up for your stores, your company and your team. Changes apply to what is
           recorded from now on; past records stay as they are.
-        </PageDescription>
-      </div>
+        </>
+      }
+    >
 
       {/* T-587 S3: filters the rows below by their visible text (`data-settings-*` hooks); the rows themselves stay server-rendered literals. */}
       <FindSetting />

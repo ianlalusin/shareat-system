@@ -93,7 +93,8 @@ describe('T-592 /settings/sales-channels - the store code is drawn only where it
   it('the page has no settlement wiring or bank-names inputs and no statement-matching section (T-592 R4)', async () => {
     const html = await render([daily, foodpanda, grabNoPlatform]);
     for (const n of ['storeKey', 'matchLabels', 'fileHints', 'bankHints', 'wastageEmailIngestEnabled']) expect(withName(html, n), n).toBe(false);
-    expect(html).not.toContain('<details');
+    // T-674 b1: a settle-later channel keeps its payout wallet, receivable and store code under one "Settlement details" fold; no other fold exists.
+    expect((html.match(/<details/g) ?? []).length).toBe(html.split('Settlement details').length - 1);
     expect(html).not.toContain('Statement matching');
     expect(html).not.toContain('Settlement wiring');
   });

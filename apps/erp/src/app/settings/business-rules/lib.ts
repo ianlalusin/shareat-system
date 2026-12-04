@@ -29,7 +29,7 @@ export interface RulesView {
   readonly today: string;
   /** The day the change form starts on unless the admin picks another. */
   readonly tomorrow: string;
-  readonly groups: readonly { readonly heading: string; readonly items: readonly BusinessRuleItem[] }[];
+  readonly groups: readonly { readonly key: string; readonly heading: string; readonly items: readonly BusinessRuleItem[] }[];
 }
 
 export async function rulesView(actor: Actor): Promise<RulesView> {
@@ -38,7 +38,7 @@ export async function rulesView(actor: Actor): Promise<RulesView> {
   return {
     today,
     tomorrow: addDays(today, 1),
-    groups: RULE_GROUPS.map((g) => ({ heading: g.heading, items: items.filter((i) => i.namespace === g.namespace) })),
+    groups: RULE_GROUPS.map((g) => ({ key: g.namespace, heading: g.heading, items: items.filter((i) => i.namespace === g.namespace) })),
   };
 }
 
