@@ -3,7 +3,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { setBusinessRuleAction } from './actions';
-import { FLAG_OPTIONS, fromWords, inputValue, madeOn, rulesView, sharedDayWinners, showDay, showValue } from './lib';
+import { FLAG_OPTIONS, fromWords, inputValue, lowersStockWords, madeOn, rulesView, sharedDayWinners, showDay, showValue } from './lib';
 import { BUSINESS_RULE_EDIT, ruleRecordId } from './typed-forms';
 import { NAV_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
@@ -104,6 +104,11 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
                     </FormGrid>
                   </EditableRecord>
                 </div>
+                {item.key === 'stock.lower_at_each_sale' && (
+                  <p data-lowers-stock-at className="col-span-2 text-sm font-medium md:col-span-3">
+                    {lowersStockWords(view.lowersStockFlagOn, view.lowersStockAt)}
+                  </p>
+                )}
                 <div className="col-span-2 md:col-span-3">
                   <MoreLine text={item.help}>
                     <Scheduled item={item} winners={sharedDayWinners(item)} />

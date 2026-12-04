@@ -24,7 +24,7 @@
  * NOT exported from the domain barrel: it has no `authorize` (the sale's own `record_sale` gate stands for it), so it must not be reachable from an app.
  */
 import { can, type Actor } from '@shareat/auth';
-import { posMappingRepo, posV2Repo, stockLayersRepo, stockLedgerRepo, stockLocationsRepo, itemsRepo, type Tx } from '@shareat/db';
+import { posMappingRepo, posV2Repo, storesRepo, stockLayersRepo, stockLedgerRepo, stockLocationsRepo, itemsRepo, type Tx } from '@shareat/db';
 import { businessDayRange, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
 import { readPosRules } from '../business-rules/pos-rules';
@@ -36,7 +36,8 @@ import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { cogsCategoryForItemKind } from '../stock/usage-records';
 import type { ConsumedLine } from '../stock/layers';
 import { addQuantity, compareQuantity, quantity, ZERO_QUANTITY, type Quantity } from '../stock/quantity';
-import { ruleInForceAtSale } from './depletion-source';
+import { ruleValue } from '../business-rules/rules';
+import { ruleInForceAtSale, storeReadsMenuRules } from './depletion-source';
 import { lowersStockAtEachSale } from './per-sale-gate';
 import { explodePosSales, type MapLookup, type RecipeLookup } from './plan';
 
@@ -67,6 +68,43 @@ export async function stockLoweredAtSaleOnDay(tx: Tx, orgId: string, storeId: st
 export async function storeLowersStockToday(tx: Tx, actor: Actor, storeId: string): Promise<boolean> {
   if (!(await can(tx, actor, 'record_stock_movement', { storeId }))) return false;
   return lowersStockAtEachSale(tx, actor.orgId, storeId, await businessDateOf(tx, actor.orgId, storeId, undefined));
+}
+
+/** T-673 S3: why a store does or does not lower stock at each sale today, in the three answers a screen can give. */
+export interface SaleStockStatus {
+  /** The org-wide "Lower stock at each sale" setting is On today. */
+  readonly orgFlagOn: boolean;
+  /** This store lowers stock at each sale today (the setting is On AND its usage source is the menu rules AND its new POS is live). */
+  readonly lowers: boolean;
+  /** When the setting is On but this store is not covered: the one thing missing. Null when it lowers, or the setting is Off. */
+  readonly whyNot: 'usage_source' | 'pos_not_live' | null;
+}
+
+/** For the menu page: the store's answer to "does a sale lower stock itself?" and, when not, why. Read-only; the page gate is the control. */
+export async function saleStockStatus(tx: Tx, orgId: string, storeId: string): Promise<SaleStockStatus> {
+  const businessDate = await businessDateOf(tx, orgId, storeId, undefined);
+  const orgFlagOn = (await ruleValue(tx, orgId, 'stock.lower_at_each_sale', businessDate)).flag();
+  if (!orgFlagOn) return { orgFlagOn: false, lowers: false, whyNot: null };
+  if (!(await storeReadsMenuRules(tx, storeId))) return { orgFlagOn, lowers: false, whyNot: 'usage_source' };
+  const lowers = await lowersStockAtEachSale(tx, orgId, storeId, businessDate);
+  return { orgFlagOn, lowers, whyNot: lowers ? null : 'pos_not_live' };
+}
+
+/**
+ * For Settings > Business rules: the stores the setting applies to today, plus the org-wide setting's On/Off word, both read on each ACTIVE store's own business date (pos.business_day_start_hour), so the word
+ * and the list can never disagree about which day "today" is. `flagOn` is true when the setting is On at any active store. A closed store is left out of both.
+ */
+export async function stockLoweringToday(tx: Tx, actor: Actor): Promise<{ stores: { id: string; name: string }[]; flagOn: boolean }> {
+  if (!(await can(tx, actor, 'manage_business_rules', {}))) return { stores: [], flagOn: false };
+  const all = (await storesRepo.listForOrg(tx, actor.orgId)).filter((s) => s.isActive);
+  const stores: { id: string; name: string }[] = [];
+  let flagOn = false;
+  for (const s of all) {
+    const day = await businessDateOf(tx, actor.orgId, s.id, undefined);
+    if ((await ruleValue(tx, actor.orgId, 'stock.lower_at_each_sale', day)).flag()) flagOn = true;
+    if (await lowersStockAtEachSale(tx, actor.orgId, s.id, day)) stores.push({ id: s.id, name: s.name });
+  }
+  return { stores, flagOn };
 }
 
 export interface SaleStockInput {

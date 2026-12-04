@@ -8,7 +8,7 @@
  */
 import { itemsRepo, posMappingRepo, stockLedgerRepo, stockUsageRepo } from '@shareat/db';
 import { listCookUsageForDay, listStoreUsageQueue, listUsageVariances, storeLowersStockToday, type CookUsageLine, type UsageVariance } from '@shareat/domain';
-import type { Actor } from '@shareat/auth';
+import { can, type Actor } from '@shareat/auth';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
 
 export { listStores, withOrgPrincipal };
@@ -123,6 +123,11 @@ export async function usageQueueData(orgId: string, actor: Actor, storeId: strin
     ]);
     return { date, variances, drafts, cooked };
   });
+}
+
+/** T-673 S3: may this viewer follow the Findings link (view_financial_reports at the store)? */
+export async function canOpenFindings(actor: Actor, storeId: string): Promise<boolean> {
+  return withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'view_financial_reports', { storeId }));
 }
 
 /** T-673 S1: does this store lower stock at each sale today? (the banner on the usage screen) */
