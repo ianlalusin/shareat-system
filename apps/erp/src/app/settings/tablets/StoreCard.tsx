@@ -139,9 +139,9 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
           <h3 className="text-sm font-medium">Tablets</h3>
           <div data-cashier-limit className="text-sm">
             {canSetLimit ? (
-              <form action={setCashierLimitAction} className="flex flex-wrap items-center gap-2">
+              <form action={setCashierLimitAction} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="storeId" value={store.id} />
-                <label className="inline-flex items-center gap-2">
+                <label className="flex flex-col gap-1">
                   Cashier tablets signed in at once
                   <Select name="limit" defaultValue={String(cashierLimit)} aria-label="Cashier tablets signed in at once">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
