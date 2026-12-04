@@ -98,6 +98,7 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   stationId: 'st1',
   isAddon: false,
   soldOut: false,
+  soldOutWhy: null,
   soldOutVariantId: null,
   mayFlip: true,
   problems: [],
@@ -106,7 +107,7 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
 });
 const rows: ItemRow[] = [
   item({ variantId: V1, name: 'Coke' }),
-  item({ variantId: V2, name: 'Sprite', storePrice: '120.00', onHand: null, isAddon: true, soldOut: true }),
+  item({ variantId: V2, name: 'Sprite', storePrice: '120.00', onHand: null, isAddon: true, soldOut: true, soldOutWhy: { auto: false, by: 'Ana', at: '2:05 pm' } }),
   item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides', storePrice: '80.00', slots: [{ daypartId: null, daypartName: null, amount: '80.00', bundleHeads: null, extraHeadAmount: null }] }),
 ];
 const data = {
@@ -157,7 +158,7 @@ describe('Items tab - two prices on every row', () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const sprite = host.querySelector(`#row-${V2}`)!;
     expect(text(sprite)).toContain('Add-on');
-    expect(text(sprite)).toContain('Sold out today');
+    expect(text(sprite)).toContain('Sold out');
     expect(sprite.querySelector('[role="switch"][aria-label="Sprite is an add-on"]')?.getAttribute('aria-checked')).toBe('true');
     expect(sprite.querySelector('[role="switch"][aria-label="Sprite sold out today"]')?.getAttribute('aria-checked')).toBe('true');
     const coke = host.querySelector(`#row-${V1}`)!;

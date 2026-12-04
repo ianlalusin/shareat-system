@@ -72,7 +72,10 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
       {perSale && (
         <Banner tone="info">
           This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is no daily POS usage pull for it and nothing to wait for.
-          This applies to stores that read their usage from the menu rules and sell on the new POS, when the Lower stock at each sale setting is On.
+          This applies to stores that read their usage from the menu rules and sell on the new POS, when the Lower stock at each sale setting is On.{' '}
+          <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
+            See sales that sold more than the stock
+          </Link>
         </Banner>
       )}
 

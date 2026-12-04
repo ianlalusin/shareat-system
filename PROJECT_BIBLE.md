@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1850` 13. Decision log
-- `1851–1870` 14. Amendment protocol
-- `1871–1875` 15. Engineering standards — the industry practices this project follows
-  - `1876–1881` 15.1 Build order: walking skeleton first
-  - `1882–1893` 15.2 Golden-master testing — the most important practice here
-  - `1894–1902` 15.3 Strangler Fig, not big-bang cutover
-  - `1903–1907` 15.4 No dual-write
-  - `1908–1916` 15.5 Expand/contract migrations
-  - `1917–1925` 15.6 Observability from day zero, not later
-  - `1926–1930` 15.7 CI gates
-  - `1931–1935` 15.8 Backups and a tested restore
-  - `1936–1940` 15.9 Twelve-Factor config
-  - `1941–1948` 15.10 Append-only ledgers — but not event sourcing
-  - `1949–1953` 15.11 Defence in depth
-  - `1954–1982` 15.12 Skills are lenses, not assurance
-  - `1983–1989` 15.13 Reconciliation is a permanent feature
-- `1990–1994` 16. The accounting spine
-  - `1995–2026` 16.0 What we are actually fixing — the diagnosis
-  - `2027–2070` 16.1 The ten invariants — non-negotiable
-  - `2071–2085` 16.2 The oracle: how "correct" is tested
-  - `2086–2107` 16.3 The model — header + lines, not legs
-  - `2108–2127` 16.4 Deliberately simpler than ERPNext
-  - `2128–2197` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2198–2222` 16.6 What v1 already gets right — preserve the intent
-  - `2223–2244` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2245–2259` 16.8 What v1's accounting already gets right
-  - `2260–2303` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2304–2354` 16.10 Posting patterns — one canonical pattern per business event
-  - `2355–2387` 16.11 Inventory's accounting integration
+- `1350–1851` 13. Decision log
+- `1852–1871` 14. Amendment protocol
+- `1872–1876` 15. Engineering standards — the industry practices this project follows
+  - `1877–1882` 15.1 Build order: walking skeleton first
+  - `1883–1894` 15.2 Golden-master testing — the most important practice here
+  - `1895–1903` 15.3 Strangler Fig, not big-bang cutover
+  - `1904–1908` 15.4 No dual-write
+  - `1909–1917` 15.5 Expand/contract migrations
+  - `1918–1926` 15.6 Observability from day zero, not later
+  - `1927–1931` 15.7 CI gates
+  - `1932–1936` 15.8 Backups and a tested restore
+  - `1937–1941` 15.9 Twelve-Factor config
+  - `1942–1949` 15.10 Append-only ledgers — but not event sourcing
+  - `1950–1954` 15.11 Defence in depth
+  - `1955–1983` 15.12 Skills are lenses, not assurance
+  - `1984–1990` 15.13 Reconciliation is a permanent feature
+- `1991–1995` 16. The accounting spine
+  - `1996–2027` 16.0 What we are actually fixing — the diagnosis
+  - `2028–2071` 16.1 The ten invariants — non-negotiable
+  - `2072–2086` 16.2 The oracle: how "correct" is tested
+  - `2087–2108` 16.3 The model — header + lines, not legs
+  - `2109–2128` 16.4 Deliberately simpler than ERPNext
+  - `2129–2198` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2199–2223` 16.6 What v1 already gets right — preserve the intent
+  - `2224–2245` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2246–2260` 16.8 What v1's accounting already gets right
+  - `2261–2304` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2305–2355` 16.10 Posting patterns — one canonical pattern per business event
+  - `2356–2388` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1847,6 +1847,7 @@ just a patch.**
 | 514 | 2026-12-03 | **EACH SALE LOWERS STOCK AT ONCE (T-673 S1, no migration).** Ian, asked how an item becomes unavailable when there is no inventory: *"the inventory must link so it automatically becomes unavailable when no inventory"*; of the options he ruled **"Count each sale live"**, then **"Yes, build it"**. | **Built:** in `completeSale` (online and the tablet inbox replay), in the sale's own transaction, every receipt line from an à la carte / add-on session line (`kind = item`) with a direct or recipe rule in force at the sale's time writes one `usage` movement per (receipt line, item) (source `pos_sale_line`, source id = the receipt line id, unique pair key) through `consume()` (FIFO layers relieved) plus the same consumption entry a posted usage record makes (Dr COGS · Cr inventory, source `pos_sale_usage`, one per receipt per account and category), at the store's DEFAULT room, with the pull's own explosion maths. **Rulings (BOSS, 3 Dec, after the builder stopped on blockers):** (1) **CLAMP, not negative** — the ledger forbids negative on-hand (deferred trigger 0063/0142) and FIFO layers depend on it, so a sale takes at most what is on hand and the layers hold; the shortfall is audited (`pos.sale_stock_short`, sold vs taken) and derived into the finding *"<item>: sold more than the stock at <store> — receive the delivery or count it"*, one per item per day. **A sale is never refused or rolled back for stock:** the stock work runs in a savepoint, any error rolls back only it and is audited (`pos.sale_stock_failed`, finding "Could not lower stock for <item> on receipt <n>: <reason>"). A recipe line whose unit cannot be converted (only g↔kg, ml↔L) takes nothing and is audited (`pos.sale_stock_needs_setup`), one finding per store and item. (2) **The setting needs no migration:** the org-wide flag `stock.lower_at_each_sale` (business rule, Settings › Business rules › Stock, default OFF), effective only for a store whose stock usage source is the menu rules AND whose new POS is live from a date on or before the sale's business date. (3) **No double counting:** such a store-day is refused by the daily pull plan ("<store> lowers stock at each sale, so <day>'s usage is already counted…") and its pull drafts are left to a manager by the 14:00 auto-post; the Usage & wastage screen says "This store lowers stock at each sale". (4) Findings are derived from `audit_log` rows, no new table. **Not in S1:** the auto sold-out switch and its clear (S2, migration 0309), the screens (S3). Refunds/voids after payment keep Ian's earlier ruling: no automatic restock. | Yes: code only, no migration. Switch Settings › Business rules › Stock › Lower stock at each sale back to Off and sales stop lowering stock from that day; movements already written stay as ordinary usage. |
 | 515 | 2026-12-04 | **THE ONE-LOOK KIT, BUILT ONCE (T-674 S0, no migration).** Ian, 3 Dec 2026: *"can this be the same layout for the whole erp? table, tabs, buttons, etc i like that to be the overall look of course excluding dashboard and staff page that i customized"*. **Built, by promoting the T-672 pieces rather than copying them**, in `components/ui/`: `PageHeader` (the shell's, re-exported; new `wrapActions` makes the phone buttons wrap in a row under the title instead of the T-652 swipe strip that clipped the menu's links; off by default, so every page not yet moved keeps T-652), `StorePicker` (was the menu's; now takes `basePath` / `param` / `params` / `remember`; buttons up to 4, dropdown 5+, search 9+, phone always dropdown) with `RememberStore`, `Tabs` (new: counts, yellow attention count, `?tab=` in the URL), `Toolbar` (was `ListToolbar`), `DataTable` (new: ~52px rows, group header rows, sticky header, numeric columns right-aligned tabular, loading / error / empty in words, stacked on a phone), `InlineCell` (new: click, type, Enter saves, Escape cancels, refusal in words), `Switch` (was `ToggleSwitch`), `RowActions` (was `RowControls`; max 3 quick controls + the ⋯ sheet), `StatusBadge` (was `NeedsSetupBadge`; now also Ready and Off), `EditDialog` (new: header, attention box, form body, sticky Cancel / Save), `BulkBar` (new: ticked rows, preview line, one action). The menu page imports the kit; `/menu` looks the same at 1280 and 390 apart from the header links now wrapping under the title. A development-only `/dev/kit` page (404 in production) shows every piece. | One look for ~150 pages needs one set of pieces first; building them from the approved menu avoids a rival copy. Rollout batches follow `docs/tasks/674-*` (settings first). | Yes: code only, no migration. Tests: `t674-s0-kit-dom.test.ts` (20 cases, 19 mutants all red). |
 | 516 | 2026-12-04 | **AN ITEM IS SOLD OUT BY ITSELF WHEN ITS STOCK HITS ZERO (T-673 S2, MIGRATION 0309).** Ian, 3 Dec: *"the inventory must link so it automatically becomes unavailable when no inventory"* (with row 514's "Count each sale live"). | **Built:** `menu_sold_out.reason` (`manual` default, or `auto_stock`) + the `sold_out_day_start` scheduler job (HOURLY, never a fixed clock time: a store is swept once per business date, only after its own `pos.business_day_start_hour` has passed, Ian ruling 4 Dec; recorded as a `swept` notice in the job's own run row, no new column). `stock/auto-sold-out.ts` marks an à-la-carte / add-on SIZE whose rule in force is direct or recipe and whose direct stock item or ANY recipe ingredient has a STORE-WIDE on-hand (sum across rooms) of 0 or less — for the store's BUSINESS day (the day starts at `pos.business_day_start_hour`, not midnight) — set by the org's existing system person ("POS usage pull (system)"), audited `menu.sold_out_auto_set`, tablets told through the existing state bump. It runs after each paid sale (`sale.ts`, its own savepoint: a failure never touches the sale), after any non-sale stock-out, and once per store per business date by the hourly sweep. Every multi-row stock writer settles ONCE per call on the NET state (`withSoldOutBatch` in `record-movement.ts`): one gate read per store per batch, no transient-zero mark-and-clear noise; only the sizes that use a touched item are read; a swallowed hook failure is logged with its store and items. A staff "Sold out" pressed over a system mark clears that system row as the person and writes a MANUAL row, so the next stock-in never un-sells staff's mark. Only where `lowersStockAtEachSale` (org flag, menu-rules source, new POS live). An item the store has NEVER moved is untracked and never marked. **Auto clear:** ONE hook, `stock/record-movement.ts` — every domain stock writer (delivery receipt, transfers, count adjustment, production, returns, consume) now calls `recordMovement`, not `insertMovement` (a unit guard enforces it) — a stock-in clears the system's `auto_stock` rows that no longer depend on a zero (audited `menu.sold_out_auto_cleared`); a `manual` row is NEVER cleared by the system. **Staff override (spec rule 7):** a person's "Available again" is the override and its `cleared_at` is the override time; the system does not re-mark that size that business day unless a sale or stock-out happens AFTER it (a sale's own device time is compared, so an offline replay of an earlier sale does not undo it); the system's own clear is not an override. The migration needs no new actor or override column: the existing system person and a person's `cleared_at` carry both. A non-sale stock-out (wastage, transfer out, a count down) also evaluates, because rule 7 speaks of "another sale or stock-out". Risk Ian was told (spec): zero is only as true as deliveries and counts — a delivery not received in the ERP makes a false zero; staff tap "Available again" and the manager is told to receive or count. S3 (screens: stock column, the auto/manual badge) is not built. | Yes - stop the job's timer and unset `stock.lower_at_each_sale`; `reason` is inert. |
+| 517 | 2026-12-04 | **THE SCREENS SAY WHY AN ITEM IS SOLD OUT, AND WHERE EACH STORE STANDS (T-673 S3, no migration).** Ian (T-673 spec S3; BOSS rulings, 4 Dec): the menu shows, per row and per store, why an item is sold out and whether a sale lowers stock here, in plain words, and the usage page and Findings lead to the fix. | **Built:** À la carte & add-ons tab: live on-hand (dash when untracked); a system-marked row reads "Sold out · stock 0", a person's reads "Sold out" with who and when on hover; "Available again" on an automatic row is the existing clear (rule 7) and the row says it goes sold out again at the next sale if stock is still 0. Menu page notice per store ("This store lowers stock at each sale", or the one missing thing - usage source not the menu rules / new POS not live - with a link to the page that fixes it); Settings > Business rules lists the stores the setting covers today; the usage page notice links to `/findings?store=…&only=saleStock`; the three S1 findings carry a fix link (receive a delivery, count, open the recipes). Reads only: `saleStockStatus`, `storesLoweringStockToday`, `soldOutRepo.activeWhy`. A failed auto sold-out hook is logged, not audited, so no finding is derived for it (left for a ruling). | Yes - revert the commit; nothing is stored. |
 
 ## 14. Amendment protocol
 

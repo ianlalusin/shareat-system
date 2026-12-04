@@ -3,7 +3,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
 import { setBusinessRuleAction } from './actions';
-import { FLAG_OPTIONS, fromWords, inputValue, madeOn, rulesView, sharedDayWinners, showValue } from './lib';
+import { FLAG_OPTIONS, fromWords, inputValue, lowersStockWords, madeOn, rulesView, sharedDayWinners, showValue } from './lib';
 import { BUSINESS_RULE_EDIT, ruleRecordId } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -60,6 +60,11 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
                   <div className="min-w-0 flex-1 basis-64">
                     <h3 className="text-base font-medium">{item.label}</h3>
                     <p className="mt-1 max-w-prose text-sm text-neutral-600 dark:text-neutral-400">{item.help}</p>
+                    {item.key === 'stock.lower_at_each_sale' && (
+                      <p data-lowers-stock-at className="mt-1 text-sm font-medium">
+                        {lowersStockWords(inputValue('flag', item.current) === '1', view.lowersStockAt)}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <p>

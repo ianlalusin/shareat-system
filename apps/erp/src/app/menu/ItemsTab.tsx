@@ -23,6 +23,12 @@ function Status({ row }: { row: ItemRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
+/** WHY a row is sold out: the system did it at zero stock ("Sold out · stock 0"), or a person did (their name and the time on hover). */
+export function SoldOutBadge({ why }: { why: ItemRow['soldOutWhy'] }) {
+  if (why?.auto) return <span title="Sold out by itself: the stock at this store reached 0. It clears when stock arrives."><Badge tone="warning" label="Sold out · stock 0" className="whitespace-nowrap" /></span>;
+  return <span title={why ? `Marked sold out by ${why.by} at ${why.at}.` : 'Marked sold out today.'}><Badge tone="warning" label="Sold out" className="whitespace-nowrap" /></span>;
+}
+
 function priceLock(d: OnePageData, r: ItemRow): string | null {
   if (!d.canPrice) return 'You can see prices here but not change them.';
   if (!r.mayFlip) return PAIR_WORDS;
@@ -93,7 +99,7 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
       key: 'soldout',
       node: (
         <div className={cell(8)}>
-          <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} lockedBecause={data.canSell ? null : 'Only people who take orders at this store can mark an item sold out.'} />
+          <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} auto={r.soldOutWhy?.auto === true} lockedBecause={data.canSell ? null : 'Only people who take orders at this store can mark an item sold out.'} />
         </div>
       ),
     },
@@ -139,7 +145,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                             {r.name}
                           </RowNameLink>
                           {r.isAddon && <Badge tone="info" label="Add-on" />}
-                          {r.soldOut && <Badge tone="warning" label="Sold out today" />}
+                          {r.soldOut && <SoldOutBadge why={r.soldOutWhy} />}
                         </div>
                         <p className="truncate text-xs text-muted md:hidden">{`Online ${r.online.text}${r.online.amount ? ` ₱${r.online.amount.replace(/\.00$/, '')}` : ''} · Stock ${stockWords(r.onHand, r.onHandUnit)}`}</p>
                       </div>
@@ -156,7 +162,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
                         { key: 'online', label: 'Online price', value: `${r.online.text}${r.online.amount ? ` · ₱${r.online.amount.replace(/\.00$/, '')}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={r.name} variantIds={[r.variantId]} view={r.online} storePrice={r.storePrice} lockedBecause={priceLock(data, r)} /> },
                         { key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === r.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} /> },
                         { key: 'addon', label: 'Add-on', node: <AddonSwitch itemId={r.itemId} name={r.name} on={r.isAddon} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> },
-                        { key: 'soldout', label: 'Sold out today', node: <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} lockedBecause={data.canSell ? null : 'Only people who take orders at this store can mark an item sold out.'} /> },
+                        { key: 'soldout', label: 'Sold out today', node: <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} auto={r.soldOutWhy?.auto === true} explain lockedBecause={data.canSell ? null : 'Only people who take orders at this store can mark an item sold out.'} /> },
                         { key: 'edit', node: <SheetEditButton id={r.itemId} label="Edit item" /> },
                       ] satisfies SheetItem[],
                     }}

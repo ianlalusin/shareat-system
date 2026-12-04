@@ -4,7 +4,8 @@
  * (`stockLedgerRepo.onHandByItemInStore`), today's sold-out marks, and the online rows (`menuRepo.offersInForce`). No authorization here: the page gates the store and
  * every write is gated again in the domain.
  */
-import { itemsRepo, menuRepo, stockLedgerRepo, type Tx } from '@shareat/db';
+import { itemsRepo, menuRepo, soldOutRepo, stockLedgerRepo, type Tx } from '@shareat/db';
+import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { isSoldOut, soldOutToday, type SellsItem, type StoreSells } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { flavourSetupWords, listScope, type StockSellability } from './items-helpers';
@@ -33,6 +34,8 @@ export interface ItemRow {
   stationId: string | null;
   isAddon: boolean;
   soldOut: boolean;
+  /** T-673 S3: WHY it is sold out. 'auto' = the system marked it at zero stock; otherwise a person did, with their name and the time. Null when not sold out. */
+  soldOutWhy: { auto: boolean; by: string; at: string } | null;
   /** The sold-out mark's size: set only when the dish has several sizes, so marking one size never greys another. */
   soldOutVariantId: string | null;
   /** Prices are a super admin's at a store that prices by menu hours: the cell says so. */
@@ -81,7 +84,8 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
   const alacarte = sells.items.filter((x) => x.itemType === 'a_la_carte');
   const variantIds = alacarte.flatMap((x) => x.variants.map((v) => v.variantId));
   const rules = await menuRepo.rulesInForce(tx, orgId, variantIds);
-  const { marks } = await soldOutToday(tx, orgId, store.id);
+  const { marks, businessDate } = await soldOutToday(tx, orgId, store.id);
+  const whyMarks = await soldOutRepo.activeWhy(tx, orgId, store.id, businessDate);
   const catalogItem = new Map(catalog.items.map((c) => [c.id, c]));
   const categoryName = new Map(sells.categories.map((c) => [c.id, c.name]));
   // Two batched reads for every stock item a "direct" rule links to (was one query per dish).
@@ -144,6 +148,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         stationId: i.stationOf(it.itemId),
         isAddon: meta.soldInPackageSession,
         soldOut: isSoldOut(marks, it.itemId, v.variantId),
+        soldOutWhy: soldOutWhyOf(whyMarks, it.itemId, v.variantId),
         soldOutVariantId: many ? v.variantId : null,
         mayFlip: i.canPrice && (i.canPair || !structural),
         problems,
@@ -212,4 +217,12 @@ export async function loadFlavours(tx: Tx, orgId: string, store: { id: string; n
       setupWords: flavourSetupWords(store.name, live.has(v.id), [...(packagesTicking.get(v.id) ?? [])].sort()),
     })),
   };
+}
+
+/** The mark that sold this size out (its own size, else the whole item), as words for the row: who and when, and whether the system did it. A person's mark wins over an automatic one. */
+export function soldOutWhyOf(marks: readonly soldOutRepo.SoldOutWhy[], itemId: string, variantId: string): ItemRow['soldOutWhy'] {
+  const mine = marks.filter((m) => m.menuItemId === itemId && (m.variantId === null || m.variantId === variantId));
+  const m = mine.find((x) => x.reason !== 'auto_stock') ?? mine[0];
+  if (!m) return null;
+  return { auto: m.reason === 'auto_stock', by: m.setByName, at: formatBusinessDateTime(m.setAt, { hour: 'numeric', minute: '2-digit' }) };
 }

@@ -188,7 +188,10 @@ export function AddonSwitch({ itemId, name, on, lockedBecause }: { itemId: strin
   );
 }
 
-export function SoldOutSwitch({ storeId, itemId, variantId, name, soldOut, lockedBecause }: { storeId: string; itemId: string; variantId: string | null; name: string; soldOut: boolean; lockedBecause: string | null }) {
+/** T-673 rule 7: pressing "Available again" on a row the system sold out is the staff override, and the next sale sells it out again if stock is still 0. Ian should know. */
+export const AUTO_CLEAR_NOTE = 'It goes sold out again at the next sale if stock is still 0.';
+
+export function SoldOutSwitch({ storeId, itemId, variantId, name, soldOut, lockedBecause, auto = false, explain = false }: { storeId: string; itemId: string; variantId: string | null; name: string; soldOut: boolean; lockedBecause: string | null; auto?: boolean; explain?: boolean }) {
   const { pending, error, run } = useAnswer();
   const flip = (): void => {
     const fd = new FormData();
@@ -199,8 +202,13 @@ export function SoldOutSwitch({ storeId, itemId, variantId, name, soldOut, locke
     run(() => soldOutTodayAction(fd));
   };
   return (
-    <div className="flex flex-col items-start">
+    <div className="flex flex-col items-start" {...(auto && soldOut ? { title: `Sold out by itself because stock is 0. Switch off to make it available again. ${AUTO_CLEAR_NOTE}`, 'data-auto-sold-out': '' } : {})}>
       <Switch on={soldOut} label={`${name} sold out today`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+      {auto && soldOut && explain && (
+        <p data-auto-clear-note className="max-w-56 text-xs text-muted">
+          {AUTO_CLEAR_NOTE}
+        </p>
+      )}
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}

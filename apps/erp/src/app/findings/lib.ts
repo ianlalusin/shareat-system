@@ -180,3 +180,24 @@ export async function scorecardFor(orgId: string, range: { from: string; to: str
     return { card, storeName: new Map(stores.map((s) => [s.id, `${s.code} — ${s.name}`])) };
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// T-673 S3 - the sale-stock findings: a filter the usage page links to, and where each one is fixed
+// ---------------------------------------------------------------------------------------------
+
+/** The findings S1 derives from a sale that could not fully lower stock. Not tied to a month: they show for the last 7 days. */
+export const SALE_STOCK_KINDS: readonly string[] = ['saleStockShort', 'saleStockFailed', 'saleStockNeedsSetup'];
+
+/** `?only=saleStock` keeps just those; `?store=` keeps one store's findings. Anything else is ignored (an unknown value never hides findings). */
+export function filterFindings<T extends { kind: string; storeId: string | null }>(rows: readonly T[], f: { store?: string | undefined; only?: string | undefined }): T[] {
+  return rows.filter((r) => (f.only !== 'saleStock' || SALE_STOCK_KINDS.includes(r.kind)) && (!f.store || r.storeId === f.store));
+}
+
+/** The page that fixes a finding, for the kinds that have one. A short sale is fixed by receiving the delivery or counting; a recipe by correcting its unit. */
+export function findingFixLinks(kind: string, storeId: string | null): { label: string; href: string }[] {
+  const at = storeId ? `?store=${storeId}` : '';
+  if (kind === 'saleStockShort') return [{ label: 'Receive a delivery', href: `/inventory/deliveries${at}` }, { label: 'Count the stock', href: `/inventory/counts${at}` }];
+  if (kind === 'saleStockFailed') return [{ label: 'Count the stock', href: `/inventory/counts${at}` }];
+  if (kind === 'saleStockNeedsSetup') return [{ label: 'Open the recipes', href: '/inventory/cookbook' }];
+  return [];
+}

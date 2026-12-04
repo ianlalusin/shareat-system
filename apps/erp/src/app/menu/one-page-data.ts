@@ -5,7 +5,7 @@
  */
 import { can, type Actor } from '@shareat/auth';
 import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
-import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, type SellsItem, type SellsSlot } from '@shareat/domain';
+import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, saleStockStatus, type SaleStockStatus, type SellsItem, type SellsSlot } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { routingOrder } from './hours-kitchen-helpers';
 import { listOverviewItems } from './lib';
@@ -143,6 +143,8 @@ export interface OnePageData {
   canManage: boolean;
   /** `record_sale` at this store: may mark an item sold out today. */
   canSell: boolean;
+  /** T-673 S3: does a sale at this store lower stock itself today, and if the setting is On but this store is not covered, why. */
+  saleStock: SaleStockStatus;
   otherStores: { id: string; name: string }[];
   packages: PackageRow[];
   refills: RefillRow[];
@@ -178,6 +180,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     can(tx, actor, 'manage_menu', {}),
     can(tx, actor, 'record_sale', { storeId: store.id }),
   ]);
+  const saleStock = await saleStockStatus(tx, actor.orgId, store.id);
   const offers = await menuRepo.offersInForce(tx, store.id, await menuRepo.dbNow(tx));
   const canPair = canPrice && (await can(tx, actor, 'pair_menu_dayparts', {}));
   const hours = daypartRows.filter((d) => d.status === 'active');
@@ -355,6 +358,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     canKitchen,
     canManage,
     canSell,
+    saleStock,
     otherStores: stores.filter((x) => x.id !== store.id),
     packages,
     refills: refillRowsFull,
