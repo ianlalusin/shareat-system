@@ -34,7 +34,7 @@ afterAll(async () => {
 // the fourteen new tables, and what each is allowed to UPDATE (R1-R13 "Column UPDATE grant")
 // ---------------------------------------------------------------------------------------------
 const UPDATABLE: Readonly<Record<string, readonly string[]>> = {
-  pos_stores: ['mode', 'live_from', 'state_version', 'changed_by', 'changed_at', 'refill_cooldown_seconds', 'refill_kitchen_minutes', 'refill_first_serving_minutes', 'refill_timings_set'], // T-669 (0304) added the four refill columns
+  pos_stores: ['mode', 'live_from', 'state_version', 'changed_by', 'changed_at', 'refill_cooldown_seconds', 'refill_kitchen_minutes', 'refill_first_serving_minutes', 'refill_timings_set', 'max_cashier_sessions'], // T-669 (0304) added the four refill columns; T-676 (0310) max_cashier_sessions
   pos_stands: ['name', 'status', 'updated_at'],
   pos_terminals: ['pairing_id', 'updated_at', 'receipt_paper_mm', 'receipt_copies', 'auto_print_receipt'],
   table_sessions: ['heads_cashier', 'heads_server', 'status', 'voided_by', 'voided_at_device', 'void_reason', 'voided_offline'],

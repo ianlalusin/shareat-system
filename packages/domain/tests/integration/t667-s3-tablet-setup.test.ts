@@ -16,9 +16,9 @@ import { buildPosSnapshot } from '../../src/pos/snapshot';
 afterAll(closeAll);
 
 type Actor = Fx['admin'];
-const setUp = (f: Fx, actor: Actor, o: { label?: string; storeId?: string; deviceToken?: string | null; replaceConfirm?: string } = {}) =>
+const setUp = (f: Fx, actor: Actor, o: { label?: string; storeId?: string; deviceToken?: string | null; replaceConfirm?: string; replacePairingId?: string | null } = {}) =>
   asOrg(f.orgId, (tx) =>
-    setUpStoreTablet(tx, actor, { storeId: o.storeId ?? f.storeId, label: o.label ?? 'Counter 2', deviceToken: o.deviceToken ?? null, replaceConfirm: o.replaceConfirm ?? '' }),
+    setUpStoreTablet(tx, actor, { storeId: o.storeId ?? f.storeId, label: o.label ?? 'Counter 2', deviceToken: o.deviceToken ?? null, replacePairingId: o.replacePairingId ?? null, replaceConfirm: o.replaceConfirm ?? '' }),
   );
 const liveLabel = async (f: Fx) =>
   (await sql<{ label: string }[]>`select label from pos_tablet_pairings where store_id = ${f.storeId} and revoked_at is null`)[0]?.label ?? null;
@@ -53,20 +53,21 @@ describe('S3 set-up gives the tablet its cash register', () => {
     expect(await liveLabel(f)).toBe('Counter 1');
   });
 
-  it('a removed tablet leaves its register free: the store\'s ONLY free register is taken, not a new number', async () => {
+  it('T-676 R2: a removed tablet leaves its register free, and ADDING a tablet does NOT pick that orphan up: it gets the next number', async () => {
     const f = await fixture();
     await sql`update pos_tablet_pairings set revoked_at = now(), revoked_by = ${f.adminId}, revoke_reason = 'un-paired by a manager' where id = ${f.pairingId}`;
     const before = await tills(f);
     const out = await setUp(f, f.manager);
-    expect(out.terminalId).toBe(before[0]!.id);
-    expect((await tills(f)).map((t) => [t.terminal_no, t.pairing_id])).toEqual([[1, out.pairingId]]);
+    expect(out.terminalId, 'mutant: pickRegister takes the only free till').not.toBe(before[0]!.id);
+    expect(out.terminalNo).toBe(2);
+    expect((await tills(f)).map((t) => [t.terminal_no, t.pairing_id])).toEqual([[1, f.pairingId], [2, out.pairingId]]);
   });
 
   it('a replacement inherits the replaced tablet\'s register N, so the receipt series continues (same register row, no new number)', async () => {
     const f = await fixture();
     await sql`update pos_terminals set terminal_no = 3 where store_id = ${f.storeId}`;
     const before = (await tills(f))[0]!;
-    const out = await setUp(f, f.manager, { label: 'Spare tablet', replaceConfirm: await liveLabel(f).then((l) => `  ${l!.toUpperCase()} `) });
+    const out = await setUp(f, f.manager, { label: 'Spare tablet', replacePairingId: f.pairingId, replaceConfirm: await liveLabel(f).then((l) => `  ${l!.toUpperCase()} `) });
     expect(out.terminalNo).toBe(3);
     expect(out.replaced?.id).toBe(f.pairingId);
     const after = await tills(f);
@@ -78,7 +79,7 @@ describe('S3 set-up gives the tablet its cash register', () => {
     const f = await fixture();
     await sql`insert into pos_terminals (org_id, store_id, terminal_no, created_by) values (${f.orgId}, ${f.storeId}, 2, ${f.adminId})`;
     const own = (await tills(f)).find((t) => t.terminal_no === 1)!;
-    const out = await setUp(f, f.manager, { label: 'Spare tablet', replaceConfirm: (await liveLabel(f))! });
+    const out = await setUp(f, f.manager, { label: 'Spare tablet', replacePairingId: f.pairingId, replaceConfirm: (await liveLabel(f))! });
     expect(out.terminalId, 'mutant: the replaced tablets register was not inherited').toBe(own.id);
     expect((await tills(f)).map((t) => [t.terminal_no, t.pairing_id])).toEqual([[1, out.pairingId], [2, null]]);
   });
@@ -109,7 +110,7 @@ describe('S3 who may set a tablet up (capability pair_pos_tablet, store-scoped; 
     const f = await fixture();
     const before = await pairingCount(f);
     for (const who of [f.managerOther, f.counter]) {
-      const err = await setUp(f, who, { replaceConfirm: await liveLabel(f) as string }).then(() => null, (e: unknown) => e);
+      const err = await setUp(f, who, { replacePairingId: f.pairingId, replaceConfirm: await liveLabel(f) as string }).then(() => null, (e: unknown) => e);
       expect(err, 'mutant: set-up did not check the capability at the store').toBeInstanceOf(AuthorizationError);
     }
     expect(await pairingCount(f)).toBe(before);
@@ -119,7 +120,7 @@ describe('S3 who may set a tablet up (capability pair_pos_tablet, store-scoped; 
   it('✗ the refusal comes BEFORE the replace check: another store\'s manager is never told the live tablet\'s name', async () => {
     const f = await fixture();
     // wrong confirm on purpose: the retype sentence would name the tablet; an authorization refusal must win
-    const err = await setUp(f, f.managerOther, { replaceConfirm: 'wrong' }).then(() => null, (e: unknown) => e);
+    const err = await setUp(f, f.managerOther, { replacePairingId: f.pairingId, replaceConfirm: 'wrong' }).then(() => null, (e: unknown) => e);
     expect(err, 'mutant: authorize moved after the retype check').toBeInstanceOf(AuthorizationError);
     expect(String((err as Error).message)).not.toContain(String(await liveLabel(f)));
   });
@@ -131,11 +132,11 @@ describe('S3 replacing a live tablet needs its name retyped', () => {
     const live = (await liveLabel(f))!;
     const before = await pairingCount(f);
     for (const bad of ['', 'Malvar counter', `${live}x`]) {
-      await expectRefusal(setUp(f, f.manager, { replaceConfirm: bad }), new RegExp(`already has a tablet, "${live}"`)); // mutant: any retype accepted
+      await expectRefusal(setUp(f, f.manager, { replacePairingId: f.pairingId, replaceConfirm: bad }), `Type the tablet's name exactly ("${live}") to replace it.`); // mutant: any retype accepted
     }
     expect(await pairingCount(f)).toBe(before);
     expect(await liveLabel(f)).toBe(live);
-    await expect(setUp(f, f.manager, { label: 'Next', replaceConfirm: `  ${live.toUpperCase()}  ` })).resolves.toMatchObject({ replaced: { id: f.pairingId } });
+    await expect(setUp(f, f.manager, { label: 'Next', replacePairingId: f.pairingId, replaceConfirm: `  ${live.toUpperCase()}  ` })).resolves.toMatchObject({ replaced: { id: f.pairingId } });
     expect(await liveLabel(f)).toBe('Next');
   });
 });
@@ -144,7 +145,7 @@ describe('S3 a set-up tablet stays set up (Ian, 30 Nov 2026)', () => {
   it('a browser whose cookie names a LIVE tablet is refused with the sentence, even for an admin; nothing is written', async () => {
     const f = await fixture();
     const before = await pairingCount(f);
-    const err = await setUp(f, f.admin, { deviceToken: f.pairingToken, replaceConfirm: await liveLabel(f) as string }).then(() => null, (e: unknown) => e);
+    const err = await setUp(f, f.admin, { deviceToken: f.pairingToken, replacePairingId: f.pairingId, replaceConfirm: await liveLabel(f) as string }).then(() => null, (e: unknown) => e);
     expect(err, 'mutant: the live-cookie check was skipped').toBeInstanceOf(RefusalError);
     expect((err as RefusalError).userMessage).toBe(tabletAlreadySetUpSentence(f.storeName, (await liveLabel(f))!));
     expect((err as RefusalError).userMessage).toMatch(/remove it on the Tablets page \(any device\) first/);
@@ -155,7 +156,7 @@ describe('S3 a set-up tablet stays set up (Ian, 30 Nov 2026)', () => {
     const f = await fixture();
     const label = (await liveLabel(f))!;
     await asOrg(f.orgId, (tx) => unpairPosTablet(tx, f.admin, { pairingId: f.pairingId, confirmLabel: label }));
-    await expect(setUp(f, f.admin, { deviceToken: f.pairingToken })).resolves.toMatchObject({ terminalNo: 1 });
+    await expect(setUp(f, f.admin, { deviceToken: f.pairingToken })).resolves.toMatchObject({ terminalNo: 2 });
   });
 
   it('an old revoked cookie, an unknown cookie and no cookie never block set-up', async () => {

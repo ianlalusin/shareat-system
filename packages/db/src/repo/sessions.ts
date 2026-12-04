@@ -387,3 +387,57 @@ export async function endAllForDevice(tx: Tx, deviceId: string, reason: SessionE
     .returning({ id: sessions.id });
   return ended.length;
 }
+
+// -------------------------------------------------------------------------------------
+// T-676 - several cashier tablets per store, N signed in at once
+// -------------------------------------------------------------------------------------
+
+/**
+ * The store's LIVE cashier sessions, oldest first: a live PIN session whose device is a live (not revoked) tablet of this store. The caller holds the store row
+ * lock (`lockStoreForUpdate`), so the list cannot change under it. `id` + `deviceId` + `issuedAt` only.
+ */
+export async function listLiveCashierSessionsForStore(tx: Tx, orgId: string, storeId: string): Promise<{ id: string; deviceId: string; personId: string; issuedAt: Date }[]> {
+  const rows = (await tx.execute(sql`
+    select s.id, s.device_id, s.person_id, s.issued_at
+      from sessions s
+      join pos_tablet_pairings p on p.id::text = s.device_id
+     where p.org_id = ${orgId}
+       and p.store_id = ${storeId}
+       and p.revoked_at is null
+       and s.credential_kind = 'pin'
+       and s.ended_at is null
+       and s.expires_at > now()
+     order by s.issued_at asc, s.id asc
+  `)) as unknown as { id: string; device_id: string; person_id: string; issued_at: Date | string }[];
+  return rows.map((r) => ({ id: r.id, deviceId: r.device_id, personId: r.person_id, issuedAt: new Date(r.issued_at) }));
+}
+
+/**
+ * Why this tablet is signed out, if it is because ANOTHER tablet signed in: the tablet's newest PIN session, when it ended 'superseded' within `maxAgeHours`.
+ * `byTablet` = the label of the tablet whose sign-in did it (the session issued in the same transaction, so `issued_at = ended_at`), or null when that cannot be told.
+ * Nothing here reveals a person, a store or a pairing id.
+ */
+export async function supersededNoticeForPairing(tx: Tx, pairingId: string, maxAgeHours: number): Promise<{ byTablet: string | null } | undefined> {
+  const [last] = (await tx.execute(sql`
+    select s.ended_reason, s.ended_at,
+           (s.ended_at > now() - make_interval(hours => ${maxAgeHours})) as recent
+      from sessions s
+     where s.device_id = ${pairingId}::text and s.credential_kind = 'pin'
+     order by s.issued_at desc, s.id desc
+     limit 1
+  `)) as unknown as { ended_reason: string | null; ended_at: Date | string | null; recent: boolean | null }[];
+  if (!last || last.ended_reason !== 'superseded' || !last.recent) return undefined;
+  const [by] = (await tx.execute(sql`
+    select p.label
+      from sessions s2
+      join pos_tablet_pairings p on p.id::text = s2.device_id
+      join pos_tablet_pairings me on me.id = ${pairingId}::uuid
+     where s2.device_id <> ${pairingId}::text
+       and p.store_id = me.store_id and p.org_id = me.org_id
+       and s2.credential_kind = 'pin'
+       and abs(extract(epoch from (s2.issued_at - ${new Date(last.ended_at!).toISOString()}::timestamptz))) < 1
+     order by s2.issued_at desc
+     limit 1
+  `)) as unknown as { label: string }[];
+  return { byTablet: by?.label ?? null };
+}

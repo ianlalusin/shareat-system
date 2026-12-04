@@ -2,14 +2,15 @@
  * T-667 S3 - guided set-up of a store tablet (Cashier job). docs/tasks/667 spec, S3 and the amendment "a set-up tablet stays set up".
  *
  * One transaction does everything a manager used to do on three screens: set up the tablet (`pairPosTablet`, which authorizes and owns the
- * pairing rules) and give it its cash register - the replaced tablet's register, else the store's only free one, else the next number. If
+ * pairing rules) and give it its cash register - the replaced tablet's register, else a NEW one (T-676 R2: the next number, never an orphan). If
  * any step refuses, nothing is written (the caller's transaction rolls back).
+ * T-676 R1/R2: a store has SEVERAL Cashier tablets. The default is ADD another tablet; REPLACING one is chosen by naming it and retyping its name.
  *
  * ⛔ Order, and why:
  *  1. `authorize` `pair_pos_tablet` at the STORE first: someone who may not set up learns nothing (not the live tablet's name, not the rule).
  *  2. A browser whose cookie names a LIVE tablet is refused (Ian, 30 Nov 2026: "when a tablet is set up hide the set up tablet screen. needs
  *     unpair the tablet to release it and re set up"). The page hides the form; this is the server-side refusal, so a forged POST fails too.
- *  3. Replacing a live tablet needs its name retyped, compared with the label the SERVER loads (never one from the form).
+ *  3. Replacing a live tablet is chosen by its id and needs its name retyped, compared with the label the SERVER loads (never one from the form). Adding needs no retype.
  *  4. `pairPosTablet`, then the register.
  */
 import { auditLogRepo, lobbyRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, type Tx } from '@shareat/db';
@@ -30,23 +31,32 @@ export function tabletAlreadySetUpSentence(storeName: string, label: string): st
 type TillState = { id: string; terminalNo: number; pairingId: string | null; tabletGone: boolean };
 
 /**
- * Which cash register a newly set-up cashier tablet gets: the replaced tablet's (the receipt series continues), else the store's only free
- * one, else the next number. `id` is null when a register must be created. Pure, so the screen's preview and the write cannot disagree.
+ * Which cash register a newly set-up cashier tablet gets: the replaced tablet's (the receipt series continues), else a NEW one - the next number (T-676 R2: a free till
+ * left by a removed tablet is never picked up silently; with several tablets per store "the only free till" is a guess). `id` is null when a register must be created.
+ * Pure, so the screen's preview and the write cannot disagree.
  */
 export function pickRegister(tills: readonly TillState[], replacedPairingId: string | null): { id: string | null; terminalNo: number } {
   const inherited = replacedPairingId ? tills.find((t) => t.pairingId === replacedPairingId) : undefined;
   if (inherited) return { id: inherited.id, terminalNo: inherited.terminalNo };
-  const free = tills.filter((t) => t.tabletGone);
-  if (free.length === 1) return { id: free[0]!.id, terminalNo: free[0]!.terminalNo };
   return { id: null, terminalNo: tills.reduce((m, t) => Math.max(m, t.terminalNo), 0) + 1 };
 }
 
-/** What the set-up screen tells the person before the button: the store's live tablet (if any) and the register this tablet would get. */
-export async function previewTabletSetup(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ liveLabel: string | null; registerNo: number }> {
+export interface TabletSetupPreview {
+  /** The store's live tablets: each may be replaced, and `registerNo` is the cash register the replacement would keep. */
+  readonly liveTablets: { id: string; label: string; registerNo: number | null }[];
+  /** The cash register a NEW (added) tablet would get. */
+  readonly newRegisterNo: number;
+}
+
+/** What the set-up screen tells the person before the button: the store's live tablets and the register an added tablet would get. */
+export async function previewTabletSetup(tx: Tx, actor: Actor, input: { storeId: string }): Promise<TabletSetupPreview> {
   await authorize(tx, actor, CAPABILITY, { storeId: input.storeId });
-  const live = (await posTabletPairingsRepo.listForStores(tx, actor.orgId, [input.storeId])).find((r) => !r.revokedAt);
+  const live = (await posTabletPairingsRepo.listForStores(tx, actor.orgId, [input.storeId])).filter((r) => !r.revokedAt).reverse();
   const tills = await posV2Repo.listTillsWithTabletState(tx, actor.orgId, input.storeId);
-  return { liveLabel: live?.label ?? null, registerNo: pickRegister(tills, live?.id ?? null).terminalNo };
+  return {
+    liveTablets: live.map((r) => ({ id: r.id, label: r.label, registerNo: tills.find((t) => t.pairingId === r.id)?.terminalNo ?? null })),
+    newRegisterNo: pickRegister(tills, null).terminalNo,
+  };
 }
 
 export interface SetUpStoreTabletInput {
@@ -54,7 +64,9 @@ export interface SetUpStoreTabletInput {
   readonly label: string;
   /** This browser's tablet cookie value, if it has one. A live one means set-up is refused. */
   readonly deviceToken: string | null;
-  /** What was typed to confirm replacing the store's live tablet (required only when the store has one). */
+  /** T-676 R2: the live tablet of this store the new one replaces. Null/absent = ADD another tablet (the default). */
+  readonly replacePairingId?: string | null;
+  /** What was typed to confirm replacing that tablet (required only when `replacePairingId` is set). */
   readonly replaceConfirm: string;
 }
 
@@ -84,15 +96,16 @@ export async function setUpStoreTablet(tx: Tx, actor: Actor, input: SetUpStoreTa
   const lockedStore = await posV1Repo.lockStoreForUpdate(tx, actor.orgId, input.storeId);
   if (!lockedStore) throw refuse(`setUpStoreTablet: store ${input.storeId} not in org`, 'That store was not found.');
 
-  const live = await posTabletPairingsRepo.getLiveForStoreForUpdate(tx, actor.orgId, input.storeId);
-  if (live && (fold(input.replaceConfirm) === '' || fold(input.replaceConfirm) !== fold(live.label))) {
-    throw refuse(
-      `setUpStoreTablet: replace confirm does not match live tablet ${live.id}`,
-      `This store already has a tablet, "${live.label}". Type its name exactly to replace it.`,
-    );
+  const replaceId = input.replacePairingId ? input.replacePairingId : null;
+  if (replaceId) {
+    const live = (await posTabletPairingsRepo.listLiveForStoreForUpdate(tx, actor.orgId, input.storeId)).find((r) => r.id === replaceId);
+    if (!live) throw refuse(`setUpStoreTablet: ${replaceId} is not a live tablet of store ${input.storeId}`, 'The tablet to replace is not set up at this store any more.');
+    if (fold(input.replaceConfirm) === '' || fold(input.replaceConfirm) !== fold(live.label)) {
+      throw refuse(`setUpStoreTablet: replace confirm does not match live tablet ${live.id}`, `Type the tablet's name exactly ("${live.label}") to replace it.`);
+    }
   }
 
-  const paired = await pairPosTablet(tx, actor, { storeId: input.storeId, label: input.label, previousToken: input.deviceToken });
+  const paired = await pairPosTablet(tx, actor, { storeId: input.storeId, label: input.label, previousToken: input.deviceToken, replacePairingId: replaceId });
 
   const tills = await posV2Repo.listTillsWithTabletState(tx, actor.orgId, input.storeId);
   const pick = pickRegister(tills, paired.replaced?.id ?? null);
@@ -122,6 +135,9 @@ export async function renameStoreTablet(tx: Tx, actor: Actor, input: { pairingId
     throw refuse('renameStoreTablet: label empty or too long', `Give the tablet a name of 1 to ${LABEL_MAX} characters, like "Counter 1".`);
   }
   if (label === row.label) return { pairingId: row.id, label };
+  if (await posTabletPairingsRepo.liveLabelTaken(tx, actor.orgId, row.storeId, label, row.id)) {
+    throw refuse(`renameStoreTablet: label "${label}" is taken at store ${row.storeId}`, `This store already has a tablet called "${label}". Give this one another name.`);
+  }
   if (!(await posTabletPairingsRepo.rename(tx, actor.orgId, row.id, label))) {
     throw refuse(`renameStoreTablet: pairing ${row.id} changed under the rename`, 'That tablet is not set up any more.');
   }

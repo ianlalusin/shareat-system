@@ -6,7 +6,8 @@
  * A viewer who may see a store's tablets but not its staff gets the tablets and a one-line note, never someone else's staff.
  */
 import { can, staffCodeToTabletEmployeeId, AuthorizationError, type Actor } from '@shareat/auth';
-import { accessRepo, pinAttemptsRepo, posPreflightRepo, posTabletPairingsRepo, type ClockTerminalRow } from '@shareat/db';
+import { accessRepo, pinAttemptsRepo, posPreflightRepo, posTabletPairingsRepo, posV2Repo, sessionsRepo, type ClockTerminalRow } from '@shareat/db';
+import { getMaxCashierSessions } from '@shareat/domain';
 import { withOrgPrincipal, rosterForStore, staffStoresFor } from '../../staff/lib';
 import { terminalsForStore } from '../../attendance/terminals/lib';
 import { loadTills } from '../../admin/pos-tablets/lib';
@@ -42,6 +43,8 @@ export interface TabletRowView {
   readonly lastUsedAt: Date | null;
   readonly pairedAt: Date;
   readonly pairedByName: string;
+  /** T-676 R7: who is signed in on this tablet right now (a live PIN session), with since when; null = nobody. */
+  readonly signedIn: { readonly name: string; readonly since: Date } | null;
   /** The cash register this tablet holds (Cashier job), with its receipt printer settings, or null. */
   readonly register: { readonly terminalId: string; readonly terminalNo: number; readonly paperMm: number; readonly copies: number; readonly autoPrint: boolean } | null;
 }
@@ -76,6 +79,9 @@ export interface StoreTabletsView {
   /** Null when the viewer may not see this store's staff. */
   readonly staff: StaffRowView[] | null;
   readonly tills: Till;
+  /** T-676 R4/R7: how many cashier tablets of this store may be signed in at once (1 when never set), and whether the viewer may change it (manage_store_settings here). */
+  readonly cashierLimit: number;
+  readonly canSetLimit: boolean;
   /** Live clock tablets, read-only (null when the viewer may not see them). */
   readonly clock: ClockTerminalRow[] | null;
 }
@@ -127,12 +133,25 @@ async function loadStaff(actor: Actor, storeId: string): Promise<StaffRowView[] 
   });
 }
 
+/** T-676 R7: who is signed in on which tablet of the store (the oldest-first live cashier sessions, one line per tablet), the store's limit, and whether the viewer may set it. */
+async function loadCashierState(actor: Actor, storeId: string): Promise<{ signedByTablet: Map<string, { name: string; since: Date }>; cashierLimit: number; canSetLimit: boolean }> {
+  return withOrgPrincipal(actor.orgId, async (tx) => {
+    const live = await sessionsRepo.listLiveCashierSessionsForStore(tx, actor.orgId, storeId);
+    const names = await posV2Repo.listPersonNames(tx, actor.orgId, [...new Set(live.map((l) => l.personId))]);
+    const signedByTablet = new Map<string, { name: string; since: Date }>();
+    // Newest last: when one tablet holds two live sessions the page shows the latest.
+    for (const l of live) signedByTablet.set(l.deviceId, { name: names.get(l.personId) ?? 'Someone', since: l.issuedAt });
+    return { signedByTablet, cashierLimit: await getMaxCashierSessions(tx, actor.orgId, storeId), canSetLimit: await can(tx, actor, 'manage_store_settings', { storeId }) };
+  });
+}
+
 export async function loadTabletsPage(actor: Actor, stores: readonly { id: string; name: string }[], now: Date = new Date()): Promise<TabletsPageView> {
   const rows = await withOrgPrincipal(actor.orgId, (tx) => posTabletPairingsRepo.listForStores(tx, actor.orgId, stores.map((s) => s.id)));
   const staffStores = new Set((await staffStoresFor(actor)).map((s) => s.id));
   const out: StoreTabletsView[] = [];
   for (const s of stores) {
     const tills = await loadTills(actor, s.id);
+    const { signedByTablet, cashierLimit, canSetLimit } = await loadCashierState(actor, s.id);
     const mine = rows.filter((r) => r.storeId === s.id);
     const tablets: TabletRowView[] = mine
       .filter((r) => !r.revokedAt)
@@ -145,6 +164,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
           lastUsedAt: r.lastUsedAt,
           pairedAt: r.pairedAt,
           pairedByName: r.pairedByName,
+          signedIn: signedByTablet.get(r.id) ?? null,
           register: t ? { terminalId: t.id, terminalNo: t.terminalNo, paperMm: t.receiptPaperMm, copies: t.receiptCopies, autoPrint: t.autoPrintReceipt } : null,
         };
       })
@@ -159,7 +179,7 @@ export async function loadTabletsPage(actor: Actor, stores: readonly { id: strin
     } catch (err) {
       if (!(err instanceof AuthorizationError)) throw err;
     }
-    out.push({ store: s, tablets, earlier, staff, tills, clock });
+    out.push({ store: s, tablets, earlier, staff, tills, cashierLimit, canSetLimit, clock });
   }
   const canClearLock = await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_users', {}));
   return { stores: out, canClearLock, viewerId: actor.personId };

@@ -106,9 +106,9 @@ describe('resolvePosTabletState (T-667 S2)', () => {
   it('dead: replaced (by a new tablet, and by this browser moving store), removed (by a manager), unused (30 days) - each says why, with label and reason only', async () => {
     const f = await fixture();
     await sql`insert into person_store_scope (person_id, store_id, source) values (${f.admin}, ${f.storeB}, 'manual')`;
-    // replaced: pairing a second tablet at the same store revokes the first (one per store until S6)
+    // replaced: pairing a second tablet that NAMES the first as the one it replaces revokes the first (T-676: adding another tablet no longer does)
     const first = await f.pair(f.managerA, f.storeA, 'Counter 1');
-    await f.pair(f.managerA, f.storeA, 'Counter 2');
+    await asOrg(f.orgId, (tx) => pairPosTablet(tx, f.actor(f.managerA), { storeId: f.storeA, label: 'Counter 2', replacePairingId: first.pairingId }));
     // replaced: the browser holding store A's cookie is re-paired to store B
     const moved = await f.pair(f.admin, f.storeA, 'Counter M');
     await asOrg(f.orgId, (tx) => pairPosTablet(tx, { personId: f.admin, orgId: f.orgId }, { storeId: f.storeB, label: 'Counter B', previousToken: moved.token }));
