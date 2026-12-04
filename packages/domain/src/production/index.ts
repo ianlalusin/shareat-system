@@ -27,7 +27,7 @@
  * that has to balance to what they computed — never to recompute the arithmetic itself.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { payrollRepo, productionRepo, stockLayersRepo, stockLedgerRepo, journalRepo, type Tx } from '@shareat/db';
+import { payrollRepo, productionRepo, stockLayersRepo, journalRepo, type Tx } from '@shareat/db';
 import { stockLayers as stockLayersTable } from '@shareat/db/schema';
 import { eq, sql as drizzleSql } from 'drizzle-orm';
 import { add, compare, decimal, money, subtract, toCentavos, ZERO, type Decimal, type Money } from '@shareat/core/money';
@@ -63,6 +63,7 @@ import {
   type ProductionInputLine,
   type ProductionOutputLine,
 } from './validate';
+import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
 /** §3. "6xxx processing labour" — the spec leaves the exact code to this implementation. 6100
  *  ("Salaries and wages") is the natural target: labour was already expensed there through
@@ -443,7 +444,7 @@ export type PostEngineOutcome = PostEngineResult | { readonly ok: false; readonl
  * journal entry (never for `convert` — invariant 5), and hand back the movement ids the caller
  * writes onto `production_record_lines`.
  */
-async function runProductionPosting(
+async function runProductionPostingUnbatched(
   tx: Tx,
   input: {
     orgId: string;
@@ -494,7 +495,7 @@ async function runProductionPosting(
   const warnings = [...validated.warnings];
 
   // ⭐ DEF-093's fix, applied at the POSTING boundary too: every line's ENTERED quantity/unit is
-  // converted to its OWN ITEM's base unit here, once — `consume`/`insertMovement`/`createLayer`
+  // converted to its OWN ITEM's base unit here, once — `consume`/`recordMovement`/`createLayer`
   // all store quantities in the item's base unit with no unit column of their own (the same
   // convention `deliveries/receive.ts` already uses for a supplier's purchase unit). A line whose
   // unit does not convert already failed `validateProductionLines` above, so every conversion
@@ -618,7 +619,7 @@ async function runProductionPosting(
     const rate = compareQuantity(sourceQuantity, ZERO_QUANTITY) > 0 ? divideMoneyByQty(totalInputCost, sourceQuantity) : ZERO_RATE;
     const outputMovements: { itemId: string; movementId: string; quantity: Quantity; unit: string }[] = [];
     for (const line of baseOutputs) {
-      const movement = await stockLedgerRepo.insertMovement(tx, {
+      const movement = await recordMovement(tx, {
         orgId: input.orgId,
         storeId: input.storeId,
         locationId: input.locationId,
@@ -677,7 +678,7 @@ async function runProductionPosting(
     const lineValue = isLast ? subtract(identity.outputTotalValue, allocated) : lineCost(line.quantity, outputRate);
     allocated = add(allocated, lineValue);
 
-    const movement = await stockLedgerRepo.insertMovement(tx, {
+    const movement = await recordMovement(tx, {
       orgId: input.orgId,
       storeId: input.storeId,
       locationId: input.locationId,
@@ -849,7 +850,7 @@ export type EditOutcome =
   | { readonly ok: true; readonly revision: number; readonly journalEntryId: string | null }
   | { readonly ok: false; readonly reason: string };
 
-export async function editPostedProduction(tx: Tx, actor: Actor, input: EditProductionInput): Promise<EditOutcome> {
+async function editPostedProductionUnbatched(tx: Tx, actor: Actor, input: EditProductionInput): Promise<EditOutcome> {
   const record = await productionRepo.getProductionRecord(tx, input.recordId);
   if (!record) return { ok: false, reason: `production record ${input.recordId} does not exist` };
   await authorize(tx, actor, 'edit_posted_production', { storeId: record.storeId, orgId: record.orgId });
@@ -1043,7 +1044,7 @@ async function reverseOwnLayer(
     .set({ remainingQuantity: drizzleSql`${stockLayersTable.remainingQuantity} - ${input.quantity}::numeric`, updatedAt: new Date() })
     .where(eq(stockLayersTable.id, layer.id));
 
-  await stockLedgerRepo.insertMovement(tx, {
+  await recordMovement(tx, {
     orgId: input.orgId, storeId: input.storeId, locationId: input.locationId, itemId: input.itemId,
     movedAt: new Date(`${input.asOf}T00:00:00Z`), quantity: negate(input.quantity), kind: 'production_in',
     sourceType: input.sourceType, sourceId: input.sourceId, createdBy: input.createdBy,
@@ -1064,7 +1065,7 @@ export type VoidOutcome =
   | { readonly ok: true; readonly ledgerGap: boolean; readonly ledgerGapReason: string | null }
   | { readonly ok: false; readonly reason: string };
 
-export async function voidProduction(tx: Tx, actor: Actor, input: { recordId: string; reason: string }): Promise<VoidOutcome> {
+async function voidProductionUnbatched(tx: Tx, actor: Actor, input: { recordId: string; reason: string }): Promise<VoidOutcome> {
   const record = await productionRepo.getProductionRecord(tx, input.recordId);
   if (!record) return { ok: false, reason: `production record ${input.recordId} does not exist` };
   await authorize(tx, actor, 'void_production', { storeId: record.storeId, orgId: record.orgId });
@@ -1138,3 +1139,8 @@ export async function voidProduction(tx: Tx, actor: Actor, input: { recordId: st
 
   return { ok: true, ledgerGap, ledgerGapReason };
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+const runProductionPosting = (...args: Parameters<typeof runProductionPostingUnbatched>): ReturnType<typeof runProductionPostingUnbatched> => withSoldOutBatch(args[0], () => runProductionPostingUnbatched(...args));
+export const editPostedProduction = (...args: Parameters<typeof editPostedProductionUnbatched>): ReturnType<typeof editPostedProductionUnbatched> => withSoldOutBatch(args[0], () => editPostedProductionUnbatched(...args));
+export const voidProduction = (...args: Parameters<typeof voidProductionUnbatched>): ReturnType<typeof voidProductionUnbatched> => withSoldOutBatch(args[0], () => voidProductionUnbatched(...args));

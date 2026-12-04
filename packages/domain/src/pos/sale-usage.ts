@@ -27,7 +27,6 @@ import { can, type Actor } from '@shareat/auth';
 import { posMappingRepo, posV2Repo, stockLayersRepo, stockLedgerRepo, stockLocationsRepo, itemsRepo, type Tx } from '@shareat/db';
 import { businessDayRange, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
-import { ruleValue } from '../business-rules/rules';
 import { readPosRules } from '../business-rules/pos-rules';
 import { audit, businessDateOf } from './shared';
 import { consume } from '../stock/consume';
@@ -37,22 +36,15 @@ import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { cogsCategoryForItemKind } from '../stock/usage-records';
 import type { ConsumedLine } from '../stock/layers';
 import { addQuantity, compareQuantity, quantity, ZERO_QUANTITY, type Quantity } from '../stock/quantity';
-import { ruleInForceAtSale, storeReadsMenuRules } from './depletion-source';
+import { ruleInForceAtSale } from './depletion-source';
+import { lowersStockAtEachSale } from './per-sale-gate';
 import { explodePosSales, type MapLookup, type RecipeLookup } from './plan';
 
 export const SALE_STOCK_SOURCE_TYPE = 'pos_sale_line';
 export const SALE_STOCK_JOURNAL_SOURCE_TYPE = 'pos_sale_usage';
 
-/**
- * Whether a sale at this store on this business date lowers stock itself: the org flag is On for that date, the store reads its stock usage from
- * the menu rules, and its new POS is live from a date on or before it. Read-only; the pull, the auto-post and the screen ask the same question.
- */
-export async function lowersStockAtEachSale(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<boolean> {
-  if (!(await ruleValue(tx, orgId, 'stock.lower_at_each_sale', businessDate)).flag()) return false;
-  if (!(await storeReadsMenuRules(tx, storeId))) return false;
-  const pos = await posV2Repo.getPosStore(tx, orgId, storeId);
-  return pos?.mode === 'live' && pos.liveFrom !== null && String(pos.liveFrom).localeCompare(businessDate) <= 0;
-}
+// `lowersStockAtEachSale` lives in the leaf `per-sale-gate.ts` (T-673 S2: the stock ledger's hook asks it too); re-exported here so every existing caller is unchanged.
+export { lowersStockAtEachSale };
 
 /**
  * T-673 S1 fix: the FACT the pull and the auto-post go by. A store-day is left alone iff at least one per-sale stock movement exists for the store
