@@ -36,6 +36,8 @@ afterAll(async () => {
 
 // The BUSINESS date of now (the day starts at 04:00): between midnight and 04:00 it is still yesterday.
 const TODAY = toBusinessDate(new Date(Date.now() - 4 * 3_600_000));
+// Fixed-clock cases are built on the fixture's own business date, never a literal date (a literal goes stale the next day).
+const NEXT_DAY = new Date(Date.parse(`${TODAY}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 const AT = () => new Date();
 const SYSTEM_NAME = 'POS usage pull (system)';
 
@@ -173,14 +175,14 @@ describe('T-673 S2 - sold out by itself at zero (rule 6)', () => {
   it('AFTER MIDNIGHT: at 02:10 Manila the day-start sweep marks the PREVIOUS calendar date (the business day starts at 04:00, not midnight) [kills: taking the calendar date of the clock]', async () => {
     const { f, roomId } = await stocked({ kg: '1' });
     await movement(f, roomId, f.stockItemId, '-1', 'usage');
-    const at = new Date('2026-12-04T18:10:00Z'); // 2026-12-05 02:10 in Manila
+    const at = new Date(`${TODAY}T18:10:00Z`); // NEXT_DAY 02:10 Manila
     await dayStart(f, at);
     const live = await active(f);
     expect(live).toHaveLength(2);
-    expect(live.every((r) => r.business_date === '2026-12-04')).toBe(true);
-    // and at 04:05 the same morning it is the new day: a fresh row for 2026-12-05
-    await dayStart(f, new Date('2026-12-04T20:05:00Z'));
-    expect((await active(f)).map((r) => r.business_date).sort()).toEqual(['2026-12-04', '2026-12-04', '2026-12-05', '2026-12-05']);
+    expect(live.every((r) => r.business_date === TODAY)).toBe(true);
+    // and at 04:05 the same morning it is the new day: a fresh row for NEXT_DAY
+    await dayStart(f, new Date(`${TODAY}T20:05:00Z`));
+    expect((await active(f)).map((r) => r.business_date).sort()).toEqual([TODAY, TODAY, NEXT_DAY, NEXT_DAY]);
   });
 
   it('the scheduler sweep runs the same work under a scheduler_runs row for the job [kills: a sweep that is not recorded / not wired]', async () => {
@@ -428,14 +430,14 @@ describe("T-673 S2 fix - the day-start sweep is hourly, once per store per busin
   it('a second run for the same business date skips the store and writes nothing; 02:10 before the hour is still the swept date; 04:05 is a new date [kills: no swept record; a hard-coded daily time]', async () => {
     const { f, roomId } = await stocked({ kg: '1' });
     await movement(f, roomId, f.stockItemId, '-1', 'usage');
-    const first = await sweep(f, new Date('2026-12-04T10:00:00Z')); // 18:00 Manila, business date 2026-12-04
+    const first = await sweep(f, new Date(`${TODAY}T10:00:00Z`)); // 18:00 Manila on TODAY
     expect(first.outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
-    const second = await sweep(f, new Date('2026-12-04T11:00:00Z'));
+    const second = await sweep(f, new Date(`${TODAY}T11:00:00Z`));
     expect(second.outcomes[0]).toMatchObject({ marked: 0, skipped: 1 });
-    const early = await sweep(f, new Date('2026-12-04T18:10:00Z')); // 02:10 on the 5th: the business date is still the 4th
+    const early = await sweep(f, new Date(`${TODAY}T18:10:00Z`)); // 02:10 Manila on NEXT_DAY: the business date is still TODAY
     expect(early.outcomes[0]).toMatchObject({ marked: 0, skipped: 1 });
     expect(await auditOf(f, 'menu.sold_out_auto_set')).toHaveLength(2);
-    const next = await sweep(f, new Date('2026-12-04T20:05:00Z')); // 04:05 on the 5th: a new business date
+    const next = await sweep(f, new Date(`${TODAY}T20:05:00Z`)); // 04:05 Manila on NEXT_DAY: a new business date
     expect(next.outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
     const runs = await sql<{ n: number }[]>`select count(*)::int n from scheduler_runs where org_id = ${f.orgId} and job = 'sold_out_day_start' and outcome = 'ok'`;
     expect(runs[0]!.n).toBe(4);
@@ -444,8 +446,8 @@ describe("T-673 S2 fix - the day-start sweep is hourly, once per store per busin
   it('a store whose per-sale flag is Off is not recorded as swept: turning it on later the same day still sweeps it [kills: recording a store the gate refused]', async () => {
     const { f, roomId } = await stocked({ kg: '1', flag: false });
     await movement(f, roomId, f.stockItemId, '-1', 'usage');
-    expect((await sweep(f, new Date('2026-12-04T10:00:00Z'))).outcomes[0]).toMatchObject({ marked: 0, skipped: 0 });
+    expect((await sweep(f, new Date(`${TODAY}T10:00:00Z`))).outcomes[0]).toMatchObject({ marked: 0, skipped: 0 });
     await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
-    expect((await sweep(f, new Date('2026-12-04T11:00:00Z'))).outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
+    expect((await sweep(f, new Date(`${TODAY}T11:00:00Z`))).outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
   });
 });
