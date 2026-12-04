@@ -9,7 +9,7 @@
 --    The label is stored trimmed and with single spaces (pairPosTablet / renameStoreTablet), so lower() is the whole fold the database needs.
 -- 2. pos_stores.max_cashier_sessions integer NOT NULL DEFAULT 1 CHECK 1..10: how many cashier tablets of the store may be signed in at once. Default 1 = today's behaviour for every store.
 --    pos_stores has a COLUMN-level UPDATE (0238, 0304): it gains this one column.
--- 3. sessions.superseded_by_session_id (nullable uuid, no FK: written in the same transaction as the session it names): set ONLY when a cashier sign-in on another tablet evicts this session over the store's limit
+-- 3. sessions.superseded_by_session_id (nullable uuid, no FK, declared in NO_FK_REFERENCES (kind snapshot): sessions has no org_id, so a self-FK would be derived->derived and need a same-org trigger plus census pins; the new session is issued first, then the evicted ones end naming it, all in one transaction): set ONLY when a cashier sign-in on another tablet evicts this session over the store's limit
 --    (CHECK: only with ended_reason 'superseded'). The "Signed in on Tablet X instead" line shows ONLY when this link exists, so a PIN reissue (endAllForPerson 'superseded') never shows it.
 --    Smaller than a new ended_reason value: sessions_ended_reason_check is untouched. Both CHECKs are added NOT VALID then VALIDATEd (the 0309 convention).
 -- 4. pos_terminal_links_active_store_unique (0202) is NOT touched: it belongs to the OLD tablet-link flow (T-424) and is written only by packages/domain/src/pos/terminal-link.ts, which is
