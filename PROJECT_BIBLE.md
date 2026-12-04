@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1854` 13. Decision log
-- `1855–1874` 14. Amendment protocol
-- `1875–1879` 15. Engineering standards — the industry practices this project follows
-  - `1880–1885` 15.1 Build order: walking skeleton first
-  - `1886–1897` 15.2 Golden-master testing — the most important practice here
-  - `1898–1906` 15.3 Strangler Fig, not big-bang cutover
-  - `1907–1911` 15.4 No dual-write
-  - `1912–1920` 15.5 Expand/contract migrations
-  - `1921–1929` 15.6 Observability from day zero, not later
-  - `1930–1934` 15.7 CI gates
-  - `1935–1939` 15.8 Backups and a tested restore
-  - `1940–1944` 15.9 Twelve-Factor config
-  - `1945–1952` 15.10 Append-only ledgers — but not event sourcing
-  - `1953–1957` 15.11 Defence in depth
-  - `1958–1986` 15.12 Skills are lenses, not assurance
-  - `1987–1993` 15.13 Reconciliation is a permanent feature
-- `1994–1998` 16. The accounting spine
-  - `1999–2030` 16.0 What we are actually fixing — the diagnosis
-  - `2031–2074` 16.1 The ten invariants — non-negotiable
-  - `2075–2089` 16.2 The oracle: how "correct" is tested
-  - `2090–2111` 16.3 The model — header + lines, not legs
-  - `2112–2131` 16.4 Deliberately simpler than ERPNext
-  - `2132–2201` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2202–2226` 16.6 What v1 already gets right — preserve the intent
-  - `2227–2248` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2249–2263` 16.8 What v1's accounting already gets right
-  - `2264–2307` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2308–2358` 16.10 Posting patterns — one canonical pattern per business event
-  - `2359–2391` 16.11 Inventory's accounting integration
+- `1350–1855` 13. Decision log
+- `1856–1875` 14. Amendment protocol
+- `1876–1880` 15. Engineering standards — the industry practices this project follows
+  - `1881–1886` 15.1 Build order: walking skeleton first
+  - `1887–1898` 15.2 Golden-master testing — the most important practice here
+  - `1899–1907` 15.3 Strangler Fig, not big-bang cutover
+  - `1908–1912` 15.4 No dual-write
+  - `1913–1921` 15.5 Expand/contract migrations
+  - `1922–1930` 15.6 Observability from day zero, not later
+  - `1931–1935` 15.7 CI gates
+  - `1936–1940` 15.8 Backups and a tested restore
+  - `1941–1945` 15.9 Twelve-Factor config
+  - `1946–1953` 15.10 Append-only ledgers — but not event sourcing
+  - `1954–1958` 15.11 Defence in depth
+  - `1959–1987` 15.12 Skills are lenses, not assurance
+  - `1988–1994` 15.13 Reconciliation is a permanent feature
+- `1995–1999` 16. The accounting spine
+  - `2000–2031` 16.0 What we are actually fixing — the diagnosis
+  - `2032–2075` 16.1 The ten invariants — non-negotiable
+  - `2076–2090` 16.2 The oracle: how "correct" is tested
+  - `2091–2112` 16.3 The model — header + lines, not legs
+  - `2113–2132` 16.4 Deliberately simpler than ERPNext
+  - `2133–2202` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2203–2227` 16.6 What v1 already gets right — preserve the intent
+  - `2228–2249` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2250–2264` 16.8 What v1's accounting already gets right
+  - `2265–2308` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2309–2359` 16.10 Posting patterns — one canonical pattern per business event
+  - `2360–2392` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1851,6 +1851,7 @@ just a patch.**
 | 518 | 2026-12-04 | **THE SCREENS SAY WHY AN ITEM IS SOLD OUT, AND WHERE EACH STORE STANDS (T-673 S3, no migration).** Ian (T-673 spec S3; BOSS rulings, 4 Dec): the menu shows, per row and per store, why an item is sold out and whether a sale lowers stock here, in plain words, and the usage page and Findings lead to the fix. | **Built:** À la carte & add-ons tab: live on-hand (dash when untracked); a system-marked row reads "Sold out · stock 0", a person's reads "Sold out" with who and when on hover; "Available again" on an automatic row is the existing clear (rule 7) and the row says it goes sold out again at the next sale if stock is still 0. Menu page notice per store ("This store lowers stock at each sale", or the one missing thing - usage source not the menu rules / new POS not live - with a link to the page that fixes it); Settings > Business rules lists the stores the setting covers today; the usage page notice links to `/findings?store=…&only=saleStock`; the three S1 findings carry a fix link (receive a delivery, count, open the recipes). Reads only: `saleStockStatus`, `storesLoweringStockToday`, `soldOutRepo.activeWhy`. A failed auto sold-out hook is logged, not audited, so no finding is derived for it (left for a ruling). | Yes - revert the commit; nothing is stored. |
 | 519 | 2026-12-04 | **T-674 BATCH 2: THE INVENTORY LIST PAGES WEAR THE ONE LOOK (look only, no migration).** Ian's T-674 ruling (3 Dec 2026): *"same layout for the whole erp: table, tabs, buttons"*. **Built:** the twelve Inventory list pages (`/inventory`, `cookbook`, `counts`, `deliveries`, `deliveries/inbound`, `locations`, `low-stock`, `production`, `production/recipes`, `returns`, `transfers`, `usage`) move to the kit: `PageHeader` with `wrapActions` and ONE primary action on the right (the existing "+ Open count", "+ New delivery", "+ New record", "+ New transfer", "+ Add room", "+ New production record", New recipe, New cookbook recipe, each still opening the same form with the same action, fields and rules); the kit `StorePicker` replaces every bare store select (the page's other values, such as the check date, ride along); kit `Tabs` on every status list (counts In progress / Finished, deliveries, usage records, production records, transfers, rooms), default **All** so a page opens with the rows it always showed, read through `pickTab`'s closed set so a hand-typed value falls back; recipes and cookbook keep `?status=` as the tab param; kit `Toolbar` for search (hub, low stock, recipes, cookbook; now `param` names the phone select and an empty chip list draws no select); kit `DataTable` rows (~52px, numbers right-aligned, status as `Badge`, a visible Open / Edit and the rare or destructive action behind the row ⋯ with `moreOnLaptop`: Void transfer, Void supplier return, Deactivate room, Make default). A returnable line's Return form moves from inline in the row to a dialog on the row's Return button (same action, same fields, same rules); an inactive room shows Reactivate as its visible action. The kit gains `DataTable` `phoneBare` / `phoneClass` and `RowActions` `moreOnLaptop` / `openMore`, identical to batch 1's so the two batches merge. **Kept:** every label, sentence, link, capability check, query param and test id; no domain, repo or schema change. | Batch 1 (Settings) was sent back for a light pass that left pages looking the same; this batch takes the menu / settings look to the pages Ian uses most after them, and moves nothing but layout. | Yes: code only, no migration. Tests: `t674-b2-inventory-dom.test.ts`; the census pins (row-link, phone-table, touch-target, page-description) re-measured; t645 search, t583 rooms, t652 header, t343/t419/t420 mocks updated for the kit. |
 | 520 | 2026-12-04 | **REMITTANCE LOOKS LIKE THE KIT, ITS YELLOW CARD FOLDS, AND EVERY KIT TABLE PAGES (T-675, no migration).** Ian, 4 Dec 2026, on a screenshot of /remittance: *"hide the yellow card into an exclamation button or to a collapsible card rather than blocking the view. Add a separate table for remitted days put the table at the bottom so the unremitted days is always seen. paginate all tables in the app default to 10 so pages dont get long add a 20,30,50 pages selector to display in one page"*. Built: kit `AttentionDisclosure` (a compact warning button "! N what" that opens the full card in place; starts open only when the page returns a flash with typed values for a form inside it); remittance keeps the same form, action and words inside it, splits the end-day reports into "Not yet remitted" (with "Ready to remit") on top and "Remitted days" at the bottom, and takes StorePicker, DataTable and Badge; kit `DataTable` pages itself (10 rows by default; "Rows per page" 10/20/30/50; Previous/Next and "11–20 of 84"; `?page=` and `?size=`, or `<prefix>_page` / `<prefix>_size` when a page has two tables; group header rows not counted; back to page 1 when a search or filter changes; hidden at 10 rows or fewer). **S2 (Ian, 4 Dec: "add search bar on every table ... filters and sorting too, compact but easy to navigate"):** the same `DataTable` gets ONE control row - a search box (debounced about 150 ms, case- and accent-insensitive, every visible text column; `?q=`), a chip per value of each `filter: 'values'` column with counts (`?f_<column>=`), the count at the right ("84 items" or "12 of 84"); header click sorts asc, desc, then the page's order (`aria-sort`; `sortValue` gives money, number and date columns their raw value; `?sort=&dir=`; inside groups the group order stays); an empty result says "No items match "coke". Clear search"; a table of 6 rows or fewer with nothing active shows no control row and no pager; on a phone the search is full width and "Filter · n" / "Sort: Date ↓" open 44px bottom sheets; a page whose server-side Toolbar already searches the list passes `toolbar` and gets no second search box (expense categories; its status chips stay); every parameter takes the table prefix (remittance's two tables are `owed_*` and `remitted_*`). | Paging is client-side over the rows a page already loads (shortcut: move a page to server-side paging when its list can pass about 1,000 rows). Tables not yet on the kit page as their T-674 batch converts them. No money rule, action, label or capability changed. | Yes: code only, no migration. |
+| 521 | 2026-12-04 | **CASH BILL BUTTONS ON THE POS PAY SCREEN (T-677, no migration).** Ian, during the v1/v2 POS walkthrough: "add whole bill on billing screen 50,100,1000,500,200. when the input box is clicked then show the number keys, whole bill shall add up clicking 100 and 50 makes 150. then a clear reset button, activate whole bill when cash is selected only". `PaymentPanel` shows ₱50 · ₱100 · ₱200 · ₱500 · ₱1,000 plus Clear when the open payment line is Cash (none for GCash/Bank/QRPH); each tap ADDS to that cash line (the first tap replaces the filled-in balance, like a keypad digit), Clear resets it to 0, and the keypad is hidden until the amount box is tapped and hides again after a bill tap or when focus leaves. Exact, split lines, change-to-give and every label stay. Tender amount only: no posting or rule change. | Quoted from Ian; a pad-hidden-by-default rule was explicit. | Yes - revert the commit; nothing is stored. |
 
 ## 14. Amendment protocol
 

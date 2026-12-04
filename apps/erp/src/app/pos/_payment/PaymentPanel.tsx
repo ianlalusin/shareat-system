@@ -37,6 +37,8 @@ const FINISH = 'min-h-14 w-full inline-flex items-center justify-center rounded-
 const REASON = 'min-h-12 w-full rounded-2xl bg-warning-soft px-4 py-2 text-left text-base font-semibold text-warning-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const ICON_BUTTON = 'min-h-12 min-w-12 shrink-0 inline-flex items-center justify-center rounded-full text-muted hover:bg-canvas hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const LINE_BUTTON = 'min-h-12 w-full rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink hover:bg-canvas';
+const BILLS = [50, 100, 200, 500, 1000] as const; // T-677: ascending, as Ian listed them
+const BILL_BUTTON = 'min-h-12 min-w-12 flex-1 rounded-2xl border border-field-border bg-surface px-2 text-base font-semibold tabular-nums text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const FIELD = 'min-h-12 w-full rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const REF_FIELD = 'min-h-12 min-w-0 flex-1 scroll-mt-8 rounded-2xl border border-field-border bg-field px-4 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const ROW = 'flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl border px-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
@@ -174,6 +176,22 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const approvalMode = p.approvalMode ?? 'none';
   const [sent, setSent] = useState(false);
   const [focusNew, setFocusNew] = useState<number | null>(null);
+  const [filledRows, setFilledRows] = useState<readonly number[]>([]); // T-677: PER ROW, the lines holding a filled-in balance (not something the cashier built); the first bill replaces it. Cleared only when that row's amount is edited, never by opening the keypad.
+  const markFilled = (i: number) => setFilledRows((f) => (f.includes(i) ? f : [...f, i]));
+  const unmarkFilled = (i: number) => setFilledRows((f) => f.filter((x) => x !== i));
+  const padRef = useRef<HTMLDivElement>(null);
+  const [padOpen, setPadOpen] = useState(false); // T-677: the keypad shows only once the amount box is tapped
+  // Hide the keypad on a press outside the amount box and the pad (Android tablets: no reliance on button focus/blur). A bill tap hides it too (addBill).
+  useEffect(() => {
+    if (!padOpen) return;
+    const down = (e: Event) => {
+      const t = e.target as Element | null;
+      if (t?.closest?.('[data-focus="amount"]') || padRef.current?.contains(t)) return;
+      setPadOpen(false);
+    };
+    document.addEventListener('pointerdown', down);
+    return () => document.removeEventListener('pointerdown', down);
+  }, [padOpen]);
   const billScrollRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   // A second tap in the same moment sees the old `busy`, so the guard is a ref: one sale per Finish.
@@ -277,18 +295,21 @@ export function PaymentPanel(p: PaymentPanelProps) {
     setRows(out.rows);
     setActive(out.index);
     setFresh(true);
+    markFilled(out.index);
   };
   const split = () => {
     if (!canAddPayment(rows) || hasOpenRow) return;
     setRows((r) => addSplitRow(r, summary.balance));
     setActive(rows.length);
     setFresh(true);
+    markFilled(rows.length);
     setFocusNew(rows.length);
   };
   const setRow = (i: number, patch: Partial<PayRow>) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const removeRow = (i: number) => {
     setRows((r) => r.filter((_, j) => j !== i));
     setActive((a) => (a === null || a === i ? null : a > i ? a - 1 : a));
+    setFilledRows((f) => f.filter((x) => x !== i).map((x) => (x > i ? x - 1 : x)));
   };
   const key = (k: string) => {
     if (active === null) return;
@@ -296,13 +317,35 @@ export function PaymentPanel(p: PaymentPanelProps) {
     if (!current) return;
     setRow(active, { amount: appendAmountKey(fresh ? '' : current.amount, k) });
     setFresh(false);
+    unmarkFilled(active);
   };
+  /** T-677: a bill button ADDS to the cash line (100 then 50 = 150); a fresh line (the filled-in balance) starts from 0, like a keypad digit does. */
+  const addBill = (bill: number) => {
+    if (active === null) return;
+    const current = rows[active];
+    if (!current) return;
+    const base = filledRows.includes(active) ? 0n : amountCents(current.amount);
+    const cents = base + BigInt(bill) * 100n;
+    // Whole pesos are stored without ".00" so a keypad digit after a bill appends (100 then 5 = 1005) instead of being swallowed by two decimals.
+    setRow(active, { amount: cents % 100n === 0n ? String(cents / 100n) : fromCentavos(cents) });
+    setFresh(false);
+    unmarkFilled(active);
+    setPadOpen(false);
+  };
+  const clearBill = () => {
+    if (active === null) return;
+    setRow(active, { amount: '' });
+    setFresh(false);
+    unmarkFilled(active);
+  };
+  const cashActive = active !== null && p.tenders.find((t) => t.id === rows[active]?.tenderId)?.kind === 'cash';
   const exact = () => {
     if (active === null) return;
     const others = rows.reduce((a, r, j) => (j === active ? a : a + amountCents(r.amount)), 0n);
     const due = toCentavos(money(total));
     setRow(active, { amount: fromCentavos(due > others ? due - others : 0n) });
     setFresh(false);
+    markFilled(active);
   };
 
   /** The reason beside Finish takes the cashier to the field that needs fixing and scrolls it into view. */
@@ -576,7 +619,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
                 return (
                   <li key={i} data-row={i} className="space-y-1 border-b border-dashed border-surface-border pb-2">
                     <div className="flex items-center gap-2">
-                      <button type="button" data-erp-size="free" data-focus="amount" aria-pressed={i === active} aria-label={`${tender?.name ?? 'Payment'} amount`} className={`${ROW} flex-1 ${i === active ? chosen : idle}`} onClick={() => (setActive(i), setFresh(true))}>
+                      <button type="button" data-erp-size="free" data-focus="amount" aria-pressed={i === active} aria-label={`${tender?.name ?? 'Payment'} amount`} className={`${ROW} flex-1 ${i === active ? chosen : idle}`} onClick={() => (setActive(i), setFresh(true), setPadOpen(true))}>
                         <span className="text-base font-semibold">
                           {tender?.name ?? 'Pick a way to pay'}
                           {wallet && !p.online ? <span className="ml-2 rounded-full bg-warning-soft px-2 py-1 text-xs font-semibold text-warning-ink">to check</span> : null}
@@ -604,12 +647,31 @@ export function PaymentPanel(p: PaymentPanelProps) {
           </div>
         </div>
 
-        <div className="shrink-0">
+        {cashActive ? (
+          <div className="flex shrink-0 gap-2" role="group" aria-label="Cash bills">
+            {BILLS.map((b) => (
+              <button key={b} type="button" data-erp-size="free" data-bill={b} className={BILL_BUTTON} onClick={() => addBill(b)}>
+                {`₱${b.toLocaleString('en-US')}`}
+              </button>
+            ))}
+            <button type="button" data-erp-size="free" data-bill-clear className={BILL_BUTTON} aria-label="Clear cash amount" onClick={clearBill}>
+              Clear
+            </button>
+          </div>
+        ) : null}
+
+        <div
+          className="shrink-0"
+          data-region="amount-pad"
+          ref={padRef}
+          hidden={!padOpen || active === null}
+        >
           <AmountPad
             disabled={active === null}
             onKey={key}
-            onBack={() => active !== null && (setRow(active, { amount: (fresh ? '' : (rows[active]?.amount ?? '')).slice(0, -1) }), setFresh(false))}
-            onClear={() => active !== null && (setRow(active, { amount: '' }), setFresh(false))}
+            onBack={() => active !== null && (setRow(active, { amount: (fresh ? '' : (rows[active]?.amount ?? '')).slice(0, -1) }), setFresh(false), unmarkFilled(active))}
+            hideClear={cashActive}
+            onClear={() => active !== null && (setRow(active, { amount: '' }), setFresh(false), unmarkFilled(active))}
           />
         </div>
 
