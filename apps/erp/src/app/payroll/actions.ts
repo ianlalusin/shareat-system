@@ -43,6 +43,15 @@ export async function setPayRateAction(formData: FormData): Promise<void> {
   );
 }
 
+/** T-678 R7: the boxes carried from the preview, `adv_<personId>` -> what the manager typed. A blank box is left out (the suggestion applies). */
+function advanceAmountsOf(fd: FormData): Record<string, string> | undefined {
+  const out: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) {
+    if (k.startsWith('adv_') && typeof v === 'string' && v.trim() !== '') out[k.slice(4)] = v.trim();
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
 export async function postPayRunAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   const store = str(formData, 'storeId');
@@ -57,6 +66,7 @@ export async function postPayRunAction(formData: FormData): Promise<void> {
         periodEnd: end,
         moneyAccountId: str(formData, 'moneyAccountId'),
         notes: str(formData, 'notes') || null,
+        advanceAmounts: advanceAmountsOf(formData),
       }),
     );
   } catch (err) {

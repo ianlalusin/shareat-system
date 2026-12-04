@@ -140,7 +140,6 @@ unmappedStatuses
 updateMoneyAccount
 updateOwner
 upsertCategoryLife
-upsertPolicy
 upsertPosItemMap
 validateFingerprintTemplates
 verifyFacePunch

@@ -19,7 +19,7 @@ import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover, computePay, type DayInput } from './compute';
 import { refuse } from '../shared/refusal';
-import { agreedRecoverable, applyDeductionRecovery, reopenAfterVoid } from './deduction-agreements';
+import { advanceOwedAndSuggested, agreedRecoverable, applyDeductionRecovery, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { EXPENSE_FUNDING_ACCOUNTS } from '../expenses/routing';
 import {
@@ -43,6 +43,7 @@ export * from './statutory';
 export * from './rates';
 // T-519 - a staff charge is recovered only under a signed deduction agreement.
 export {
+  advanceOwedAndSuggested,
   agreedRecoverable,
   applyDeductionRecovery,
   cancelDeductionAgreement,
@@ -194,6 +195,20 @@ export interface PayslipDraft {
   pagibigRateId: string | null;
 }
 
+/** T-678 R7: the per-person "advance to take from this pay" box on the run preview. */
+export interface AdvanceBox {
+  personId: string;
+  personName: string;
+  /** What the person still owes on salary advances (signed on or before the run's last day). */
+  owed: Money;
+  /** min(owed, 20% of the person's gross in this run): the figure the box is pre-filled with. */
+  suggested: Money;
+  /** What the manager typed (0 up to owed); null when nothing was typed (the suggestion applies). */
+  typed: Money | null;
+  /** What the payslip actually takes (it can be lower than typed when the pay after tax is smaller: a payslip is never negative). */
+  taken: Money;
+}
+
 export interface PayRunPreview {
   /** T-190. What is NOT yet confirmed (each names the agency, the withholding table or the minimum wage). A POST refuses while any is. */
   unconfirmedRates: string[];
@@ -205,6 +220,8 @@ export interface PayRunPreview {
   totalGross: Money;
   totalNet: Money;
   totalAdvanceRecovered: Money;
+  /** T-678 R7. One row per person who owes a salary advance: what is owed, the pre-filled suggestion (the lower of what is owed and 20% of gross), and what the manager typed (null = nothing typed yet). */
+  advanceBoxes: AdvanceBox[];
   /** ⛔ Days a manager has not settled. Excluded from pay and COUNTED — a run that silently
    *  skipped them would look identical to a run where nobody worked. */
   needsReviewDays: number;
@@ -232,7 +249,7 @@ export interface PayRunPreview {
 export async function previewPayRun(
   tx: Tx,
   actor: Actor,
-  input: { storeId: string; periodStart: string; periodEnd: string },
+  input: { storeId: string; periodStart: string; periodEnd: string; advanceAmounts?: Record<string, string> },
 ): Promise<PayRunPreview> {
   const run = (trx: Tx) => buildPreview(trx, actor, input, false);
   return run(tx);
@@ -245,7 +262,7 @@ export async function previewPayRun(
 async function buildPreview(
   trx: Tx,
   actor: Actor,
-  input: { storeId: string; periodStart: string; periodEnd: string },
+  input: { storeId: string; periodStart: string; periodEnd: string; advanceAmounts?: Record<string, string> },
   forPost: boolean,
 ): Promise<PayRunPreview> {
   {
@@ -459,7 +476,7 @@ async function buildPreview(
     bases.sort((a, b) => a.personName.localeCompare(b.personName) || a.employmentId.localeCompare(b.employmentId));
 
     // ---- T-190: statutory contributions and withholding, from the confirmed tables in force on the run's period_end.
-    const { slips, unconfirmedRates, missingGovernmentIds } = await applyStatutory(trx, actor, input, config.payrollPeriodType, bases, forPost);
+    const { slips, unconfirmedRates, missingGovernmentIds, advanceBoxes } = await applyStatutory(trx, actor, input, config.payrollPeriodType, bases, forPost);
 
     return {
       unconfirmedRates,
@@ -469,6 +486,7 @@ async function buildPreview(
       totalGross: add(ZERO, ...slips.map((s) => s.grossPay)),
       totalNet: add(ZERO, ...slips.map((s) => s.netPay)),
       totalAdvanceRecovered: add(ZERO, ...slips.map((s) => s.advanceRecovered)),
+      advanceBoxes,
       needsReviewDays,
       unratedEmployments,
       // ⚠️ The store-wide figure must include the HELD days' overtime as well as the payable days'.
@@ -503,12 +521,12 @@ function emptyPrior(): AgencyPrior {
 async function applyStatutory(
   trx: Tx,
   actor: Actor,
-  input: { storeId: string; periodStart: string; periodEnd: string },
+  input: { storeId: string; periodStart: string; periodEnd: string; advanceAmounts?: Record<string, string> },
   frequency: 'monthly' | 'semi_monthly' | 'weekly',
   bases: (Omit<PayslipDraft, StatutoryDraftKeys> & { dailyRate: Money | null })[],
   forPost: boolean,
-): Promise<{ slips: PayslipDraft[]; unconfirmedRates: string[]; missingGovernmentIds: PayRunPreview['missingGovernmentIds'] }> {
-  if (bases.length === 0) return { slips: [], unconfirmedRates: [], missingGovernmentIds: [] };
+): Promise<{ slips: PayslipDraft[]; unconfirmedRates: string[]; missingGovernmentIds: PayRunPreview['missingGovernmentIds']; advanceBoxes: AdvanceBox[] }> {
+  if (bases.length === 0) return { slips: [], unconfirmedRates: [], missingGovernmentIds: [], advanceBoxes: [] };
   const on = input.periodEnd;
   const unconfirmedRates: string[] = [];
 
@@ -567,6 +585,8 @@ async function applyStatutory(
   const grossOfPerson = new Map<string, Money>();
   for (const b of bases) grossOfPerson.set(b.personId, add(grossOfPerson.get(b.personId) ?? ZERO, b.grossPay));
   const agreedOfPerson = new Map<string, Money>();
+  // T-678 R7: one box per person who owes a salary advance.
+  const boxOf = new Map<string, AdvanceBox>();
   for (const b of bases) {
     // T-636: an agency is skipped when it is unticked on the staff page OR its number is missing; only a MISSING number is a warning.
     const { skipped, missing, unticked } = agenciesToSkip(ids.get(b.personId));
@@ -579,7 +599,23 @@ async function applyStatutory(
     const alreadyTaken = advanceTakenOf.get(b.personId) ?? ZERO;
     let agreed = agreedOfPerson.get(b.personId);
     if (agreed === undefined) {
-      agreed = await agreedRecoverable(trx, actor.orgId, b.personId, grossOfPerson.get(b.personId)!, input.periodEnd);
+      const gross = grossOfPerson.get(b.personId)!;
+      const adv = await advanceOwedAndSuggested(trx, actor.orgId, b.personId, gross, input.periodEnd);
+      let typedFor: Money | undefined;
+      if (compare(adv.owed, ZERO) > 0) {
+        const raw = input.advanceAmounts?.[b.personId];
+        const typed = raw === undefined || raw.trim() === '' ? null : parseMoneyInput(raw, 'previewPayRun: the advance to take', `The advance to take from ${b.personName}`);
+        if (typed !== null && (compare(typed, ZERO) < 0 || compare(typed, adv.owed) > 0)) {
+          throw refuse(
+            `previewPayRun: the advance typed for ${b.personName} (${typed}) is outside 0 to ${adv.owed}`,
+            `The advance to take from ${b.personName} has to be between 0 and ${formatMoney(adv.owed)}, which is what they still owe.`,
+          );
+        }
+        boxOf.set(b.personId, { personId: b.personId, personName: b.personName, owed: adv.owed, suggested: adv.suggested, typed, taken: ZERO });
+        // A hurried manager still recovers something: nothing typed means the suggestion applies.
+        typedFor = typed ?? adv.suggested;
+      }
+      agreed = await agreedRecoverable(trx, actor.orgId, b.personId, gross, input.periodEnd, typedFor);
       agreedOfPerson.set(b.personId, agreed);
     }
     // less what this person's earlier slips in the run already took
@@ -627,7 +663,8 @@ async function applyStatutory(
       pagibigRateId: skipped.includes('pagibig') ? null : rates.pagibig.id,
     });
   }
-  return { slips, unconfirmedRates, missingGovernmentIds };
+  const advanceBoxes = [...boxOf.values()].map((x) => ({ ...x, taken: advanceTakenOf.get(x.personId) ?? ZERO }));
+  return { slips, unconfirmedRates, missingGovernmentIds, advanceBoxes };
 }
 
 /**
@@ -685,6 +722,8 @@ export async function postPayRun(
     moneyAccountId: string;
     entryDate?: string;
     notes?: string | null;
+    /** T-678 R7: the advance the manager typed per person (keyed by person id); a person with none typed gets the pre-filled suggestion. */
+    advanceAmounts?: Record<string, string>;
   },
 ): Promise<{ runId: string; payslips: number; totalNet: string; warning?: string; slicerSkipped: string[] }> {
   const run = async (trx: Tx) => {
@@ -752,6 +791,13 @@ export async function postPayRun(
         createdBy: actor.personId,
       })
     ).id;
+
+    // T-678 R7: what the manager typed (or the suggestion that applied) per person is saved on the run and audited, before the slips post.
+    await saveRunAdvanceAmounts(trx, actor, {
+      runId,
+      storeId: input.storeId,
+      boxes: preview.advanceBoxes.map((b) => ({ personId: b.personId, typed: b.typed, suggested: b.suggested, owed: b.owed })),
+    });
 
     // T-521: what this run has already recovered from each agreement, so its per-payroll limit holds across one person's payslips.
     const agreementTakenInRun = new Map<string, Money>();

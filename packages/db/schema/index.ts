@@ -171,6 +171,7 @@ export * from './inter-entity';
 export * from './settlement-intake';
 // T-519 S1 - staff deduction agreements and the recoveries taken under them (migration 0236).
 export * from './staff-deduction-agreements';
+export * from './salary-advances';
 
 // T-512 (T-511 S5c) - the business rules an admin may change, as dated append-only rows (migration 0239).
 export * from './business-rules';

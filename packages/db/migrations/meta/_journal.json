@@ -1863,6 +1863,13 @@
       "when": 1812771107084,
       "tag": "0309_t673_s2_auto_sold_out",
       "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1812943907084,
+      "tag": "0311_t678_salary_advance",
+      "breakpoints": true
     }
   ]
 }

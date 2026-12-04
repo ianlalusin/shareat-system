@@ -1,5 +1,6 @@
 {
   "packages/domain/src/franchise": 0,
+  "packages/domain/src/salary-advance": 0,
   "packages/domain/src/store-channel-settlement": 0,
   "packages/domain/src/documents": 0,
   "packages/db/src/audit": 0,

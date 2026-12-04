@@ -1645,6 +1645,18 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-519: child of staff_deduction_agreements and of the pilot payroll journal entries (both purged); purges before them (PURGE_ORDER_HINT).',
   },
+  salary_advances: {
+    class: 'purge',
+    reason: 'T-678: an advance points at its pilot journal entries (journal_entries RESTRICT), which are purged, and names a person owing against purged books. v2 opens on a zero 1230. Purged BEFORE the agreements and the journal.',
+  },
+  salary_advance_policies: {
+    class: 'keep',
+    reason: 'T-678: a store’s salary-advance limits are standing configuration, kept like the other store settings.',
+  },
+  payroll_advance_deductions: {
+    class: 'purge',
+    reason: 'T-678: the amount typed for one person on one pay run; points at pilot pay_runs (purged), so it purges with them and before them (children first).',
+  },
   kitchen_routes: {
     class: 'keep',
     reason: 'Which station cooks which item at a store is standing configuration (T-508), kept with the menu.',

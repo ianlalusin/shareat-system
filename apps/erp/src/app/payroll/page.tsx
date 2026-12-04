@@ -56,6 +56,11 @@ export default async function PayrollPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
+  // T-678 R7: the amount boxes ride on the address as adv_<personId>=<amount> (the preview is a GET, so Update preview and a bookmark both work).
+  const advanceAmounts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(sp as Record<string, unknown>)) {
+    if (k.startsWith('adv_') && typeof v === 'string' && v.trim() !== '') advanceAmounts[k.slice(4)] = v.trim();
+  }
   const { actor, refusal } = await requirePageAccess('/payroll');
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if (refusal) return refusal;
@@ -86,7 +91,7 @@ export default async function PayrollPage({
   const periodEnd = (picked[1] || sp.end || fallback.end) as string;
 
   const [{ preview: pv, error: previewError }, roster, runs, accounts] = await Promise.all([
-    preview(actor.orgId, actor, { storeId, periodStart, periodEnd }),
+    preview(actor.orgId, actor, { storeId, periodStart, periodEnd, advanceAmounts }),
     rosterFor(actor, storeId),
     runsFor(actor, storeId),
     cashAccountsFor(actor, storeId),
@@ -382,6 +387,41 @@ export default async function PayrollPage({
             </Table>
           )}
 
+          {pv.advanceBoxes.length > 0 && (
+            <form method="get" className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800" data-advance-boxes>
+              <input type="hidden" name="store" value={storeId} />
+              <input type="hidden" name="start" value={periodStart} />
+              <input type="hidden" name="end" value={periodEnd} />
+              <h3 className="text-sm font-medium">Salary advances to take from this pay</h3>
+              <p className="text-xs text-muted">
+                Each box starts at the lower of what the person owes and 20% of their pay. Type any amount from 0 up to what they owe. It is saved with this run. A payslip never goes below zero: if the pay is smaller, less is taken and the rest stays owed.
+              </p>
+              <ul className="space-y-2">
+                {pv.advanceBoxes.map((b) => (
+                  <li key={b.personId} className="flex flex-wrap items-end gap-3">
+                    <span className="min-w-0 flex-1 basis-40 text-sm">
+                      {b.personName}
+                      <span className="block text-xs text-muted">owes {peso(Number(b.owed))} · taking {peso(Number(b.taken))} now</span>
+                    </span>
+                    <label className="flex flex-col gap-1">
+                      <span className={LABEL}>Amount to take</span>
+                      <input
+                        name={`adv_${b.personId}`}
+                        inputMode="decimal"
+                        defaultValue={String(b.typed ?? b.suggested)}
+                        aria-label={`Advance to take from ${b.personName}`}
+                        className="w-full sm:min-w-32 sm:flex-1 rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                      />
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <Button type="submit" variant="secondary" icon={null}>
+                Update preview
+              </Button>
+            </form>
+          )}
+
           {pv.slips.length > 0 && pv.unratedEmployments.length === 0 && (
             <form
               action={postPayRunAction}
@@ -390,6 +430,9 @@ export default async function PayrollPage({
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="periodStart" value={periodStart} />
               <input type="hidden" name="periodEnd" value={periodEnd} />
+              {pv.advanceBoxes.filter((b) => b.typed !== null).map((b) => (
+                <input key={b.personId} type="hidden" name={`adv_${b.personId}`} value={String(b.typed)} />
+              ))}
               <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
                 <span className={LABEL}>Pay from</span>
                 <Select name="moneyAccountId" className="w-full">

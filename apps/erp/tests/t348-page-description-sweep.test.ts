@@ -201,7 +201,8 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 84 -> 82, T-674 batch 1: /settings and /settings/business-rules moved into <PageHeader description> (Page title/description); measured by walking app/.
     // 84 -> 83, T-674 b2: /inventory/counts moved its description into <PageHeader description>; measured by walking app/.
     // T-675: /remittance moved into <Page title description>; 81 -> 80 after merging main (measured).
-    expect(count).toBe(80);
+    // T-678: /salary-advances has a <PageDescription>; 80 -> 81.
+    expect(count).toBe(81);
   });
 });
 

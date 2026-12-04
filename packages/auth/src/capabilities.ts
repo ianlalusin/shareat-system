@@ -91,6 +91,8 @@ export type Capability =
   | 'accept_remittance'
   /** T-186. Staff-OPEN: the person holding the drawer is the cashier. */
   | 'record_till_count'
+  /** T-678. Hand a colleague a salary advance from the till and record it (never for yourself unless admin). Manager and up by role; staff by position (Cashier is ON by default, migration 0311). */
+  | 'record_salary_advance'
   /** T-186. Staff-DENIED, and the asymmetry with the line above IS the control. */
   | 'resolve_till_variance'
   | 'transfer_funds'
@@ -379,6 +381,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'confirm_pos_heads',
   'accept_remittance',
   'record_till_count',
+  'record_salary_advance',
   'resolve_till_variance',
   'transfer_funds',
   'create_expense',
@@ -526,6 +529,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   confirm_pos_heads: 'store',
   accept_remittance: 'store',
   record_till_count: 'store',
+  record_salary_advance: 'store',
   resolve_till_variance: 'store',
   // A transfer names two money accounts, and a money account belongs to a store.
   transfer_funds: 'store',
@@ -785,6 +789,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   confirm_pos_heads: 'sales',
   accept_remittance: 'sales',
   record_till_count: 'sales',
+  record_salary_advance: 'staff',
   resolve_till_variance: 'sales',
   transfer_funds: 'sales',
   record_order_wastage: 'sales',
@@ -954,6 +959,7 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   confirm_pos_heads: { super_admin: true, admin: true, manager: true, staff: false },
   accept_remittance: { super_admin: true, admin: true, manager: true, staff: false },
   record_till_count: { super_admin: true, admin: true, manager: true, staff: false },
+  record_salary_advance: { super_admin: true, admin: true, manager: true, staff: false },
   resolve_till_variance: { super_admin: true, admin: true, manager: true, staff: false },
   // DECIDED — Ian 2026-08-26 (bible row 150): manager, deliberately NOT admin-only.
   // ⭐ Row 149 made OPENING an account admin-only, and the distinction between the two is
@@ -1346,6 +1352,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   confirm_pos_heads: "confirm a table's head count",
   accept_remittance: 'accept a remittance',
   record_till_count: 'record a till count',
+  record_salary_advance: 'hand a colleague a salary advance',
   resolve_till_variance: 'resolve a till variance',
   transfer_funds: 'transfer funds between accounts',
   create_expense: 'record an expense',

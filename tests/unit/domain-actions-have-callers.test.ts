@@ -89,6 +89,12 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  recordSalaryAdvanceAgreement:
+    'INTERNAL — T-678: `recordSalaryAdvance` (packages/domain/src/salary-advance) calls it in the same transaction as the disbursement; the screen /salary-advances calls `recordSalaryAdvance`, so this is not a screen action of its own.',
+  cancelSalaryAdvanceAgreement:
+    'INTERNAL — T-678: `voidSalaryAdvance` (packages/domain/src/salary-advance) calls it in the same transaction as the reversal; the screen /salary-advances calls `voidSalaryAdvance`, so this is not a screen action of its own.',
+  saveRunAdvanceAmounts:
+    'INTERNAL — T-678: `postPayRun` (packages/domain/src/payroll) calls it right after it inserts the run; the screen /payroll calls `postPayRun`, so this is not a screen action of its own.',
   lowerStockForSale:
     'INTERNAL — T-673 S1: completeSale (the POS sale, reached by the tablet inbox) is its only caller, in the same transaction as the sale, after record_sale was authorized there; it is deliberately not exported from the domain barrel, so no screen can call it.',
   acknowledgeFaceNotice:
