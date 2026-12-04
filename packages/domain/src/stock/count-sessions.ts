@@ -24,7 +24,7 @@ import { consume } from './consume';
 import { postCountVariance } from './consumption-posting';
 import { compareQuantity, quantity, subtractQuantity, type Quantity } from './quantity';
 import { lineCost, type ConsumedLine } from './layers';
-import { recordMovement } from './record-movement';
+import { recordMovement, withSoldOutBatch } from './record-movement';
 
 export interface CountLineInput {
   readonly itemId: string;
@@ -77,7 +77,7 @@ export type CommitCountOutcome = CommitCountResult | { readonly ok: false; reado
  * count sheet was printed makes the variance a comparison against a number that has since moved —
  * which is a different question from the one a count asks.
  */
-export async function commitCountSession(
+async function commitCountSessionUnbatched(
   tx: Tx,
   input: CommitCountInput,
 ): Promise<CommitCountOutcome> {
@@ -233,3 +233,6 @@ async function resolveLongCost(tx: Tx, storeId: string, itemId: string): Promise
 function sum(lines: readonly ConsumedLine[]): Money {
   return add(...lines.map((l) => l.cost), ZERO);
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const commitCountSession = (...args: Parameters<typeof commitCountSessionUnbatched>): ReturnType<typeof commitCountSessionUnbatched> => withSoldOutBatch(args[0], () => commitCountSessionUnbatched(...args));

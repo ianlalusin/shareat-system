@@ -35,13 +35,23 @@ describe('T-673 S2 - every domain stock movement goes through recordMovement', (
   it('the hook exists, calls insertMovement once, and clears on stock-in and evaluates on stock-out', () => {
     const src = code(readFileSync(join(root, 'packages/domain/src/stock/record-movement.ts'), 'utf8'));
     expect((src.match(/\binsertMovement\s*\(/g) ?? []).length).toBe(1);
-    expect(src).toMatch(/clearAutoSoldOutSafely/);
-    expect(src).toMatch(/evaluateAutoSoldOutSafely/);
+    expect(src).toMatch(/reconcileAutoSoldOutSafely/);
+    expect(src).toMatch(/withSoldOutBatch/);
+    expect(src).not.toMatch(/\bquantity\(/); // the hook must not be able to throw outside its savepoint
   });
   it('the real writers use it (delivery receipt, transfers, count adjustment, production, returns, consume)', () => {
     const users = domain.filter((f) => /\brecordMovement\s*\(/.test(code(readFileSync(f, 'utf8')))).map(rel);
     for (const must of ['deliveries/receive.ts', 'stock/transfers.ts', 'stock/count-sessions.ts', 'production/index.ts', 'trade/returns.ts', 'stock/consume.ts']) {
       expect(users.some((u) => u.endsWith(must)), must).toBe(true);
     }
+  });
+  it('every multi-row stock writer settles ONCE per call (wrapped in withSoldOutBatch), and the after-sale hook gates before it reads the session lines', () => {
+    for (const w of ['stock/count-sessions.ts', 'stock/transfers.ts', 'commissary/transfer.ts', 'commissary/discrepancy.ts', 'cutover/opening-stock.ts', 'deliveries/receive.ts', 'production/index.ts', 'trade/returns.ts']) {
+      expect(code(readFileSync(join(root, 'packages/domain/src', w), 'utf8')), w).toMatch(/withSoldOutBatch\(args\[0\]/);
+    }
+    const sold = code(readFileSync(join(root, 'packages/domain/src/stock/auto-sold-out.ts'), 'utf8'));
+    const after = sold.slice(sold.indexOf('export async function evaluateAfterSale'));
+    expect(after.indexOf('lowersStockAtEachSale')).toBeGreaterThan(-1);
+    expect(after.indexOf('lowersStockAtEachSale')).toBeLessThan(after.indexOf('listSessionLines'));
   });
 });

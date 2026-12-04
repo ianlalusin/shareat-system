@@ -19,7 +19,7 @@ import { quantity as toQuantity, toThousandths } from '../stock/quantity';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { closedStockPeriodSentence } from '../stock/period-guard';
 import { CONVERSION_DATE } from './conversion-date';
-import { recordMovement } from '../stock/record-movement';
+import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
 const EQUITY = '3900';
 const SOURCE_TYPE = 'opening_balance';
@@ -300,7 +300,7 @@ export async function valueOpeningStock(
  * the row's cost). Refuses, writing nothing, when a store's plan no longer matches its draft, when a counted row has no cost, when
  * the period is closed, or when opening movements already exist.
  */
-export async function writeOpeningStock(tx: Tx, orgId: string, actorPersonId: string): Promise<void> {
+async function writeOpeningStockUnbatched(tx: Tx, orgId: string, actorPersonId: string): Promise<void> {
   if (await cutoverRepo.openingStockMovementsExist(tx, orgId)) {
     throw refuse(
       'writeOpeningStock: opening stock movements already exist.',
@@ -378,3 +378,6 @@ export async function writeOpeningStock(tx: Tx, orgId: string, actorPersonId: st
     });
   }
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const writeOpeningStock = (...args: Parameters<typeof writeOpeningStockUnbatched>): ReturnType<typeof writeOpeningStockUnbatched> => withSoldOutBatch(args[0], () => writeOpeningStockUnbatched(...args));

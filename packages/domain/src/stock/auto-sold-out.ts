@@ -15,6 +15,7 @@
  * The write paths call this through `record-movement.ts` (one hook for every stock movement) and `sale.ts` (after the per-sale stock work). Nothing here ever refuses or rolls back its
  * caller: each entry point runs in a savepoint and swallows its own failure (a sold-out mark is a convenience, never a reason to fail a sale, a delivery or a count).
  */
+import { logger } from '@shareat/core';
 import { auditLogRepo, menuRepo, posMappingRepo, posV2Repo, soldOutRepo, stockLedgerRepo, stockUsageRepo, type Tx } from '@shareat/db';
 import { businessDateOf } from '../pos/shared';
 import { lowersStockAtEachSale } from '../pos/per-sale-gate';
@@ -55,29 +56,38 @@ export interface EvaluateInput {
   readonly soldVariantIds?: readonly string[];
 }
 
+/**
+ * The ONE gate question, asked once per (call, store): the business date this event falls on, and whether a sale at this store lowers stock itself on it. A flag-off store costs this
+ * and nothing more.
+ */
+async function openGate(tx: Tx, orgId: string, storeId: string, at: Date, businessDate?: string): Promise<{ open: boolean; businessDate: string }> {
+  const date = businessDate ?? (await businessDateOf(tx, orgId, storeId, undefined, at));
+  return { open: await lowersStockAtEachSale(tx, orgId, storeId, date), businessDate: date };
+}
+
 /** Marks the sizes that ran out. Returns how many rows it wrote. Write paths use the `...Safely` forms below, which swallow failure. */
-export async function evaluateAutoSoldOut(tx: Tx, orgId: string, storeId: string, input: EvaluateInput): Promise<number> {
-  const businessDate = input.businessDate ?? (await businessDateOf(tx, orgId, storeId, undefined, input.at));
-  if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return 0;
+export async function evaluateAutoSoldOut(tx: Tx, orgId: string, storeId: string, input: EvaluateInput & { gateChecked?: boolean }): Promise<number> {
+  const gate = input.gateChecked && input.businessDate ? { open: true, businessDate: input.businessDate } : await openGate(tx, orgId, storeId, input.at, input.businessDate);
+  if (!gate.open) return 0;
+  const businessDate = gate.businessDate;
 
-  const candidates = await soldOutRepo.autoSoldOutCandidates(tx, orgId, storeId);
-  if (candidates.length === 0) return 0;
-  const required = await requiredItems(tx, orgId, candidates.map((c) => c.variantId), new Date());
-
+  // Which stock items this event touched. A sale: what the sold sizes use. A stock-out: the items named. The day start sweeps every size (no restriction).
+  const restrict = input.trigger !== 'day_start';
   const touched = new Set(input.touchedItemIds ?? []);
   if (input.soldVariantIds && input.soldVariantIds.length > 0) {
     for (const ids of (await requiredItems(tx, orgId, input.soldVariantIds, input.at)).values()) for (const id of ids) touched.add(id);
   }
-  const restrict = input.trigger !== 'day_start';
-  const considered = candidates.filter((c) => {
-    const ids = required.get(c.variantId);
-    if (!ids) return false;
-    return !restrict || ids.some((id) => touched.has(id));
-  });
-  if (considered.length === 0) return 0;
+  if (restrict && touched.size === 0) return 0;
 
-  const onHand = await stockLedgerRepo.onHandByItemsInStore(tx, storeId, [...new Set(considered.flatMap((c) => required.get(c.variantId)!))]);
-  const blocked = considered.filter((c) => blockedBy(required.get(c.variantId)!, onHand));
+  // Only the sizes that use a touched item are read at all (never the whole store menu per event).
+  const considered = await soldOutRepo.autoSoldOutCandidates(tx, orgId, storeId, restrict ? [...touched] : undefined);
+  if (considered.length === 0) return 0;
+  const required = await requiredItems(tx, orgId, considered.map((c) => c.variantId), new Date());
+  const live = considered.filter((c) => required.has(c.variantId));
+  if (live.length === 0) return 0;
+
+  const onHand = await stockLedgerRepo.onHandByItemsInStore(tx, storeId, [...new Set(live.flatMap((c) => required.get(c.variantId)!))]);
+  const blocked = live.filter((c) => blockedBy(required.get(c.variantId)!, onHand));
   if (blocked.length === 0) return 0;
 
   const marks = await soldOutRepo.activeMarks(tx, orgId, storeId, businessDate);
@@ -105,8 +115,8 @@ export async function evaluateAutoSoldOut(tx: Tx, orgId: string, storeId: string
 }
 
 /** Clears the system's own marks at this store (today) that no longer depend on a zero. Returns how many it cleared. Manual rows are not even read. */
-export async function clearAutoSoldOutWhereStocked(tx: Tx, orgId: string, storeId: string, at: Date = new Date()): Promise<number> {
-  const businessDate = await businessDateOf(tx, orgId, storeId, undefined, at);
+export async function clearAutoSoldOutWhereStocked(tx: Tx, orgId: string, storeId: string, at: Date = new Date(), knownBusinessDate?: string): Promise<number> {
+  const businessDate = knownBusinessDate ?? (await businessDateOf(tx, orgId, storeId, undefined, at));
   const marks = await soldOutRepo.activeAutoMarks(tx, orgId, storeId, businessDate);
   if (marks.length === 0) return 0;
   const variantIds = marks.map((m) => m.variantId).filter((v): v is string => v !== null);
@@ -133,19 +143,33 @@ export async function clearAutoSoldOutWhereStocked(tx: Tx, orgId: string, storeI
   return cleared;
 }
 
-/** Runs `work` in a savepoint and swallows its failure: the caller (a sale, a delivery, a count) must never fail because of a sold-out mark. */
-async function safely(tx: Tx, work: (inner: Tx) => Promise<unknown>): Promise<void> {
+/**
+ * Runs `work` in a savepoint and swallows its failure: the caller (a sale, a delivery, a count) must never fail because of a sold-out mark. The failure is NOT silent: it is logged
+ * with the store (and the items) it concerned, so "this store's items stopped going sold out" has a trace.
+ */
+async function safely(tx: Tx, context: { orgId: string; storeId: string; what: string; itemIds?: readonly string[] }, work: (inner: Tx) => Promise<unknown>): Promise<void> {
   try {
     await tx.transaction(async (sp) => {
       await work(sp as Tx);
     });
-  } catch {
-    // swallowed on purpose: the next sale, stock movement or day-start sweep evaluates again
+  } catch (err) {
+    // swallowed on purpose (the next sale, stock movement or day-start sweep evaluates again), but said
+    logger.error({ err: err instanceof Error ? err.message : String(err), orgId: context.orgId, storeId: context.storeId, itemIds: context.itemIds?.slice(0, 20), what: context.what }, 'auto sold-out hook failed (swallowed; the caller is unaffected)');
   }
 }
 
-export const evaluateAutoSoldOutSafely = (tx: Tx, orgId: string, storeId: string, input: EvaluateInput): Promise<void> => safely(tx, (inner) => evaluateAutoSoldOut(inner, orgId, storeId, input));
-export const clearAutoSoldOutSafely = (tx: Tx, orgId: string, storeId: string): Promise<void> => safely(tx, (inner) => clearAutoSoldOutWhereStocked(inner, orgId, storeId));
+/**
+ * What a BATCH of stock movements at one store did, settled ONCE on the net state: a stock-in somewhere (clear what no longer depends on a zero) and the items that went out (mark the
+ * sizes that now sit at zero). One gate read per store per batch; a transfer between two rooms of one store, or a production run's inputs and outputs, never show a transient zero.
+ */
+export async function reconcileAutoSoldOutSafely(tx: Tx, orgId: string, storeId: string, batch: { inbound: boolean; outItemIds: readonly string[] }): Promise<void> {
+  await safely(tx, { orgId, storeId, what: 'reconcile', itemIds: batch.outItemIds }, async (inner) => {
+    const gate = await openGate(inner, orgId, storeId, new Date());
+    if (!gate.open) return;
+    if (batch.inbound) await clearAutoSoldOutWhereStocked(inner, orgId, storeId, new Date(), gate.businessDate);
+    if (batch.outItemIds.length > 0) await evaluateAutoSoldOut(inner, orgId, storeId, { trigger: 'stock_out', at: new Date(), businessDate: gate.businessDate, touchedItemIds: batch.outItemIds, gateChecked: true });
+  });
+}
 
 /** After a paid sale's per-sale stock work (sale.ts): re-evaluate every size that shares a stock item with what was sold. */
 export async function evaluateAfterSale(
@@ -153,30 +177,49 @@ export async function evaluateAfterSale(
   orgId: string,
   input: { storeId: string; sessionId: string; businessDate: string; at: Date; sessionLineIds: readonly string[] },
 ): Promise<void> {
-  await safely(tx, async (inner) => {
+  await safely(tx, { orgId, storeId: input.storeId, what: 'after_sale' }, async (inner) => {
+    // gate BEFORE reading the session's lines: a store that does not lower stock per sale pays one read, not a lines read per paid sale
+    if (!(await lowersStockAtEachSale(inner, orgId, input.storeId, input.businessDate))) return;
     const lines = new Map((await posV2Repo.listSessionLines(inner, orgId, input.storeId, input.sessionId)).map((l) => [l.id, l]));
     const soldVariantIds = [...new Set(input.sessionLineIds.map((id) => lines.get(id)).filter((l) => l?.kind === 'item' && l.menuItemVariantId).map((l) => l!.menuItemVariantId!))];
     if (soldVariantIds.length === 0) return;
-    await evaluateAutoSoldOut(inner, orgId, input.storeId, { trigger: 'sale', at: input.at, businessDate: input.businessDate, soldVariantIds });
+    await evaluateAutoSoldOut(inner, orgId, input.storeId, { trigger: 'sale', at: input.at, businessDate: input.businessDate, soldVariantIds, gateChecked: true });
   });
 }
 
 /**
- * The day-start sweep's unit of work for ONE org (called under the system principal by the scheduler): every live store, its current business day, every size. Idempotent: a size
- * already out, or put back by a person today, is left alone. A store that fails does not stop the next (its error is returned).
+ * The day-start sweep's unit of work for ONE org (called under the system principal by the scheduler, HOURLY): every live store, its CURRENT business date, every size. A store is swept
+ * ONCE per business date: the date is the store's own (`businessDateOf`, which moves on at that store's own `pos.business_day_start_hour`, so before that hour the "current" date is
+ * yesterday's, already swept, and nothing happens), and a store whose current date was swept by an earlier run is skipped (read back from `scheduler_runs`: `swept` notices). Idempotent
+ * anyway: a size already out, or put back by a person today, is left alone. A store that fails is not recorded as swept (the next hour tries it again) and does not stop the next.
  */
-export async function evaluateDayStartForOrg(tx: Tx, orgId: string, now: Date): Promise<{ stores: number; marked: number; failures: { storeId: string; reason: string }[] }> {
+export async function evaluateDayStartForOrg(
+  tx: Tx,
+  orgId: string,
+  now: Date,
+): Promise<{ stores: number; marked: number; skipped: number; swept: { storeId: string; businessDate: string }[]; failures: { storeId: string; reason: string }[] }> {
   let marked = 0;
+  let skipped = 0;
+  const swept: { storeId: string; businessDate: string }[] = [];
   const failures: { storeId: string; reason: string }[] = [];
   const storeIds = await soldOutRepo.liveStoreIds(tx, orgId);
+  const done = await soldOutRepo.sweptStoreDates(tx, orgId, new Date(now.getTime() - 3 * 24 * 3_600_000));
   for (const storeId of storeIds) {
     try {
       await tx.transaction(async (sp) => {
-        marked += await evaluateAutoSoldOut(sp as Tx, orgId, storeId, { trigger: 'day_start', at: now });
+        const inner = sp as Tx;
+        const businessDate = await businessDateOf(inner, orgId, storeId, undefined, now);
+        if (done.has(`${storeId}|${businessDate}`)) {
+          skipped += 1;
+          return;
+        }
+        if (!(await lowersStockAtEachSale(inner, orgId, storeId, businessDate))) return; // not recorded: the flag may turn on later today
+        marked += await evaluateAutoSoldOut(inner, orgId, storeId, { trigger: 'day_start', at: now, businessDate, gateChecked: true });
+        swept.push({ storeId, businessDate });
       });
     } catch (e) {
       failures.push({ storeId, reason: (e instanceof Error ? e.message : String(e)).split('\n')[0]!.slice(0, 200) });
     }
   }
-  return { stores: storeIds.length, marked, failures };
+  return { stores: storeIds.length, marked, skipped, swept, failures };
 }

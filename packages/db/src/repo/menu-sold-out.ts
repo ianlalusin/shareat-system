@@ -60,9 +60,9 @@ export async function activeViews(tx: Tx, orgId: string, storeId: string, busine
     .orderBy(asc(menuItems.name), asc(menuSoldOut.setAt));
 }
 
-export async function findActive(tx: Tx, orgId: string, storeId: string, menuItemId: string, variantId: string | null, businessDate: string): Promise<SoldOutMark | null> {
+export async function findActive(tx: Tx, orgId: string, storeId: string, menuItemId: string, variantId: string | null, businessDate: string): Promise<(SoldOutMark & { reason: string }) | null> {
   const [row] = await tx
-    .select({ id: menuSoldOut.id, storeId: menuSoldOut.storeId, menuItemId: menuSoldOut.menuItemId, variantId: menuSoldOut.variantId, businessDate: menuSoldOut.businessDate })
+    .select({ id: menuSoldOut.id, reason: menuSoldOut.reason, storeId: menuSoldOut.storeId, menuItemId: menuSoldOut.menuItemId, variantId: menuSoldOut.variantId, businessDate: menuSoldOut.businessDate })
     .from(menuSoldOut)
     .where(
       and(
@@ -133,7 +133,10 @@ export interface AutoSoldOutCandidate {
  * Every active size of an active à-la-carte item that this store offers (any offer row at the store). Whether it depletes anything is the rule in force
  * (`rulesInForce`), read by the caller. Add-ons are à-la-carte items too (`item_type`), so one query covers both.
  */
-export async function autoSoldOutCandidates(tx: Tx, orgId: string, storeId: string): Promise<AutoSoldOutCandidate[]> {
+export async function autoSoldOutCandidates(tx: Tx, orgId: string, storeId: string, onlyUsingItemIds?: readonly string[]): Promise<AutoSoldOutCandidate[]> {
+  // T-673 S2 fix: a stock-out of some items only needs the sizes whose rule names one of them (direct item, or an ingredient of its recipe), never the whole store menu.
+  if (onlyUsingItemIds && onlyUsingItemIds.length === 0) return [];
+  const ids = onlyUsingItemIds ? sql.join(onlyUsingItemIds.map((i) => sql`${i}::uuid`), sql`, `) : null;
   return tx
     .select({ variantId: menuItemVariants.id, menuItemId: menuItems.id, itemName: menuItems.name, variantLabel: menuItemVariants.label })
     .from(menuItemVariants)
@@ -146,6 +149,9 @@ export async function autoSoldOutCandidates(tx: Tx, orgId: string, storeId: stri
         eq(menuItems.itemType, 'a_la_carte'),
         sql`exists (select 1 from ${menuOffers} o where o.variant_id = ${menuItemVariants.id} and o.store_id = ${storeId})`,
         sql`exists (select 1 from ${menuDepletionRules} r where r.variant_id = ${menuItemVariants.id} and r.mode in ('direct','recipe'))`,
+        ids
+          ? sql`exists (select 1 from ${menuDepletionRules} r where r.variant_id = ${menuItemVariants.id} and ((r.mode = 'direct' and r.item_id in (${ids})) or (r.mode = 'recipe' and exists (select 1 from production_recipe_lines l where l.recipe_id = r.recipe_id and l.item_id in (${ids})))))`
+          : undefined,
       ),
     )
     .orderBy(asc(menuItems.name), asc(menuItemVariants.id));
@@ -204,4 +210,17 @@ export async function lastPersonClearAt(tx: Tx, orgId: string, storeId: string, 
     .orderBy(desc(menuSoldOut.clearedAt))
     .limit(1);
   return row?.clearedAt ?? null;
+}
+
+/**
+ * The (store, business date) pairs the day-start sweep already finished: read back from the sweep's own `scheduler_runs` rows (a `notice` line per swept store, subject = the store,
+ * name = the business date) since `since`. A store that failed has no line, so the next hourly run tries it again.
+ */
+export async function sweptStoreDates(tx: Tx, orgId: string, since: Date): Promise<Set<string>> {
+  const rows = await tx.execute(sql`
+    select f->>'subjectId' as store_id, f->>'subjectName' as business_date
+    from scheduler_runs r, jsonb_array_elements(coalesce(r.failures, '[]'::jsonb)) f
+    where r.org_id = ${orgId} and r.job = 'sold_out_day_start' and r.finished_at is not null and r.started_at >= ${since.toISOString()}::timestamptz
+      and f->>'kind' = 'notice' and f->>'reason' = 'swept'`);
+  return new Set((rows as unknown as { store_id: string; business_date: string }[]).map((r) => `${r.store_id}|${r.business_date}`));
 }

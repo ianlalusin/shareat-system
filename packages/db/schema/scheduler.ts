@@ -125,8 +125,8 @@ export const SCHEDULER_JOBS = [
    */
   'inter_entity_reconcile',
   /**
-   * `sold_out_day_start` - T-673 S2, at each business day's start (hourly sweep; a store is evaluated once per business date). Marks the à-la-carte items whose stock is already at zero
-   * as sold out for the new day (`pos/auto-sold-out.ts`). Needs migration 0309's widening of `scheduler_runs_job_check`.
+   * `sold_out_day_start` - T-673 S2, at each business day's start (an HOURLY sweep; a store is evaluated once per business date, after its own day-start hour). Marks the à-la-carte items whose stock is already at zero
+   * as sold out for the new day (`stock/auto-sold-out.ts`). Needs migration 0309's widening of `scheduler_runs_job_check`.
    */
   'sold_out_day_start',
 ] as const;

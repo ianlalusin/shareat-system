@@ -1,9 +1,9 @@
 /**
  * `npm run sold-out-day-start` - T-673 S2 (Ian, 3 Dec 2026: "the inventory must link so it automatically becomes unavailable when no inventory").
  *
- * Invoked by the host's systemd timer, daily at 04:05 Manila (docs/ops/README.md): at the start of each business day, every live store whose sales lower stock themselves has
- * the à-la-carte sizes whose stock is already at zero marked sold out for the new day (`menu_sold_out`, reason `auto_stock`, set by the system). Idempotent: a size already out, or put back
- * by a person today, is left alone.
+ * Invoked by the host's systemd timer HOURLY (docs/ops/README.md): once a store's own business day has started (`pos.business_day_start_hour`, whatever it is set to), every live store whose
+ * sales lower stock themselves has the à-la-carte sizes whose stock is already at zero marked sold out for the new day (`menu_sold_out`, reason `auto_stock`, set by the system). A store is
+ * swept once per business date; later runs that hour or day skip it. Idempotent: a size already out, or put back by a person today, is left alone.
  *
  * Exit code is load-bearing: non-zero when an org failed outright or a store could not be evaluated, or when no org was found at all.
  * Flags: `--org=<id>` runs one org; `--manual` records the run trigger `manual` instead of `cron`.
@@ -26,7 +26,7 @@ async function main(): Promise<number> {
 
   for (const o of result.outcomes) {
     if (o.error) console.error(`  ${o.orgName}: FAILED OUTRIGHT - ${o.error}`);
-    else console.log(`  ${o.orgName}: checked ${o.stores} stores - marked ${o.marked} sold out`);
+    else console.log(`  ${o.orgName}: checked ${o.stores} stores - marked ${o.marked} sold out, ${o.skipped} already swept today`);
   }
   if (result.hadFailures) {
     console.error('sold-out-day-start: finished WITH FAILURES - see above.');

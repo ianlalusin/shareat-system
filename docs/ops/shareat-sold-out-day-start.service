@@ -4,7 +4,7 @@
 # admin role is a standing credential nobody watches.
 #
 # What it is for: a store whose sales lower stock themselves (org flag stock.lower_at_each_sale, menu-rules usage source, new POS live) marks an
-# à-la-carte item sold out by itself when its stock reaches zero. This sweep does the same once at the start of each business day, so an item
+# à-la-carte item sold out by itself when its stock reaches zero. This sweep does the same once per business date, hourly (a store is swept only after its own pos.business_day_start_hour has passed, then skipped until its next date), so an item
 # that is already at zero when the day begins is sold out from the first order. Idempotent; a person's "Available again" is never undone by it.
 
 [Unit]

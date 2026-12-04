@@ -57,7 +57,11 @@ export async function markSoldOut(
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const target = await resolveTarget(tx, actor.orgId, input);
   const businessDate = await businessDateOf(tx, actor.orgId, input.storeId, deps);
-  if (await soldOutRepo.findActive(tx, actor.orgId, input.storeId, target.item.id, target.variantId, businessDate)) return { wrote: false, businessDate };
+  const standing = await soldOutRepo.findActive(tx, actor.orgId, input.storeId, target.item.id, target.variantId, businessDate);
+  // The system's own mark (zero stock) is not the staff's: when a person presses "Sold out" over it, the person takes it over. The auto row is cleared AS that person and a MANUAL row is
+  // written, so the next stock-in (which only ever clears `auto_stock` rows) never un-sells what staff decided.
+  if (standing && standing.reason !== 'auto_stock') return { wrote: false, businessDate };
+  if (standing && !(await soldOutRepo.clearMark(tx, actor.orgId, standing.id, actor.personId))) return { wrote: false, businessDate };
   const saved = await soldOutRepo.insertMark(tx, { orgId: actor.orgId, storeId: input.storeId, menuItemId: target.item.id, variantId: target.variantId, businessDate, setByPersonId: actor.personId });
   // a second tablet marked the same thing at the same moment: it is marked, nothing more to write or announce
   if (!saved) return { wrote: false, businessDate };
@@ -67,7 +71,7 @@ export async function markSoldOut(
     storeId: input.storeId,
     entityId: saved.id,
     before: null,
-    after: { menuItemId: target.item.id, itemName: target.item.name, variantId: target.variantId, variantLabel: target.variantLabel, businessDate },
+    after: { menuItemId: target.item.id, itemName: target.item.name, variantId: target.variantId, variantLabel: target.variantLabel, businessDate, ...(standing ? { tookOverAutoMarkId: standing.id } : {}) },
     source: 'web',
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);

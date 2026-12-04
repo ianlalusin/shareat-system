@@ -34,7 +34,7 @@ import {
   type ReceiptLine,
 } from '../stock/receipt-posting';
 import { quantity, toThousandths, type Quantity } from '../stock/quantity';
-import { recordMovement } from '../stock/record-movement';
+import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
 export interface ReceiveLineInput {
   readonly lineId: string;
@@ -82,7 +82,7 @@ export type ReceiveOutcome = ReceiveResult | { readonly ok: false; readonly reas
  * ⚠️ `tx` is required. This is the one place in the domain where three subsystems must commit
  * together, so it always joins a transaction the caller owns.
  */
-export async function receiveDelivery(tx: Tx, input: ReceiveDeliveryInput): Promise<ReceiveOutcome> {
+async function receiveDeliveryUnbatched(tx: Tx, input: ReceiveDeliveryInput): Promise<ReceiveOutcome> {
   // T-369 S4a (DEF-528): a closed month's stock stays as it was - said in words, before the first write.
   const closed = await closedStockPeriodSentence(tx, input.orgId, input.deliveredOn, 'received');
   if (closed) return { ok: false, reason: closed, userReason: closed };
@@ -253,3 +253,6 @@ export function perBaseUnit(lineCost: Money, baseQuantity: Quantity): Decimal<'1
   // T-371 R2 — through the one mint, at `stock_layers.unit_cost`'s (14,4) shape, never a bare string.
   return decimal(`${negative ? '-' : ''}${whole}.${frac}`, '14,4');
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const receiveDelivery = (...args: Parameters<typeof receiveDeliveryUnbatched>): ReturnType<typeof receiveDeliveryUnbatched> => withSoldOutBatch(args[0], () => receiveDeliveryUnbatched(...args));

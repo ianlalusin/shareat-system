@@ -103,7 +103,7 @@ import { lineCost } from '../stock/layers';
 import { postEntry, type PostEntryLine } from '../ledger/post-entry';
 import { quantity, subtractQuantity, toThousandths, type Quantity } from '../stock/quantity';
 import { internalFault } from '../shared/refusal';
-import { recordMovement } from '../stock/record-movement';
+import { recordMovement, withSoldOutBatch } from '../stock/record-movement';
 
 export const IN_TRANSIT_ACCOUNT = '1340';
 export const DUE_FROM_ACCOUNT = '1250';
@@ -196,7 +196,7 @@ export interface DispatchInput {
  * is the *commissary's* data problem and refusing makes them fix it. ⚠️ The same predicate fails
  * OPEN at receipt (see `confirmReceipt`), and the asymmetry is deliberate.
  */
-export async function dispatchOrder(
+async function dispatchOrderUnbatched(
   tx: Tx,
   input: DispatchInput,
 ): Promise<Outcome<{
@@ -379,7 +379,7 @@ export interface ConfirmReceiptResult {
  * arrived and leaves the difference in `1340` for T-174 to dispose of. ⛔ Blocking here is what
  * forced v1's retroactive AR credits.
  */
-export async function confirmReceipt(
+async function confirmReceiptUnbatched(
   tx: Tx,
   input: ConfirmReceiptInput,
 ): Promise<Outcome<ConfirmReceiptResult>> {
@@ -683,3 +683,7 @@ export async function postInternalFreight(
 
   return { entryId: posted.entryId };
 }
+
+// T-673 S2: every stock writer settles the auto sold-out state ONCE per call, on the net state (see stock/record-movement.ts).
+export const dispatchOrder = (...args: Parameters<typeof dispatchOrderUnbatched>): ReturnType<typeof dispatchOrderUnbatched> => withSoldOutBatch(args[0], () => dispatchOrderUnbatched(...args));
+export const confirmReceipt = (...args: Parameters<typeof confirmReceiptUnbatched>): ReturnType<typeof confirmReceiptUnbatched> => withSoldOutBatch(args[0], () => confirmReceiptUnbatched(...args));

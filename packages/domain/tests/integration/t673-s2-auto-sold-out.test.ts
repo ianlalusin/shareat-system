@@ -1,22 +1,31 @@
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 
 /**
  * T-673 S2 (Ian, 3 Dec 2026: "the inventory must link so it automatically becomes unavailable when no inventory") - sold out BY ITSELF at zero stock. Migration 0309.
  * Real Postgres. A sale goes through the REAL `completeSale` (t531 `sell`); raw SQL is the oracle. Every case names the mutant it kills: [kills: ...].
  */
+vi.mock('../../src/pos/per-sale-gate', async (orig) => {
+  const m = await orig<typeof import('../../src/pos/per-sale-gate')>();
+  return { ...m, lowersStockAtEachSale: vi.fn(m.lowersStockAtEachSale) };
+});
+
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
 
 import { toBusinessDate } from '@shareat/core/datetime';
+import { logger } from '@shareat/core';
+import { lowersStockAtEachSale } from '../../src/pos/per-sale-gate';
+import { transferNow } from '../../src/stock/transfers';
+import { quantity } from '../../src/stock/quantity';
 import { soldOutRepo, stockUsageRepo } from '@shareat/db';
 import { clearSoldOut, markSoldOut } from '../../src/pos';
 import { clearAutoSoldOutWhereStocked, evaluateAutoSoldOut, evaluateDayStartForOrg } from '../../src/stock/auto-sold-out';
-import { recordMovement } from '../../src/stock/record-movement';
+import { recordMovement, recordMovements } from '../../src/stock/record-movement';
 import { soldOutDayStartSweep } from '../../src/scheduler';
 import { RATES } from './_fixtures/t525-pos';
 import { asOrg, closeAll, sell, sql, world, type World } from './_fixtures/t531-day-close';
@@ -300,5 +309,143 @@ describe('T-673 S2 - manual rows and the staff override (rules 5 and 7)', () => 
     await asOrg(f.orgId, (tx) => markSoldOut(tx, f.counter, { storeId: f.storeId, menuItemId: f.menu.cola.itemId, variantId: null }, RATES));
     expect(await asOrg(f.orgId, (tx) => clearAutoSoldOutWhereStocked(tx, f.orgId, f.storeId))).toBe(0);
     expect(await active(f)).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------
+// FIX PASS (audit + BOSS rulings, 4 Dec 2026)
+// ---------------------------------------------------------------------------------------------------------------------------------------
+const gateCalls = () => vi.mocked(lowersStockAtEachSale);
+const movRow = (f: World, roomId: string, itemId: string, qty: string, kind: 'receipt' | 'usage' | 'transfer_in' | 'transfer_out') => ({
+  orgId: f.orgId, storeId: f.storeId, locationId: roomId, itemId, movedAt: new Date(), quantity: qty as never, kind, sourceType: 'test', sourceId: globalThis.crypto.randomUUID(), createdBy: f.personId,
+});
+async function secondRoom(f: World, typeId: string): Promise<string> {
+  await sql`update stores set stock_model = 'multi_room' where id = ${f.storeId}`;
+  const [r] = await sql<{ id: string }[]>`
+    insert into stock_locations (org_id, store_id, code, name, type_id, role, is_default, created_by)
+    values (${f.orgId}, ${f.storeId}, 'ROOM2', 'Second room', ${typeId}, 'operating', false, ${f.personId}) returning id`;
+  return r!.id;
+}
+
+describe('T-673 S2 fix - one settle per batch, on the net state (audit finding 4 + hook cost)', () => {
+  it('a transfer between two rooms of ONE store writes no sold-out row, no audit and no tablet bump, and asks the gate once [kills: a per-row hook / transferNow not batched]', async () => {
+    const { f, roomId, typeId } = await stocked({ kg: '5' });
+    const room2 = await secondRoom(f, typeId);
+    const v0 = await stateVersion(f);
+    gateCalls().mockClear();
+    const res = await asOrg(f.orgId, (tx) => transferNow(tx, { storeId: f.storeId, fromLocationId: roomId, toLocationId: room2, lines: [{ itemId: f.stockItemId, quantity: quantity('5') }], actor: f.admin }));
+    expect(res.ok).toBe(true);
+    expect(await marks(f)).toHaveLength(0);
+    expect(await auditOf(f, 'menu.sold_out_auto_set')).toHaveLength(0);
+    expect(await auditOf(f, 'menu.sold_out_auto_cleared')).toHaveLength(0);
+    expect(await stateVersion(f)).toBe(v0);
+    expect(gateCalls()).toHaveBeenCalledTimes(1);
+  });
+
+  it('a production-shaped batch (the same item consumed then produced) never shows the transient zero [kills: a hook that settles per row]', async () => {
+    const { f, roomId } = await stocked({ kg: '2' });
+    const v0 = await stateVersion(f);
+    await asOrg(f.orgId, (tx) => recordMovements(tx, [movRow(f, roomId, f.stockItemId, '-2', 'usage'), movRow(f, roomId, f.stockItemId, '3', 'receipt')]));
+    expect(await marks(f)).toHaveLength(0);
+    expect(await stateVersion(f)).toBe(v0);
+  });
+
+  it('a batch that nets to zero DOES mark, once per size [kills: a batch that never evaluates]', async () => {
+    const { f, roomId } = await stocked({ kg: '3' });
+    gateCalls().mockClear();
+    await asOrg(f.orgId, (tx) => recordMovements(tx, [movRow(f, roomId, f.stockItemId, '-2', 'usage'), movRow(f, roomId, f.stockItemId, '-1', 'usage')]));
+    expect((await active(f)).map((r) => r.reason)).toEqual(['auto_stock', 'auto_stock']);
+    expect(gateCalls()).toHaveBeenCalledTimes(1);
+  });
+
+  it('a flag-off store costs ONE gate read for a whole batch, not one per row [kills: gating per row]', async () => {
+    const { f, roomId } = await stocked({ kg: '9', flag: false });
+    gateCalls().mockClear();
+    await asOrg(f.orgId, (tx) => recordMovements(tx, [1, 2, 3, 4, 5].map(() => movRow(f, roomId, f.stockItemId, '-1', 'usage'))));
+    expect(gateCalls()).toHaveBeenCalledTimes(1);
+    expect(await marks(f)).toHaveLength(0);
+  });
+
+  it('only the sizes that use a touched item are read: an unrelated item reads none, the used item reads its sizes [kills: reading the whole store menu per movement]', async () => {
+    const { f } = await stocked({ kg: '1' });
+    const all = await asOrg(f.orgId, (tx) => soldOutRepo.autoSoldOutCandidates(tx, f.orgId, f.storeId));
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    expect(await asOrg(f.orgId, (tx) => soldOutRepo.autoSoldOutCandidates(tx, f.orgId, f.storeId, [globalThis.crypto.randomUUID()]))).toHaveLength(0);
+    expect(await asOrg(f.orgId, (tx) => soldOutRepo.autoSoldOutCandidates(tx, f.orgId, f.storeId, [f.stockItemId]))).toHaveLength(all.length);
+  });
+});
+
+describe('T-673 S2 fix - a swallowed failure leaves a trace', () => {
+  it('the hook failure is LOGGED with the store (and still never fails the movement) [kills: an empty catch]', async () => {
+    const { f, roomId } = await stocked({ kg: '1' });
+    const spy = vi.spyOn(logger, 'error').mockImplementation((() => undefined) as never);
+    await sql.unsafe(`create or replace function t673s2_boom2() returns trigger language plpgsql as $$ begin if new.org_id = '${f.orgId}' and new.reason = 'auto_stock' then raise exception 'boom2'; end if; return new; end $$`);
+    await sql.unsafe('create trigger t673s2_boom2 before insert on menu_sold_out for each row execute function t673s2_boom2()');
+    try {
+      await stockOut(f, roomId, f.stockItemId, '1');
+    } finally {
+      await sql.unsafe('drop trigger if exists t673s2_boom2 on menu_sold_out');
+    }
+    const logged = spy.mock.calls.map((c) => c[0] as Record<string, unknown>).find((o) => o && o.storeId === f.storeId);
+    spy.mockRestore();
+    expect(logged).toMatchObject({ orgId: f.orgId, storeId: f.storeId, what: 'reconcile' });
+    expect(String(logged!.err)).toContain('boom2');
+    expect(await marks(f)).toHaveLength(0);
+  });
+});
+
+describe("T-673 S2 fix - staff 'Sold out' over the system's own mark (BOSS ruling)", () => {
+  it('the person takes it over: the auto row is cleared AS that person and a MANUAL row is written, so the next stock-in never un-sells it [kills: "already out" short-circuit over an auto row]', async () => {
+    const { f, roomId } = await stocked({ kg: '0.2' });
+    await porkSale(f, 1); // zero: pork and cola get auto rows
+    const r = await asOrg(f.orgId, (tx) => markSoldOut(tx, f.counter, { storeId: f.storeId, menuItemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId }, RATES));
+    expect(r.wrote).toBe(true);
+    const all = await marks(f);
+    const pork = all.filter((m) => m.variant_id === f.menu.pork.variantId);
+    expect(pork).toHaveLength(2);
+    const auto = pork.find((m) => m.reason === 'auto_stock')!;
+    expect(auto.cleared_by_person_id).toBe(f.counterId);
+    expect(auto.cleared_at).not.toBeNull();
+    const manual = pork.find((m) => m.reason === 'manual')!;
+    expect(manual.cleared_at).toBeNull();
+    expect(manual.set_by_person_id).toBe(f.counterId);
+    await stockIn(f, roomId, f.stockItemId, '5');
+    const after = await active(f);
+    expect(after.map((m) => `${m.variant_id}:${m.reason}`)).toEqual([`${f.menu.pork.variantId}:manual`]); // cola's auto row went; staff's pork mark stands
+  });
+
+  it('pressing it over a MANUAL row is still a plain "already marked" [kills: re-marking manual rows]', async () => {
+    const { f } = await stocked({ kg: '5' });
+    const press = () => asOrg(f.orgId, (tx) => markSoldOut(tx, f.counter, { storeId: f.storeId, menuItemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId }, RATES));
+    expect((await press()).wrote).toBe(true);
+    expect((await press()).wrote).toBe(false);
+    expect(await marks(f)).toHaveLength(1);
+  });
+});
+
+describe("T-673 S2 fix - the day-start sweep is hourly, once per store per business date, after the store's own hour", () => {
+  const sweep = (f: World, now: Date) => soldOutDayStartSweep({ orgId: f.orgId, now, trigger: 'manual' });
+  it('a second run for the same business date skips the store and writes nothing; 02:10 before the hour is still the swept date; 04:05 is a new date [kills: no swept record; a hard-coded daily time]', async () => {
+    const { f, roomId } = await stocked({ kg: '1' });
+    await movement(f, roomId, f.stockItemId, '-1', 'usage');
+    const first = await sweep(f, new Date('2026-12-04T10:00:00Z')); // 18:00 Manila, business date 2026-12-04
+    expect(first.outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
+    const second = await sweep(f, new Date('2026-12-04T11:00:00Z'));
+    expect(second.outcomes[0]).toMatchObject({ marked: 0, skipped: 1 });
+    const early = await sweep(f, new Date('2026-12-04T18:10:00Z')); // 02:10 on the 5th: the business date is still the 4th
+    expect(early.outcomes[0]).toMatchObject({ marked: 0, skipped: 1 });
+    expect(await auditOf(f, 'menu.sold_out_auto_set')).toHaveLength(2);
+    const next = await sweep(f, new Date('2026-12-04T20:05:00Z')); // 04:05 on the 5th: a new business date
+    expect(next.outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
+    const runs = await sql<{ n: number }[]>`select count(*)::int n from scheduler_runs where org_id = ${f.orgId} and job = 'sold_out_day_start' and outcome = 'ok'`;
+    expect(runs[0]!.n).toBe(4);
+  });
+
+  it('a store whose per-sale flag is Off is not recorded as swept: turning it on later the same day still sweeps it [kills: recording a store the gate refused]', async () => {
+    const { f, roomId } = await stocked({ kg: '1', flag: false });
+    await movement(f, roomId, f.stockItemId, '-1', 'usage');
+    expect((await sweep(f, new Date('2026-12-04T10:00:00Z'))).outcomes[0]).toMatchObject({ marked: 0, skipped: 0 });
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
+    expect((await sweep(f, new Date('2026-12-04T11:00:00Z'))).outcomes[0]).toMatchObject({ marked: 2, skipped: 0 });
   });
 });

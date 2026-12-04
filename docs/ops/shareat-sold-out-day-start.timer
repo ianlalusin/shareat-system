@@ -1,14 +1,15 @@
-# T-673 S2 - DAILY, 04:05 Manila.
+# T-673 S2 - HOURLY. Nothing about the business day's start is hard-coded here.
 #
-# Why 04:05: the business day starts at `pos.business_day_start_hour` (default 4, NOT midnight), so 04:05 is just after a new day began.
-# The sweep marks the store's own current business date (`businessDateOf`), so a late run, or a changed start hour, still marks the right day.
+# The business day starts at each store's own `pos.business_day_start_hour` (default 4, NOT midnight), and that setting can change. So the timer only ticks; the SWEEP decides:
+# it works on every live store's own current business date (`businessDateOf`), which moves on at that store's own hour, and a store already swept for its current date is skipped.
+# Before the hour the "current" date is yesterday's (already swept) and nothing happens. Idempotent, so a missed or doubled tick is harmless.
 
 [Unit]
-Description=Shareat - sold-out sweep at business-day start, daily (T-673 S2)
+Description=Shareat - sold-out sweep at business-day start, hourly (T-673 S2)
 
 [Timer]
-OnCalendar=*-*-* 04:05:00 Asia/Manila
-# Catch up after a reboot or an outage rather than skipping silently - same reasoning as every other daily job's timer (DEF-044).
+OnCalendar=hourly
+# Catch up after a reboot or an outage rather than skipping silently - same reasoning as every other job's timer (DEF-044).
 Persistent=true
 AccuracySec=5min
 
