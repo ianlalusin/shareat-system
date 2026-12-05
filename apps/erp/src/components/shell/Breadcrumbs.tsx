@@ -84,7 +84,7 @@ export function Breadcrumbs({ held }: { readonly held: readonly string[] }) {
   if (steps.length === 0) return null;
 
   return (
-    <nav aria-label="Breadcrumb" className="erp-crumbs px-4 pt-2 md:px-6 md:pt-3 xl:px-6 print:hidden">
+    <nav aria-label="Breadcrumb" className="erp-crumbs px-4 pt-2 print:hidden">
       <ol className="flex min-w-0 flex-wrap items-center gap-x-1 text-xs text-neutral-500 dark:text-neutral-400">
         {steps.map((step, i) => (
           <li key={`${i}:${step.href ?? step.label}`} className="flex min-w-0 max-w-full items-center gap-x-1">

@@ -38,7 +38,7 @@ export function Segmented<V extends string>({ label, value, options, onPick, blo
             onClick={() => {
               if (!chosen) onPick(o.value);
             }}
-            className={`inline-flex min-h-11 items-center px-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-60 ${chosen ? 'bg-ink text-surface' : 'bg-surface text-ink hover:bg-canvas'}`}
+            className={`inline-flex min-h-11 items-center px-2 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-60 ${chosen ? 'bg-ink text-surface' : 'bg-surface text-ink hover:bg-canvas'}`}
           >
             {o.label}
           </button>

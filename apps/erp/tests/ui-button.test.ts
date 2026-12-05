@@ -103,7 +103,7 @@ describe('Button — T-334 slice 2 contract', () => {
   // and the new `ghost` variant. The focus idiom is Amendment 6 (`ring-ink`) and is unchanged.
   // T-448: text buttons are PILLS (rounded-full, was rounded-[12px]); a word that names an action becomes a round icon button (tests below).
   const BASE_SNAPSHOT =
-    'inline-flex items-center gap-2 min-h-11 rounded-full px-4 py-2.5 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+    'inline-flex items-center gap-2 min-h-11 rounded-full px-4 py-2 text-sm font-semibold disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
   const VARIANT_SNAPSHOT = {
     primary: 'border border-transparent bg-brand text-white hover:bg-brand-hover',
     secondary: 'border border-surface-border bg-surface text-ink hover:bg-canvas',

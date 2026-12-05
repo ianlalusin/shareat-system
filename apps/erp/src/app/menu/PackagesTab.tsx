@@ -9,7 +9,7 @@ import { OnlinePriceCell } from './ItemControls';
 import { hiddenLine, PAIR_WORDS, willSeeLines } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1.4fr)_minmax(9.5rem,1.6fr)_5rem_4rem_6rem_5.5rem_6rem_5.5rem_4.5rem] md:items-center md:gap-x-2';
+const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1.4fr)_minmax(9.5rem,1.6fr)_5rem_4rem_6rem_5.5rem_6rem_5.5rem_4.5rem_2.75rem] md:items-center md:gap-x-2';
 
 function Status({ row }: { row: PackageRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;

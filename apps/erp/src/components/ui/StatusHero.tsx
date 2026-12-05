@@ -69,7 +69,7 @@ export function StatusHero({ kind, word, step, steps, line, tone, children }: St
     <section
       data-status-hero
       data-tone={tone}
-      className="status-hero rounded-[20px] border border-surface-border bg-surface p-5"
+      className="status-hero rounded-[20px] border border-surface-border bg-surface p-4"
     >
       <div className="flex flex-wrap items-center gap-4">
         <span className={`inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full ${TONE_SOFT[tone]} ${TONE_TEXT[tone]}`}>
@@ -85,13 +85,13 @@ export function StatusHero({ kind, word, step, steps, line, tone, children }: St
         </div>
         {/* min-w-0 + a basis: a CheckedForm inside is an inline-size container (no intrinsic width), so the slot must be given one; it wraps under the word on a phone (T-589 B1). */}
         {hasAction && (
-          <div data-status-action className="flex min-w-0 flex-1 basis-72 flex-wrap items-end justify-end gap-3">
+          <div data-status-action className="flex min-w-0 flex-1 basis-72 flex-wrap items-end justify-end gap-2">
             {children}
           </div>
         )}
       </div>
       {/* T-589 B4a: the strip wraps onto a second row on a phone; it used to scroll sideways inside a box nobody knew scrolled, with its last step cut off. */}
-      <ol className="mt-5 flex flex-wrap gap-1 text-xs" aria-label="Progress">
+      <ol className="mt-4 flex flex-wrap gap-1 text-xs" aria-label="Progress">
         {steps.map((s, i) => {
           const state = stateOf(i);
           return (
@@ -100,7 +100,7 @@ export function StatusHero({ kind, word, step, steps, line, tone, children }: St
               data-step-cell
               data-step-state={state}
               aria-current={state === 'current' ? 'step' : undefined}
-              className={`min-w-[5.5rem] flex-1 px-3 py-2 text-center ${CELL_CLASS[state]}`}
+              className={`min-w-[5.5rem] flex-1 px-2 py-2 text-center ${CELL_CLASS[state]}`}
               style={{ clipPath: 'polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%, 10px 50%)' }}
             >
               {label(s)}

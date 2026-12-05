@@ -30,7 +30,11 @@ export interface TableCardSummary {
   readonly keys?: readonly string[];
 }
 
-export function Table({ className, children, card, label }: { readonly className?: string; readonly children?: ReactNode; readonly card?: TableCardSummary; readonly label?: string }) {
+/**
+ * T-687: cell sides are 16 px (`px-4`). `dense` makes them 8 px for a wide table (reports and aging tables with 6+ columns), without touching its cells: the
+ * `[&_th]`/`[&_td]` variants out-rank the cells' own `px-4` (class + element beats one class).
+ */
+export function Table({ className, children, card, label, dense = false }: { readonly className?: string; readonly children?: ReactNode; readonly card?: TableCardSummary; readonly label?: string; readonly dense?: boolean }) {
   return (
     <div className="min-w-0 overflow-x-auto rounded-[20px] border border-surface-border">
       {/*
@@ -38,7 +42,7 @@ export function Table({ className, children, card, label }: { readonly className
         for an unnamed one, and this ERP has ~108 of them. Omitted (`undefined`) means the
         attribute is not rendered at all, so a table without a label is exactly as it was.
       */}
-      <table aria-label={label} data-card-title={card?.title} data-card-subtitle={card?.subtitle} data-card-keys={card?.keys?.join('|')} className={join('w-full border-collapse text-sm text-ink', className)}>{children}</table>
+      <table aria-label={label} data-card-title={card?.title} data-card-subtitle={card?.subtitle} data-card-keys={card?.keys?.join('|')} data-dense={dense || undefined} className={join(`w-full border-collapse text-sm text-ink${dense ? ' [&_td]:px-2 [&_th]:px-2' : ''}`, className)}>{children}</table>
     </div>
   );
 }
@@ -51,16 +55,16 @@ export function Th({ numeric = false, className, scope = 'col', ...rest }: ThPro
   return (
     <th
       scope={scope}
-      className={join(`bg-canvas px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${numeric ? 'text-right' : 'text-left'}`, className)}
+      className={join(`bg-canvas px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${numeric ? 'text-right' : 'text-left'}`, className)}
       {...rest}
     />
   );
 }
 
 export function Td({ className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={join('border-t border-surface-border px-3 py-2', className)} {...rest} />;
+  return <td className={join('border-t border-surface-border px-4 py-2', className)} {...rest} />;
 }
 
 export function NumTd({ className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={join('border-t border-surface-border px-3 py-2 tabular-nums text-right', className)} {...rest} />;
+  return <td className={join('border-t border-surface-border px-4 py-2 tabular-nums text-right', className)} {...rest} />;
 }
