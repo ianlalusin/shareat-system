@@ -140,7 +140,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
               Showing {slice.from} to {slice.to} of {slice.total} days.
             </p>
             {/* md:px-2 on every cell: 8 columns must fit the 895px of a 1024 screen without a scroll box of their own (phone cards keep their own spacing) */}
-            <Table card={{ title: 'Store', subtitle: 'Sales day', keys: ['Difference', 'State'] }} className="md:[&_td]:px-2 md:[&_th]:px-2">
+            <Table dense card={{ title: 'Store', subtitle: 'Sales day', keys: ['Difference', 'State'] }} className="md:[&_td]:px-2 md:[&_th]:px-2">
               <thead>
                 <tr>
                   <Th>Store</Th>

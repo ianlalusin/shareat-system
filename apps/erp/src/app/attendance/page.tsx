@@ -149,7 +149,7 @@ export default async function AttendanceReviewPage({
             No attendance days in this range.
           </p>
         ) : (
-          <Table label="Attendance days" card={{ title: 'Person', subtitle: 'Day', keys: ['Status', 'Paid'] }}>
+          <Table dense label="Attendance days" card={{ title: 'Person', subtitle: 'Day', keys: ['Status', 'Paid'] }}>
             <thead>
               <tr>
                 <Th>Day</Th>

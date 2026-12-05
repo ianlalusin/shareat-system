@@ -176,7 +176,7 @@ export function KitchenPick({ storeId, itemId, stationId, stations, lockedBecaus
         title={lockedBecause ?? undefined}
         invalid={value === ''}
         onChange={(e) => change(e.target.value)}
-        className="w-full"
+        className="w-full md:px-2"
       >
         {value === '' && <option value="">Pick a station</option>}
         {stations.map((s) => (

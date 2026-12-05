@@ -9,7 +9,12 @@ import { OnlinePriceCell } from './ItemControls';
 import { hiddenLine, PAIR_WORDS, willSeeLines } from './setup-helpers';
 import type { OnePageData, PackageRow } from './one-page-data';
 
-const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1.4fr)_minmax(9.5rem,1.6fr)_5rem_4rem_6rem_5.5rem_6rem_5.5rem_4.5rem] md:items-center md:gap-x-2';
+/**
+ * T-687 fix pass: 16 px between columns on a laptop (8 on a tablet, where the row is tighter). The tracks are what the content needs, the name takes the rest:
+ * price 10.25rem = the fixed menu-hour slot (T-682) + peso + 96 px box; kitchen 8.4rem = "Pick a station" in full with 8 px select sides; last 5.6rem =
+ * Edit + the 44 px ⋯ target with no gap (the glyph is centred in its target, so it still reads as separate), which ends exactly at the page gutter.
+ */
+const GRID = 'md:grid md:grid-cols-[minmax(6.5rem,1fr)_10.25rem_4.25rem_3.25rem_8.4rem_3.5rem_4.5rem_4.25rem_5.6rem] md:items-center md:gap-x-2 xl:gap-x-4';
 
 function Status({ row }: { row: PackageRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
@@ -52,7 +57,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
     {
       key: 'edit',
       node: (
-        <div className={`flex items-center gap-1 ${cell(9)}`}>
+        <div className={`flex items-center gap-1 md:gap-0 ${cell(9)}`}>
           <EditPackageWindow
             storeId={data.storeId}
             storeName={data.storeName}

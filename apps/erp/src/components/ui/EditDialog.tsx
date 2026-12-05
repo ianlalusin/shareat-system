@@ -49,7 +49,7 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
       description={description}
       size={size}
       footer={
-        <div data-edit-footer className="sticky bottom-0 flex w-full flex-wrap items-center justify-end gap-2 border-t border-surface-border bg-surface px-5 py-3">
+        <div data-edit-footer className="sticky bottom-0 flex w-full flex-wrap items-center justify-end gap-2 border-t border-surface-border bg-surface px-4 py-2">
           {shownError && (
             <p role="alert" className="mr-auto text-sm text-danger">
               {shownError}
@@ -65,7 +65,7 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
       }
     >
       {attention.length > 0 && (
-        <div data-edit-attention role="note" className="mb-3 rounded-[12px] bg-warning-soft px-3 py-2 text-sm text-warning-ink">
+        <div data-edit-attention role="note" className="mb-4 rounded-[12px] bg-warning-soft px-4 py-2 text-sm text-warning-ink">
           <p className="font-semibold">{attention.length === 1 ? 'This needs fixing:' : 'These need fixing:'}</p>
           <ul className="list-disc pl-4">
             {attention.map((a) => (
@@ -80,7 +80,7 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
           e.preventDefault();
           void submit();
         }}
-        className="space-y-3"
+        className="space-y-4"
       >
         {children}
       </form>

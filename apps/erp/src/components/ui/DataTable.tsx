@@ -66,8 +66,8 @@ export interface DataTableProps<Row> {
   readonly toolbar?: boolean;
 }
 
-const MESSAGE = 'rounded-[20px] border border-surface-border bg-surface px-4 py-6 text-sm text-muted';
-const MESSAGE_ERROR = 'rounded-[20px] border border-surface-border bg-surface px-4 py-6 text-sm text-danger';
+const MESSAGE = 'rounded-[20px] border border-surface-border bg-surface px-4 py-4 text-sm text-muted';
+const MESSAGE_ERROR = 'rounded-[20px] border border-surface-border bg-surface px-4 py-4 text-sm text-danger';
 
 export function DataTable<Row>({ label, columns, rows, rowKey, groupBy, state = 'ready', emptyWords, loadingWords = 'Loading...', errorWords = 'This list did not load. Refresh the page to try again.', pagePrefix, noun = 'records', toolbar = false }: DataTableProps<Row>) {
   if (state === 'loading') return <p role="status" data-table-state="loading" className={MESSAGE}>{loadingWords}</p>;

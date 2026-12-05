@@ -99,7 +99,7 @@ export function DetailLayout({ summary, children }: DetailLayoutProps) {
       {/*
         ⚠️ `min-w-0` is load-bearing: without it a `min-w-[680px]` table forces the `1fr` track
         wider than its share and pushes the rail off the screen. DEF-149's shape, two levels in.
-        `space-y-6` reproduces the gap these sections had as direct children of `Page`.
+        `space-y-4` is the 16 px gap these sections have as direct children of `Page`.
       */}
       <div className="min-w-0 space-y-4 min-[1440px]:col-start-1 min-[1440px]:row-start-1">
         {children}

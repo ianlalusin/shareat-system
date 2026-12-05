@@ -50,7 +50,7 @@ export default async function FranchiseAccessLogPage({ searchParams }: { searchP
       {rows.length === 0 ? (
         <p className="text-sm text-muted">Nobody has looked yet.</p>
       ) : (
-        <Table card={{ title: 'What', subtitle: 'Who', keys: ['When', 'Reason'] }}>
+        <Table dense card={{ title: 'What', subtitle: 'Who', keys: ['When', 'Reason'] }}>
           <thead>
             <tr>
               <Th>When</Th>
