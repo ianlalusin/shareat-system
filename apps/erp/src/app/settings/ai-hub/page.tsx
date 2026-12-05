@@ -49,51 +49,15 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
         </Banner>
       )}
 
-      {/* T-642: below lg one column in the order spend, fallback order, providers, caps, stores. From lg two columns: providers and stores on the left, a sticky right column (fallback order, spend, caps).
-          `contents` makes the two wrappers vanish below lg, so the `order-*` classes can reorder the sections inside one flex column. */}
+      {/* T-642: below lg one column in the order spend, fallback order, providers, caps, stores. From lg two columns: a sticky left column (spend, fallback order, caps) and providers and stores on the right.
+          busiest-first: Usage first on both layouts (T-683). `contents` makes the two wrappers vanish below lg, so the `order-*` classes can reorder the sections inside one flex column. */}
       <div className="flex flex-col gap-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
-        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8">
-          <section className="order-3 space-y-3 lg:order-none" aria-labelledby="providers-h">
-            <h2 id="providers-h" className="text-lg font-semibold">
-              Providers and keys
-            </h2>
-            <p className="text-sm text-muted">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</p>
-            <div className="space-y-3">
-              {view.providers.map((p) => (
-                <ProviderCard key={`${p.provider}:${p.updatedAt?.getTime() ?? 0}`} p={p} />
-              ))}
-            </div>
-          </section>
-
-          <section className="order-5 space-y-3 lg:order-none" aria-labelledby="stores-h">
-            <h2 id="stores-h" className="text-lg font-semibold">
-              Stores
-            </h2>
-            <p className="text-sm text-muted">Switch AI features off for one store. A store with no choice made is on.</p>
-            <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
-              {view.stores.map((s) => (
-                <li key={s.storeId} className="flex flex-wrap items-center gap-3 p-3">
-                  <span className="min-w-0 flex-1 font-medium">{s.name}</span>
-                  <Badge tone={s.enabled ? 'success' : 'closed'} label={s.enabled ? 'AI on' : 'AI off'} />
-                  <form action={storeSwitchAction}>
-                    <input type="hidden" name="storeId" value={s.storeId} />
-                    <input type="hidden" name="enabled" value={s.enabled ? '0' : '1'} />
-                    <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
-                      {s.enabled ? 'Switch off' : 'Switch on'}
-                    </SubmitButton>
-                  </form>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </div>
-
         <div className="contents lg:sticky lg:top-20 lg:-m-1 lg:flex lg:max-h-[calc(100dvh-6rem)] lg:min-w-0 lg:flex-col lg:gap-8 lg:overflow-y-auto lg:p-1">
-          <div className="order-2 lg:order-none">
-            <Order view={view} sync={sp.ok ?? sp.error ?? ''} />
-          </div>
           <div className="order-1 lg:order-none">
             <Usage view={view} />
+          </div>
+          <div className="order-2 lg:order-none">
+            <Order view={view} sync={sp.ok ?? sp.error ?? ''} />
           </div>
           <section className="order-4 space-y-3 lg:order-none" aria-labelledby="limits-h">
             <h2 id="limits-h" className="text-lg font-semibold">
@@ -137,6 +101,41 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
             <p className="text-sm text-muted">
               When the cap is reached every AI question is refused with a plain sentence until the 1st of next month (or until you raise it). The peso rate is what a call&apos;s cost is worked out at.
             </p>
+          </section>
+        </div>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8">
+          <section className="order-3 space-y-3 lg:order-none" aria-labelledby="providers-h">
+            <h2 id="providers-h" className="text-lg font-semibold">
+              Providers and keys
+            </h2>
+            <p className="text-sm text-muted">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</p>
+            <div className="space-y-3">
+              {view.providers.map((p) => (
+                <ProviderCard key={`${p.provider}:${p.updatedAt?.getTime() ?? 0}`} p={p} />
+              ))}
+            </div>
+          </section>
+
+          <section className="order-5 space-y-3 lg:order-none" aria-labelledby="stores-h">
+            <h2 id="stores-h" className="text-lg font-semibold">
+              Stores
+            </h2>
+            <p className="text-sm text-muted">Switch AI features off for one store. A store with no choice made is on.</p>
+            <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
+              {view.stores.map((s) => (
+                <li key={s.storeId} className="flex flex-wrap items-center gap-3 p-3">
+                  <span className="min-w-0 flex-1 font-medium">{s.name}</span>
+                  <Badge tone={s.enabled ? 'success' : 'closed'} label={s.enabled ? 'AI on' : 'AI off'} />
+                  <form action={storeSwitchAction}>
+                    <input type="hidden" name="storeId" value={s.storeId} />
+                    <input type="hidden" name="enabled" value={s.enabled ? '0' : '1'} />
+                    <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
+                      {s.enabled ? 'Switch off' : 'Switch on'}
+                    </SubmitButton>
+                  </form>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
       </div>

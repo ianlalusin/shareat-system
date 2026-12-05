@@ -1,3 +1,4 @@
+// busiest-first: exempt (the busy cards, Lines to Payments, are single column; the header pair is setup). (T-683)
 import { accountLabel } from '@/lib/account-label';
 import { notFound } from 'next/navigation';
 import { authorize, heldCapabilities, can } from '@shareat/auth';

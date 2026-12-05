@@ -90,51 +90,7 @@ export default async function LoanPage({
           </section>
         }
       >
-      {/* ── Draw it ──────────────────────────────────────────────────────────────────── */}
-      {compare(undrawn, ZERO) > 0 && accounts.length > 0 && (
-        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <div>
-            <h2 className="font-medium">Draw the money</h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {peso(undrawn)} of this agreement is still waiting to be drawn. Anything more is a
-              separate loan.
-            </p>
-          </div>
-          <FormModal trigger="Draw the money" title="Draw the money from this loan" size="md">
-            <CheckedForm rules={LOAN_DRAW_RULES} action={disburseLoanAction} className="grid gap-4 sm:grid-cols-3">
-              <input type="hidden" name="loanId" value={loan.id} />
-              <input type="hidden" name="requestId" value={requestId} />
-              <Field label="Amount" rule={LOAN_DRAW_RULES.amount}>
-                <input
-                  {...nativeAttrs(LOAN_DRAW_RULES.amount)}
-                  name="amount"
-                  inputMode="decimal"
-                  defaultValue={undrawn}
-                  className={INPUT}
-                />
-              </Field>
-              <Field label="Into" rule={LOAN_DRAW_RULES.intoMoneyAccountId}>
-                <Select {...nativeAttrs(LOAN_DRAW_RULES.intoMoneyAccountId)} defaultValue={accounts[0]?.id} className="w-full">
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="On" rule={LOAN_DRAW_RULES.on}>
-                <Input type="date" {...nativeAttrs(LOAN_DRAW_RULES.on)} defaultValue={today()} className="w-full" />
-              </Field>
-              <DialogActions className="sm:col-span-3">
-                <Button type="submit" variant="secondary">
-                  Record the draw
-                </Button>
-              </DialogActions>
-            </CheckedForm>
-          </FormModal>
-        </section>
-      )}
-
+      {/* busiest-first: Record a payment, then Payments; Draw the money and Expected repayment are one-off setup (T-683). */}
       {/* ── Pay it ───────────────────────────────────────────────────────────────────── */}
       {owes && accounts.length > 0 && (
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
@@ -205,41 +161,6 @@ export default async function LoanPage({
         </section>
       )}
 
-      {/* ── Expected daily repayment (admin only) ─────────────────────────────────────── */}
-      {repayment.canEdit && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <div>
-            <h2 className="font-medium">Expected repayment per day</h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {repayment.amount === null ? (
-                <>Not recorded yet.</>
-              ) : (
-                <>
-                  Recorded: <span className="font-mono font-medium tabular-nums">{peso(repayment.amount)}</span>.
-                </>
-              )}{' '}
-              Used to check what a delivery platform takes off its payouts against this loan. Empty clears it.
-            </p>
-          </div>
-          <CheckedForm rules={LOAN_REPAYMENT_RULES} action={updateLoanRepaymentAmountAction} className="flex flex-wrap items-end gap-3">
-            <input type="hidden" name="loanId" value={loan.id} />
-            <Field label="Amount per day" rule={LOAN_REPAYMENT_RULES.repaymentAmount}>
-              <input
-                {...nativeAttrs(LOAN_REPAYMENT_RULES.repaymentAmount)}
-                name="repaymentAmount"
-                inputMode="decimal"
-                defaultValue={repayment.amount ?? ''}
-                placeholder="0.00"
-                className={INPUT}
-              />
-            </Field>
-            <Button type="submit" variant="secondary">
-              Save
-            </Button>
-          </CheckedForm>
-        </section>
-      )}
-
       {/* ── History ──────────────────────────────────────────────────────────────────── */}
       {loan.payments.length > 0 && (
         <section className="space-y-2">
@@ -294,6 +215,86 @@ export default async function LoanPage({
             Reversing cancels a payment and the debt goes back to what it was. A reversed payment
             leaves this list, but both entries stay in the books.
           </p>
+        </section>
+      )}
+
+      {/* ── Draw it ──────────────────────────────────────────────────────────────────── */}
+      {compare(undrawn, ZERO) > 0 && accounts.length > 0 && (
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div>
+            <h2 className="font-medium">Draw the money</h2>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+              {peso(undrawn)} of this agreement is still waiting to be drawn. Anything more is a
+              separate loan.
+            </p>
+          </div>
+          <FormModal trigger="Draw the money" title="Draw the money from this loan" size="md">
+            <CheckedForm rules={LOAN_DRAW_RULES} action={disburseLoanAction} className="grid gap-4 sm:grid-cols-3">
+              <input type="hidden" name="loanId" value={loan.id} />
+              <input type="hidden" name="requestId" value={requestId} />
+              <Field label="Amount" rule={LOAN_DRAW_RULES.amount}>
+                <input
+                  {...nativeAttrs(LOAN_DRAW_RULES.amount)}
+                  name="amount"
+                  inputMode="decimal"
+                  defaultValue={undrawn}
+                  className={INPUT}
+                />
+              </Field>
+              <Field label="Into" rule={LOAN_DRAW_RULES.intoMoneyAccountId}>
+                <Select {...nativeAttrs(LOAN_DRAW_RULES.intoMoneyAccountId)} defaultValue={accounts[0]?.id} className="w-full">
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="On" rule={LOAN_DRAW_RULES.on}>
+                <Input type="date" {...nativeAttrs(LOAN_DRAW_RULES.on)} defaultValue={today()} className="w-full" />
+              </Field>
+              <DialogActions className="sm:col-span-3">
+                <Button type="submit" variant="secondary">
+                  Record the draw
+                </Button>
+              </DialogActions>
+            </CheckedForm>
+          </FormModal>
+        </section>
+      )}
+
+      {/* ── Expected daily repayment (admin only) ─────────────────────────────────────── */}
+      {repayment.canEdit && (
+        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div>
+            <h2 className="font-medium">Expected repayment per day</h2>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+              {repayment.amount === null ? (
+                <>Not recorded yet.</>
+              ) : (
+                <>
+                  Recorded: <span className="font-mono font-medium tabular-nums">{peso(repayment.amount)}</span>.
+                </>
+              )}{' '}
+              Used to check what a delivery platform takes off its payouts against this loan. Empty clears it.
+            </p>
+          </div>
+          <CheckedForm rules={LOAN_REPAYMENT_RULES} action={updateLoanRepaymentAmountAction} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="loanId" value={loan.id} />
+            <Field label="Amount per day" rule={LOAN_REPAYMENT_RULES.repaymentAmount}>
+              <input
+                {...nativeAttrs(LOAN_REPAYMENT_RULES.repaymentAmount)}
+                name="repaymentAmount"
+                inputMode="decimal"
+                defaultValue={repayment.amount ?? ''}
+                placeholder="0.00"
+                className={INPUT}
+              />
+            </Field>
+            <Button type="submit" variant="secondary">
+              Save
+            </Button>
+          </CheckedForm>
         </section>
       )}
       </DetailLayout>

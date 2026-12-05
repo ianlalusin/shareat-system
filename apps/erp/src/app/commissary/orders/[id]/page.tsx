@@ -1,3 +1,4 @@
+// busiest-first: exempt (one line-entry form row, not a split of cards). (T-683)
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SHORTAGE_REASONS } from '@shareat/db/schema';

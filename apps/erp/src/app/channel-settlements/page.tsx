@@ -1,3 +1,4 @@
+// busiest-first: exempt (field grid, not a split of cards). (T-683)
 import { accountLabel } from '@/lib/account-label';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { authorize, heldCapabilities, can } from '@shareat/auth';

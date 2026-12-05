@@ -1,3 +1,4 @@
+// busiest-first: pending Admin-PIN approvals first; Role, Store access and the rest are setup cards. (T-683)
 import { notFound } from 'next/navigation';
 import { pinAttemptsRepo } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';

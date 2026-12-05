@@ -148,6 +148,185 @@ export default async function ItemDetailPage({
         formTitle="Item settings"
         detailsTitle="Item details and prices"
         form={<div className="min-w-0 space-y-4">
+      {/* busiest-first: Bought and sold as (prices change most), then About this item (T-683). */}
+      {/*
+        DEF-130 / T-149. Three independent facts, and TWO layers: the organisation's answer,
+        then the store that differs. Bulgogi sauce is one item — one identity, one price history —
+        but Lipa MAKES it and sells it wholesale while another branch buys it in. The override
+        table holds only the exceptions, so a store that agrees with the org has no row at all.
+      */}
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div>
+          <h2 className="font-medium">Bought and sold as</h2>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            Tick what applies to this item everywhere. A store can answer differently below. An item with
+            nothing ticked can be neither bought nor sold.
+          </p>
+        </div>
+
+        <EditableRecord action={updateItemFlagsAction} label={`${item.name} organisation default`} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_FLAGS, item.id, actor.personId)}>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+            {FLAGS.map((f) => (
+              <Checkbox key={f.key} name={f.key} defaultChecked={f.org} label={f.label} />
+            ))}
+          </div>
+        </EditableRecord>
+
+        {/* T-638 (Ian, 25 Nov): the price a commissary charges stores lives here, on the Wholesale row; Commissary -> Catalogue only reads it. */}
+        <div id="price-to-stores" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+          <h3 className="text-sm font-medium">Price to stores (wholesale)</h3>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            This is what a commissary charges a store. Diner (retail) prices are set under Menu → Prices.
+          </p>
+          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+            Franchise prices (e.g. Padre Garcia) come from their own price list under Customers → Price lists and don&apos;t follow this price.
+          </p>
+          {soldWholesale ? (
+            <>
+              <p className="text-sm">
+                <PriceToStoresText view={priceToStores.base} />
+              </p>
+              {priceToStores.viaManual.map((m) => (
+                <p key={m.storeName} className="text-sm text-neutral-600 dark:text-neutral-400">
+                  At {m.storeName}: <PriceToStoresText view={m.view} />
+                </p>
+              ))}
+              {mayPrice ? (
+                <ItemPricingFields
+                  itemId={item.id}
+                  itemName={item.name}
+                  typed={typedFor(sp, ITEM_PRICING, item.id, actor.personId)}
+                  mode={priceRule?.pricingMode ?? 'percent_markup'}
+                  fixedAmount={priceRule?.fixedAmount ?? ''}
+                  fixedMarkupAmount={priceRule?.fixedMarkupAmount ?? ''}
+                  markupPercent={priceRule?.markupPercent ?? ''}
+                  marginAlertThresholdPct={priceRule?.marginAlertThresholdPct ?? ''}
+                  basis={priceToStores.basis}
+                />
+              ) : (
+                <p className="text-xs text-neutral-500 dark:text-neutral-400">Only an admin can change it.</p>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+              Applies once &ldquo;Sold to other stores or buyers (wholesale)&rdquo; is ticked above.
+            </p>
+          )}
+        </div>
+
+        {byStore.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="text-sm font-medium">Store exceptions</h3>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+              &ldquo;Use the default&rdquo; is not the same as &ldquo;No&rdquo;. It keeps following the default
+              above if that changes. A store that says &ldquo;No&rdquo; keeps its own answer.
+            </p>
+            <ul className="space-y-2">
+              {byStore.map((s) => (
+                <li
+                  key={s.storeId}
+                  className={s.override ? 'space-y-2 rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800' : 'text-sm'}
+                >
+                  {/*
+                    Save and Clear are TWO forms, side by side, not one form with a
+                    `formAction` button. A click that lands before React hydrates submits the
+                    form natively, and a native submit ignores a server-action `formAction` —
+                    "Clear" then SAVED the override instead. Two plain forms behave the same
+                    with or without JS.
+                  */}
+                  {s.override ? (
+                  <EditableRecord
+                      action={setStoreSellabilityAction}
+                      label={`${s.storeName} sellability`}
+                      hidden={{ itemId: item.id, storeId: s.storeId }}
+                      typed={typedFor(sp, ITEM_STORE_SELLABILITY, s.storeId, actor.personId)}
+                      extra={
+                        s.override ? (
+                          <form action={clearStoreSellabilityAction}>
+                            <input type="hidden" name="itemId" value={item.id} />
+                            <input type="hidden" name="storeId" value={s.storeId} />
+                            <Button type="submit" variant="ghost">
+                              Clear
+                            </Button>
+                          </form>
+                        ) : null
+                      }
+                    >
+                      <div className="flex flex-wrap items-end gap-3">
+                        <div className="min-w-[8rem]">
+                          <div className="font-medium">{s.storeName}</div>
+                          <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                            {s.override ? 'set for this store' : 'uses the default'}
+                            {' · here: '}
+                            {soldAsLabel(s.resolved)}
+                          </div>
+                        </div>
+                        {FLAGS.map((f) => (
+                          <label key={f.key} className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+                            {f.label}
+                            <Select name={f.key} defaultValue={triValue(s.override?.[f.key])}>
+                              <option value="">Use the default ({f.org ? 'yes' : 'no'})</option>
+                              <option value="yes">Yes, here</option>
+                              <option value="no">No, here</option>
+                            </Select>
+                          </label>
+                        ))}
+                        <label className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+                          Why
+                          <Input
+                            name="note"
+                            defaultValue={s.override?.note ?? ''}
+                            placeholder="made in-house here"
+                            className="w-full min-w-[10rem]"
+                          />
+                        </label>
+                      </div>
+                    </EditableRecord>
+                  ) : (
+                  <DisclosureCard
+                    id={`sell-${s.storeId}`}
+                    title={s.storeName}
+                    action="Change"
+                    open={typedFor(sp, ITEM_STORE_SELLABILITY, s.storeId, actor.personId) !== null}
+                    meta={`uses the default · here: ${soldAsLabel(s.resolved)}`}
+                  >
+                  <form action={setStoreSellabilityAction}>
+                    <input type="hidden" name="itemId" value={item.id} />
+                    <input type="hidden" name="storeId" value={s.storeId} />
+                    <div className="flex flex-wrap items-end gap-3">
+                      {FLAGS.map((f) => (
+                        <label key={f.key} className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+                          {f.label}
+                          <Select name={f.key} defaultValue={triValue(undefined)}>
+                            <option value="">Use the default ({f.org ? 'yes' : 'no'})</option>
+                            <option value="yes">Yes, here</option>
+                            <option value="no">No, here</option>
+                          </Select>
+                        </label>
+                      ))}
+                      <label className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
+                        Why
+                        <Input
+                          name="note"
+                          defaultValue=""
+                          placeholder="made in-house here"
+                          className="w-full min-w-[10rem]"
+                        />
+                      </label>
+                    </div>
+                    <Button type="submit" variant="secondary" className="mt-3">
+                      Save
+                    </Button>
+                  </form>
+                  </DisclosureCard>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
       {/* T-383 R6. Rename: name and code, super-admin only; the domain (`renameItem`) is the enforcement. */}
       {/* T-599 S4: one "About this item" card; the five blocks keep their own EditableRecord and are divided by a rule, not boxed. */}
       <section aria-label="About this item" className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
@@ -335,184 +514,6 @@ export default async function ItemDetailPage({
           </EditableRecord>
         )}
       </div>
-      </section>
-
-      {/*
-        DEF-130 / T-149. Three independent facts, and TWO layers: the organisation's answer,
-        then the store that differs. Bulgogi sauce is one item — one identity, one price history —
-        but Lipa MAKES it and sells it wholesale while another branch buys it in. The override
-        table holds only the exceptions, so a store that agrees with the org has no row at all.
-      */}
-      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div>
-          <h2 className="font-medium">Bought and sold as</h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Tick what applies to this item everywhere. A store can answer differently below. An item with
-            nothing ticked can be neither bought nor sold.
-          </p>
-        </div>
-
-        <EditableRecord action={updateItemFlagsAction} label={`${item.name} organisation default`} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_FLAGS, item.id, actor.personId)}>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            {FLAGS.map((f) => (
-              <Checkbox key={f.key} name={f.key} defaultChecked={f.org} label={f.label} />
-            ))}
-          </div>
-        </EditableRecord>
-
-        {/* T-638 (Ian, 25 Nov): the price a commissary charges stores lives here, on the Wholesale row; Commissary -> Catalogue only reads it. */}
-        <div id="price-to-stores" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-          <h3 className="text-sm font-medium">Price to stores (wholesale)</h3>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            This is what a commissary charges a store. Diner (retail) prices are set under Menu → Prices.
-          </p>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Franchise prices (e.g. Padre Garcia) come from their own price list under Customers → Price lists and don&apos;t follow this price.
-          </p>
-          {soldWholesale ? (
-            <>
-              <p className="text-sm">
-                <PriceToStoresText view={priceToStores.base} />
-              </p>
-              {priceToStores.viaManual.map((m) => (
-                <p key={m.storeName} className="text-sm text-neutral-600 dark:text-neutral-400">
-                  At {m.storeName}: <PriceToStoresText view={m.view} />
-                </p>
-              ))}
-              {mayPrice ? (
-                <ItemPricingFields
-                  itemId={item.id}
-                  itemName={item.name}
-                  typed={typedFor(sp, ITEM_PRICING, item.id, actor.personId)}
-                  mode={priceRule?.pricingMode ?? 'percent_markup'}
-                  fixedAmount={priceRule?.fixedAmount ?? ''}
-                  fixedMarkupAmount={priceRule?.fixedMarkupAmount ?? ''}
-                  markupPercent={priceRule?.markupPercent ?? ''}
-                  marginAlertThresholdPct={priceRule?.marginAlertThresholdPct ?? ''}
-                  basis={priceToStores.basis}
-                />
-              ) : (
-                <p className="text-xs text-neutral-500 dark:text-neutral-400">Only an admin can change it.</p>
-              )}
-            </>
-          ) : (
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Applies once &ldquo;Sold to other stores or buyers (wholesale)&rdquo; is ticked above.
-            </p>
-          )}
-        </div>
-
-        {byStore.length > 0 && (
-          <div className="space-y-2">
-            <h3 className="text-sm font-medium">Store exceptions</h3>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              &ldquo;Use the default&rdquo; is not the same as &ldquo;No&rdquo;. It keeps following the default
-              above if that changes. A store that says &ldquo;No&rdquo; keeps its own answer.
-            </p>
-            <ul className="space-y-2">
-              {byStore.map((s) => (
-                <li
-                  key={s.storeId}
-                  className={s.override ? 'space-y-2 rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800' : 'text-sm'}
-                >
-                  {/*
-                    Save and Clear are TWO forms, side by side, not one form with a
-                    `formAction` button. A click that lands before React hydrates submits the
-                    form natively, and a native submit ignores a server-action `formAction` —
-                    "Clear" then SAVED the override instead. Two plain forms behave the same
-                    with or without JS.
-                  */}
-                  {s.override ? (
-                  <EditableRecord
-                      action={setStoreSellabilityAction}
-                      label={`${s.storeName} sellability`}
-                      hidden={{ itemId: item.id, storeId: s.storeId }}
-                      typed={typedFor(sp, ITEM_STORE_SELLABILITY, s.storeId, actor.personId)}
-                      extra={
-                        s.override ? (
-                          <form action={clearStoreSellabilityAction}>
-                            <input type="hidden" name="itemId" value={item.id} />
-                            <input type="hidden" name="storeId" value={s.storeId} />
-                            <Button type="submit" variant="ghost">
-                              Clear
-                            </Button>
-                          </form>
-                        ) : null
-                      }
-                    >
-                      <div className="flex flex-wrap items-end gap-3">
-                        <div className="min-w-[8rem]">
-                          <div className="font-medium">{s.storeName}</div>
-                          <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                            {s.override ? 'set for this store' : 'uses the default'}
-                            {' · here: '}
-                            {soldAsLabel(s.resolved)}
-                          </div>
-                        </div>
-                        {FLAGS.map((f) => (
-                          <label key={f.key} className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-                            {f.label}
-                            <Select name={f.key} defaultValue={triValue(s.override?.[f.key])}>
-                              <option value="">Use the default ({f.org ? 'yes' : 'no'})</option>
-                              <option value="yes">Yes, here</option>
-                              <option value="no">No, here</option>
-                            </Select>
-                          </label>
-                        ))}
-                        <label className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-                          Why
-                          <Input
-                            name="note"
-                            defaultValue={s.override?.note ?? ''}
-                            placeholder="made in-house here"
-                            className="w-full min-w-[10rem]"
-                          />
-                        </label>
-                      </div>
-                    </EditableRecord>
-                  ) : (
-                  <DisclosureCard
-                    id={`sell-${s.storeId}`}
-                    title={s.storeName}
-                    action="Change"
-                    open={typedFor(sp, ITEM_STORE_SELLABILITY, s.storeId, actor.personId) !== null}
-                    meta={`uses the default · here: ${soldAsLabel(s.resolved)}`}
-                  >
-                  <form action={setStoreSellabilityAction}>
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="storeId" value={s.storeId} />
-                    <div className="flex flex-wrap items-end gap-3">
-                      {FLAGS.map((f) => (
-                        <label key={f.key} className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-                          {f.label}
-                          <Select name={f.key} defaultValue={triValue(undefined)}>
-                            <option value="">Use the default ({f.org ? 'yes' : 'no'})</option>
-                            <option value="yes">Yes, here</option>
-                            <option value="no">No, here</option>
-                          </Select>
-                        </label>
-                      ))}
-                      <label className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-                        Why
-                        <Input
-                          name="note"
-                          defaultValue=""
-                          placeholder="made in-house here"
-                          className="w-full min-w-[10rem]"
-                        />
-                      </label>
-                    </div>
-                    <Button type="submit" variant="secondary" className="mt-3">
-                      Save
-                    </Button>
-                  </form>
-                  </DisclosureCard>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </section>
 
 

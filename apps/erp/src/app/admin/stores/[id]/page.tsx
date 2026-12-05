@@ -1,3 +1,4 @@
+// busiest-first: Readiness first on desktop and phone (phone order set in T-599); the rest is setup. (T-683)
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../../lib/page-access';
