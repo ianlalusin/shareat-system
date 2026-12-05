@@ -149,7 +149,10 @@ describe('T-526 R1/R3 - which tabs a person sees', () => {
   });
   it('Kitchen and Refills show their live counts from the state body; a list the person may not read, or no body yet, shows no count', () => {
     expect(tabCount('kitchen', body7)).toBe(3);
-    expect(tabCount('refills', body7)).toBe(1);
+    expect(tabCount('refills', body7)).toBeNull(); // T-681 L7: no refillTables in this body: no badge (the kitchen queue is not shown on the Server page)
+    const tablesBody = { ...body7, refillTables: [{ headsServer: null }, { headsServer: 4 }, { headsServer: null }] };
+    expect(tabCount('refills', tablesBody)).toBe(2); // tables waiting to be counted, not tickets
+    expect(tabCount('refills', { ...tablesBody, refillTables: [{ headsServer: 2 }] })).toBe(0);
     expect(tabCount('kitchen', { ...body7, kitchenQueue: null })).toBeNull();
     expect(tabCount('refills', null)).toBeNull();
   });

@@ -27,6 +27,11 @@ export function visibleTabs(held: ReadonlySet<string>): PosTab[] {
 /** null when the person may not read that list (the server sends null) or nothing has arrived yet. T-644: the Lobby count is the polled waiting line (`lobbyWaiting`), not a state-poll list. */
 export function tabCount(key: PosTabKey, body: PosStateBody | null, lobbyWaiting?: number | null): number | null {
   if (key === 'lobby') return lobbyWaiting ?? null;
-  const list = key === 'kitchen' ? body?.kitchenQueue : key === 'refills' ? body?.refillQueue : null;
+  // T-681 L7: the Server page shows no kitchen tickets, so its badge counts the tables still waiting to be counted (v1's "Pending Verification"); null when the person may not read the tables.
+  if (key === 'refills') {
+    const tables = body?.refillTables;
+    return tables ? tables.filter((t) => (t as { headsServer?: number | null }).headsServer === null).length : null;
+  }
+  const list = key === 'kitchen' ? body?.kitchenQueue : null;
   return list ? list.length : null;
 }

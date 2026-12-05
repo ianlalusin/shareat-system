@@ -1,3 +1,4 @@
+// busiest-first: exempt (a grid of identical table cards; the red "tap to count" cards come first). (T-683)
 'use client';
 
 /**

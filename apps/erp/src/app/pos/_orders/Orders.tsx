@@ -23,14 +23,14 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
-import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE } from './payloads';
+import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
 import { depositForSession, type ReservationRow } from '../_reservations/logic';
-import { unlockHeadsAction } from '../refills/actions';
+import { correctHeadsAction, unlockHeadsAction } from '../refills/actions';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
@@ -44,6 +44,7 @@ export function Orders() {
   const [dialog, setDialog] = useState<OrderDialogMode | null>(null);
   const [cancelling, setCancelling] = useState<{ lineId: string; name: string } | null>(null);
   const [unlocking, setUnlocking] = useState<{ sessionId: string; label: string } | null>(null);
+  const [correcting, setCorrecting] = useState<{ sessionId: string; label: string; current: number } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
@@ -314,6 +315,7 @@ export function Orders() {
           canReprint={lastReceipt !== null}
           onReprint={() => void reprint()}
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
+          correctHeads={{ onCorrect: (id) => setCorrecting({ sessionId: id, label: labelOf(id), current: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0) }), note: pos.online ? null : HEADS_CORRECT_OFFLINE }}
           voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
@@ -333,6 +335,22 @@ export function Orders() {
               return r.ok ? null : r.error;
             } catch {
               return HEADS_UNLOCK_OFFLINE;
+            }
+          }}
+        />
+      ) : null}
+      {correcting && pos.storeId ? (
+        <CorrectHeadsDialog
+          label={correcting.label}
+          current={correcting.current}
+          onClose={() => setCorrecting(null)}
+          onConfirm={async (heads, reason) => {
+            // T-681 H1: online only, judged by the server (record_sale, the 8-character reason, the package rules); the new count shows on the next state read.
+            try {
+              const r = await correctHeadsAction({ storeId: storeId ?? '', sessionId: correcting.sessionId, heads, reason });
+              return r.ok ? null : r.error;
+            } catch {
+              return HEADS_CORRECT_OFFLINE;
             }
           }}
         />

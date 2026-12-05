@@ -15,6 +15,7 @@ const ACT = vi.hoisted(() => ({ requestRefill: vi.fn(), confirmHeads: vi.fn() })
 vi.mock('../src/app/pos/kitchen/actions', () => ({ serveLineAction: vi.fn(), serveAllAction: vi.fn(), cancelLineAction: vi.fn() }));
 vi.mock('../src/app/pos/refills/actions', () => ({ requestRefillAction: (...a: unknown[]) => ACT.requestRefill(...a), confirmHeadsAction: (...a: unknown[]) => ACT.confirmHeads(...a), addAddonsAction: vi.fn(), addonMenuAction: vi.fn() }));
 
+import { Kitchen } from '../src/app/pos/_kitchen/Kitchen';
 import { Refills, CHANGE_SOON } from '../src/app/pos/_refills/Refills';
 import { NO_FLAVOUR_ON_SALE } from '../src/app/pos/_refills/RefillSheet';
 import { refillMeats, splitRefills } from '../src/app/pos/_refills/meats';
@@ -47,6 +48,8 @@ const click = (el: Element | null) => act(async () => (el as HTMLElement).click(
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))));
 const by = (label: string) => host.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement | null;
 const btn = (text: RegExp) => [...host.querySelectorAll('button')].find((b) => text.test(b.textContent ?? '')) as HTMLButtonElement | undefined;
+/** Every control that serves a ticket: the word "serve" in its text OR its aria-label (the Kitchen board's button is an icon named "Serve: ..."; "Mark all served" is text). */
+const serveControls = () => [...host.querySelectorAll('button')].filter((b) => /serve/i.test(`${b.textContent ?? ''} ${b.getAttribute('aria-label') ?? ''}`));
 const key = (d: string) => btn(new RegExp(`^${d}$`))!;
 
 describe('the table cards (v1 steps 1-3)', () => {
@@ -106,10 +109,19 @@ describe('the table cards (v1 steps 1-3)', () => {
   it('no kitchen tickets, no queue and no Served button, even with tickets waiting and serve_pos_ticket held', async () => {
     const tickets = [ticket({ sessionId: T3.sessionId, standNumber: 3, name: 'Pork belly', qty: 1, addedAtDevice: minutesAgo(3) })];
     await show(ctx({ refillQueue: tickets, kitchenQueue: tickets, held: new Set(['request_pos_refill', 'confirm_pos_heads', 'serve_pos_ticket', 'record_sale']) }));
-    expect(btn(/Served/)).toBeUndefined();
+    expect(serveControls()).toHaveLength(0);
     expect(host.textContent).not.toContain('No refills waiting');
     expect(host.textContent).not.toMatch(/ ago/);
     expect(host.querySelector('[data-line]')).toBeNull();
+  });
+
+  it('the serve-control detector is live: the SAME tickets and rights on the Kitchen board DO show serve buttons [kills: a detector that can never fail]', async () => {
+    const tickets = [ticket({ sessionId: T3.sessionId, standNumber: 3, name: 'Pork belly', qty: 1, addedAtDevice: minutesAgo(3) })];
+    const value = ctx({ refillQueue: tickets, kitchenQueue: tickets, held: new Set(['serve_pos_ticket', 'request_pos_refill']) });
+    await act(async () => root.render(createElement(PosContext.Provider, { value }, createElement(Kitchen))));
+    expect(serveControls().length).toBeGreaterThan(0);
+    await show(value);
+    expect(serveControls()).toHaveLength(0); // and the Server page, same context, has none
   });
 
   it('a paired tablet online CAN count (v1: any signed-in device that may count) [kills: tablet card stays disabled]', async () => {
