@@ -119,6 +119,7 @@ export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'pos_v1_day_feeds.batch_id', kind: 'idempotency-key', reason: 'T-398 S3 D2: a minted grouping id of one feed batch; no parent table exists, so there is nothing to point a foreign key at' },
   { column: 'pos_v1_day_feeds.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string, mapped through pos_v1_store_links' },
   { column: 'pos_v1_store_links.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string' },
+  { column: 'salary_advances.request_id', kind: 'idempotency-key', reason: 'T-678: the once-per-render retry key of the form for one salary advance (unique per org); a minted uuid, not a row of ours' },
   { column: 'sessions.device_id', kind: 'external-key', reason: 'device identifier string of a session' },
   { column: 'stock_layers.source_id', kind: 'polymorphic', reason: 'id of the source row named by the layer\'s source type' },
   { column: 'stock_movements.source_id', kind: 'polymorphic', reason: 'id of the source row named by the movement\'s source type' },
