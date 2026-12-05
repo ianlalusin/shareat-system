@@ -19,7 +19,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `updateStoreAction`, `setStoreOpeningDateAction`, `setStoreStockModelAction`, `setStorePosModeAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- Submitted forms invoke `saveStoreAction`, `setStoreOpeningDateAction`, `setStorePosModeAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Loads screen/report data through `storeDetail`.
 
 ## Verification

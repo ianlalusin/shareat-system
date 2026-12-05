@@ -82,9 +82,9 @@ describe('T-440 S3: a bad value is refused with the rule sentence and nothing is
     expect(stray).toHaveLength(0);
   });
 
-  it('admin/stores updateStoreAction: a 2-digit TIN branch code is refused; the stored code is unchanged (mutant: assert removed from updateStoreAction)', async () => {
+  it('admin/stores saveStoreAction: a 2-digit TIN branch code is refused; the stored code is unchanged (mutant: assert removed from updateStoreDetails)', async () => {
     const f = await fixture();
-    const o = await run('admin/stores/actions', 'updateStoreAction', { storeId: f.storeId, name: 'Renamed', tinBranchCode: '12' });
+    const o = await run('admin/stores/actions', 'saveStoreAction', { storeId: f.storeId, name: 'Renamed', tinBranchCode: '12' });
     expect(o.flash.error).toBe('The TIN branch code must be 3 to 5 digits.');
     const [row] = await sql<{ name: string }[]>`select name from stores where id = ${f.storeId}`;
     expect(row!.name).not.toBe('Renamed');

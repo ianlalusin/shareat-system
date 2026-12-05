@@ -5,23 +5,23 @@ import { formatMoney, money, subtract } from '@shareat/core/money';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { buildSchedule } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
-import { disposeAssetAction, setAssetInServiceAction, updateTermsAction } from '../actions';
+import { disposeAssetAction, saveAssetAction } from '../actions';
 import { CATEGORY_LABEL, INTERVAL_LABEL, getAsset, listStores } from '../lib';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import {
   ASSET_DISPOSE_RULES,
-  ASSET_IN_SERVICE_CONFIRM_RULES,
-  ASSET_IN_SERVICE_RULES,
+  ASSET_EDIT_SERVICE_RULES,
   ASSET_TERMS_RULES,
+  mergeFieldRules,
   nativeAttrs,
   type FieldRule,
 } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Textarea } from '@/components/ui';
 import { typedFor } from '@/lib/keep-typing';
-import { ASSET_IN_SERVICE_EDIT, ASSET_TERMS_EDIT } from '../typed-forms';
+import { ASSET_EDIT, ASSET_EDIT_FIELD_IDS } from '../typed-forms';
 import { NAV_LINK } from '@/components/action-link';
 
 export const dynamic = 'force-dynamic';
@@ -30,12 +30,10 @@ interface SearchParams {
   store?: string;
   error?: string;
   ok?: string;
-  /** Set by `setAssetInServiceAction` when a reversal needs confirming — its own refusal text. */
+  /** Set by `saveAssetAction` when a reversal needs confirming — `setAssetInService`'s own refusal text. */
   confirm?: string;
   plan?: string;
-  mode?: string;
-  inServiceOn?: string;
-  reason?: string;
+  field?: string;
 }
 
 export default async function AssetDetailPage({
@@ -81,6 +79,10 @@ export default async function AssetDetailPage({
         })
       : [];
   const postedSet = new Set(periods);
+  const typed = typedFor(sp, ASSET_EDIT, asset.id, actor.personId);
+  const editRules = mergeFieldRules('fixed-assets.edit', ASSET_TERMS_RULES, ASSET_EDIT_SERVICE_RULES);
+  // The flash names the control a refusal marks; only this form's own controls count.
+  const errorField = sp.field && (Object.values(ASSET_EDIT_FIELD_IDS) as string[]).includes(sp.field) ? sp.field : undefined;
 
   return (
     <Page view="detail" density="table">
@@ -103,6 +105,95 @@ export default async function AssetDetailPage({
             {CATEGORY_LABEL[asset.category] ?? asset.category} · {store?.name ?? '—'} · acquired{' '}
             {asset.acquiredOn ? formatBusinessDayLong(asset.acquiredOn) : '—'}
           </p>
+      {isActive && (
+        <div className="max-sm:w-full max-sm:[&>span]:flex max-sm:[&>span>button]:w-full">
+          {/* T-689 S2: ONE Edit button for the asset (terms + when it goes into service). Dispose stays its own section below. */}
+          <EditableRecord
+            action={saveAssetAction}
+            label={asset.name}
+            editText="Edit asset"
+            hidden={{ assetId: asset.id, filterStore: sp.store ?? '', ...(sp.confirm ? { confirmedPlan: sp.plan ?? '' } : {}) }}
+            typed={typed}
+            rules={editRules}
+            errorField={errorField}
+            errorText={sp.error}
+          >
+            <div className="space-y-8 [&>section+section]:border-t [&>section+section]:border-surface-border [&>section+section]:pt-8">
+              <section aria-labelledby="edit-terms" className="space-y-4">
+                <div>
+                  <h2 id="edit-terms" className="text-sm font-medium">Depreciation terms</h2>
+                  {/* Changing a life does NOT rewrite what has already posted. Past periods are history; the remaining ones re-derive from the new terms. */}
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Changing the life or interval affects periods not yet posted. Entries already posted are history and are not rewritten.
+                  </p>
+                </div>
+                <Field label="Name" rule={ASSET_TERMS_RULES.name}>
+                  <Input {...nativeAttrs(ASSET_TERMS_RULES.name)} id={ASSET_EDIT_FIELD_IDS.name} defaultValue={asset.name} className="w-full" />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Category">
+                    <Select id={ASSET_EDIT_FIELD_IDS.category} name="category" defaultValue={asset.category} className="w-full">
+                      {ASSET_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {CATEGORY_LABEL[c] ?? c}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Useful life (months)" rule={ASSET_TERMS_RULES.usefulLifeMonths}>
+                    <input
+                      {...nativeAttrs(ASSET_TERMS_RULES.usefulLifeMonths)}
+                      id={ASSET_EDIT_FIELD_IDS.usefulLifeMonths}
+                      defaultValue={asset.usefulLifeMonths}
+                      className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                    />
+                  </Field>
+                  <Field label="Interval">
+                    <Select id={ASSET_EDIT_FIELD_IDS.interval} name="interval" defaultValue={asset.interval} className="w-full">
+                      {(['monthly', 'quarterly', 'semiannual', 'annually'] as const).map((i) => (
+                        <option key={i} value={i}>
+                          {INTERVAL_LABEL[i]}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label="Salvage value" rule={ASSET_TERMS_RULES.salvageValue}>
+                    <Input {...nativeAttrs(ASSET_TERMS_RULES.salvageValue)} id={ASSET_EDIT_FIELD_IDS.salvageValue} defaultValue={asset.salvageValue ?? ''} className="w-full" />
+                  </Field>
+                </div>
+                <Field label="Notes">
+                  <Textarea name="notes" rows={2} defaultValue={asset.notes ?? ''} className="w-full" />
+                </Field>
+              </section>
+
+              <section aria-labelledby="edit-in-service" className="space-y-4">
+                <div>
+                  <h2 id="edit-in-service" className="text-sm font-medium">When it goes into service</h2>
+                  <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                    Change this only to correct the start. A reason is required when you do.
+                  </p>
+                </div>
+                {/* A select, not radios: a native radio's box is unresolvable-by-construction for the touch-target sweep (Ian's ruling 6.1, T-262). */}
+                <Field label="Goes into service">
+                  <Select id={ASSET_EDIT_FIELD_IDS.inServiceMode} name="mode" defaultValue={asset.inServiceSource ?? 'acquired'} className="w-full">
+                    <option value="acquired">On the acquisition date ({asset.acquiredOn ? formatBusinessDayLong(asset.acquiredOn) : '—'})</option>
+                    <option value="store_opening">When the store opens</option>
+                    <option value="set">On a date I choose</option>
+                  </Select>
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Date you set" hint="Used only when you choose a date above" rule={ASSET_EDIT_SERVICE_RULES.inServiceOn}>
+                    <Input type="date" {...nativeAttrs(ASSET_EDIT_SERVICE_RULES.inServiceOn)} id={ASSET_EDIT_FIELD_IDS.inServiceOn} defaultValue={asset.inServiceOn ?? ''} className="w-full" />
+                  </Field>
+                  <Field label="Reason" hint="Needed only if you change the start" rule={ASSET_EDIT_SERVICE_RULES.reason}>
+                    <Input {...nativeAttrs(ASSET_EDIT_SERVICE_RULES.reason)} id={ASSET_EDIT_FIELD_IDS.reason} defaultValue="" className="w-full" />
+                  </Field>
+                </div>
+              </section>
+            </div>
+          </EditableRecord>
+        </div>
+      )}
         </div>
       </div>
 
@@ -163,78 +254,14 @@ export default async function AssetDetailPage({
           </p>
         )}
 
-        {isActive && (
+        {isActive && sp.confirm && (
           <>
-            {sp.confirm && (
-              <Banner tone="warning">{sp.confirm}</Banner>
-            )}
-            {sp.confirm && sp.reason === undefined && (
-              <p className="text-xs text-neutral-500">
-                What you typed could not be carried over. Enter the start option, date and reason again before you confirm.
-              </p>
-            )}
-            {sp.confirm && (
-              <CheckedForm rules={ASSET_IN_SERVICE_CONFIRM_RULES} action={setAssetInServiceAction} className="space-y-3">
-                <input type="hidden" name="assetId" value={asset.id} />
-                <input type="hidden" name="filterStore" value={sp.store ?? ''} />
-                <input type="hidden" name="mode" value={sp.mode ?? asset.inServiceSource ?? 'acquired'} />
-                <input type="hidden" name="inServiceOn" value={sp.inServiceOn ?? asset.inServiceOn ?? ''} />
-                {sp.reason !== undefined ? (
-                  <input type="hidden" name="reason" value={sp.reason} />
-                ) : (
-                  <Field label="Reason" hint="Required, so there is a record of why" rule={ASSET_IN_SERVICE_CONFIRM_RULES.reason}>
-                    <Input {...nativeAttrs(ASSET_IN_SERVICE_CONFIRM_RULES.reason)} className="w-full" />
-                  </Field>
-                )}
-                <input type="hidden" name="confirmedPlan" value={sp.plan ?? ''} />
-                <Button type="submit" variant="primary">
-                  Confirm change
-                </Button>
-              </CheckedForm>
-            )}
-            <EditableRecord
-              action={setAssetInServiceAction}
-              label={`${asset.name} in-service date`}
-              summary={[
-                { label: 'Goes into service', value: asset.inServiceSource === 'store_opening' ? 'When the store opens' : asset.inServiceSource === 'set' ? 'On a date you set' : asset.inServiceSource === 'acquired' ? 'On the acquisition date' : null },
-                { label: 'Date you set', value: asset.inServiceSource === 'set' && asset.inServiceOn ? formatBusinessDayLong(asset.inServiceOn) : null },
-              ]}
-              hidden={{ assetId: asset.id, filterStore: sp.store ?? '' }}
-              typed={typedFor(sp, ASSET_IN_SERVICE_EDIT, asset.id, actor.personId)}
-              rules={ASSET_IN_SERVICE_RULES}
-            >
-              <div className="space-y-3">
-              {/* ⛔ A `<select>`, not radios — a native radio's box is unresolvable-by-construction
-                  for the touch-target sweep (Ian's ruling §6.1, T-262); a `<select>` sizes from its
-                  own classes exactly like this file's other pickers. */}
-              <Field label="Goes into service">
-                <Select
-                  name="mode"
-                  defaultValue={sp.mode ?? asset.inServiceSource ?? 'acquired'}
-                  className="w-full"
-                >
-                  <option value="acquired">On the acquisition date ({asset.acquiredOn ? formatBusinessDayLong(asset.acquiredOn) : '—'})</option>
-                  <option value="store_opening">When the store opens</option>
-                  <option value="set">On a date I choose</option>
-                </Select>
-              </Field>
-              <Field label="Date you set" hint="Used only when you choose a date above" rule={ASSET_IN_SERVICE_RULES.inServiceOn}>
-                <Input
-                  type="date"
-                  {...nativeAttrs(ASSET_IN_SERVICE_RULES.inServiceOn)}
-                  defaultValue={sp.inServiceOn ?? asset.inServiceOn ?? ''}
-                  className="w-full"
-                />
-              </Field>
-              <Field label="Reason" hint="Required, so there is a record of why" rule={ASSET_IN_SERVICE_RULES.reason}>
-                <Input {...nativeAttrs(ASSET_IN_SERVICE_RULES.reason)} defaultValue={sp.reason ?? ''} className="w-full" />
-              </Field>
-              {/* ⛔ A hidden input, not a checkbox — clicking "Confirm change" IS the confirmation
-                  (same one-button shape as the dispose form below); a checkbox here would be a
-                  second, redundant gesture, and its native box is unresolvable-by-construction for
-                  the touch-target sweep the same way the radios above were. */}
-              </div>
-            </EditableRecord>
+            <Banner tone="warning">{sp.confirm}</Banner>
+            <p className="text-xs text-neutral-500">
+              {typed?.kind === 'typed'
+                ? 'Nothing is saved yet. The form is open with what you entered: press Save in it to confirm.'
+                : 'What you typed could not be carried over. Press Edit asset, enter the terms, start option, date and reason again, then Save to confirm.'}
+            </p>
           </>
         )}
       </section>
@@ -242,81 +269,16 @@ export default async function AssetDetailPage({
       <div className="grid gap-6 lg:grid-cols-2 min-[1440px]:grid-cols-1">
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Depreciation terms</h2>
-          {isActive ? (
-            <EditableRecord
-              action={updateTermsAction}
-              label={asset.name}
-              summary={[
-                { label: 'Name', value: asset.name },
-                { label: 'Category', value: CATEGORY_LABEL[asset.category] ?? asset.category },
-                { label: 'Useful life', value: `${asset.usefulLifeMonths} months` },
-                { label: 'Interval', value: INTERVAL_LABEL[asset.interval] ?? asset.interval },
-                { label: 'Salvage value', value: formatMoney(money(asset.salvageValue ?? '0')) },
-                { label: 'Notes', value: asset.notes },
-              ]}
-              hidden={{ assetId: asset.id, filterStore: sp.store ?? '' }}
-              typed={typedFor(sp, ASSET_TERMS_EDIT, asset.id, actor.personId)}
-              rules={ASSET_TERMS_RULES}
-            >
-              <div className="space-y-4">
-              <Field label="Name" rule={ASSET_TERMS_RULES.name}>
-                <Input {...nativeAttrs(ASSET_TERMS_RULES.name)} defaultValue={asset.name} className="w-full" />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Category">
-                  <Select name="category" defaultValue={asset.category} className="w-full">
-                    {ASSET_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {CATEGORY_LABEL[c] ?? c}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Useful life (months)" rule={ASSET_TERMS_RULES.usefulLifeMonths}>
-                  <input
-                    {...nativeAttrs(ASSET_TERMS_RULES.usefulLifeMonths)}
-                    defaultValue={asset.usefulLifeMonths}
-                    className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
-                  />
-                </Field>
-                <Field label="Interval">
-                  <Select name="interval" defaultValue={asset.interval} className="w-full">
-                    {(['monthly', 'quarterly', 'semiannual', 'annually'] as const).map((i) => (
-                      <option key={i} value={i}>
-                        {INTERVAL_LABEL[i]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Salvage value" rule={ASSET_TERMS_RULES.salvageValue}>
-                  <Input
-                    {...nativeAttrs(ASSET_TERMS_RULES.salvageValue)}
-                    defaultValue={asset.salvageValue ?? ''}
-                    className="w-full"
-                  />
-                </Field>
-              </div>
-              <Field label="Notes">
-                <Textarea name="notes" rows={2} defaultValue={asset.notes ?? ''} className="w-full" />
-              </Field>
-              {/* ⚠️ Changing a life does NOT rewrite what has already posted. Past periods are
-                  history; the remaining ones re-derive from the new terms. */}
-              <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                Changing the life or interval affects periods not yet posted. Entries already
-                posted are history and are not rewritten.
-              </p>
-              </div>
-            </EditableRecord>
-          ) : (
-            <dl className="space-y-2 text-sm">
-              <Row k="Life" v={`${asset.usefulLifeMonths} months`} />
-              <Row k="Interval" v={INTERVAL_LABEL[asset.interval] ?? asset.interval} />
-              <Row k="Salvage" v={formatMoney(money(asset.salvageValue ?? '0'))} />
-              <Row k="Disposed on" v={asset.disposedOn ? formatBusinessDayLong(asset.disposedOn) : '—'} />
-              <Row k="Reason" v={asset.disposalReason ?? '—'} />
-              {asset.notes && <Row k="Notes" v={asset.notes} />}
-            </dl>
-          )}
+          <dl className="space-y-2 text-sm">
+            {isActive && <Row k="Name" v={asset.name} />}
+            <Row k="Category" v={CATEGORY_LABEL[asset.category] ?? asset.category} />
+            <Row k="Life" v={`${asset.usefulLifeMonths} months`} />
+            <Row k="Interval" v={INTERVAL_LABEL[asset.interval] ?? asset.interval} />
+            <Row k="Salvage" v={formatMoney(money(asset.salvageValue ?? '0'))} />
+            {!isActive && <Row k="Disposed on" v={asset.disposedOn ? formatBusinessDayLong(asset.disposedOn) : '—'} />}
+            {!isActive && <Row k="Reason" v={asset.disposalReason ?? '—'} />}
+            {asset.notes && <Row k="Notes" v={asset.notes} />}
+          </dl>
         </section>
 
         <section className="space-y-4">
