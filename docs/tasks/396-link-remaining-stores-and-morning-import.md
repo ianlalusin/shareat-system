@@ -1,6 +1,6 @@
 # T-396: Link Malvar and Davao to POS, and a morning import timer
 
-> ⛔ **SUPERSEDED by bible row 523 (T-686, 5 Dec 2026): S3 and S4 (linking Malvar and Davao to POS v1) will not happen, and the 06:00 import is removed by T-686 slice S1.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+> ⛔ **SUPERSEDED by bible row 523 (T-686, 5 Dec 2026): S3 and S4 (linking Malvar and Davao to POS v1) will not happen. The 06:00 import is kept while v2 is tested and removed at go-live (T-686 slice S1).** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
 
 **Status:** BUILT, NOT RELEASED 2026-10-18 for S1+S2 (06:00 Manila POS day-import, migration 0209, failure status on /sales-days, heartbeat alert); S3/S4 (link Malvar, Davao; Banay-Banay dropped, bible row 377, T-454): POS ids received 2026-10-18; WAITING ON Ian widening the POS key map + POS rollout + receiving accounts, by Fri 23 Oct.
 **Plan:** `docs/plans/remaining-build-plan.md` C8 (§3.3 row T-396), wave 2. **Bible:** rows 284 (Lipa first, Monday

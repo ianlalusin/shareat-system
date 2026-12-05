@@ -1,6 +1,6 @@
 # POS, CUSTOMER and the ERP on one backend: synthesis and proposal
 
-> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): this is a finding, not a plan. Its day feed, interim rules and usage pull are retired; read it as history.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): this is a finding, not a plan. Its usage pull is retired and its day feed is a testing aid until go-live; read it as history.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
 
 > Opus planner, 2026-10-04, rewritten the same day under Ian's two new directions. Uses the
 > `research-evaluate-propose` skill. Research only: it decides nothing and amends nothing. The

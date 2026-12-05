@@ -1,6 +1,6 @@
 # Cross-app map — POS · ERP · CUSTOMER · Website
 
-> ⛔ **bible row 523 (T-686, 5 Dec 2026): sections 1, 1b and 3 (POS v1 to ERP v2: sales feed, usage pull, external API) are retired, not seams to maintain. ERP v2 never runs beside POS v1. Sections 4 and 5 are v1 apps among themselves.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+> ⛔ **bible row 523 (T-686, 5 Dec 2026): sections 1 and 3 (POS v1 to ERP v2: sales feed, external API) are kept only as a testing aid until go-live, and 1b (usage pull) is retired; none is a seam to extend. No live store runs ERP v2 beside POS v1. Sections 4 and 5 are v1 apps among themselves.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
 
 > **Living document.** Ian, 2026-08-23: *"document every finding, reference, connection across
 > apps — POS, website, ERP and customer; as we go along we will touch them 1 by 1."*
@@ -116,7 +116,7 @@ indexes, or storage on either side.** Ironically the legacy app is the best-fenc
 
 ---
 
-## 1. POS → ERP — the daily books feed ✅ (⛔ RETIRED for ERP v2, row 523: read as v1 history)
+## 1. POS → ERP — the daily books feed ✅ (row 523: testing aid until go-live, then removed)
 
 **The most load-bearing seam in the business.** ERP's entire revenue recognition depends on it.
 
