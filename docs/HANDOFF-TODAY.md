@@ -1,5 +1,7 @@
 # Handoff: 2026-11-22
 
+> ⛔ **Plan change, 5 Dec 2026 (bible row 523):** ERP v2 goes live together with POS v2; no store runs ERP v2 with POS v1. Any line below about the POS v1 day feed, usage pull, receipt bridge or linking a store to POS v1 is superseded. Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 ## Where things stand
 
 **31 PRs merged and deployed between 19 and 22 Nov.** erp2 runs main `8cf5b6f`, with migrations through **0273** applied. The merge queue is **empty**: only #171 is open, an old parked work order.

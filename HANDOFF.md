@@ -7,6 +7,8 @@ is written down. Work through this document top to bottom.
 > **Ian:** on the new PC, clone this repo, open Claude Code in it, and type **`/handoff`**
 > (or just say *"read HANDOFF.md and continue"*).
 
+> **Plan change, 5 Dec 2026 (bible row 523):** ERP v2 goes live together with POS v2. No store runs ERP v2 with POS v1, so every POS v1 bridge, import, mapping and pull is retired (plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`). Ignore any older text here that says otherwise.
+
 ---
 
 ## 0. The 60-second orientation

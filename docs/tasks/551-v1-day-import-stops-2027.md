@@ -1,5 +1,7 @@
 # T-551 — The v1 day import stops for v1 stores from 1 Jan 2027
 
+> ⛔ **Built in #228, and now SUPERSEDED by bible row 523 (T-686, 5 Dec 2026): T-686 slice S1 removes the day import entirely. The 2026-12-31 cut-off stays in the code as the safety net until S1 lands.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 > **Status:** spec written 11 Nov 2026 by the POS design lane (Opus planner). Not built. **It must ship before
 > 31 Dec 2026.**
 > **Migration:** none. **Risk:** medium. It stops a feed into the books, but writes nothing new. The builder is

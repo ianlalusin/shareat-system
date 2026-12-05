@@ -1,5 +1,7 @@
 # T-478 — The POS bridge cross-check finds receipts that really lack client time
 
+> ⛔ **SUPERSEDED by bible row 523 (T-686, 5 Dec 2026): it hardens the T-472 receipt bridge, which is retired.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 **Status:** spec written 2026-10-25 (Opus planner, AUDIT session). Source: Codex audit sixth pass (2026-10-24,
 `C:\Users\ianla\shareat-audits\OPEN\audit-2026-10-24-sixth-pass.md`, finding 11, P2), re-verified on
 `claude/pos-t472-bridge` 7e2c334 (POS session; local only, not pushed). Branch `audit/t478-pos-missing-client-time`

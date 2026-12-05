@@ -1,5 +1,7 @@
 # T-384: POS link screen — tenders that cannot be lost or overwritten, and full width
 
+> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): the tender half of `/settings/pos-link` stays (live POS v2 uses it); the link and unlink half retires after 31 Dec 2026.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 **Status:** DONE 2026-10-09 — S1a, S1b-min, S2a, S3a live via PR #1 (e2451ad); S1b and the S2b/S3b sweep L1-L6 live via PR #2 (daea634). Browser-smoked in 4 rounds. DEF-610..616 fixed; DEF-617 fixed for tenders only (other forms still reload locked). SPEC 2026-10-08 (Opus planner), written at `1301c8a`.
 **Model:** Sonnet for every slice, tester first, then builder. S0 is a tester-only browser slice. Any amendment is
 written in plan mode (Opus).

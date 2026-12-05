@@ -1,5 +1,7 @@
 # Lipa switch runbook: moving Lipa from the old POS trial app to the new POS
 
+> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): section H (roll-back) no longer means "the v1 day feed resumes". A roll-back returns Lipa to the v1 pair; ERP v2 gets nothing for those days.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 **Purpose:** the exact steps, owners and times to switch Lipa to the new POS, and to roll back. **Owner:** Ian (decides); an admin runs the steps; BOSS tracks. Written for T-533 (R4), 15 Nov 2026.
 
 Read with: `docs/plans/pos-v2-design.md` section 8 (switch-over) and 8a (December bridge), `docs/runbooks/pos-soak-plan.md`, `docs/runbooks/pos-go-no-go.md`, `docs/ops/pos-soak-2026-11-21-checklist.md` (the Saturday trial sheet), `docs/ops/pos-v2-soak.md` (the two-tablet offline soak, not repeated here), `docs/ops/pos2-runbook.md`.
@@ -99,7 +101,7 @@ No test sales on the go-live day. Test receipts rung on the live date count as r
 ## H. Roll-back (only if needed)
 - **Next morning only, and only before any Z is closed on the new POS.** After a Z the screen refuses: "Days are already closed on the new POS. Roll back from the next day."
 - Admin: `/admin/stores/[id]`, New POS card, **Change POS mode** = Test (or Off), reason, **Confirm and switch**.
-- Reopen the old app. The v1 day feed resumes for those dates through the normal import.
+- Reopen the old app. ⛔ Row 523: the v1 day feed is retired. Lipa is back on the v1 pair for those dates (v1 ERP books); ERP v2 gets nothing for them.
 - A business day never mixes two sources.
 
 ## I. Not covered here

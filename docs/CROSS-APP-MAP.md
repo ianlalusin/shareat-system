@@ -1,5 +1,7 @@
 # Cross-app map — POS · ERP · CUSTOMER · Website
 
+> ⛔ **bible row 523 (T-686, 5 Dec 2026): sections 1, 1b and 3 (POS v1 to ERP v2: sales feed, usage pull, external API) are retired, not seams to maintain. ERP v2 never runs beside POS v1. Sections 4 and 5 are v1 apps among themselves.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 > **Living document.** Ian, 2026-08-23: *"document every finding, reference, connection across
 > apps — POS, website, ERP and customer; as we go along we will touch them 1 by 1."*
 >
@@ -114,7 +116,7 @@ indexes, or storage on either side.** Ironically the legacy app is the best-fenc
 
 ---
 
-## 1. POS → ERP — the daily books feed ✅
+## 1. POS → ERP — the daily books feed ✅ (⛔ RETIRED for ERP v2, row 523: read as v1 history)
 
 **The most load-bearing seam in the business.** ERP's entire revenue recognition depends on it.
 
@@ -172,7 +174,7 @@ to `liability__void_cash_suspense` at posting. Receipt-level fields: `voidCashPa
 
 ---
 
-## 1b. POS → ERP — the daily inventory usage pull ✅ (T-177, 2026-09-04)
+## 1b. POS → ERP — the daily inventory usage pull ✅ (T-177, 2026-09-04) (⛔ RETIRED for ERP v2, rows 452 and 523)
 
 The mechanism that keeps stock-on-hand honest against actual sales, instead of drifting until
 the next physical count explains it as shrinkage.

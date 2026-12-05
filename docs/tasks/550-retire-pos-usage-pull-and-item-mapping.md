@@ -1,5 +1,7 @@
 # T-550 — Retire "POS usage pull" and "POS item mapping" (keep the data)
 
+> ⛔ **SUPERSEDED by T-685 (`shareat-coord/specs/685-retire-pos-mapping.md`) and bible row 523 (T-686, 5 Dec 2026). The two pages are already gone (#207); the step "keep the domain code" is replaced by T-685 R1, which removes it end to end.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 > **Status:** spec written 8 Nov 2026 by the POS design lane (Opus planner). Not built.
 > **Authority:** bible row 452 (Ian, 8 Nov): v1 and v2 are separate backends. Only a v1 store's sales and stock stay
 > in v1; suppliers and AP, payroll, expenses, cash requests and customers and AR are org-wide in the v2 ERP for every

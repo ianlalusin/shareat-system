@@ -1,5 +1,7 @@
 # Runbook: link Lipa to POS v1 (Monday 12 Oct 2026, bible row 284)
 
+> ⛔ **RETIRED by bible row 523 (T-686, 5 Dec 2026): do not link any new store to POS v1. Kept as history. Lipa's existing link row stays until 31 Dec 2026 (the December bridge reads it): do not unlink it.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 You do this at `https://erp2.shareat.net`, signed in as **admin or super admin**. Linking, tenders and money
 accounts all need `manage_chart_of_accounts` (admin and super admin only; a manager is refused). Importing needs
 `submit_sales_day`; **Verify & post** needs `verify_sales_day` (manager, admin, super admin) and should be a

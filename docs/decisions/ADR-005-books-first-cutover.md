@@ -1,5 +1,7 @@
 # ADR-005 — Books-first cutover, 1 January 2027
 
+> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): a store cuts over on its own switch day, from the v1 pair to the v2 pair. No store runs ERP v2 with POS v1, so a dual run cannot take v1 POS sales (Ian to say what the sign-off is).** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 | | |
 |---|---|
 | **Status** | Accepted 2026-08-23 |
