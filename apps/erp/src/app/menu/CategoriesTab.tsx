@@ -10,7 +10,6 @@ import { typedFor } from '@/lib/keep-typing';
 import { MENU_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, ConfirmDestructive, Field, FormGrid, HelpTip, Input } from '@/components/ui';
 import { editCategoryAction, retireCategoryAction } from './actions';
-import { MENU_CATEGORY } from './typed-forms';
 import type { CategoryRow, OverviewItem } from './lib';
 
 export const CAT_SHOWS = ['all', 'norule', 'notoffered', 'retired'] as const;
@@ -40,8 +39,7 @@ export function CategoriesTab({
   rows,
   q,
   canManage,
-  personId,
-  sp,
+  typed,
 }: {
   categories: readonly CategoryRow[];
   /** Every item (any status), for "Holds N active items". */
@@ -50,8 +48,8 @@ export function CategoriesTab({
   rows: readonly OverviewItem[];
   q: string;
   canManage: boolean;
-  personId: string;
-  sp: Parameters<typeof typedFor>[0];
+  /** Keep-typing state per category id, computed in page.tsx (typedFor). */
+  typed: Record<string, ReturnType<typeof typedFor>>;
 }) {
   const activePosition = new Map(categories.filter((c) => c.status === 'active').map((c, i) => [c.id, i + 1]));
   const activeCategoryCount = activePosition.size;
@@ -89,7 +87,7 @@ export function CategoriesTab({
                   Retiring a category
                   <HelpTip label="Retiring a category">Retiring a category hides it, and every item in it, from every store menu. It is refused while the category still holds active items.</HelpTip>
                 </div>
-                <EditableRecord action={editCategoryAction} rules={MENU_CATEGORY_RULES} label={c.name} summary={[{ label: 'Name', value: c.name }]} hidden={{ id: c.id }} typed={typedFor(sp, MENU_CATEGORY, c.id, personId)}>
+                <EditableRecord action={editCategoryAction} rules={MENU_CATEGORY_RULES} label={c.name} summary={[{ label: 'Name', value: c.name }]} hidden={{ id: c.id }} typed={typed[c.id] ?? null}>
                   <FormGrid layout="fields">
                     <Field label="Name" width="name" rule={MENU_CATEGORY_RULES.name}>
                       <Input {...nativeAttrs(MENU_CATEGORY_RULES.name)} defaultValue={c.name} />

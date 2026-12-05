@@ -11,6 +11,7 @@ import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
 import { KITCHEN_STATION_EDIT } from '../admin/stores/typed-forms';
+import { MENU_CATEGORY } from './typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
 import { countPackageRefillVariantsNeedingNoStock, isUuid, listCategories, listOverviewItems, storesInScope, withOrgPrincipal } from './lib';
 import { createCategoryAction, createItemAction, setNoStockForPackagesAndRefillsAction } from './actions';
@@ -101,6 +102,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const itemRows = data.items.filter((r) => itemMatchesShow(r, itemShow) && matchesQuery(q, `${r.name} ${r.categoryName}`));
   const flavourRows = data.flavours.filter((f) => (show === 'all' || (show === 'on' && f.on) || (show === 'off' && !f.on) || (show === 'needs' && f.setupWords !== null)) && matchesQuery(q, f.name));
   const routeRows = routingOrder(data.routing.filter((r) => (show === 'all' || (show === 'needs' && r.stationId === null) || (show === 'on' && r.stationId !== null)) && matchesQuery(q, `${r.name} ${r.categoryName}`)));
+  const typedCategories = Object.fromEntries(extra.categories.map((c) => [c.id, typedFor(sp, MENU_CATEGORY, c.id, actor.personId)]));
   const typedStations = Object.fromEntries(data.stationRows.map((st) => [st.id, typedFor(sp, KITCHEN_STATION_EDIT, st.id, actor.personId)]));
   const KITCHEN_CHIPS = [
     { key: 'all', label: 'All' },
@@ -286,7 +288,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             ) : tab === 'flavours' ? (
               <FlavoursTab data={data} rows={flavourRows} hasAny={data.flavours.length > 0} />
             ) : tab === 'categories' ? (
-              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} personId={actor.personId} sp={sp} />
+              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} typed={typedCategories} />
             ) : tab === 'kitchen' ? (
               <KitchenTab data={data} rows={routeRows} copyStores={copyStores} typedStations={typedStations} />
             ) : (

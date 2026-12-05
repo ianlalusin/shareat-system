@@ -129,7 +129,7 @@ export interface RowSwitchProps {
 export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause, free = false }: RowSwitchProps) {
   const { pending, error, run } = useAnswer();
   const unpriced = !free && !on && slots.some((s) => s.amount === null);
-  const blocked = lockedBecause ?? (unpriced ? 'Give it a price first (Edit), then switch it on.' : null);
+  const blocked = lockedBecause ?? (unpriced ? 'Set a price first (Edit).' : null);
   const flip = (): void => {
     const fd = new FormData();
     fd.set('storeId', storeId);
