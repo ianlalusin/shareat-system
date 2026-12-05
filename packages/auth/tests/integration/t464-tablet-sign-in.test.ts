@@ -296,7 +296,8 @@ describe('capability pair_pos_tablet', () => {
     expect(e2, 'mutant: capability not store-scoped').toBeInstanceOf(AuthorizationError);
     expect((await f.pair(f.managerA, f.storeA)).pairingId).toBeTruthy();
     expect((await f.pair(f.admin, f.storeA, 'Replacement')).pairingId).toBeTruthy();
-    expect((await sql`select 1 from pos_tablet_pairings where store_id = ${f.storeA} and revoked_at is null`).length).toBe(1);
+    // T-676: a store has several tablets - the manager's and the admin's are BOTH live (it used to be one: the second replaced the first).
+    expect((await sql`select 1 from pos_tablet_pairings where store_id = ${f.storeA} and revoked_at is null`).length).toBe(2);
   });
 
   it('un-pair: the same refusals; the label must be retyped; it ends the tablet\'s live session and the next resolve is nothing', async () => {
@@ -324,12 +325,24 @@ describe('capability pair_pos_tablet', () => {
     expect(acts).toEqual(['pos_tablet.paired', 'pos_tablet.unpaired', 'session.ended_all']);
   });
 
-  it('pairing a new tablet revokes the old pairing and ends its sessions in the same transaction', async () => {
+  it('T-676: pairing ANOTHER tablet leaves the first one live, with its session', async () => {
+    const f = await fixture();
+    const emp = await f.employee('Ana', f.storeA, 'SE-007');
+    const first = await f.pair(f.managerA, f.storeA, 'Lipa counter');
+    const live = await signInOnPairedTablet(null, { cookieToken: first.token, staffCode: '7', pin: emp.pin });
+    const second = await f.pair(f.managerA, f.storeA, 'Second counter');
+    expect(second.replaced, 'mutant: adding revokes the other tablets').toBeNull();
+    expect((await resolvePosTablet(null, first.token))?.pairingId).toBe(first.pairingId);
+    expect((await resolvePosTablet(null, second.token))?.pairingId).toBe(second.pairingId);
+    expect((await resolveActor(null, live.token)).actor.personId, 'the first tablet\'s session is untouched').toBe(emp.personId);
+  });
+
+  it('replacing a named tablet revokes THAT pairing and ends its sessions in the same transaction', async () => {
     const f = await fixture();
     const emp = await f.employee('Ana', f.storeA, 'SE-007');
     const oldP = await f.pair(f.managerA, f.storeA, 'Lipa counter');
     const live = await signInOnPairedTablet(null, { cookieToken: oldP.token, staffCode: '7', pin: emp.pin });
-    const newP = await f.pair(f.managerA, f.storeA, 'Second counter');
+    const newP = await asOrg(f.orgId, (tx) => pairPosTablet(tx, f.actor(f.managerA), { storeId: f.storeA, label: 'Second counter', replacePairingId: oldP.pairingId }));
     expect(newP.replaced).toEqual({ id: oldP.pairingId, label: 'Lipa counter' });
     expect(await resolvePosTablet(null, oldP.token), 'the old cookie is dead').toBeNull();
     expect((await resolvePosTablet(null, newP.token))?.pairingId).toBe(newP.pairingId);

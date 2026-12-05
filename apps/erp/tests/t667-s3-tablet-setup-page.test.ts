@@ -68,6 +68,7 @@ vi.mock('../src/app/settings/pos-tablet/PendingSalesFence', () => ({ PendingSale
 
 import TabletSetupPage from '../src/app/tablet-setup/page';
 import { setUpTabletAction } from '../src/app/tablet-setup/actions';
+import { summarySentence } from '../src/app/tablet-setup/TabletSetupForm';
 import { appCheckOf } from '../src/app/tablet-setup/app-check';
 import { TABLET_SETUP_HREF } from '../src/app/sign-in/tablet-copy';
 import { ROUTE_CAPABILITY } from '../src/lib/route-capability';
@@ -81,7 +82,7 @@ beforeEach(() => {
   H.state = null;
   H.ua = 'Mozilla/5.0 ShareatShell/pos';
   Object.values(calls).forEach((m) => m.mockReset());
-  calls.previewTabletSetup.mockResolvedValue({ liveLabel: null, registerNo: 1 });
+  calls.previewTabletSetup.mockResolvedValue({ liveTablets: [], newRegisterNo: 1 });
 });
 
 describe('the app check', () => {
@@ -120,18 +121,28 @@ describe('/tablet-setup', () => {
     expect(out).toContain('name="storeId"');
     expect(out).toContain('Cashier');
     expect(out).toContain('Sell and print receipts');
-    expect(out).toContain("This becomes SharEat Lipa&#x27;s cashier tablet, Cash register 1.");
+    expect(out).toContain("This becomes SharEat Lipa&#x27;s first cashier tablet, Cash register 1.");
     expect(out).toContain('Done');
     expect(out).toContain('You are in the SharEat POS app.');
     expect(out, 'no retype box when the store has no live tablet').not.toContain('name="replaceConfirm"');
   });
 
-  it('a store that already has a tablet: the summary says it replaces it and the retype box appears', async () => {
-    calls.previewTabletSetup.mockResolvedValue({ liveLabel: 'Counter 1', registerNo: 3 });
+  it('T-676 R2: a store that already has a tablet: the DEFAULT is Another tablet (a new cash register, no retype box); Replacing is a choice that names each live tablet', async () => {
+    calls.previewTabletSetup.mockResolvedValue({ liveTablets: [{ id: 'tab-1', label: 'Counter 1', registerNo: 3 }, { id: 'tab-2', label: 'Counter 2', registerNo: 4 }], newRegisterNo: 5 });
     const out = await html();
-    expect(out).toContain('This replaces Counter 1 at SharEat Lipa.');
-    expect(out).toContain('Cash register 3');
-    expect(out).toContain('name="replaceConfirm"');
+    expect(out).toContain('This is another cashier tablet at SharEat Lipa, with its own Cash register 5.');
+    expect(out).toContain('name="replacePairingId"');
+    expect(out, 'mutant: replacing is the default').toMatch(/<option value="" selected="">Another tablet|<option value="">Another tablet/);
+    expect(out).toContain('Replacing Counter 1');
+    expect(out).toContain('Replacing Counter 2');
+    expect(out, 'no retype box until a tablet to replace is chosen').not.toContain('name="replaceConfirm"');
+  });
+
+  it('summarySentence: replacing names the tablet and keeps its register; a replaced tablet with no register gets a new one', () => {
+    const store = { id: 's', name: 'SharEat Lipa', liveTablets: [{ id: 't', label: 'Counter 1', registerNo: 3 }], newRegisterNo: 4 };
+    expect(summarySentence(store, { label: 'Counter 1', registerNo: 3 })).toBe('This replaces Counter 1 at SharEat Lipa. The new tablet takes Cash register 3 and the receipt numbers carry on. Counter 1 is signed out and stops working.');
+    expect(summarySentence(store, { label: 'Counter 1', registerNo: null })).toContain('takes a new cash register.');
+    expect(summarySentence(store, null)).toContain('another cashier tablet');
   });
 
   it('the ERP app: the explanation only, no form; a plain browser: the warning and "Use this browser anyway", no form yet', async () => {
@@ -160,6 +171,7 @@ describe('setUpTabletAction', () => {
     const fd = new FormData();
     fd.set('storeId', STORE);
     fd.set('label', '  Counter 2 ');
+    fd.set('replacePairingId', 'tab-1');
     fd.set('replaceConfirm', ' Counter 1 ');
     await expect(setUpTabletAction(fd)).rejects.toMatchObject({ to: '/sign-in' });
     const [, , input] = calls.setUpStoreTablet.mock.calls[0]!;
@@ -167,6 +179,7 @@ describe('setUpTabletAction', () => {
       storeId: STORE,
       label: 'Counter 2',
       deviceToken: 'C'.repeat(43),
+      replacePairingId: 'tab-1',
       replaceConfirm: 'Counter 1',
     });
     expect(calls.setPosTabletCookie).toHaveBeenCalledWith('new-secret');

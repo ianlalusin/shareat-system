@@ -225,6 +225,8 @@ export const sessions = pgTable(
      *  closes the session the moment responsibility actually transfers rather than a TTL later. */
     endedAt: timestamp('ended_at', { withTimezone: true }),
     endedReason: text('ended_reason', { enum: ['signed_out', 'shift_end', 'revoked', 'superseded'] }),
+    /** T-676: the session whose sign-in (on another cashier tablet) evicted this one over the store's limit. Null for every other way a session ends. */
+    supersededBySessionId: uuid('superseded_by_session_id'),
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -246,6 +248,7 @@ export const sessions = pgTable(
       'sessions_ended_pair_check',
       sql`(${t.endedAt} is null and ${t.endedReason} is null) or (${t.endedAt} is not null and ${t.endedReason} is not null)`,
     ),
+    check('sessions_superseded_by_reason_check', sql`${t.supersededBySessionId} is null or ${t.endedReason} = 'superseded'`),
     check('sessions_expiry_after_issue_check', sql`${t.expiresAt} > ${t.issuedAt}`),
   ],
 );

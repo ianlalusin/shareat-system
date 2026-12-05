@@ -14,7 +14,7 @@ afterAll(closeAll);
 
 async function replaceAndSnapshot(f: Fx) {
   const [live] = await sql<{ label: string }[]>`select label from pos_tablet_pairings where id = ${f.pairingId}`;
-  const out = await asOrg(f.orgId, (tx) => setUpStoreTablet(tx, f.manager, { storeId: f.storeId, label: 'Counter 1', deviceToken: null, replaceConfirm: live!.label }));
+  const out = await asOrg(f.orgId, (tx) => setUpStoreTablet(tx, f.manager, { storeId: f.storeId, label: 'Counter 1', deviceToken: null, replacePairingId: f.pairingId, replaceConfirm: live!.label }));
   const snap = await asOrg(f.orgId, (tx) => buildPosSnapshot(tx, { pairing: { pairingId: out.pairingId, orgId: f.orgId, storeId: f.storeId } }, RATES));
   const wire = JSON.parse(JSON.stringify({ ok: true, ...snap.body })) as unknown; // what the route's json() sends
   return { out, wire };

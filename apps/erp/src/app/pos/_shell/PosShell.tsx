@@ -12,6 +12,7 @@ import { startTransition, useEffect, useId, useMemo, useRef, useState, type Reac
 import { usePathname, useSearchParams } from 'next/navigation';
 import { Badge, Banner, Button } from '@/components/ui';
 import { signOutAction } from '@/app/sign-in/actions';
+import { supersededSentence } from '@/app/sign-in/tablet-copy';
 import { printerMode } from '@/lib/pos-print/adapter';
 import { installPrinterBridge } from '@/lib/pos-print/native';
 import { purgePosShell, registerPosServiceWorker } from './offline-sw';
@@ -275,6 +276,13 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
             </div>
           </div>
         </header>
+
+        {/* T-676 R5: signed out because another tablet's cashier signed in. One plain line; the Sign in again button is in the bar. */}
+        {state.signedOut && state.signedOutReason === 'superseded' ? (
+          <div role="status" className="w-full bg-warning-soft px-4 py-2 text-center text-sm font-bold text-warning-ink">
+            {supersededSentence(state.signedOutBy)}
+          </div>
+        ) : null}
 
         {/* T-601 S3: a TEST store says so on every screen (the mode is the server's, read in the layout). */}
         {testBandText(store?.mode) ? (

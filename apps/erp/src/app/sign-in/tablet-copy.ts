@@ -15,3 +15,8 @@ export function deadTabletSentence(dead: PosTabletDeadReason, label: string): st
       return `"${label}" was not used for 30 days. It needs setting up again.`;
   }
 }
+
+/** T-676 R5 - the one line on the PIN screen (and under the POS bar) when another tablet's cashier sign-in ended this tablet's. The tablet is named when the server could tell. */
+export function supersededSentence(byTablet: string | null | undefined): string {
+  return byTablet ? `Signed in on ${byTablet} instead.` : 'Signed in on another tablet instead.';
+}

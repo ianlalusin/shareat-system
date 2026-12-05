@@ -119,6 +119,7 @@ export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'pos_v1_day_feeds.batch_id', kind: 'idempotency-key', reason: 'T-398 S3 D2: a minted grouping id of one feed batch; no parent table exists, so there is nothing to point a foreign key at' },
   { column: 'pos_v1_day_feeds.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string, mapped through pos_v1_store_links' },
   { column: 'pos_v1_store_links.pos_store_id', kind: 'external-key', reason: 'v1 POS store id string' },
+  { column: 'sessions.superseded_by_session_id', kind: 'snapshot', reason: 'T-676: the session whose cashier sign-in evicted this one, written in the same transaction; sessions has no org_id (derived scope via person), so a self-FK would be derived->derived and need an assert_same_org_via_parent trigger plus new census pins; the link is written once in the evicting transaction and only read for a notice line, so a dangling id just shows no line' },
   { column: 'sessions.device_id', kind: 'external-key', reason: 'device identifier string of a session' },
   { column: 'stock_layers.source_id', kind: 'polymorphic', reason: 'id of the source row named by the layer\'s source type' },
   { column: 'stock_movements.source_id', kind: 'polymorphic', reason: 'id of the source row named by the movement\'s source type' },

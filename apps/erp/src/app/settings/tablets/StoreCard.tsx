@@ -8,7 +8,7 @@ import { setTillPrinterAction } from '../../admin/pos-tablets/actions';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
 import { PendingSalesFence } from '../pos-tablet/PendingSalesFence';
 import { unpairPosTabletAction } from '../pos-tablet/actions';
-import { renameTabletAction } from './actions';
+import { renameTabletAction, setCashierLimitAction } from './actions';
 import { StaffList } from './StaffList';
 import type { StoreTabletsView, TabletRowView } from './lib';
 
@@ -76,6 +76,9 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
         </form>
         </div>
       </div>
+      <p data-signed-in className="text-xs text-ink">
+        <span className="font-semibold">Signed in now:</span> {t.signedIn ? `${t.signedIn.name} since ${when(t.signedIn.since)}` : 'Nobody'}
+      </p>
       <p className="text-xs text-muted">
         {t.register ? `Cash register ${t.register.terminalNo} · ${t.register.paperMm} mm · ${t.register.copies} ${t.register.copies === 1 ? 'copy' : 'copies'} · ${t.register.autoPrint ? 'prints at payment' : 'prints on tap'}` : 'No cash register yet'}
         {' · '}Last used {t.lastUsedAt ? when(t.lastUsedAt) : 'never'}
@@ -119,7 +122,7 @@ function PaperFields({ paperMm, copies, autoPrint }: { paperMm: number; copies: 
 }
 
 export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTabletsView; canClearLock: boolean; viewerId: string }) {
-  const { store, tablets, earlier, staff, tills, clock } = view;
+  const { store, tablets, earlier, staff, tills, clock, cashierLimit, canSetLimit } = view;
   const needPin = staff ? staff.filter((s) => s.status === 'no_pin').length : 0;
   return (
     <section data-store-card className="space-y-3 rounded-lg border border-surface-border p-3">
@@ -134,6 +137,29 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <h3 className="text-sm font-medium">Tablets</h3>
+          <div data-cashier-limit className="text-sm">
+            {canSetLimit ? (
+              <form action={setCashierLimitAction} className="flex flex-wrap items-end gap-2">
+                <input type="hidden" name="storeId" value={store.id} />
+                <label className="flex flex-col gap-1">
+                  Cashier tablets signed in at once
+                  <Select name="limit" defaultValue={String(cashierLimit)} aria-label="Cashier tablets signed in at once">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <Button type="submit" variant="secondary" className={BTN}>
+                  Save
+                </Button>
+              </form>
+            ) : (
+              <p>Cashier tablets signed in at once: {cashierLimit}</p>
+            )}
+            <p className="text-xs text-muted">When one more signs in, the tablet that signed in first is signed out.</p>
+          </div>
           {tablets.length === 0 ? (
             <p className="text-sm text-muted">No tablet is set up for {store.name} yet. Follow the three steps below.</p>
           ) : (
@@ -169,12 +195,12 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
       </div>
 
       <details data-add-tablet open={tablets.length === 0} className="text-sm">
-        <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">How to add a tablet</summary>
+        <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">Set up another tablet</summary>
         <div className="space-y-1 pb-2">
           <ol className="list-decimal space-y-0.5 pl-5">
             <li>On the tablet, install the SharEat POS app and open it.</li>
             <li>Tap Set up this tablet and sign in with your email.</li>
-            <li>Choose {store.name} and give the tablet a name. Tap Done.</li>
+            <li>Choose {store.name}, give the tablet a name and keep "Another tablet". Tap Done.</li>
           </ol>
           <p className="text-xs text-muted">This is done on the tablet itself. It cannot be done from here.</p>
         </div>

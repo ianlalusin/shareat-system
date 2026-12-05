@@ -87,3 +87,11 @@ export async function setRefillTimings(
     })
     .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
 }
+
+/** T-676: write the store's "cashier tablets signed in at once" (the caller has locked the row via ensureOffRow); bumps state_version so a polling tablet refreshes. */
+export async function setMaxCashierSessions(tx: Tx, orgId: string, storeId: string, set: { limit: number; changedBy: string }): Promise<void> {
+  await tx
+    .update(posStores)
+    .set({ maxCashierSessions: set.limit, changedBy: set.changedBy, changedAt: sql`now()`, stateVersion: sql`${posStores.stateVersion} + 1` })
+    .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
+}

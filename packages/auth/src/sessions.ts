@@ -15,7 +15,7 @@
 import type { Tx } from '@shareat/db';
 // `transaction` remains for endShift / credential supersede — NOT auth-door work: both take a
 // person already resolved, and no caller passes null, so the fallback is unreached today.
-import { sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
+import { sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { Actor } from './authorize';
@@ -582,6 +582,15 @@ function deadReasonOf(revokeReason: string | null): PosTabletDeadReason {
 }
 
 /**
+ * T-676 R5 - "Signed in on Tablet 2 instead.": the tablet (identified by its LIVE pairing, resolved from the cookie) was signed out because another tablet signed in.
+ * Reads the tablet's own newest sign-in only; a session older than the 12-hour sign-in life is not news any more. Under the pairing's own org principal.
+ */
+export async function supersededNoticeForTablet(pairing: PosTabletIdentity): Promise<{ byTablet: string | null } | null> {
+  const notice = await withOrgPrincipal(pairing.orgId, (tx) => sessionsRepo.supersededNoticeForPairing(tx, pairing.pairingId, PIN_SESSION_TTL_MS / 3_600_000));
+  return notice ?? null;
+}
+
+/**
  * ⭐ T-667 S2 / bible row 382 - the sign-in screen's pre-sign-in lookup: a tablet cookie's token -> live | dead (with why) | null.
  * Same file, same table and same auth door as `resolvePosTablet` (one extra read by digest, no live filter), so the door's closed caller list
  * is unchanged. Unknown or malformed token -> null. Writes nothing. The cookie is NEVER cleared because of what this returns: a dead cookie is
@@ -666,8 +675,18 @@ async function runStaffCodeSignIn(
     if (employment && credential && verified && !allowed) throw new AuthenticationError((await accountRefusal(tx, employment.personId)) ?? BAD_ID_OR_PIN);
     throw new AuthenticationError(BAD_ID_OR_PIN);
   }
+  // ⭐ T-676 - the store row lock FIRST (the same lock `pairPosTablet` takes, so the order store -> pairing never inverts), then the pairing is re-checked under ITS row lock,
+  // then the sessions over the store's limit end (oldest first, 'superseded'), then the new one is issued: all in this one transaction, so two sign-ins at once queue on the lock
+  // and cannot both stay. Never 'revoked': the R4 offline-sale check drops revoked sessions and would quarantine the displaced cashier's earlier offline sales.
+  await posV1Repo.lockStoreForUpdate(tx, input.orgId, input.storeId);
   // ⛔ Re-checked under the pairing's row lock before the session exists: an un-pair that landed after `resolvePosTablet` refuses here.
   if (!(await posTabletPairingsRepo.touchLastUsed(tx, input.orgId, input.pairingId))) throw new AuthenticationError(TABLET_NOT_PAIRED);
+  const limit = (await posV2Repo.getMaxCashierSessions(tx, input.orgId, input.storeId)) ?? 1;
+  // ⭐ A tablet signing in AGAIN replaces its OWN sign-in: end this device's live PIN sessions first (a plain sign-out, no notice), then count only the OTHER tablets against limit - 1,
+  // so a re-sign-in on Tablet 1 can never sign Tablet 2 out just because Tablet 1's own old session was counted.
+  await sessionsRepo.endLivePinSessionsForDevice(tx, input.pairingId, 'signed_out');
+  const others = await sessionsRepo.listLiveCashierSessionsForStore(tx, input.orgId, input.storeId);
+  const evict = others.slice(0, Math.max(0, others.length + 1 - limit));
 
   const signedIn = await issue(tx, {
     personId: employment.personId,
@@ -677,6 +696,8 @@ async function runStaffCodeSignIn(
     deviceId: input.pairingId,
     ttlMs: PIN_SESSION_TTL_MS,
   });
+  // The evicted sessions end AFTER the new one exists so each records WHICH session superseded it (the only source of the "Signed in on Tablet X instead" line). Same transaction.
+  for (const old of evict) await sessionsRepo.endSessionSupersededBy(tx, old.id, signedIn.sessionId);
   await auditLogRepo.append(tx, input.orgId, {
     actorPersonId: signedIn.personId,
     action: 'auth.pin_signin_succeeded',
