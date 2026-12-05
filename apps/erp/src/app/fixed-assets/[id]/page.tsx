@@ -1,3 +1,4 @@
+// busiest-first: state-driven: the card for the current step (In service, Terms, Schedule) is first. (T-683)
 import { notFound } from 'next/navigation';
 import { ASSET_CATEGORIES } from '@shareat/db';
 import { formatMoney, money, subtract } from '@shareat/core/money';

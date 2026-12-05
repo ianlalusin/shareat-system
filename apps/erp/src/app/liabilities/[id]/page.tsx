@@ -1,3 +1,4 @@
+// busiest-first: state-driven: the card for the current step (Charge, Pay) is first. (T-683)
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { compare, money, ZERO } from '@shareat/core/money';

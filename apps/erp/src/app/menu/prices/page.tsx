@@ -1,3 +1,4 @@
+// busiest-first: exempt (peer panels, one identical card per channel). (T-683)
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { can, type Actor } from '@shareat/auth';

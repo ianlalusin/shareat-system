@@ -1,4 +1,5 @@
 'use client';
+// busiest-first: exempt (POS workflow screen, not a card page). (T-683)
 
 /**
  * T-527 R4 - the menu picker (new-order.png): categories down the left, item tiles on the right, a choice sheet for an item with sizes or options, and the

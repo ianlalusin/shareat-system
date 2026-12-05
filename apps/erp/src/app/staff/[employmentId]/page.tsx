@@ -332,7 +332,10 @@ export default async function EmploymentDetailPage({
       <FlashBanner flash={sp} />
 
       <div className="grid gap-6 lg:grid-cols-3 xl:gap-4">
+        {/* busiest-first: Deduction agreements (advances and deductions change every payroll), then Government numbers, Documents (T-683). */}
         <div className="min-w-0 space-y-4 lg:col-span-2">
+          <DeductionAgreementsSection view={agreements} employmentId={employmentId} storeId={detail.employment.storeId} />
+
           {govIds && (
             <section className={CARD}>
               <h2 className="font-medium">
@@ -380,8 +383,6 @@ export default async function EmploymentDetailPage({
               </EditableRecord>
             </section>
           )}
-
-          <DeductionAgreementsSection view={agreements} employmentId={employmentId} storeId={detail.employment.storeId} />
 
           <DocumentsSection documents={documents} />
         </div>

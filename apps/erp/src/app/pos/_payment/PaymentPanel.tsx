@@ -1,4 +1,5 @@
 'use client';
+// busiest-first: exempt (POS workflow screen, not a card page). (T-683)
 
 /**
  * T-528 R2-R4 - the Payment screen (payment.png, payment-offline.png): the itemized bill on the left, the payments on the right. Tap a line to discount it;

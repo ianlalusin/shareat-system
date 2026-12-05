@@ -1,3 +1,4 @@
+// busiest-first: exempt (read-only key/value list in columns, not cards). (T-683)
 /**
  * T-511 S5b, S7b - one staged day, opened from the review table (?day=<id>). A server component: it prints what `getReviewDayDetail` returned, in plain words, and
  * offers the decisions the person may make. It queries nothing; the only thing it can start is a form post. Approve (which books the day) shows only on a day that is

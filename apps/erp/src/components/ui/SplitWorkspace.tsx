@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 
+/**
+ * busiest-first (T-683): `form` is column 1 and first on a phone, so callers put the card used and edited most in it first.
+ * Step-by-step forms are exempt (the order is the workflow). Each caller states its first card in a `busiest-first:` comment.
+ */
 /** T-444: related form/details panels split only when their own container has enough space. */
 export function SplitWorkspace({ form, details, formTitle = 'Form', detailsTitle = 'Details', balance = 'equal', stickyDetails = false }: {
   readonly balance?: 'equal' | 'details';
