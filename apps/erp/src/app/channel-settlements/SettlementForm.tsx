@@ -1,4 +1,5 @@
 'use client';
+// busiest-first: exempt (step-by-step settlement form; the order is the workflow). (T-683)
 
 /**
  * "Record a settlement" — DEF-137, spec `docs/tasks/150-channel-settlement.md`.

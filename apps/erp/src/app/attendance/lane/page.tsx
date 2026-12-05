@@ -1,3 +1,4 @@
+// busiest-first: exempt (grid of identical lane cards; their order is the sort order). (T-683)
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import type { LaneHealthReport, QuarantineView } from '@shareat/domain';

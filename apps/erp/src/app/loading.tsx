@@ -1,3 +1,4 @@
+// busiest-first: exempt (loading skeleton, not a page of cards). (T-683)
 import { Page } from '@/components/shell/Page';
 
 /** Shared route fallback: no synthetic balances, names or document statuses while data loads. */

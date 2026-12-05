@@ -1,3 +1,4 @@
+// busiest-first: exempt (read-only facts list, not a split of cards). (T-683)
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
