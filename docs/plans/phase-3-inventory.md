@@ -1,5 +1,7 @@
 # Phase 3 — Inventory, valuation, and the commissary ↔ branch pipeline
 
+> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): T-177 (POS item mapping and daily usage pull) is retired.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 | | |
 |---|---|
 | **Status** | Planned 2026-08-29 (Opus planner). ✅ **UNBLOCKED the same day — ADR-011 accepted, bible rows 165–166** (§1.1) |

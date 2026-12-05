@@ -1,5 +1,7 @@
 # POS receipt bridge - runbook (T-472)
 
+> ⛔ **RETIRED by bible row 523 (T-686, 5 Dec 2026): the receipt bridge is retired; the timer must stay off.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 The bridge copies every POS receipt from POS's Firebase into our database each night, read-only, from **1 January 2027** (older data is test data, bible row 379). It posts nothing and never writes to Firebase. It checks each day's receipts against the POS day total and says so on the Sales days page.
 
 ## 1. The key (Ian)

@@ -28,6 +28,7 @@
 | 12 | **Port 9008 is ERPv2's alone**; 5435 for local Postgres. Never pass a different `-p` | §2.11 |
 | 13 | **An app may never import from another app.** Apps depend on `packages/`; packages never depend on apps. *Enforced by `tests/unit/app-boundaries.test.ts`* | §8 · ADR-004 |
 | 14 | **Only the Opus planner amends the bible.** An implementer reports a needed amendment and stops. **A spec that lists the bible in its Scope is a defect in the spec** | §14 · row 86 |
+| 15 | **ERP v2 never runs beside POS v1.** No bridge, import, sync, mapping, pull or fake-POS for ERP v2 with POS v1 (or the v1 Customer app); do not build, extend or revive one. The one exception is the 06:00 v1 day import (and its recheck screens), kept as a testing aid until go-live. The T-392 dual run is kept: the testing import feeds it. Each store moves POS and ERP together, Lipa first A store is on the v1 pair until its switch day, then the v2 pair. One-time cutover reads of v1 data are fine | §13 row 523 · `shareat-coord/specs/686-v2-together-retire-v1-bridges.md` |
 
 ---
 
