@@ -335,7 +335,7 @@ export default async function ItemsPage({
                   <form action={mergeItemPairAction} className="space-y-2">
                     <input type="hidden" name="aId" value={d.aId} />
                     <input type="hidden" name="bId" value={d.bId} />
-                    <fieldset className="space-y-1">
+                    <fieldset className="space-y-2">
                       <legend className="text-xs font-semibold">Which one do you keep?</legend>
                       {[
                         { id: d.aId, name: d.aName, unit: d.aUnit },

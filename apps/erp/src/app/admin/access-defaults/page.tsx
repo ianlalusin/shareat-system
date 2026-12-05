@@ -144,7 +144,7 @@ export default async function AccessDefaultsPage({
             Standard positions only. A position made for one store stays with that store.
           </p>
           {/* T-690: ONE position select + ONE worded button (it was one identical icon button per position). */}
-          <form action={sameForEveryStoreAction} className="flex flex-wrap items-end gap-3">
+          <form action={sameForEveryStoreAction} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="storeId" value={storeId} />
             <Field label="Position">
               <Select name="positionId">
