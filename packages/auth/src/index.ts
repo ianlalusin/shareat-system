@@ -45,6 +45,7 @@ export {
   resolvePosTablet,
   /** T-667 S2 - live / dead-with-reason / null, for the sign-in screen. */
   resolvePosTabletState,
+  supersededNoticeForTablet,
   signInWithStaffCodeAndPin,
   signInOnPairedTablet,
   TABLET_NOT_PAIRED,

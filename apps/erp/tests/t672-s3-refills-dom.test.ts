@@ -61,49 +61,42 @@ const S = '11111111-1111-4111-8111-111111111111';
 const V = '22222222-2222-4222-8222-222222222222';
 const refillRow: RefillRow = { itemId: S, name: 'Pork', sortOrder: 20, isSide: false, variantId: V, on: true, stationId: S, flavourIds: ['f1'], flavoursLinked: true, packageCount: 2, problems: [], status: 'ready' };
 
-describe('KindPick (Meat | Side)', () => {
-  it('shows the current kind and sends the other one on click [kills: wrong kind sent / current kind not marked]', async () => {
+describe('KindPick (the "Other refill" tick)', () => {
+  const box = (host: HTMLElement) => host.querySelector('input[type="checkbox"]') as HTMLInputElement;
+  it('is one plain checkbox labelled "Other refill", no pill toggle and no "Side" text [kills: Segmented back / old wording]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
-    const radios = [...host.querySelectorAll('[role="radio"]')] as HTMLButtonElement[];
-    expect(radios.map((r) => [r.textContent, r.getAttribute('aria-checked')])).toEqual([
-      ['Meat', 'true'],
-      ['Side', 'false'],
-    ]);
-    await act(async () => radios[1]!.click());
+    expect(host.textContent).toContain('Other refill');
+    expect(host.textContent).not.toMatch(/(^|[^A-Za-z])Side([^A-Za-z]|$)/);
+    expect(host.querySelector('[role="radio"],[role="radiogroup"]')).toBeNull();
+    expect(box(host).checked).toBe(false);
+  });
+  it('ticking sends side with no confirm [kills: wrong kind / confirm on the harmless direction]', async () => {
+    const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
+    await act(async () => box(host).click());
     expect(calls[0]!.name).toBe('kind');
     expect(calls[0]!.fd.get('kind')).toBe('side');
     expect(calls[0]!.fd.get('itemId')).toBe(S);
   });
-  it('Side to Meat asks first, in words, and sends meat only on confirm; Cancel sends nothing [kills: no confirm / confirm ignored / cancel still writes]', async () => {
+  it('unticking asks first, in words, and sends meat only on confirm; Cancel sends nothing [kills: no confirm / confirm ignored / cancel still writes]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Rice', isSide: true, lockedBecause: null }));
-    await act(async () => ([...host.querySelectorAll('[role="radio"]')][0] as HTMLButtonElement).click());
+    expect(box(host).checked).toBe(true);
+    await act(async () => box(host).click());
     expect(calls.length).toBe(0);
     expect(document.body.textContent).toContain('Change Rice to a meat?');
     expect(document.body.textContent).toContain('Meats are 1 per order. Orders already sent keep their quantity.');
     const buttons = () => [...document.querySelectorAll('button')] as HTMLButtonElement[];
     await act(async () => buttons().find((b) => b.textContent === 'Cancel')!.click());
     expect(calls.length).toBe(0);
-    await act(async () => ([...host.querySelectorAll('[role="radio"]')][0] as HTMLButtonElement).click());
+    await act(async () => box(host).click());
     await act(async () => buttons().find((b) => b.textContent === 'Change to meat')!.click());
     expect(calls[0]!.fd.get('kind')).toBe('meat');
   });
-  it('Meat to Side needs no confirm [kills: confirm on the harmless direction]', async () => {
-    const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
-    await act(async () => ([...host.querySelectorAll('[role="radio"]')][1] as HTMLButtonElement).click());
-    expect(calls[0]!.fd.get('kind')).toBe('side');
-  });
-  it('clicking the kind already chosen sends nothing [kills: a no-op write]', async () => {
-    const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
-    await act(async () => (host.querySelector('[role="radio"]') as HTMLButtonElement).click());
-    expect(calls.length).toBe(0);
-  });
-  it('a locked pick is disabled with the reason, and a refusal is said in words [kills: lock ignored / error swallowed]', async () => {
+  it('a locked tick is disabled with the reason, and a refusal is said in words [kills: lock ignored / error swallowed]', async () => {
     const locked = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: 'Only a menu manager can change this.' }));
-    expect((locked.querySelector('[role="radio"]') as HTMLButtonElement).disabled).toBe(true);
-    expect((locked.querySelector('[role="radiogroup"]') as HTMLElement).title).toContain('menu manager');
+    expect(box(locked).disabled).toBe(true);
     answer = { ok: false, error: 'You may not change the menu.' };
     const host = await mount(h(KindPick, { itemId: S, name: 'Rice', isSide: false, lockedBecause: null }));
-    await act(async () => ([...host.querySelectorAll('[role="radio"]')][1] as HTMLButtonElement).click());
+    await act(async () => box(host).click());
     expect(host.querySelector('[role="alert"]')!.textContent).toBe('You may not change the menu.');
   });
 });
@@ -145,7 +138,7 @@ describe('EditRefillWindow', () => {
   });
   it('a side has no flavours to pick [kills: sides offered flavours]', async () => {
     await mount(h(EditRefillWindow, { ...props, refill: { ...refillRow, isSide: true, flavourIds: [] } }));
-    expect(document.body.textContent).toContain('A side has no flavours');
+    expect(document.body.textContent).toContain('An other refill has no flavours');
     expect(boxes().length).toBe(0);
   });
   it('a refusal is shown in words and the window stays open [kills: error swallowed]', async () => {

@@ -426,6 +426,26 @@ describe('GET /api/pos/state?since=N (R8)', () => {
     await expectFailure(await call('state', 'GET', { cookies: { [SESSION_COOKIE]: 'x'.repeat(43) } }), 401);
   });
 
+  it('T-676 R5: the 401 body carries reason + byTablet ONLY when a cashier sign-in evicted the tablet (an explicit link), and names a tablet of the SAME store only', async () => {
+    const f = await fixture();
+    const sid = async (device: string) => (await sql<{ id: string }[]>`select id from sessions where device_id = ${device} order by issued_at desc, id desc limit 1`)[0]!.id;
+    const label = async (id: string) => (await sql<{ label: string }[]>`select label from pos_tablet_pairings where id = ${id}`)[0]!.label;
+    const body = async () => (await (await getState(f, null)).json()) as Record<string, unknown>;
+    // 1. ended superseded with NO link (a PIN reissue): a plain 401, no reason, no tablet
+    await pinSession(f, f.counterId, { ended: 'superseded' });
+    expect(await body()).toEqual({ ok: false, error: 'Sign in to see the floor.', signedOut: true });
+    // 2. evicted by a sign-in on another tablet of THIS store: reason + that tablet's name
+    await pinSession(f, f.kitchenId, { pairingId: f.pairingRevokedId });
+    await sql`update sessions set superseded_by_session_id = ${await sid(f.pairingRevokedId)} where id = ${await sid(f.pairingId)}`;
+    expect(await body(), 'mutant: reason/byTablet left out of the 401').toMatchObject({ signedOut: true, reason: 'superseded', byTablet: await label(f.pairingRevokedId) });
+    // 3. the superseding session is on ANOTHER store's tablet: the reason stays, the name never leaks
+    await pinSession(f, f.kitchenId, { pairingId: f.pairingBId, storeId: f.store2Id });
+    await sql`update sessions set superseded_by_session_id = ${await sid(f.pairingBId)} where id = ${await sid(f.pairingId)}`;
+    const cross = await body();
+    expect(cross).toMatchObject({ reason: 'superseded', byTablet: null });
+    expect(JSON.stringify(cross), "mutant: other store's tablet named").not.toContain(await label(f.pairingBId));
+  });
+
   it('since equal to the store\'s version is 304 with no body and NO list query runs; one behind is 200 and the lists are read', async () => {
     const f = await fixture();
     const session = await pinSession(f, f.counterId);

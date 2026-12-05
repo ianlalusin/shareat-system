@@ -18,7 +18,9 @@ import { MENU_CATEGORY } from './typed-forms';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
 
-const PATH = '/menu/catalogue';
+const PATH = '/menu';
+/** T-680: the old catalogue is the Categories tab of /menu; every action here returns to it. */
+const BACK = { tab: 'categories' } as const;
 
 export async function createCategoryAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
@@ -30,9 +32,9 @@ export async function createCategoryAction(fd: FormData): Promise<void> {
       createMenuCategory(actor, { name: str(fd, 'name'), ...(parentId ? { parentId } : {}) }, tx),
     );
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, {}, { ok: 'Category added.' });
+  return await redirectWithFlash(PATH, BACK, { ok: 'Category added.' });
 }
 
 export async function editCategoryAction(fd: FormData): Promise<void> {
@@ -50,9 +52,9 @@ export async function editCategoryAction(fd: FormData): Promise<void> {
       return editMenuCategory(actor, { id, ...(name !== undefined ? { name } : {}) }, tx);
     });
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err), typed: keepTyping(fd, MENU_CATEGORY, categoryId, { actorId: actor.personId }) });
+    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err), typed: keepTyping(fd, MENU_CATEGORY, categoryId, { actorId: actor.personId }) });
   }
-  return await redirectWithFlash(PATH, {}, { ok: 'Category saved.' });
+  return await redirectWithFlash(PATH, BACK, { ok: 'Category saved.' });
 }
 
 /** Refused (in a sentence) while the category still holds an active item: the database trigger is the last word. */
@@ -65,9 +67,9 @@ export async function retireCategoryAction(fd: FormData): Promise<void> {
     if (!retypeMatches(str(fd, 'confirmName'), target.name ?? '')) throw retypeRefusalError(target.name ?? '');
     await withOrgPrincipal(actor.orgId, (tx) => retireMenuCategory(actor, { id }, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
   }
-  return await redirectWithFlash(PATH, {}, { ok: 'Category retired.' });
+  return await redirectWithFlash(PATH, BACK, { ok: 'Category retired.' });
 }
 
 /** Super admin only (`add_menu_item`). Lands on the new item's own page. */
@@ -88,7 +90,7 @@ export async function createItemAction(fd: FormData): Promise<void> {
       );
     });
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
   }
   return await redirectWithFlash(`/menu/items/${created.id}`, {}, { ok: 'Item added.' });
 }
@@ -100,11 +102,11 @@ export async function setNoStockForPackagesAndRefillsAction(): Promise<void> {
   try {
     result = await withOrgPrincipal(actor.orgId, (tx) => setNoStockForPackagesAndRefills(actor, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
   }
   const { changed, skipped } = result;
   const names = [...new Set(skipped.map((s) => s.itemName))].join(', ');
   const word = (n: number) => (n === 1 ? 'variant' : 'variants');
   const note = skipped.length > 0 ? ` ${skipped.length} ${word(skipped.length)} skipped because a change is already scheduled: ${names}.` : '';
-  return await redirectWithFlash(PATH, {}, { ok: `Set ${changed} ${word(changed)} to Uses no stock.${note}` });
+  return await redirectWithFlash(PATH, BACK, { ok: `Set ${changed} ${word(changed)} to Uses no stock.${note}` });
 }

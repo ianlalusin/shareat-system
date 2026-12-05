@@ -74,22 +74,22 @@ describe('S5 rename a tablet', () => {
 });
 
 describe('S3 audit LOW - setUpStoreTablet locks the store row first', () => {
-  it('two set-ups of one store at the same moment: one wins, the other is told to retype the winner\'s name (it used to replace it silently)', async () => {
+  it('T-676: two set-ups of one store at the same moment with the SAME name: one wins, the other is told the name is taken (never a raw database error)', async () => {
     const f = await fixture();
     await sql`update pos_tablet_pairings set revoked_at = now(), revoked_by = ${f.adminId}, revoke_reason = 'un-paired by a manager' where id = ${f.pairingId}`;
     const go = (label: string) => asOrg(f.orgId, (tx) => setUpStoreTablet(tx, f.manager, { storeId: f.storeId, label, deviceToken: null, replaceConfirm: '' }));
-    const settled = await Promise.allSettled([go('Counter A'), go('Counter B')]);
+    const settled = await Promise.allSettled([go('Counter A'), go('Counter A')]);
     const lost = settled.filter((s) => s.status === 'rejected') as PromiseRejectedResult[];
-    expect(settled.filter((s) => s.status === 'fulfilled'), 'mutant: no store lock - both set-ups succeed and the second silently replaced the first').toHaveLength(1);
+    expect(settled.filter((s) => s.status === 'fulfilled'), 'mutant: no store lock - both pass the name check, and one dies on the unique index').toHaveLength(1);
     expect(lost).toHaveLength(1);
-    expect((lost[0]!.reason as RefusalError).userMessage).toMatch(/already has a tablet/);
+    expect((lost[0]!.reason as RefusalError).userMessage).toMatch(/already has a tablet called "Counter A"/);
     expect(await sql`select 1 from pos_tablet_pairings where store_id = ${f.storeId} and revoked_at is null`).toHaveLength(1);
   });
 
-  it('the source order is the contract: the store lock comes before the live-tablet read', () => {
+  it('the source order is the contract: the store lock comes before the replaced-tablet read', () => {
     const src = readFileSync(join(__dirname, '..', '..', 'src', 'pos', 'tablet-setup.ts'), 'utf8');
     const lock = src.indexOf('lockStoreForUpdate(');
-    const read = src.indexOf('getLiveForStoreForUpdate(');
+    const read = src.indexOf('listLiveForStoreForUpdate(');
     expect(lock, 'the lock is taken').toBeGreaterThan(-1);
     expect(lock, 'mutant: lock moved after the read').toBeLessThan(read);
   });

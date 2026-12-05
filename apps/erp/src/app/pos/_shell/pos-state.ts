@@ -22,6 +22,9 @@ export interface PosState {
   failingSinceMs?: number;
   /** 401: the server answered, so we are online, but the session ended. Set only while true. */
   signedOut?: true;
+  /** T-676 R5: set with `signedOut` when another tablet's cashier sign-in ended this one (the reason line). `signedOutBy` is that tablet's name, when known. */
+  signedOutReason?: 'superseded';
+  signedOutBy?: string | null;
   /** 403: the server answered and the person no longer holds this store. The last body is kept. Set only while true. */
   forbidden?: true;
   /** Any other 4xx: the server answered (so online, state kept) but refused the request. The code, for the shell's banner. */
@@ -31,7 +34,7 @@ export type PosStateEvent =
   | { type: 'ok'; body: PosStateBody }
   | { type: 'not_modified' }
   | { type: 'failure'; atMs?: number }
-  | { type: 'unauthorized' }
+  | { type: 'unauthorized'; reason?: 'superseded'; byTablet?: string | null }
   | { type: 'forbidden' }
   | { type: 'http_error'; status: number };
 
@@ -44,7 +47,9 @@ export function reducePosState(state: PosState, event: PosStateEvent): PosState 
   if (event.type === 'ok') return { body: event.body, failures: 0, online: true };
   if (event.type === 'not_modified') return { body: state.body, failures: 0, online: true };
   // 401 and 403 are answers from the server: reachable, so never "offline" and the failure streak resets.
-  if (event.type === 'unauthorized') return { body: state.body, failures: 0, online: true, signedOut: true };
+  if (event.type === 'unauthorized') {
+    return { body: state.body, failures: 0, online: true, signedOut: true, ...(event.reason === 'superseded' ? { signedOutReason: 'superseded' as const, signedOutBy: event.byTablet ?? null } : {}) };
+  }
   if (event.type === 'forbidden') return { body: state.body, failures: 0, online: true, forbidden: true };
   if (event.type === 'http_error') return { body: state.body, failures: 0, online: true, httpError: event.status };
   const failures = state.failures + 1;
@@ -62,7 +67,11 @@ export async function pollPosState(
   try {
     const res = await deps.fetch(`/api/pos/state?since=${since}&storeId=${encodeURIComponent(deps.storeId)}`, { credentials: 'same-origin' });
     if (res.status === 304) return reducePosState(state, { type: 'not_modified' });
-    if (res.status === 401) return reducePosState(state, { type: 'unauthorized' });
+    if (res.status === 401) {
+      // T-676 R5: the 401 body may say another tablet signed in. A body that is not JSON (a proxy page) is just a plain sign-out.
+      const why = (await res.json().catch(() => null)) as { reason?: unknown; byTablet?: unknown } | null;
+      return reducePosState(state, why?.reason === 'superseded' ? { type: 'unauthorized', reason: 'superseded', byTablet: typeof why.byTablet === 'string' ? why.byTablet : null } : { type: 'unauthorized' });
+    }
     if (res.status === 403) return reducePosState(state, { type: 'forbidden' });
     // Only a network failure or a 5xx means the server is not usable; any other 4xx is an answer, so the state is kept and the shell says so.
     if (res.status >= 400 && res.status < 500) return reducePosState(state, { type: 'http_error', status: res.status });

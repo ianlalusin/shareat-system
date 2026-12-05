@@ -3,13 +3,19 @@ import { cookies } from 'next/headers';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
-import { Banner, FlashBanner, PageHeader, RememberStore, StorePicker, Tabs, Toolbar } from '@/components/ui';
+import { heldCapabilities } from '@shareat/auth';
+import { MENU_CATEGORY_RULES, MENU_ITEM_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { CheckedForm } from '@/components/forms';
+import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, RememberStore, Select, StorePicker, Tabs, Toolbar } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
 import { KITCHEN_STATION_EDIT } from '../admin/stores/typed-forms';
+import { MENU_CATEGORY } from './typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
-import { isUuid, storesInScope, withOrgPrincipal } from './lib';
+import { countPackageRefillVariantsNeedingNoStock, isUuid, listCategories, listOverviewItems, storesInScope, withOrgPrincipal } from './lib';
+import { createCategoryAction, createItemAction, setNoStockForPackagesAndRefillsAction } from './actions';
+import { CAT_SHOWS, CAT_SHOW_LABEL, CategoriesTab, itemsForShow, type CatShow } from './CategoriesTab';
 
 /** The cookie that remembers the last store looked at on the menu. */
 const LAST_STORE_COOKIE = 'menu_store';
@@ -33,6 +39,8 @@ interface SearchParams {
   q?: string;
   show?: string;
   edit?: string;
+  /** T-680: the + Item window opens on arrival with this type (the Add package / Add refill buttons). */
+  add?: string;
 }
 
 const SHOWS = ['all', 'on', 'needs', 'off'] as const;
@@ -54,16 +62,21 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
     const stores = await storesInScope(tx, actor);
     const wanted = [sp.store, remembered].find((id) => id && isUuid(id) && stores.some((s) => s.id === id));
     const store = stores.find((s) => s.id === wanted) ?? stores[0];
-    if (!store) return { stores, data: null, copyStores: null };
+    if (!store) return { stores, data: null, copyStores: null, extra: null };
     const data = await loadOnePage(tx, actor, store, stores);
     // The administrator's "Copy from another store" window sits on the Hours and Kitchen stations tabs (the domain and a PIN gate the write; this is presentation).
     const copyStores = data.canKitchen && (readTab(sp.tab) === 'hours' || readTab(sp.tab) === 'kitchen') ? await copyChoicesFor(tx, actor, store.id) : null;
-    return { stores, data, copyStores };
+    // T-680: what the old catalogue page read: who may add/retire, the categories, every item with its stock-rule and offered-here flags, and the T-648 count.
+    const held = await heldCapabilities(tx, actor);
+    const categories = await listCategories(tx, actor.orgId);
+    const overview = await listOverviewItems(tx, actor.orgId, store.id);
+    const needNoStock = held.has('set_menu_depletion') ? await countPackageRefillVariantsNeedingNoStock(tx, actor.orgId) : 0;
+    return { stores, data, copyStores, extra: { held, categories, overview, needNoStock } };
   });
-  const { stores, data, copyStores } = loaded;
+  const { stores, data, copyStores, extra } = loaded;
   const tab = readTab(sp.tab);
 
-  if (!data) {
+  if (!data || !extra) {
     return (
       <Page density="table">
         <PageHeader title="Menu" description="What each store sells, at what price, and where it is cooked." />
@@ -74,6 +87,11 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
   const q = readQ(sp.q);
   const show: Show = SHOWS.find((s) => s === sp.show) ?? 'all';
+  const catShow: CatShow = CAT_SHOWS.find((s) => s === sp.show) ?? 'all';
+  const catName = new Map(extra.categories.map((c) => [c.id, c.name]));
+  const catRows = itemsForShow(extra.overview, catShow).filter((i) => matchesQuery(q, i.name, catName.get(i.categoryId), ...i.variantLabels));
+  const canAddItem = extra.held.has('add_menu_item');
+  const addType = sp.add === 'package' || sp.add === 'refill' ? sp.add : null;
   const here = (t: MenuTab, extra = ''): string => `/menu?store=${data.storeId}&tab=${t}${extra}`;
   const tabItems = TABS.map((t) => ({ key: t, label: TAB_LABEL[t], count: data.counts[t], attention: data.setupCounts[t] }));
 
@@ -84,6 +102,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const itemRows = data.items.filter((r) => itemMatchesShow(r, itemShow) && matchesQuery(q, `${r.name} ${r.categoryName}`));
   const flavourRows = data.flavours.filter((f) => (show === 'all' || (show === 'on' && f.on) || (show === 'off' && !f.on) || (show === 'needs' && f.setupWords !== null)) && matchesQuery(q, f.name));
   const routeRows = routingOrder(data.routing.filter((r) => (show === 'all' || (show === 'needs' && r.stationId === null) || (show === 'on' && r.stationId !== null)) && matchesQuery(q, `${r.name} ${r.categoryName}`)));
+  const typedCategories = Object.fromEntries(extra.categories.map((c) => [c.id, typedFor(sp, MENU_CATEGORY, c.id, actor.personId)]));
   const typedStations = Object.fromEntries(data.stationRows.map((st) => [st.id, typedFor(sp, KITCHEN_STATION_EDIT, st.id, actor.personId)]));
   const KITCHEN_CHIPS = [
     { key: 'all', label: 'All' },
@@ -97,6 +116,12 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           label: c.label,
           href: here(t, `${c.key === 'all' ? '' : `&show=${c.key}`}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
         }))
+      : t === 'categories'
+        ? CAT_SHOWS.map((s) => ({
+            key: s,
+            label: CAT_SHOW_LABEL(data.storeName)[s],
+            href: here(t, `${s === 'all' ? '' : `&show=${s}`}${q ? `&q=${encodeURIComponent(q)}` : ''}`),
+          }))
       : t === 'items'
         ? ITEM_SHOWS.map((s) => ({
             key: s,
@@ -116,18 +141,102 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         wrapActions
         title="Menu"
         description="What each store sells, at what price, and where it is cooked."
+        actions={
+          <>
+            {data.canManage && (
+              <FormModal trigger="+ Category" title="Add category" size="sm">
+                <CheckedForm rules={MENU_CATEGORY_RULES} action={createCategoryAction} className="space-y-3">
+                  <FormGrid layout="fields">
+                    <Field label="Name" width="name" rule={MENU_CATEGORY_RULES.name}>
+                      <Input {...nativeAttrs(MENU_CATEGORY_RULES.name)} />
+                    </Field>
+                  </FormGrid>
+                  <DialogActions>
+                    <Button type="submit" variant="primary">
+                      Save
+                    </Button>
+                  </DialogActions>
+                </CheckedForm>
+              </FormModal>
+            )}
+            {canAddItem && (
+              <FormModal trigger="+ Item" title="Add item" size="md" defaultOpen={addType !== null}>
+                <CheckedForm rules={MENU_ITEM_ADD_RULES} action={createItemAction} className="space-y-3">
+                  <FormGrid layout="fields">
+                    <Field label="Category" width="name" rule={MENU_ITEM_ADD_RULES.categoryId}>
+                      <Select {...nativeAttrs(MENU_ITEM_ADD_RULES.categoryId)}>
+                        {extra.categories
+                          .filter((c) => c.status === 'active')
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                      </Select>
+                    </Field>
+                    <Field label="Name" width="name" rule={MENU_ITEM_ADD_RULES.name}>
+                      <Input {...nativeAttrs(MENU_ITEM_ADD_RULES.name)} />
+                    </Field>
+                    <Field label="Type" width="name">
+                      <Select name="itemType" defaultValue={addType ?? 'a_la_carte'}>
+                        <option value="a_la_carte">À la carte</option>
+                        <option value="package">Package</option>
+                        <option value="refill">Refill</option>
+                      </Select>
+                    </Field>
+                    <Field label="Description (optional)" width="long">
+                      <Input name="description" />
+                    </Field>
+                  </FormGrid>
+                  <DialogActions>
+                    <Button type="submit" variant="primary">
+                      Save
+                    </Button>
+                  </DialogActions>
+                </CheckedForm>
+              </FormModal>
+            )}
+          </>
+        }
       />
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-        <Link href="/menu/catalogue" className={NAV_LINK}>
-          All items and categories
+        <Link href="/menu/prices" className={NAV_LINK}>
+          Prices
         </Link>
+        {data.canManage && (
+          <Link href="/menu/arrange" className={NAV_LINK}>
+            Arrange order
+          </Link>
+        )}
         <Link href="/menu/requests" className={NAV_LINK}>
           Request an item
         </Link>
+        {(extra.held.has('switch_usage_source') || extra.held.has('manage_pos_map')) && (
+          <Link href="/menu/usage-source" className={NAV_LINK}>
+            Usage source
+          </Link>
+        )}
       </div>
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
+      {/* T-648 (moved from the catalogue): package and refill usage is hand-entered, so a sale of them should take nothing from stock. Only for who may set rules, only when some still do. */}
+      {extra.held.has('set_menu_depletion') && extra.needNoStock > 0 && (
+        <form action={setNoStockForPackagesAndRefillsAction} className="flex flex-wrap items-center gap-3 rounded-[14px] border border-surface-border p-4 text-sm">
+          <p className="min-w-0 flex-1">
+            <strong>
+              {extra.needNoStock} package and refill {extra.needNoStock === 1 ? 'variant still uses' : 'variants still use'} stock.
+            </strong>{' '}
+            Their usage is entered by hand, so a sale should use no stock.
+          </p>
+          <ConfirmDestructive
+            tier="confirm"
+            quiet
+            label="Set all to Uses no stock"
+            consequence={`Sets ${extra.needNoStock} package and refill ${extra.needNoStock === 1 ? 'variant' : 'variants'} to Uses no stock, from now. A sale of them takes nothing from stock; only the usage you enter counts. You can change any item back on its page.`}
+          />
+        </form>
+      )}
       <StorePicker stores={stores} currentId={data.storeId} basePath="/menu" params={{ tab }} />
       <SaleStockNotice status={data.saleStock} storeId={data.storeId} storeName={data.storeName} canManageStores={data.canManageStores} />
 
@@ -144,27 +253,27 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               hidden={{
                 store: data.storeId,
                 tab,
-                ...((tab === 'items' ? itemShow : show) !== 'all' ? { show: tab === 'items' ? itemShow : show } : {}),
+                ...((tab === 'items' ? itemShow : tab === 'categories' ? catShow : show) !== 'all' ? { show: tab === 'items' ? itemShow : tab === 'categories' ? catShow : show } : {}),
               }}
               q={q}
-              noun={tab === 'packages' ? 'packages' : tab === 'refills' ? 'refills' : tab === 'flavours' ? 'flavours' : 'items'}
-              show={tab === 'items' ? itemShow : show}
+              noun={tab === 'categories' ? 'categories and items' : tab === 'packages' ? 'packages' : tab === 'refills' ? 'refills' : tab === 'flavours' ? 'flavours' : 'items'}
+              show={tab === 'items' ? itemShow : tab === 'categories' ? catShow : show}
               chips={chipsFor(tab)}
-              {...(data.canManage && (tab === 'packages' || tab === 'refills')
+              {...(canAddItem && (tab === 'packages' || tab === 'refills')
                 ? {
-                    addHref: tab === 'packages' ? '/menu/catalogue' : '/menu/catalogue?type=refill',
+                    addHref: `/menu?store=${data.storeId}&add=${tab === 'packages' ? 'package' : 'refill'}`,
                     addLabel: tab === 'packages' ? 'Add package' : 'Add refill',
                   }
                 : {})}
             />
-            {q && (tab === 'packages' ? rows : tab === 'refills' ? refillRows : tab === 'flavours' ? flavourRows : tab === 'kitchen' ? routeRows : itemRows).length === 0 && (
+            {q && (tab === 'categories' ? catRows : tab === 'packages' ? rows : tab === 'refills' ? refillRows : tab === 'flavours' ? flavourRows : tab === 'kitchen' ? routeRows : itemRows).length === 0 && (
               <p className="text-sm text-muted">
                 {`Nothing matches "${q}". `}
                 <Link
                   href={clearSearchHref('/menu', {
                     store: data.storeId,
                     tab,
-                    show: (tab === 'items' ? itemShow : show) === 'all' ? undefined : tab === 'items' ? itemShow : show,
+                    show: (tab === 'items' ? itemShow : tab === 'categories' ? catShow : show) === 'all' ? undefined : tab === 'items' ? itemShow : tab === 'categories' ? catShow : show,
                   })}
                   className={NAV_LINK}
                 >
@@ -178,6 +287,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               <RefillsTab data={data} rows={refillRows} openEdit={sp.edit && isUuid(sp.edit) ? sp.edit : null} />
             ) : tab === 'flavours' ? (
               <FlavoursTab data={data} rows={flavourRows} hasAny={data.flavours.length > 0} />
+            ) : tab === 'categories' ? (
+              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} typed={typedCategories} />
             ) : tab === 'kitchen' ? (
               <KitchenTab data={data} rows={routeRows} copyStores={copyStores} typedStations={typedStations} />
             ) : (

@@ -106,12 +106,11 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
   {
     // T-669 S1 (Ian, 30 Nov 2026: "one Menu group"): everything about what a store sells in one place. Items, prices and requests are /menu (T-401 S4),
     // Tables are on each store's page (the picker is Stores). T-672 S5 (Ian): Menu hours and Kitchen stations are tabs of the one Menu page, so the group is
-    // Menu (one page) · Catalogue · Prices · Tables · Refill rules · Requests. The old single 'Menu' entry under Inventory moved here as 'Items'.
+    // Menu (one page) · Prices · Tables · Refill rules · Requests. The old single 'Menu' entry under Inventory moved here as 'Items'.
     label: 'Menu',
     icon: 'menu',
     links: [
       { href: '/menu', label: 'Menu' },
-      { href: '/menu/catalogue', label: 'Catalogue' },
       { href: '/menu/prices', label: 'Prices' },
       { href: '/admin/stores', label: 'Tables' },
       { href: '/menu/refill-rules', label: 'Refill rules' },

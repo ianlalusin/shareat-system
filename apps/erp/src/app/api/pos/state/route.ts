@@ -1,3 +1,4 @@
+import { supersededNoticeForTablet } from '@shareat/auth';
 import { readPosState } from '@shareat/domain';
 import { currentSession } from '@/lib/session';
 import { fail, guarded, json, notModified, tabletPairing } from '@/lib/pos-api';
@@ -15,7 +16,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function GET(req: Request): Promise<Response> {
   return guarded('state', async () => {
     const session = await currentSession();
-    if (!session) return fail(401, 'Sign in to see the floor.');
+    if (!session) {
+      // T-676 R5: a cashier signed out because ANOTHER tablet signed in is told which one (the tablet's own newest sign-in, found from its cookie; nothing else leaks).
+      const own = await tabletPairing();
+      const notice = own ? await supersededNoticeForTablet(own) : null;
+      return json(401, { ok: false, error: 'Sign in to see the floor.', signedOut: true, ...(notice ? { reason: 'superseded', byTablet: notice.byTablet } : {}) });
+    }
     const q = new URL(req.url).searchParams;
     const pairing = await tabletPairing();
     const chosen = effectiveStore(pairing && pairing.orgId === session.actor.orgId ? pairing : null, q.get('storeId') ?? undefined);
