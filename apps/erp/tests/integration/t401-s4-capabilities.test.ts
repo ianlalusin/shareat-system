@@ -145,7 +145,7 @@ function ctx(): Promise<Ctx> {
   return shared;
 }
 
-const P_MENU = () => '/menu/catalogue';
+const P_MENU = () => '/menu';
 const P_ITEM = (x: Ctx) => `/menu/items/${x.itemId}`;
 const P_PRICES = () => '/menu/prices';
 const P_REQ = () => '/menu/requests';

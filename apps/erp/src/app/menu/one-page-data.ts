@@ -13,7 +13,7 @@ import { loadFlavours, loadItems, type FlavourRow, type ItemRow } from './items-
 import { onlineViewOf, type OnlineView } from './online-data';
 import { customersWillSee, needsSetup, needsSetupCount, rowStatus, type HiddenRefill, type RefillHere, type RowStatus, type SetupProblem, type SetupRow, type WillSee } from './setup-helpers';
 
-export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen'] as const;
+export const TABS = ['packages', 'refills', 'flavours', 'items', 'hours', 'kitchen', 'categories'] as const;
 export type MenuTab = (typeof TABS)[number];
 export const TAB_LABEL: Record<MenuTab, string> = {
   packages: 'Packages',
@@ -22,6 +22,7 @@ export const TAB_LABEL: Record<MenuTab, string> = {
   items: 'À la carte & add-ons',
   hours: 'Hours',
   kitchen: 'Kitchen stations',
+  categories: 'Categories',
 };
 export const readTab = (v: string | undefined): MenuTab => TABS.find((t) => t === v) ?? 'packages';
 
@@ -377,7 +378,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     retiredHours,
     stationRows,
     routing,
-    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length },
-    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: routing.filter((r) => r.stationId === null).length },
+    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length, categories: catalog.categories.filter((c) => c.status === 'active').length },
+    setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: routing.filter((r) => r.stationId === null).length, categories: 0 },
   };
 }

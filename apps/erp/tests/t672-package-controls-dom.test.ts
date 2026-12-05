@@ -328,9 +328,9 @@ describe('RowSwitch graphic and RowMore', () => {
     await click(host, 'Move down');
     expect(calls.map((c) => [c.name, c.fd.get('direction')])).toEqual([['move', 'up'], ['move', 'down']]);
   });
-  it('Retire stays on the catalogue and the menu is disabled for a person who may not use it [kills: capability ignored]', async () => {
+  it('Retire opens the item page and the menu is disabled for a person who may not use it [kills: capability ignored]', async () => {
     const host = await mount(h(RowMore, { ...more, canPrice: false, canManage: false }));
-    expect(host.querySelector('a[href="/menu/catalogue"]')?.textContent).toContain('Retire');
+    expect(host.querySelector(`a[href="/menu/items/${V}"]`)?.textContent).toContain('Retire');
     expect([...host.querySelectorAll('button')].filter((b) => /Copy|Move/.test(b.textContent ?? '')).every((b) => b.disabled)).toBe(true);
   });
 });

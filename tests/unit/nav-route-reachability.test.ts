@@ -154,6 +154,8 @@ function linkGraph(): Map<string, Set<string>> {
 const UNLINKED_BY_DESIGN: Record<string, string> = {
   '/kitchen':
     'T-672 S5: a gated redirect to the Kitchen stations tab (/menu?tab=kitchen), kept only so old links and bookmarks keep working. The hub row and every in-app link go straight to the tab.',
+  '/menu/catalogue':
+    'T-680: a gated redirect to /menu (the old Type filter picks the tab; the rest lands on the Categories tab), kept only so old links and bookmarks keep working. Nothing links to it on purpose.',
   '/menu/hours':
     'T-672 S5: a gated redirect to the Hours tab (/menu?tab=hours), kept only so old links and bookmarks keep working. The hub row and every in-app link go straight to the tab.',
   '/admin/pos-tablets':

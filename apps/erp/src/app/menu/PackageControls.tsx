@@ -251,8 +251,8 @@ export function MoreActions({ storeId, itemId, name, variantId, slots, otherStor
         <button type="button" className={item} disabled={!canManage || pending} title={canManage ? undefined : 'Only a menu manager can rearrange the menu.'} onClick={() => call(() => move('down'), movePackageAction)}>
           Move down
         </button>
-        <Link href={`/menu/catalogue`} className={NAV_LINK}>
-          Retire (on the catalogue)
+        <Link href={`/menu/items/${itemId}`} className={NAV_LINK}>
+          Retire (on the item page)
         </Link>
         {said && !error && (
           <p role="status" className="px-2 text-xs text-success">
