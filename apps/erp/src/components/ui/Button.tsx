@@ -6,7 +6,7 @@
  * the server path for every plain `type="submit"` caller inside a server-action form.
  */
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { ActionIcon, actionIconFor, actionName, type ActionIconName } from './action-icons';
+import { ActionIcon, actionIconFor, actionName, iconOnlyAllowed, isDestructiveWords, type ActionIconName } from './action-icons';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -115,7 +115,7 @@ function textOf(children: ReactNode): string | null {
 }
 
 export function Button({
-  variant = 'secondary',
+  variant: variantProp = 'secondary',
   type = 'button',
   className,
   children,
@@ -124,9 +124,12 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const words = textOf(children);
+  // T-690 R1: "Discard" / "Cancel agreement" keep their words and wear the danger style, never a bare close X.
+  const variant: ButtonVariant = words && variantProp !== 'primary' && isDestructiveWords(words) ? 'danger' : variantProp;
   const resolved = icon === null ? null : (icon ?? (words ? actionIconFor(words) : null));
   // T-589 B4a: a primary button with an icon is a pill, icon + word (the visible words are its name; a caller's explicit aria-label still wins).
-  const pill = resolved !== null && words !== null && variant === 'primary';
+  // T-690 R1: so is any button whose words run past two or carry a variable part (children given in several parts = a template) - its words stay visible (tablets have no hover).
+  const pill = resolved !== null && words !== null && (variant === 'primary' || Array.isArray(children) || !iconOnlyAllowed(words));
   if (resolved && words && !pill) {
     const name = actionName(words);
     return (
@@ -150,7 +153,7 @@ export function Button({
       {...rest}
     >
       {variant === 'danger' ? <WarningTriangleIcon /> : null}
-      {pill ? <>{busyIcon ?? <ActionIcon name={resolved} />}{actionName(words)}</> : children}
+      {pill ? <>{busyIcon ?? (variant === 'danger' ? null : <ActionIcon name={resolved} />)}{actionName(words)}</> : children}
     </button>
   );
 }

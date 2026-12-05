@@ -143,17 +143,22 @@ export default async function AccessDefaultsPage({
             Copies this position&rsquo;s saved defaults at this store to every other active store.
             Standard positions only. A position made for one store stays with that store.
           </p>
-          <div className="flex flex-wrap gap-2">
-            {canonicalPositions.map((p) => (
-              <form key={p.id} action={sameForEveryStoreAction}>
-                <input type="hidden" name="storeId" value={storeId} />
-                <input type="hidden" name="positionId" value={p.id} />
-                <Button type="submit" variant="secondary">
-                  Apply {p.name} to every store
-                </Button>
-              </form>
-            ))}
-          </div>
+          {/* T-690: ONE position select + ONE worded button (it was one identical icon button per position). */}
+          <form action={sameForEveryStoreAction} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="storeId" value={storeId} />
+            <Field label="Position">
+              <Select name="positionId">
+                {canonicalPositions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Button type="submit" variant="secondary" icon={null}>
+              Copy to every store
+            </Button>
+          </form>
         </section>
       )}
 

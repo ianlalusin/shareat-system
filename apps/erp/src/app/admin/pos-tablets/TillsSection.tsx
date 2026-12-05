@@ -63,7 +63,7 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                       </option>
                     ))}
                   </Select>
-                  <Button type="submit">Set tablet</Button>
+                  <Button type="submit" icon={null}>Set tablet</Button>
                 </form>
               </div>
               <div className="space-y-2 border-t border-surface-border pt-3">

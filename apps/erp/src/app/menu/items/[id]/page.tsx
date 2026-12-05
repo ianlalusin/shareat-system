@@ -257,7 +257,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                 </Table>
               )}
               {canRule && v.status === 'active' && (
-                <FormModal trigger="Set stock rule" triggerVariant={rules.length === 0 ? 'primary' : 'secondary'} title={`Set stock rule — ${v.label ?? 'Default'}`} size="md">
+                <FormModal trigger="Set stock rule" triggerIcon={null} triggerVariant={rules.length === 0 ? 'primary' : 'secondary'} title={`Set stock rule — ${v.label ?? 'Default'}`} size="md">
                 <CheckedForm rules={MENU_DEPLETION_RULES} action={setDepletionRuleAction} className="space-y-3">
                   <input type="hidden" name="menuItemId" value={item.id} />
                   <input type="hidden" name="variantId" value={v.id} />
@@ -333,7 +333,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                       <Checkbox key={r.id} name="refillItemIds" value={r.id} defaultChecked={ticked.has(r.id)} label={r.name} />
                     ))}
                     <CheckAllButtons name="refillItemIds" subject={`refills for ${v.label ?? 'Default'}`} />
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="secondary" icon={null}>
                       Save
                     </Button>
                   </form>
@@ -502,7 +502,7 @@ function FlavourCard({
           <p className="text-sm text-muted">
             {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
           </p>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" icon={null}>
             Save
           </Button>
         </form>
@@ -520,7 +520,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
         <h2 className="text-lg font-semibold">Option groups</h2>
       {canManage && (
                   <div className="flex flex-wrap items-center gap-3">
-          <FormModal trigger="Add an existing group" triggerVariant="secondary" title="Add an existing group" size="md">
+          <FormModal trigger="Add an existing group" triggerIcon={null} triggerVariant="secondary" title="Add an existing group" size="md">
           <form action={linkOptionGroupAction} className="space-y-3">
             <input type="hidden" name="menuItemId" value={itemId} />
             <FormGrid>
@@ -654,7 +654,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                   </Field>
                 </FormGrid>
               </EditableRecord>
-              <FormModal trigger="+ Add choice" triggerVariant="ghost" title={`Add a choice to ${g.group.name}`} size="sm">
+              <FormModal trigger="+ Add choice" triggerIcon={null} triggerVariant="ghost" title={`Add a choice to ${g.group.name}`} size="sm">
                 <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={addOptionValueAction} className="space-y-3">
                   <input type="hidden" name="menuItemId" value={itemId} />
                   <input type="hidden" name="optionGroupId" value={g.group.id} />

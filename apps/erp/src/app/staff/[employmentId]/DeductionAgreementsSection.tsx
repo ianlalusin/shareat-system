@@ -106,7 +106,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
                         placeholder="Why cancel this agreement?"
                         className="min-w-0 flex-1 basis-48 placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
                       />
-                      <Button type="submit">Cancel agreement</Button>
+                      <Button type="submit" icon={null}>Cancel agreement</Button>
                     </form>
                   </details>
                 )}
