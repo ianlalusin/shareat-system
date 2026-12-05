@@ -1,3 +1,4 @@
+// busiest-first: exempt (peer panels; the order is the workflow). (T-683)
 import Link from 'next/link';
 import { can, type Actor } from '@shareat/auth';
 import type { Tx } from '@shareat/db';

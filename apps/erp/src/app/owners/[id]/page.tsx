@@ -139,46 +139,8 @@ export default async function OwnerPage({
         </section>
       )}
 
-      {/* ── Move money ───────────────────────────────────────────────────────────────── */}
+      {/* busiest-first: Drawing out (monthly) before Capital in (rare) (T-683). */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <div>
-            <h2 className="font-medium">Capital in</h2>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Money the owner puts into the business. Equity goes up.
-            </p>
-          </div>
-          <FormModal trigger="Capital in" title="Record capital in" size="md">
-            <CheckedForm rules={OWNERS_CONTRIBUTION_RULES} action={contributionAction} className="space-y-3">
-              <input type="hidden" name="ownerId" value={owner.id} />
-              <input type="hidden" name="requestId" value={requestId} />
-              <Field label="Amount" rule={OWNERS_CONTRIBUTION_RULES.amount}>
-                <Input {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.amount)} className="w-full" />
-              </Field>
-              <Field label="Into" rule={OWNERS_CONTRIBUTION_RULES.intoMoneyAccountId}>
-                <Select {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.intoMoneyAccountId)} defaultValue="" className="w-full">
-                  <option value="" disabled>
-                    Choose…
-                  </option>
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} — {peso(a.balance)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="On" rule={OWNERS_CONTRIBUTION_RULES.on}>
-                <Input type="date" {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.on)} defaultValue={today()} className="w-full" />
-              </Field>
-              <DialogActions>
-                <Button type="submit" variant="secondary">
-                  Record contribution
-                </Button>
-              </DialogActions>
-            </CheckedForm>
-          </FormModal>
-        </section>
-
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Drawing out</h2>
@@ -218,6 +180,44 @@ export default async function OwnerPage({
               <DialogActions>
                 <Button type="submit" variant="primary">
                   Record drawing
+                </Button>
+              </DialogActions>
+            </CheckedForm>
+          </FormModal>
+        </section>
+
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div>
+            <h2 className="font-medium">Capital in</h2>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">
+              Money the owner puts into the business. Equity goes up.
+            </p>
+          </div>
+          <FormModal trigger="Capital in" title="Record capital in" size="md">
+            <CheckedForm rules={OWNERS_CONTRIBUTION_RULES} action={contributionAction} className="space-y-3">
+              <input type="hidden" name="ownerId" value={owner.id} />
+              <input type="hidden" name="requestId" value={requestId} />
+              <Field label="Amount" rule={OWNERS_CONTRIBUTION_RULES.amount}>
+                <Input {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.amount)} className="w-full" />
+              </Field>
+              <Field label="Into" rule={OWNERS_CONTRIBUTION_RULES.intoMoneyAccountId}>
+                <Select {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.intoMoneyAccountId)} defaultValue="" className="w-full">
+                  <option value="" disabled>
+                    Choose…
+                  </option>
+                  {accounts.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name} — {peso(a.balance)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field label="On" rule={OWNERS_CONTRIBUTION_RULES.on}>
+                <Input type="date" {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.on)} defaultValue={today()} className="w-full" />
+              </Field>
+              <DialogActions>
+                <Button type="submit" variant="secondary">
+                  Record contribution
                 </Button>
               </DialogActions>
             </CheckedForm>

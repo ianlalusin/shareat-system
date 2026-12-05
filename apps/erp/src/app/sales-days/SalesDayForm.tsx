@@ -1,3 +1,4 @@
+// busiest-first: exempt (step-by-step sales day entry form; the order is the workflow). (T-683)
 /**
  * The body of the sales-day form, shared by `/sales-days/new` and `/sales-days/[id]/edit`.
  * T-369 S3 (DEF-479): extracted from `new/page.tsx` so an edit is the SAME form, prefilled.

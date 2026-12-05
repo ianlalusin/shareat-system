@@ -1,3 +1,4 @@
+// busiest-first: Tablets first, then Who can sign in here. (T-683)
 import Link from 'next/link';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';

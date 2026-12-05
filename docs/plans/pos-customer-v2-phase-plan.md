@@ -1,5 +1,7 @@
 # POS v2 + Customer v2 — phase plan (update of the 13 Oct plan)
 
+> ⛔ **SUPERSEDED IN PART by bible row 523 (T-686, 5 Dec 2026): ERP v2 and POS v2 go live together, store by store; no store runs ERP v2 with POS v1. The nightly receipt bridge is retired. Phase E (ERP reads the v1 day feed) is kept only as a testing aid until go-live. Lipa moves first. Do not plan new work from either.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 | | |
 |---|---|
 | **Status** | DRAFT by the Opus planner, 2026-10-15. Replaces the dates and task list of the "posv2" plan artifact (13 Oct); its stack, offline and feature tables stand unless changed below |
