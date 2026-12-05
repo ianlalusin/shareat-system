@@ -13,7 +13,7 @@ const TABS: readonly PosTab[] = [
   { key: 'orders', label: 'Orders', href: '/pos' },
   { key: 'lobby', label: 'Lobby', href: '/pos/lobby' }, // T-644: record_sale, by prefix
   { key: 'kitchen', label: 'Kitchen', href: '/pos/kitchen' },
-  { key: 'refills', label: 'Refills', href: '/pos/refills' },
+  { key: 'refills', label: 'Server', href: '/pos/refills' },
   { key: 'reservations', label: 'Reservations', href: '/pos/reservations' },
   { key: 'receipts', label: 'Receipts', href: '/pos/receipts' },
   { key: 'till', label: 'Till', href: '/pos/till' },

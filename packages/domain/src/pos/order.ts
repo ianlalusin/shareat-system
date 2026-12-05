@@ -513,6 +513,12 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   await authorize(tx, actor, 'confirm_pos_heads', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const headsServer = wholeNumber(input.headsServer, { what: 'The number of guests', min: 1, max: HEADS_MAX });
+  // T-681 S2 (v1's `guestCountVerifyLocked`): the server's FIRST count is direct; after that it is locked, so a server cannot keep raising the bill. The same number again is a safe replay (a lost answer, sent twice).
+  const session = await lockOpenSession(tx, actor.orgId, input.storeId, uuidInput(input.sessionId, 'The table id'));
+  if (session.headsServer !== null) {
+    if (session.headsServer === headsServer) return { wrote: false };
+    throw refuse('confirmHeads: the count is already confirmed.', 'This table has already been counted. Ask the cashier to change it.');
+  }
   return changeHeads(tx, actor, input, pairingId, { headsServer });
 }
 
