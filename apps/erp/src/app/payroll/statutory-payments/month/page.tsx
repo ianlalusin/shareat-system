@@ -81,7 +81,7 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
           No payslip of a posted pay run falls in {monthWords(month)}.
         </p>
       ) : (
-        <Table card={{ title: 'Person', subtitle: 'Store', keys: ['Government number', 'Employee', 'Employer', 'EC', 'Total'] }}>
+        <Table dense card={{ title: 'Person', subtitle: 'Store', keys: ['Government number', 'Employee', 'Employer', 'EC', 'Total'] }}>
           <thead>
             <tr>
               <Th>Person</Th>

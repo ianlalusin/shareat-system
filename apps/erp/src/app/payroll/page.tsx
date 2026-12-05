@@ -311,7 +311,7 @@ export default async function PayrollPage({
               Nothing is payable in this period. No attendance or leave in these dates produced a payslip.
             </p>
           ) : (
-            <Table card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
+            <Table dense card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
               <thead>
                 <tr>
                   <Th>Person</Th>

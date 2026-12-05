@@ -169,7 +169,7 @@ export default async function OwnersPage({
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
       {owners.length > 0 ? (
-        <Table card={{ title: 'Owner', subtitle: 'Store', keys: ['Net', 'Owes'] }}>
+        <Table dense card={{ title: 'Owner', subtitle: 'Store', keys: ['Net', 'Owes'] }}>
             <thead>
               <tr>
                 <Th>Owner</Th>
