@@ -1,5 +1,7 @@
 # Capability gaps — what the business does that the plan does not cover
 
+> ⛔ **NOTE, bible row 523 (T-686, 5 Dec 2026): the rows "POS item mapping + usage pull" are retired; stock now comes off at each sale (T-673).** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 > **Source:** the four capability inventories, `docs/discovery/13`–`16`, run 2026-08-23.
 > Each read the legacy system as a **requirements document** (bible §1.2b) and asked *"what
 > problem was this solving?"* rather than *"how does this work?"*

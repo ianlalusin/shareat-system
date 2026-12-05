@@ -1,5 +1,7 @@
 # Remaining build plan — what ERP v2 still needs for 15 November and 1 January
 
+> ⛔ **HISTORICAL, SUPERSEDED IN PART by bible row 523 (T-686, 5 Dec 2026): double-entering in v2 beside POS v1 (Q3) and linking more stores to POS v1 (C8) are retired; the T-396 morning import stays only as a testing aid until go-live. Do not pick new work from those lines.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 > **Status:** PLAN 2026-10-10 (Opus planner), written at `main` `73a1ee8`. **Ian answered §4 on 2026-10-10 (all but
 > Q5, which he asked to have expounded); recorded as bible rows 302-306 and in §0b below.**
 > **Asked by Ian, 2026-10-10:** *"start planning the building of the missing pieces of ERP v2"*.

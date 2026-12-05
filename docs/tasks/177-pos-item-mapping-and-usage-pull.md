@@ -1,5 +1,7 @@
 # T-177 — POS item mapping and the daily usage pull
 
+> ⛔ **RETIRED by bible rows 452 and 523 (T-685, T-686): the POS item map and daily usage pull are removed. Stock comes off at each sale (T-673).** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 > **Status:** ✅ **BUILT, 2026-09-04** — `packages/db/schema/pos-mapping.ts`, migration `0127`,
 > `packages/domain/src/pos/{plan,item-map,usage-pull}.ts`, `packages/db/src/repo/pos-mapping.ts`,
 > `/inventory/pos-map` + `/inventory/pos-usage`, 9 unit + 18 integration tests, green. `typecheck` ·
