@@ -43,7 +43,7 @@ describe('T-651 /menu/arrange', () => {
   it('the category and item forms no longer carry a bare Sort order box; they link to Arrange order instead [kills: the number box coming back]', () => {
     expect(Object.keys(MENU_CATEGORY_RULES)).not.toContain('sortOrder');
     expect(Object.keys(MENU_ITEM_EDIT_RULES)).not.toContain('sortOrder');
-    for (const f of ['catalogue/page.tsx', 'items/[id]/page.tsx']) {
+    for (const f of ['page.tsx', 'CategoriesTab.tsx', 'items/[id]/page.tsx']) {
       expect(code(read(f)), f).not.toMatch(/Sort order/);
       expect(code(read(f)), f).toContain('Arrange order');
     }

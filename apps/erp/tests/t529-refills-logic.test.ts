@@ -16,7 +16,7 @@
  *     REFILL_QTY_MAX: number
  *     refillEvent({ personId, sessionId, cart: { itemId: string; qty: number }[], now: Date, newId: () => string }): NewPosEvent
  *       -> { kind: 'refill.requested', personId, occurredAtDevice: now ISO, payload: { sessionId, lines: [{ lineId, menuItemId, qty, addedAtDevice: now ISO }] } }
- *       rows with qty 0 are left out, the rest keep cart order; newId is called once per line, in order; NO price anywhere. An all-zero cart throws 'Pick at least one meat or side.'
+ *       rows with qty 0 are left out, the rest keep cart order; newId is called once per line, in order; NO price anywhere. An all-zero cart throws 'Pick at least one meat or other refill.'
  *     refillRequestInput({ sessionId, cart, newId, now }): { sessionId: string; lines: { lineId: string; menuItemId: string; qty: number }[] }   same rules, for the Server Action
  *   queue.ts
  *     buildRefillRows(tickets: Ticket[], nowMs: number): RefillRow[]
@@ -155,8 +155,8 @@ describe('refillEvent (the tablet\'s outbox kind) and refillRequestInput (the ph
   });
   it('an all-zero (or empty) cart is refused with one sentence', async () => {
     const { refillEvent } = await load('payloads');
-    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat or side.');
-    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [] })).toThrow('Pick at least one meat or side.');
+    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat or other refill.');
+    expect(() => refillEvent({ personId: P, sessionId: S, now: NOW_D, newId: seq('x'), cart: [] })).toThrow('Pick at least one meat or other refill.');
   });
   it('the Server Action input has the same lines and no times or person (the server stamps them)', async () => {
     const { refillRequestInput } = await load('payloads');
@@ -165,7 +165,7 @@ describe('refillEvent (the tablet\'s outbox kind) and refillRequestInput (the ph
   });
   it('the Server Action input refuses an all-zero cart the same way', async () => {
     const { refillRequestInput } = await load('payloads');
-    expect(() => refillRequestInput({ sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat or side.');
+    expect(() => refillRequestInput({ sessionId: S, now: NOW_D, newId: seq('x'), cart: [{ itemId: IT.rePork, qty: 0 }] })).toThrow('Pick at least one meat or other refill.');
   });
 });
 

@@ -73,11 +73,11 @@ describe('T-672 S3 - the Refills tab', () => {
     const w = await world('t672s3-page');
     const html = await render(PAGE, w.c.admin, { search: { store: w.c.storeA, tab: 'refills' } });
     const t = plain(html);
-    expect(t).toContain('MEATS · 1 per order');
-    expect(t).toContain('SIDES · keep a quantity');
+    expect(t).toContain('MEAT REFILLS · 1 per order');
+    expect(t).toContain('OTHER REFILLS · keep a quantity');
     expect(t.indexOf('Pork')).toBeLessThan(t.indexOf('Chicken'));
-    expect(t.indexOf('Beef')).toBeLessThan(t.indexOf('SIDES · keep a quantity'));
-    expect(t.indexOf('SIDES · keep a quantity')).toBeLessThan(t.indexOf('Rice'));
+    expect(t.indexOf('Beef')).toBeLessThan(t.indexOf('OTHER REFILLS · keep a quantity'));
+    expect(t.indexOf('OTHER REFILLS · keep a quantity')).toBeLessThan(t.indexOf('Rice'));
     expect(t).toContain('in 2 packages');
     expect(t).toContain('in 1 package');
     expect(t).toContain('1 flavour');
@@ -93,7 +93,7 @@ describe('T-672 S3 - the Refills tab', () => {
     const t = plain(await render(PAGE, w.c.admin, { search: { store: w.c.storeA, tab: 'refills', show: 'needs' } }));
     expect(t).toContain('Chicken');
     expect(t).not.toContain('Rice');
-    expect(t).not.toContain('MEATS · 1 per order Pork');
+    expect(t).not.toContain('MEAT REFILLS · 1 per order Pork');
   });
 
   it('Meat | Side flips the flag through editMenuItem; staff are refused by the same gate and nothing changes; a non-refill is refused [kills: flag not written / gate missing / any item accepted]', async () => {

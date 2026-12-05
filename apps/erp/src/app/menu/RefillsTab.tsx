@@ -1,6 +1,6 @@
 /**
- * T-672 S3 - the Refills tab: MEATS · 1 per order, then SIDES · keep a quantity. One compact row per refill (two lines on a phone): name, kitchen station (red
- * "Pick a station" when missing), Meat | Side, flavours, "in N packages", status, the on-at-this-store switch, and Edit (the flavours this refill offers).
+ * T-672 S3 - the Refills tab: MEAT REFILLS · 1 per order, then OTHER REFILLS · keep a quantity. One compact row per refill (two lines on a phone): name, kitchen station (red
+ * "Pick a station" when missing), Other refill (tick), flavours, "in N packages", status, the on-at-this-store switch, and Edit (the flavours this refill offers).
  * Everything shared with Packages (row layout, switch, status badge) is the same component.
  */
 import Link from 'next/link';
@@ -22,7 +22,7 @@ function Status({ row }: { row: RefillRow }) {
   return <Badge tone="success" label="Ready" />;
 }
 
-/** The row's controls in PHONE priority order (kitchen station, On switch, Edit); Meat | Side is reached through the ⋯ sheet on a phone. */
+/** The row's controls in PHONE priority order (kitchen station, On switch, Edit); Other refill is reached through the ⋯ sheet on a phone. */
 function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowControl[] {
   return [
     {
@@ -85,7 +85,7 @@ function Group({ title, rows, data, openEdit }: { title: string; rows: RefillRow
               more={{
                 name: r.name,
                 items: [
-                  { key: 'kind', label: 'Kind', value: r.isSide ? 'Side' : 'Meat', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> },
+                  { key: 'kind', label: 'Other refill', value: r.isSide ? 'Yes' : 'No (meat)', node: <KindPick itemId={r.itemId} name={r.name} isSide={r.isSide} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> },
                   { key: 'edit', node: <SheetEditButton id={r.itemId} label="Edit flavours" /> },
                 ] satisfies SheetItem[],
               }}
@@ -106,15 +106,15 @@ export function RefillsTab({ data, rows, openEdit }: { data: OnePageData; rows: 
       <div role="row" className={`hidden border-b border-surface-border pb-1 text-xs font-semibold text-muted ${GRID}`}>
         <span>Refill</span>
         <span>Kitchen</span>
-        <span>Kind</span>
+        <span>Other refill</span>
         <span>Flavours</span>
         <span>Packages</span>
         <span>Status</span>
         <span>{`On at ${data.storeName}`}</span>
         <span />
       </div>
-      <Group title="MEATS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
-      <Group title="SIDES · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />
+      <Group title="MEAT REFILLS · 1 per order" rows={rows.filter((r) => !r.isSide)} data={data} openEdit={openEdit} />
+      <Group title="OTHER REFILLS · keep a quantity" rows={rows.filter((r) => r.isSide)} data={data} openEdit={openEdit} />
       {rows.length === 0 && <p className="py-4 text-sm text-muted">No refills match.</p>}
       {rows.length > 0 && (
         <p className="pt-2 text-xs text-muted">
