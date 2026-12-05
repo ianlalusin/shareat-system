@@ -505,11 +505,11 @@ export async function listRefillableTables(tx: Tx, actor: Actor, input: { storeI
   const at = { storeId: input.storeId };
   if (!(await can(tx, actor, 'request_pos_refill', at)) && !(await can(tx, actor, 'confirm_pos_heads', at))) await authorize(tx, actor, 'request_pos_refill', at);
   // One row per table. A table may hold more than one package variant: `packageVariantIds` has every one (first line first), `packageVariantId` is the first.
-  const byTable = new Map<string, { sessionId: string; standNumber: number; standName: string | null; packageVariantId: string; packageVariantIds: string[]; seatFlavours: string[]; seatFlavourIds: string[]; headsCashier: number; headsServer: number | null }>();
+  const byTable = new Map<string, { sessionId: string; standNumber: number; standName: string | null; packageVariantId: string; packageVariantIds: string[]; seatFlavours: string[]; seatFlavourIds: string[]; headsCashier: number; headsServer: number | null; packageName: string; openedAt: string }>();
   for (const r of await posV2Repo.listRefillableTables(tx, actor.orgId, input.storeId)) {
     if (r.packageVariantId === null) continue;
     const have = byTable.get(r.sessionId);
-    if (!have) byTable.set(r.sessionId, { sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName, packageVariantId: r.packageVariantId, packageVariantIds: [r.packageVariantId], seatFlavours: addFlavours([], r.seatFlavours), seatFlavourIds: [...new Set(r.seatFlavourIds)], headsCashier: r.headsCashier, headsServer: r.headsServer });
+    if (!have) byTable.set(r.sessionId, { sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName, packageVariantId: r.packageVariantId, packageVariantIds: [r.packageVariantId], seatFlavours: addFlavours([], r.seatFlavours), seatFlavourIds: [...new Set(r.seatFlavourIds)], headsCashier: r.headsCashier, headsServer: r.headsServer, packageName: r.packageName, openedAt: r.openedAt.toISOString() });
     else {
       if (!have.packageVariantIds.includes(r.packageVariantId)) have.packageVariantIds.push(r.packageVariantId);
       addFlavours(have.seatFlavours, r.seatFlavours);

@@ -844,6 +844,9 @@ export async function listRefillableTables(tx: Tx, orgId: string, storeId: strin
       standName: posStands.name,
       headsCashier: tableSessions.headsCashier,
       headsServer: tableSessions.headsServer,
+      /** T-681: v1's server card shows the package name and how long the table has been seated ("Waiting 2m" / elapsed). */
+      packageName: tableSessionLines.name,
+      openedAt: tableSessions.openedAtDevice,
       packageVariantId: tableSessionLines.menuItemVariantId,
       /** T-653: the ids of the same options, in the same order: with ONE flavour list, a package's pick and a refill's pill are the same value row. */
       seatFlavourIds: sql<string[]>`coalesce((select array_agg(${menuOptionValues.id}::text order by ${menuOptionValues.sortOrder}, ${menuOptionValues.name}) from ${menuOptionValues} where ${menuOptionValues.orgId} = ${tableSessionLines.orgId} and ${menuOptionValues.id} = any(${tableSessionLines.optionValueIds}) and ${menuOptionValues.optionGroupId} in (select ${menuOptionGroups.id} from ${menuOptionGroups} where ${menuOptionGroups.orgId} = ${tableSessionLines.orgId} and ${menuOptionGroups.role} = 'flavours')), '{}'::text[])`,

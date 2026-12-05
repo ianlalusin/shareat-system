@@ -12,14 +12,13 @@ import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useMenuMeta } from '../_kitchen/use-menu-meta';
-import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
 import { confirmHeadsAction } from '../refills/actions';
 import { refillAccess } from './access';
 import { addonAccess } from './addons';
 import { CountSheet } from './CountSheet';
 import { PhoneAddons } from './PhoneAddons';
 import { RefillSheet } from './RefillSheet';
-import { refillTables, type RefillTable, type RefillTableSource } from './tables';
+import { refillTables, seatedFor, type RefillTable, type RefillTableSource } from './tables';
 import type { HeadsSource } from './heads';
 
 const CLOCK_MS = 15_000;
@@ -45,12 +44,6 @@ export function Refills() {
     const heads = new Map((rawTables ?? []).map((r) => [r.sessionId, r.headsServer]));
     return refillTables(rawTables ?? []).map((t) => ({ ...t, counted: heads.get(t.sessionId) ?? null }));
   }, [rawTables]);
-  const snapshotMenu = pos?.ordersSnapshot?.menu ?? null;
-  const packageName = (t: RefillTable): string | null => {
-    if (!snapshotMenu) return null;
-    const items = asStoreMenu(snapshotMenu as MenuLike).items;
-    return items.find((i) => i.variants.some((v) => v.id === t.packageVariantId))?.name ?? null;
-  };
 
   useEffect(() => {
     setNow(Date.now());
@@ -122,8 +115,9 @@ export function Refills() {
                     ) : (
                       <button type="button" data-erp-size="free" className={COUNT_CARD} disabled={!access.canConfirmHeads} aria-label={`${t.label}, tap to count guests`} onClick={() => show(t, 'count')}>
                         <span className="block text-lg font-bold">{shortOf(t)}</span>
-                        {packageName(t) ? <span className="block text-sm">{packageName(t)}</span> : null}
-                        <span className="block text-sm font-semibold">{access.canConfirmHeads ? 'Tap to count' : 'Count this table on a phone'}</span>
+                        {t.packageName ? <span className="block text-sm">{t.packageName}</span> : null}
+                        {seatedFor(t.openedAt, now) ? <span className="block text-sm">{`Waiting ${seatedFor(t.openedAt, now)}`}</span> : null}
+                        <span className="block text-sm font-semibold">Tap to count</span>
                       </button>
                     )}
                   </li>
@@ -139,7 +133,7 @@ export function Refills() {
                   <li key={t.sessionId} data-table={t.sessionId} className={`space-y-3 rounded-2xl border border-surface-border bg-surface p-3 ${open?.sessionId === t.sessionId ? 'sm:col-span-full' : ''}`}>
                     <div>
                       <p className="text-lg font-bold">{`${t.label} · ${t.counted} pax`}</p>
-                      {packageName(t) ? <p className="text-sm text-muted">{packageName(t)}</p> : null}
+                      {t.packageName || seatedFor(t.openedAt, now) ? <p className="text-sm text-muted">{[t.packageName, seatedFor(t.openedAt, now)].filter(Boolean).join(' · ')}</p> : null}
                     </div>
                     <div className="flex gap-2">
                       <button type="button" data-erp-size="free" className={ACT} disabled={!access.canAsk} aria-label={`Refill, ${t.label}`} onClick={() => show(t, 'refill')}>

@@ -48,3 +48,8 @@ export function flavoursLedBy<F extends { id?: string; name: string }>(flavours:
   const tagged = flavours.map((flavour) => ({ flavour, seat: (flavour.id !== undefined && seatIds.has(flavour.id)) || seat.has(norm(flavour.name)) }));
   return [...tagged.filter((t) => t.seat), ...tagged.filter((t) => !t.seat)];
 }
+
+/** T-681 (Ian: "Other refill" is the side flag): a side (rice, cheese) is listed ONLY on the Other refill tab, never among the meats. */
+export function splitRefills(meats: readonly RefillMeat[]): { meats: RefillMeat[]; other: RefillMeat[] } {
+  return { meats: meats.filter((m) => !m.isSide), other: meats.filter((m) => m.isSide) };
+}

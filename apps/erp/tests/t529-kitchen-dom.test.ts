@@ -10,7 +10,6 @@
  *     Without canServe (read-only): NO button of either kind anywhere.
  *   apps/erp/src/app/pos/_kitchen/StationChips.tsx    StationChips({ chips: { id: string | null; label: string }[]; selected: string | null; onSelect(id: string | null): void })
  *     one <button> per chip, text = label, aria-pressed="true" on the selected one only.
- *   apps/erp/src/app/pos/_refills/RefillStandRow.tsx   RefillStandRow({ tables: RefillTable[]; selectedSessionId: string | null; onSelect(sessionId: string): void })
  *     the SAME contract as t528-stand-picker-dom.test.ts (row 448): <section aria-label="Stand"> whose container's DIRECT children are the stand buttons (aria-label "Stand N"),
  *     one row (flex, no wrap/grid), overflow-x-auto, snap-x + snap-mandatory, buttons snap-start + min-h-12 + min-w-12, aria-pressed on the chosen one,
  *     scrollIntoView({ inline: 'nearest' }) on the chosen / arrow-moved button, arrow keys stop at both ends.
@@ -171,63 +170,3 @@ describe('StationChips', () => {
   });
 });
 
-describe('RefillStandRow (row 448: one sliding row, any number of stands)', () => {
-  const TABLES = Array.from({ length: 30 }, (_, i) => ({ sessionId: id(8200 + i + 1), standNumber: i + 1, label: `Stand ${i + 1}`, packageVariantId: id(930) }));
-  let spy: ReturnType<typeof vi.fn>;
-  let picked: string[];
-  beforeEach(async () => {
-    spy = vi.fn();
-    picked = [];
-    (HTMLElement.prototype as unknown as { scrollIntoView: unknown }).scrollIntoView = spy;
-    const { RefillStandRow } = await load('_refills/RefillStandRow');
-    await render(createElement(RefillStandRow, { tables: TABLES, selectedSessionId: null, onSelect: (s: string) => picked.push(s) }));
-  });
-  const buttons = () => [...host.querySelectorAll<HTMLButtonElement>('section[aria-label="Stand"] button')].filter((b) => /^Stand \d+/.test(b.getAttribute('aria-label') ?? ''));
-  const stand = (n: number) => buttons().find((b) => new RegExp(`^Stand ${n}(,|$)`).test(b.getAttribute('aria-label') ?? ''))!;
-
-  it('renders all 30 as direct children of ONE container, in one row (no wrap, no grid)', () => {
-    expect(buttons()).toHaveLength(30);
-    const container = buttons()[0]!.parentElement!;
-    expect(new Set(buttons().map((b) => b.parentElement)).size).toBe(1);
-    const t = tokens(container);
-    expect(t).toContain('flex');
-    for (const bad of ['flex-wrap', 'flex-wrap-reverse', 'flex-col', 'grid']) expect(t, bad).not.toContain(bad);
-    expect(new Set(buttons().map((b) => b.offsetTop)).size).toBe(1);
-  });
-  it('slides and snaps: overflow-x-auto, snap-x snap-mandatory on the row; snap-start and 48 px targets on every stand', () => {
-    const container = buttons()[0]!.parentElement!;
-    const t = tokens(container);
-    expect(t.includes('overflow-x-auto') || container.style.overflowX === 'auto').toBe(true);
-    expect((t.includes('snap-x') && t.includes('snap-mandatory')) || /x\s+mandatory/.test(container.style.getPropertyValue('scroll-snap-type'))).toBe(true);
-    for (const b of buttons()) {
-      expect(tokens(b).includes('snap-start') || b.style.getPropertyValue('scroll-snap-align') === 'start', b.getAttribute('aria-label')!).toBe(true);
-      expect(tokens(b).some((c) => /^min-h-(12|14|16|20|24)$/.test(c)), `${b.getAttribute('aria-label')} height`).toBe(true);
-      expect(tokens(b).some((c) => /^min-w-(12|14|16|20|24)$/.test(c)), `${b.getAttribute('aria-label')} width`).toBe(true);
-    }
-  });
-  it('choosing stand 27 reports THAT table and scrolls that button into view with inline: nearest', async () => {
-    await click(stand(27));
-    expect(picked).toEqual([TABLES[26]!.sessionId]);
-    const at = spy.mock.contexts.findIndex((c) => c === stand(27));
-    expect(at, 'scrollIntoView was called on the stand 27 button').toBeGreaterThan(-1);
-    expect(spy.mock.calls[at]![0]).toMatchObject({ inline: 'nearest' });
-  });
-  it('arrow keys move along the row and stop at both ends', async () => {
-    await click(stand(3));
-    await key(stand(3), 'ArrowRight');
-    expect(picked.at(-1)).toBe(TABLES[3]!.sessionId); // stand 4
-    await click(stand(30));
-    const before = picked.length;
-    await key(stand(30), 'ArrowRight');
-    expect(picked.slice(before).every((s) => s === TABLES[29]!.sessionId)).toBe(true);
-    await click(stand(1));
-    const before2 = picked.length;
-    await key(stand(1), 'ArrowLeft');
-    expect(picked.slice(before2).every((s) => s === TABLES[0]!.sessionId)).toBe(true);
-  });
-  it('the chosen stand shows aria-pressed="true" (selection comes from the prop)', async () => {
-    const { RefillStandRow } = await load('_refills/RefillStandRow');
-    await render(createElement(RefillStandRow, { tables: TABLES, selectedSessionId: TABLES[11]!.sessionId, onSelect: () => undefined }));
-    expect(buttons().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent)).toEqual(['12']);
-  });
-});

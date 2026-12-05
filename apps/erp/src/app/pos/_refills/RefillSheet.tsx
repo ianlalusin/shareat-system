@@ -16,7 +16,7 @@ import { SoldOutControl } from '../_shell/SoldOutControl';
 import { blocksVariant } from '../_shell/sold-out-client';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { requestRefillAction } from '../refills/actions';
-import { flavoursLedBy, type RefillMeat } from './meats';
+import { flavoursLedBy, splitRefills, type RefillMeat } from './meats';
 import { refillEvent, refillRequestInput, splitCart, stepQty } from './payloads';
 import type { RefillTable } from './tables';
 
@@ -45,8 +45,7 @@ export function RefillSheet({ table, meats, now, onClose, onSent }: { table: Ref
   const pendingIds = useRef<string[]>([]);
   if (!pos) return null;
   const storeId = pos.storeId;
-  const meatRows = meats.filter((m) => !m.isSide);
-  const otherRows = meats.filter((m) => m.isSide);
+  const { meats: meatRows, other: otherRows } = splitRefills(meats);
   const sideMax = pos.ordersSnapshot?.refillSideMax ?? 1;
   const picked = meats.reduce((n, m) => n + (qtys[m.itemId] ?? 0), 0);
   const flavourOf = (m: RefillMeat) => m.flavours.find((f) => f.id === flavours[m.itemId])?.id ?? null;

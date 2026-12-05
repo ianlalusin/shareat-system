@@ -1,12 +1,10 @@
 GET
 POST
-RefillStandRow
 __setPhase5AvailableForTests
 acknowledgeFaceNotice
 acknowledgementHistory
 activateTerminal
 addUsageLine
-addonTables
 adjudicateRange
 allocationsFor
 applyCreditAction
@@ -15,7 +13,6 @@ assetsMissingCapitalisation
 branchOrderDetail
 buildCoverageReport
 buildPlan
-buildRefillRows
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
@@ -53,7 +50,6 @@ getStoreChannelSettlementConfig
 hasFingerprint
 hasOtherActiveAdmin
 hasUnroutedFloatsForStore
-headsRows
 isConvertibleUnit
 isHeaderCode
 isStartDecisionMaterial

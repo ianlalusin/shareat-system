@@ -17,7 +17,7 @@ vi.mock('../src/app/pos/refills/actions', () => ({ requestRefillAction: (...a: u
 
 import { Refills, CHANGE_SOON } from '../src/app/pos/_refills/Refills';
 import { NO_FLAVOUR_ON_SALE } from '../src/app/pos/_refills/RefillSheet';
-import { refillMeats } from '../src/app/pos/_refills/meats';
+import { refillMeats, splitRefills } from '../src/app/pos/_refills/meats';
 import { FLAVOURS_OFF_WARNING, flavoursOffEverywhere } from '../src/app/menu/stores/[storeId]/flavour-warning';
 import { PosContext, type PosContextValue } from '../src/app/pos/_shell/pos-context';
 
@@ -112,9 +112,32 @@ describe('the table cards (v1 steps 1-3)', () => {
     expect(host.querySelector('[data-line]')).toBeNull();
   });
 
-  it('a paired tablet cannot count (the count is a phone Server Action): the red card does not open', async () => {
+  it('a paired tablet online CAN count (v1: any signed-in device that may count) [kills: tablet card stays disabled]', async () => {
+    ACT.confirmHeads.mockResolvedValue({ ok: true, wrote: true });
     await show(ctx({ paired: true }));
-    expect(by('Stand 7, tap to count guests')!.disabled).toBe(true);
+    expect(by('Stand 7, tap to count guests')!.disabled).toBe(false);
+    await click(by('Stand 7, tap to count guests'));
+    await click(key('5'));
+    await click(btn(/^Verify$/)!);
+    await flush();
+    expect(ACT.confirmHeads).toHaveBeenCalledWith({ storeId: STORE, sessionId: T7.sessionId, headsServer: 5 });
+  });
+
+  it('a person who may NOT count (no confirm_pos_heads) cannot, on a phone or a tablet; the card never says "on a phone" [kills: capability ignored / old phone sentence]', async () => {
+    for (const paired of [false, true]) {
+      await show(ctx({ paired, held: new Set(['request_pos_refill']) }));
+      expect(by('Stand 7, tap to count guests')!.disabled).toBe(true);
+      expect(host.textContent).not.toMatch(/on a phone/i);
+    }
+  });
+
+  it('v1 card facts: the red card shows the package name and "Waiting Nm"; the open card shows package and how long [kills: card without package / without elapsed time]', async () => {
+    const opened = new Date(Date.now() - 125_000).toISOString();
+    await show(ctx({ refillTables: [{ ...T7, packageName: 'Unli Pork', openedAt: opened }, { ...T3, packageName: 'Unli Pork', openedAt: new Date(Date.now() - 3_900_000).toISOString() }] }));
+    const red = by('Stand 7, tap to count guests')!.textContent ?? '';
+    expect(red).toContain('Unli Pork');
+    expect(red).toMatch(/Waiting 2m/);
+    expect(host.querySelector('[data-table="' + T3.sessionId + '"]')!.textContent).toMatch(/Unli Pork · 1h 05m/);
   });
 });
 
@@ -189,6 +212,24 @@ describe('the refill form (v1 step 4) and the flavours (S1)', () => {
     await flush();
     const lines = (ACT.requestRefill.mock.calls[0]![0] as { lines: { menuItemId: string; qty: number }[] }).lines;
     expect(lines.map((l) => [l.menuItemId, l.qty])).toEqual([[IT.reBulgogi, 2]]);
+  });
+});
+
+describe('Meats and Other refill never mix (Ian, 5 Dec: an Other refill item is listed ONLY under its own tab)', () => {
+  const menu: StoreMenuV2 = { ...MENU, items: MENU.items.map((i) => (i.id === IT.reBulgogi ? { ...i, refillIsSide: true } : i)) };
+  it('splitRefills keeps a side out of the meats and every meat out of Other [kills: side listed under Meats]', () => {
+    const all = refillMeats(menu, VAR.unli);
+    const { meats, other } = splitRefills(all);
+    expect(other.map((m) => m.itemId)).toEqual([IT.reBulgogi]);
+    expect(meats.map((m) => m.itemId)).not.toContain(IT.reBulgogi);
+    expect(meats.length + other.length).toBe(all.length);
+  });
+  it('on screen: the side is not among the Meats list and is on the Other refill tab', async () => {
+    await show(ctx({}, menu));
+    await click(by('Refill, Stand 3'));
+    expect(meatBtn('Chicken bulgogi')).toBeUndefined();
+    await click(btn(/^Other refill$/)!);
+    expect(host.querySelector('ul[aria-label^="Other refills"]')!.textContent).toContain('Chicken bulgogi');
   });
 });
 
