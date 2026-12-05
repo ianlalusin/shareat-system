@@ -39,7 +39,7 @@ export default async function PosReservationsPage({ searchParams }: { searchPara
       {rows.length > 0 ? (
         <>
           <p className="text-sm text-muted">Deposits held now: <strong>{peso(held)}</strong></p>
-          <Table>
+          <Table dense>
             <thead>
               <tr>
                 <Th>Customer</Th>

@@ -54,13 +54,13 @@ export function StorePicker({ stores, currentId, basePath, param = 'store', para
         </nav>
       )}
       {stores.length >= SEARCH_MIN && (
-        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a store" aria-label="Find a store" className="min-h-11 w-full rounded-[12px] border border-field-border bg-field px-3 text-sm sm:w-auto sm:min-w-48" />
+        <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a store" aria-label="Find a store" className="min-h-11 w-full rounded-[12px] border border-field-border bg-field px-4 text-sm sm:w-auto sm:min-w-48" />
       )}
       <select
         aria-label="Store"
         value={currentId}
         onChange={(e) => router.push(hrefOf(e.target.value))}
-        className={`min-h-11 rounded-[12px] border border-field-border bg-field px-3 font-semibold ${pill ? 'sm:hidden' : ''}`}
+        className={`min-h-11 rounded-[12px] border border-field-border bg-field px-4 font-semibold ${pill ? 'sm:hidden' : ''}`}
       >
         {shown.map((s) => (
           <option key={s.id} value={s.id}>

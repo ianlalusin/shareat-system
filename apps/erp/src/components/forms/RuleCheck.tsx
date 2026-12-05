@@ -83,7 +83,7 @@ export function RuleCheck({ id, facts: given }: { id: string; facts?: unknown })
     <p
       aria-live="polite"
       data-rule-check={id}
-      className={verdict ? `mt-1 flex items-start gap-1.5 text-xs ${isBlock ? 'text-danger' : 'text-warning-ink'}` : undefined}
+      className={verdict ? `mt-1 flex items-start gap-2 text-xs ${isBlock ? 'text-danger' : 'text-warning-ink'}` : undefined}
     >
       {verdict ? (
         <>

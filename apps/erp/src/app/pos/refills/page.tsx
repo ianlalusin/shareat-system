@@ -3,7 +3,7 @@ import { Page } from '@/components/shell/Page';
 import { Refills } from '../_refills/Refills';
 import { storeRefused } from '../lib';
 
-export const metadata = { title: 'Refills — Shareat POS' };
+export const metadata = { title: 'Server — Shareat POS' };
 export const dynamic = 'force-dynamic';
 
 /** T-526 R1: /pos/refills needs `request_pos_refill`. A requested `?storeId` must be a store this person holds it at (a layout cannot read searchParams). T-529: the screen itself. */

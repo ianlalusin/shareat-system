@@ -6,7 +6,7 @@
  * The tablet does NOT use these: it sends `refill.requested` through the outbox. A domain refusal comes back as a RESULT, never a thrown error.
  */
 import { can } from '@shareat/auth';
-import { addLines, confirmHeads, loadStoreMenu, requestRefill, unlockHeads } from '@shareat/domain';
+import { addLines, confirmHeads, correctHeads, loadStoreMenu, requestRefill, unlockHeads } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -36,6 +36,19 @@ export async function confirmHeadsAction(input: { storeId: string; sessionId: st
   if ('error' in store) return { ok: false, error: store.error };
   try {
     const r = await withOrgPrincipal(actor.orgId, (tx) => confirmHeads(tx, actor, { storeId: store.storeId, pairingId: null, sessionId: input.sessionId, headsServer: input.headsServer }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-681 H1 - the cashier corrects the guest count of a counted table (up or down). Online only; the domain judges `record_sale`, the 8-character reason and the package rules, and audits it. */
+export async function correctHeadsAction(input: { storeId: string; sessionId: string; heads: number; reason: string }): Promise<WriteResult> {
+  const actor = await requireActor('/pos');
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => correctHeads(tx, actor, { storeId: store.storeId, pairingId: null, sessionId: input.sessionId, heads: input.heads, reason: input.reason }));
     return { ok: true, wrote: r.wrote };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };

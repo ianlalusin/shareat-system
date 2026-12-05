@@ -11,6 +11,9 @@ export interface RefillTableSource {
   /** T-655: the table's optional name (the label shows it instead of the number). */
   standName?: string | null;
   mode?: string;
+  /** T-681: the package line's name and when the table was seated (v1's server card: package name, "Waiting 2m" / elapsed). */
+  packageName?: string | null;
+  openedAt?: string | null;
   packageVariantId?: string | null;
   /** Every package variant the table holds (T-524 `listRefillableTables`). Absent: just `packageVariantId`. */
   packageVariantIds?: string[];
@@ -30,6 +33,8 @@ export interface RefillTable {
   standName: string | null;
   label: string;
   packageVariantId: string;
+  packageName?: string;
+  openedAt?: string;
   /** Present when the server listed every package on the table; the picker offers the meats of ALL of them. */
   packageVariantIds?: string[];
   /** T-643: the table's seating flavours; they lead the flavour pills (v1 sorts, never limits). */
@@ -48,7 +53,15 @@ export function refillTables(rows: readonly RefillTableSource[], packageVariantB
     const packageVariantId = packageVariantBySession ? packageVariantBySession[r.sessionId] : r.packageVariantId;
     if (r.mode === 'take_out' || r.standNumber === null || !packageVariantId) continue;
     const all = !packageVariantBySession && r.packageVariantIds && r.packageVariantIds.length > 0 ? { packageVariantIds: r.packageVariantIds } : {};
-    out.push({ sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName ?? null, label: standLabel({ number: r.standNumber, name: r.standName }), packageVariantId, seatFlavours: r.seatFlavours ?? [], seatFlavourIds: r.seatFlavourIds ?? [], ...(r.pacing ? { pacing: r.pacing } : {}), ...(r.timings ? { timings: r.timings } : {}), ...(r.served && r.served.total > 0 ? { served: r.served } : {}), ...all });
+    out.push({ sessionId: r.sessionId, standNumber: r.standNumber, standName: r.standName ?? null, label: standLabel({ number: r.standNumber, name: r.standName }), packageVariantId, ...(r.packageName ? { packageName: r.packageName } : {}), ...(r.openedAt ? { openedAt: r.openedAt } : {}), seatFlavours: r.seatFlavours ?? [], seatFlavourIds: r.seatFlavourIds ?? [], ...(r.pacing ? { pacing: r.pacing } : {}), ...(r.timings ? { timings: r.timings } : {}), ...(r.served && r.served.total > 0 ? { served: r.served } : {}), ...all });
   }
   return out.sort((a, b) => a.standNumber - b.standNumber);
+}
+
+/** T-681 (v1 SessionCard): minutes since the table was seated, "2m" under an hour, "1h 05m" after. Null while the clock or the seating time is unknown. */
+export function seatedFor(openedAt: string | null | undefined, nowMs: number): string | null {
+  const at = openedAt ? Date.parse(openedAt) : NaN;
+  if (!Number.isFinite(at) || nowMs <= 0) return null;
+  const min = Math.max(0, Math.floor((nowMs - at) / 60_000));
+  return min < 60 ? `${min}m` : `${Math.floor(min / 60)}h ${String(min % 60).padStart(2, '0')}m`;
 }

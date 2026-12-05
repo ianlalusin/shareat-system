@@ -154,7 +154,7 @@ describe('Kitchen', () => {
 });
 
 describe('Refills', () => {
-  const TABLE = { sessionId: id(7201), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: null };
+  const TABLE = { sessionId: id(7201), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: 2 };
   const phone = (tables: unknown[] = [TABLE]) => ctx({ refillTables: tables, held: new Set(['request_pos_refill']) });
   const byLabel = (label: string) => host.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement;
   // T-670: a meat is a toggle button named after it (selected = one); only a side has - / +.
@@ -165,7 +165,7 @@ describe('Refills', () => {
   it('a send that fails on the network and is sent again carries the SAME line ids; after a success a new request gets new ids', async () => {
     ACT.requestRefill.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
     await show(phone(), createElement(Refills));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
     await click(meat('Chicken bulgogi'));
     await click(send());
@@ -187,7 +187,7 @@ describe('Refills', () => {
   it('changing the cart between the failure and the resend starts new ids (the resend is a different request)', async () => {
     ACT.requestRefill.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
     await show(phone(), createElement(Refills));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
     await click(send());
     await flush();
@@ -200,7 +200,7 @@ describe('Refills', () => {
   it('a refusal from the server is shown as its sentence', async () => {
     ACT.requestRefill.mockResolvedValue({ ok: false, error: "Pork belly is not a refill of this table's package." });
     await show(phone(), createElement(Refills));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
     await click(send());
     await flush();
@@ -209,14 +209,14 @@ describe('Refills', () => {
 
   it('a table holding two packages offers the meats of BOTH, a shared meat once', async () => {
     await show(phone([{ ...TABLE, packageVariantIds: [VAR.unli, VAR.premium] }]), createElement(Refills));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     const names = [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button:first-child')].map((s) => s.textContent).sort();
     expect(names).toEqual(['Beef brisket', 'Chicken bulgogi', 'Lettuce', 'Pork belly']);
   });
 
   it('with one package only that package\'s meats show', async () => {
     await show(phone(), createElement(Refills));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     const names = [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button:first-child')].map((s) => s.textContent).sort();
     expect(names).toEqual(['Beef brisket', 'Chicken bulgogi', 'Pork belly']);
   });

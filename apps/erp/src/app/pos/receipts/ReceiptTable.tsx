@@ -57,7 +57,7 @@ export function ReceiptTable({ label, rows, showDate, paired, storeId, tenders, 
   const open = rows.find((r) => r.receiptId === openId) ?? null;
   return (
     <>
-      <Table label={label}>
+      <Table dense label={label}>
         <thead>
           <tr>
             <Th>Receipt no</Th>

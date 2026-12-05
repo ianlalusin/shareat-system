@@ -398,12 +398,12 @@ const QUIET_BTN =
 /** T-589 B2: the saved values, read-only. Two columns from `sm` up; label above value on a phone. */
 export function RecordSummary({ rows }: { rows: ReadonlyArray<SummaryRow> }) {
   return (
-    <dl className="mb-3 grid grid-cols-1 gap-x-6 gap-y-0.5 text-sm sm:grid-cols-[max-content_1fr] sm:gap-y-1">
+    <dl className="mb-4 grid grid-cols-1 gap-x-4 gap-y-0.5 text-sm sm:grid-cols-[max-content_1fr] sm:gap-y-1">
       {rows.map((r, i) => {
         const text = r.value?.trim();
         return (
           <Fragment key={`${r.label}-${i}`}>
-            <dt className="mt-1.5 text-neutral-600 sm:mt-0 dark:text-neutral-400">{r.label}</dt>
+            <dt className="mt-1 text-neutral-600 sm:mt-0 dark:text-neutral-400">{r.label}</dt>
             <dd className={text ? 'whitespace-pre-line break-words' : 'text-muted italic'}>{text || 'Not set'}</dd>
           </Fragment>
         );

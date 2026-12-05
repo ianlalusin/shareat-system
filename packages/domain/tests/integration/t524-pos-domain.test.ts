@@ -424,11 +424,12 @@ async function unconfirmedSession(f: Fx, heads = 4) {
   return { ...s, pkgLine: lineIds[0]!, porkLine: lineIds[1]! };
 }
 /** unli x heads (449.00 each) + pork x2 (250.00 each). */
-async function fullSession(f: Fx, heads = 4) {
+async function fullSession(f: Fx, heads = 4, counted = true) {
   const s = await open(f, { heads });
   const { lineIds } = await add(f, s.sessionId, [{ item: f.menu.unli, qty: heads }, { item: f.menu.pork, qty: 2 }]);
   // T-671 S1: a package table is billed only after a server has counted the heads (v1). `fullSession` is a table whose server counted what the cashier seated; `unconfirmedSession` is the one that did not.
-  await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId: s.sessionId, headsServer: heads }));
+  // T-681 S2: the first count is direct and then LOCKED, so a test that makes its OWN first count asks for `counted = false`.
+  if (counted) await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.admin, { storeId: f.storeId, pairingId: null, sessionId: s.sessionId, headsServer: heads }));
   return { ...s, pkgLine: lineIds[0]!, porkLine: lineIds[1]! };
 }
 
@@ -790,7 +791,7 @@ describe('R4 / test 4 - addLines: the server\'s menu decides', () => {
 describe('R5 / test 5 - heads, and the package line that follows them', () => {
   it('billed heads = greatest(heads_cashier, heads_server): a server count below the cashier\'s changes nothing on the bill', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await fullSession(f, 4, false);
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 3 }));
     expect((await sessionRow(s.sessionId)).heads_server).toBe(3);
     expect((await liveLines(s.sessionId)).filter((l) => l.kind === 'package').map((l) => [l.id, l.qty])).toEqual([[s.pkgLine, 4]]);
@@ -798,7 +799,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('a higher server count re-makes the package line: old cancelled, new queued at the new qty; the dish line is untouched; heads_changed audited', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await fullSession(f, 4, false);
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 6 }));
     const all = await linesOf(s.sessionId);
     expect(all.find((l) => l.id === s.pkgLine)!.kitchen_status).toBe('cancelled');
@@ -810,7 +811,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('the cashier raising heads past the server\'s count re-makes it too (setHeadsCashier, record_sale)', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await fullSession(f, 4, false);
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 6 }));
     await asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 7 }));
     expect((await sessionRow(s.sessionId)).heads_cashier).toBe(7);
@@ -819,7 +820,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('a package line that was already SERVED is not re-made: it stays, and the difference goes on a new package line', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await fullSession(f, 4, false);
     await asOrg(f.orgId, (tx) => P.serveLine(tx, f.kitchen, { storeId: f.storeId, pairingId: f.pairingId, lineId: s.pkgLine, servedAtDevice: nowIso() }));
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 6 }));
     const pk = (await linesOf(s.sessionId)).filter((l) => l.kind === 'package');
@@ -831,7 +832,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('discounts on the cancelled package line are removed with it; the new line starts with none', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await fullSession(f, 4, false);
     const { discountId } = await senior(f, s.pkgLine, 1);
     await asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 6 }));
     const [d] = await discountsOf(s.pkgLine);
@@ -878,7 +879,7 @@ describe('R5 / test 5 - heads, and the package line that follows them', () => {
 
   it('heads can only change while the session is open', async () => {
     const f = await fixture();
-    const s = await fullSession(f, 4);
+    const s = await fullSession(f, 4, false);
     await asOrg(f.orgId, (tx) => P.voidUnpaidSession(tx, f.admin, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, reason: 'Walked out', voidedAtDevice: nowIso(), offline: false }));
     await expectRefusal(asOrg(f.orgId, (tx) => P.confirmHeads(tx, f.server, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsServer: 9 })));
     await expectRefusal(asOrg(f.orgId, (tx) => P.setHeadsCashier(tx, f.counter, { storeId: f.storeId, pairingId: f.pairingId, sessionId: s.sessionId, headsCashier: 9 })));
@@ -1689,8 +1690,8 @@ describe('R2 - the three new capabilities: every ✅ has its ✗', () => {
     for (const who of [f.counter, f.kitchen, f.bare, f.managerOther]) await expectAuthRefusal(confirm(who, 5));
     expect((await sessionRow(s.sessionId)).heads_server).toBeNull();
     await confirm(f.server, 5);
-    await confirm(f.manager, 6);
-    expect((await sessionRow(s.sessionId)).heads_server).toBe(6);
+    await confirm(f.manager, 5); // T-681 S2: a second count of the same number is a replay; a different one is refused (t681)
+    expect((await sessionRow(s.sessionId)).heads_server).toBe(5);
   });
 
   it('serve_pos_ticket: a kitchen hand, a server and a manager may; a counter cashier, nobody-at-all and a manager of another store may not', async () => {

@@ -12,6 +12,8 @@ export interface RefillMeat {
   name: string;
   flavours: { id: string; name: string }[];
   flavourRequired: boolean;
+  /** T-681 S1: the meat HAS flavour links but none is on sale at this store (no store offer row). The screen says so instead of staying silent. */
+  flavoursNotOnSale: boolean;
   /** The size a refill request is made at (the server resolves the default size too): a sold-out mark greys the meat only when it is whole-item or on THIS size. */
   defaultVariantId: string | null;
   /** T-670: a side (rice, cheese) keeps a quantity; a meat is one per request. */
@@ -30,7 +32,7 @@ export function refillMeats(menu: MenuLike, packageVariantId: string): RefillMea
     // T-670 S4 (Ian, 2 Dec 2026: "Only flavours the package allows"): the meat's flavours that THIS package also allows; a package with NO flavour links = no limit, the meat's own flavours (v1; BOSS audit ruling).
     const pkg = packageFlavours(variant);
     const onSale = groups.map((g) => ({ min: g.minSelections, values: refillFlavoursFor(g.values.filter((v) => v.channels.store.orderable), pkg) })).filter((g) => g.values.length > 0);
-    return [{ itemId, name: item.name, flavours: onSale.flatMap((g) => g.values.map((v) => ({ id: v.id, name: v.name }))), flavourRequired: onSale.some((g) => g.min > 0), defaultVariantId: defaultVariant?.id ?? null, isSide: item.refillIsSide === true }];
+    return [{ itemId, name: item.name, flavours: onSale.flatMap((g) => g.values.map((v) => ({ id: v.id, name: v.name }))), flavourRequired: onSale.some((g) => g.min > 0), flavoursNotOnSale: !item.refillIsSide && groups.length > 0 && groups.every((g) => !g.values.some((v) => v.channels.store.orderable)), defaultVariantId: defaultVariant?.id ?? null, isSide: item.refillIsSide === true }];
   });
 }
 
@@ -45,4 +47,9 @@ export function flavoursLedBy<F extends { id?: string; name: string }>(flavours:
   const seatIds = new Set(seatFlavourIds);
   const tagged = flavours.map((flavour) => ({ flavour, seat: (flavour.id !== undefined && seatIds.has(flavour.id)) || seat.has(norm(flavour.name)) }));
   return [...tagged.filter((t) => t.seat), ...tagged.filter((t) => !t.seat)];
+}
+
+/** T-681 (Ian: "Other refill" is the side flag): a side (rice, cheese) is listed ONLY on the Other refill tab, never among the meats. */
+export function splitRefills(meats: readonly RefillMeat[]): { meats: RefillMeat[]; other: RefillMeat[] } {
+  return { meats: meats.filter((m) => !m.isSide), other: meats.filter((m) => m.isSide) };
 }

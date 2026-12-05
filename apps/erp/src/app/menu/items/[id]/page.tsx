@@ -169,7 +169,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         {data.offers.length === 0 ? (
           <p className="text-sm text-muted">No price has been set for this item at your stores yet.</p>
         ) : (
-          <Table>
+          <Table dense>
             <thead>
               <tr>
                 <Th>Store</Th>

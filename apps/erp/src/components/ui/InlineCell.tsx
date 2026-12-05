@@ -115,7 +115,7 @@ export function InlineCell({ value, label, onSave, numeric = false, emptyWords =
             cancel(true);
           }
         }}
-        className={`min-h-11 w-full max-w-36 rounded-[12px] border bg-field px-3 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${error !== null ? 'border-danger' : 'border-field-border'} ${numeric ? 'text-right tabular-nums' : ''}`}
+        className={`min-h-11 w-full max-w-36 rounded-[12px] border bg-field px-4 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${error !== null ? 'border-danger' : 'border-field-border'} ${numeric ? 'text-right tabular-nums' : ''}`}
       />
       {unsaved && error === null && (
         <span role="status" data-inline-unsaved className="text-xs text-warning-ink">

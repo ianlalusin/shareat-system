@@ -170,7 +170,7 @@ export default async function LoansPage({
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
       {loans.length > 0 ? (
-        <Table card={{ title: 'Loan', subtitle: 'Store', keys: ['Outstanding', 'State'] }}>
+        <Table dense card={{ title: 'Loan', subtitle: 'Store', keys: ['Outstanding', 'State'] }}>
             <thead>
               <tr>
                 <Th>Loan</Th>

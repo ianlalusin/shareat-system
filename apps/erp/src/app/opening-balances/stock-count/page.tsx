@@ -202,7 +202,7 @@ export default async function CountPage({
       )}
 
       {rows.length > 0 && (
-        <Table label={`Opening stock count, ${room.name}`} card={{ title: 'Item', keys: ['Quantity', 'Value'] }} className="md:table-fixed">
+        <Table dense label={`Opening stock count, ${room.name}`} card={{ title: 'Item', keys: ['Quantity', 'Value'] }} className="md:table-fixed">
           {/* Fixed column widths: the add form below spans the four figure columns and lays its own cells on the same widths. */}
           <colgroup>
             <col />
