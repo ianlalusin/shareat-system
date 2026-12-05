@@ -6,7 +6,7 @@
  * `findLiveByTokenHash` is the exception on purpose: it runs on the auth door BEFORE the org is known (bible row 382), so it takes no org,
  * and it is the only function here that does.
  */
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { posTabletPairings } from '../../schema/pos-tablet-pairings';
 import { persons } from '../../schema/persons';
@@ -93,15 +93,24 @@ const listCols = {
   revokeReason: posTabletPairings.revokeReason,
 };
 
-/** The live pairing of a store, `FOR UPDATE`: pairing a new tablet reads the row it is about to revoke. */
-export async function getLiveForStoreForUpdate(tx: Tx, orgId: string, storeId: string): Promise<{ id: string; label: string } | undefined> {
-  const [row] = await tx
+/** T-676: the live tablets of a store, `FOR UPDATE` (oldest first): several per store since migration 0310. */
+export async function listLiveForStoreForUpdate(tx: Tx, orgId: string, storeId: string): Promise<{ id: string; label: string }[]> {
+  return tx
     .select({ id: posTabletPairings.id, label: posTabletPairings.label })
     .from(posTabletPairings)
     .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.storeId, storeId), isNull(posTabletPairings.revokedAt)))
-    .limit(1)
+    .orderBy(asc(posTabletPairings.pairedAt))
     .for('update');
-  return row;
+}
+
+/** T-676: does a live tablet of this store already carry this name (case-folded, the same fold as the unique index)? */
+export async function liveLabelTaken(tx: Tx, orgId: string, storeId: string, label: string, exceptId?: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: posTabletPairings.id })
+    .from(posTabletPairings)
+    .where(and(eq(posTabletPairings.orgId, orgId), eq(posTabletPairings.storeId, storeId), isNull(posTabletPairings.revokedAt), sql`lower(${posTabletPairings.label}) = lower(${label})`, ...(exceptId ? [sql`${posTabletPairings.id} <> ${exceptId}::uuid`] : [])))
+    .limit(1);
+  return !!row;
 }
 
 /** One pairing by id (live or not), for the page's action to check the retyped label against the RECORD'S label. Read-only. */

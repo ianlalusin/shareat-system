@@ -116,6 +116,8 @@ export const posStores = pgTable(
     refillFirstServingMinutes: integer('refill_first_serving_minutes').notNull().default(20),
     /** True once a manager saved or copied them; the store-menu checklist reads it (defaults alone count as not yet set up). */
     refillTimingsSet: boolean('refill_timings_set').notNull().default(false),
+    /** T-676 (migration 0310): how many cashier tablets of the store may be signed in at once (default 1). A new cashier sign-in over the limit signs out the OLDEST. */
+    maxCashierSessions: integer('max_cashier_sessions').notNull().default(1),
     changedBy: personCol('changed_by').notNull(),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -127,6 +129,7 @@ export const posStores = pgTable(
     check('pos_stores_refill_cooldown_check', sql`${t.refillCooldownSeconds} between 0 and 600`),
     check('pos_stores_refill_kitchen_check', sql`${t.refillKitchenMinutes} between 1 and 120`),
     check('pos_stores_refill_first_serving_check', sql`${t.refillFirstServingMinutes} between 1 and 120`),
+    check('pos_stores_max_cashier_sessions_check', sql`${t.maxCashierSessions} between 1 and 10`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_stores_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.changedBy], foreignColumns: [persons.orgId, persons.id], name: 'pos_stores_changed_by_same_org_fk' }).onDelete('restrict'),
   ],

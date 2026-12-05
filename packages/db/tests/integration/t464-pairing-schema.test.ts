@@ -113,12 +113,15 @@ describe('pos_tablet_pairings', () => {
   const pairing = (f: Awaited<ReturnType<typeof fixture>>, storeId: string, hash = uid('h')) =>
     sql`insert into pos_tablet_pairings (org_id, store_id, label, cookie_digest, paired_by) values (${f.orgId}, ${storeId}, 'Counter', ${hash}, ${f.manager}) returning id`;
 
-  it('one LIVE pairing per store; a revoked one frees the slot; the token hash is unique', async () => {
+  it('T-676: a live tablet NAME is unique per store (case-folded); a revoked one frees the name; the token hash is unique', async () => {
     const f = await fixture();
     const [first] = await pairing(f, f.storeA);
     const e = await refused(pairing(f, f.storeA));
     expect(e, 'mutant: partial unique index removed').not.toBeNull();
-    expect(e!.message).toMatch(/pos_tablet_pairings_live_store_unique/);
+    expect(e!.message).toMatch(/pos_tablet_pairings_live_store_label_unique/);
+    const folded = await refused(sql`insert into pos_tablet_pairings (org_id, store_id, label, cookie_digest, paired_by) values (${f.orgId}, ${f.storeA}, 'COUNTER', ${uid('h')}, ${f.manager})`);
+    expect(folded, 'mutant: lower() dropped from the index').not.toBeNull();
+    await expect(sql`insert into pos_tablet_pairings (org_id, store_id, label, cookie_digest, paired_by) values (${f.orgId}, ${f.storeA}, 'Counter 2', ${uid('h')}, ${f.manager})`, 'a second tablet with another name is allowed').resolves.toBeDefined();
     await sql`update pos_tablet_pairings set revoked_at = now(), revoked_by = ${f.manager} where id = ${first!.id}`;
     await expect(pairing(f, f.storeA)).resolves.toBeDefined();
     const dup = uid('dup');

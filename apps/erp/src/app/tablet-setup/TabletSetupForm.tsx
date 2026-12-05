@@ -16,21 +16,29 @@ import { APP_CHECK_LINE, type AppCheck } from './app-check';
 export interface SetUpStoreOption {
   readonly id: string;
   readonly name: string;
-  /** The store's live tablet, if it has one (set-up would replace it). */
-  readonly liveLabel: string | null;
-  readonly registerNo: number;
+  /** The store's live tablets (T-676: several). Each may be replaced; `registerNo` is the cash register the replacement keeps. */
+  readonly liveTablets: readonly { id: string; label: string; registerNo: number | null }[];
+  /** The cash register an ADDED tablet gets. */
+  readonly newRegisterNo: number;
 }
 
-export function summarySentence(s: SetUpStoreOption): string {
-  return s.liveLabel
-    ? `This replaces ${s.liveLabel} at ${s.name}. The new tablet keeps Cash register ${s.registerNo} and the receipt numbers carry on. ${s.liveLabel} is signed out and stops working.`
-    : `This becomes ${s.name}'s cashier tablet, Cash register ${s.registerNo}.`;
+/** `replacing` = the live tablet being replaced, or null for the default, adding another tablet. */
+export function summarySentence(s: SetUpStoreOption, replacing: { label: string; registerNo: number | null } | null): string {
+  if (replacing) {
+    const keeps = replacing.registerNo === null ? 'a new cash register' : `Cash register ${replacing.registerNo}`;
+    return `This replaces ${replacing.label} at ${s.name}. The new tablet takes ${keeps}${replacing.registerNo === null ? '' : ' and the receipt numbers carry on'}. ${replacing.label} is signed out and stops working.`;
+  }
+  return s.liveTablets.length === 0
+    ? `This becomes ${s.name}'s first cashier tablet, Cash register ${s.newRegisterNo}.`
+    : `This is another cashier tablet at ${s.name}, with its own Cash register ${s.newRegisterNo}. The ${s.liveTablets.length === 1 ? 'other tablet keeps' : 'other tablets keep'} working.`;
 }
 
 export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpStoreOption[]; appCheck: AppCheck }) {
   const [storeId, setStoreId] = useState(stores[0]?.id ?? '');
   const [useAnyway, setUseAnyway] = useState(false);
+  const [replaceId, setReplaceId] = useState('');
   const store = stores.find((s) => s.id === storeId) ?? stores[0];
+  const replacing = store?.liveTablets.find((t) => t.id === replaceId) ?? null;
 
   if (appCheck === 'erp') {
     return <Banner tone="warning">{APP_CHECK_LINE.erp}</Banner>;
@@ -59,7 +67,7 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
 
         <FormGrid layout="fields">
           <Field label="Store" width="name">
-            <Select name="storeId" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
+            <Select name="storeId" value={storeId} onChange={(e) => (setStoreId(e.target.value), setReplaceId(''))}>
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
@@ -83,11 +91,24 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
           </div>
         </div>
 
-        <div className={`rounded-lg border p-3 ${store.liveLabel ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}>
-          <p>{summarySentence(store)}</p>
-          {store.liveLabel ? (
+        {store.liveTablets.length > 0 ? (
+          <Field label="This tablet is" width="name">
+            <Select name="replacePairingId" value={replaceId} onChange={(e) => setReplaceId(e.target.value)}>
+              <option value="">Another tablet (adds a cash register)</option>
+              {store.liveTablets.map((t) => (
+                <option key={t.id} value={t.id}>
+                  Replacing {t.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
+
+        <div className={`rounded-lg border p-3 ${replacing ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}>
+          <p>{summarySentence(store, replacing)}</p>
+          {replacing ? (
             <div className="mt-3">
-              <Field label={`Type "${store.liveLabel}" to replace it`} width="name">
+              <Field label={`Type "${replacing.label}" to replace it`} width="name">
                 <Input name="replaceConfirm" autoComplete="off" />
               </Field>
             </div>

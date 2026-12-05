@@ -39,7 +39,7 @@ export async function setUpTabletAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'pair_pos_tablet', { storeId }));
     assertFieldRules(TABLET_SETUP_RULES, fd);
     ({ token } = await withOrgPrincipal(actor.orgId, (tx) =>
-      setUpStoreTablet(tx, actor, { storeId, label: str(fd, 'label'), deviceToken, replaceConfirm: str(fd, 'replaceConfirm') }),
+      setUpStoreTablet(tx, actor, { storeId, label: str(fd, 'label'), deviceToken, replacePairingId: str(fd, 'replacePairingId') || null, replaceConfirm: str(fd, 'replaceConfirm') }),
     ));
   } catch (err) {
     return await redirectWithFlash('/tablet-setup', {}, { error: errorMessage(err) });

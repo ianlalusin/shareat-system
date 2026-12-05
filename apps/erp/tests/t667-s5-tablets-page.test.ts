@@ -27,7 +27,7 @@ vi.mock('../src/lib/page-access', () => ({
 }));
 vi.mock('../src/app/staff/lib', () => ({ staffStoresFor: vi.fn(async () => H.stores) }));
 vi.mock('../src/app/settings/tablets/lib', async (orig) => ({ ...(await orig<Record<string, unknown>>()), loadTabletsPage: vi.fn(async () => H.view) }));
-vi.mock('../src/app/settings/tablets/actions', () => ({ renameTabletAction: vi.fn() }));
+vi.mock('../src/app/settings/tablets/actions', () => ({ renameTabletAction: vi.fn(), setCashierLimitAction: vi.fn() }));
 vi.mock('../src/app/settings/pos-tablet/actions', () => ({ unpairPosTabletAction: vi.fn() }));
 vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));
 vi.mock('../src/app/admin/pos-tablets/actions', () => ({ clearLockAction: vi.fn(), setTillPrinterAction: vi.fn(), createTillAction: vi.fn(), linkTillAction: vi.fn() }));
@@ -46,11 +46,11 @@ const staff = (over: Partial<StaffRowView> = {}): StaffRowView => ({
   locked: { capped: false, cappedAt: null }, ...over,
 });
 const tablet = (over: Record<string, unknown> = {}) => ({
-  id: 'tab-1', label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin',
+  id: 'tab-1', label: 'Counter 1', state: 'ready' as const, lastUsedAt: new Date('2026-12-01T01:12:00Z'), pairedAt: new Date('2026-11-01T01:00:00Z'), pairedByName: 'Admin', signedIn: null as { name: string; since: Date } | null,
   register: { terminalId: 'reg-1', terminalNo: 1, paperMm: 58, copies: 1, autoPrint: false }, ...over,
 });
 const store = (over: Partial<StoreTabletsView> = {}): StoreTabletsView => ({
-  store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, clock: null, ...over,
+  store: STORE, tablets: [tablet()], earlier: [], staff: [staff()], tills: { terminals: [], freePairings: [] } as never, cashierLimit: 1, canSetLimit: true, clock: null, ...over,
 });
 const view = (stores: StoreTabletsView[], canClearLock = false) => ({ stores, canClearLock, viewerId: 'mgr-1' });
 
@@ -227,6 +227,45 @@ describe('S5 the page', () => {
   });
 });
 
+describe('T-676 R7 the page shows who is signed in on each tablet, and the per-store limit', () => {
+  it('each tablet says "Signed in now: <name> since <time>" or "Nobody"', async () => {
+    H.view = view([store({ tablets: [tablet({ id: 'tab-1', label: 'Tablet 1', signedIn: { name: 'Ana Reyes', since: new Date('2026-12-01T03:05:00Z') } }), tablet({ id: 'tab-2', label: 'Tablet 2', register: { terminalId: 'reg-2', terminalNo: 2, paperMm: 58, copies: 1, autoPrint: false } })] })]);
+    const html = await render();
+    const rows = html.split('data-signed-in').slice(1).map((r) => text(r.slice(0, r.indexOf('</p>'))));
+    expect(rows, 'mutant: the line is not drawn per tablet').toHaveLength(2);
+    expect(rows[0]).toMatch(/Signed in now: Ana Reyes since /);
+    expect(rows[1]).toMatch(/Signed in now: Nobody/);
+    expect(text(html)).toContain('Tablet 2');
+  });
+
+  it('the limit field: a choice of 1 to 10 with Save for someone who may change it; plain text (no form) for someone who may not', async () => {
+    H.view = view([store({ cashierLimit: 3, canSetLimit: true })]);
+    const withField = await render();
+    const box = withField.slice(withField.indexOf('data-cashier-limit'), withField.indexOf('</div>', withField.indexOf('data-cashier-limit')));
+    expect(text(box)).toContain('Cashier tablets signed in at once');
+    expect(box).toMatch(/name="limit"/);
+    expect((box.match(/<option /g) ?? []).length, 'one choice for each number 1 to 10').toBe(10);
+    expect(box).toMatch(/<option value="3" selected="">3<\/option>/);
+    expect(text(box)).toContain('the tablet that signed in first is signed out');
+    H.view = view([store({ cashierLimit: 3, canSetLimit: false })]);
+    const readOnly = await render();
+    const ro = readOnly.slice(readOnly.indexOf('data-cashier-limit'), readOnly.indexOf('</div>', readOnly.indexOf('data-cashier-limit')));
+    expect(ro, 'mutant: the form is shown to a viewer without manage_store_settings').not.toMatch(/<form|<input/);
+    expect(text(ro)).toContain('Cashier tablets signed in at once: 3');
+  });
+
+  it('"Set up another tablet" points to the tablet itself and is never a form', async () => {
+    const html = await render();
+    expect(text(html)).toContain('Set up another tablet');
+    expect(text(html)).toContain('This is done on the tablet itself');
+  });
+
+  it('the limit action is gated and audited by the domain (manage_store_settings), and the card has a 44 px Save', () => {
+    expect(read('apps/erp/src/app/settings/tablets/actions.ts')).toMatch(/setMaxCashierSessions\(tx, actor/);
+    expect(read('apps/erp/src/app/settings/tablets/StoreCard.tsx')).toMatch(/Save[\s\S]{0,40}<\/Button>/);
+  });
+});
+
 describe('S5 plain words (spec section 5): no terminal, till, pair or approval login on screen', () => {
   const BANNED = /\b(terminals?|tills?|pair|pairs|paired|pairing|un-pair|approval logins?|device id)\b/i;
   it('the whole page, for a store with every state on it, says none of them', async () => {
@@ -298,7 +337,9 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
     expect(read('apps/erp/src/app/settings/tablets/actions.ts')).toContain("const PAGE = '/settings/tablets'");
   });
   it('the rename action reads only the tablet id and the new name from the form (the store comes from the tablet)', () => {
-    const a = read('apps/erp/src/app/settings/tablets/actions.ts');
+    // T-676: the same file also holds setCashierLimitAction, which names its store on purpose (the domain authorizes manage_store_settings AT that store); the rename is judged alone.
+    const all = read('apps/erp/src/app/settings/tablets/actions.ts');
+    const a = all.slice(all.indexOf('export async function renameTabletAction'));
     expect(a).toContain("{ pairingId, label: str(fd, 'label') }");
     expect(a, 'the store is the tablet\'s own, never one the form names').not.toMatch(/str\(fd, 'storeId'\)/);
     // authorization before the field rule (T-440 S9): the gate line comes first

@@ -5,12 +5,12 @@
  * (manager of THAT store, admin, super_admin). The pre-sign-in read of a pairing lives in `sessions.ts` (`resolvePosTablet`): the auth
  * door's closed caller list is that one file.
  *
- * pair: authorize -> the store row FOR UPDATE -> revoke the store's live pairing and end its sessions (ONE live pairing per store) ->
- *       insert the new row (only the keyed hash of the 32 random bytes is stored) -> audit `pos_tablet.paired`.
+ * pair: authorize -> the store row FOR UPDATE -> (T-676) when REPLACING a named live tablet: revoke it and end its sessions; otherwise ADD (a store has several Cashier tablets;
+ *       a live tablet's name is unique in its store) -> insert the new row (only the keyed hash of the 32 random bytes is stored) -> audit `pos_tablet.paired`.
  *       The caller sets the cookie with the returned `token` (shown once, never stored) and ends the manager's own session.
  * unpair: the row FOR UPDATE -> authorize at the ROW's store -> the tier-1 confirm (retype the label) -> revoke + end sessions -> audit `pos_tablet.unpaired`.
  */
-import { auditLogRepo, posTabletPairingsRepo, posV1Repo, refuse, type Tx } from '@shareat/db';
+import { auditLogRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, refuse, type Tx } from '@shareat/db';
 import { authorize, type Actor } from './authorize';
 import { newSessionToken, posTabletTokenHash } from './credentials';
 import { endAllForDevice } from './sessions';
@@ -31,7 +31,7 @@ export async function pairPosTablet(
   tx: Tx,
   actor: Actor,
   /** `previousToken`: this browser's current pairing cookie, if any. Pairing it to another store gives that old pairing up (audit finding 4). */
-  input: { storeId: string; label: string; previousToken?: string | null },
+  input: { storeId: string; label: string; previousToken?: string | null; /** T-676: the live tablet of this store the new one replaces; absent = add another tablet. */ replacePairingId?: string | null },
 ): Promise<{ pairingId: string; token: string; replaced: { id: string; label: string } | null; storeName: string }> {
   await authorize(tx, actor, CAPABILITY, { storeId: input.storeId });
 
@@ -43,7 +43,12 @@ export async function pairPosTablet(
   const store = await posV1Repo.lockStoreForUpdate(tx, actor.orgId, input.storeId);
   if (!store) throw refuse(`pairPosTablet: store ${input.storeId} not in org`, 'That store was not found.');
 
-  const previous = await posTabletPairingsRepo.getLiveForStoreForUpdate(tx, actor.orgId, input.storeId);
+  let previous: { id: string; label: string } | undefined;
+  if (input.replacePairingId) {
+    const row = await posTabletPairingsRepo.getByIdForUpdate(tx, actor.orgId, input.replacePairingId);
+    if (!row || row.storeId !== input.storeId || row.revokedAt) throw refuse(`pairPosTablet: ${input.replacePairingId} is not a live tablet of store ${input.storeId}`, 'The tablet to replace is not set up at this store any more.');
+    previous = { id: row.id, label: row.label };
+  }
   if (previous) {
     await posTabletPairingsRepo.revoke(tx, actor.orgId, previous.id, actor.personId, 'replaced by a new tablet');
     // The old tablet's live sessions end now (deviceId = the pairing id; the org is passed because a pairing is not a persons row).
@@ -65,6 +70,11 @@ export async function pairPosTablet(
       after: { revoked: true, reason: 'this browser was paired to another store' },
       source: 'web',
     });
+  }
+
+  // T-676: the name is the tablet's handle (typed back to remove or replace it), so a live tablet of this store may not share it. The replaced tablet is revoked above, so its name is free.
+  if (await posTabletPairingsRepo.liveLabelTaken(tx, actor.orgId, input.storeId, label)) {
+    throw refuse(`pairPosTablet: label "${label}" is taken at store ${input.storeId}`, `This store already has a tablet called "${label}". Give this one another name, like "Counter 2".`);
   }
 
   const token = newSessionToken();
@@ -102,6 +112,12 @@ export async function unpairPosTablet(
   // Row 329 tier-1 confirm: the label is typed back, compared by the SAME rule as the page's `retypeMatches` (NFC, trim, collapsed spaces, case-folded).
   if (!labelsMatch(input.confirmLabel, row.label)) {
     throw refuse('unpairPosTablet: confirm label does not match', `Type the tablet's name exactly as shown ("${row.label}") to un-pair it.`);
+  }
+
+  // T-676 R8: a till with sales since its last Z must close its day first (its takings are counted by that Z); a till with none may go.
+  const till = await posV2Repo.getTerminalForPairing(tx, actor.orgId, row.storeId, row.id);
+  if (till && (await posV2Repo.tillHasUnclosedSales(tx, actor.orgId, row.storeId, till.id))) {
+    throw refuse(`unpairPosTablet: till ${till.id} has sales since its last Z`, 'Close its day (Z) first. This tablet has sales that no Z has counted yet.');
   }
 
   await posTabletPairingsRepo.revoke(tx, actor.orgId, row.id, actor.personId, 'un-paired by a manager');

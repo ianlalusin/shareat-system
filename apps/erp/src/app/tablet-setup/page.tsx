@@ -48,7 +48,7 @@ export default async function TabletSetupPage({ searchParams }: { searchParams: 
   const options: SetUpStoreOption[] = [];
   for (const s of stores) {
     const p = await withOrgPrincipal(actor.orgId, (tx) => previewTabletSetup(tx, actor, { storeId: s.id }));
-    options.push({ id: s.id, name: s.name, liveLabel: p.liveLabel, registerNo: p.registerNo });
+    options.push({ id: s.id, name: s.name, liveTablets: p.liveTablets, newRegisterNo: p.newRegisterNo });
   }
   const appCheck = appCheckOf((await headers()).get('user-agent'));
 
