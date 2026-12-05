@@ -89,6 +89,20 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  addItemAlias:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  changeItemBaseUnit:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  removeItemAlias:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  renameItem:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemExpenseCategory:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemVariantOf:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateItem:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
   lowerStockForSale:
     'INTERNAL — T-673 S1: completeSale (the POS sale, reached by the tablet inbox) is its only caller, in the same transaction as the sale, after record_sale was authorized there; it is deliberately not exported from the domain barrel, so no screen can call it.',
   acknowledgeFaceNotice:

@@ -11,10 +11,10 @@ Parent blueprint: [up one directory](../README.md).
 - Page route `/items`; dynamic route segments are supplied through App Router params.
 - [lib.ts](./lib.ts) — `StoreSellabilityView`, `sellabilityByStore`, `soldAsLabel`, `listItems`, `itemKindCounts`, `dismissedPairs`, `variationParentOptions`, `variationsOf`, `unitHistoryExists`, `retireReadout`, `getItem`, `itemPrices`, `pendingRequests`, `duplicateCandidates`, `pendingRequestCodes`, `mayApproveItem`, `peso`, `withOrgPrincipal`, `parseKindFilter`.
 - [ItemCodeField.tsx](./ItemCodeField.tsx) — `ItemCodeSuggestionView`, `ItemCodeFieldProps`, `ItemCodeField`.
-- [actions.ts](./actions.ts) — `requestItemAction`, `createItemAction`, `updateItemFlagsAction`, `setStoreSellabilityAction`, `clearStoreSellabilityAction`, `changeItemUnitAction`, `renameItemAction`, `setItemStatusAction`.
+- [actions.ts](./actions.ts) — `requestItemAction`, `createItemAction`, `saveItemAction` (T-689: the one save of the item record), `setStoreSellabilityAction`, `clearStoreSellabilityAction`, `setItemStatusAction`.
 - [family.ts](./family.ts) — `FamilyRow`, `arrangeFamilies`, `parseKindFilter`.
 - [page.tsx](./page.tsx) — `ItemsPage`.
-- [typed-forms.ts](./typed-forms.ts) — `ITEM_RENAME`, `ITEM_UNIT`, `ITEM_FLAGS`, `ITEM_STORE_SELLABILITY`, `ITEM_VARIANT`.
+- [typed-forms.ts](./typed-forms.ts) — `ITEM_EDIT`, `ITEM_EDIT_FIELD_IDS`, `ITEM_STORE_SELLABILITY`, `ITEM_PRICING`.
 - [[id]](./[id]/README.md) — Item at `/items/[id]`. Stock item master, variants, units, lifecycle and store sellability overrides.
 
 ## Invariants

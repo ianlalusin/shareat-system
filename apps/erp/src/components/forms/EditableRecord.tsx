@@ -28,6 +28,7 @@ import { ActionIcon } from '@/components/ui/action-icons';
 import { CheckSummary } from './CheckSummary';
 import { CHECKED_FORM_INITIAL, checkContextValue, checkedFormReducer, onCheckedSubmit, watchFormReset } from './check-state';
 import { focusControl, readNamedValues, ruledTarget } from './check-dom';
+import { clearErrorMarks, ERROR_MARK_ATTR, markErrorField } from './error-mark';
 import { plainNumberEntry } from '@/lib/number-entry';
 import { useRuleHost } from './useRuleHost';
 
@@ -40,16 +41,17 @@ export type EditableRecordState = { mode: 'locked' | 'editing'; message: string 
 export type EditableRecordEvent =
   | { type: 'edit' | 'cancel' | 'saved' | 'otherDirty' }
   /** A fresh typed view arrived for a record that was already on the page (the page re-rendered in place). */
-  | { type: 'reopen'; view: TypedView }
+  | { type: 'reopen'; view: TypedView; errorText?: string | null }
   /** Part of the typing could not be put back (a select lost the option): say which fields. */
   | { type: 'notApplied'; names: string[] };
 
 export const EDITABLE_RECORD_INITIAL: EditableRecordState = { mode: 'locked', message: null };
 
 /** T-389: the state a record starts in. `typed` reopens it editing (with the hint, if any); `dropped` keeps it locked with the notice. */
-export function editableRecordInitialState(typed?: TypedView | null): EditableRecordState {
+export function editableRecordInitialState(typed?: TypedView | null, errorText?: string | null): EditableRecordState {
   if (!typed) return EDITABLE_RECORD_INITIAL;
-  if (typed.kind === 'typed') return { mode: 'editing', message: typed.hint ?? null };
+  // T-689: the sentence of the refusal shows in the dialog's own alert slot too (the page banner is behind the dialog).
+  if (typed.kind === 'typed') return { mode: 'editing', message: [errorText, typed.hint].filter(Boolean).join(' ') || null };
   return { mode: 'locked', message: TYPED_DROPPED_MESSAGE };
 }
 
@@ -71,7 +73,7 @@ export function editableRecordReducer(
     case 'otherDirty':
       return state.mode === 'editing' ? { mode: 'editing', message: OTHER_DIRTY_MESSAGE } : state;
     case 'reopen':
-      return editableRecordInitialState(event.view);
+      return editableRecordInitialState(event.view, event.errorText);
     case 'notApplied':
       return state.mode === 'editing' && event.names.length > 0
         ? { mode: 'editing', message: [state.message, notAppliedMessage(event.names)].filter(Boolean).join(' ') }
@@ -351,11 +353,20 @@ export interface EditableRecordProps {
    * every rule passes, with an aria-live line saying what is missing. LOCKED: nothing is checked and nothing changes (row 289).
    */
   rules?: FieldRuleSetLike;
+  /**
+   * T-689: after a refused save, the id of the control the refusal names (the flash `field`, `sp.field`). With `typed`, the record
+   * reopens with that control marked (aria-invalid, red border) and focused; typing in it takes the mark off.
+   */
+  errorField?: string | undefined;
+  /** T-689: the refusal's sentence (`sp.error`), shown in the dialog's alert slot as well as in the page banner. */
+  errorText?: string | undefined;
 }
 
 export interface EditableRecordViewProps extends EditableRecordProps {
   mode: 'locked' | 'editing';
   message?: string | null;
+  /** T-689: the id of the alert line, so a marked control can point at it (aria-describedby). */
+  messageId?: string;
   onEdit?: () => void;
   onCancel?: () => void;
   formRef?: Ref<HTMLFormElement>;
@@ -405,6 +416,7 @@ export function RecordSummary({ rows }: { rows: ReadonlyArray<SummaryRow> }) {
 export function EditableRecordView({
   mode,
   message,
+  messageId,
   onEdit,
   onCancel,
   formRef,
@@ -471,7 +483,7 @@ export function EditableRecordView({
                 <ActionIcon name="close" />
               </button>
               {message ? (
-                <span role="alert" className="text-sm text-danger">
+                <span role="alert" id={messageId} className="text-sm text-danger">
                   {message}
                 </span>
               ) : null}
@@ -485,13 +497,14 @@ export function EditableRecordView({
 
 export function EditableRecord(props: EditableRecordProps) {
   const { rules } = props;
-  const [state, dispatch] = useReducer(editableRecordReducer, props.typed, editableRecordInitialState);
+  const [state, dispatch] = useReducer(editableRecordReducer, props.typed, (t) => editableRecordInitialState(t, props.errorText));
   const [checks, checkDispatch] = useReducer(checkedFormReducer, CHECKED_FORM_INITIAL);
   const formRef = useRef<HTMLFormElement>(null);
   const editRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
   const seenView = useRef<string | null | undefined>(undefined);
   const id = useId();
+  const messageId = `${id}-message`;
   const editing = state.mode === 'editing';
   const editingRef = useRef(editing);
   const names = useMemo(() => new Set(rules ? ruleInputNames(rules) : []), [rules]);
@@ -528,12 +541,32 @@ export function EditableRecord(props: EditableRecordProps) {
     if (key === seenView.current) return;
     seenView.current = key;
     if (!view) return;
-    if (!first) dispatch({ type: 'reopen', view });
+    if (!first) dispatch({ type: 'reopen', view, errorText: props.errorText ?? null });
     if (view.kind === 'typed' && formRef.current) {
       const labels = applyTyped(formRef.current, view.fields);
       if (labels.length > 0) dispatch({ type: 'notApplied', names: labels });
+      // T-689: mark the control the refusal names. Focus follows in the effect below (it runs after the dialog opens).
+      if (props.errorField) markErrorField(formRef.current, props.errorField, messageId);
     }
   }, [props.typed]);
+
+  // T-689: typing in the marked control, Cancel and the registry closing the record all take the mark off.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const unmark = (e: Event) => {
+      if (e.type === 'reset') clearErrorMarks(form);
+      else if (e.target instanceof Element && e.target.getAttribute(ERROR_MARK_ATTR) === 'true') clearErrorMarks(form);
+    };
+    form.addEventListener('input', unmark);
+    form.addEventListener('change', unmark);
+    form.addEventListener('reset', unmark);
+    return () => {
+      form.removeEventListener('input', unmark);
+      form.removeEventListener('change', unmark);
+      form.removeEventListener('reset', unmark);
+    };
+  }, []);
 
   useEffect(() => {
     if (!editing) return;
@@ -550,7 +583,8 @@ export function EditableRecord(props: EditableRecordProps) {
 
   useEffect(() => {
     if (editing) {
-      formRef.current?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea')?.focus();
+      // T-689: a refusal names a control: focus that one, not the first.
+      (formRef.current?.querySelector<HTMLElement>(`[${ERROR_MARK_ATTR}="true"]`) ?? formRef.current?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea'))?.focus();
     } else if (wasEditing.current) {
       editRef.current?.focus();
     }
@@ -562,6 +596,7 @@ export function EditableRecord(props: EditableRecordProps) {
       {...props}
       mode={state.mode}
       message={state.message}
+      messageId={messageId}
       formRef={formRef}
       editRef={editRef}
       action={(fd: FormData) => runEditableAction(props.action, fd, dispatch, formChangedNames(formRef.current))}

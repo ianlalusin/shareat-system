@@ -19,7 +19,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `renameItemAction`, `setItemVariantOfAction`, `changeItemUnitAction`, `updateItemFlagsAction`, `setStoreSellabilityAction`, `clearStoreSellabilityAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- Submitted forms invoke `saveItemAction` (the one Edit item form), `setItemPricingAction`, `setStoreSellabilityAction`, `clearStoreSellabilityAction`, `setItemStatusAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `retireReadout`; persistence or external operations belong to those called services.
 - Loads screen/report data through `getItem`.
 
