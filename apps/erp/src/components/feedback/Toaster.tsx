@@ -54,12 +54,12 @@ export function Toaster({ token, ok, stamp }: ToasterProps) {
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none fixed inset-0 z-50 flex justify-center px-5 ${word ? 'items-end pb-[22vh]' : 'items-center'}`}
+        className={`pointer-events-none fixed inset-0 z-50 flex justify-center px-4 ${word ? 'items-end pb-[22vh]' : 'items-center'}`} // spacing-ok: the stamp sits 22vh above the bottom edge (positioning, not spacing)
       >
         {text ? (
           <div
             data-toast-variant="ticket"
-            className="toast-in relative flex min-w-0 max-w-md items-start gap-3 overflow-hidden rounded-[18px] border-2 border-[var(--toast-ink)] bg-[var(--toast)] py-3 pl-10 pr-5 text-sm text-[var(--toast-ink)] shadow-[6px_6px_0_var(--toast-edge)]"
+            className="toast-in relative flex min-w-0 max-w-md items-start gap-2 overflow-hidden rounded-[18px] border-2 border-[var(--toast-ink)] bg-[var(--toast)] py-4 pl-10 pr-4 text-sm text-[var(--toast-ink)] shadow-[6px_6px_0_var(--toast-edge)]" // spacing-ok: pl-10 clears the 24px icon plus its gap (icon indent)
           >
             <span aria-hidden="true" className="absolute inset-y-3 left-[14px] border-l-2 border-dashed border-black/25" />
             <span aria-hidden="true" className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand text-white">
@@ -75,7 +75,7 @@ export function Toaster({ token, ok, stamp }: ToasterProps) {
       {word ? (
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
           <span
-            className={`stamp-${word.anim} rounded-[14px] border-[6px] border-double px-[26px] py-2.5 font-display text-5xl font-extrabold tracking-[0.12em] ${stampTone}`}
+            className={`stamp-${word.anim} rounded-[14px] border-[6px] border-double px-8 py-2 font-display text-5xl font-extrabold tracking-[0.12em] ${stampTone}`}
           >
             {word.word}
           </span>

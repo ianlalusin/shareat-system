@@ -384,7 +384,7 @@ export function CorrectHeadsDialog({ label, current, onClose, onConfirm }: { lab
         </div>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="flex items-center justify-center gap-4" role="group" aria-label="Guests">
           <button type="button" data-erp-size="free" className={STEP} aria-label="Fewer guests" disabled={heads <= HEADS_MIN} onClick={() => setHeads((h) => Math.max(HEADS_MIN, h - 1))}>
             −

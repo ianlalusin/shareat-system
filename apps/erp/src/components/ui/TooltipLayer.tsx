@@ -71,7 +71,7 @@ export function TooltipLayer() {
   return createPortal(
     <div
       aria-hidden="true"
-      className="erp-tip pointer-events-none fixed z-[2147483647] whitespace-nowrap rounded-full bg-ink px-2.5 py-1 text-xs font-medium text-canvas shadow-lg"
+      className="erp-tip pointer-events-none fixed z-[2147483647] whitespace-nowrap rounded-full bg-ink px-2 py-1 text-xs font-medium text-canvas shadow-lg"
       style={{ left: tip.x, top: tip.y, transform: `translate(-50%, ${tip.below ? '0' : '-100%'})` }}
     >
       {tip.text}

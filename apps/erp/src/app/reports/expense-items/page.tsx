@@ -184,7 +184,7 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
       {report.groups.length === 0 ? (
         <EmptyState message="No posted expenses in this range." />
       ) : (
-        <Table>
+        <Table dense>
           <thead>
             <tr>
               <Th>Group / category / item</Th>

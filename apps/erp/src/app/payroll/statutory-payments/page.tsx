@@ -106,7 +106,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
           Nothing is owed to the agencies yet. Post a pay run and its contributions and withholding tax appear here.
         </p>
       ) : (
-        <Table card={{ title: 'Month', subtitle: 'Agency', keys: ['Store', 'Owed', 'Paid', 'Outstanding'] }}>
+        <Table dense card={{ title: 'Month', subtitle: 'Agency', keys: ['Store', 'Owed', 'Paid', 'Outstanding'] }}>
           <thead>
             <tr>
               <Th>Month</Th>

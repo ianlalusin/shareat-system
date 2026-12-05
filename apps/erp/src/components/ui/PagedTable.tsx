@@ -83,9 +83,9 @@ export function compareRaw(a: number | string | null | undefined, b: number | st
   return dir === 'desc' ? -c : c;
 }
 
-const BTN = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-field-border px-3 text-sm font-semibold hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50';
-const CHIP_ON = 'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-ink bg-ink px-3 text-sm font-semibold text-surface';
-const CHIP_OFF = 'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-surface-border px-3 text-sm font-semibold hover:bg-canvas';
+const BTN = 'inline-flex min-h-11 items-center justify-center rounded-lg border border-field-border px-4 text-sm font-semibold hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50';
+const CHIP_ON = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-ink bg-ink px-4 text-sm font-semibold text-surface';
+const CHIP_OFF = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-surface-border px-4 text-sm font-semibold hover:bg-canvas';
 
 function Chevron({ state }: { readonly state: 'asc' | 'desc' | 'none' }) {
   return (
@@ -256,13 +256,13 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
   return (
     <div className="rounded-[20px] border border-surface-border bg-surface max-md:overflow-hidden">
       {!quiet && (
-        <div data-table-controls className="flex flex-wrap items-center gap-2 border-b border-surface-border px-3 py-2 md:flex-nowrap">
+        <div data-table-controls className="flex flex-wrap items-center gap-2 border-b border-surface-border px-4 py-2 md:flex-nowrap">
           {!toolbar && (
             <Input type="search" value={text} onChange={(e) => type(e.target.value)} placeholder={`Search ${noun}`} aria-label={`Search ${noun}`} className="min-w-0 max-md:!w-full max-md:basis-full md:min-w-48 md:flex-1" />
           )}
           {chipGroups.length > 0 && (
             <>
-              <div data-table-chips className="hidden min-w-0 flex-wrap items-center gap-x-3 gap-y-1 md:flex">
+              <div data-table-chips className="hidden min-w-0 flex-wrap items-center gap-x-2 gap-y-1 md:flex">
                 {chipGroups.map((g) => chipGroup(g))}
               </div>
               <button type="button" data-open-sheet="filter" onClick={() => setSheet('filter')} className={`${BTN} md:hidden`}>
@@ -281,7 +281,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
         </div>
       )}
       {noMatch ? (
-        <p data-table-state="no-match" className="px-4 py-6 text-sm text-muted">
+        <p data-table-state="no-match" className="px-4 py-4 text-sm text-muted">
           {q !== '' ? `No ${noun} match "${q}". ` : `No ${noun} match these filters. `}
           <button type="button" onClick={clearAll} className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2">
             {q !== '' ? 'Clear search' : 'Clear filters'}
@@ -296,7 +296,7 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
                   key={c.key}
                   scope="col"
                   aria-sort={c.sortable ? (sortIdx === i ? (dir === 'asc' ? 'ascending' : 'descending') : 'none') : undefined}
-                  className={`sticky top-0 z-10 bg-canvas px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:top-14 ${c.numeric ? 'text-right' : 'text-left'}`}
+                  className={`sticky top-0 z-10 bg-canvas px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:top-14 ${c.numeric ? 'text-right' : 'text-left'}`}
                 >
                   {c.sortable ? (
                     <>
@@ -322,18 +322,18 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
                 lastGroup = item.group;
                 out.push(
                   <tr key={`group-${item.group}`} data-group-row className="max-md:block max-md:!h-auto">
-                    <th colSpan={columns.length} scope="colgroup" className="border-t border-surface-border bg-canvas px-3 py-1.5 text-left text-xs font-semibold text-muted max-md:block max-md:py-1">
+                    <th colSpan={columns.length} scope="colgroup" className="border-t border-surface-border bg-canvas px-4 py-2 text-left text-xs font-semibold text-muted max-md:block max-md:py-1">
                       {item.group}
                     </th>
                   </tr>,
                 );
               }
               out.push(
-                <tr key={item.key} data-phone-row className="hover:bg-canvas max-md:flex max-md:!h-auto max-md:flex-wrap max-md:items-baseline max-md:gap-x-3 max-md:border-t max-md:border-surface-border max-md:px-3 max-md:py-1.5 max-md:after:order-1 max-md:after:basis-full max-md:after:content-[''] md:h-[52px]">
+                <tr key={item.key} data-phone-row className="hover:bg-canvas max-md:flex max-md:!h-auto max-md:flex-wrap max-md:items-baseline max-md:gap-x-2 max-md:border-t max-md:border-surface-border max-md:px-4 max-md:py-2 max-md:after:order-1 max-md:after:basis-full max-md:after:content-[''] md:h-[52px]">
                   {columns.map((c, i) => {
                     const phone = i === 0 ? 'max-md:min-w-0 max-md:flex-1 max-md:font-medium' : c.phoneRight ? 'max-md:shrink-0' : c.phoneBare ? 'max-md:order-2 max-md:ml-auto max-md:shrink-0' : 'max-md:order-2 max-md:inline-flex max-md:items-baseline max-md:gap-1 max-md:text-xs max-md:before:text-muted max-md:before:content-[attr(data-label)]';
                     return (
-                      <td key={c.key} data-label={c.header} className={`px-3 py-1 max-md:px-0 max-md:py-0 ${phone} ${c.phoneClass ?? ''} md:border-t md:border-surface-border ${c.numeric ? 'tabular-nums md:text-right' : ''}`}>
+                      <td key={c.key} data-label={c.header} className={`px-4 py-1 max-md:px-0 max-md:py-0 ${phone} ${c.phoneClass ?? ''} md:border-t md:border-surface-border ${c.numeric ? 'tabular-nums md:text-right' : ''}`}>
                         {item.cells[i]}
                       </td>
                     );
@@ -346,10 +346,10 @@ export function PagedTable({ label, columns, items, prefix, noun = 'records', to
         </table>
       )}
       {!hidePager && !noMatch && (
-        <nav aria-label={`${label} pages`} data-table-pager className="flex flex-wrap items-center justify-between gap-3 border-t border-surface-border px-3 py-2 text-sm">
+        <nav aria-label={`${label} pages`} data-table-pager className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border px-4 py-2 text-sm">
           <label className="flex items-center gap-2 text-muted">
             <span>Rows per page</span>
-            <select value={size} onChange={(e) => go({ [names.size]: e.target.value === String(DEFAULT_PAGE_SIZE) ? null : e.target.value, [names.page]: null })} className="min-h-11 rounded-[12px] border border-field-border bg-field px-3 font-semibold text-ink">
+            <select value={size} onChange={(e) => go({ [names.size]: e.target.value === String(DEFAULT_PAGE_SIZE) ? null : e.target.value, [names.page]: null })} className="min-h-11 rounded-[12px] border border-field-border bg-field px-4 font-semibold text-ink">
               {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>
                   {n}

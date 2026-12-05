@@ -7,7 +7,7 @@
 import { useRef } from 'react';
 
 const BTN =
-  'inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-3 text-sm font-medium text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+  'inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-medium text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 
 export interface CheckAllButtonsProps {
   /** The `name` the checkboxes share. */

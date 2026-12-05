@@ -30,7 +30,7 @@ export function StatusBadge({ lines = [], status }: { lines?: readonly SetupLine
       <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="inline-flex min-h-11 items-center" aria-label={`Needs setup, ${lines.length} to fix. Show the list.`}>
         <Badge tone="warning" label={`Needs setup · ${lines.length}`} />
       </button>
-      <span id={listId} role="dialog" aria-label="What needs setup" className={`absolute right-0 top-full z-20 w-72 rounded-[12px] border border-surface-border bg-surface p-3 text-left text-xs shadow-lg group-focus-within:visible group-hover:visible ${open ? 'visible' : 'invisible'}`}>
+      <span id={listId} role="dialog" aria-label="What needs setup" className={`absolute right-0 top-full z-20 w-72 rounded-[12px] border border-surface-border bg-surface p-4 text-left text-xs shadow-lg group-focus-within:visible group-hover:visible ${open ? 'visible' : 'invisible'}`}>
         <span className="block font-semibold text-ink">{`${lines.length === 1 ? 'This is' : 'These are'} missing:`}</span>
         <ul className="mt-1 list-disc space-y-1 pl-4 text-ink">
           {lines.map((p, i) => (
