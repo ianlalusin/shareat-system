@@ -172,7 +172,7 @@ describe('flavoursLedBy (v1 sorts, never limits)', () => {
 describe('the Refills screen for a table with seating flavours', () => {
   const ctx = (seat: string[]): PosContextValue => ({
     storeId: STORE, paired: false, personId: id(1), offlineActorPersonId: null, online: true, openStands: null, kitchenQueue: [], refillQueue: [],
-    refillTables: [{ sessionId: id(8101), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: null, seatFlavours: seat }],
+    refillTables: [{ sessionId: id(8101), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: 2, seatFlavours: seat }],
     held: new Set(['request_pos_refill']), stateVersion: 1, pendingEvents: [], ordersSnapshot: { stands: [], menu: MENU643 }, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined,
   });
   const show = (seat: string[]) => act(async () => root.render(createElement(PosContext.Provider, { value: ctx(seat) }, createElement(Refills))));
@@ -184,8 +184,8 @@ describe('the Refills screen for a table with seating flavours', () => {
   // MUTANT: Refills renders `m.flavours` without flavoursLedBy; or the "Flavours:" line is removed.
   it('shows "Flavours: Spicy, Garlic" under the table, and the matching pills first with a text marker (not colour alone)', async () => {
     await show(['Spicy', 'garlic ']);
-    await click(by('Stand 7'));
-    expect(host.textContent).toContain('Flavours: Spicy, garlic');
+    await click(by('Refill, Stand 7'));
+    expect(host.textContent).toContain("Table's flavours: Spicy, garlic");
     await click(meat('Pork belly'));
     const p = pills('Pork belly');
     expect(p.map((b) => (b.textContent ?? '').replace(/\s*· Table's pick/, ''))).toEqual(['Spicy', 'Garlic', 'Sweet']);
@@ -198,7 +198,7 @@ describe('the Refills screen for a table with seating flavours', () => {
   // MUTANT: the sort pre-selects (aria-pressed true on a table's pick), or filters the non-matching pills out.
   it('never pre-selects and never removes a pill; Send is still blocked until the cashier picks one (the T-566 guard)', async () => {
     await show(['Spicy', 'Garlic']);
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     await click(meat('Pork belly'));
     const p = pills('Pork belly');
     expect(p).toHaveLength(3);
@@ -215,7 +215,7 @@ describe('the Refills screen for a table with seating flavours', () => {
   // MUTANT: the "Flavours:" line is shown unconditionally (empty "Flavours: ").
   it('a table with no seating flavours shows no line, no marker, and the menu order', async () => {
     await show([]);
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     expect(host.textContent).not.toContain('Flavours:');
     expect(host.textContent).not.toContain("Table's pick");
     await click(meat('Pork belly'));

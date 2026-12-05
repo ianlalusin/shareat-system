@@ -139,4 +139,7 @@ export const KITCHEN_CANCEL_REASONS = ['Out of stock', 'Customer request', 'Wron
 export const HEADS_UNLOCK_REASONS = ['Server is busy', 'Server cannot count', 'Count already agreed', 'Other'];
 /** T-671 S1: what a locked bill says (the server's own sentence, shared so the till and the server never differ). */
 export const HEADS_LOCK_NOTE = 'Waiting for the server to confirm the head count.';
+/** T-681 H1: a correction's reason is at least this long (the domain's rule). */
+export const HEADS_CORRECT_REASON_MIN = 8;
+export const HEADS_CORRECT_OFFLINE = 'Correcting the guest count needs the internet.';
 export const HEADS_UNLOCK_OFFLINE = 'Unlocking needs the internet.';

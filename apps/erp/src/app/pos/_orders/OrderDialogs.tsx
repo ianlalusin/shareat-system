@@ -11,7 +11,7 @@ import { Dialog } from '@/components/ui';
 import { ItemsSoFar, ItemsSoFarTotal } from './ItemsSoFar';
 import { MenuPicker } from './MenuPicker';
 import type { MenuLike } from './menu-filter';
-import { CANCEL_REASONS, VOID_TABLE_REASONS, HEADS_UNLOCK_REASONS, CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
+import { CANCEL_REASONS, VOID_TABLE_REASONS, HEADS_UNLOCK_REASONS, CANCEL_REASON_MAX, CANCEL_REASON_MIN, HEADS_CORRECT_REASON_MIN, HEADS_MAX, HEADS_MIN, TAKE_OUT_NAME_MAX, type CartLine } from './payloads';
 import { seatStandChoices, type Tile } from './project';
 import { useHoldSheetOpen } from '../_lobby/sheet-open';
 import { LineApprovalField } from '../_shell/LineApprovalField';
@@ -346,6 +346,58 @@ export function UnlockHeadsDialog({ label, needsPin, onClose, onConfirm }: { lab
           </label>
         ) : null}
         <LineApprovalField mode={needsPin ? 'pin' : 'none'} pin={pin} onPin={setPin} />
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * T-681 H1: the cashier corrects the guests of a table a server has already counted (the count is locked to servers, as in v1). A number (- / +), a reason of 8+ characters, Correct. May raise or lower the bill;
+ * the server's sentence (package already served, senior/PWD, offline) comes back from `onConfirm` and the dialog stays.
+ */
+export function CorrectHeadsDialog({ label, current, onClose, onConfirm }: { label: string; current: number; onClose: () => void; onConfirm: (heads: number, reason: string) => Promise<string | null> }) {
+  const [heads, setHeads] = useState(current);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = reason.trim().length >= HEADS_CORRECT_REASON_MIN && heads >= HEADS_MIN && heads <= HEADS_MAX && heads !== current;
+  const confirm = async () => {
+    setBusy(true);
+    const message = await onConfirm(heads, reason.trim());
+    setBusy(false);
+    if (message) setError(message);
+    else onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Correct the guest count for ${label}`}
+      description="Counted as above. The bill follows the new number, up or down. It is recorded with your reason."
+      size="sm"
+      footer={
+        <div className="space-y-2">
+          {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
+          <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={confirm}>
+            {busy ? 'Correcting…' : 'Correct guest count'}
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <div className="flex items-center justify-center gap-4" role="group" aria-label="Guests">
+          <button type="button" data-erp-size="free" className={STEP} aria-label="Fewer guests" disabled={heads <= HEADS_MIN} onClick={() => setHeads((h) => Math.max(HEADS_MIN, h - 1))}>
+            −
+          </button>
+          <span className="min-w-12 text-center text-3xl font-bold tabular-nums" aria-live="polite">{heads}</span>
+          <button type="button" data-erp-size="free" className={STEP} aria-label="More guests" disabled={heads >= HEADS_MAX} onClick={() => setHeads((h) => Math.min(HEADS_MAX, h + 1))}>
+            +
+          </button>
+        </div>
+        <label className="block space-y-2 text-sm font-semibold text-muted">
+          <span className="block">Reason (at least {HEADS_CORRECT_REASON_MIN} characters)</span>
+          <input type="text" data-erp-size="free" className={FIELD} value={reason} onChange={(e) => setReason(e.target.value.slice(0, CANCEL_REASON_MAX))} />
+        </label>
       </div>
     </Dialog>
   );

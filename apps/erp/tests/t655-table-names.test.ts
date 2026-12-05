@@ -7,9 +7,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { standLabel, standLabelFromShort, standShortLabel } from '../../../packages/domain/src/pos/stand-label';
 import { buildKitchenCards } from '../src/app/pos/_kitchen/cards';
-import { buildRefillRows } from '../src/app/pos/_refills/queue';
 import { refillTables } from '../src/app/pos/_refills/tables';
-import { headsRows } from '../src/app/pos/_refills/heads';
 import { standNameProblem } from '../../../packages/domain/src/pos/stand-label';
 import { CONSTRAINT_MESSAGES } from '../src/lib/constraint-messages';
 import { seatStandChoices } from '../src/app/pos/_orders/project';
@@ -63,14 +61,10 @@ describe('T-655 the screens use the name', () => {
   it('kitchen card title and refill row', () => {
     expect(buildKitchenCards([ticket(7, 'Garden 1')], { stations: [], nowMs: Date.parse('2026-11-29T10:05:00Z') })[0]!.title).toBe('Garden 1');
     expect(buildKitchenCards([ticket(7)], { stations: [], nowMs: Date.parse('2026-11-29T10:05:00Z') })[0]!.title).toBe('Stand 7');
-    expect(buildRefillRows([ticket(7, 'Garden 1')], Date.parse('2026-11-29T10:05:00Z'))[0]!.standLabel).toBe('Garden 1');
-    expect(buildRefillRows([ticket(null)], Date.parse('2026-11-29T10:05:00Z'))[0]!.standLabel).toBe('Take-out');
   });
   it('refill picker and heads rows', () => {
     const t = refillTables([{ sessionId: 's1', standNumber: 7, standName: 'Garden 1', packageVariantId: 'v1' }]);
     expect(t[0]!.label).toBe('Garden 1');
-    expect(headsRows([{ sessionId: 's1', standNumber: 7, standName: 'Garden 1', headsCashier: 2, headsServer: null }])[0]!.label).toBe('Garden 1');
-    expect(headsRows([{ sessionId: 's1', standNumber: 7, headsCashier: 2, headsServer: null }])[0]!.label).toBe('Stand 7');
   });
   it('the seat dialog stand choices carry the name, in number order', () => {
     expect(seatStandChoices([{ id: 'b', number: 9, name: 'Bar' }, { id: 'a', number: 7 }], [])).toEqual([
@@ -136,10 +130,6 @@ describe('T-655 PR #401 audit fixes', () => {
     expect(hits).toEqual([]);
     const short = 'standShortLabel({ number: t.standNumber, name: t.standName })';
     expect(read('apps/erp/src/app/pos/_refills/Refills.tsx')).toContain(short);
-    const row = read('apps/erp/src/app/pos/_refills/RefillStandRow.tsx');
-    expect(row).toContain(short);
-    expect(row).toContain('truncate');
-    expect(row).toContain('title={t.label}');
   });
   it('the picker row carries the name', () => {
     expect(refillTables([{ sessionId: 's1', standNumber: 7, standName: 'Garden 1', packageVariantId: 'v1' }])[0]!.standName).toBe('Garden 1');

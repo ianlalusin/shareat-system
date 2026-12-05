@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
  * MUTANTS (each goes red): `addonAccess` ignoring `paired` or the right or `online`; `addonMenu` keeping packages or ignoring the search; `addonLines` letting a package through,
  * accepting an empty cart, dropping the note/options/variant, or minting ids twice.
  */
-import { ADDON_NO_PACKAGE, ADDON_PICK_SOMETHING, addonAccess, addonLines, addonMenu, addonTables } from '../src/app/pos/_refills/addons';
+import { ADDON_NO_PACKAGE, ADDON_PICK_SOMETHING, addonAccess, addonLines, addonMenu } from '../src/app/pos/_refills/addons';
 import type { MenuLike } from '../src/app/pos/_orders/menu-filter';
 
 const menu = {
@@ -38,18 +38,6 @@ describe('T-671 S5 - addonAccess', () => {
   });
   it('✗ an unpaired phone offline cannot send (no outbox on a phone)', () => {
     expect(addonAccess({ held: held('request_pos_refill'), paired: false, online: false })).toEqual({ canAdd: false });
-  });
-});
-
-describe('T-671 S5 - addonTables (v1 lists EVERY open table)', () => {
-  it('keeps dine-in tables with a stand number, a la carte-only ones included, by number; drops take-out [kills: a package filter / unsorted / take-out kept]', () => {
-    const rows = [
-      { sessionId: 's9', standNumber: 9, mode: 'dine_in' },
-      { sessionId: 'to', standNumber: 5, mode: 'take_out' },
-      { sessionId: 's2', standNumber: 2, standName: 'Garden', mode: 'dine_in' },
-    ];
-    expect(addonTables(rows).map((t) => [t.sessionId, t.label])).toEqual([['s2', 'Garden'], ['s9', 'Stand 9']]);
-    expect(addonTables(null)).toEqual([]);
   });
 });
 

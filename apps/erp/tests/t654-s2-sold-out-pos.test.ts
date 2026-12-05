@@ -119,7 +119,7 @@ describe('the screens and the route', () => {
     expect(picker).toContain('<SoldOutControl');
     expect(picker).toContain('LONG_PRESS_MS');
     expect(picker).toContain('soldOut: marks');
-    const refills = read('app/pos/_refills/Refills.tsx');
+    const refills = read('app/pos/_refills/RefillSheet.tsx');
     expect(refills).toContain("pos.held?.has('record_sale')");
     expect(refills).toContain('<SoldOutControl');
     expect(refills).toContain('Sold out today');
@@ -218,7 +218,7 @@ describe('the refill pill greys only what the server would refuse', () => {
       ],
     } as unknown as StoreMenuV2;
     expect(refillMeats(withRefill, 'pkg-v').map((m) => [m.itemId, m.defaultVariantId])).toEqual([['rice', 'rice-s']]);
-    const refills = read('app/pos/_refills/Refills.tsx');
+    const refills = read('app/pos/_refills/RefillSheet.tsx');
     expect(refills).toContain('blocksVariant(pos.soldOut ?? [], m.itemId, m.defaultVariantId)');
     expect(refills).not.toMatch(/markState\(pos\.soldOut/);
   });

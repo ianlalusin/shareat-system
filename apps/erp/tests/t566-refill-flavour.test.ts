@@ -58,7 +58,7 @@ afterEach(async () => {
 
 const ctx = (menu: StoreMenuV2): PosContextValue => ({
   storeId: STORE, paired: false, personId: id(1), offlineActorPersonId: null, online: true, openStands: null, kitchenQueue: [], refillQueue: [],
-  refillTables: [{ sessionId: id(8101), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: null }],
+  refillTables: [{ sessionId: id(8101), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: 2 }],
   held: new Set(['request_pos_refill']), stateVersion: 1, pendingEvents: [], ordersSnapshot: { stands: [], menu }, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined,
 });
 const show = (menu: StoreMenuV2) => act(async () => root.render(createElement(PosContext.Provider, { value: ctx(menu) }, createElement(Refills))));
@@ -66,25 +66,25 @@ const click = (el: Element | null) => act(async () => (el as HTMLElement).click(
 const by = (label: string) => host.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement | null;
 const sendBtn = () => [...host.querySelectorAll('button')].find((b) => /^Send refill/.test(b.textContent ?? '')) as HTMLButtonElement;
 const flush = () => act(async () => void (await new Promise((r) => setTimeout(r, 10))));
-const meat = (name: string) => [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button')].find((b) => b.textContent === name) as HTMLButtonElement; // T-670: a meat is a toggle
+const meat = (name: string) => [...host.querySelectorAll('ul[aria-label^="Meats for"] li > button')].find((b) => (b.textContent ?? '').startsWith(name)) as HTMLButtonElement; // T-670: a meat is a toggle; T-681: its button also says the flavour chosen
 const chip = (meat: string, flavour: string) => by(`Flavour ${flavour}, ${meat}`);
 
 describe('the Refills tab shows each meat\'s flavours and keeps one choice', () => {
   it('lists the orderable flavours under the meat that has them; a meat with none shows no chips; a sold-out flavour is not offered', async () => {
     await show(withFlavours(1));
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     await click(meat('Pork belly'));
-    await click(meat('Beef brisket'));
-    expect(chip('Pork belly', 'Bulgogi')).not.toBeNull();
+    expect(chip('Pork belly', 'Bulgogi')).not.toBeNull(); // T-681: the focused meat's pills are on screen at once
     expect(chip('Pork belly', 'Garlic')).not.toBeNull();
     expect(chip('Pork belly', 'Sold out sauce')).toBeNull();
+    await click(meat('Beef brisket'));
     expect(chip('Beef brisket', 'Garlic')).not.toBeNull();
     expect(host.querySelectorAll('[aria-label$=", Chicken bulgogi"]')).toHaveLength(0);
   });
 
   it('picking a flavour replaces the previous one, and tapping the chosen one again clears it', async () => {
     await show(withFlavours(1));
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     await click(meat('Pork belly'));
     await click(chip('Pork belly', 'Bulgogi'));
     expect(chip('Pork belly', 'Bulgogi')!.getAttribute('aria-pressed')).toBe('true');
@@ -97,7 +97,7 @@ describe('the Refills tab shows each meat\'s flavours and keeps one choice', () 
 
   it('Send is blocked while a meat that needs a flavour has none; a meat with an optional flavour sends without one', async () => {
     await show(withFlavours(1));
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     await click(meat('Pork belly'));
     expect(sendBtn().disabled).toBe(true);
     await click(chip('Pork belly', 'Bulgogi'));
@@ -111,7 +111,7 @@ describe('the Refills tab shows each meat\'s flavours and keeps one choice', () 
 
   it('a required flavour on a meat with qty 0 does not block sending another meat', async () => {
     await show(withFlavours(1));
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     await click(meat('Chicken bulgogi'));
     expect(sendBtn().disabled).toBe(false);
   });
@@ -119,7 +119,7 @@ describe('the Refills tab shows each meat\'s flavours and keeps one choice', () 
   it('Send carries the chosen flavour as optionValueIds: [id] for that meat only', async () => {
     ACT.requestRefill.mockResolvedValue({ ok: true, wrote: true });
     await show(withFlavours(1));
-    await click(by('Stand 7'));
+    await click(by('Refill, Stand 7'));
     await click(meat('Pork belly'));
     await click(chip('Pork belly', 'Bulgogi'));
     await click(chip('Pork belly', 'Garlic'));

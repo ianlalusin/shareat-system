@@ -39,7 +39,7 @@ afterEach(async () => {
   vi.useRealTimers();
 });
 
-const table = (pacing: unknown) => ({ sessionId: id(7201), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: null, pacing, timings: TIMINGS });
+const table = (pacing: unknown) => ({ sessionId: id(7201), standNumber: 7, mode: 'dine_in', packageVariantId: VAR.unli, headsCashier: 2, headsServer: 2, pacing, timings: TIMINGS });
 const ctx = (pacing: unknown): PosContextValue => ({
   storeId: STORE, paired: false, personId: id(1), offlineActorPersonId: null, online: true, openStands: null, kitchenQueue: [], refillQueue: [], refillTables: [table(pacing)],
   held: new Set<string>(['request_pos_refill']), stateVersion: 1, pendingEvents: [], ordersSnapshot: { stands: [], menu: MENU }, bodiesRef: { current: {} }, requestDrain: () => undefined, setResultsHandler: () => undefined,
@@ -59,21 +59,21 @@ const pacing = (o: { pkgAdded?: string; pkgServed?: string | null; served?: stri
 describe('T-670 S3 - pacing warnings on the Refills tab (never a block)', () => {
   it('a meat served 40 s ago shows "Pork belly was served 40 s ago" on its button; a meat with no facts shows nothing', async () => {
     await show(ctx(pacing({ served: ago(40_000) })));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     expect(meat('Pork belly').textContent).toContain('Pork belly was served 40 s ago');
     expect(meat('Beef brisket').textContent).not.toContain('served');
   });
 
   it('a meat still in the kitchen shows its minutes', async () => {
     await show(ctx(pacing({ kitchen: ago(6 * MIN + 5000) })));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     expect(meat('Pork belly').textContent).toContain('Pork belly is still in the kitchen (6 min)');
   });
 
   it('once more before Send: the first tap shows the warning list and "Send anyway" and sends NOTHING; the second tap sends', async () => {
     ACT.requestRefill.mockResolvedValue({ ok: true, wrote: true });
     await show(ctx(pacing({ served: ago(40_000) })));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
     expect(host.querySelector('ul[aria-label="Pacing warnings"]')!.textContent).toContain('Pork belly was served 40 s ago');
     expect(send().textContent).toContain('Send refill');
@@ -87,7 +87,7 @@ describe('T-670 S3 - pacing warnings on the Refills tab (never a block)', () => 
 
   it('the first serving not out yet is a table warning, shown once a meat is picked', async () => {
     await show(ctx(pacing({ pkgAdded: ago(12 * MIN + 5000), pkgServed: null })));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     expect(host.querySelector('ul[aria-label="Pacing warnings"]')).toBeNull(); // nothing picked yet
     await click(meat('Pork belly'));
     expect(host.querySelector('ul[aria-label="Pacing warnings"]')!.textContent).toContain('First serving not out yet (12 min)');
@@ -96,7 +96,7 @@ describe('T-670 S3 - pacing warnings on the Refills tab (never a block)', () => 
   it('no warning, no extra tap: a quiet table sends on the first tap', async () => {
     ACT.requestRefill.mockResolvedValue({ ok: true, wrote: true });
     await show(ctx(pacing({})));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
     expect(host.querySelector('ul[aria-label="Pacing warnings"]')).toBeNull();
     await click(send());
@@ -106,7 +106,7 @@ describe('T-670 S3 - pacing warnings on the Refills tab (never a block)', () => 
 
   it('changing the cart after a warning starts the warning again (the person sees it for what they are about to send)', async () => {
     await show(ctx(pacing({ served: ago(40_000) })));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
     await click(send());
     expect(send().textContent).toContain('Send anyway');
@@ -120,12 +120,12 @@ describe('T-670 S2 - the refills already served at the table are counted on the 
     const withServed = ctx(pacing({}));
     (withServed.refillTables as unknown as { served: unknown }[])[0]!.served = { total: 5, meats: [{ menuItemId: IT_PORK, name: 'Pork belly', servedQty: 3 }, { menuItemId: 'rice', name: 'Rice', servedQty: 2 }] };
     await show(withServed);
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     expect(host.textContent).toContain('Served so far: Pork belly 3, Rice 2');
   });
   it('a table with nothing served shows no such line', async () => {
     await show(ctx(pacing({})));
-    await click(byLabel('Stand 7'));
+    await click(byLabel('Refill, Stand 7'));
     expect(host.textContent).not.toContain('Served so far');
   });
 });

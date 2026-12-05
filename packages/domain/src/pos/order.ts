@@ -17,7 +17,7 @@ import { refillLineName } from './refill-text';
 import { packageAllows, packageFlavours, type FlavourRef } from './refill-flavours';
 import { refuse, gone, RefusalError } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
+import { POS_HEADS_CORRECTION_RULES, POS_LINE_NOTE_RULES, POS_REASON_RULES } from '../field-rules/pos';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
 import type { ProjectedItem, ProjectedStoreMenu, ProjectedVariant } from '../menu/project';
 import {
@@ -489,6 +489,7 @@ async function changeHeads(
   input: { storeId: string; pairingId: string | null; sessionId: string; atDevice?: string | Date },
   pairingId: string | null,
   change: { headsCashier?: number; headsServer?: number },
+  extraAfter: Record<string, unknown> = {},
 ): Promise<{ wrote: boolean }> {
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, sessionId);
@@ -503,7 +504,7 @@ async function changeHeads(
   await audit(tx, actor, 'pos.heads_changed', {
     storeId: input.storeId, entityId: sessionId, pairingId, at,
     before: { headsCashier: session.headsCashier, headsServer: session.headsServer, billed: before },
-    after: { headsCashier: next.headsCashier, headsServer: next.headsServer, billed: after },
+    after: { headsCashier: next.headsCashier, headsServer: next.headsServer, billed: after, ...extraAfter },
   });
   await posV2Repo.bumpStateVersion(tx, actor.orgId, input.storeId);
   return { wrote: true };
@@ -513,7 +514,33 @@ export async function confirmHeads(tx: Tx, actor: Actor, input: { storeId: strin
   await authorize(tx, actor, 'confirm_pos_heads', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const headsServer = wholeNumber(input.headsServer, { what: 'The number of guests', min: 1, max: HEADS_MAX });
+  // T-681 S2 (v1's `guestCountVerifyLocked`): the server's FIRST count is direct; after that it is locked, so a server cannot keep raising the bill. The same number again is a safe replay (a lost answer, sent twice).
+  const sessionId = uuidInput(input.sessionId, 'The table id');
+  const session = await posV2Repo.lockSession(tx, actor.orgId, input.storeId, sessionId);
+  if (!session) throw gone(`pos: table session ${sessionId} not found`, 'table');
+  // T-681 M2: a lost answer sent again AFTER the table was paid or voided still finds the same number: "already counted", not an error.
+  if (session.headsServer !== null && session.headsServer === headsServer) return { wrote: false };
+  assertOpen(session);
+  if (session.headsServer !== null) {
+    throw refuse('confirmHeads: the count is already confirmed.', 'This table has already been counted. Ask the cashier to change it.');
+  }
   return changeHeads(tx, actor, input, pairingId, { headsServer });
+}
+
+/**
+ * T-681 H1 (v1's change-request approval, until the request flow S3 lands): the CASHIER corrects the guest count of a table a server has already counted (the count is locked to servers). Needs
+ * `record_sale` (the right that approves v1's change requests) and a reason of 8+ characters. It sets BOTH counts to the new number, so the billed heads (the higher count) may go UP or DOWN. Lowering
+ * follows the same package rules as any heads change (`followHeads`): refused once the package is served below what it covers, and never fewer heads than senior/PWD discounts. Audited as
+ * `pos.heads_changed` with before, after, the reason and who. A table nobody has counted is refused: use the manager unlock. The same number again is a no-op.
+ */
+export async function correctHeads(tx: Tx, actor: Actor, input: { storeId: string; pairingId: string | null; sessionId: string; heads: number; reason: string }): Promise<{ wrote: boolean }> {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
+  const heads = wholeNumber(input.heads, { what: 'The number of guests', min: 1, max: HEADS_MAX });
+  const { reason } = assertFieldRules(POS_HEADS_CORRECTION_RULES, { reason: input.reason });
+  const session = await lockOpenSession(tx, actor.orgId, input.storeId, uuidInput(input.sessionId, 'The table id'));
+  if (session.headsServer === null) throw refuse('correctHeads: not counted yet', 'No server has counted this table yet. Use the manager unlock, or wait for the count.');
+  return changeHeads(tx, actor, input, pairingId, { headsCashier: heads, headsServer: heads }, { correction: true, reason, correctedBy: actor.personId });
 }
 
 /**

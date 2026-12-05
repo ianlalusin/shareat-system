@@ -15,6 +15,8 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
 import { clearSoldOutAction, flavourAction, switchOffAction, switchOnAction } from './actions';
 
+import { FLAVOURS_OFF_WARNING, flavoursOffEverywhere } from './flavour-warning';
+
 export const metadata = { title: 'What a store sells - Shareat System' };
 export const dynamic = 'force-dynamic';
 
@@ -304,6 +306,7 @@ function Flavours({ item, storeId, canPrice }: { item: SellsItem; storeId: strin
     <details className="text-sm">
       <summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">{`Flavours and options (${all.filter((x) => x.on).length} of ${all.length} on)`}</summary>
       <div className="space-y-3 pb-2">
+        {flavoursOffEverywhere(all) && <p role="status" className="rounded-lg bg-warning-soft px-3 py-2 text-warning-ink">{FLAVOURS_OFF_WARNING}</p>}
         {item.flavourGroups.map((g) => (
           <div key={g.groupId}>
             <h3 className="font-medium">{g.name}</h3>
