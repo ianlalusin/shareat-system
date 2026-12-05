@@ -32,6 +32,6 @@ export const DEMO_MENU: MenuItem[] = [
   { id: 'm-soda', name: 'Soda', category: 'Drinks', kind: 'addon', price: money('49.00') },
   { id: 'm-water', name: 'Bottled water', category: 'Drinks', kind: 'addon', price: money('30.00') },
   { id: 'r-rice', name: 'Rice refill', category: 'Refills', kind: 'refill', price: money('0.00') },
-  { id: 'r-side', name: 'Side dish refill', category: 'Refills', kind: 'refill', price: money('0.00') },
+  { id: 'r-side', name: 'Other refill', category: 'Refills', kind: 'refill', price: money('0.00') },
   { id: 'r-tea', name: 'Iced tea refill', category: 'Refills', kind: 'refill', price: money('0.00') },
 ];

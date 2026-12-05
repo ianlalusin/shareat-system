@@ -1,3 +1,4 @@
+// busiest-first: Your flavours first, then Rename or retire; the one-off import is last. (T-683)
 import Link from 'next/link';
 import { menuRepo } from '@shareat/db';
 import { previewFlavourMerge } from '@shareat/domain';

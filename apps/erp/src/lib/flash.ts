@@ -118,7 +118,7 @@ const NAV_SHAPES = {
   menuItem: UUID,
   // T-672 S5: the tab of the one Menu page a save returns to (Hours and Kitchen stations save and come back to their own tab).
   // T-674 B1: the business-rule groups are tabs too (a refused or saved rule returns to the group it was in).
-  tab: /^(packages|refills|flavours|items|hours|kitchen|settlement|tax|pos|expenses|social|attendance|stock|draft|in_transit|received|void|posted|progress|closed|active|inactive)$/,
+  tab: /^(packages|refills|flavours|items|hours|kitchen|categories|settlement|tax|pos|expenses|social|attendance|stock|draft|in_transit|received|void|posted|progress|closed|active|inactive)$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,
@@ -134,7 +134,7 @@ const NAV_SHAPES = {
   platform: /^(grab|foodpanda)$/,
   needs: /^1$/,
   // T-591 B: the opening stock count's "Not counted yet" filter, so a Save returns to the same short list.
-  show: /^uncounted$/,
+  show: /^(uncounted|norule|notoffered|retired)$/,
   // T-511 S7b: the approve screen's reason round trip: which way and how much the payout differs from the day (the figure the person saw; the domain computes it again).
   ack: /^(short|over)-[0-9]{1,12}\.[0-9]{2}$/,
 } as const satisfies Record<string, RegExp>;

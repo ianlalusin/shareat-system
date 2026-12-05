@@ -1,3 +1,4 @@
+// busiest-first: exempt (arrange drill-down; the order is the workflow). (T-683)
 import Link from 'next/link';
 import { menuRepo } from '@shareat/db';
 import { requirePageAccess } from '@/lib/page-access';

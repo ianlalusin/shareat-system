@@ -9,7 +9,7 @@
  */
 import type { NewPosEvent } from '@/lib/pos-device';
 
-export const PICK_A_MEAT = 'Pick at least one meat or side.';
+export const PICK_A_MEAT = 'Pick at least one meat or other refill.';
 
 /** A side's number, kept between 0 and the business rule `pos.refill_side_max` (the caller passes the store's value). */
 export const stepQty = (qty: number, delta: 1 | -1, max: number): number => Math.min(max, Math.max(0, qty + delta));

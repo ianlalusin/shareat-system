@@ -141,7 +141,7 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
     out.push({ code: 'no_stock_rule', words: 'No stock rule: a sale takes nothing from stock and nothing says so.', fixHref: `/menu/items/${row.itemId}`, info: false });
   }
   if (row.categoryRetired) {
-    out.push({ code: 'category_retired', words: 'Its category is retired, so it is hidden from every menu.', fixHref: '/menu/catalogue', info: false });
+    out.push({ code: 'category_retired', words: 'Its category is retired, so it is hidden from every menu.', fixHref: '/menu?tab=categories&show=retired', info: false });
   }
   if (row.itemType === 'package') {
     if (row.refillItemIds.length === 0) {

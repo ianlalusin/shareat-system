@@ -156,7 +156,7 @@ export async function movePackageAction(fd: FormData): Promise<RowResult> {
   return done(dir < 0 ? 'Moved up. The tablets show it within a minute.' : 'Moved down. The tablets show it within a minute.');
 }
 
-/** A refill's Meat | Side switch: the same `editMenuItem` (manage_menu) the item page's box calls, with only that flag. */
+/** A refill's Other refill tick (isSide in the data): the same `editMenuItem` (manage_menu) the item page's box calls, with only that flag. */
 export async function quickRefillKindAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
   const isSide = field(fd, 'kind') === 'side';
@@ -172,7 +172,7 @@ export async function quickRefillKindAction(fd: FormData): Promise<RowResult> {
   } catch (err) {
     return fail(err);
   }
-  return done(isSide ? 'Now a side. The tablets show it within a minute.' : 'Now a meat. The tablets show it within a minute.');
+  return done(isSide ? 'Now an other refill. The tablets show it within a minute.' : 'Now a meat. The tablets show it within a minute.');
 }
 
 /** The Edit refill window's Save: the flavours this refill offers, through the same `setAllowedFlavours` (manage_menu) the item page calls. None ticked removes the link (plain refill). */

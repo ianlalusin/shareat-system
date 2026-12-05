@@ -19,7 +19,11 @@ vi.mock('../src/lib/flash', () => ({ withFlash: vi.fn(async (p: Promise<unknown>
 vi.mock('../src/lib/page-access', () => ({ requirePageAccess: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'admin-1' }, refusal: null })) }));
 vi.mock('../src/app/staff/lib', async () => ({ staffStoresFor: vi.fn(async () => [STORE]), rosterForStore: vi.fn(async () => []), withOrgPrincipal: vi.fn(async (_o: string, fn: (tx: unknown) => unknown) => fn({})) }));
 vi.mock('../src/app/expenses/lib', async () => ({ withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => unknown) => fn({})) }));
-vi.mock('@shareat/db', async (orig) => ({ ...(await orig<typeof import('@shareat/db')>()), posTabletPairingsRepo: { listForStores: vi.fn(async () => []), PAIRING_IDLE_DAYS: 30 } }));
+// T-676: the page also reads who is signed in and the cashier limit (fake tx here: both are stubbed).
+vi.mock('@shareat/db', async (orig) => {
+  const real = await orig<typeof import('@shareat/db')>();
+  return { ...real, posTabletPairingsRepo: { listForStores: vi.fn(async () => []), PAIRING_IDLE_DAYS: 30 }, sessionsRepo: { ...real.sessionsRepo, listLiveCashierSessionsForStore: vi.fn(async () => []) }, posV2Repo: { ...real.posV2Repo, listPersonNames: vi.fn(async () => new Map()), getMaxCashierSessions: vi.fn(async () => undefined) } };
+});
 vi.mock('../src/app/settings/pos-tablet/actions', () => ({ pairPosTabletAction: vi.fn(), unpairPosTabletAction: vi.fn() }));
 vi.mock('../src/app/settings/tablets/actions', () => ({ renameTabletAction: vi.fn() }));
 vi.mock('../src/app/staff/actions', () => ({ issuePinAction: vi.fn() }));

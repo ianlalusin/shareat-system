@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * T-672 S3 - the controls of a Refills row that are not shared with Packages: the Meat | Side choice, and the Edit refill window (the flavours this refill offers).
+ * T-672 S3 - the controls of a Refills row that are not shared with Packages: the Other refill tick, and the Edit refill window (the flavours this refill offers).
  * Each calls one server action and shows its answer in words.
  */
 import { useState, useTransition } from 'react';
-import { Button, Checkbox, Dialog, Segmented } from '@/components/ui';
+import { Button, Checkbox, Dialog } from '@/components/ui';
 import { quickRefillKindAction, saveRefillFlavoursAction } from './package-actions';
 import { NeedsSetupBox } from './EditPackageWindow';
 import type { FlavourChoice, RefillRow } from './one-page-data';
@@ -26,17 +26,13 @@ export function KindPick({ itemId, name, isSide, lockedBecause }: { itemId: stri
   };
   return (
     <div className="flex flex-col">
-      <Segmented
-        label={`${name}: meat or side`}
-        value={isSide ? 'side' : 'meat'}
-        options={[
-          { value: 'meat', label: 'Meat' },
-          { value: 'side', label: 'Side' },
-        ]}
-        // Side to Meat changes what a request may ask for (1 per order), so it asks first; Meat to Side only removes flavours and does not.
-        onPick={(kind) => (kind === 'meat' ? setAsking(true) : send(kind))}
-        blockedBecause={lockedBecause}
-        busy={pending}
+      <Checkbox
+        label="Other refill"
+        title="Tick for rice, cheese and other refills not tied to a meat. Meats are one per order."
+        checked={isSide}
+        disabled={lockedBecause !== null || pending}
+        // Other refill to meat changes what a request may ask for (1 per order), so it asks first; meat to other refill only removes flavours and does not.
+        onChange={() => (isSide ? setAsking(true) : send('side'))}
       />
       {asking && (
         <Dialog
@@ -144,7 +140,7 @@ function Window({ storeName, refill, flavourChoices, canManage, onClose }: Omit<
       <div className="space-y-3">
         <NeedsSetupBox problems={refill.problems} />
         {refill.isSide ? (
-          <p className="text-sm text-muted">A side has no flavours. Switch it to Meat on its row if it should.</p>
+          <p className="text-sm text-muted">An other refill has no flavours. Untick Other refill on its row if it should.</p>
         ) : (
           <fieldset id="refill-flavours" className="rounded-[12px] border border-surface-border p-3">
             <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">

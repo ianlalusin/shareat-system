@@ -125,7 +125,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               { label: 'Description', value: item.description },
               { label: 'Category', value: data.categories.find((c) => c.id === item.categoryId)?.name },
               { label: 'Status', value: item.status === 'active' ? 'Active' : 'Retired' },
-              ...(item.itemType === 'refill' ? [{ label: 'Kind', value: item.refillIsSide ? 'Side (keeps a quantity)' : 'Meat (one per request)' }] : []),
+              ...(item.itemType === 'refill' ? [{ label: 'Refill', value: item.refillIsSide ? 'Other refill (keeps a quantity)' : 'Meat (one per request)' }] : []),
             ]}
             hidden={{ menuItemId: item.id }} typed={typedFor(sp, MENU_ITEM, item.id, actor.personId)}>
             <FormGrid>
@@ -155,7 +155,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               {item.itemType === 'refill' && (
                 <div className="text-sm">
                   <input type="hidden" name="refillIsSideSent" value="1" />
-                  <Checkbox name="refillIsSide" defaultChecked={item.refillIsSide} label="A side (rice, cheese): can be ordered in quantity. Leave unticked for a meat: one per request." />
+                  <Checkbox name="refillIsSide" defaultChecked={item.refillIsSide} label="Other refill (rice, cheese): can be ordered in quantity. Leave unticked for a meat: one per request." />
                 </div>
               )}
             </FormGrid>

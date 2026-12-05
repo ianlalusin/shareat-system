@@ -15,7 +15,7 @@ import type { ItemRow } from './items-data';
 import type { OnePageData } from './one-page-data';
 
 const GRID =
-  'md:grid md:grid-cols-[1.75rem_minmax(7rem,1.5fr)_6.5rem_6.5rem_3.5rem_minmax(6.5rem,1fr)_4.5rem_4.5rem_6rem_5rem_4rem] md:items-center md:gap-x-2';
+  'md:grid md:grid-cols-[1.75rem_minmax(6rem,1.5fr)_6.5rem_6.5rem_3.5rem_minmax(6rem,1fr)_4.5rem_4.5rem_6rem_5rem_4rem] md:items-center md:gap-x-2';
 
 function Status({ row }: { row: ItemRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;

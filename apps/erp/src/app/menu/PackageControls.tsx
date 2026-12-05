@@ -86,8 +86,11 @@ export function PriceCell({ storeId, variantId, slots, slotIndex, lockedBecause,
   return (
     <div className="flex flex-col">
       <label className="inline-flex items-center gap-1.5 text-xs text-muted">
-        {slots.length > 1 || slot.daypartName ? <span>{label}</span> : null}
-        <span aria-hidden="true">₱</span>
+        {/* T-682: the menu-hour label has a FIXED slot (empty when the package has one price) so every box starts and ends in the same place. */}
+        <span className={each ? 'hidden' : `w-11 shrink-0 truncate${slots.length > 1 || slot.daypartName ? '' : ' max-sm:hidden'}`} data-testid="price-label-slot">
+          {slots.length > 1 || slot.daypartName ? label : null}
+        </span>
+        <span aria-hidden="true" className="w-3 shrink-0">₱</span>
         <input
           type="text"
           inputMode="decimal"
@@ -100,7 +103,7 @@ export function PriceCell({ storeId, variantId, slots, slotIndex, lockedBecause,
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKey}
           data-erp-control="single"
-          className="min-h-11 w-full max-w-28 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink max-sm:max-w-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted aria-[invalid=true]:border-danger"
+          className="min-h-11 basis-24 grow-0 shrink-0 min-w-0 max-sm:shrink max-sm:basis-auto max-sm:w-full max-sm:max-w-20 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted aria-[invalid=true]:border-danger"
         />
       </label>
       {error && (
@@ -126,7 +129,7 @@ export interface RowSwitchProps {
 export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause, free = false }: RowSwitchProps) {
   const { pending, error, run } = useAnswer();
   const unpriced = !free && !on && slots.some((s) => s.amount === null);
-  const blocked = lockedBecause ?? (unpriced ? 'Give it a price first (Edit), then switch it on.' : null);
+  const blocked = lockedBecause ?? (unpriced ? 'Set a price first (Edit).' : null);
   const flip = (): void => {
     const fd = new FormData();
     fd.set('storeId', storeId);
@@ -251,8 +254,8 @@ export function MoreActions({ storeId, itemId, name, variantId, slots, otherStor
         <button type="button" className={item} disabled={!canManage || pending} title={canManage ? undefined : 'Only a menu manager can rearrange the menu.'} onClick={() => call(() => move('down'), movePackageAction)}>
           Move down
         </button>
-        <Link href={`/menu/catalogue`} className={NAV_LINK}>
-          Retire (on the catalogue)
+        <Link href={`/menu/items/${itemId}`} className={NAV_LINK}>
+          Retire (on the item page)
         </Link>
         {said && !error && (
           <p role="status" className="px-2 text-xs text-success">

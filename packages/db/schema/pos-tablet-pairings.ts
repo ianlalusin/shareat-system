@@ -4,7 +4,7 @@
  *
  * A manager or admin pairs a tablet once. The server mints 32 random bytes, keeps only their sha256 here (`cookie_digest`), and the
  * tablet keeps the bytes in one httpOnly cookie. After that the sign-in screen asks only Employee ID + PIN. Revoking sets
- * `revoked_at`; nothing is ever deleted. ONE live pairing per store: pairing a new tablet revokes the old one in the same transaction.
+ * `revoked_at`; nothing is ever deleted. SEVERAL live pairings per store since T-676 (migration 0310; names unique per store). Replacing a tablet revokes the old one in the same transaction.
  *
  * The pre-sign-in lookup (token hash -> live pairing) is the one lookup of bible row 382 on the auth door; it reads this table only.
  * Same-org composite FKs from birth (T-398), so this table is NOT in same-org-fk-exemptions.
@@ -38,8 +38,8 @@ export const posTabletPairings = pgTable(
   },
   (t) => [
     uniqueIndex('pos_tablet_pairings_cookie_digest_unique').on(t.cookieDigest),
-    // NOTE: partial unique index, hand-added in migration 0212 - at most one LIVE pairing per store.
-    uniqueIndex('pos_tablet_pairings_live_store_unique').on(t.storeId).where(sql`${t.revokedAt} is null`),
+    // NOTE: partial unique expression index, hand-added in migration 0310 (T-676; it replaced 0212's one-live-pairing-per-store index) - a live tablet's NAME is unique within its store.
+    uniqueIndex('pos_tablet_pairings_live_store_label_unique').on(t.storeId, sql`lower(${t.label})`).where(sql`${t.revokedAt} is null`),
     index('pos_tablet_pairings_org_store_idx').on(t.orgId, t.storeId),
     check('pos_tablet_pairings_label_check', sql`length(btrim(${t.label})) > 0`),
     check('pos_tablet_pairings_revoked_shape_check', sql`(${t.revokedAt} is null) = (${t.revokedBy} is null)`),

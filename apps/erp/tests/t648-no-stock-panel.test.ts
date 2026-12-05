@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * MUTANTS: drop the capability test; drop the count test; point the form at another action; drop the domain call.
  */
 const SRC = resolve(__dirname, '..', 'src', 'app', 'menu');
-const page = readFileSync(resolve(SRC, 'catalogue', 'page.tsx'), 'utf8');
+const page = readFileSync(resolve(SRC, 'page.tsx'), 'utf8');
 const actions = readFileSync(resolve(SRC, 'actions.ts'), 'utf8');
 
 describe('T-648 /menu no-stock panel', () => {
@@ -17,7 +17,7 @@ describe('T-648 /menu no-stock panel', () => {
     expect(page).toMatch(/held\.has\('set_menu_depletion'\) \? await countPackageRefillVariantsNeedingNoStock\(/);
   });
   it('the panel renders only when the capability is held and the count is above zero', () => {
-    expect(page).toMatch(/held\.has\('set_menu_depletion'\) && needNoStock > 0 && \(/);
+    expect(page).toMatch(/extra\.held\.has\('set_menu_depletion'\) && extra\.needNoStock > 0 && \(/);
   });
   it('the button is a confirm-tier ConfirmDestructive inside a form posting the batch action', () => {
     const at = page.indexOf('action={setNoStockForPackagesAndRefillsAction}');

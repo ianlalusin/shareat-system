@@ -5,8 +5,8 @@ import { OldStoreSignIn } from './OldStoreSignIn';
 import { EmailSignInForm } from './EmailSignInForm';
 import { TabletSignInForm } from './TabletSignInForm';
 import { currentSession, readPosTabletToken } from '../../lib/session';
-import { resolvePosTabletState } from '@shareat/auth';
-import { TABLET_SETUP_HREF, deadTabletSentence } from './tablet-copy';
+import { resolvePosTabletState, supersededNoticeForTablet } from '@shareat/auth';
+import { TABLET_SETUP_HREF, deadTabletSentence, supersededSentence } from './tablet-copy';
 import { FlashBanner } from '@/components/ui';
 
 export const metadata = { title: 'Sign in — Shareat System' };
@@ -59,12 +59,15 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   if (existing) redirect(await landingForActor(existing.actor, sp.next ?? '', pairing && pairing.orgId === existing.actor.orgId ? { tabletStoreId: pairing.storeId } : undefined));
 
   if (pairing) {
+    // T-676 R5: this tablet's cashier was signed out because another tablet signed in.
+    const superseded = await supersededNoticeForTablet(pairing);
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
         <div className="space-y-6">
           <div>
             <h1 className="text-2xl font-semibold">Sign in</h1>
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Your Employee ID and PIN.</p>
+            {superseded ? <p role="status" className="mt-2 text-sm font-semibold text-warning-ink">{supersededSentence(superseded.byTablet)}</p> : null}
           </div>
           <FlashBanner flash={sp} />
           <TabletSignInForm next={sp.next ?? ''} label={pairing.label} />

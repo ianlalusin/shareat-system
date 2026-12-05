@@ -1063,6 +1063,22 @@ export async function getTerminalForPairing(tx: Tx, orgId: string, storeId: stri
   return row;
 }
 
+/** T-676: how many cashier tablets of the store may be signed in at once; undefined when the store has no switch row (the caller then means 1). */
+export async function getMaxCashierSessions(tx: Tx, orgId: string, storeId: string): Promise<number | undefined> {
+  const [row] = await tx.select({ n: posStores.maxCashierSessions }).from(posStores).where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
+  return row?.n;
+}
+
+/** T-676 R8: has this till sold since its last Z (a receipt with no day close)? A till with no such sale may be un-paired freely. */
+export async function tillHasUnclosedSales(tx: Tx, orgId: string, storeId: string, terminalId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: posSalesReceipts.id })
+    .from(posSalesReceipts)
+    .where(and(eq(posSalesReceipts.orgId, orgId), eq(posSalesReceipts.storeId, storeId), eq(posSalesReceipts.terminalId, terminalId), isNull(posSalesReceipts.dayCloseId)))
+    .limit(1);
+  return !!row;
+}
+
 /** The store's polling counter (one indexed row), or undefined when the store has no switch row. */
 export async function getStateVersion(tx: Tx, orgId: string, storeId: string): Promise<number | undefined> {
   const [row] = await tx

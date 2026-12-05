@@ -1,3 +1,4 @@
+// busiest-first: state-driven: only the next-step card (Decide, Hand cash, Close) is open, so it is first. (T-683)
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { compare, money, ZERO } from '@shareat/core/money';

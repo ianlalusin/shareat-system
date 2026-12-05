@@ -1,3 +1,4 @@
+// busiest-first: state-driven: the card for the current step (Terms, Schedule) is first. (T-683)
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';

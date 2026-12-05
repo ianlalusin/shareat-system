@@ -20,6 +20,7 @@ const { H, calls } = vi.hoisted(() => ({
     token: null as string | null,
     pairing: null as { pairingId: string; orgId: string; storeId: string; label: string } | null,
     dead: null as { dead: 'replaced' | 'removed' | 'unused'; label: string } | null, // T-667 S2
+    superseded: null as { byTablet: string | null } | null, // T-676 R5
   },
   calls: {
     signInOnPairedTablet: vi.fn(),
@@ -34,6 +35,7 @@ vi.mock('@shareat/auth', async (orig) => ({
   ...(await orig<typeof import('@shareat/auth')>()),
   resolvePosTabletState: vi.fn(async () => (H.pairing ? { kind: 'live', pairing: H.pairing } : H.dead ? { kind: 'dead', ...H.dead } : null)),
   signInOnPairedTablet: (...a: unknown[]) => calls.signInOnPairedTablet(...a),
+  supersededNoticeForTablet: vi.fn(async () => H.superseded),
 }));
 vi.mock('../src/lib/session', () => ({
   currentSession: vi.fn(async () => null),
@@ -74,7 +76,27 @@ beforeEach(() => {
   H.token = null;
   H.pairing = null;
   H.dead = null;
+  H.superseded = null;
   Object.values(calls).forEach((m) => m.mockReset());
+});
+
+describe('/sign-in T-676 R5 the displaced cashier is told who took over', () => {
+  const live = { pairingId: 'p1', orgId: 'o1', storeId: 's1', label: 'Tablet 1' };
+  it('a LIVE tablet whose cashier was signed out by another tablet shows one plain line naming it', async () => {
+    H.token = 'A'.repeat(43);
+    H.pairing = live;
+    H.superseded = { byTablet: 'Tablet 2' };
+    const out = await html();
+    expect(out, 'mutant: the line is not shown').toContain('Signed in on Tablet 2 instead.');
+    expect(out).toContain('name="staffCode"');
+  });
+  it('no line when nobody displaced it, and a tablet-less line when the server could not tell which', async () => {
+    H.token = 'A'.repeat(43);
+    H.pairing = live;
+    expect(await html()).not.toContain('Signed in on');
+    H.superseded = { byTablet: null };
+    expect(await html()).toContain('Signed in on another tablet instead.');
+  });
 });
 
 describe('/sign-in', () => {

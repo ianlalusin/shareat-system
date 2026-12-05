@@ -1863,6 +1863,13 @@
       "when": 1812771107084,
       "tag": "0309_t673_s2_auto_sold_out",
       "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1812857507084,
+      "tag": "0310_t676_many_cashier_tablets",
+      "breakpoints": true
     }
   ]
 }
