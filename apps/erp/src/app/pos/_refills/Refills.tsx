@@ -301,8 +301,8 @@ export function Refills() {
                 </ul>
                 {sideRows.length > 0 ? (
                   <>
-                    <h3 className="text-sm font-semibold text-muted">Sides</h3>
-                    <ul className="space-y-1" aria-label={`Sides for ${table.label}`}>
+                    <h3 className="text-sm font-semibold text-muted">Other</h3>
+                    <ul className="space-y-1" aria-label={`Other refills for ${table.label}`}>
                       {sideRows.map((m) => renderRow(m))}
                     </ul>
                   </>

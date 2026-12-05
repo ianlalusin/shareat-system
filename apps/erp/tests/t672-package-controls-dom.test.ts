@@ -61,6 +61,29 @@ const slots = [
 const S = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const V = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
+describe('PriceCell alignment (T-682)', () => {
+  const geometry = async (sl: unknown) => {
+    const host = await mount(h(PriceCell, { storeId: S, variantId: V, slots: sl as never, slotIndex: 0, lockedBecause: null }));
+    return { slot: host.querySelector('[data-testid="price-label-slot"]') as HTMLElement, input: host.querySelector('input') as HTMLInputElement };
+  };
+  it('a package with ONE price still renders the (empty) label slot, with the same classes as a two-price one [kills: label dropped so the box shifts left]', async () => {
+    const one = await geometry([{ daypartId: null, daypartName: null, amount: '499.00', bundleHeads: null, extraHeadAmount: null }] as never);
+    const two = await geometry(slots);
+    expect(one.slot.textContent).toBe('');
+    expect(two.slot.textContent).toBe('Lunch');
+    expect(one.slot.className).toContain('w-11');
+    expect(two.slot.className).toContain('w-11');
+    expect(two.slot.className).not.toContain('max-sm:hidden');
+  });
+  it('every box has the same fixed width, not a max-width that shrinks with the text [kills: w-full/max-w drift]', async () => {
+    const one = await geometry([{ daypartId: null, daypartName: null, amount: '499.00', bundleHeads: null, extraHeadAmount: null }] as never);
+    const two = await geometry(slots);
+    expect(one.input.className).toBe(two.input.className);
+    expect(one.input.className).toContain('basis-24 grow-0 shrink-0');
+    expect(one.input.className.split(' ').filter((c) => !c.startsWith('max-sm:'))).not.toContain('w-full');
+  });
+});
+
 describe('PriceCell', () => {
   it('Enter saves the edited slot with every other slot unchanged [kills: Enter ignored / other slots dropped]', async () => {
     const host = await mount(h(PriceCell, { storeId: S, variantId: V, slots, slotIndex: 0, lockedBecause: null }));
@@ -178,6 +201,14 @@ const windowProps = { storeId: S, storeName: 'Lipa', pkg, stations: [{ id: S, na
 const saveBtn = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save changes')!;
 
 describe('EditPackageWindow', () => {
+  it('names the non-meat refills "Other refills" and never "Side"; the price label has its own fixed slot [kills: old Sides heading / label glued to the box]', async () => {
+    await mount(h(EditPackageWindow, windowProps));
+    expect(document.querySelector('#pkg-refills')!.textContent).toContain('Other refills');
+    expect(document.body.textContent).not.toMatch(/(^|[^A-Za-z])Sides?([^A-Za-z]|$)/);
+    const slot = document.querySelector('[data-testid="edit-price-label-slot"]') as HTMLElement;
+    expect(slot.className).toContain('w-16');
+    expect(slot.className).toContain('shrink-0');
+  });
   it('lists what needs fixing, and "Customers will see" follows the ticks in arranged order [kills: static preview / id order]', async () => {
     await mount(h(EditPackageWindow, windowProps));
     expect(document.body.textContent).toContain('1 thing to fix');

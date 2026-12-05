@@ -200,15 +200,16 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
           <div className="grid gap-2 sm:grid-cols-2">
             {slots.map((d, i) => (
               <div key={d.daypartId ?? 'all'} className="space-y-1">
-                <label className="block text-xs text-muted">
-                  {bundle ? `${d.name}: bundle price` : d.name}
+                {/* T-682: one price = the menu-hour name in a FIXED slot left of the box, so boxes share a left and right edge whatever the label says. */}
+                <label className={bundle ? 'block text-xs text-muted' : 'flex items-center gap-2 text-xs text-muted'}>
+                  {bundle ? `${d.name}: bundle price` : <span className="w-16 shrink-0 truncate" data-testid="edit-price-label-slot">{d.name}</span>}
                   <Input
                     inputMode="decimal"
                     value={d.amount}
                     disabled={!mayPrice}
                     id={i === 0 ? 'pkg-price' : undefined}
                     aria-label={`${d.name} price`}
-                    className="w-full text-right tabular-nums"
+                    className={bundle ? 'w-full text-right tabular-nums' : 'w-full max-w-40 text-right tabular-nums'}
                     onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
                   />
                 </label>
@@ -256,7 +257,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
             </legend>
             <p className="text-xs font-semibold uppercase text-muted">Meats</p>
             <ul>{meats.map(refillBox)}</ul>
-            {sides.length > 0 && <p className="mt-1 text-xs font-semibold uppercase text-muted">Sides (other refills)</p>}
+            {sides.length > 0 && <p className="mt-1 text-xs font-semibold uppercase text-muted">Other refills</p>}
             <ul>{sides.map(refillBox)}</ul>
             {refillChoices.length === 0 && <p className="text-sm text-muted">There are no refill items yet. Add them on the Refills tab.</p>}
           </fieldset>
