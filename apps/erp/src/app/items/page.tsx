@@ -6,7 +6,7 @@ import {
   approveItemRequestAction,
   createItemAction,
   dismissDuplicatePairAction,
-  mergeItemsAction,
+  mergeItemPairAction,
   rejectItemRequestAction,
   requestItemAction,
   suggestItemCodeAction,
@@ -332,22 +332,27 @@ export default async function ItemsPage({
                     of them is corrected — combining them would make every past price incomparable.
                   </p>
                 ) : (
-                  <div className="flex flex-wrap gap-2">
-                    <form action={mergeItemsAction} className="flex items-center gap-2">
-                      <input type="hidden" name="winnerId" value={d.aId} />
-                      <input type="hidden" name="loserId" value={d.bId} />
-                      <Button type="submit" variant="secondary">
-                        Keep &ldquo;{d.aName}&rdquo;
-                      </Button>
-                    </form>
-                    <form action={mergeItemsAction} className="flex items-center gap-2">
-                      <input type="hidden" name="winnerId" value={d.bId} />
-                      <input type="hidden" name="loserId" value={d.aId} />
-                      <Button type="submit" variant="secondary">
-                        Keep &ldquo;{d.bName}&rdquo;
-                      </Button>
-                    </form>
-                  </div>
+                  <form action={mergeItemPairAction} className="space-y-2">
+                    <input type="hidden" name="aId" value={d.aId} />
+                    <input type="hidden" name="bId" value={d.bId} />
+                    <fieldset className="space-y-2">
+                      <legend className="text-xs font-semibold">Which one do you keep?</legend>
+                      {[
+                        { id: d.aId, name: d.aName, unit: d.aUnit },
+                        { id: d.bId, name: d.bName, unit: d.bUnit },
+                      ].map((o) => (
+                        <label key={o.id} className="flex min-h-11 cursor-pointer items-center gap-2">
+                          <input type="radio" name="keepId" value={o.id} required className="h-5 w-5" />
+                          <span>
+                            {o.name} <span className="text-neutral-500">({o.unit})</span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    <Button type="submit" variant="secondary" icon={null}>
+                      Keep this one
+                    </Button>
+                  </form>
                 )}
                 {/* T-443 R2: a real pair (Samyang Cheese / Samyang 4 Cheese) is dismissed, not merged, and stops being suggested. */}
                 <form action={dismissDuplicatePairAction} className="mt-2 flex flex-wrap items-end gap-2">

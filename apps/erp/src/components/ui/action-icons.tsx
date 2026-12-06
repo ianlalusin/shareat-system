@@ -112,12 +112,12 @@ const RULES: ReadonlyArray<readonly [RegExp, ActionIconName]> = [
   [/^(add|new|record|log|create|hire|open a|open new)\b/i, 'plus'],
   [/^(save|update)\b/i, 'save'],
   [/^keep\b/i, 'check'],
-  [/^(edit|change|rename|correct|set)\b/i, 'edit'],
+  [/^(edit|change|rename|correct)\b/i, 'edit'],
   [/^close\s+\S/i, 'lock'],
   [/^(cancel|dismiss|discard)\b|^close$/i, 'close'],
   [/^(delete|remove)\b/i, 'trash'],
   [/^(show|view|preview|open)\b/i, 'eye'],
-  [/^(apply|filter)\b/i, 'filter'],
+  [/^filter\b|^apply( filters?)?$/i, 'filter'],
   [/^(download|export)\b/i, 'download'],
   [/^(upload|attach|import)\b/i, 'upload'],
   [/^(search|find|look up)\b/i, 'search'],
@@ -138,8 +138,29 @@ export function actionName(text: string): string {
   return text.replace(/^\+\s*/, '').trim();
 }
 
+/**
+ * T-690 R1: a word that discards or permanently cancels something. It never gets the plain close X (that reads as
+ * "close this dialog"): the button keeps its words, in the danger style.
+ */
+const DESTRUCTIVE = /^(discard\b|cancel\s+\S)/i;
+export function isDestructiveWords(text: string): boolean {
+  return DESTRUCTIVE.test(text.trim());
+}
+
+/**
+ * T-690 R1: only a short, fixed label may become a bare icon. 1-2 words and nothing variable (a quoted name, a
+ * number, a bracket, a template) - anything longer or dynamic keeps its words next to the icon (a pill), because a
+ * tablet has no hover to reveal what an unlabeled glyph does.
+ */
+export function iconOnlyAllowed(text: string): boolean {
+  const name = actionName(text);
+  if (/[“”"'`{}()[\]\d:<>]/.test(name)) return false;
+  return name.split(/\s+/).filter(Boolean).length <= 2;
+}
+
 export function actionIconFor(text: string): ActionIconName | null {
   const t = text.trim();
+  if (DESTRUCTIVE.test(t)) return null;
   for (const [re, name] of RULES) if (re.test(t)) return name;
   return null;
 }
