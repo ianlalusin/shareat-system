@@ -36,11 +36,12 @@ function offenders(source: string): string[] {
   const line = (index: number) => source.slice(0, index).split('\n').length;
   const buttons = /<(Button|SubmitButton)\b[\s\S]*?>([\s\S]*?)<\/\1>/g;
   for (const m of source.matchAll(buttons)) {
-    if (ARROW.test(m[2])) hits.push(`button, line ${line(m.index ?? 0)}: ${m[2].trim().slice(0, 80)}`);
+    const label = m[2] ?? '';
+    if (ARROW.test(label)) hits.push(`button, line ${line(m.index ?? 0)}: ${label.trim().slice(0, 80)}`);
   }
   const links = /<(Link|a)\b([\s\S]*?)>([\s\S]*?)<\/\1>/g;
   for (const m of source.matchAll(links)) {
-    const cls = /className\s*=\s*(?:"([^"]*)"|\{`([^`]*)`\}|\{'([^']*)'\})/.exec(m[2]);
+    const cls = /className\s*=\s*(?:"([^"]*)"|\{`([^`]*)`\}|\{'([^']*)'\})/.exec(m[2] ?? '');
     const className = cls ? cls[1] ?? cls[2] ?? cls[3] ?? '' : '';
     if (/\brounded/.test(className) && ARROW.test(m[3])) hits.push(`rounded link, line ${line(m.index ?? 0)}: ${m[3].trim().slice(0, 80)}`);
   }
