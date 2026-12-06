@@ -2,10 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 /**
- * T-389 S3 (TESTER) - fixed-assets/[id]: TWO forms on one page, two forms to keep.
- *   (a) Depreciation terms: <EditableRecord action={updateTermsAction} label={asset.name}>. Refusal driven: a useful life
+ * T-389 S3 (TESTER), moved by T-689 S2 - fixed-assets/[id]: ONE Edit asset form (saveAssetAction), still two refusals to keep.
+ *   (a) Depreciation terms part of it. Refusal driven: a useful life
  *       typed "0x10" (the domain refuses it in words; the box is inputMode=numeric text, so the browser cannot pre-empt it).
- *   (b) In-service date: <EditableRecord action={setAssetInServiceAction} label="<name> in-service date">. Refusal driven:
+ *   (b) In-service date part of it. Refusal driven:
  *       the PLAIN-error branch: mode "A specific date" with the date box left blank (the domain says a date is required).
  *       The second branch of that action (the "confirm to proceed" checkpoint) keeps its existing T-380 keep keys and is
  *       NOT touched here: spec "Census: two-step confirm forms".
@@ -42,7 +42,7 @@ vi.mock('@/components/forms', async (orig) => {
 
 import { createAsset } from '@shareat/domain';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
-import { actor, asOrg, captureRedirect, closeAfterAll, cookiePayload, formAround, keepTypingLegs, outcomeOf, pageParamsOf, person, resetJar, sql, uid } from './t389-s3-common';
+import { actor, asOrg, captureRedirect, closeAfterAll, cookiePayload, keepTypingLegs, outcomeOf, pageParamsOf, person, resetJar, sql, uid } from './t389-s3-common';
 
 closeAfterAll();
 
@@ -74,7 +74,7 @@ async function setup(hint: string) {
 type C = Awaited<ReturnType<typeof setup>>;
 
 const submitWith =
-  (name: 'updateTermsAction' | 'setAssetInServiceAction') =>
+  (name: 'saveAssetAction') =>
   async (_c: C, fd: FormData, who: { personId: string; orgId: string }) => {
     h.actor = who;
     const actions = await import('../../src/app/fixed-assets/actions');
@@ -89,9 +89,8 @@ async function renderPage(c: C, who: { personId: string; orgId: string }, params
   const { default: Page } = await import('../../src/app/fixed-assets/[id]/page');
   return renderToStaticMarkup((await Page({ params: Promise.resolve({ id: c.assetId }), searchParams: Promise.resolve(params) })) as never);
 }
+/** T-689 S2: the one Edit asset record (terms and in-service together). */
 const termsRecord = (id: string) => seen.records.find((r) => r && (r.hidden as Record<string, string> | undefined)?.assetId === id && r.label === NAME);
-const serviceRecord = (id: string) =>
-  seen.records.find((r) => r && (r.hidden as Record<string, string> | undefined)?.assetId === id && String(r.label).endsWith('in-service date'));
 
 function formWith(base: Record<string, string>, over: Record<string, string | null>): FormData {
   const fd = new FormData();
@@ -113,7 +112,7 @@ keepTypingLegs<C>({
   recordId: (c) => c.assetId,
   marker: () => 'name="usefulLifeMonths"',
   refusedForm: (c, over = {}) => formWith(TERMS_BASE(c), over),
-  submit: submitWith('updateTermsAction'),
+  submit: submitWith('saveAssetAction'),
   expectError: /whole number/i,
   expectedFields: () => ({
     name: 'Typed Freezer Name', category: 'machinery', usefulLifeMonths: '0x10', interval: 'quarterly', salvageValue: '2500.50', notes: 'Typed notes',
@@ -128,8 +127,8 @@ keepTypingLegs<C>({
   stored: () => [`value="${NAME}"`, 'value="36"', 'value="1000.00"', 'Stored notes', 'value="equipment" selected', 'value="monthly" selected'],
   typedNotDrawn: () => ['Typed Freezer Name', '0x10', 'Typed notes', '2500.50'],
   tooLong: { name: 'notes' },
-  goodForm: (c) => formWith(TERMS_BASE(c), { name: NAME, category: 'equipment', usefulLifeMonths: '36', interval: 'monthly', salvageValue: '1000.00', notes: 'Stored notes' }),
-  expectOk: 'terms',
+  goodForm: (c) => formWith(TERMS_BASE(c), { name: NAME, category: 'equipment', usefulLifeMonths: '48', interval: 'monthly', salvageValue: '1000.00', notes: 'Stored notes' }),
+  expectOk: 'Saved: Useful life.',
 });
 
 keepTypingLegs<C>({
@@ -140,45 +139,33 @@ keepTypingLegs<C>({
   recordId: (c) => c.assetId,
   marker: () => 'name="inServiceOn"',
   refusedForm: (c, over = {}) => formWith(SERVICE_BASE(c), over),
-  submit: submitWith('setAssetInServiceAction'),
+  submit: submitWith('saveAssetAction'),
   expectError: /./,
   expectedFields: () => ({ mode: 'set', inServiceOn: '', reason: 'Typed reason' }),
   neverKept: () => ['assetId', 'filterStore', 'confirmedPlan'],
   changedLeg: () => ({ changed: 'mode,reason', fields: { mode: 'set', reason: 'Typed reason' } }),
   render: renderPage,
   typedOf: (_c, id) => {
-    const rec = serviceRecord(id);
+    const rec = termsRecord(id);
     return { found: rec !== undefined, typed: rec?.typed as never };
   },
   stored: () => ['value="acquired" selected', 'value="2026-01-15"'],
   typedNotDrawn: () => ['Typed reason', 'value="set" selected'],
   tooLong: { name: 'reason' },
   goodForm: (c) => formWith(SERVICE_BASE(c), { inServiceOn: '2026-02-01', reason: 'Corrected date' }),
-  expectOk: 'inservice',
+  expectOk: 'Saved: In service.',
 });
 
-describe('T-389 S3 fixed-assets - the two forms on one asset page never reopen each other', () => {
-  it('X1: a refused TERMS save reopens the terms record only; the in-service record stays locked with nothing typed', async () => {
+describe('T-689 S2 fixed-assets - one Edit asset record', () => {
+  it('X1: a refused save reopens THE record (terms and in-service together) and the page holds exactly one asset record', async () => {
     const c = await setup('x1');
     resetJar();
-    const r = await submitWith('updateTermsAction')(c, formWith(TERMS_BASE(c), {}), c.admin);
+    const r = await submitWith('saveAssetAction')(c, formWith(TERMS_BASE(c), {}), c.admin);
     expect(r.error, 'a refusal').toMatch(/whole number/i);
-    expect((await cookiePayload()).t, 'precondition: the terms form kept its typing (red on HEAD)').toBeDefined();
-    const html = await renderPage(c, c.admin, pageParamsOf(r.signal.url));
+    expect((await cookiePayload()).t, 'the form kept its typing').toBeDefined();
+    await renderPage(c, c.admin, pageParamsOf(r.signal.url));
     expect(termsRecord(c.assetId)?.typed).toMatchObject({ kind: 'typed' });
-    expect(serviceRecord(c.assetId)?.typed ?? null).toBeNull();
-    expect(formAround(html, 'name="inServiceOn"')).toContain('<fieldset disabled');
-  });
-
-  it('X2: a refused IN-SERVICE save reopens the in-service record only; the terms record stays locked with nothing typed', async () => {
-    const c = await setup('x2');
-    resetJar();
-    const r = await submitWith('setAssetInServiceAction')(c, formWith(SERVICE_BASE(c), {}), c.admin);
-    expect(r.error, 'a plain refusal, not the confirm checkpoint').toBeTruthy();
-    expect((await cookiePayload()).t, 'precondition: the in-service form kept its typing (red on HEAD)').toBeDefined();
-    const html = await renderPage(c, c.admin, pageParamsOf(r.signal.url));
-    expect(serviceRecord(c.assetId)?.typed).toMatchObject({ kind: 'typed' });
-    expect(termsRecord(c.assetId)?.typed ?? null).toBeNull();
-    expect(formAround(html, 'name="usefulLifeMonths"')).toContain('<fieldset disabled');
+    const mine = seen.records.filter((x) => x && (x.hidden as Record<string, string> | undefined)?.assetId === c.assetId);
+    expect(mine, 'one Edit asset record for the asset').toHaveLength(1);
   });
 });

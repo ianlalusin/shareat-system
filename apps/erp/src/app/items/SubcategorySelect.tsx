@@ -16,10 +16,13 @@ export function SubcategorySelect({
   options,
   defaultCategoryId,
   defaultValue,
+  id,
 }: {
   options: SubcategoryOption[];
   defaultCategoryId: string;
   defaultValue: string;
+  /** T-689: the control a refused save can name (the page's flash `field`). */
+  id?: string;
 }) {
   const ref = useRef<HTMLSelectElement>(null);
   const [categoryId, setCategoryId] = useState(defaultCategoryId);
@@ -33,7 +36,7 @@ export function SubcategorySelect({
   }, []);
   const shown = options.filter((o) => o.categoryId === categoryId);
   return (
-    <select ref={ref} name="expenseSubcategoryId" defaultValue={shown.some((o) => o.id === defaultValue) ? defaultValue : ''} key={categoryId} className="mt-1 block w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink">
+    <select ref={ref} id={id} name="expenseSubcategoryId" defaultValue={shown.some((o) => o.id === defaultValue) ? defaultValue : ''} key={categoryId} className="mt-1 block w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger">
       <option value="">{shown.length > 0 ? 'Choose a sub-category…' : '(this category has none)'}</option>
       {shown.map((o) => (
         <option key={o.id} value={o.id}>{o.name}</option>

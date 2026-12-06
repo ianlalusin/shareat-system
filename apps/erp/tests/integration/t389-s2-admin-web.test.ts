@@ -5,9 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
  * Spec: docs/tasks/389-refused-save-keeps-typing.md. Legs and harness: t389-s2-common.ts (read its header).
  *
  * Forms (page -> action -> the refusal driven; every one is reachable from the browser):
- *   Details       updateStoreAction          tinBranchCode "1" (a branch code is 3-5 digits)
+ *   Details       saveStoreAction (T-689 S2: one Edit store form)  tinBranchCode "1" (a branch code is 3-5 digits)
  *   Opening date  setStoreOpeningDateAction  moving the date past the store's first trading day (a store that has traded)
- *   Stock model   setStoreStockModelAction   narrowing to one room while two active rooms exist
+ *   Stock model   saveStoreAction   narrowing to one room while two active rooms exist
  *
  * CONTRACT PINNED HERE (spec silent; the builder matches):
  *  - form keys: `store.details`, `store.openingDate`, `store.stockModel`; record = the store id for all three.
@@ -65,22 +65,22 @@ async function storeCtx(hint: string, extra?: (f: Awaited<ReturnType<typeof fixt
 }
 const storeSiblings = (ctx: StoreCtx, except: 'details' | 'openingDate' | 'stockModel' | 'posMode') =>
   [
-    { k: 'details', label: 'Details form', sel: { action: 'updateStoreAction', hidden: { storeId: ctx.record } }, has: [`name="storeId" value="${ctx.record}"`, 'name="tinBranchCode"'] },
+    { k: 'details', label: 'Details form', sel: { action: 'saveStoreAction', hidden: { storeId: ctx.record } }, has: [`name="storeId" value="${ctx.record}"`, 'name="tinBranchCode"'] },
     { k: 'openingDate', label: 'Opening date form', sel: { action: 'setStoreOpeningDateAction', hidden: { storeId: ctx.record } }, has: [`name="storeId" value="${ctx.record}"`, 'name="openingDate"'] },
-    { k: 'stockModel', label: 'Stock model form', sel: { action: 'setStoreStockModelAction', hidden: { storeId: ctx.record } }, has: [`name="storeId" value="${ctx.record}"`, 'name="stockModel"'] },
+    { k: 'stockModel', label: 'Stock model form', sel: { action: 'saveStoreAction', hidden: { storeId: ctx.record } }, has: [`name="storeId" value="${ctx.record}"`, 'name="stockModel"'] },
     { k: 'posMode', label: 'POS mode form', sel: { action: 'reviewStorePosModeAction', hidden: { storeId: ctx.record } }, has: [`name="storeId" value="${ctx.record}"`, 'name="mode"'] },
   ]
-    .filter((s) => s.k !== except)
+    .filter((s) => s.k !== except && !((except === 'details' || except === 'stockModel') && (s.k === 'details' || s.k === 'stockModel')))
     .map(({ k: _k, ...s }) => s);
 
 const details: FormCase<StoreCtx> = {
   label: 'admin store details',
-  form: 'store.details',
+  form: 'store.edit',
   setup: (hint) => storeCtx(hint),
-  action: async () => (await acts()).updateStoreAction,
+  action: async () => (await acts()).saveStoreAction,
   page,
   props: (ctx, params) => props(ctx.record, params),
-  sel: (ctx) => ({ action: 'updateStoreAction', hidden: { storeId: ctx.record } }),
+  sel: (ctx) => ({ action: 'saveStoreAction', hidden: { storeId: ctx.record } }),
   has: (ctx) => [`name="storeId" value="${ctx.record}"`, 'name="tinBranchCode"'],
   hiddenNames: ['storeId'],
   refused: (ctx, over = {}) => {
@@ -109,7 +109,7 @@ const details: FormCase<StoreCtx> = {
   },
   tooLong: { address: LONG },
   good: (ctx) => details.refused(ctx, { tinBranchCode: '00002', name: 'Renamed Store' }),
-  ok: /Store updated/,
+  ok: /Saved: Name, Timezone, Trading address/,
   siblings: async (ctx) => storeSiblings(ctx, 'details'),
 };
 
@@ -148,7 +148,7 @@ const openingDate: FormCase<StoreCtx> = {
 
 const stockModel: FormCase<StoreCtx> = {
   label: 'admin store stock model',
-  form: 'store.stockModel',
+  form: 'store.edit',
   // a multi-room store with two active, non-Receiving rooms: narrowing it to one room is refused
   setup: (hint) =>
     storeCtx(hint, async (f) => {
@@ -158,10 +158,10 @@ const stockModel: FormCase<StoreCtx> = {
         await sql`insert into stock_locations (org_id, store_id, code, name, type_id, created_by) values (${f.orgId}, ${f.storeId}, ${code}, ${code}, ${lt!.id}, ${f.admin.personId})`;
       }
     }),
-  action: async () => (await acts()).setStoreStockModelAction,
+  action: async () => (await acts()).saveStoreAction,
   page,
   props: (ctx, params) => props(ctx.record, params),
-  sel: (ctx) => ({ action: 'setStoreStockModelAction', hidden: { storeId: ctx.record } }),
+  sel: (ctx) => ({ action: 'saveStoreAction', hidden: { storeId: ctx.record } }),
   has: (ctx) => [`name="storeId" value="${ctx.record}"`, 'name="stockModel"'],
   hiddenNames: ['storeId'],
   refused: (ctx, over = {}) => {
@@ -178,8 +178,8 @@ const stockModel: FormCase<StoreCtx> = {
     expect(m.checked(seg, 'stockModel', 'single_room'), 'the typed model is never ticked by the server').toBe(false);
   },
   tooLong: { stockModel: LONG },
-  good: (ctx) => stockModel.refused(ctx, { stockModel: 'multi_room' }),
-  ok: /several stockrooms/,
+  good: (ctx) => stockModel.refused(ctx, { stockModel: 'multi_room', name: 'Renamed Store' }),
+  ok: /Saved: Name./,
   siblings: async (ctx) => storeSiblings(ctx, 'stockModel'),
   note: 'guard-clause refusal for the too-long leg',
 };
@@ -237,7 +237,7 @@ runTypedLegs(stockModel);
 runTypedLegs(posMode);
 
 describe('T-389 S2 admin store - census', () => {
-  it('the page holds exactly the four saved-record forms this file drives', async () => {
+  it('the page holds exactly the three saved-record forms this file drives (details and stock model are ONE Edit store form, T-689 S2)', async () => {
     const ctx = await storeCtx('census');
     h.actor = ctx.f.admin;
     seen.records = [];
@@ -245,6 +245,6 @@ describe('T-389 S2 admin store - census', () => {
     const Page = (await page()) as unknown as (p: unknown) => Promise<unknown>;
     renderToStaticMarkup((await Page(props(ctx.record, {}))) as never);
     const names = (seen.records as Array<{ action?: { name?: string } }>).map((r) => r.action?.name).sort();
-    expect(names).toEqual(['reviewStorePosModeAction', 'setStoreOpeningDateAction', 'setStoreStockModelAction', 'updateStoreAction']);
+    expect(names).toEqual(['reviewStorePosModeAction', 'saveStoreAction', 'setStoreOpeningDateAction']);
   });
 });

@@ -25,6 +25,6 @@ export function assertFieldRules(set: FieldRuleSetLike, input: FieldInput): Reco
     if (e instanceof TypeError) throw internalFault(`${set.form}: ${e.message}`);
     throw e;
   }
-  if (!result.ok) throw refuse(`${set.form}.${result.rule.name}: ${result.rule.kind} check failed`, result.requirement);
+  if (!result.ok) throw refuse(`${set.form}.${result.rule.name}: ${result.rule.kind} check failed`, result.requirement, result.rule.name);
   return result.values;
 }

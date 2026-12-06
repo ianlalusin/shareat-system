@@ -7,9 +7,9 @@ import { expect, it, vi } from 'vitest';
  *
  * CENSUS (re-run at S4 start, `grep -n "<EditableRecord" items/[id]/page.tsx`: 4, as the spec says):
  *   page form                      action                    record id   refusal driven                                  form key (pinned)
- *   items/[id]  Name and code      renameItemAction          itemId      duplicate name ("already exists")               item.rename
- *   items/[id]  Measured in        changeItemUnitAction      itemId      crafted unit (see QUESTION U)                    item.unit
- *   items/[id]  Org default flags  updateItemFlagsAction     itemId      role revoked mid-page (see QUESTION P)           item.flags
+ * T-689 S1: the three item blocks below are ONE record now ("Edit item", saveItemAction, form key item.edit); the three legs
+ *   still drive it through its three kinds of refusal.
+ *   items/[id]  Edit item          saveItemAction            itemId      duplicate name / crafted unit / role revoked     item.edit
  *   items/[id]  Store sellability  setStoreSellabilityAction storeId     role revoked mid-page (see QUESTION P)           item.storeSellability
  *   (setItemStatusAction / clearStoreSellabilityAction / the add-override plain form are commands or add forms: out of scope.)
  *
@@ -122,13 +122,13 @@ const revoke = {
 // ---- rename -----------------------------------------------------------------------------------------------------------
 const rename: FormCase<ItemCtx> = {
   label: 'items rename (Name and code)',
-  form: 'item.rename',
+  form: 'item.edit',
   setup: itemCtx,
-  action: async () => (await actions()).renameItemAction,
+  action: async () => (await actions()).saveItemAction,
   page,
   props,
-  sel: (ctx) => ({ action: 'renameItemAction', hidden: { itemId: ctx.itemId } }),
-  has: (ctx) => [`name="itemId" value="${ctx.itemId}"`, 'id="rename-name"'],
+  sel: (ctx) => ({ action: 'saveItemAction', hidden: { itemId: ctx.itemId } }),
+  has: (ctx) => [`name="itemId" value="${ctx.itemId}"`, 'id="item-name"'],
   hiddenNames: ['itemId'],
   refused: (ctx, over = {}) => fdOf({ itemId: ctx.itemId, name: ctx.dupName, code: 'TYPD-123', adoptSuggestedCode: 'on' }, over),
   refusal: /already exists/i,
@@ -142,16 +142,16 @@ const rename: FormCase<ItemCtx> = {
   },
   tooLong: { code: LONG },
   good: (ctx) => fdOf({ itemId: ctx.itemId, name: 'Stored Item Two', code: ctx.storedCode }),
-  ok: /Renamed/,
+  ok: /Saved: Name/,
   guards: [{
     label: 'a non-super-admin rename (the AuthorizationError branch)',
     who: (ctx) => ctx.plainAdmin,
     form: (ctx) => fdOf({ itemId: ctx.itemId, name: 'Whatever', code: ctx.storedCode }),
     refusal: /Only a super-admin can rename/,
   }],
+  // T-689: the item is ONE record now (name, unit and flags are one form); the other records on the page are the store overrides.
   siblings: async (ctx): Promise<Sib[]> => [
-    { label: 'the unit form', sel: { action: 'changeItemUnitAction', hidden: { itemId: ctx.itemId } }, has: [`name="itemId" value="${ctx.itemId}"`, 'name="baseUnit"'] },
-    { label: 'the org flags form', sel: { action: 'updateItemFlagsAction', hidden: { itemId: ctx.itemId } }, has: [`name="itemId" value="${ctx.itemId}"`, 'type="checkbox"', 'name="isPurchasable"'] },
+    { label: 'the store override form', sel: { action: 'setStoreSellabilityAction', hidden: { itemId: ctx.itemId, storeId: ctx.storeId } }, has: [`name="storeId" value="${ctx.storeId}"`, '<select', 'name="isPurchasable"'] },
   ],
 };
 runTypedLegs(rename);
@@ -159,12 +159,12 @@ runTypedLegs(rename);
 // ---- unit -------------------------------------------------------------------------------------------------------------
 const unit: FormCase<ItemCtx> = {
   label: 'items unit (Measured in)',
-  form: 'item.unit',
+  form: 'item.edit',
   setup: itemCtx,
-  action: async () => (await actions()).changeItemUnitAction,
+  action: async () => (await actions()).saveItemAction,
   page,
   props,
-  sel: (ctx) => ({ action: 'changeItemUnitAction', hidden: { itemId: ctx.itemId } }),
+  sel: (ctx) => ({ action: 'saveItemAction', hidden: { itemId: ctx.itemId } }),
   has: (ctx) => [`name="itemId" value="${ctx.itemId}"`, 'name="baseUnit"'],
   hiddenNames: ['itemId'],
   refused: (ctx, over = {}) => fdOf({ itemId: ctx.itemId, baseUnit: 'furlong' }, over),
@@ -175,7 +175,7 @@ const unit: FormCase<ItemCtx> = {
   stored: (_ctx, seg, m) => expect(m.selectedValue(seg, 'baseUnit'), 'the stored unit is selected').toBe('kg'),
   tooLong: { baseUnit: LONG },
   good: (ctx) => fdOf({ itemId: ctx.itemId, baseUnit: 'g' }),
-  ok: /Unit changed to g/,
+  ok: /Saved: Measured in/,
   note: 'QUESTION U: crafted unit; the history refusal draws no form on reopen',
   guards: [{
     label: 'a non-super-admin unit change (the AuthorizationError branch)',
@@ -189,16 +189,16 @@ runTypedLegs(unit);
 // ---- org flags --------------------------------------------------------------------------------------------------------
 const flags: FormCase<ItemCtx> = {
   label: 'items org flags (What it may be bought and sold as)',
-  form: 'item.flags',
+  form: 'item.edit',
   setup: itemCtx,
-  action: async () => (await actions()).updateItemFlagsAction,
+  action: async () => (await actions()).saveItemAction,
   page,
   props,
-  sel: (ctx) => ({ action: 'updateItemFlagsAction', hidden: { itemId: ctx.itemId } }),
+  sel: (ctx) => ({ action: 'saveItemAction', hidden: { itemId: ctx.itemId } }),
   has: (ctx) => [`name="itemId" value="${ctx.itemId}"`, 'type="checkbox"', 'name="isPurchasable"'],
   hiddenNames: ['itemId'],
   // stored: bought yes, retail no, wholesale no. Typed: purchasable UNticked, retail and wholesale ticked.
-  refused: (ctx, over = {}) => fdOf({ itemId: ctx.itemId, sellableRetail: 'on', sellableWholesale: 'on' }, over),
+  refused: (ctx, over = {}) => fdOf({ itemId: ctx.itemId, flagsSent: '1', sellableRetail: 'on', sellableWholesale: 'on' }, over),
   refusal: /can't manage the organisation-wide item list/,
   fields: () => ({ sellableRetail: 'on', sellableWholesale: 'on' }),
   changed: { list: 'isPurchasable,sellableRetail', fields: () => ({ isPurchasable: [], sellableRetail: 'on' }) },
@@ -210,13 +210,13 @@ const flags: FormCase<ItemCtx> = {
   },
   // A checkbox group holds no free text: a hand-crafted 6,000-character value is the only way to overflow (QUESTION P's cousin).
   tooLong: { sellableRetail: LONG },
-  good: (ctx) => fdOf({ itemId: ctx.itemId, isPurchasable: 'on', sellableRetail: 'on' }),
-  ok: /Saved\. Every store follows this/,
+  good: (ctx) => fdOf({ itemId: ctx.itemId, flagsSent: '1', isPurchasable: 'on', sellableRetail: 'on' }),
+  ok: /Saved: Sold/,
   around: revoke,
   note: 'QUESTION P: permission refusal (role revoked for the Save)',
   siblings: async (ctx): Promise<Sib[]> => [
     { label: 'the store override form', sel: { action: 'setStoreSellabilityAction', hidden: { itemId: ctx.itemId, storeId: ctx.storeId } }, has: [`name="storeId" value="${ctx.storeId}"`, '<select', 'name="isPurchasable"'] },
-    { label: 'the rename form', sel: { action: 'renameItemAction', hidden: { itemId: ctx.itemId } }, has: [`name="itemId" value="${ctx.itemId}"`, 'id="rename-name"'] },
+    { label: 'the other store override', sel: { action: 'setStoreSellabilityAction', hidden: { itemId: ctx.itemId, storeId: ctx.storeB } }, has: [`name="storeId" value="${ctx.storeB}"`, '<select', 'name="isPurchasable"'] },
   ],
 };
 runTypedLegs(flags);
@@ -254,7 +254,7 @@ const sellability: FormCase<ItemCtx> = {
   note: 'QUESTION P: permission refusal (role revoked for the Save)',
   siblings: async (ctx): Promise<Sib[]> => [
     { label: 'the other store override', sel: { action: 'setStoreSellabilityAction', hidden: { itemId: ctx.itemId, storeId: ctx.storeB } }, has: [`name="storeId" value="${ctx.storeB}"`, '<select', 'name="isPurchasable"'] },
-    { label: 'the org flags form', sel: { action: 'updateItemFlagsAction', hidden: { itemId: ctx.itemId } }, has: [`name="itemId" value="${ctx.itemId}"`, 'type="checkbox"', 'name="isPurchasable"'] },
+    { label: 'the item form', sel: { action: 'saveItemAction', hidden: { itemId: ctx.itemId } }, has: [`name="itemId" value="${ctx.itemId}"`, 'type="checkbox"', 'name="isPurchasable"'] },
   ],
 };
 runTypedLegs(sellability);
@@ -266,7 +266,7 @@ it('control (green today): history appearing under an open unit form -> refused 
   h.actor = ctx.f.admin;
   const { captureRedirect, outcomeOf, pageParamsOf, resetJar } = await import('../helpers/flash-jar');
   resetJar();
-  const signal = await captureRedirect(async () => (await actions()).changeItemUnitAction(fdOf({ itemId: ctx.itemId, baseUnit: 'g' })));
+  const signal = await captureRedirect(async () => (await actions()).saveItemAction(fdOf({ itemId: ctx.itemId, baseUnit: 'g' })));
   expect(outcomeOf(signal).flash.error).toMatch(/unit can no longer change/i);
   seen.records = [];
   const Page = (await page()) as unknown as (p: unknown) => Promise<unknown>;

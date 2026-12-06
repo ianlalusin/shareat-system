@@ -169,7 +169,8 @@ describe('W1 - the item page: a unit form until the item has history, the locked
       // (disabled fieldset) with an "Edit <item> unit" button; Save + Cancel appear after Edit. Find it by that button.
       // T-448: the Edit button is an icon button (aria-label only) OUTSIDE the form, which now sits in a closed <dialog>.
       const pageHtml = await detailHtml(f, id);
-      expect(pageHtml, 'an Edit unit button').toMatch(/<button[^>]*aria-label="Edit [^"]* unit"[^>]*><svg/);
+      // T-689 S1: the unit is a field of the item's ONE Edit button (named for the item), not its own button.
+      expect(pageHtml, 'the item Edit button').toMatch(/<button[^>]*aria-label="Edit Item [^"]*"[^>]*><svg/);
       const block = formsOf(pageHtml).find((b) => /name="baseUnit"/.test(b));
       expect(block, 'the unit form (with the baseUnit select)').toBeDefined();
       expect(block, 'locked until Edit (A0)').toMatch(/<fieldset disabled/);
@@ -197,28 +198,28 @@ describe('W1 - the item page: a unit form until the item has history, the locked
   );
 });
 
-describe('W2 - changeItemUnitAction', () => {
+describe('W2 - saveItemAction', () => {
   it(
-    'super-admin, no history -> ok "Unit changed to pcs." and the unit is pcs. Killing mutant: action does not call changeItemBaseUnit. Red today: the action does not exist',
+    'super-admin, no history -> ok "Saved: Measured in." and the unit is pcs. Killing mutant: action does not call changeItemBaseUnit. Red today: the action does not exist',
     async () => {
       const f = await fixture('w2a');
       const id = await insertItem(f, 'kg');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const to = await redirectOf(() => actions.changeItemUnitAction(form({ itemId: id, baseUnit: 'pcs' })));
-      expect(param(to, 'ok')).toBe('Unit changed to pcs.');
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, baseUnit: 'pcs' })));
+      expect(param(to, 'ok')).toBe('Saved: Measured in.');
       expect(await unitOf(id)).toBe('pcs');
     },
     60_000,
   );
 
   it(
-    'unchanged unit -> ok "The unit is already kg." Killing mutant: the no-change branch reports a change. Red today: the action does not exist',
+    'unchanged unit -> ok "Nothing to change." Killing mutant: the no-change branch reports a change. Red today: the action does not exist',
     async () => {
       const f = await fixture('w2c');
       const id = await insertItem(f, 'kg');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const to = await redirectOf(() => actions.changeItemUnitAction(form({ itemId: id, baseUnit: 'kg' })));
-      expect(param(to, 'ok')).toBe('The unit is already kg.');
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, baseUnit: 'kg' })));
+      expect(param(to, 'ok')).toBe('Nothing to change.');
     },
     60_000,
   );
@@ -230,7 +231,7 @@ describe('W2 - changeItemUnitAction', () => {
       const id = await insertItem(f, 'kg');
       await giveHistory(f, id);
       ACTOR_HOLDER.actor = f.superAdmin;
-      const to = await redirectOf(() => actions.changeItemUnitAction(form({ itemId: id, baseUnit: 'pcs' })));
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, baseUnit: 'pcs' })));
       expect(param(to, 'error')).toBe(LOCKED_SENTENCE);
       expect(await unitOf(id)).toBe('kg');
     },
@@ -244,7 +245,7 @@ describe('W2 - changeItemUnitAction', () => {
       const id = await insertItem(f, 'kg');
       ACTOR_HOLDER.actor = f.manager;
       // T-378 S4 (DEF-600): was the generic "Your role (Manager) can't approve a new item..." sentence.
-      const to = await redirectOf(() => actions.changeItemUnitAction(form({ itemId: id, baseUnit: 'pcs' })));
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, baseUnit: 'pcs' })));
       expect(param(to, 'error')).toBe("Only a super-admin can change an item's unit.");
       expect(await unitOf(id)).toBe('kg');
     },

@@ -39,10 +39,10 @@ describe('F3: items/[id] rename section is built on EditableRecord + FormGrid', 
   it('imports EditableRecord from components/forms and FormGrid/Field from components/ui', () => {
     expect(page()).toMatch(/from ['"]@\/components\/forms(\/EditableRecord)?['"]/);
     expect(page()).toMatch(/FormGrid/);
-    expect(page()).toMatch(/<EditableRecord[\s\S]*renameItemAction/);
+    expect(page()).toMatch(/<EditableRecord[\s\S]*saveItemAction/);
   });
   it('the rename form is gone as a raw form; no fixed widths on the page', () => {
-    expect(page()).not.toMatch(/<form action=\{renameItemAction\}/);
+    expect(page()).not.toMatch(/<form action=\{saveItemAction\}/);
     expect(page()).not.toMatch(/\bw-(64|40)\b/);
     expect(page()).not.toMatch(/>Rename</);
   });

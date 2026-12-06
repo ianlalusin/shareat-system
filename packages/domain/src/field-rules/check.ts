@@ -80,6 +80,21 @@ export function defineFieldRules<R extends Record<string, FieldRuleDef>>(form: s
   return Object.freeze(out) as FieldRuleSet<Extract<keyof R, string>>;
 }
 
+/**
+ * T-689: ONE form that holds the fields of several rule sets (the item's "Edit item" carries the rename rules and the unit rule).
+ * The rules keep their own names and wording; a name used by two sets is refused, so no rule can quietly replace another.
+ */
+export function mergeFieldRules(form: string, ...sets: FieldRuleSetLike[]): FieldRuleSetLike {
+  const out: Record<string, unknown> = { form };
+  for (const set of sets) {
+    for (const rule of rulesOf(set)) {
+      if (rule.name in out) throw new TypeError(`mergeFieldRules(${form}): the rule "${rule.name}" is in two sets`);
+      out[rule.name] = rule;
+    }
+  }
+  return Object.freeze(out) as FieldRuleSetLike;
+}
+
 /** The rules of a set, in definition order. */
 export function rulesOf(set: FieldRuleSetLike): FieldRule[] {
   return Object.values(set as Record<string, unknown>).filter(
