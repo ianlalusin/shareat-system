@@ -80,7 +80,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
   const keptAmounts = new Map(keptList('lineStoreId').map((id, i) => [id, keptList('lineAmount')[i]] as const));
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <Link href="/payroll/statutory-payments" className={NAV_LINK}>
           ← All government payments
@@ -94,7 +94,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
 
       <FlashBanner flash={sp} />
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <span className={LABEL}>Agency</span>
           <Select name="agency" defaultValue={agency} className="w-full">
@@ -122,7 +122,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
       </form>
 
       {month && lines.length > 0 ? (
-        <CheckedForm rules={PAYROLL_STATUTORY_PAYMENT_RULES} action={recordStatutoryPaymentAction} className="space-y-6">
+        <CheckedForm rules={PAYROLL_STATUTORY_PAYMENT_RULES} action={recordStatutoryPaymentAction} className="space-y-4">
           <input type="hidden" name="paymentId" value={paymentId} />
           <input type="hidden" name="agency" value={agency} />
           <input type="hidden" name="month" value={month} />
@@ -160,7 +160,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
               Each store is filled with what it still owes. Lower an amount to pay part of it, or clear it to leave that store out.
             </p>
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               {lines.map((l) => {
                 const name = storeNames.get(l.storeId) ?? 'A store';
                 return (
@@ -186,7 +186,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
               defaults={{ confirm: kept('periodOverrideConfirm') === 'on', ...(kept('periodOverrideReason') ? { reason: kept('periodOverrideReason')! } : {}), ...(kept('periodOverrideNote') ? { note: kept('periodOverrideNote')! } : {}) }}
             />}
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4">
             <Button type="submit" variant="primary">
               Record payment
             </Button>
@@ -196,7 +196,7 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
           </div>
         </CheckedForm>
       ) : (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
           Nothing is outstanding to {agencyLabel(agency)}{month ? ` for ${monthWords(month)}` : ''}. Choose another agency or month.
         </p>
       )}

@@ -87,7 +87,7 @@ const DEDUCTIONS = [
 type DeductionName = (typeof DEDUCTIONS)[number]['name'];
 
 const INPUT =
-  'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 
 // DEF-726: the exact peso formatter (decimal strings are never run through `Number`).
 function money(v: string): string {
@@ -245,7 +245,7 @@ export function SettlementForm({
   }
 
   return (
-    <CheckedForm rules={CHANNEL_SETTLEMENT_RECORD_RULES} action={recordSettlementAction} className="space-y-5">
+    <CheckedForm rules={CHANNEL_SETTLEMENT_RECORD_RULES} action={recordSettlementAction} className="space-y-4">
       <input type="hidden" name="storeId" value={channel?.storeId ?? ''} />
       <input type="hidden" name="salesDayId" value={salesDayId} />
       <input type="hidden" name="businessDate" value={day?.businessDate ?? ''} />
@@ -262,11 +262,11 @@ export function SettlementForm({
 
       <SplitWorkspace formTitle="Payout details" detailsTitle="Payout check" stickyDetails form={(
       // grid gap, not space-y: `.erp-form-section` zeroes its own margin, which would flatten space-y between sections.
-      <div className="grid gap-5">
+      <div className="grid gap-4">
 
       {/* ── 1. Which day: each on its own row, the day option text is long ────────────── */}
       <FormSection title="Which day">
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div>
             <Field label="Channel">
               <Select
@@ -372,12 +372,12 @@ export function SettlementForm({
         single place these legs are written.
       */}
       <FormSection title="What the platform deducted">
-        <p className="mb-3 text-xs text-muted">
+        <p className="mb-2 text-xs text-muted">
           Each fee posts to its own account. A deduction can be negative: a promo credit stays a minus.
         </p>
         {/* Two columns on a phone, three once the form column itself is wide (a container query, not the viewport). */}
         <div className="[container-type:inline-size]">
-          <div className="grid grid-cols-2 gap-x-5 gap-y-3 [@container_(min-width:36rem)]:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-4 [@container_(min-width:36rem)]:grid-cols-3">
             {DEDUCTIONS.map((d) => (
               <Field key={d.name} label={d.label} width="full" hint={<>{accountLabel(d.account)} · {d.hint}</>}>
                 <Input
@@ -403,10 +403,10 @@ export function SettlementForm({
           if (e.currentTarget.open !== loanOpen) setLoanOpenChoice(e.currentTarget.open);
         }}
       >
-        <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-ink">
+        <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-ink">
           Loan docked from the payout (optional)
         </summary>
-        <div className="space-y-3 pt-1">
+        <div className="space-y-4 pt-1">
           <FormGrid layout="pairs">
             <Field label="Loan">
               <Select
@@ -467,7 +467,7 @@ export function SettlementForm({
             <SettlementPreviewFigures preview={preview} />
 
             {preview.blockers.length > 0 && (
-              <div className="mt-3">
+              <div className="mt-4">
                 <Banner tone="error">
                   <ul className="space-y-1">
                     {preview.blockers.map((b) => (
@@ -483,14 +483,14 @@ export function SettlementForm({
             <DifferenceAcknowledgement preview={preview} reason={differenceReason} onReasonChange={setDifferenceReason} />
 
             {stale && (
-              <p className="mt-3 text-sm font-medium text-warning-ink">
+              <p className="mt-2 text-sm font-medium text-warning-ink">
                 The figures changed since this check. Check again before posting.
               </p>
             )}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <Button type="button" onClick={check} disabled={pending || salesDayId === ''} variant="secondary">
             {pending ? 'Checking…' : 'Check the numbers'}
           </Button>
@@ -549,7 +549,7 @@ export function DifferenceAcknowledgement({
   if (!preview.needsAcknowledgement) return null;
   const short = preview.differenceSign === 'short';
   return (
-    <div className="mt-3 space-y-2 rounded border border-warning bg-warning-soft p-3 text-sm text-warning-ink">
+    <div className="mt-4 space-y-2 rounded border border-warning bg-warning-soft p-4 text-sm text-warning-ink">
       <p>
         {short ? (
           <>
@@ -597,7 +597,7 @@ export function SettlementPreviewFigures({ preview }: { preview: PreviewShape })
   }
   const reconciles = isZeroAmount(preview.variance) && isZeroAmount(preview.settlementGain);
   return (
-    <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+    <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
       <Row label={`${preview.channelName} is owed`} value={money(preview.outstanding)} />
       <Row label="This settlement clears" value={money(preview.outstandingCleared)} />
       <Row label="Deductions" value={money(preview.feesTotal)} />
@@ -637,7 +637,7 @@ function Row({
         ? 'text-emerald-700 dark:text-emerald-400'
         : '';
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-neutral-200 py-1 last:border-0 dark:border-neutral-800">
+    <div className="flex items-baseline justify-between gap-2 border-b border-neutral-200 py-1 last:border-0 dark:border-neutral-800">
       <dt className={`text-neutral-600 dark:text-neutral-400 ${colour}`}>{label}</dt>
       <dd className={`font-mono tabular-nums ${colour}`}>{value}</dd>
     </div>

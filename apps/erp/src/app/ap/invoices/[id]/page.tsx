@@ -200,7 +200,7 @@ return (
           </PageDescription>
         </div>
         <div className="w-full sm:w-auto sm:text-right">
-          <span className="inline-flex flex-wrap items-center gap-1.5 sm:justify-end">
+          <span className="inline-flex flex-wrap items-center gap-2 sm:justify-end">
             <Badge status={invoice.status} />
             {invoice.selfVerified && <Badge tone="warning" label="Verified by its own creator" />}
           </span>
@@ -232,15 +232,15 @@ return (
 
       <section className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <h2 className="mb-3 font-medium">Recording capacity</h2>
-          <dl className="space-y-1.5">
+          <h2 className="mb-4 font-medium">Recording capacity</h2>
+          <dl className="space-y-2">
             <Row label="Total" value={peso(capacity?.totalAmount ?? invoice.totalAmount)} />
             <Row label="Recorded" value={peso(capacity?.recorded ?? '0.00')} />
             <Row label="Remaining" value={peso(capacity?.remaining ?? invoice.totalAmount)} />
           </dl>
         </div>
         <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <h2 className="mb-3 font-medium">Evidence</h2>
+          <h2 className="mb-4 font-medium">Evidence</h2>
           {invoice.receiptFileId ? (
             <div className="text-success">
               Photo attached{' '}
@@ -256,7 +256,7 @@ return (
 
 
       {invoice.status === 'pending' && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">What was on this bill</h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             List the items before verifying. Ticking &ldquo;right items, right price&rdquo; only
@@ -348,25 +348,25 @@ return (
             <table aria-label="Invoice lines" className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Item</th>
-                  <th className="px-3 py-2 font-medium">Billed</th>
-                  <th className="px-3 py-2 text-right font-medium">Per base unit</th>
-                  <th className="px-3 py-2 text-right font-medium">Total</th>
+                  <th className="px-4 py-2 font-medium">Item</th>
+                  <th className="px-4 py-2 font-medium">Billed</th>
+                  <th className="px-4 py-2 text-right font-medium">Per base unit</th>
+                  <th className="px-4 py-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
               <tbody>
                 {existingLines.map((l) => (
                   <LinkRow key={l.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <RowLink href={`/items/${l.itemId}`}>{l.itemName}</RowLink>
                     </td>
-                    <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">
+                    <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">
                       {l.quantity} {l.purchaseUnit} @ {peso(l.unitPrice)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(Number(l.basePrice).toFixed(2))}/{l.baseUnit}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
                   </LinkRow>
                 ))}
               </tbody>
@@ -424,7 +424,7 @@ return (
           rules={INVOICE_VERIFY_RULES}
           action={verifyInvoiceAction}
           pointerSummary
-          className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+          className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
         >
           <input type="hidden" name="invoiceId" value={invoice.id} />
           <h2 className="font-medium">Verify this invoice</h2>
@@ -472,7 +472,7 @@ return (
           <h2 className="font-medium">Expenses recorded against this invoice</h2>
           <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200 text-sm dark:divide-neutral-900 dark:border-neutral-800">
             {linkedExpenses.map((e) => (
-              <li key={e.id} className="flex items-center justify-between px-3 py-2">
+              <li key={e.id} className="flex items-center justify-between px-4 py-2">
                 <a href={`/expenses/${e.id}`} className="underline hover:no-underline">
                   {e.particulars}
                 </a>
@@ -486,9 +486,9 @@ return (
       {payments.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Payments against this bill</h2>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {payments.map((p) => (
-              <li key={p.paymentId} className="rounded-lg border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+              <li key={p.paymentId} className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <span className="font-medium">{formatBusinessDayLong(p.businessDate)}</span>
                   <span className="font-mono tabular-nums">{peso(p.amount)}</span>
@@ -521,7 +521,7 @@ return (
                     <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-sm font-medium">
                       Void this payment
                     </summary>
-                    <CheckedForm rules={PAYMENT_VOID_RULES} action={voidPaymentAction} quietSummary className="mt-2 space-y-3">
+                    <CheckedForm rules={PAYMENT_VOID_RULES} action={voidPaymentAction} quietSummary className="mt-2 space-y-4">
                       <input type="hidden" name="paymentId" value={p.paymentId} />
                       <input type="hidden" name="supplierId" value={p.supplierId} />
                       <input type="hidden" name="invoiceId" value={invoice.id} />
@@ -585,7 +585,7 @@ return (
             size="lg"
             description="Posts straight away. Verifying the invoice was the approval."
           >
-          <CheckedForm rules={INVOICE_EXPENSE_RULES} action={recordInvoiceExpenseAction} className="space-y-3">
+          <CheckedForm rules={INVOICE_EXPENSE_RULES} action={recordInvoiceExpenseAction} className="space-y-4">
             <input type="hidden" name="returnTo" value={`/ap/invoices/${invoice.id}`} />
             <input type="hidden" name="supplierInvoiceId" value={invoice.id} />
             <input type="hidden" name="storeId" value={invoice.storeId} />
@@ -625,7 +625,7 @@ return (
       )}
 
       {invoice.status !== 'voided' && (
-        <CheckedForm rules={INVOICE_VOID_RULES} action={voidInvoiceAction} quietSummary className="flex flex-wrap items-end gap-3 rounded-lg border border-danger p-4 text-sm gap-y-2">
+        <CheckedForm rules={INVOICE_VOID_RULES} action={voidInvoiceAction} quietSummary className="flex flex-wrap items-end gap-4 rounded-lg border border-danger p-4 text-sm gap-y-2">
           <input type="hidden" name="invoiceId" value={invoice.id} />
           <Field label="Void reason" rule={INVOICE_VOID_RULES.reason}>
             <Input {...nativeAttrs(INVOICE_VOID_RULES.reason)} className="w-full" />
@@ -642,7 +642,7 @@ return (
 }
 
 // The three number boxes stay raw <input>s: t343-s5-5t-number-boxes reads their source text. Kit field tokens.
-const FIELD = 'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+const FIELD = 'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 
 function Field({ label, hint, rule, children }: { label: string; hint?: string; rule?: FieldRule; children: React.ReactNode }) {
   const body = (
@@ -696,7 +696,7 @@ function LinesShell({ saved, invoiceId, typed, children }: { saved: boolean; inv
 /** One attestation tick. T-475 R14: a refused verify reopens with what was ticked still ticked. */
 function AttestTick({ name, label, ticked }: { name: string; label: string; ticked: boolean }) {
   return (
-    <label className="flex items-start gap-3">
+    <label className="flex items-start gap-2">
       <input type="checkbox" name={name} defaultChecked={ticked} className="mt-0.5" />
       <span>{label}</span>
     </label>

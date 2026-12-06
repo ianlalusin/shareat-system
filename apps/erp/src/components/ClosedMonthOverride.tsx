@@ -63,11 +63,11 @@ export function ClosedMonthOverride({
   const month = closedMonths.find((m) => date >= m.startsOn && date <= m.endsOn);
 
   return (
-    <details ref={ref} data-closed-month-override="" hidden={!month} open={defaults?.confirm || undefined} className="sm:col-span-2 rounded-md border border-warning p-3">
+    <details ref={ref} data-closed-month-override="" hidden={!month} open={defaults?.confirm || undefined} className="sm:col-span-2 rounded-md border border-warning p-4">
       <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-medium">
         {month ? `${month.label} is closed — post ${many ? `these ${count} expenses` : 'this one entry'} anyway` : 'Post into a closed month'}
       </summary>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+      <div className="mt-2 grid gap-4 sm:grid-cols-2">
         <p className="text-xs text-neutral-600 dark:text-neutral-400 sm:col-span-2">
           {month ? `${month.label} is closed.` : 'This month is closed.'} {many ? `You can post these ${count} expenses into it. Each will be` : 'You can post this one entry into it. It will be'}{' '}
           recorded against your name with the reason below.

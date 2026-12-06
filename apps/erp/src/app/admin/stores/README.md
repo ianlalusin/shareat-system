@@ -10,9 +10,9 @@ Parent blueprint: [up one directory](../README.md).
 
 - Page route `/admin/stores`; dynamic route segments are supplied through App Router params.
 - [lib.ts](./lib.ts) — `StoreListRow`, `listStoresForAdmin`, `StoreDetail`, `storeDetail`, `withOrgPrincipal`, `StoreRow`, `ReadinessCheck`.
-- [actions.ts](./actions.ts) — `createStoreAction`, `updateStoreAction`, `setStoreStockModelAction`, `setStoreOpeningDateAction`, `deactivateStoreAction`, `reactivateStoreAction`.
+- [actions.ts](./actions.ts) — `createStoreAction`, `saveStoreAction`, `setStoreOpeningDateAction`, `deactivateStoreAction`, `reactivateStoreAction`.
 - [page.tsx](./page.tsx) — `StoresPage`.
-- [typed-forms.ts](./typed-forms.ts) — `STORE_DETAILS`, `STORE_OPENING_DATE`, `STORE_STOCK_MODEL`.
+- [typed-forms.ts](./typed-forms.ts) — `STORE_EDIT`, `STORE_EDIT_FIELD_IDS`, `STORE_OPENING_DATE`.
 - [[id]](./[id]/README.md) — Store at `/admin/stores/[id]`. Organization, store, user and position-default administration.
 
 ## Invariants

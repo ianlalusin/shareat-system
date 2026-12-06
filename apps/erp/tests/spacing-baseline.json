@@ -21,19 +21,19 @@
       "hairline": 72
     },
     "daily": {
-      "off": 379,
+      "off": 0,
       "hairline": 152
     },
     "people": {
-      "off": 142,
+      "off": 0,
       "hairline": 106
     },
     "inventory": {
-      "off": 242,
+      "off": 238,
       "hairline": 116
     },
     "money": {
-      "off": 200,
+      "off": 198,
       "hairline": 81
     },
     "trade": {
@@ -41,11 +41,11 @@
       "hairline": 35
     },
     "setup": {
-      "off": 227,
+      "off": 224,
       "hairline": 146
     },
     "shared": {
-      "off": 73,
+      "off": 0,
       "hairline": 45
     }
   }

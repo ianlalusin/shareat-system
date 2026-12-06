@@ -102,27 +102,27 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Date</th>
-                <th className="px-3 py-2 font-medium">Store</th>
-                <th className="px-3 py-2 font-medium">Category</th>
-                <th className="px-3 py-2 font-medium">Particulars</th>
-                <th className="px-3 py-2 text-right font-medium">Total</th>
-                <th className="px-3 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">Date</th>
+                <th className="px-4 py-2 font-medium">Store</th>
+                <th className="px-4 py-2 font-medium">Category</th>
+                <th className="px-4 py-2 font-medium">Particulars</th>
+                <th className="px-4 py-2 text-right font-medium">Total</th>
+                <th className="px-4 py-2 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
               {expenses.map((e) => (
                 <LinkRow key={e.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">{formatBusinessDayLong(e.businessDate)}</td>
-                  <td className="px-3 py-2">{storeById.get(e.storeId)?.code ?? e.storeId}</td>
-                  <td className="px-3 py-2">{categoryLabelById.get(e.categoryId) ?? e.categoryId}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{formatBusinessDayLong(e.businessDate)}</td>
+                  <td className="px-4 py-2">{storeById.get(e.storeId)?.code ?? e.storeId}</td>
+                  <td className="px-4 py-2">{categoryLabelById.get(e.categoryId) ?? e.categoryId}</td>
+                  <td className="px-4 py-2">
                     <RowLink href={`/expenses/${e.id}?${carry}`}>
                       {e.particulars}
                     </RowLink>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(e.totalAmount))}</td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(e.totalAmount))}</td>
+                  <td className="px-4 py-2">
                     <Badge status={e.status} />
                   </td>
                 </LinkRow>

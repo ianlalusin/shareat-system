@@ -79,7 +79,7 @@ export function TemplateEditor({ templateId, initial, kinds, slots, employees, s
   const page = { margins, headerDoc: header ? fillDoc(header, vals, 'blank') : null, footerDoc: footer ? fillDoc(footer, vals, 'blank') : null };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {error && <Banner tone="error">{error}</Banner>}
 
       <FormGrid>
@@ -105,14 +105,14 @@ export function TemplateEditor({ templateId, initial, kinds, slots, employees, s
           </Select>
         </Field>
       </FormGrid>
-      <fieldset className="flex flex-wrap items-center gap-x-6">
+      <fieldset className="flex flex-wrap items-center gap-x-4">
         <legend className="text-sm font-medium">Signatures this document needs</legend>
         {slots.map((s) => (
           <Checkbox key={s.value} checked={picked.includes(s.value)} onChange={(e) => setPicked(e.target.checked ? [...picked, s.value] : picked.filter((x) => x !== s.value))} label={s.label} />
         ))}
       </fieldset>
 
-      <div className="flex flex-wrap items-center gap-3" role="group" aria-label="View">
+      <div className="flex flex-wrap items-center gap-4" role="group" aria-label="View">
         <Button type="button" variant={preview ? 'secondary' : 'primary'} icon={null} aria-pressed={!preview} onClick={() => setPreview(false)}>
           Write
         </Button>
@@ -140,7 +140,7 @@ export function TemplateEditor({ templateId, initial, kinds, slots, employees, s
       </div>
 
       {/* The writing surfaces stay mounted while the preview shows, so nothing typed is lost by looking. */}
-      <div hidden={preview} className="space-y-5">
+      <div hidden={preview} className="space-y-4">
         <section className="space-y-2">
           <h2 className="text-base font-semibold">Letterhead: header</h2>
           <p className="text-sm text-muted">Repeats at the top of every page. It may hold fields, like the company name or the store address. Leave it empty for none.</p>
@@ -171,7 +171,7 @@ export function TemplateEditor({ templateId, initial, kinds, slots, employees, s
         </section>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <Button type="button" variant="primary" disabled={busy} onClick={() => void submit()}>
           {templateId ? 'Save as a new version' : 'Save'}
         </Button>

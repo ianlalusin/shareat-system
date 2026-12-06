@@ -353,7 +353,7 @@ describe('M3 (A2) - the in-service confirm step keeps the reason and the plan ou
       const f = await assetFixture('m3');
       const direct = await assetFixture('m3-direct');
       ACTOR_HOLDER.actor = f.admin;
-      const { setAssetInServiceAction } = await import('../../src/app/fixed-assets/actions');
+      const { saveAssetAction } = await import('../../src/app/fixed-assets/actions');
 
       const reason = 'Typo fixed, bought in October';
       const submit = (extra: Record<string, string> = {}) => {
@@ -364,7 +364,7 @@ describe('M3 (A2) - the in-service confirm step keeps the reason and the plan ou
         fd.set('reason', reason);
         fd.set('filterStore', f.storeId);
         for (const [k, v] of Object.entries(extra)) fd.set(k, v);
-        return setAssetInServiceAction(fd);
+        return saveAssetAction(fd);
       };
 
       const first = await captureRedirect(() => submit());
@@ -376,9 +376,7 @@ describe('M3 (A2) - the in-service confirm step keeps the reason and the plan ou
       expect(o1.nav.get('store'), 'the store filter is navigation and stays').toBe(f.storeId);
       expect(o1.flash.confirm).toMatch(/^Chiller — moving the in-service date reverses 7 depreciation entries \(2026-03–2026-09\), ₱7,000\.00; confirm to proceed$/);
       expect(o1.flash.plan).toMatch(/^[0-9a-f]{16}$/);
-      expect(o1.flash.reason).toBe(reason);
-      expect(o1.flash.mode).toBe('set');
-      expect(o1.flash.inServiceOn).toBe('2026-10-01');
+      // T-689 S2: the typed values ride the signed cookie's typed slot (the one Edit asset form reopens with them), not keep keys.
       expect(o1.flash.error).toBeUndefined();
 
       // Nothing reversed yet.
@@ -393,12 +391,11 @@ describe('M3 (A2) - the in-service confirm step keeps the reason and the plan ou
       const plan = /<input[^>]*name="confirmedPlan"[^>]*value="([0-9a-f]{16})"|<input[^>]*value="([0-9a-f]{16})"[^>]*name="confirmedPlan"/.exec(html);
       const renderedPlan = plan?.[1] ?? plan?.[2];
       expect(renderedPlan, 'the page must carry the plan into the hidden confirmedPlan input').toBe(o1.flash.plan);
-      expect(new RegExp(`<input[^>]*name="reason"[^>]*value="${reason}"`).test(html)).toBe(true);
 
       // Resubmit with the plan the PAGE carried: it posts the same reversals as a direct domain call with that plan.
       const second = await captureRedirect(() => submit({ confirmedPlan: renderedPlan! }));
       const o2 = outcomeOf(second);
-      expect(o2.flash.ok).toBe('inservice');
+      expect(o2.flash.ok).toBe('Saved: In service.');
       expect(o2.flash.error).toBeUndefined();
 
       const directPlan = await (async () => {

@@ -136,12 +136,12 @@ describe('T-440 S5: a bad value is refused with the rule sentence and nothing is
     await refused('item_requests', () => run('items/actions', 'rejectItemRequestAction', { requestId: FAKE_ID, note: '  ' }), sentence(ITEMS_REJECT_RULES.note, ''));
   });
 
-  it('items renameItemAction: a blank code is refused before any lookup (mutant: assert removed from renameItemAction)', async () => {
-    await refused('items', () => run('items/actions', 'renameItemAction', { itemId: FAKE_ID, name: 'Pork belly', code: '' }), sentence(ITEMS_RENAME_RULES.code, ''));
+  it('items saveItemAction: a blank code is refused before any lookup (mutant: rename assert removed from saveItem)', async () => {
+    await refused('items', () => run('items/actions', 'saveItemAction', { itemId: FAKE_ID, name: 'Pork belly', code: '' }), sentence(ITEMS_RENAME_RULES.code, ''));
   });
 
-  it('items changeItemUnitAction: a blank unit is refused before any lookup (mutant: assert removed from changeItemUnitAction)', async () => {
-    await refused('items', () => run('items/actions', 'changeItemUnitAction', { itemId: FAKE_ID, baseUnit: '' }), sentence(ITEMS_UNIT_RULES.baseUnit, ''));
+  it('items saveItemAction: a blank unit is refused before any lookup (mutant: unit assert removed from saveItem)', async () => {
+    await refused('items', () => run('items/actions', 'saveItemAction', { itemId: FAKE_ID, baseUnit: '' }), sentence(ITEMS_UNIT_RULES.baseUnit, ''));
   });
 
   it('menu createCategoryAction: a blank name is refused; no category (mutant: assert removed from createCategoryAction)', async () => {

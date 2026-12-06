@@ -19,7 +19,7 @@ import { sql as dsql } from 'drizzle-orm';
  * - Y1/Y2/Y3/Y1n (DEF-465): before this fix, no year guard existed in
  *   `preview13thMonthRun`/`post13thMonthRun`. Y1/Y2's pre-fix text was OBSERVED, not presumed — see
  *   each test's own comment for the verbatim result.
- * - T1/T2/T3/T1n (DEF-467): before this fix, `updateTermsAction` wrote through the repo directly
+ * - T1/T2/T3/T1n (DEF-467): before this fix, `saveAssetAction` wrote through the repo directly
  *   with no domain check; the DB's own CHECK/type errors surfaced instead.
  */
 config({ path: '.env.local' });
@@ -333,7 +333,7 @@ describe('F1 (DEF-464) — usefulLifeMonths="abc" should refuse by name, never p
 });
 
 // =================================================================================================
-// T1/T2/T3/T1n — updateTermsAction (DEF-467)
+// T1/T2/T3/T1n — saveAssetAction (DEF-467)
 // =================================================================================================
 
 async function existingAsset(f: Awaited<ReturnType<typeof assetsFixture>>): Promise<string> {
@@ -367,15 +367,15 @@ async function unmappedConstraintCountFor(orgId: string, reasonCode: string): Pr
   return Number(row!.count);
 }
 
-describe('T1 (DEF-467) — updateTermsAction usefulLifeMonths="" should refuse before ever reaching the DB', () => {
+describe('T1 (DEF-467) — saveAssetAction usefulLifeMonths="" should refuse before ever reaching the DB', () => {
   it('wanted: the human sentence, unchanged term, no unmapped-constraint row — was red before this fix: the generic fallback sentence, and a row WAS recorded (measured via the fixed_assets_useful_life_positive_check CHECK, unmapped, hit through withOrgPrincipal\'s auto-record chokepoint)', async () => {
     const f = await assetsFixture('t1');
     const assetId = await existingAsset(f);
     ACTOR_HOLDER.actor = f.admin;
-    const { updateTermsAction } = await import('../../src/app/fixed-assets/actions');
+    const { saveAssetAction } = await import('../../src/app/fixed-assets/actions');
 
     const before = await unmappedConstraintCountFor(f.orgId, 'fixed_assets_useful_life_positive_check');
-    const to = await expectRedirectTo(() => updateTermsAction(termsFormData(assetId, { usefulLifeMonths: '' })));
+    const to = await expectRedirectTo(() => saveAssetAction(termsFormData(assetId, { usefulLifeMonths: '' })));
     const params = paramsOf(to);
     expectRuleSentence(params.get('error'), ASSET_TERMS_RULES.usefulLifeMonths, '');
     const [row] = await sql<{ useful_life_months: number; needs_review: boolean }[]>`
@@ -389,9 +389,9 @@ describe('T1 (DEF-467) — updateTermsAction usefulLifeMonths="" should refuse b
     const f = await assetsFixture('t2');
     const assetId = await existingAsset(f);
     ACTOR_HOLDER.actor = f.admin;
-    const { updateTermsAction } = await import('../../src/app/fixed-assets/actions');
+    const { saveAssetAction } = await import('../../src/app/fixed-assets/actions');
 
-    const to = await expectRedirectTo(() => updateTermsAction(termsFormData(assetId, { usefulLifeMonths: 'abc' })));
+    const to = await expectRedirectTo(() => saveAssetAction(termsFormData(assetId, { usefulLifeMonths: 'abc' })));
     const params = paramsOf(to);
     expectRuleSentence(params.get('error'), ASSET_TERMS_RULES.usefulLifeMonths, 'abc');
     const [row] = await sql<{ useful_life_months: number }[]>`select useful_life_months from fixed_assets where id = ${assetId}`;
@@ -402,24 +402,24 @@ describe('T1 (DEF-467) — updateTermsAction usefulLifeMonths="" should refuse b
     const f = await assetsFixture('t3');
     const assetId = await existingAsset(f);
     ACTOR_HOLDER.actor = f.admin;
-    const { updateTermsAction } = await import('../../src/app/fixed-assets/actions');
+    const { saveAssetAction } = await import('../../src/app/fixed-assets/actions');
 
-    const to = await expectRedirectTo(() => updateTermsAction(termsFormData(assetId, { usefulLifeMonths: '1.5' })));
+    const to = await expectRedirectTo(() => saveAssetAction(termsFormData(assetId, { usefulLifeMonths: '1.5' })));
     const params = paramsOf(to);
     expectRuleSentence(params.get('error'), ASSET_TERMS_RULES.usefulLifeMonths, '1.5');
     const [row] = await sql<{ useful_life_months: number }[]>`select useful_life_months from fixed_assets where id = ${assetId}`;
     expect(row!.useful_life_months).toBe(24);
   });
 
-  it('T1n (⛔ green, unedited) — usefulLifeMonths="36" saves, clears needsReview, redirects ok=terms', async () => {
+  it('T1n (⛔ green, unedited) — usefulLifeMonths="36" saves, clears needsReview, redirects ok=Saved: Useful life.', async () => {
     const f = await assetsFixture('t1n');
     const assetId = await existingAsset(f);
     ACTOR_HOLDER.actor = f.admin;
-    const { updateTermsAction } = await import('../../src/app/fixed-assets/actions');
+    const { saveAssetAction } = await import('../../src/app/fixed-assets/actions');
 
-    const to = await expectRedirectTo(() => updateTermsAction(termsFormData(assetId, { usefulLifeMonths: '36' })));
+    const to = await expectRedirectTo(() => saveAssetAction(termsFormData(assetId, { usefulLifeMonths: '36' })));
     const params = paramsOf(to);
-    expect(params.get('ok'), `redirect URL was: ${to}`).toBe('terms');
+    expect(params.get('ok'), `redirect URL was: ${to}`).toBe('Saved: Useful life, Salvage value.');
     const [row] = await sql<{ useful_life_months: number; needs_review: boolean }[]>`
       select useful_life_months, needs_review from fixed_assets where id = ${assetId}`;
     expect(row!.useful_life_months).toBe(36);

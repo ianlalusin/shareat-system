@@ -7,7 +7,7 @@ import type { FieldDef } from '@shareat/domain/documents/doc';
 export function FieldSuggestList({ items, selected, onPick, id }: { items: readonly FieldDef[]; selected: number; onPick: (f: FieldDef) => void; id?: string }) {
   if (items.length === 0) {
     return (
-      <p className="px-3 py-2 text-sm text-muted" role="status">
+      <p className="px-4 py-2 text-sm text-muted" role="status">
         No field starts with that. Keep typing, or press Esc.
       </p>
     );
@@ -23,7 +23,7 @@ export function FieldSuggestList({ items, selected, onPick, id }: { items: reado
               e.preventDefault();
               onPick(f);
             }}
-            className={`flex min-h-11 w-full flex-col items-start justify-center px-3 py-1 text-left text-sm ${i === selected ? 'bg-canvas' : ''}`}
+            className={`flex min-h-11 w-full flex-col items-start justify-center px-4 py-1 text-left text-sm ${i === selected ? 'bg-canvas' : ''}`}
           >
             <span className="font-medium text-ink">{f.label}</span>
             <span className="text-xs text-muted">

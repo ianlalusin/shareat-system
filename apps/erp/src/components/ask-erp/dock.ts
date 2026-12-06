@@ -89,4 +89,4 @@ export function isDrag(dx: number, dy: number): boolean {
 }
 
 /** Bottom padding `<main>` gets while the launcher renders: the tab's height plus its offset, so the last control on a page can scroll clear of it. */
-export const ASK_ERP_CLEARANCE = 'pb-24';
+export const ASK_ERP_CLEARANCE = 'pb-24'; // spacing-ok: bar clearance

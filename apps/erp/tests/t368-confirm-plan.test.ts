@@ -26,7 +26,7 @@ describe('W1 — confirm forms carry confirmedPlan, not confirmReversal', () => 
   for (const rel of PAGES) {
     it(`${rel}: a hidden input named confirmedPlan, no confirmReversal`, () => {
       const src = code(rel);
-      expect(src, 'the confirm form does not resubmit the plan token').toMatch(/name="confirmedPlan"/);
+      expect(src, 'the confirm form does not resubmit the plan token').toMatch(/name="confirmedPlan"|\bconfirmedPlan:/);
       expect(src, 'the yes/no flag is still in the page').not.toMatch(/confirmReversal/);
     });
   }
@@ -34,7 +34,7 @@ describe('W1 — confirm forms carry confirmedPlan, not confirmReversal', () => 
     it(`${rel}: reads confirmedPlan from the form, puts plan= on the confirm redirect, no confirmReversal`, () => {
       const src = code(rel);
       expect(src).toMatch(/confirmedPlan/);
-      expect(src, 'the confirm redirect does not carry the token').toMatch(/plan=|set\('plan'|\bplan:|^\s*plan,\s*$/m);
+      expect(src, 'the confirm redirect does not carry the token').toMatch(/plan=|set\('plan'|\bplan:|^\s*plan,\s*$|\bplan,\s/m);
       expect(src).not.toMatch(/confirmReversal/);
     });
   }
