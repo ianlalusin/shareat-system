@@ -191,7 +191,7 @@ export default async function PrepaidPage({
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
       {items.length > 0 ? (
-        <Table card={{ title: 'Item', subtitle: 'Store', keys: ['Still unused', 'State'] }}>
+        <Table dense card={{ title: 'Item', subtitle: 'Store', keys: ['Still unused', 'State'] }}>
             <thead>
               <tr>
                 <Th>Item</Th>

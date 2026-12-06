@@ -377,7 +377,7 @@ function MissingPeriodsSection({
                   <Field label="Reason" rule={FINDINGS_MISSING_PERIOD_RULES.reason} className="w-full flex-1 basis-72">
                     <Input {...nativeAttrs(FINDINGS_MISSING_PERIOD_RULES.reason)} placeholder="Why is this being created now?" className="w-full min-w-0" />
                   </Field>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="secondary" icon={null}>
                     Create the missing month
                   </Button>
                 </CheckedForm>

@@ -44,7 +44,7 @@ export function Toolbar({ hidden, q, noun, show, chips, addHref, addLabel, param
       {chips.length > 0 && (
         <nav aria-label="Show" className="hidden flex-wrap gap-1 text-sm md:flex">
           {chips.map((c) => (
-            <Link key={c.key} href={c.href} aria-current={c.key === show ? 'true' : undefined} className={`inline-flex min-h-11 items-center rounded-full border px-3 font-semibold ${c.key === show ? 'border-ink bg-ink text-surface' : 'border-surface-border hover:bg-canvas'}`}>
+            <Link key={c.key} href={c.href} aria-current={c.key === show ? 'true' : undefined} className={`inline-flex min-h-11 items-center rounded-full border px-4 font-semibold ${c.key === show ? 'border-ink bg-ink text-surface' : 'border-surface-border hover:bg-canvas'}`}>
               {c.label}
             </Link>
           ))}

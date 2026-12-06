@@ -232,7 +232,7 @@ export default async function ExpenseCategoriesSettingsPage({
                             </form>
                           </div>
                         ))}
-                        <FormModal trigger="+ Sub-category" triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
+                        <FormModal trigger="+ Sub-category" triggerIcon={null} triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
                           <form action={createSubcategoryAction} className="space-y-3">
                             <input type="hidden" name="categoryId" value={c.id} />
                             <FormGrid layout="fields">
@@ -384,7 +384,7 @@ export default async function ExpenseCategoriesSettingsPage({
                   sheetItems.push({
                     key: 'sub',
                     node: (
-                      <FormModal trigger="+ Sub-category" triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
+                      <FormModal trigger="+ Sub-category" triggerIcon={null} triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
                         <form action={createSubcategoryAction} className="space-y-3">
                           <input type="hidden" name="categoryId" value={c.id} />
                           <FormGrid layout="fields">

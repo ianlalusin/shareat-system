@@ -74,8 +74,8 @@ export interface PageProps {
    * padding and nothing else.
    *
    * Across the **132 wrappers** swept (98 routes; 34 of them have early-return branches with a
-   * wrapper of their own): `space-y-6` ×86 — the default, so those pass nothing — `space-y-4` ×9,
-   * `space-y-8` ×8, and **29 with no vertical spacing at all**, which pass `className=""`.
+   * wrapper of their own): the old 24 px stack ×86 (the default, so those pass nothing; T-687 made the default 16 px at every width), `space-y-4` ×9,
+   * `space-y-8` ×8 (a zone), and **29 with no vertical spacing at all**, which pass `className=""`.
    *
    * ⛔ **That empty string is load-bearing, not noise.** `??` treats `''` as a value and only
    * `undefined` as absent, so omitting the prop on those 29 would silently add 24 px of spacing to
@@ -83,7 +83,7 @@ export interface PageProps {
    * per-file, once per-branch, because 17 of the 29 are early returns whose parent page DID have
    * spacing. If you are tempted to "clean up" a `className=""`, this is what it is doing.
    *
-   * ⚠️ `space-y-5` exists in this app exactly once, on `/clock`, which is allowlisted and never
+   * ⚠️ A 20 px stack exists in this app exactly once, on `/clock`, which is allowlisted and never
    * swept — so no caller passes it and you will not find one.
    */
   readonly className?: string;
@@ -97,7 +97,7 @@ export function Page({ density, view, sectioned = false, title, description, cru
       data-sectioned={sectioned || undefined}
       // ⚠️ `w-full` matters: without it a short page inside a flex shell can shrink-to-fit and the
       // `mx-auto` centring silently stops applying.
-      className={`erp-page mx-auto w-full${WIDTH[density] ? ` ${WIDTH[density]}` : ''} px-4 py-4 md:px-6 md:py-6 xl:px-6 xl:py-4 ${className ?? 'space-y-6 xl:space-y-4'}`}
+      className={`erp-page mx-auto w-full${WIDTH[density] ? ` ${WIDTH[density]}` : ''} px-4 py-4 ${className ?? 'space-y-4'}`}
     >
       {title !== undefined && (
         <PageHeader title={title} description={description} crumb={crumb} actions={actions} />
@@ -133,11 +133,11 @@ export interface PageHeaderProps {
  * ⚠️ **md+ wraps; a phone swipes.** (DEF-199: a row that cannot wrap made twelve routes scroll sideways at 390 px; here the scrolling is confined to the actions strip.) Below md the sticky row stays ONE line: the title clamps to two lines at most and the buttons scroll sideways (`flex-nowrap overflow-x-auto`); md+ they wrap.
  */
 export const STICKY_HEADER_ROW =
-  'sticky top-14 z-20 -mx-4 flex flex-nowrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:-mx-6 md:flex-wrap md:px-6';
+  'sticky top-14 z-20 -mx-4 flex flex-nowrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:flex-wrap';
 
 /** T-674 S0: the same sticky row, but it wraps on a phone, so the buttons sit in their own row under the title. */
 export const STICKY_HEADER_ROW_WRAP =
-  'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:-mx-6 md:px-6';
+  'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0';
 
 export function PageHeader({ title, description, crumb, actions, wrapActions = false }: PageHeaderProps) {
   if (!actions) {

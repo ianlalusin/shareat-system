@@ -68,7 +68,7 @@ export function WalletChecks({ storeId, payments, check }: { storeId: string; pa
       {payments.length === 0 ? (
         <p className="text-sm text-muted">Nothing to check in the last 7 days.</p>
       ) : (
-        <Table label="Wallet payments to check">
+        <Table dense label="Wallet payments to check">
           <thead>
             <tr>
               <Th>Time</Th>

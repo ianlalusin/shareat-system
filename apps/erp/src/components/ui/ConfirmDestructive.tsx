@@ -63,7 +63,7 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
 
   const ready = tier === 'confirm' ? true : tier === 'retype' ? retypeMatches(typed, expectedName ?? '') : /^\d{6}$/.test(pin);
   return (
-    <div role="group" aria-label={label} className="flex w-full min-w-0 basis-full flex-col gap-3 whitespace-normal rounded-[20px] border border-danger p-3 text-left">
+    <div role="group" aria-label={label} className="flex w-full min-w-0 basis-full flex-col gap-2 whitespace-normal rounded-[20px] border border-danger p-4 text-left">
       <p className="text-sm text-ink">{consequence}</p>
       {tier === 'confirm' ? null : tier === 'retype' ? (
         <label className="flex flex-col gap-1 text-sm text-ink">
@@ -87,10 +87,10 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
         </label>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} disabled={!ready}>
+        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready}>
           {label}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" icon={null} onClick={() => setOpen(false)}>
           Cancel
         </Button>
       </div>

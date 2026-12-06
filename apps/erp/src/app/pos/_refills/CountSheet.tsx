@@ -10,15 +10,15 @@ import { typedHeads } from './heads';
 
 // Plain literals: the touch-target census reads them.
 const KEY = 'min-h-14 min-w-14 inline-flex items-center justify-center rounded-2xl border border-surface-border bg-surface text-2xl font-semibold tabular-nums text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
-const VERIFY = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
-const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-5 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const VERIFY = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 export function CountSheet({ label, busy, problem, onVerify, onClose }: { label: string; busy: boolean; problem: string | null; onVerify: (count: number) => void; onClose: () => void }) {
   const [text, setText] = useState('');
   const count = typedHeads(text);
   const press = (d: string) => setText((t) => (t.length >= 3 ? t : t === '' && d === '0' ? t : t + d));
   return (
-    <section aria-label={`Count guests, ${label}`} className="space-y-3">
+    <section aria-label={`Count guests, ${label}`} className="space-y-4">
       {problem ? <Banner tone="error">{problem}</Banner> : null}
       <div className="flex items-start justify-between gap-2">
         <div>
