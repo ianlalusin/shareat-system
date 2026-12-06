@@ -75,8 +75,8 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
         <Link href="/inventory/deliveries/inbound" className={NAV_LINK}>
           Shipments to receive
         </Link>
-        <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href={`/inventory?store=${storeId}`} className={NAV_LINK}>
+          Stock on hand
         </Link>
       </LinkRowBar>
 

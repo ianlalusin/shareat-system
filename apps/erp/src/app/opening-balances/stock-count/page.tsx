@@ -87,11 +87,11 @@ export default async function CountPage({
   return (
     <Page density="table">
       <div>
-        <Link
+        <Link data-screen-return
           href="/opening-balances"
           className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}
         >
-          ← Back to opening balances
+          Back to opening balances
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">Opening stock count — {store.name}, {room.name}</h1>
         <PageDescription>

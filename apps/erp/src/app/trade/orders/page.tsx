@@ -55,7 +55,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
     <Page density="table">
       <PageHeader title="Trade orders" actions={
         <Link href="/trade/returns" className={NAV_LINK}>
-          Customer returns →
+          Customer returns
         </Link>
       } />
       <PageDescription>

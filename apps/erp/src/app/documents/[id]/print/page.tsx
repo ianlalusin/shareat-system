@@ -61,8 +61,8 @@ export default async function DocumentPrintPage({ params, searchParams }: { para
   return (
     <Page density="table">
       <div className="no-print">
-        <Link href={`/documents/${id}`} className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}>
-          ← Back to the document
+        <Link data-screen-return href={`/documents/${id}`} className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}>
+          Back to the document
         </Link>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Print this page (Ctrl+P), or choose Save as PDF in the print window. Only the page itself is printed.</p>
         {!data.isCurrent && <p className="mt-1 text-sm font-medium">This is version {data.versionNo}, an earlier version. A newer version exists.</p>}

@@ -36,8 +36,8 @@ export default async function DeliveryReceiptPage({ params }: { params: Promise<
     if (!seen || !why) notFound();
     return (
       <Page density="table">
-        <Link href={`/trade/orders/${seen.order.id}`} className={NAV_LINK}>
-          ← Back to the order
+        <Link data-screen-return href={`/trade/orders/${seen.order.id}`} className={NAV_LINK}>
+          Back to the order
         </Link>
         <h1 className="mt-1 text-xl font-semibold">Nothing to print</h1>
         <p className="mt-2 text-sm" role="status">{why}</p>
@@ -60,8 +60,8 @@ export default async function DeliveryReceiptPage({ params }: { params: Promise<
       `}</style>
 
       <div className="no-print">
-        <Link href={`/trade/orders/${order.id}`} className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-          ← Back to the order
+        <Link data-screen-return href={`/trade/orders/${order.id}`} className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+          Back to the order
         </Link>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Print this page (Ctrl+P). Navigation is hidden on paper.</p>
       </div>

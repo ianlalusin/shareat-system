@@ -130,8 +130,8 @@ export default async function CountSessionPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/inventory/counts?store=${detail.storeId}`} className={NAV_LINK}>
-          ← Physical counts
+        <Link data-screen-return href={`/inventory/counts?store=${detail.storeId}`} className={NAV_LINK}>
+          Physical counts
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {detail.storeName} — {detail.locations.map((l) => l.name).join(', ')}
@@ -291,7 +291,7 @@ export default async function CountSessionPage({
       {detail.status === 'closed' && (
         <p className="text-sm">
           <Link href={`/inventory?store=${detail.storeId}`} className="underline underline-offset-4">
-            See stock on hand →
+            See stock on hand
           </Link>
         </p>
       )}

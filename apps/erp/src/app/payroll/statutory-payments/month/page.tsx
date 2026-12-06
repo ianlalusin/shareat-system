@@ -41,8 +41,8 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
   return (
     <Page density="table" className="space-y-4">
       <div>
-        <Link href="/payroll/statutory-payments" className={NAV_LINK}>
-          ← All government payments
+        <Link data-screen-return href="/payroll/statutory-payments" className={NAV_LINK}>
+          All government payments
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">
           {label}, {monthWords(month)}

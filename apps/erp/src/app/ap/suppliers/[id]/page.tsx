@@ -80,8 +80,8 @@ export default async function SupplierDetailPage({
     <Page view="detail" sectioned density="table">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <a href="/ap/suppliers" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-            ← Suppliers
+          <a data-screen-return href="/ap/suppliers" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+            Suppliers
           </a>
           <h1 className="mt-1 text-2xl font-semibold">{supplier.name}</h1>
         </div>

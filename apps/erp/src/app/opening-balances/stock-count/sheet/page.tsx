@@ -60,8 +60,8 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
       `}</style>
 
       <div className="no-print">
-        <Link href={`/opening-balances/stock-count?store=${store.id}`} className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}>
-          ← Back to the count
+        <Link data-screen-return href={`/opening-balances/stock-count?store=${store.id}`} className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}>
+          Back to the count
         </Link>
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
           Print this page (Ctrl+P). Navigation is hidden on paper.

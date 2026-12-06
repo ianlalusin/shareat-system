@@ -95,8 +95,8 @@ export default async function BranchOrderPage({
     if (!other || other.order.requestedByStoreId) notFound();
     return (
       <Page view="detail" density="table">
-        <Link href="/commissary/orders" className={NAV_LINK}>
-          ← Branch orders
+        <Link data-screen-return href="/commissary/orders" className={NAV_LINK}>
+          Branch orders
         </Link>
         <h1 className="mt-1 text-xl font-semibold">This is not a branch order</h1>
         <p className="mt-2 text-sm" role="status">{WRONG_LIST_MESSAGE}</p>
@@ -133,8 +133,8 @@ export default async function BranchOrderPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/commissary/orders?store=${branchSide ? branch.id : commissary.id}`} className={NAV_LINK}>
-          ← Branch orders
+        <Link data-screen-return href={`/commissary/orders?store=${branchSide ? branch.id : commissary.id}`} className={NAV_LINK}>
+          Branch orders
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {commissary.name} → {branch.name}

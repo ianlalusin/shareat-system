@@ -88,8 +88,8 @@ export default async function AssetDetailPage({
     <Page view="detail" density="table">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <a href={`/fixed-assets?${carry.toString()}`} className={NAV_LINK}>
-            ← Fixed assets
+          <a data-screen-return href={`/fixed-assets?${carry.toString()}`} className={NAV_LINK}>
+            Fixed assets
           </a>
           <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold">
             {asset.name}

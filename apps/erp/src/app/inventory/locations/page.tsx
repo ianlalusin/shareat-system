@@ -126,8 +126,8 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
         }
       />
       <LinkRowBar>
-        <Link href="/inventory" className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href="/inventory" className={NAV_LINK}>
+          Stock on hand
         </Link>
       </LinkRowBar>
 

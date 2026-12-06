@@ -63,8 +63,8 @@ export default async function HireStaffPage({ searchParams }: { searchParams: Pr
   return (
     <Page density="table">
       <div>
-        <a href="/staff" className="text-sm text-neutral-500 underline underline-offset-2 dark:text-neutral-400">
-          ← Staff
+        <a data-screen-return href="/staff" className="text-sm text-neutral-500 underline underline-offset-2 dark:text-neutral-400">
+          Staff
         </a>
         <h1 className="mt-1 text-2xl font-semibold">Hire someone</h1>
         <PageDescription>Search first, so a typo does not make a duplicate.</PageDescription>

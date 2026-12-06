@@ -64,8 +64,8 @@ export default async function LiabilityPage({
   return (
     <Page view="detail" density="table">
       <div>
-        <Link href="/liabilities" className={NAV_LINK}>
-          ← Liabilities
+        <Link data-screen-return href="/liabilities" className={NAV_LINK}>
+          Liabilities
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{liability.name}</h1>
         <PageDescription>

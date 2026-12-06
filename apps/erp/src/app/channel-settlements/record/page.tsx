@@ -36,11 +36,11 @@ export default async function RecordSettlementPage({
       title="Record a settlement"
       description="One payout, one channel, one verified day. A payout covering several days is one settlement per day sharing a reference, so each day's receivable stays checkable on its own."
       actions={
-        <Link
+        <Link data-screen-return
           href="/channel-settlements"
           className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
         >
-          &larr; Channel settlements
+          Channel settlements
         </Link>
       }
     >
