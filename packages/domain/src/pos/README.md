@@ -1,4 +1,4 @@
-# POS Integration (v1 feed and usage pull)
+# POS Integration (v1 feed; the usage pull and item maps were retired by T-685)
 ## Overview
 Bridge between the live POS v1 system and the ERP: store and terminal links, tenders, fetching and deriving a day's sales from the POS feed, rechecking imported days for drift, the 06:00 Manila day-import job, and the daily POS usage pull that turns sold items into stock-usage drafts. Linking a store is its go-live switch: linked stores import sales from POS instead of typing them.
 ## Interface
@@ -19,7 +19,7 @@ Bridge between the live POS v1 system and the ERP: store and terminal links, ten
 - `usage-pull.ts`: `buildPlan`, `finalizeSections`, `voidPosUsagePull`, `pullHolds`, `SNAPSHOT_MAX_AGE_MS`, types `BuildPlanInput`, `BuildPlanOutcome`, `FinalizeSectionsInput`, `SectionOutcome`, `FinalizeResult`.
 - `depletion-source.ts`: `planInstant`, `loadDepletionLookups`, `menuRuleCoveredItemIds`, `assertNoPlannedPullAtLinkedSwitchedStores`, `compareDepletionSources`, `switchUsageSource`, `linkPosV1Item`, `unlinkPosV1Item`, `seedLinkFromMap`, types `UsageSource`, `DepletionLookups`, `DifferenceKind`, `SourceDifference`, `SourceComparison`, `SwitchUsageSourceInput`, `LinkPosV1ItemInput`.
 ## Invariants
-- `authorize()` comes first in every write. Links and tenders need `manage_chart_of_accounts` (admin-level); terminal links need `provision_clock_terminal`; item maps need `manage_pos_map`.
+- `authorize()` comes first in every write. Links and tenders need `manage_chart_of_accounts` (admin-level); terminal links need `provision_clock_terminal`. (T-685 removed the v1 item maps, the usage pull and the usage-source switch; stock now comes off each sale through the menu rules.)
 - POS is called with POS's own store id (the link's `pos_store_id`), never the v2 store id; no lock or transaction is held across a fetch, and a failed fetch writes nothing.
 - The single float-to-centavo conversion is `toCentavos` (accepted only within 0.001 of a centavo); after it only `@shareat/core/money` is used. `deriveSalesDay` is pure and runs before any write.
 - A POS method resolves only through a tender's explicit normalized alias; unresolved non-zero or negative methods refuse.

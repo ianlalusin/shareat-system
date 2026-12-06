@@ -9,7 +9,6 @@ import { createProductionDraft, editPostedProduction, postProduction, voidProduc
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { receiveDelivery } from '../../src/deliveries/receive';
 import { quantity } from '../../src/stock/quantity';
-import { autoPostDueUsageDrafts } from '../../src/stock/usage-auto-post';
 import { usageCloseRefusal } from '../../src/stock/usage-check-report';
 import { usageVariancesFor } from '../../src/stock/usage-tolerance';
 import type { LocationLike } from '../../src/stock-locations/rules';
@@ -239,26 +238,22 @@ describe('T-419 case 7 - display only: a draft moves nothing and counts nowhere'
     usageRows: Number((await sql<{ n: string }[]>`select (select count(*) from stock_usage_records) + (select count(*) from stock_usage_lines) as n`)[0]!.n),
   });
 
-  it('draft leg: stock, movements, usage actuals, band verdicts, close refusal and the auto-post sweep are identical with and without the draft', async () => {
+  it('draft leg: stock, movements, usage actuals, band verdicts, close refusal are identical with and without the draft', async () => {
     await stockUp();
     const before = await snapshot();
     await cookDraft('0.6');
     // The view must exist and list the draft - otherwise "identical" proves nothing.
     expect((await view()).filter((r) => r.isDraft)).toHaveLength(2);
-    const swept = await asOrg(orgA, (tx) => autoPostDueUsageDrafts(tx, new Date('2026-08-11T07:00:00Z')));
-    expect(swept.posted).toEqual([]);
     expect(await snapshot()).toEqual(before);
     expect(before.porkOnHand).toBe('20.000');
   });
 
-  it('posted leg (T-420): on-hand drops 0.500 kg once; recorded actuals, close refusal and sweep are unchanged, and with NO plan covering pork there is still no band verdict to change (the covered case is t420-usage-check-cook.test.ts)', async () => {
+  it('posted leg (T-420): on-hand drops 0.500 kg once; recorded actuals, close refusal are unchanged, and with NO plan covering pork there is still no band verdict to change (the covered case is t420-usage-check-cook.test.ts)', async () => {
     await stockUp();
     const before = await snapshot();
     expect(before.variances, 'no plan in this fixture: nothing is covered, so nothing is judged').toEqual([]);
     await cookPosted('0.6');
     expect((await view()).filter((r) => !r.isDraft)).toHaveLength(2);
-    const swept = await asOrg(orgA, (tx) => autoPostDueUsageDrafts(tx, new Date('2026-08-11T07:00:00Z')));
-    expect(swept.posted).toEqual([]);
     const after = await snapshot();
     expect(after.variances, 'still no covered item, so cooking creates no verdict (T-420 credits cooking only to a covered item)').toEqual([]);
     expect(after.porkOnHand).toBe('19.500');

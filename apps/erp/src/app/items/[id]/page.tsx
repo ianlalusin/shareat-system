@@ -674,14 +674,9 @@ export default async function ItemDetailPage({
               }`}
             </p>
           )}
-          {readout.activePosMaps > 0 && (
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {`${readout.activePosMaps} live POS ${readout.activePosMaps === 1 ? 'map' : 'maps'} still use it. Point them at the replacement; sales keep using up this item until its stock runs out.`}
-            </p>
-          )}
           {readout.activeMenuRules > 0 && (
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {`${readout.activeMenuRules} menu stock ${readout.activeMenuRules === 1 ? 'rule' : 'rules'} at a store that reads its usage from the menu still use it. Switch that store back to the POS item maps before retiring.`}
+              {`${readout.activeMenuRules} menu stock ${readout.activeMenuRules === 1 ? 'rule' : 'rules'} still use it. Change the menu rule before retiring.`}
             </p>
           )}
           {readout.activeRecipes > 0 && (

@@ -128,8 +128,8 @@ describe('O7 - every docs/ops/*.service runs per company or is allow-listed', ()
     const v = verdicts.find((x) => x.service === 'shareat-inter-entity-reconcile.service');
     expect(v?.via).toBe('org-loop');
   });
-  it('the three nested-loop jobs are accepted ONLY by following into the sweep (pos-day-import, pos-receipt-bridge, usage-auto-post)', () => {
-    for (const s of ['shareat-pos-day-import.service', 'shareat-pos-receipt-bridge.service', 'shareat-usage-auto-post.service']) {
+  it('the two nested-loop jobs are accepted ONLY by following into the sweep (pos-day-import, pos-receipt-bridge; T-685 retired usage-auto-post)', () => {
+    for (const s of ['shareat-pos-day-import.service', 'shareat-pos-receipt-bridge.service']) {
       const v = verdicts.find((x) => x.service === s)!;
       expect(v.via, s).toBe('org-loop');
       const script = diskRead(`scripts/${v.npmScript}.ts`)!;

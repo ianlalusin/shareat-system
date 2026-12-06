@@ -51,7 +51,6 @@ async function stocked(o: { kg?: string; flag?: boolean } = {}) {
   const kg = o.kg ?? '10';
   await movement(f, r!.id, f.stockItemId, kg, 'receipt');
   if (o.flag !== false) await sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${f.orgId}, 'stock.lower_at_each_sale', '1', '2000-01-01', ${f.adminId}, 'test')`;
-  await sql`insert into menu_usage_source_switches (org_id, store_id, source, reason, created_by) values (${f.orgId}, ${f.storeId}, 'menu_rules', 'test', ${f.adminId})`;
   return { f, roomId: r!.id, typeId: t!.id };
 }
 
@@ -149,11 +148,6 @@ describe('T-673 S2 - sold out by itself at zero (rule 6)', () => {
     await movement(a.f, a.roomId, a.f.stockItemId, '-0.2', 'usage');
     await dayStart(a.f);
     expect(await active(a.f)).toHaveLength(0);
-    const b = await stocked({ kg: '0.2' });
-    await movement(b.f, b.roomId, b.f.stockItemId, '-0.2', 'usage');
-    await sql`insert into menu_usage_source_switches (org_id, store_id, source, reason, created_by) values (${b.f.orgId}, ${b.f.storeId}, 'v1_pos_map', 'test', ${b.f.adminId})`;
-    await dayStart(b.f);
-    expect(await active(b.f)).toHaveLength(0);
   });
 
   it('a stock-out that is not a sale (wastage, transfer out, a count down) also runs the item out [kills: the hook ignoring negative movements]', async () => {
