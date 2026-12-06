@@ -99,7 +99,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
             </Select>
           </label>
         </FilterRow>
-        <CheckedForm rules={EXPENSE_CREATE_RULES} action={createExpenseAction} className="space-y-6">
+        <CheckedForm rules={EXPENSE_CREATE_RULES} action={createExpenseAction} className="space-y-4">
           <input type="hidden" name="storeId" value={storeId} />
           {/* ⭐ T-215. The cap matters at the moment of spending — a report at month end is a
               post-mortem. Renders nothing until a capped category is picked. */}

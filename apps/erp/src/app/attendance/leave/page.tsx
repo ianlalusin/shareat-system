@@ -140,7 +140,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         </section>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">My leave</h2>
         {mine.employments.length > 0 && (
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -149,13 +149,13 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           </p>
         )}
         {mine.employments.length === 0 ? (
-          <p className="rounded border border-dashed border-surface-border p-6 text-center text-sm text-neutral-500">
+          <p className="rounded border border-dashed border-surface-border p-4 text-center text-sm text-neutral-500">
             You have no open job on record, so there is nothing to request leave against.
           </p>
         ) : (
           <div className="flex justify-end">
             <FormModal trigger="Request leave" title="Request leave" size="lg">
-            <CheckedForm rules={ATTENDANCE_LEAVE_REQUEST_RULES} action={requestLeaveAction} className="space-y-3">
+            <CheckedForm rules={ATTENDANCE_LEAVE_REQUEST_RULES} action={requestLeaveAction} className="space-y-4">
               <>
                 <FormSection title="Leave request">
                   <FormGrid layout="fields">
@@ -234,7 +234,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         {mine.requests.length > 0 && (
           <ul className="space-y-2">
             {mine.requests.map((r) => (
-              <li key={r.requestId} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border p-3 text-sm">
+              <li key={r.requestId} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border p-4 text-sm">
                 <span>
                   <span className="tabular-nums">
                     {r.firstDate === r.lastDate ? formatBusinessDayLong(r.firstDate) : `${formatBusinessDayLong(r.firstDate)} to ${formatBusinessDayLong(r.lastDate)}`}
@@ -268,7 +268,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       {isManager && (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Decide leave</h2>
-          <form method="get" className="flex flex-wrap items-end gap-3">
+          <form method="get" className="flex flex-wrap items-end gap-4">
             <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
               Store
               <Select name="store" defaultValue={storeId} className="w-full">
@@ -292,7 +292,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
             </Button>
           </form>
 
-          {managerError && <p className="rounded border border-warning p-3 text-sm text-warning-ink">{managerError}</p>}
+          {managerError && <p className="rounded border border-warning p-4 text-sm text-warning-ink">{managerError}</p>}
 
           {!managerError && storeId && (
             <p>
@@ -315,10 +315,10 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                 ) : (
                   <ul className="space-y-2">
                     {pending.map((g) => (
-                      <li key={g.requestId} className="space-y-2 rounded border border-warning p-3">
+                      <li key={g.requestId} className="space-y-2 rounded border border-warning p-4">
                         <RequestHead group={g} kinds={kinds} />
                         <PendingFacts group={g} balance={balances.get(`${g.personId}:${(g.dates[0] ?? g.restDays[0] ?? today).slice(0, 4)}`)} />
-                        <div className="flex flex-wrap items-end gap-3">
+                        <div className="flex flex-wrap items-end gap-4">
                           <form action={approveLeaveAction} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="requestId" value={g.requestId} />
                             <Select name="pay" defaultValue="" aria-label="Pay">
@@ -356,9 +356,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                 ) : (
                   <ul className="space-y-2">
                     {approved.map((g) => (
-                      <li key={g.requestId} className="space-y-2 rounded border border-surface-border p-3">
+                      <li key={g.requestId} className="space-y-2 rounded border border-surface-border p-4">
                         <RequestHead group={g} kinds={kinds} />
-                        <div className="flex flex-wrap items-end gap-3">
+                        <div className="flex flex-wrap items-end gap-4">
                           <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="flex flex-wrap items-end gap-2">
                             <input type="hidden" name="requestId" value={g.requestId} />
                             <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
@@ -378,7 +378,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
 
               <div className="flex justify-end">
               <FormModal trigger="Record leave" title="Record an absence that already happened" size="lg">
-              <CheckedForm rules={ATTENDANCE_LEAVE_RECORD_RULES} action={recordLeaveAction} className="space-y-3">
+              <CheckedForm rules={ATTENDANCE_LEAVE_RECORD_RULES} action={recordLeaveAction} className="space-y-4">
                 <FormGrid>
                   <Field label="Person">
                     <Select name="employmentId" className="mt-1 w-full">

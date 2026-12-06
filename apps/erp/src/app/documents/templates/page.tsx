@@ -48,7 +48,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
         </>
       }
       actions={
-        <a href="/documents/templates/new" className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 py-2.5 text-sm font-semibold text-white">
+        <a href="/documents/templates/new" className="inline-flex min-h-11 items-center rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white">
           + New template
         </a>
       }
@@ -67,7 +67,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
       )}
 
       {retired.length > 0 && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           <h2 className="text-lg font-semibold">Retired</h2>
           <p className="text-sm text-muted">Not offered for new documents. Documents already issued from them are untouched.</p>
           {retired.map((t) => (
@@ -84,7 +84,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
         </section>
       )}
 
-      <section className="space-y-3" aria-labelledby="kinds-h">
+      <section className="space-y-4" aria-labelledby="kinds-h">
         <h2 id="kinds-h" className="text-lg font-semibold">
           Document kinds
         </h2>
@@ -94,7 +94,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
         </p>
         <div className="space-y-2">
           {kinds.map((k) => (
-            <div key={k.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+            <div key={k.id} className="flex flex-wrap items-center gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
               <span className="min-w-0 flex-1 font-medium">{k.name}</span>
               {!k.active && <Badge tone="closed" label="Retired" />}
               <EditableRecord
@@ -141,7 +141,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
 
       <details className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
         <summary className="inline-flex min-h-8 cursor-pointer items-center font-medium">Fields you can use in the wording</summary>
-        <dl className="mt-3 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <dl className="mt-4 grid gap-x-4 gap-y-1 sm:grid-cols-2">
           {FIELD_DEFS.map((f) => (
             <div key={f.name} className="flex flex-wrap gap-x-2">
               <dt className="font-medium">{f.label}</dt>
@@ -157,7 +157,7 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
 function TemplateCard({ template, versions }: { template: TemplateListItem; versions: Awaited<ReturnType<typeof listDocumentTemplateVersions>> | undefined }) {
   const older = (versions ?? []).filter((v) => v.versionNo !== template.latest.versionNo);
   return (
-    <article className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+    <article className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-medium">{template.name}</h3>
         <Badge tone="info" label={`Version ${template.latest.versionNo}`} />
@@ -165,7 +165,7 @@ function TemplateCard({ template, versions }: { template: TemplateListItem; vers
           {template.kindName} · saved {formatBusinessDateTime(template.latest.createdAt, { dateStyle: 'medium' })} by {template.latest.createdByName}
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <a href={`/documents/templates/${template.id}`} className={ACTION_LINK}>
           Edit and preview
         </a>
@@ -177,13 +177,13 @@ function TemplateCard({ template, versions }: { template: TemplateListItem; vers
       {older.length > 0 && (
         <details className="text-sm">
           <summary className="inline-flex min-h-8 cursor-pointer items-center text-neutral-600 dark:text-neutral-400">Earlier versions ({older.length})</summary>
-          <ul className="mt-2 space-y-3">
+          <ul className="mt-2 space-y-2">
             {older.map((v) => (
               <li key={v.id}>
                 <p className="font-medium">
                   Version {v.versionNo} <span className="font-normal text-muted">· {formatBusinessDateTime(v.createdAt, { dateStyle: 'medium' })} · {v.createdByName}</span>
                 </p>
-                <pre className="mt-1 whitespace-pre-wrap rounded-md bg-canvas p-3 font-mono text-xs">{v.body}</pre>
+                <pre className="mt-1 whitespace-pre-wrap rounded-md bg-canvas p-4 font-mono text-xs">{v.body}</pre>
               </li>
             ))}
           </ul>

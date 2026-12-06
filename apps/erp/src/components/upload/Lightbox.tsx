@@ -65,16 +65,16 @@ export function Lightbox({
       onClick={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className="erp-lightbox open:flex flex-col max-h-[95dvh] max-w-[95vw] overflow-hidden rounded-[10px] text-sm border border-field-border bg-surface p-3 text-ink backdrop:bg-black/60"
+      className="erp-lightbox open:flex flex-col max-h-[95dvh] max-w-[95vw] overflow-hidden rounded-[10px] text-sm border border-field-border bg-surface p-4 text-ink backdrop:bg-black/60"
     >
       {open && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
           <div className="flex shrink-0 justify-end">
             <button
               type="button"
               autoFocus
               onClick={onClose}
-              className="rounded-[10px] border border-field-border bg-field px-3 py-1.5 text-sm text-ink"
+              className="rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink"
             >
               Close
             </button>

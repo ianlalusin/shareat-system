@@ -170,8 +170,8 @@ export default async function ExpenseDetailPage({
       {/* T-448: the short cards (Trail, Payments, and for a draft Correct + Approve) share rows. */}
       <CardGrid>
         <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <h2 className="mb-3 font-medium">Trail</h2>
-          <dl className="space-y-1.5">
+          <h2 className="mb-4 font-medium">Trail</h2>
+          <dl className="space-y-2">
             <Row label="Created by" value={personName(persons, expense.createdBy)} />
             <Row label="Approved by" value={personName(persons, expense.approvedBy)} />
             <Row label="Posted at" value={expense.postedAt ? formatBusinessDateTime(expense.postedAt) : '—'} />
@@ -193,16 +193,16 @@ export default async function ExpenseDetailPage({
         </div>
 
         <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-          <h2 className="mb-3 font-medium">Payments</h2>
+          <h2 className="mb-4 font-medium">Payments</h2>
           <table data-card-columns="Payment method|Paid from|Amount" className="w-full border-collapse">
             <tbody>
               {payments.map((p) => (
                 <tr key={p.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="py-1.5">{METHOD_LABEL[p.method] ?? p.method}</td>
-                  <td className="py-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                  <td className="py-2">{METHOD_LABEL[p.method] ?? p.method}</td>
+                  <td className="py-2 text-xs text-neutral-500 dark:text-neutral-400">
                     {p.accountCode === 'office' ? 'office cash' : p.staffId ? personName(persons, p.staffId) : ''}
                   </td>
-                  <td className="py-1.5 text-right tabular-nums">{formatMoney(money(p.amount))}</td>
+                  <td className="py-2 text-right tabular-nums">{formatMoney(money(p.amount))}</td>
                 </tr>
               ))}
             </tbody>
@@ -210,7 +210,7 @@ export default async function ExpenseDetailPage({
         </div>
         {isDraft && (
           <>
-            <div className="space-y-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+            <div className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
               <h2 className="font-medium">Correct this draft</h2>
               <p className="text-neutral-600 dark:text-neutral-400">Change which part of the bill this is for, or the particulars.</p>
               <EditableRecord
@@ -246,7 +246,7 @@ export default async function ExpenseDetailPage({
               rules={EXPENSE_APPROVE_RULES}
               action={approveExpenseAction}
               pointerSummary
-              className="flex flex-col justify-between gap-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800"
+              className="flex flex-col justify-between gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800"
             >
               {hiddenIds}
               <div>
@@ -313,7 +313,7 @@ export default async function ExpenseDetailPage({
       {isDraft && (
         <form
           action={deleteDraftAction}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800"
         >
           {hiddenIds}
           <p className="text-neutral-600 dark:text-neutral-400">
@@ -330,7 +330,7 @@ export default async function ExpenseDetailPage({
         <CheckedForm
           rules={EXPENSE_VOID_RULES}
           action={voidExpenseAction}
-          className="space-y-3 rounded-lg border border-danger p-4 text-sm"
+          className="space-y-4 rounded-lg border border-danger p-4 text-sm"
         >
           {hiddenIds}
           <h2 className="font-medium text-danger">Void</h2>
@@ -369,29 +369,29 @@ function LedgerTable({ lines }: { lines: EntryLineWithAccountCode[] }) {
       <table className="w-full min-w-[560px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">#</th>
-            <th className="px-3 py-2 font-medium">Account</th>
-            <th className="px-3 py-2 font-medium">Party</th>
-            <th className="px-3 py-2 text-right font-medium">Debit</th>
-            <th className="px-3 py-2 text-right font-medium">Credit</th>
+            <th className="px-4 py-2 font-medium">#</th>
+            <th className="px-4 py-2 font-medium">Account</th>
+            <th className="px-4 py-2 font-medium">Party</th>
+            <th className="px-4 py-2 text-right font-medium">Debit</th>
+            <th className="px-4 py-2 text-right font-medium">Credit</th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
             <tr key={l.lineNo} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-              <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">{l.lineNo}</td>
-              <td className="px-3 py-2">{accountCodeAndName(l.accountCode)}</td>
-              <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
+              <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{l.lineNo}</td>
+              <td className="px-4 py-2">{accountCodeAndName(l.accountCode)}</td>
+              <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
                 {l.partyType ? `${l.partyType}:${l.partyId}` : '—'}
               </td>
               {/* Blank, not ₱0.00 — a ledger reads by the shape of its two columns, and a zero
                   on every line destroys that. Compared NUMERICALLY: Postgres returns
                   numeric(14,2) as "0.00", so a string test against '0' never matches and every
                   cell prints. Found by looking at the rendered page, not by reading the code. */}
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-4 py-2 text-right tabular-nums">
                 {Number(l.debit) === 0 ? '' : formatMoney(money(l.debit))}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-4 py-2 text-right tabular-nums">
                 {Number(l.credit) === 0 ? '' : formatMoney(money(l.credit))}
               </td>
             </tr>

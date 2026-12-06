@@ -80,7 +80,7 @@ export default async function RecurringExpensesPage({
 
   return (
     <Page density="table">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-[16rem]">
           <Link data-screen-return href="/expenses" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
             Expenses
@@ -94,7 +94,7 @@ export default async function RecurringExpensesPage({
         {/* T-589 B7: adding a template is a header action. The add form keeps nothing typed, so it never opens on load. */}
         {stores.length > 0 && (
           <FormModal trigger="+ Add a template" title="Add a template" size="lg">
-            <p className="mb-3 text-xs text-neutral-500 dark:text-neutral-400">
+            <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
               The amount is a <strong>default</strong>, not the bill. Rent is fixed; electricity is
               not, so each draft is checked against the real invoice before anyone posts it.{' '}
               <strong>No payroll templates:</strong> payroll posts its own salaries and its own
@@ -171,7 +171,7 @@ export default async function RecurringExpensesPage({
                   return (
                     <div
                       key={t.id}
-                      className={`space-y-2 rounded-lg border p-3 dark:border-neutral-800 ${
+                      className={`space-y-2 rounded-lg border p-4 dark:border-neutral-800 ${
                         t.status === 'paused'
                           ? 'border-neutral-200 opacity-60'
                           : 'border-neutral-200'
@@ -286,7 +286,7 @@ export default async function RecurringExpensesPage({
 
 
 const INPUT =
-  'rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950';
+  'rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950';
 
 interface TemplateDefaults {
   name: string;
@@ -331,7 +331,7 @@ function TemplateForm({
         typed={typed ?? null}
         rules={RECURRING_TEMPLATE_RULES}
       >
-        <div className="space-y-3">
+        <div className="space-y-4">
         <FormGrid>
           <Field label="Name" hint="What people call it, for example “Lipa store rent”." rule={RECURRING_TEMPLATE_RULES.name}>
             <Input {...nativeAttrs(RECURRING_TEMPLATE_RULES.name)} defaultValue={defaults?.name ?? ''} className="w-full" />
@@ -433,9 +433,9 @@ function TemplateForm({
     );
   }
   return (
-    <CheckedForm rules={RECURRING_TEMPLATE_RULES} action={createTemplateAction} className="space-y-3">
+    <CheckedForm rules={RECURRING_TEMPLATE_RULES} action={createTemplateAction} className="space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
-        <div className="space-y-3">
+        <div className="space-y-4">
         <FormGrid>
           <Field label="Name" hint="What people call it, for example “Lipa store rent”." rule={RECURRING_TEMPLATE_RULES.name}>
             <Input {...nativeAttrs(RECURRING_TEMPLATE_RULES.name)} defaultValue="" className="w-full" />

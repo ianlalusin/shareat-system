@@ -94,7 +94,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
                   name="store"
                   defaultValue={storeId}
                   aria-invalid={sp.field === 'store' ? 'true' : undefined}
-                  className="min-h-11 rounded-[10px] border border-field-border bg-field px-3 py-2 text-sm aria-invalid:border-2 aria-invalid:border-danger"
+                  className="min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm aria-invalid:border-2 aria-invalid:border-danger"
                 >
                   {stores.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -107,7 +107,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
           )}
 
           {link ? (
-            <CheckedForm rules={SALES_DAY_IMPORT_RULES} action={importSalesDayAction} className="space-y-6 text-sm">
+            <CheckedForm rules={SALES_DAY_IMPORT_RULES} action={importSalesDayAction} className="space-y-4 text-sm">
               <input type="hidden" name="storeId" value={storeId} />
               <section className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
@@ -145,7 +145,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
           ) : (
             <>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">Typed — this store isn&apos;t linked to POS yet.</p>
-              <CheckedForm rules={SALES_DAY_CREATE_RULES} action={createSalesDayAction} className="space-y-6 text-sm">
+              <CheckedForm rules={SALES_DAY_CREATE_RULES} action={createSalesDayAction} className="space-y-4 text-sm">
                 {/* ⭐ No orgId and no "acting as" — both come from the session now (T-138). */}
                 <input type="hidden" name="storeId" value={storeId} />
                 <SalesDayForm

@@ -28,7 +28,7 @@ export default function ErrorBoundary({
 
   if (isStaleActionError(error)) {
     return (
-      <main className="mx-auto max-w-lg space-y-3 p-10 text-center">
+      <main className="mx-auto max-w-lg space-y-4 p-8 text-center">
         <h1 className="text-2xl font-semibold">Please reload</h1>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">{STALE_ACTION_SENTENCE}</p>
         <div className="flex justify-center pt-2">
@@ -41,7 +41,7 @@ export default function ErrorBoundary({
   }
 
   return (
-    <main className="mx-auto max-w-lg space-y-3 p-10 text-center">
+    <main className="mx-auto max-w-lg space-y-4 p-8 text-center">
       <h1 className="text-2xl font-semibold">Something went wrong</h1>
       <p className="text-sm text-neutral-600 dark:text-neutral-400">
         The page could not load. This may be a temporary problem, or you may not have access to

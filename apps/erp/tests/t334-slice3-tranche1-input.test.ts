@@ -427,7 +427,8 @@ describe('(e) a surviving INPUT constant: geometry resized, everything else unto
 
       // Positive: the new geometry is exactly Input's.
       expect(afterTokens.has('rounded-md'), `${f.rel}: expected rounded-md`).toBe(true);
-      expect(afterTokens.has('px-3'), `${f.rel}: expected px-3`).toBe(true);
+      // T-687: Input is px-4 now; the allowlisted staff pages (BOSS ruling 5 Dec 2026) still carry the old px-3.
+      expect(afterTokens.has('px-4') || afterTokens.has('px-3'), `${f.rel}: expected Input's px`).toBe(true);
       expect(afterTokens.has('py-2'), `${f.rel}: expected py-2`).toBe(true);
 
       // Negative: any OLD geometry token that differs from the target is gone.

@@ -20,7 +20,7 @@ import { accountLabel } from '@/lib/account-label';
 import type { ChannelOption } from './lib';
 
 const FIELD = 'w-full text-right tabular-nums';
-const CARD = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const CARD = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 const LABEL = 'text-xs font-medium text-neutral-500 dark:text-neutral-400';
 
 export interface SalesDayDefaults {
@@ -80,7 +80,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
         <div className="space-y-4">
           <section className={CARD}>
             <Heading help="Unlimited plus à la carte must equal the total. À la carte includes dine-in à la carte, take-out and delivery.">Revenue</Heading>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Money name="totalSales" label="Total sales" value={fig('totalSales')} />
               <Money name="unliSales" label="Unlimited" value={fig('unliSales')} />
               <Money name="alaCarteSales" label="À la carte" value={fig('alaCarteSales')} />
@@ -89,7 +89,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
 
           <section className={CARD}>
             <Heading help="Senior and PWD discounts are listed separately because the tax rules require it. Comps are recorded on their own, not as a discount.">Discounts and comps</Heading>
-            <div className="grid gap-3 sm:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-4">
               <Money name="seniorDiscount" label="Senior" value={fig('seniorDiscount')} />
               <Money name="pwdDiscount" label="PWD" value={fig('pwdDiscount')} />
               <Money name="otherDiscount" label="Other" value={fig('otherDiscount')} />
@@ -99,7 +99,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
 
           <section className={CARD}>
             <Heading help="Leftover, packaging and other charges are income. A service charge is not: by law all of it goes to staff, so it is held and paid out through payroll, and it never counts as revenue.">Charges</Heading>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2">
               <Money name="serviceCharge" label="Service charge (held for staff)" value={fig('serviceCharge')} />
               <Money name="otherCharges" label="Other charges (leftover, packaging)" value={fig('otherCharges')} />
             </div>
@@ -107,7 +107,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
 
           <section className={CARD}>
             <Heading help="Everything taken in plus everything given away must equal everything earned: cash + online + credit + channels settled later + discounts + comps = gross sales + charges. Card payments go under online.">How it was paid</Heading>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Money name="cashCollected" label="Cash (at the cashier)" value={fig('cashCollected')} />
               <Money name="onlineCollected" label="Online / e-wallet" value={fig('onlineCollected')} />
               <Money name="creditSales" label="Credit / on account" value={fig('creditSales')} />
@@ -123,7 +123,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
                 {channels.map((c) => {
                   const prior = defaults?.channels?.[c.id];
                   return (
-                    <li key={c.id} className="grid min-h-11 grid-cols-[1fr_8rem] items-center gap-x-3 py-2">
+                    <li key={c.id} className="grid min-h-11 grid-cols-[1fr_8rem] items-center gap-x-4 py-2">
                       <div className="min-w-0">
                         <p className="truncate">{c.name}</p>
                         {c.isRemittedDaily ? (
@@ -162,7 +162,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
               <Heading help="Must add up to the online figure above. Each peso has to say which wallet it reached.">Which wallet the online money reached</Heading>
               <ul role="list" className="divide-y divide-neutral-100 dark:divide-neutral-900">
                 {wallets.map((w) => (
-                  <li key={w.id} className="grid min-h-11 grid-cols-[1fr_8rem] items-center gap-x-3 py-2">
+                  <li key={w.id} className="grid min-h-11 grid-cols-[1fr_8rem] items-center gap-x-4 py-2">
                     <div className="min-w-0">
                       <p className="truncate">{w.name}</p>
                       <p className="text-xs text-neutral-500 dark:text-neutral-400">{w.custodian}</p>

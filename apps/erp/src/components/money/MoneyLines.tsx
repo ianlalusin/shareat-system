@@ -218,7 +218,7 @@ export function MoneyLines({
   const needsSource = (m: MoneyLineMethod) => m === 'cash' || m === 'online';
 
   return (
-    <div ref={rootRef} className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex flex-col gap-4">
       <input type="hidden" name={`${name}Count`} value={lines.length} />
 
       {lines.map((line, i) => {
@@ -233,13 +233,13 @@ export function MoneyLines({
         return (
           <fieldset
             key={i}
-            className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"
+            className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
           >
             <legend className="px-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
               {direction === 'out' ? 'Paid' : 'Received'} {i + 1}
             </legend>
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
               <label className="flex flex-col gap-1">
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">Method</span>
                 <Select
@@ -356,7 +356,7 @@ export function MoneyLines({
                   </Select>
                 </label>
               ) : (
-                <p className="self-end pb-1.5 text-xs text-neutral-500 dark:text-neutral-400">
+                <p className="self-end pb-2 text-xs text-neutral-500 dark:text-neutral-400">
                   {line.method === 'credit' && supplierCreditTermsDays !== null
                     ? `On account — ${supplierCreditTermsDays === 0 ? 'due on the invoice date' : `${supplierCreditTermsDays} day terms`}`
                     : 'On account'}
@@ -383,7 +383,7 @@ export function MoneyLines({
 
             {/* ⭐ Reference per LINE, not per document (DEF-067) — a three-way split has three. */}
             {line.method === 'online' && (
-              <label className="mt-3 flex flex-col gap-1">
+              <label className="mt-2 flex flex-col gap-1">
                 <span className="text-xs text-neutral-500 dark:text-neutral-400">
                   Reference <span className="text-neutral-500 dark:text-neutral-400">— what reconciles this against the statement</span>
                 </span>
@@ -407,14 +407,14 @@ export function MoneyLines({
               ) : null;
             })}
 
-            {/* ⚠️ `py-1.5` below is load-bearing, not spacing taste — WCAG 2.5.8 wants a 24px
+            {/* ⚠️ `py-2` below is load-bearing, not spacing taste — WCAG 2.5.8 wants a 24px
                 box and bare `text-xs` models to 16px. `action-link-sweep.test.ts` measures it
                 (DEF-269) and caught this control at 16px on its first write. */}
             {lines.length > 1 && (
               <Button
                 type="button"
                 variant="danger"
-                className="mt-3 text-xs"
+                className="mt-2 text-xs"
                 onClick={() => {
                   setLines((prev) => prev.filter((_, n) => n !== i));
                   setTouched((prev) => prev.filter((_, n) => n !== i));
@@ -427,7 +427,7 @@ export function MoneyLines({
         );
       })}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <Button
           type="button"
           onClick={() => {
@@ -448,8 +448,8 @@ export function MoneyLines({
           key={v.key}
           className={
             v.blocked
-              ? 'rounded border-l-4 border-danger bg-danger-surface px-3 py-2 text-xs text-danger'
-              : 'rounded border-l-4 border-warning bg-warning-soft px-3 py-2 text-xs text-warning-ink'
+              ? 'rounded border-l-4 border-danger bg-danger-surface px-2 py-2 text-xs text-danger'
+              : 'rounded border-l-4 border-warning bg-warning-soft px-2 py-2 text-xs text-warning-ink'
           }
         >
           {v.message}

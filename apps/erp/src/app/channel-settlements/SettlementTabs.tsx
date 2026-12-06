@@ -13,7 +13,7 @@ export function SettlementTabs({ items }: { items: SectionTabItem[] }) {
   const pathname = usePathname();
   if (pathname === RECORD_HREF || pathname.startsWith(`${RECORD_HREF}/`)) return null;
   return (
-    <div className="px-4 pt-4 md:px-6 md:pt-6 xl:pt-4">
+    <div className="px-4 pt-4 md:px-4 md:pt-4 xl:pt-4">
       <SectionTabs label="Channel settlements sections" items={items} current={activeHref(pathname, items.map((i) => i.href))} />
     </div>
   );

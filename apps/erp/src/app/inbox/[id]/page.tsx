@@ -37,7 +37,7 @@ export default async function ConversationPage({ params, searchParams }: { param
       view="detail"
       sectioned
       density="table"
-      className="space-y-6"
+      className="space-y-4"
       title={customerLabel(head.displayName, head.externalUserId)}
       description={
         <>
@@ -45,7 +45,7 @@ export default async function ConversationPage({ params, searchParams }: { param
         </>
       }
       actions={
-        <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-4 text-sm">
           <form action={setDoneAction}>
             <input type="hidden" name="conversationId" value={head.id} />
             <input type="hidden" name="done" value={head.status === 'done' ? '0' : '1'} />
@@ -61,7 +61,7 @@ export default async function ConversationPage({ params, searchParams }: { param
     >
       <FlashBanner flash={sp} />
       <InboxLive />
-      <ol className="space-y-3" aria-label="Messages">
+      <ol className="space-y-2" aria-label="Messages">
         {view.messages
           .filter((m) => m.kind === 'message')
           .map((m) => (
@@ -77,7 +77,7 @@ export default async function ConversationPage({ params, searchParams }: { param
           ))}
       </ol>
 
-      <section className="space-y-3" aria-labelledby="reply-h">
+      <section className="space-y-4" aria-labelledby="reply-h">
         <h2 id="reply-h" className="text-lg font-semibold">
           Reply
         </h2>
@@ -87,9 +87,9 @@ export default async function ConversationPage({ params, searchParams }: { param
           </p>
         )}
         {view.hasPendingSend && view.pendingSendSettleable && (
-          <div className="space-y-3 rounded-lg border border-surface-border p-4" role="group" aria-label="Unconfirmed reply">
+          <div className="space-y-4 rounded-lg border border-surface-border p-4" role="group" aria-label="Unconfirmed reply">
             <p className="text-sm">We could not confirm this reply reached Facebook. Check the chat on Facebook, then mark it below.</p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-4">
               <form action={resolvePendingAction}>
                 <input type="hidden" name="conversationId" value={head.id} />
                 <input type="hidden" name="outcome" value="sent" />

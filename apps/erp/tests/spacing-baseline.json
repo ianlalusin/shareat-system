@@ -21,11 +21,11 @@
       "hairline": 72
     },
     "daily": {
-      "off": 379,
+      "off": 0,
       "hairline": 152
     },
     "people": {
-      "off": 142,
+      "off": 0,
       "hairline": 106
     },
     "inventory": {
@@ -45,7 +45,7 @@
       "hairline": 146
     },
     "shared": {
-      "off": 73,
+      "off": 0,
       "hairline": 45
     }
   }

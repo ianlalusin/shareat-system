@@ -19,7 +19,7 @@ export interface FilterRowProps {
   /** Default "Show" (24 of 26 rows). `staff/hire` is the one caller passing "Search". */
   readonly submitLabel?: string;
   /**
-   * Escape hatch for the rows that carried a leading `mt-6` (or similar outer spacing) before
+   * Escape hatch for the rows that carried a leading top margin (or similar outer spacing) before
    * migration — FilterRow does not guess a page's vertical rhythm; the page states it, exactly as
    * it did before migration, so moving a row into this component does not move it on the page.
    */
@@ -30,7 +30,7 @@ export function FilterRow({ children, submitLabel = 'Show', className }: FilterR
   return (
     <form
       method="get"
-      className={`flex flex-wrap items-end gap-3 gap-y-2${className ? ` ${className}` : ''}`}
+      className={`flex flex-wrap items-end gap-4 gap-y-2${className ? ` ${className}` : ''}`}
     >
       {children}
       {/* A filter is applied by a word, not an icon: the eye that "Show" used to become was
