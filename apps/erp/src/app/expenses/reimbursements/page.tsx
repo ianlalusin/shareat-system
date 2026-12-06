@@ -82,11 +82,11 @@ export default async function ReimbursementsPage({
               Nobody is owed a reimbursement at this store.
             </p>
           ) : (
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               {owed.map((row) => (
                 <li
                   key={row.employeeId}
-                  className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"
+                  className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium">{row.displayName}</span>

@@ -84,7 +84,7 @@ function orList(items: readonly string[]): string {
 function NoRuleRefused({ isAdmin }: { isAdmin: boolean }) {
   return (
     <div className="mx-auto max-w-xl p-8" data-no-rule="true">
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <h1 className="text-base font-semibold">You do not have access to this screen</h1>
         <p className="mt-2">Ask an administrator to give you access under Users and roles.</p>
         {isAdmin && <p className="mt-2 font-medium">This page has no access rule yet.</p>}
@@ -103,7 +103,7 @@ function AccessRefused({ accepted }: { accepted: readonly Capability[] }) {
   // T-589 B3a: plain words, never the raw key (kept in `data-capability` for tests and support only).
   return (
     <div className="mx-auto max-w-xl p-8" data-capability={accepted.join(' ')}>
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <h1 className="text-base font-semibold">You do not have access to this screen</h1>
         <p className="mt-2">
           This screen is for people who can {orList(accepted.map((c) => CAPABILITY_LABEL[c]))}. Ask an administrator to give you access under Users and roles.
@@ -132,7 +132,7 @@ function AccessRefused({ accepted }: { accepted: readonly Capability[] }) {
 export function StoreNotAvailable() {
   return (
     <div className="mx-auto max-w-xl p-8">
-      <div className="rounded-lg border border-amber-300 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+      <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
         <p>This store is not available to you.</p>
       </div>
     </div>

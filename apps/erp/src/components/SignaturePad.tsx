@@ -102,7 +102,7 @@ export function SignaturePad({
   const tile = signatureFileId ? (
     <div className="flex items-center gap-2 text-sm">
       <span>Signature on file</span>
-      <button type="button" onClick={show} className="min-h-8 rounded-md border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-700">
+      <button type="button" onClick={show} className="min-h-8 rounded-md border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-700">
         View
       </button>
     </div>
@@ -136,14 +136,14 @@ export function SignaturePad({
         className="w-full max-w-xl touch-none rounded-md border border-neutral-300 bg-white dark:border-neutral-700"
       />
       <div className="flex gap-2">
-        <button type="button" onClick={clear} className="min-h-8 rounded-md border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-700">
+        <button type="button" onClick={clear} className="min-h-8 rounded-md border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-700">
           Clear
         </button>
         <button
           type="button"
           onClick={save}
           disabled={!inked || pending}
-          className="rounded-md bg-neutral-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
+          className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-900"
         >
           {pending ? 'Saving…' : 'Save signature'}
         </button>

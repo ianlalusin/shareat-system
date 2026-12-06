@@ -128,7 +128,7 @@ export default async function WastageDetailPage({
         <section className="text-sm">
           <h2 className="font-medium">Possible settlement match</h2>
           <p className="mt-1">{match.rationale}</p>
-          <form action={confirmSettlementMatchAction} className="mt-3">
+          <form action={confirmSettlementMatchAction} className="mt-4">
             <input type="hidden" name="id" value={row.id} />
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="settlementId" value={match.settlementId} />
@@ -143,13 +143,13 @@ export default async function WastageDetailPage({
       {row.status !== 'resolved' && (
         <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Decide</h2>
-          <form action={resolveOrderWastageAction} className="mt-3 space-y-3 text-sm">
+          <form action={resolveOrderWastageAction} className="mt-4 space-y-4 text-sm">
             <input type="hidden" name="id" value={row.id} />
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="resolvedOn" value={toBusinessDate()} />
             <label className="flex flex-col gap-1">
               <span className="text-neutral-600 dark:text-neutral-400">Disposition</span>
-              <select name="disposition" defaultValue="absorbed" className="min-h-11 rounded-[10px] border border-field-border bg-field px-3 py-2 text-sm text-ink">
+              <select name="disposition" defaultValue="absorbed" className="min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink">
                 <option value="platform_paid">Platform paid — posts nothing</option>
                 <option value="absorbed">Store absorbs — booked as wastage</option>
                 <option value="charged">Charge staff — split by allocation, as staff advances</option>
@@ -189,7 +189,7 @@ export default async function WastageDetailPage({
         <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Reverse the automatic charge</h2>
           {canReverse ? (
-            <CheckedForm rules={WASTAGE_REVERSE_RULES} action={reverseAutoChargeAction} className="mt-3 space-y-2 text-sm">
+            <CheckedForm rules={WASTAGE_REVERSE_RULES} action={reverseAutoChargeAction} className="mt-4 space-y-2 text-sm">
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="storeId" value={row.storeId} />
               <Field label="Reason" rule={WASTAGE_REVERSE_RULES.reason}>

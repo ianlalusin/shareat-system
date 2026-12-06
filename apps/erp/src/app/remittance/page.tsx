@@ -179,7 +179,7 @@ export default async function RemittancePage({
                 {f.detail}
                 {f.status === 'acknowledged' && (
                   // ⚠️ Acknowledged is not resolved: it is still counted, and it visibly ages.
-                  <span className="ml-2 rounded bg-surface px-1.5 py-0.5 text-xs">
+                  <span className="ml-2 rounded bg-surface px-2 py-0.5 text-xs">
                     accepted for now
                   </span>
                 )}
@@ -204,7 +204,7 @@ export default async function RemittancePage({
       {/* T-675 (Ian, 4 Dec 2026): the card folds into a compact "!" button so it never covers the days. Nothing typed is kept by these forms, so it starts closed. */}
       {(variances.length > 0 || orgVarianceCount > 0) && (
         <AttentionDisclosure id="variances" count={Math.max(variances.length, orgVarianceCount)} what={`unresolved remittance ${Math.max(variances.length, orgVarianceCount) === 1 ? 'variance' : 'variances'}${variances.length === 0 ? ' at other stores' : ''}`}>
-        <section className="space-y-3 rounded-lg border border-warning bg-warning-soft p-4">
+        <section className="space-y-4 rounded-lg border border-warning bg-warning-soft p-4">
           <div className="text-sm text-warning-ink">
             <strong className="font-medium">
               {variances.length} unresolved remittance{' '}
@@ -227,7 +227,7 @@ export default async function RemittancePage({
             <form
               key={v.id}
               action={resolveVarianceAction}
-              className="space-y-3 border-t border-warning pt-3"
+              className="space-y-4 border-t border-warning pt-2"
             >
               <input type="hidden" name="varianceId" value={v.id} />
               <input type="hidden" name="storeId" value={storeId} />
@@ -386,7 +386,7 @@ export default async function RemittancePage({
           <CheckedForm rules={REMITTANCE_RECORD_RULES} action={createRemittanceAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
 
-            <div className="space-y-3">
+            <div className="space-y-4">
               {cashier.map((a, i) => (
                 <FormGrid key={a.id}>
                   <input type="hidden" name="lineAccountId" value={a.id} />
@@ -395,7 +395,7 @@ export default async function RemittancePage({
                       name={`lineAmount_${i}`}
                       inputMode="decimal"
                       placeholder="0.00"
-                      className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                      className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                     />
                   </Field>
                   <Field
@@ -406,7 +406,7 @@ export default async function RemittancePage({
                       name={`lineOverage_${i}`}
                       inputMode="decimal"
                       placeholder="0.00"
-                      className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                      className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                     />
                   </Field>
                   {/* ⚠️ Defaults to the office account of the SAME KIND. Cash handed into a bank
@@ -464,10 +464,10 @@ export default async function RemittancePage({
             <table className="w-full min-w-[620px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Reference</th>
-                  <th className="px-3 py-2 font-medium">State</th>
-                  <th className="px-3 py-2" />
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 font-medium">Reference</th>
+                  <th className="px-4 py-2 font-medium">State</th>
+                  <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody>
@@ -478,12 +478,12 @@ export default async function RemittancePage({
                       r.status === 'reversed' ? 'opacity-50' : ''
                     }`}
                   >
-                    <td className="px-3 py-2 whitespace-nowrap">{formatBusinessDayLong(r.remittedOn)}</td>
-                    <td className="px-3 py-2">{r.reference ?? '—'}</td>
-                    <td className="px-3 py-2 text-xs">
+                    <td className="px-4 py-2 whitespace-nowrap">{formatBusinessDayLong(r.remittedOn)}</td>
+                    <td className="px-4 py-2">{r.reference ?? '—'}</td>
+                    <td className="px-4 py-2 text-xs">
                       {r.status === 'reversed' ? `Reversed — ${r.reverseReason}` : 'Posted'}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-4 py-2 text-right">
                       {r.status === 'posted' && (
                         <CheckedForm rules={REMITTANCE_REVERSE_RULES} action={reverseRemittanceAction} className="flex justify-end gap-1">
                           <input type="hidden" name="remittanceId" value={r.id} />
@@ -519,7 +519,7 @@ export default async function RemittancePage({
         not a pattern to repeat for the third.
       */}
       {policy && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="text-sm font-medium">Cash policy for {policy.name}</h2>
             <p className="max-w-2xl text-xs text-neutral-500 dark:text-neutral-500">

@@ -300,7 +300,7 @@ export function PhotoUpload({ name, purpose, label, required, capture, storeId, 
   const ariaLabel = showsPicture ? `${label}: open full size` : `${label}: ${words}`;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       {/* The wrapper carries the shape and border (and clips the water); the button inside is a plain static box. */}
       <div className={`relative h-24 w-24 overflow-hidden ${shapeCls} ${borderCls}`}>
         <button

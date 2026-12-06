@@ -81,7 +81,7 @@ export default async function ThirteenthMonthPage({
         </PageDescription>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <span className={LABEL}>Store</span>
           <Select name="store" defaultValue={storeId} className="w-full">
@@ -94,7 +94,7 @@ export default async function ThirteenthMonthPage({
         </label>
         <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
           <span className={LABEL}>Year</span>
-          <input name="year" type="number" step={1} defaultValue={year} className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink" />
+          <input name="year" type="number" step={1} defaultValue={year} className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
         </label>
         <Button type="submit" variant="secondary">
           Preview
@@ -105,7 +105,7 @@ export default async function ThirteenthMonthPage({
       {previewError && <Banner tone="error">{previewError}</Banner>}
 
       {pv && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-medium">{year}</h2>
             <span className="text-xs text-neutral-500">
@@ -115,7 +115,7 @@ export default async function ThirteenthMonthPage({
           </div>
 
           {pv.payouts.length === 0 ? (
-            <p className="rounded border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+            <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
               Nobody has posted basic pay for {year} at this store yet.
             </p>
           ) : (
@@ -123,25 +123,25 @@ export default async function ThirteenthMonthPage({
               <table className="w-full min-w-[42rem] text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">
-                    <th className="py-1 pr-3 font-medium">Person</th>
-                    <th className="py-1 pr-3 text-right font-medium">Basic pay earned</th>
-                    <th className="py-1 pr-3 text-right font-medium">Gross (÷12)</th>
-                    <th className="py-1 pr-3 text-right font-medium">Advance</th>
+                    <th className="py-1 pr-4 font-medium">Person</th>
+                    <th className="py-1 pr-4 text-right font-medium">Basic pay earned</th>
+                    <th className="py-1 pr-4 text-right font-medium">Gross (÷12)</th>
+                    <th className="py-1 pr-4 text-right font-medium">Advance</th>
                     <th className="py-1 text-right font-medium">Net</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pv.payouts.map((p) => (
                     <tr key={p.employmentId} className="border-t border-neutral-200 dark:border-neutral-800">
-                      <td className="py-1.5 pr-3">{p.personName}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-neutral-500">
+                      <td className="py-2 pr-4">{p.personName}</td>
+                      <td className="py-2 pr-4 text-right font-mono tabular-nums text-neutral-500">
                         {peso(Number(p.basicPayEarned))}
                       </td>
-                      <td className="py-1.5 pr-3 text-right font-mono tabular-nums">{peso(Number(p.grossPay))}</td>
-                      <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-warning-ink">
+                      <td className="py-2 pr-4 text-right font-mono tabular-nums">{peso(Number(p.grossPay))}</td>
+                      <td className="py-2 pr-4 text-right font-mono tabular-nums text-warning-ink">
                         {compare(money(p.advanceRecovered), ZERO) > 0 ? `−${peso(Number(p.advanceRecovered))}` : '—'}
                       </td>
-                      <td className="py-1.5 text-right font-mono font-medium tabular-nums">
+                      <td className="py-2 text-right font-mono font-medium tabular-nums">
                         {peso(Number(p.netPay))}
                       </td>
                     </tr>
@@ -154,7 +154,7 @@ export default async function ThirteenthMonthPage({
           {pv.payouts.length > 0 && (
             <form
               action={post13thMonthRunAction}
-              className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-800"
+              className="flex flex-wrap items-end gap-4 border-t border-neutral-200 pt-4 dark:border-neutral-800"
             >
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="year" value={year} />
@@ -177,10 +177,10 @@ export default async function ThirteenthMonthPage({
         </section>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+          <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
             No 13th-month run yet at this store.
           </p>
         ) : (

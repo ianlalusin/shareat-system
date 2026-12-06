@@ -285,7 +285,7 @@ export function AutoAllocatePaymentForm({
   }
 
   return (
-    <CheckedForm rules={SUPPLIER_PAYMENT_RULES} action={recordPaymentAction} className="space-y-3">
+    <CheckedForm rules={SUPPLIER_PAYMENT_RULES} action={recordPaymentAction} className="space-y-4">
       <input type="hidden" name="supplierId" value={supplierId} />
       <input type="hidden" name="storeId" value={storeId} />
       <input type="hidden" name="requestId" value={requestId} />
@@ -294,7 +294,7 @@ export function AutoAllocatePaymentForm({
           const value = amounts[i.expenseId] ?? '';
           const checked = value !== '';
           return (
-            <label key={i.expenseId} className="flex flex-wrap items-center gap-3 text-sm">
+            <label key={i.expenseId} className="flex flex-wrap items-center gap-4 text-sm">
               <input
                 type="checkbox"
                 name="allocateExpenseId"
@@ -348,7 +348,7 @@ export function AutoAllocatePaymentForm({
         )}
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 gap-4">
         <Field label="Total handed over" rule={SUPPLIER_PAYMENT_RULES.amount}>
           <Input
             {...nativeAttrs(SUPPLIER_PAYMENT_RULES.amount)}
