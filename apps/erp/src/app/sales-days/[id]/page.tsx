@@ -554,7 +554,7 @@ export default async function SalesDayDetailPage({
           <h2 className="font-medium text-danger">Withdraw this unverified day</h2>
           <p className="text-neutral-600 dark:text-neutral-400">
             Nothing was posted for this day, so <strong>nothing is reversed</strong> — it is simply
-            taken off the books. Anything else attached to it (a POS usage pull, recorded wastage, a
+            taken off the books. Anything else attached to it (recorded wastage, a
             counted handover) has to be undone first. A reason is required. A manager can enter this
             date again afterwards.
           </p>

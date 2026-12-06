@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
-import { POS_V1_SALES_FIELDS, POS_V1_SOLD_ITEMS_FIELDS } from '../pos-v1/wire';
+import { POS_V1_SALES_FIELDS } from '../pos-v1/wire';
 import {
   posV1DayFeeds,
   paymentOptions,
@@ -547,22 +547,6 @@ function salesMoneyProjection(alias: 'basis' | 'latest') {
     ), '{}'::jsonb))`;
 }
 
-/** The ITEMS projection of a `sold_items` feed row: physical quantity per item key (names, order, other fields ignored). */
-function itemsProjection(alias: 'latest' | 'pin') {
-  const items = sql`(${feedPayload(alias)} -> ${POS_V1_SOLD_ITEMS_FIELDS.items}::text)`;
-  const key = POS_V1_SOLD_ITEMS_FIELDS.itemKey;
-  const qty = POS_V1_SOLD_ITEMS_FIELDS.physicalQty;
-  return sql`coalesce((
-    select jsonb_object_agg(t.k, t.q) from (
-      select e ->> ${key}::text as k,
-             sum(case when jsonb_typeof(e -> ${qty}::text) = 'number' then (e ->> ${qty}::text)::numeric else 0 end) as q
-        from jsonb_array_elements(case when jsonb_typeof(${items}) = 'array' then ${items} else '[]'::jsonb end) e
-       where e ->> ${key}::text is not null
-       group by 1
-    ) t
-  ), '{}'::jsonb)`;
-}
-
 export interface FeedDriftRow {
   readonly salesDayId: string;
   readonly storeId: string;
@@ -614,39 +598,6 @@ export async function feedDrift(tx: Tx, orgId: string, salesDayId?: string): Pro
     paidThen: r.paid_then,
     paidNow: r.paid_now,
   }));
-}
-
-export interface SoldItemsDriftRow {
-  readonly pullId: string;
-  readonly storeId: string;
-  readonly storeName: string;
-  readonly businessDate: string;
-}
-
-/**
- * Usage pulls with ANY finalized section (status `finalized`, or a section stamped) whose pinned `sold_items` feed is
- * older than the day's latest `sold_items` feed, where the two differ in the items projection (R10, S5L-R).
- */
-export async function soldItemsDrift(tx: Tx, orgId: string): Promise<SoldItemsDriftRow[]> {
-  const rows = (await tx.execute(sql`
-    select p.id::text as pull_id, p.store_id::text as store_id, s.name as store_name, d.business_date::text as business_date
-      from pos_usage_pulls p
-      join sales_days d on d.id = p.sales_day_id
-      join stores s on s.id = p.store_id
-      join pos_v1_day_feeds pin on pin.id = p.pos_v1_day_feed_id
-      join lateral (
-        select l.* from pos_v1_day_feeds l
-         where l.org_id = d.org_id and l.store_id = d.store_id and l.business_date = d.business_date and l.kind = 'sold_items'
-         order by l.fetched_at desc, l.id desc limit 1
-      ) latest on true
-     where p.org_id = ${orgId}
-       and p.status <> 'void'
-       and (p.status = 'finalized' or p.direct_finalized_at is not null or p.recipe_finalized_at is not null or p.orphan_finalized_at is not null)
-       and (latest.fetched_at, latest.id) > (pin.fetched_at, pin.id)
-       and ${itemsProjection('latest')} <> ${itemsProjection('pin')}
-     order by d.business_date, p.id
-  `)) as unknown as { pull_id: string; store_id: string; store_name: string; business_date: string }[];
-  return rows.map((r) => ({ pullId: r.pull_id, storeId: r.store_id, storeName: r.store_name, businessDate: r.business_date }));
 }
 
 /** The store's verified feed days in the `days` days before `beforeDate`, newest first. */

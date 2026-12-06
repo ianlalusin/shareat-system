@@ -7,6 +7,7 @@
  * This is the only file under `pos/**` that may name the menu (guard `tests/unit/t401-v1-feed-untouched.test.ts`).
  */
 import { menuRepo, posMappingRepo, type Tx } from '@shareat/db';
+import { lowersStockAtEachSale } from './per-sale-gate';
 
 /** T-673 S1: each variant's rule in force at a sale's own time (a plain read; the per-sale writer explodes it with plan.ts). */
 export async function ruleInForceAtSale(tx: Tx, orgId: string, variantIds: readonly string[], at: Date): Promise<Map<string, menuRepo.RuleInForce>> {
@@ -15,11 +16,13 @@ export async function ruleInForceAtSale(tx: Tx, orgId: string, variantIds: reado
 
 /**
  * T-401 S6: the stock items a store's MENU RULES cover right now, for the usage tolerance check. A direct rule covers its item, a recipe rule the
- * items of the recipe's active lines, `no_stock` nothing. Read through the store's active v1 links (T-685 left the links table as it was: no new link
+ * items of the recipe's active lines, `no_stock` nothing. COVERED means the store really lowers stock at each sale ON THAT DATE (`lowersStockAtEachSale`:
+ * org flag on + POS v2 live from a date on or before it); a store not switched over has nothing covered, links or no links. Read through the store's active v1 links (T-685 left the links table as it was: no new link
  * can be made, a link already there still counts). A plain read: no lock, nothing written.
  */
-export async function menuRuleCoveredItemIds(tx: Tx, orgId: string, storeId: string): Promise<Set<string>> {
+export async function menuRuleCoveredItemIds(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<Set<string>> {
   const covered = new Set<string>();
+  if (!(await lowersStockAtEachSale(tx, orgId, storeId, businessDate))) return covered;
   const links = await menuRepo.listActiveLinks(tx, storeId);
   if (links.length === 0) return covered;
   const rules = await menuRepo.rulesInForce(tx, orgId, links.map((l) => l.variantId), await menuRepo.clockNow(tx));

@@ -37,7 +37,6 @@ afterAll(async () => {
 });
 
 const S = {
-  pull: 'Stock usage was pulled from POS for this day. Void that usage first under Inventory › Usage & wastage.',
   wastage: "Wastage is recorded against this day, so it can't be voided.",
   remittance: 'Cash handed over has been counted against this day. Reverse that handover first.',
   settlement: 'A delivery-platform payout has been settled against this day. Void that settlement first under Channel settlements.',
@@ -95,30 +94,32 @@ describe('T-594 DEF-877 - a verified day with something counted against it canno
     await expectRefused(f, S.wastage);
   });
 
-  it('a POS usage pull that POSTED usage (a finalized section)', async () => {
-    const f = await world();
-    await pull(f, true);
-    await expectRefused(f, S.pull);
-  });
-
   it('a posted channel settlement', async () => {
     const f = await world();
     await recordSettlement(f);
     await expectRefused(f, S.settlement);
   });
 
-  it('refusal order: pull, then wastage, then remittance, then settlement', async () => {
+  it('refusal order: wastage, then remittance, then settlement (T-685: an old usage pull no longer counts)', async () => {
     const f = await world();
     await remittance(f, 'posted');
     await expectRefused(f, S.remittance);
     await wastage(f);
     await expectRefused(f, S.wastage);
-    await pull(f, true);
-    await expectRefused(f, S.pull);
   });
 });
 
 describe('T-594 DEF-877 - positive controls: what is not counting does not block', () => {
+  it('T-685 H1: an OLD POS usage pull (planned, or with a finalized section) does not block the void: nothing can void a pull any more [kills: pull blockers kept]', async () => {
+    for (const posted of [false, true]) {
+      const f = await world();
+      await pull(f, posted);
+      const out = await voidDay(f);
+      expect(out.reversalEntryId).not.toBeNull();
+      expect(await dayStatus(f)).toBe('voided');
+    }
+  });
+
   it('a REVERSED remittance: the day voids and its entry is reversed', async () => {
     const f = await world();
     await remittance(f, 'reversed');

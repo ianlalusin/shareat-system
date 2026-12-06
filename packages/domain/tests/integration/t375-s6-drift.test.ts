@@ -17,7 +17,7 @@ import { sql as dsql } from 'drizzle-orm';
  *  - `packages/domain/src/pos/v1-recheck.ts` does not exist: `recheckPosDay` is loaded by a DYNAMIC import inside
  *    `recheckDay()`, so the legs that call it fail with "Failed to resolve import ../../src/pos/v1-recheck" (a missing
  *    module, acceptable for this one new file). Everything else asserts on the target and fails on the assertion:
- *  - the two detectors `posDayFeedDrift` / `posDaySoldItemsDrift` are not registered in `listFindings`, so a finding
+ *  - the detector `posDayFeedDrift` is not registered in `listFindings`, so a finding
  *    that should exist is absent (red on the assertion: "expected [] to have a length of 1").
  *
  * ## Pinned where the spec is silent
@@ -25,8 +25,8 @@ import { sql as dsql } from 'drizzle-orm';
  *    bare, on the pool; the builder wraps its transactions in `withOrgPrincipal(actor.orgId, ...)` as the actions do.
  *    `fetchers` is the import's shape `{ sales, soldItems }` (each called with `{ posStoreId, businessDate, kind }`).
  *  - the return value is not read.
- *  - findings are read through `listFindings` (so registration is proven); `posDaySoldItemsDrift`'s key starts
- *    `posDaySoldItemsDrift:` and its severity is not pinned (the spec states only the feed finding's: hard).
+ *  - findings are read through `listFindings` (so registration is proven);
+ *    (T-685 retired `posDaySoldItemsDrift` with the usage pull).
  *  - R4L reads "waits" off `pg_stat_activity` (a backend in a row-lock wait other than the holder), the harness of
  *    `t375-s5-usage-from-feed.test.ts`.
  */
@@ -87,7 +87,6 @@ async function recheckDay(actor: Actor, salesDayId: string, fetchers: Fetchers):
 const findings = (f: S6F, kind: string) =>
   asOrgOn(f.orgId, async (tx: Tx) => (await D.listFindings(tx, f.orgId, { period: '2025-12' })).findings.filter((x) => x.kind === kind));
 const feedDrift = (f: S6F) => findings(f, 'posDayFeedDrift');
-const itemsDrift = (f: S6F) => findings(f, 'posDaySoldItemsDrift');
 
 const recheckFeeds = (f: S6F, date: string) =>
   sql<{ id: string; kind: string; batch_id: string; pos_store_id: string; purpose: string }[]>`

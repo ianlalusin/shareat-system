@@ -489,7 +489,7 @@ export async function setItemStatus(
       const { activeMenuRules } = await itemsRepo.retireReadout(trx, actor.orgId, input.itemId);
       if (activeMenuRules > 0) {
         throw refuse(
-          `setItemStatus: item ${input.itemId} is named by ${activeMenuRules} menu depletion rule(s) at a store that links it.`,
+          `setItemStatus: item ${input.itemId} is named by ${activeMenuRules} menu depletion rule(s).`,
           'A menu stock rule still uses this item. Change the menu rule before retiring it.',
         );
       }

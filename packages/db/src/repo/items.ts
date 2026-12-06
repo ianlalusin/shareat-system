@@ -1501,11 +1501,12 @@ export async function retireReadout(tx: Tx, orgId: string, itemId: string): Prom
       and (r.output_item_id = ${itemId}
            or exists (select 1 from production_recipe_lines l where l.recipe_id = r.id and l.item_id = ${itemId}))
   `)) as unknown as { n: number }[];
-  // A rule counts when it is the one in force now (the newest at or before now()) or is still scheduled; a replaced one does not.
+  // T-685: a rule of an ACTIVE menu variant counts whether or not the old v1 link table has a row for it (the links have no writer any more). A rule counts when it is the one in force now (the newest at or before now()) or is still scheduled; a replaced one does not.
   const menuRules = (await tx.execute(sql`
     select count(distinct r.id)::int as n
     from menu_depletion_rules r
-    join menu_pos_v1_links l on l.org_id = r.org_id and l.variant_id = r.variant_id and l.status = 'active'
+    join menu_item_variants v on v.id = r.variant_id and v.org_id = r.org_id and v.status = 'active'
+    join menu_items mi on mi.id = v.menu_item_id and mi.org_id = r.org_id and mi.status = 'active'
     where r.org_id = ${orgId}
       and (r.item_id = ${itemId}
            or exists (select 1 from production_recipe_lines pl where pl.recipe_id = r.recipe_id and pl.item_id = ${itemId}))
