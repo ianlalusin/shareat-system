@@ -27,14 +27,14 @@ export type BeginOutcome =
 
 const TIMEOUT_MS = 4000;
 
-export async function beginFaceClockRemote(idToken: string, passcode: string, orgId: string, fetcher: typeof fetch = fetch): Promise<BeginOutcome> {
+export async function beginFaceClockRemote(idToken: string, passcode: string, fetcher: typeof fetch = fetch): Promise<BeginOutcome> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetcher('/api/clock/face/begin', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${idToken}` },
-      body: JSON.stringify({ passcode, orgId }),
+      body: JSON.stringify({ passcode }),
       signal: controller.signal,
       cache: 'no-store',
     });

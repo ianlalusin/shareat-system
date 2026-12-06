@@ -206,8 +206,6 @@ type Stage =
   | { s: 'done'; name: string | null; at: string; punchId: string; line: 'saved' | 'override' };
 
 export interface FaceClockProps {
-  /** The organisation from the mirrored store config (a claim the server checks). Absent on an old mirror document: the tablet then skips "who is this" and works as if offline. */
-  orgId?: string | undefined;
   deviceId: string;
   storeId: string;
   online: boolean;
@@ -219,7 +217,7 @@ export interface FaceClockProps {
   onQueueSize?: (n: number) => void;
 }
 
-export function FaceClock({ orgId, deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize }: FaceClockProps) {
+export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [flagNote, setFlagNote] = useState<string | null>(null);
@@ -333,8 +331,8 @@ export function FaceClock({ orgId, deviceId, storeId, online, roster, onShiftCod
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
     let code: string | null = null;
-    if (online && orgId) {
-      const outcome = await beginFaceClockRemote(await getIdToken(), passcode, orgId);
+    if (online) {
+      const outcome = await beginFaceClockRemote(await getIdToken(), passcode);
       if (outcome.kind === 'refused') return setStage({ s: 'keypad', error: outcome.message });
       if (outcome.kind === 'ok') {
         answer = outcome.answer;

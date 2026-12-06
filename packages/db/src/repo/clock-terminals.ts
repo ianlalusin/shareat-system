@@ -26,6 +26,20 @@ export async function insertTerminal(
   return row as ClockTerminalRow;
 }
 
+/**
+ * T-659 S2: which organisation a LIVE clock terminal belongs to, from its id and the store its token names. Read through the auth door (`resolveClockTerminal`), because the face
+ * clock's "who is this" call arrives from a tablet that has proved only its own Firebase identity: the org is not yet known and must never be taken from the request.
+ * A revoked terminal, an unknown id or a store that is not the terminal's own reads as nothing.
+ */
+export async function findLiveOrg(tx: Tx, id: string, storeId: string): Promise<{ orgId: string } | undefined> {
+  const [row] = await tx
+    .select({ orgId: clockTerminals.orgId })
+    .from(clockTerminals)
+    .where(and(eq(clockTerminals.id, id), eq(clockTerminals.storeId, storeId), isNull(clockTerminals.revokedAt)))
+    .limit(1);
+  return row;
+}
+
 export async function getTerminal(tx: Tx, id: string): Promise<ClockTerminalRow | undefined> {
   const [row] = await tx.select().from(clockTerminals).where(eq(clockTerminals.id, id)).limit(1);
   return row as ClockTerminalRow | undefined;

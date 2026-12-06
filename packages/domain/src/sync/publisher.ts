@@ -204,7 +204,7 @@ async function buildDocument(tx: Tx, row: OutboxRow): Promise<MirrorDocument | n
      */
     const path = `mirror/${row.storeId}/config/current`;
     const found = (await tx.execute(sql`
-      select id, org_id as "orgId", required_hours_per_shift as "requiredHoursPerShift", half_day_hours as "halfDayHours",
+      select id, required_hours_per_shift as "requiredHoursPerShift", half_day_hours as "halfDayHours",
              allowed_shift_start_hours as "allowedShiftStartHours", anchor_window_minutes as "anchorWindowMinutes",
              break_enabled as "breakEnabled", credential_nfc as "credentialNfc",
              credential_fingerprint as "credentialFingerprint", credential_face as "credentialFace",

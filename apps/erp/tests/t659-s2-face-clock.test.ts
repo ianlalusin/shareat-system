@@ -305,22 +305,22 @@ describe('"who is this"', () => {
 
   it('ok, refused (a wrong passcode says so and is NOT carried on), and offline (no network / a server fault carries on)', async () => {
     // mutant: a refusal is treated as offline -> a wrong passcode would still open the camera and queue a punch
-    expect(await beginFaceClockRemote('t', '123456', 'org-1', fetcher(200, answer))).toMatchObject({ kind: 'ok', answer: { firstName: 'Ana' } });
-    expect(await beginFaceClockRemote('t', '123456', 'org-1', fetcher(401, { ok: false, message: 'That passcode did not work.' }))).toEqual({ kind: 'refused', message: 'That passcode did not work.' });
-    expect(await beginFaceClockRemote('t', '123456', 'org-1', fetcher(500, { ok: false }))).toEqual({ kind: 'offline' });
-    expect(await beginFaceClockRemote('t', '123456', 'org-1', (async () => Promise.reject(new TypeError('network'))) as unknown as typeof fetch)).toEqual({ kind: 'offline' });
+    expect(await beginFaceClockRemote('t', '123456', fetcher(200, answer))).toMatchObject({ kind: 'ok', answer: { firstName: 'Ana' } });
+    expect(await beginFaceClockRemote('t', '123456', fetcher(401, { ok: false, message: 'That passcode did not work.' }))).toEqual({ kind: 'refused', message: 'That passcode did not work.' });
+    expect(await beginFaceClockRemote('t', '123456', fetcher(500, { ok: false }))).toEqual({ kind: 'offline' });
+    expect(await beginFaceClockRemote('t', '123456', (async () => Promise.reject(new TypeError('network'))) as unknown as typeof fetch)).toEqual({ kind: 'offline' });
   });
 
   it('sends the passcode in the body with the terminal token, never in the URL', async () => {
     let seen: { url: string; init: RequestInit } | null = null;
-    await beginFaceClockRemote('TOKEN', '987654', 'org-1', (async (url: string, init: RequestInit) => {
+    await beginFaceClockRemote('TOKEN', '987654', (async (url: string, init: RequestInit) => {
       seen = { url, init };
       return new Response(JSON.stringify(answer), { status: 200 });
     }) as unknown as typeof fetch);
     expect(seen!.url).toBe('/api/clock/face/begin');
     expect(seen!.url).not.toContain('987654');
     expect((seen!.init.headers as Record<string, string>).authorization).toBe('Bearer TOKEN');
-    expect(JSON.parse(String(seen!.init.body))).toEqual({ passcode: '987654', orgId: 'org-1' });
+    expect(JSON.parse(String(seen!.init.body))).toEqual({ passcode: '987654' });
   });
 
   it('the offline challenge is picked on the device with an UNSIGNED nonce, and its time is the registry default', () => {

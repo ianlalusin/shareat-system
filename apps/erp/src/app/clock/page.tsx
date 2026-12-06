@@ -398,7 +398,6 @@ export default function ClockTerminalPage() {
       {faceMode && (
         <div className="flex items-center justify-center rounded-xl border border-neutral-300 p-4 dark:border-neutral-700">
           <FaceClock
-            orgId={config?.orgId}
             deviceId={claims.deviceId}
             storeId={claims.storeId}
             online={online}

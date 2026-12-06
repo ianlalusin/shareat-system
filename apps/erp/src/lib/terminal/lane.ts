@@ -67,8 +67,6 @@ export interface MirroredDayFeed {
 
 export interface MirroredConfig {
   configId: string;
-  /** T-659 S2: the organisation, so the tablet can say which one it belongs to when it asks the server "who is this". A claim, never trusted: the server checks the terminal row under it. */
-  orgId?: string;
   credentialNfc: boolean;
   credentialFingerprint: boolean;
   credentialFace: boolean;

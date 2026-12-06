@@ -17,7 +17,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - name must contain "_test".`);
 
 import { APP_ROLE, transaction, type Tx } from '@shareat/db';
-import { AuthenticationError, CLOCK_PASSCODE_PAUSED, CLOCK_PASSCODE_REFUSED, hashPin, issueFaceChallengeNonce, pinLookupHash, type Actor } from '@shareat/auth';
+import { AuthenticationError, CLOCK_PASSCODE_PAUSED, CLOCK_PASSCODE_REFUSED, hashPin, issueFaceChallengeNonce, pinLookupHash, resolveClockTerminal, type Actor } from '@shareat/auth';
 import {
   ENROLMENT_CAPTURES,
   EMBEDDING_DIM,
@@ -377,7 +377,7 @@ describe('T-659 S2 - "who is this" (the online step) and the passcode throttle',
   it('answers the first name, the staff code and a signed one-step challenge; never a photo or a score', async () => {
     const fx = await fixture('begin');
     await fx.enrol(fx.empMaria, '246810', FACE_MARIA);
-    const res = await beginFaceClock({ orgId: fx.orgId, terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' });
+    const res = await beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' });
     expect(res.firstName).toBe('Maria');
     expect(res.enrolled).toBe(true);
     expect(res.staffCode).toMatch(/\S/);
@@ -389,7 +389,7 @@ describe('T-659 S2 - "who is this" (the online step) and the passcode throttle',
 
   it('says enrolled = false for someone with no enrolled face', async () => {
     const fx = await fixture('begin-ne');
-    const res = await beginFaceClock({ orgId: fx.orgId, terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '135791' });
+    const res = await beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '135791' });
     expect(res.enrolled).toBe(false);
   });
 
@@ -397,14 +397,14 @@ describe('T-659 S2 - "who is this" (the online step) and the passcode throttle',
     // mutant: a literal 8 in beginFaceClock
     const fx = await fixture('begin-rule');
     await asOrg(fx.orgId, (tx) => setBusinessRule(tx, fx.admin, { key: 'attendance.face_challenge_seconds', value: '12', effectiveFrom: toBusinessDate(), reason: 'test' }));
-    const res = await beginFaceClock({ orgId: fx.orgId, terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' });
+    const res = await beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' });
     expect(res.challenge.seconds).toBe(12);
   });
 
   it('a wrong passcode is one flat sentence; five wrong in a row pause THIS tablet only, and a right one is refused while paused', async () => {
     // mutant: the throttle is not charged by the face door / it charges the store's sign-in bucket
     const fx = await fixture('throttle');
-    const wrong = (p: string) => beginFaceClock({ orgId: fx.orgId, terminalId: fx.terminal.id, storeId: fx.storeId, passcode: p });
+    const wrong = (p: string) => beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: p });
     await expect(wrong('000001')).rejects.toThrow(CLOCK_PASSCODE_REFUSED);
     for (const p of ['000002', '000003', '000004']) await expect(wrong(p)).rejects.toBeInstanceOf(AuthenticationError);
     await expect(wrong('000005')).rejects.toBeInstanceOf(AuthenticationError); // the 5th miss starts the pause
@@ -416,16 +416,28 @@ describe('T-659 S2 - "who is this" (the online step) and the passcode throttle',
     expect(tabletBucket.map((b) => b.staff_code)).toEqual([`CLOCK-${fx.terminal.id}`.toUpperCase()]);
   });
 
-  it('a wrong org (the tablet claims one) finds no terminal and gets no answer', async () => {
-    // mutant: the org claim is trusted without the terminal row being checked under it
-    const fx = await fixture('begin-org');
-    const other = await fixture('begin-org2');
-    await expect(beginFaceClock({ orgId: other.orgId, terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' })).rejects.toThrow();
+  it('another store id with this terminal gets no answer: the org comes from the terminal row, not from the request', async () => {
+    // mutant: the store the token names is not checked against the terminal row
+    const fx = await fixture('begin-store');
+    const other = await fixture('begin-store2');
+    await expect(beginFaceClock({ terminalId: fx.terminal.id, storeId: other.storeId, passcode: '246810' })).rejects.toThrow();
+    await expect(beginFaceClock({ terminalId: other.terminal.id, storeId: fx.storeId, passcode: '246810' })).rejects.toThrow();
+  });
+
+  it('resolveClockTerminal answers the org of a LIVE terminal for ITS OWN store, and nothing for another store, an unknown id or a revoked terminal', async () => {
+    // mutant: the lookup ignores the store the token names, or ignores revocation
+    const fx = await fixture('resolve');
+    const other = await fixture('resolve2');
+    expect(await resolveClockTerminal(null, { deviceId: fx.terminal.id, storeId: fx.storeId })).toEqual({ orgId: fx.orgId });
+    expect(await resolveClockTerminal(null, { deviceId: fx.terminal.id, storeId: other.storeId })).toBeNull();
+    expect(await resolveClockTerminal(null, { deviceId: '00000000-0000-4000-8000-000000000000', storeId: fx.storeId })).toBeNull();
+    await sql`update clock_terminals set revoked_at = now(), revoked_by = ${fx.admin.personId}, revoke_reason = 'test' where id = ${fx.terminal.id}`;
+    expect(await resolveClockTerminal(null, { deviceId: fx.terminal.id, storeId: fx.storeId })).toBeNull();
   });
 
   it('a revoked terminal gets no answer', async () => {
     const fx = await fixture('revoked');
     await sql`update clock_terminals set revoked_at = now(), revoked_by = ${fx.admin.personId}, revoke_reason = 'test' where id = ${fx.terminal.id}`;
-    await expect(beginFaceClock({ orgId: fx.orgId, terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' })).rejects.toThrow();
+    await expect(beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' })).rejects.toThrow();
   });
 });

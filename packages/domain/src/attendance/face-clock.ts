@@ -24,6 +24,7 @@ import {
   AuthorizationError,
   CLOCK_PASSCODE_REFUSED,
   authorize,
+  resolveClockTerminal,
   issueFaceChallengeNonce,
   readFaceChallengeNonce,
   verifyClockPasscode,
@@ -138,10 +139,11 @@ const firstNameOf = (display: string, first: string | null): string => (first ??
  * Firebase token (deviceId + storeId); this re-checks the terminal row. A wrong passcode is the one throttled refusal sentence and records nothing; a right one that
  * belongs to nobody at this store reads the same.
  */
-export async function beginFaceClock(input: { orgId: string; terminalId: string; storeId: string; passcode: string }): Promise<FaceBeginResult> {
-  // `orgId` is the tablet's CLAIM (it reads it from its mirrored store config), used only to pick the principal: the terminal row must exist under that org and be this tablet's
-  // (RLS plus the checks below), so a wrong or forged org simply finds nothing. (A lookup from the token alone would need the org-less system door, which is a closed list.)
-  const orgId = input.orgId;
+export async function beginFaceClock(input: { terminalId: string; storeId: string; passcode: string }): Promise<FaceBeginResult> {
+  // The org comes from the terminal's own row (the auth door), never from the request: a tablet that proved only its Firebase identity cannot name an organisation.
+  const found = await resolveClockTerminal(null, { deviceId: input.terminalId, storeId: input.storeId });
+  if (!found) throw refuse('beginFaceClock: terminal not live', 'This tablet is not set up for clocking. Ask your manager.');
+  const orgId = found.orgId;
   return withOrgPrincipal(orgId, async (tx) => {
     const terminal = await clockTerminalsRepo.getTerminal(tx, input.terminalId);
     if (!terminal || terminal.revokedAt || terminal.storeId !== input.storeId) throw refuse('beginFaceClock: terminal not live', 'This tablet is not set up for clocking. Ask your manager.');
