@@ -124,6 +124,8 @@ interface FormInfo {
   tag: string;
   rulesExpr: string | null;
   actionExpr: string | null;
+  /** T-689: `rules={X}` where `const X = mergeFieldRules('...', ...[SET_A], ...[SET_B])` in the same file: the sets it holds. */
+  mergedSets?: string[];
 }
 interface Finding {
   file: string;
@@ -160,12 +162,32 @@ function nativeAttrsSpread(o: Open): string | null {
   return null;
 }
 
+/** T-689: the rule sets a file's `const X = mergeFieldRules(...)` variables hold (one form, several sets, each listed by its exported name). */
+function mergedRuleVars(sf: ts.SourceFile): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const visit = (n: ts.Node): void => {
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isCallExpression(n.initializer) && n.initializer.expression.getText() === 'mergeFieldRules') {
+      const names = new Set<string>();
+      const walk = (x: ts.Node): void => {
+        if (ts.isIdentifier(x) && x.text.endsWith('_RULES')) names.add(x.text);
+        ts.forEachChild(x, walk);
+      };
+      walk(n.initializer);
+      out.set(n.name.text, [...names]);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
 function scan(source: string, file: string): Scan {
   const sf = parse(source, file);
   const jsx = allJsx(sf);
+  const merged = mergedRuleVars(sf);
   const forms: FormInfo[] = jsx
     .filter(isNonGetForm)
-    .map((o) => ({ file, line: lineOf(sf, o), tag: tagName(o), rulesExpr: attrExpr(o, 'rules') ?? null, actionExpr: attrExpr(o, 'action') ?? null }));
+    .map((o) => ({ file, line: lineOf(sf, o), tag: tagName(o), rulesExpr: attrExpr(o, 'rules') ?? null, actionExpr: attrExpr(o, 'action') ?? null, ...(merged.has(attrExpr(o, 'rules') ?? '') ? { mergedSets: merged.get(attrExpr(o, 'rules') ?? '') } : {}) }));
   const controls: Control[] = [];
   const g1: Finding[] = [];
   const g2: Finding[] = [];
@@ -186,7 +208,7 @@ function scan(source: string, file: string): Scan {
       else {
         if (!anc.some((a) => tagName(a) === 'Field' && attrExpr(a, 'rule') === spread))
           g2.push({ file, line, detail: `nativeAttrs(${spread}) is not inside <Field rule={${spread}}>` });
-        if (!anc.some((a) => (tagName(a) === 'CheckedForm' || tagName(a) === 'EditableRecord') && attrExpr(a, 'rules') === setName))
+        if (!anc.some((a) => (tagName(a) === 'CheckedForm' || tagName(a) === 'EditableRecord') && (attrExpr(a, 'rules') === setName || (merged.get(attrExpr(a, 'rules') ?? '') ?? []).includes(setName))))
           g2.push({ file, line, detail: `nativeAttrs(${spread}) is not inside a <CheckedForm|EditableRecord rules={${setName}}>` });
       }
     } else if (ruledBy.length > 0) {
@@ -314,20 +336,23 @@ function formActionProblems(forms: FormInfo[], sets: RuleSetInfo[], index: Index
   for (const f of forms) {
     if (!f.rulesExpr) continue;
     const loc = `${f.file}:${f.line}`;
-    const set = sets.find((s) => s.name === f.rulesExpr);
-    if (!set) {
-      problems.push(`${loc}: <${f.tag} rules={${f.rulesExpr}}> names no exported rule set`);
-      continue;
+    // T-689: a merged form owes the same proof for EACH set it holds.
+    for (const setName of f.mergedSets ?? [f.rulesExpr]) {
+      const set = sets.find((s) => s.name === setName);
+      if (!set) {
+        problems.push(`${loc}: <${f.tag} rules={${setName}}> names no exported rule set`);
+        continue;
+      }
+      const actionName = f.actionExpr?.match(/^[A-Za-z_$][\w$]*/)?.[0];
+      if (!actionName) {
+        problems.push(`${loc}: <${f.tag} rules={${set.name}}> has no resolvable action={...}`);
+        continue;
+      }
+      const ev = assertEvidence(index, actionName, set);
+      if (!ev.found) problems.push(`${loc}: action ${actionName} was not found in the server sources`);
+      else if (!ev.asserted) problems.push(`${loc}: action ${actionName} never reaches assertFieldRules on ${set.name}`);
+      else if (ev.missing.length) problems.push(`${loc}: action ${actionName} asserts ${set.name} but not its field(s) ${ev.missing.join(', ')}`);
     }
-    const actionName = f.actionExpr?.match(/^[A-Za-z_$][\w$]*/)?.[0];
-    if (!actionName) {
-      problems.push(`${loc}: <${f.tag} rules={${set.name}}> has no resolvable action={...}`);
-      continue;
-    }
-    const ev = assertEvidence(index, actionName, set);
-    if (!ev.found) problems.push(`${loc}: action ${actionName} was not found in the server sources`);
-    else if (!ev.asserted) problems.push(`${loc}: action ${actionName} never reaches assertFieldRules on ${set.name}`);
-    else if (ev.missing.length) problems.push(`${loc}: action ${actionName} asserts ${set.name} but not its field(s) ${ev.missing.join(', ')}`);
   }
   return problems;
 }
@@ -366,7 +391,7 @@ function serverOnly(rows: CensusRow[], knownFiles: Set<string>, formsByFile: Rec
       stale.push(`${r.file} (${r.field})`);
       continue;
     }
-    const names = (formsByFile[r.file] ?? []).map((f) => f.rulesExpr).filter((x): x is string => !!x);
+    const names = (formsByFile[r.file] ?? []).flatMap((f) => f.mergedSets ?? [f.rulesExpr]).filter((x): x is string => !!x);
     const covered = names.some((n) => sets.find((s) => s.name === n)?.fields.includes(r.field));
     if (!covered) counts[r.file] = (counts[r.file] ?? 0) + 1;
   }

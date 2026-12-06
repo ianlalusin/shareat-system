@@ -231,20 +231,8 @@ export default async function DashboardPage({
             activePreset={preset}
           />
         </div>
-        {/* busiest-first: Waiting on you (the only actionable card; BOSS ruling T-683), then sales hero, financial position, charts. */}
-        <section className="flex flex-col gap-2">
-          <div className="flex items-center gap-4 border-t-2 border-ink pt-2">
-            <h2 className="m-0 font-display text-3xl font-bold leading-none">Waiting on you</h2>
-            <span className="text-sm text-muted">tap a number to deal with it</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-            <OutlineCount href="/findings" count={hardFindingsOpen} label="Findings" hint={`serious, open · ${formatBusinessDateTime(new Date(`${period}-01T00:00:00+08:00`), { month: 'long', year: 'numeric' })}`} />
-            <OutlineCount href="/inventory/low-stock" count={lowStock} label="Low stock" hint="items below reorder" />
-            <OutlineCount href="/commissary/discrepancies" count={disputes.count} label="Open disputes" hint={disputeHint} />
-            <OutlineCount href="/cash-requests" count={openFloats} label="Open floats" hint="cash requests awaiting liquidation" />
-          </div>
-        </section>
 
+        {/* busiest-first: exempt (Ian 6 Dec: dashboard keeps its original layout; sales hero first, Waiting on you last) */}
         <section className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             <HeroNumber
@@ -316,6 +304,19 @@ export default async function DashboardPage({
               receivedNote={`₱${fmtNum(received.goodsReceivedValue)} received from commissary, ${rangeText}`}
             />
             {showByStore ? <StoreBars rows={storeRows} subtitle={`share of ${rangeText}`} /> : null}
+          </div>
+        </section>
+
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center gap-4 border-t-2 border-ink pt-2">
+            <h2 className="m-0 font-display text-3xl font-bold leading-none">Waiting on you</h2>
+            <span className="text-sm text-muted">tap a number to deal with it</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <OutlineCount href="/findings" count={hardFindingsOpen} label="Findings" hint={`serious, open · ${formatBusinessDateTime(new Date(`${period}-01T00:00:00+08:00`), { month: 'long', year: 'numeric' })}`} />
+            <OutlineCount href="/inventory/low-stock" count={lowStock} label="Low stock" hint="items below reorder" />
+            <OutlineCount href="/commissary/discrepancies" count={disputes.count} label="Open disputes" hint={disputeHint} />
+            <OutlineCount href="/cash-requests" count={openFloats} label="Open floats" hint="cash requests awaiting liquidation" />
           </div>
         </section>
 

@@ -12,7 +12,7 @@ import { expectRuleSentence } from '../helpers/rule-sentence';
  *
  * Today: `setThresholdAction` hands the typed `threshold` string straight to `lowStockRepo.setThreshold`, so `'abc'` / `'NaN'` reach the
  * `store_item_thresholds` INSERT and surface as the database's own finite CHECK. The target: a plain sentence naming the field, nothing
- * written, and a later valid call succeeds. `updateTermsAction` was already routed through the domain (`updateAssetTerms`, T-343 S5.5q); its leg
+ * written, and a later valid call succeeds. `saveAssetAction` was already routed through the domain (`updateAssetTerms`, T-343 S5.5q); its leg
  * is a GUARD (green today) so the next regression there is caught.
  *
  * ⛔ TESTER. The refusal's exact SHAPE is the builder's to choose (a thrown error carrying `userMessage`, or a redirect with `?error=`), so each
@@ -45,7 +45,7 @@ vi.mock('../../src/lib/session', () => ({
 vi.mock('@/lib/constraint-messages', async () => await import('../../src/lib/constraint-messages'));
 
 import { setThresholdAction } from '../../src/app/inventory/low-stock/actions';
-import { updateTermsAction } from '../../src/app/fixed-assets/actions';
+import { saveAssetAction } from '../../src/app/fixed-assets/actions';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { urlOf } from '../helpers/flash-jar';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
@@ -132,20 +132,20 @@ describe('setThresholdAction — the typed threshold goes straight to the repo t
   });
 });
 
-describe('updateTermsAction (guard — already routed through the domain, T-343 S5.5q)', () => {
+describe('saveAssetAction (guard — already routed through the domain, T-343 S5.5q)', () => {
   it("salvageValue 'abc' redirects with a plain ?error= sentence and changes nothing; a valid salvage value is accepted", async () => {
     const f = await fixture('terms');
     const [asset] = await sql<{ id: string }[]>`
       insert into fixed_assets (org_id, store_id, name, category, acquired_on, cost, useful_life_months, salvage_value, status, created_by)
       values (${f.orgId}, ${f.storeId}, 'Chiller', 'equipment', '2026-01-01', 24000, 24, 0, 'active', ${f.personId}) returning id`;
     const form = (salvage: string) => fd({ assetId: asset!.id, name: 'Chiller', category: 'equipment', usefulLifeMonths: '24', interval: 'monthly', salvageValue: salvage });
-    const out = await delivered(() => updateTermsAction(form('abc')));
+    const out = await delivered(() => saveAssetAction(form('abc')));
     expect(out.how).toBe('redirect-error');
     expect(out.text).not.toMatch(UUID);
     expect(out.text).not.toMatch(DB_VOCAB);
     const [kept] = await sql<{ s: string }[]>`select salvage_value::text as s from fixed_assets where id = ${asset!.id}`;
     expect(kept!.s, 'a refused update changed the salvage value').toBe('0.00');
-    const ok = await delivered(() => updateTermsAction(form('1000')));
+    const ok = await delivered(() => saveAssetAction(form('1000')));
     expect(ok.text, `a valid salvage value was refused: ${ok.text}`).toBeNull();
   });
 });

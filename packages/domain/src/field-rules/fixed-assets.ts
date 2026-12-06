@@ -30,11 +30,16 @@ export const ASSET_IN_SERVICE_RULES = defineFieldRules('fixed-assets.inService',
   reason: { label: 'The reason', kind: 'text', requires: 'A reason is required - an audit trail with no reason is unauditable.' },
 });
 
-export const ASSET_IN_SERVICE_CONFIRM_RULES = defineFieldRules('fixed-assets.inServiceConfirm', {
-  reason: { label: 'The reason', kind: 'text', requires: 'A reason is required - an audit trail with no reason is unauditable.' },
-});
-
 export const ASSET_DISPOSE_RULES = defineFieldRules('fixed-assets.dispose', {
   disposedOn: { label: 'The disposal date', kind: 'date', notAfterToday: true },
   reason: { label: 'The reason', kind: 'text', requires: 'A reason is required - a write-off with no reason is unauditable.' },
+});
+
+/**
+ * T-689 S2: the in-service boxes of the merged "Edit asset" form. The reason is judged by the server (`saveAsset`, with
+ * ASSET_IN_SERVICE_RULES) only when the start option or date actually changes, so here it cannot block a terms-only Save.
+ */
+export const ASSET_EDIT_SERVICE_RULES = defineFieldRules('fixed-assets.editService', {
+  inServiceOn: { label: 'The specific date', optional: true, kind: 'date' },
+  reason: { label: 'The reason', optional: true, kind: 'text', max: 500 },
 });
