@@ -184,7 +184,7 @@ export const RULE_REGISTRY = {
   // T-673 S1 (Ian, 3 Dec 2026: "Count each sale live"). Org-wide; it takes effect only at a store whose new POS is live (the menu rules are the only usage source since T-685).
   'stock.lower_at_each_sale': {
     label: 'Lower stock at each sale',
-    help: 'When On, every paid à la carte or add-on item takes its stock off the moment the sale is paid, through the stock rules set on the menu item. It applies only to stores that sell on the new POS and are live from a date on or before the sale. A sale is never refused for stock: it takes what is on hand, and the shortfall shows on the Findings screen. Off by default.',
+    help: 'When On, every paid à la carte or add-on item takes its stock off the moment the sale is paid, using the menu rules. It applies only to stores that sell on the new POS and are live from a date on or before the sale. A sale is never refused for stock: it takes what is on hand, and the shortfall shows on the Findings screen. Off by default.',
     unit: 'flag',
     default: '0',
     min: '0',

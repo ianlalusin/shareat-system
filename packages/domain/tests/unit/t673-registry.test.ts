@@ -4,7 +4,7 @@ import { RULE_REGISTRY, isBusinessRuleKey } from '../../src/business-rules/regis
 
 /**
  * T-673 S1 - the registry entry `stock.lower_at_each_sale` (Ian, 3 Dec 2026, "Count each sale live"): org-wide, unit `flag`, default OFF.
- * It takes effect only at a store whose usage source is the menu rules and whose new POS is live; the help says so.
+ * It takes effect only at a store whose new POS is live (T-685: the menu rules are the only usage source); the help says so.
  */
 const KEY = 'stock.lower_at_each_sale';
 const entry = () => (RULE_REGISTRY as Record<string, Record<string, unknown>>)[KEY];
