@@ -29,9 +29,9 @@ export interface ChipListFieldProps {
 }
 
 // Single string literals (no template or `+`): the touch-target census resolves only literal initializers.
-const CHIP = 'inline-flex min-h-11 items-center gap-1 rounded-full border border-field-border bg-field pl-3 pr-1 text-sm text-ink';
+const CHIP = 'inline-flex min-h-11 items-center rounded-full border border-field-border bg-field pl-4 text-sm text-ink';
 const CHIP_X = 'inline-flex h-11 w-11 min-h-11 min-w-11 items-center justify-center rounded-full text-base text-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
-const DRAFT = 'block w-full rounded-[12px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger';
+const DRAFT = 'block w-full rounded-[12px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink aria-[invalid=true]:border-2 aria-[invalid=true]:border-danger';
 const ADD_BTN = 'inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-surface-border bg-transparent px-4 text-sm text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 export function ChipListField({ name, inputId, label, placeholder, stored, restoredKeep, restoredAdd }: ChipListFieldProps) {

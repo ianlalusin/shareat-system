@@ -67,7 +67,7 @@ const ALLOWLIST: ReadonlySet<string> = new Set([
   // Wrapping the action in `withOrgPrincipal` and passing that tx through switches this call into
   // atomic mode, which is a regression, not a fix — the null branch already opens its own
   // per-asset `withOrgPrincipal` transactions internally (DEF-287), so it was never RLS-unsafe.
-  'app/fixed-assets/actions.ts:207', // T-412: was :205; T-440: was :211; T-689 S2: was :228 (the one saveAssetAction replaced two actions)
+  'app/fixed-assets/actions.ts:221', // T-412: was :205; T-440: was :211; T-689 S2: was :228, then :207, now :221 (the stale-form guard added lines)
 ]);
 
 function isUseServerFile(content: string): boolean {
