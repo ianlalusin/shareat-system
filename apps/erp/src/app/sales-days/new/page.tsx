@@ -52,11 +52,11 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
   return (
     <Page density="table">
       <div>
-        <a
+        <a data-screen-return
           href={`/sales-days?${carry.toString()}`}
           className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}
         >
-          ← All sales days
+          All sales days
         </a>
         <h1 className="mt-1 text-2xl font-semibold">New sales day</h1>
         <PageDescription>

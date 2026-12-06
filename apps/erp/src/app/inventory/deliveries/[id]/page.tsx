@@ -84,8 +84,8 @@ export default async function DeliveryPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/inventory/deliveries?store=${doc.storeId}`} className={NAV_LINK}>
-          ← Deliveries
+        <Link data-screen-return href={`/inventory/deliveries?store=${doc.storeId}`} className={NAV_LINK}>
+          Deliveries
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {KIND_LABEL[doc.kind] ?? doc.kind}
@@ -245,7 +245,7 @@ export default async function DeliveryPage({
       )}
 
       <Link href={`/inventory?store=${doc.storeId}`} className={NAV_LINK}>
-        View stock on hand →
+        View stock on hand
       </Link>
     </Page>
   );

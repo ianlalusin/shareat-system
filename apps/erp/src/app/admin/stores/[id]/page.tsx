@@ -33,8 +33,8 @@ export const dynamic = 'force-dynamic';
 const STOCK_WORDS: Record<string, string> = { single_room: 'One room', multi_room: 'Several rooms' };
 const CASH_WORDS: Record<string, string> = { daily: 'Cash remitted daily', every_3_days: 'Cash remitted every 3 days', weekly: 'Cash remitted weekly', monthly: 'Cash remitted monthly' };
 const CARD = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
-/** T-599 S1: a settings link is a full-width row; the chevron is drawn by CSS so the link text stays plain words. */
-const SECTION_LINK = "flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm font-semibold text-ink hover:bg-canvas after:text-neutral-500 after:content-['›']";
+/** T-599 S1: a settings link is a full-width row; no arrow glyph: a settings row is a plain link. */
+const SECTION_LINK = "flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm font-semibold text-ink hover:bg-canvas";
 
 /** One saved value, or "Not set" in muted text. */
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
@@ -411,7 +411,7 @@ export default async function StoreDetailPage({
                 : `${pos.preflight.blocking.length} thing${pos.preflight.blocking.length === 1 ? '' : 's'} block${pos.preflight.blocking.length === 1 ? 's' : ''} going live`}
               {pos.preflight.warnings.length > 0 ? `, ${pos.preflight.warnings.length} warning${pos.preflight.warnings.length === 1 ? '' : 's'}` : ''}.{' '}
               <Link href={`/admin/stores/${id}/pos-preflight`} className={ACTION_LINK}>
-                See the pre-flight list →
+                See the pre-flight list
               </Link>
             </p>
             {sp.needsConfirmation && posTyped?.kind === 'typed' ? (

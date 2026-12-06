@@ -188,8 +188,8 @@ return (
     <Page view="detail" sectioned density="table">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
         <div>
-          <a href="/ap" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-            ← Accounts payable
+          <a data-screen-return href="/ap" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+            Accounts payable
           </a>
           <h1 className="mt-1 text-2xl font-semibold">
             {supplier?.name ?? invoice.supplierId} — {invoice.invoiceNo ?? id.slice(0, 8)}

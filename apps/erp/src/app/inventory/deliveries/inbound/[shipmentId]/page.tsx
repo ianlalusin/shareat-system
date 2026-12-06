@@ -36,8 +36,8 @@ export default async function InboundShipmentPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href="/inventory/deliveries/inbound" className={NAV_LINK}>
-          ← Shipments to receive
+        <Link data-screen-return href="/inventory/deliveries/inbound" className={NAV_LINK}>
+          Shipments to receive
         </Link>
         <h1 className="mt-2 flex items-center gap-3 text-2xl font-semibold">
           Shipment{supplierName ? ` from ${supplierName}` : ''}

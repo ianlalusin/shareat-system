@@ -26,8 +26,8 @@ export default async function NewRecipePage({ searchParams }: { searchParams: Pr
       <PageHeader title="New recipe" description={<>
             Every quantity is in the item&apos;s own unit (kg for a kg item). The most one quantity can be is 10,000.
           </>} actions={
-        <Link href={RECIPES_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-          ← Recipes
+        <Link data-screen-return href={RECIPES_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+          Recipes
         </Link>
       } />
 

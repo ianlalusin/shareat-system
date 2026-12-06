@@ -142,8 +142,8 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
       </>}
       />
       <LinkRowBar>
-        <Link href="/inventory" className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href="/inventory" className={NAV_LINK}>
+          Stock on hand
         </Link>
       </LinkRowBar>
 

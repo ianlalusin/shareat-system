@@ -48,8 +48,8 @@ export default async function ProductionRecordPage({
             {formatBusinessDayLong(record.producedOn)} · {locationName} · revision {record.revision} ·{' '}
             <span className="font-medium">{statusLabel(record.status)}</span>
           </>} actions={
-        <Link href="/inventory/production" className={NAV_LINK}>
-          ← Production
+        <Link data-screen-return href="/inventory/production" className={NAV_LINK}>
+          Production
         </Link>
       } />
 

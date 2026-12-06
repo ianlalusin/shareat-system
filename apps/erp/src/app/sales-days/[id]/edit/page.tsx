@@ -66,11 +66,11 @@ export default async function EditSalesDayPage({
   carry.set('store', sp.store ?? day.storeId);
 
   const back = (
-    <a
+    <a data-screen-return
       href={`/sales-days/${day.id}?${carry.toString()}`}
       className={`${ACTION_LINK} text-neutral-500 dark:text-neutral-400`}
     >
-      ← Back to this day
+      Back to this day
     </a>
   );
 

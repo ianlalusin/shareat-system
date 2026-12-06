@@ -97,7 +97,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
           Filter
         </Button>
         <Link href="/payroll/statutory-payments/new" className={NAV_LINK}>
-          Record a payment →
+          Record a payment
         </Link>
       </form>
 

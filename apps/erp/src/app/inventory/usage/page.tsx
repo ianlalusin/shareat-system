@@ -96,8 +96,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         }
       />
       <LinkRowBar>
-        <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href={`/inventory?store=${storeId}`} className={NAV_LINK}>
+          Stock on hand
         </Link>
       </LinkRowBar>
       {perSale && (
