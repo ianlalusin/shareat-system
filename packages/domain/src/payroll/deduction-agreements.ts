@@ -54,6 +54,23 @@ export async function agreedRecoverable(
   /** T-678 R7: the amount the manager typed for this person's SALARY ADVANCES. It replaces the wage cap for those agreements only (every other charge keeps the 20% rule). */
   advanceTyped?: Money,
 ): Promise<Money> {
+  const r = await agreedRecoverableSplit(tx, orgId, personId, runGross, on, advanceTyped);
+  return r.total;
+}
+
+/**
+ * T-678 H2: the same figure, split by whose rule produced it. `advance` is ONLY what the manager typed for salary advances (capped by what they still owe and the room on 1230);
+ * `other` is every other agreement under its own rule (20% of gross, per-payroll limits, agreed unpaid). `applyDeductionRecovery` spends each part only on its own kind of agreement,
+ * so typed money never lands on a shortage agreement and the 20% rule never eats an advance.
+ */
+export async function agreedRecoverableSplit(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+  runGross: Money | null,
+  on: string,
+  advanceTyped?: Money,
+): Promise<{ total: Money; advance: Money; other: Money }> {
   const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on);
   let unpaid = ZERO;
   let limits = ZERO;
@@ -76,9 +93,11 @@ export async function agreedRecoverable(
   // never more than the person still owes on 1230 (money paid back outside payroll, or a correction, lowers it)
   const owed = money(await deductionAgreementsRepo.balanceOn1230(tx, orgId, personId));
   const room = compare(owed, ZERO) > 0 ? owed : ZERO;
-  if (runGross === null) return minMoney(add(unpaid, advanceTake), room);
-  const others = minMoney(minMoney(wageCap(runGross, await deductionCapPercent(tx, orgId, on)), limits), unpaid);
-  return minMoney(add(others, advanceTake), room);
+  const advance = minMoney(advanceTake, room);
+  const roomAfter = subtract(room, advance);
+  const otherWanted = runGross === null ? unpaid : minMoney(minMoney(wageCap(runGross, await deductionCapPercent(tx, orgId, on)), limits), unpaid);
+  const other = minMoney(otherWanted, roomAfter);
+  return { total: add(advance, other), advance, other };
 }
 
 /**
@@ -107,18 +126,40 @@ export async function advanceOwedAndSuggested(tx: Tx, orgId: string, personId: s
  * already took from it, the figure left), however many payslips the person has in the run; the map is updated. 13th month and separation omit it (agreed unpaid only).
  * Refuses if the agreements no longer cover the figure (another post got there first): the whole posting rolls back.
  */
-export async function applyDeductionRecovery(tx: Tx, orgId: string, personId: string, entryId: string, recovered: Money, on: string, runTaken?: Map<string, Money>): Promise<void> {
+export async function applyDeductionRecovery(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+  entryId: string,
+  recovered: Money,
+  on: string,
+  runTaken?: Map<string, Money>,
+  /** T-678 H2/H3: when given, `advance` is spent ONLY on salary_advance agreements and the rest ONLY on the others (recovered must equal their sum). Omitted = oldest first across all (13th month, separation). */
+  split?: { advance: Money; other: Money },
+): Promise<void> {
   if (compare(recovered, ZERO) <= 0) return;
   const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, true, on);
+  if (split && compare(add(split.advance, split.other), recovered) !== 0) {
+    throw refuse('applyDeductionRecovery: the split does not add up to the amount recovered', 'The recovery could not be divided between the agreements. Reload and post again.');
+  }
   let left = recovered;
+  let leftAdvance = split?.advance ?? ZERO;
+  let leftOther = split?.other ?? ZERO;
   for (const a of active) {
     if (compare(left, ZERO) <= 0) break;
     if (!a.chargeLive) continue;
+    const isAdv = a.sourceType === 'salary_advance';
+    if (split && compare(isAdv ? leftAdvance : leftOther, ZERO) <= 0) continue;
     const room = subtract(money(a.amount), money(a.recovered));
     if (compare(room, ZERO) <= 0) continue;
     const limitLeft = runTaken ? subtract(money(a.perPayrollLimit), runTaken.get(a.id) ?? ZERO) : room;
-    const take = minMoney(minMoney(room, compare(limitLeft, ZERO) > 0 ? limitLeft : ZERO), left);
+    const kindLeft = split ? (isAdv ? leftAdvance : leftOther) : left;
+    const take = minMoney(minMoney(room, compare(limitLeft, ZERO) > 0 ? limitLeft : ZERO), kindLeft);
     if (compare(take, ZERO) <= 0) continue;
+    if (split) {
+      if (isAdv) leftAdvance = subtract(leftAdvance, take);
+      else leftOther = subtract(leftOther, take);
+    }
     await deductionAgreementsRepo.insertRecovery(tx, { orgId, agreementId: a.id, journalEntryId: entryId, amount: take });
     runTaken?.set(a.id, add(runTaken.get(a.id) ?? ZERO, take));
     left = subtract(left, take);
@@ -393,10 +434,10 @@ export async function cancelSalaryAdvanceAgreement(tx: Tx, actor: Actor, input: 
 export async function saveRunAdvanceAmounts(
   tx: Tx,
   actor: Actor,
-  input: { runId: string; storeId: string; boxes: { personId: string; typed: Money | null; suggested: Money; owed: Money }[] },
+  input: { runId: string; storeId: string; boxes: { personId: string; typed: Money | null; suggested: Money; owed: Money; posted: Money }[] },
 ): Promise<void> {
   for (const b of input.boxes) {
-    const amount = b.typed ?? b.suggested;
+    const amount = b.posted; // H2: the row equals what the run actually took from the advances (typed or suggested, after every cap)
     const { id } = await salaryAdvancesRepo.insertRunDeduction(tx, { orgId: actor.orgId, runId: input.runId, personId: b.personId, amount, suggested: b.suggested, setBy: actor.personId });
     await auditLogRepo.append(tx, actor.orgId, {
       actorPersonId: actor.personId,
@@ -404,7 +445,7 @@ export async function saveRunAdvanceAmounts(
       storeId: input.storeId,
       entityId: id,
       before: { suggested: String(b.suggested), owed: String(b.owed) },
-      after: { runId: input.runId, personId: b.personId, amount: String(amount), typed: b.typed !== null },
+      after: { runId: input.runId, personId: b.personId, amount: String(amount), typed: b.typed !== null, typedAmount: b.typed === null ? null : String(b.typed) },
       source: 'web',
     });
   }

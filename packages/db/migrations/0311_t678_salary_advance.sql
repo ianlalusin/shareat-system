@@ -11,7 +11,7 @@
 --   The capability record_salary_advance: Cashier default ON for every store (new stores: CANONICAL_POSITION_DEFAULTS) AND the four everyday rights a Cashier must hold are re-ticked where missing:
 --   create_expense, edit_own_expense, receive_delivery, confirm_receipt (Ian, 4 Dec: "default all these to on to a cashier position"). INSERT-IF-ABSENT only: nothing is removed or revoked; the same
 --   statements as 0152 / 0240 (defaults row per canonical position x store, then store-pinned person_grants for open employments holding the position). Admin can still untick in Admin > Access defaults.
---   One system audit row per organisation that received rows (position_default.backfilled), counts only.
+--   One system audit row per organisation that received rows (position_default.backfilled): the counts AND every (store, capability) pair that was ticked.
 --
 -- GRANTS (ADR-012 s5 4a): salary_advances SELECT, INSERT + column UPDATE on the void columns; salary_advance_policies SELECT, INSERT + UPDATE on the three limits and the stamps;
 -- payroll_advance_deductions SELECT, INSERT, and UPDATE on (amount, suggested, set_by, set_at) because a re-preview of a DRAFT run may re-save; no DELETE anywhere.
@@ -188,12 +188,12 @@ SELECT s."org_id", p."id", s."id", d."capability", oa."set_by"
   ) AS d("position_name", "capability") ON d."position_name" = p."name"
   JOIN org_attribution oa ON oa."org_id" = s."org_id" AND oa."set_by" IS NOT NULL
 ON CONFLICT ("position_id", "store_id", "capability") WHERE "revoked_at" IS NULL DO NOTHING
-RETURNING "org_id"
+RETURNING "org_id", "store_id", "capability"
 )
--- one system audit row per organisation that received rows (counts only; catalogue entry position_default.backfilled, scope org, actor system)
+-- one system audit row per organisation that received rows; it lists EVERY (store, capability) pair it ticked, so an owner who had unticked one on purpose can see exactly what came back (M6; catalogue entry position_default.backfilled, scope org, actor system)
 INSERT INTO "audit_log" ("org_id", "actor_person_id", "action", "entity", "entity_id", "before", "after", "source", "category", "sensitivity", "severity", "retention_class")
 SELECT i."org_id", NULL, 'position_default.backfilled', 'position_capability_defaults', i."org_id", NULL,
-	jsonb_build_object('task', 'T-678', 'position', 'Cashier', 'rowsAdded', count(*), 'capabilities', jsonb_build_array('record_salary_advance', 'create_expense', 'edit_own_expense', 'receive_delivery', 'confirm_receipt')),
+	jsonb_build_object('task', 'T-678', 'position', 'Cashier', 'rowsAdded', count(*), 'pairs', jsonb_agg(jsonb_build_object('storeId', i."store_id", 'capability', i."capability") ORDER BY i."store_id", i."capability"), 'capabilities', jsonb_build_array('record_salary_advance', 'create_expense', 'edit_own_expense', 'receive_delivery', 'confirm_receipt')),
 	'etl', 'settings', 'high', 4, 'r10y'
   FROM ins i GROUP BY i."org_id";
 --> statement-breakpoint

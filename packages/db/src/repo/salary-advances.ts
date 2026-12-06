@@ -59,6 +59,12 @@ export async function findByRequest(tx: Tx, orgId: string, requestId: string): P
   return rows[0] ?? null;
 }
 
+/** The advance row, NOT locked (a right is judged on its store before anything is locked). */
+export async function getById(tx: Tx, orgId: string, id: string): Promise<AdvanceRow | null> {
+  const rows = (await tx.execute(sql`select ${COLUMNS} from salary_advances a where a.org_id = ${orgId} and a.id = ${id}`)) as unknown as AdvanceRow[];
+  return rows[0] ?? null;
+}
+
 /** The advance row, locked for the rest of the transaction (a void and a payroll recovery of one advance run one after the other). */
 export async function lockById(tx: Tx, orgId: string, id: string): Promise<AdvanceRow | null> {
   const rows = (await tx.execute(sql`select ${COLUMNS} from salary_advances a where a.org_id = ${orgId} and a.id = ${id} for update`)) as unknown as AdvanceRow[];
@@ -132,13 +138,15 @@ export interface HistoryLine {
   credit: string;
   memo: string | null;
   recordedAt: Date;
+  /** the store the 1230 line was posted at (null on an old line with none) */
+  storeId: string | null;
 }
 
 /** Every posting on 1230 for the person that this feature owns or touches: the advance and its void, cash repayments, and payroll recoveries (and a voided run's give-back). Newest first. */
 export async function historyLines(tx: Tx, orgId: string, personId: string): Promise<HistoryLine[]> {
   return (await tx.execute(
     sql`select je.id as "entryId", je.entry_date::text as "entryDate", je.source_type as "sourceType",
-               sum(jl.debit)::text as debit, sum(jl.credit)::text as credit, max(je.memo) as memo, max(je.created_at) as "recordedAt"
+               sum(jl.debit)::text as debit, sum(jl.credit)::text as credit, max(je.memo) as memo, max(je.created_at) as "recordedAt", min(jl.store_id::text) as "storeId"
         from journal_entries je
         join journal_lines jl on jl.entry_id = je.id
         join accounts ac on ac.id = jl.account_id

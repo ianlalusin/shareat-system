@@ -196,7 +196,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
                   </Select>
                 </Field>
               </FormGrid>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="secondary" icon={null}>
                 Record repayment
               </Button>
             </CheckedForm>
@@ -226,8 +226,8 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
             <p className="text-xs text-muted">Tick none for any day.</p>
           </fieldset>
           {!policy.set && <Banner tone="info">No limit set. Anyone who can record advances can give any amount on any day.</Banner>}
-          <Button type="submit" variant="secondary">
-            Save
+          <Button type="submit" variant="secondary" icon={null}>
+            Save limits
           </Button>
         </CheckedForm>
       )}

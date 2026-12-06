@@ -170,6 +170,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/reports/store-comparison',
   '/reports/trial-balance',
   '/salary-advances',
+  '/salary-advances/mine',
   '/sales-days',
   '/sales-days/[id]',
   '/sales-days/[id]/edit',

@@ -21,7 +21,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { randomUUID } from 'node:crypto';
 import { seedStatutoryRates } from './_fixtures/statutory-rates';
-import { asOrgT519 } from './_fixtures/t519-agreements';
+import { agree, asOrgT519, chargeEntry } from './_fixtures/t519-agreements';
 import { fundAccount } from './_fixtures/fund-account';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
@@ -306,7 +306,7 @@ describe('T-678 R4 - void: only before anything was recovered, posts the reversa
   it('a manager voids a fresh advance: reversal entry, advance voided, agreement cancelled, 1230 back to zero, nothing taken at payroll', async () => {
     const f = await fixture('void');
     const r = await advance(f, f.cashier, { amount: '900.00' });
-    await expectAuthRefusal(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.cashier, { advanceId: r.advanceId, reason: 'Entered by mistake' })));
+    expect(await userMessage(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.cashier, { advanceId: r.advanceId, reason: 'Entered by mistake' })))).toBe('That advance could not be found.'); // L9: no right answers like a missing id
     const v = await asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.manager, { advanceId: r.advanceId, reason: 'Entered by mistake' }));
     expect(v.reversalEntryId).toBeTruthy();
     expect(await owed1230(f)).toBe('0.00');
@@ -449,5 +449,135 @@ describe('T-678 R6 - one history per person: advances, cash repayments AND payro
     await expectAuthRefusal(asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.plain, { personId: f.workerId, storeId: f.storeId })));
     const own = await asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, actor(f.orgId, f.workerId), { personId: f.workerId, storeId: f.storeId }));
     expect(own.rows).toHaveLength(1);
+  });
+});
+
+// ======================================================================================================================================
+// FIX PASS (audit findings H1-H3, M4, M5, L8, L9). Each test below goes red without its fix.
+// ======================================================================================================================================
+
+/** A person with an OLDER shortage agreement (1,000.00, signed Jan) AND a salary advance: the mix the first build never tried. */
+async function mixedPerson(hint: string, advanceAmount = '1000.00') {
+  const f = await fixture(hint);
+  if (MONTH_START !== '2026-01-01') {
+    await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${f.orgId}, '2026-01-01', '2026-01-31', 'open')`;
+  }
+  const charge = await chargeEntry(sql, f, f.workerId, '1000.00');
+  const ag = await agree(sql, f, f.admin, f.workerId, charge, { amount: '1000.00', perPayrollLimit: '1000.00' });
+  const adv = await advance(f, f.cashier, { amount: advanceAmount });
+  return { f, shortageAgreementId: ag.id, adv };
+}
+const recoveredOn = async (agreementId: string) =>
+  (await sql<{ s: string }[]>`select coalesce(sum(amount), 0)::numeric(14,2)::text as s from staff_deduction_recoveries where agreement_id = ${agreementId}`)[0]!.s;
+const advanceAgreementOf = async (f: F) =>
+  (await sql<{ id: string }[]>`select id from staff_deduction_agreements where org_id = ${f.orgId} and person_id = ${f.workerId} and source_type = 'salary_advance'`)[0]!.id;
+const staffCode = () => `SE-${Date.now()}${Math.floor(Math.random() * 1e9)}`;
+
+describe('T-678 fix H2 - the manager\'s typed advance money goes ONLY to salary_advance agreements', () => {
+  it('older shortage agreement + advance: typing 500 recovers 216 (20% rule) from the shortage and 500 from the advance, never 716 from the shortage', async () => {
+    const { f, shortageAgreementId } = await mixedPerson('h2mix');
+    await post(f, { [f.workerId]: '500.00' });
+    expect(await recoveredOn(shortageAgreementId)).toBe('216.00');
+    expect(await recoveredOn(await advanceAgreementOf(f))).toBe('500.00');
+    const [row] = await sql<{ amount: string }[]>`select amount::text from payroll_advance_deductions where org_id = ${f.orgId}`;
+    expect(row!.amount).toBe('500.00');
+  });
+
+  it('typed 0 recovers NOTHING from the advance agreement (the shortage keeps its own 20% rule) and the saved row says 0.00, typed', async () => {
+    const { f, shortageAgreementId } = await mixedPerson('h2zero');
+    await post(f, { [f.workerId]: '0' });
+    expect(await recoveredOn(await advanceAgreementOf(f))).toBe('0.00');
+    expect(await recoveredOn(shortageAgreementId)).toBe('216.00');
+    const [row] = await sql<{ amount: string }[]>`select amount::text from payroll_advance_deductions where org_id = ${f.orgId}`;
+    expect(row!.amount).toBe('0.00');
+    expect((await audit(f, 'payroll.advance_amount_set'))[0]!.after).toMatchObject({ amount: '0.00', typed: true });
+  });
+
+  it('the saved per-run row equals what was posted, not what was typed: typing 5,000 against a small pay saves the amount the payslip really took', async () => {
+    const f = await fixture('h2saved');
+    await advance(f, f.cashier, { amount: '5000.00' });
+    await post(f, { [f.workerId]: '5000.00' });
+    const [slip] = await sql<{ advance_recovered: string }[]>`select advance_recovered::text from payslips where org_id = ${f.orgId}`;
+    const [row] = await sql<{ amount: string }[]>`select amount::text from payroll_advance_deductions where org_id = ${f.orgId}`;
+    expect(row!.amount).toBe(slip!.advance_recovered);
+    expect(Number(row!.amount)).toBeLessThan(5000);
+    expect((await audit(f, 'payroll.advance_amount_set'))[0]!.after).toMatchObject({ amount: slip!.advance_recovered, typed: true, typedAmount: '5000.00' });
+  });
+});
+
+describe('T-678 fix M4 - what the manager typed is what Post posts (no "Update preview" needed)', () => {
+  it('Post with a typed 0 posts 0 and audits typed:true, even though the suggestion was 216', async () => {
+    const f = await fixture('m4zero');
+    await advance(f, f.cashier, { amount: '1000.00' });
+    await post(f, { [f.workerId]: '0' });
+    expect(await owed1230(f)).toBe('1000.00');
+    expect((await audit(f, 'payroll.advance_amount_set'))[0]!.after).toMatchObject({ amount: '0.00', typed: true });
+  });
+});
+
+describe('T-678 fix H3 - a cash repayment is spent on the salary_advance agreements only', () => {
+  it('with an older shortage agreement present, 300 cash goes to the advance, and the advance can then no longer be voided', async () => {
+    const { f, shortageAgreementId, adv } = await mixedPerson('h3mix');
+    await asOrgT519(f.orgId, (tx) => recordSalaryAdvanceRepayment(tx, f.manager, { storeId: f.storeId, personId: f.workerId, amount: '300.00', moneyAccountId: f.tillId, requestId: randomUUID() }));
+    expect(await recoveredOn(shortageAgreementId)).toBe('0.00');
+    expect(await recoveredOn(await advanceAgreementOf(f))).toBe('300.00');
+    expect(await userMessage(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.manager, { advanceId: adv.advanceId, reason: 'Trying to undo it' })))).toMatch(/already been taken back/);
+  });
+});
+
+describe('T-678 fix H1 - nobody voids the advance recorded FOR themself (admin may)', () => {
+  it('a manager who was given an advance cannot void it; another manager can', async () => {
+    const f = await fixture('h1');
+    await sql`insert into employments (org_id, person_id, store_id, staff_code, started_on, employment_status, created_by)
+              values (${f.orgId}, ${f.managerId}, ${f.storeId}, ${staffCode()}, '2026-01-01', 'regular', ${f.adminId})`;
+    const mine = await advance(f, f.admin, { person: f.managerId, amount: '800.00' });
+    expect(await userMessage(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.manager, { advanceId: mine.advanceId, reason: 'Wipe my own debt' })))).toBe('You cannot void an advance recorded for yourself. Ask another manager.');
+    expect((await sql<{ status: string }[]>`select status from salary_advances where id = ${mine.advanceId}`)[0]!.status).toBe('paid');
+    const [m2] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Manager Two') returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${m2!.id}, ${f.orgId}, 'manager')`;
+    await sql`insert into person_store_scope (person_id, store_id) values (${m2!.id}, ${f.storeId})`;
+    await asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, actor(f.orgId, m2!.id), { advanceId: mine.advanceId, reason: 'Entered by mistake' }));
+    expect((await sql<{ status: string }[]>`select status from salary_advances where id = ${mine.advanceId}`)[0]!.status).toBe('voided');
+  });
+});
+
+describe('T-678 fix L9 - void: the right is judged before anything is read, and a missing id answers the same words', () => {
+  it('a cashier (no right) and a manager with a made-up id get the SAME sentence', async () => {
+    const f = await fixture('l9');
+    const r = await advance(f, f.cashier, { amount: '300.00' });
+    const noRight = await userMessage(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.cashier, { advanceId: r.advanceId, reason: 'Entered by mistake' })));
+    const missing = await userMessage(asOrgT519(f.orgId, (tx) => voidSalaryAdvance(tx, f.manager, { advanceId: randomUUID(), reason: 'Entered by mistake' })));
+    expect(noRight).toBe('That advance could not be found.');
+    expect(missing).toBe(noRight);
+  });
+});
+
+describe('T-678 fix M5 - a manager reads only the stores they manage; L8 - anyone reads their OWN history', () => {
+  it('a manager of store 1 sees the worker\'s store-1 advance but not the store-2 advance (nor its lines); an admin sees both', async () => {
+    const f = await fixture('m5');
+    await sql`insert into employments (org_id, person_id, store_id, staff_code, started_on, employment_status, created_by)
+              values (${f.orgId}, ${f.workerId}, ${f.store2Id}, ${staffCode()}, '2026-01-01', 'regular', ${f.adminId})`;
+    const [till2] = await sql<{ id: string }[]>`select id from money_accounts where store_id = ${f.store2Id} and instrument = 'cash' and custodian = 'cashier' and is_foundation`;
+    await fundAccount(sql, { orgId: f.orgId, storeId: f.store2Id, code: '1110', amount: '50000.00' });
+    await advance(f, f.cashier, { amount: '1000.00' });
+    await asOrgT519(f.orgId, (tx) =>
+      recordSalaryAdvance(tx, f.admin, { storeId: f.store2Id, personId: f.workerId, amount: '2222.00', reason: 'Second store advance', moneyAccountId: till2!.id, requestId: randomUUID() }),
+    );
+    const asManager = await asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.manager, { personId: f.workerId, storeId: f.storeId }));
+    expect(asManager.rows.map((r) => String(r.amount))).toEqual(['1000.00']);
+    expect(String(asManager.owed)).toBe('1000.00');
+    const asAdmin = await asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.admin, { personId: f.workerId, storeId: f.storeId }));
+    expect(asAdmin.rows.map((r) => String(r.amount)).sort()).toEqual(['1000.00', '2222.00']);
+    await expectAuthRefusal(asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.manager, { personId: f.workerId, storeId: f.store2Id })));
+  });
+
+  it('L8: staff with NO capability read their own history; others\' histories stay refused', async () => {
+    const f = await fixture('l8');
+    await advance(f, f.cashier, { amount: '400.00', person: f.plainId });
+    const own = await asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.plain, { personId: f.plainId, storeId: f.store2Id }));
+    expect(own.rows.map((r) => String(r.amount))).toEqual(['400.00']);
+    expect(String(own.owed)).toBe('400.00');
+    await expectAuthRefusal(asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.plain, { personId: f.workerId, storeId: f.storeId })));
+    await expectAuthRefusal(asOrgT519(f.orgId, (tx) => listSalaryAdvanceHistory(tx, f.cashier, { personId: f.plainId, storeId: f.storeId })));
   });
 });

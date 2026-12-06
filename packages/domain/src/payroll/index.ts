@@ -19,7 +19,7 @@ import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover, computePay, type DayInput } from './compute';
 import { refuse } from '../shared/refusal';
-import { advanceOwedAndSuggested, agreedRecoverable, applyDeductionRecovery, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
+import { advanceOwedAndSuggested, agreedRecoverableSplit, applyDeductionRecovery, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { EXPENSE_FUNDING_ACCOUNTS } from '../expenses/routing';
 import {
@@ -45,6 +45,7 @@ export * from './rates';
 export {
   advanceOwedAndSuggested,
   agreedRecoverable,
+  agreedRecoverableSplit,
   applyDeductionRecovery,
   cancelDeductionAgreement,
   deductionCapPercent,
@@ -172,6 +173,8 @@ export interface PayslipDraft {
   slicerEarlierRecords: number;
   grossPay: Money;
   advanceRecovered: Money;
+  /** T-678 H2: how much of `advanceRecovered` is the manager's salary-advance money (the rest is the other agreements' own rule). */
+  advancePart: Money;
   netPay: Money;
   // ---- T-190 statutory lines. The employee shares and withholding come out of the gross; the employer shares are a cost on top.
   sssEe: Money;
@@ -464,6 +467,7 @@ async function buildPreview(
         grossPay,
         // Placeholders: the statutory pass below sets the advance and the net AFTER the contributions and the withholding.
         advanceRecovered: ZERO,
+        advancePart: ZERO,
         netPay: grossPay,
         // No rate at all (slicer pay alone): there is no daily rate to judge minimum-wage-earner status on, so the person is not one.
         dailyRate: payRateId ? dailyRateAtEnd : null,
@@ -505,6 +509,8 @@ async function buildPreview(
 type StatutoryDraftKeys =
   | 'sssEe' | 'philhealthEe' | 'pagibigEe' | 'withholding' | 'sssEr' | 'sssEc' | 'philhealthEr' | 'pagibigEr'
   | 'taxablePay' | 'isMwe' | 'skippedAgencies' | 'untickedAgencies' | 'sssRateId' | 'philhealthRateId' | 'pagibigRateId';
+
+const minMoney = (a: Money, b: Money): Money => (compare(a, b) <= 0 ? a : b);
 
 function emptyPrior(): AgencyPrior {
   return { base: ZERO, ee: ZERO, er: ZERO, ec: ZERO };
@@ -580,11 +586,14 @@ async function applyStatutory(
   const slips: PayslipDraft[] = [];
   // DEF-670: advance already recovered by this person's EARLIER slips in this run (a second employment must not recover it again).
   const advanceTakenOf = new Map<string, Money>();
+  const advancePostedOf = new Map<string, Money>();
   // T-519: what a person's signed agreements let this run recover, capped at 20% of the person's WHOLE gross in the run (a second
   // employment is the same wages for Art. 113), asked once per person.
   const grossOfPerson = new Map<string, Money>();
   for (const b of bases) grossOfPerson.set(b.personId, add(grossOfPerson.get(b.personId) ?? ZERO, b.grossPay));
-  const agreedOfPerson = new Map<string, Money>();
+  const agreedOfPerson = new Map<string, { total: Money; advance: Money }>();
+  /** T-678 H2: the advance share of the person's agreed figure not yet given to an earlier slip of this run. */
+  const advanceLeftOf = new Map<string, Money>();
   // T-678 R7: one box per person who owes a salary advance.
   const boxOf = new Map<string, AdvanceBox>();
   for (const b of bases) {
@@ -615,11 +624,13 @@ async function applyStatutory(
         // A hurried manager still recovers something: nothing typed means the suggestion applies.
         typedFor = typed ?? adv.suggested;
       }
-      agreed = await agreedRecoverable(trx, actor.orgId, b.personId, gross, input.periodEnd, typedFor);
+      const split = await agreedRecoverableSplit(trx, actor.orgId, b.personId, gross, input.periodEnd, typedFor);
+      agreed = { total: split.total, advance: split.advance };
       agreedOfPerson.set(b.personId, agreed);
+      advanceLeftOf.set(b.personId, split.advance);
     }
     // less what this person's earlier slips in the run already took
-    const outstanding = compare(agreed, alreadyTaken) > 0 ? subtract(agreed, alreadyTaken) : ZERO;
+    const outstanding = compare(agreed.total, alreadyTaken) > 0 ? subtract(agreed.total, alreadyTaken) : ZERO;
     const r = computeStatutory({
       basicPay: b.basicPay,
       grossPay: b.grossPay,
@@ -641,10 +652,16 @@ async function applyStatutory(
     if (!skipped.includes('pagibig')) take('pagibig', rates.pagibig.baseKind === 'gross' ? b.grossPay : b.basicPay, r.pagibig.ee, r.pagibig.er, ZERO);
 
     advanceTakenOf.set(b.personId, add(alreadyTaken, r.advanceRecovered));
+    // H2: the manager's advance money is honoured first when the pay after tax cannot carry everything; the rest is the other agreements'.
+    const advLeft = advanceLeftOf.get(b.personId) ?? ZERO;
+    const advancePart = minMoney(advLeft, r.advanceRecovered);
+    advanceLeftOf.set(b.personId, subtract(advLeft, advancePart));
+    advancePostedOf.set(b.personId, add(advancePostedOf.get(b.personId) ?? ZERO, advancePart));
 
     slips.push({
       ...draft,
       advanceRecovered: r.advanceRecovered,
+      advancePart,
       netPay: r.netPay,
       sssEe: r.sss.ee,
       philhealthEe: r.philhealth.ee,
@@ -663,7 +680,7 @@ async function applyStatutory(
       pagibigRateId: skipped.includes('pagibig') ? null : rates.pagibig.id,
     });
   }
-  const advanceBoxes = [...boxOf.values()].map((x) => ({ ...x, taken: advanceTakenOf.get(x.personId) ?? ZERO }));
+  const advanceBoxes = [...boxOf.values()].map((x) => ({ ...x, taken: advancePostedOf.get(x.personId) ?? ZERO }));
   return { slips, unconfirmedRates, missingGovernmentIds, advanceBoxes };
 }
 
@@ -796,7 +813,7 @@ export async function postPayRun(
     await saveRunAdvanceAmounts(trx, actor, {
       runId,
       storeId: input.storeId,
-      boxes: preview.advanceBoxes.map((b) => ({ personId: b.personId, typed: b.typed, suggested: b.suggested, owed: b.owed })),
+      boxes: preview.advanceBoxes.map((b) => ({ personId: b.personId, typed: b.typed, suggested: b.suggested, owed: b.owed, posted: b.taken })),
     });
 
     // T-521: what this run has already recovered from each agreement, so its per-payroll limit holds across one person's payslips.
@@ -907,7 +924,10 @@ export async function postPayRun(
       });
       await payrollRepo.setPayslipEntry(trx, payslipId, posted.entryId);
       // T-519 R6: spend the recovery against the person's agreements and complete any that are now paid, in this transaction.
-      await applyDeductionRecovery(trx, actor.orgId, slip.personId, posted.entryId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun);
+      await applyDeductionRecovery(trx, actor.orgId, slip.personId, posted.entryId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun, {
+        advance: slip.advancePart,
+        other: subtract(slip.advanceRecovered, slip.advancePart),
+      });
 
       // ⭐ The freeze. `attendance_days.frozen_by_pay_run_id` has waited for this since T-157, and
       // the guard that reads it is already live in `adjudicate.ts` and `adjustments.ts`.

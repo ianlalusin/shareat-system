@@ -387,68 +387,83 @@ export default async function PayrollPage({
             </Table>
           )}
 
-          {pv.advanceBoxes.length > 0 && (
-            <form method="get" className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800" data-advance-boxes>
-              <input type="hidden" name="store" value={storeId} />
-              <input type="hidden" name="start" value={periodStart} />
-              <input type="hidden" name="end" value={periodEnd} />
-              <h3 className="text-sm font-medium">Salary advances to take from this pay</h3>
-              <p className="text-xs text-muted">
-                Each box starts at the lower of what the person owes and 20% of their pay. Type any amount from 0 up to what they owe. It is saved with this run. A payslip never goes below zero: if the pay is smaller, less is taken and the rest stays owed.
-              </p>
-              <ul className="space-y-2">
-                {pv.advanceBoxes.map((b) => (
-                  <li key={b.personId} className="flex flex-wrap items-end gap-3">
-                    <span className="min-w-0 flex-1 basis-40 text-sm">
-                      {b.personName}
-                      <span className="block text-xs text-muted">owes {peso(Number(b.owed))} · taking {peso(Number(b.taken))} now</span>
-                    </span>
-                    <label className="flex flex-col gap-1">
-                      <span className={LABEL}>Amount to take</span>
-                      <input
-                        name={`adv_${b.personId}`}
-                        inputMode="decimal"
-                        defaultValue={String(b.typed ?? b.suggested)}
-                        aria-label={`Advance to take from ${b.personName}`}
-                        className="w-full sm:min-w-32 sm:flex-1 rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
-                      />
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              <Button type="submit" variant="secondary" icon={null}>
-                Update preview
-              </Button>
-            </form>
-          )}
-
-          {pv.slips.length > 0 && pv.unratedEmployments.length === 0 && (
-            <form
-              action={postPayRunAction}
-              className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-800"
-            >
-              <input type="hidden" name="storeId" value={storeId} />
-              <input type="hidden" name="periodStart" value={periodStart} />
-              <input type="hidden" name="periodEnd" value={periodEnd} />
-              {pv.advanceBoxes.filter((b) => b.typed !== null).map((b) => (
-                <input key={b.personId} type="hidden" name={`adv_${b.personId}`} value={String(b.typed)} />
-              ))}
-              <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-                <span className={LABEL}>Pay from</span>
-                <Select name="moneyAccountId" className="w-full">
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <Input name="notes" placeholder="Notes (optional)" className="min-w-0 flex-1 basis-48" />
-              <Button type="submit" variant="primary">
-                Post {pv.slips.length} {pv.slips.length === 1 ? 'payslip' : 'payslips'}
-              </Button>
-            </form>
-          )}
+          {/* M4: the amount boxes are INSIDE the Post form whenever Post is offered, so what the manager typed is what posts (typing 0 and pressing Post without
+              "Update preview" posts 0, audited typed:true). Update preview is the same form sent as a GET (it only reads). When Post is not offered the boxes stand in their own GET form. */}
+          {(() => {
+            const postable = pv.slips.length > 0 && pv.unratedEmployments.length === 0;
+            const boxes =
+              pv.advanceBoxes.length > 0 ? (
+                <div className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800" data-advance-boxes>
+                  <h3 className="text-sm font-medium">Salary advances to take from this pay</h3>
+                  <p className="text-xs text-muted">
+                    Each box starts at the lower of what the person owes and 20% of their pay. Type any amount from 0 up to what they owe. What is in the box when you press Post is what is taken and saved with this run. A payslip never goes below zero: if the pay is smaller, less is taken and the rest stays owed.
+                  </p>
+                  <ul className="space-y-2">
+                    {pv.advanceBoxes.map((b) => (
+                      <li key={b.personId} className="flex flex-wrap items-end gap-3">
+                        <span className="min-w-0 flex-1 basis-40 text-sm">
+                          {b.personName}
+                          <span className="block text-xs text-muted">owes {peso(Number(b.owed))} · taking {peso(Number(b.taken))} now</span>
+                        </span>
+                        <label className="flex flex-col gap-1">
+                          <span className={LABEL}>Amount to take</span>
+                          <input
+                            name={`adv_${b.personId}`}
+                            inputMode="decimal"
+                            defaultValue={String(b.typed ?? b.suggested)}
+                            aria-label={`Advance to take from ${b.personName}`}
+                            className="w-full sm:min-w-32 sm:flex-1 rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                          />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button type="submit" variant="secondary" icon={null} formMethod="get" formAction="/payroll" formNoValidate>
+                    Update preview
+                  </Button>
+                </div>
+              ) : null;
+            const previewKeys = (
+              <>
+                <input type="hidden" name="store" value={storeId} />
+                <input type="hidden" name="start" value={periodStart} />
+                <input type="hidden" name="end" value={periodEnd} />
+              </>
+            );
+            if (!postable) {
+              return boxes ? (
+                <form method="get">
+                  {previewKeys}
+                  {boxes}
+                </form>
+              ) : null;
+            }
+            return (
+              <form action={postPayRunAction} className="space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+                <input type="hidden" name="storeId" value={storeId} />
+                <input type="hidden" name="periodStart" value={periodStart} />
+                <input type="hidden" name="periodEnd" value={periodEnd} />
+                {previewKeys}
+                {boxes}
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+                    <span className={LABEL}>Pay from</span>
+                    <Select name="moneyAccountId" className="w-full">
+                      {accounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  <Input name="notes" placeholder="Notes (optional)" className="min-w-0 flex-1 basis-48" />
+                  <Button type="submit" variant="primary">
+                    Post {pv.slips.length} {pv.slips.length === 1 ? 'payslip' : 'payslips'}
+                  </Button>
+                </div>
+              </form>
+            );
+          })()}
         </section>
       )}
 

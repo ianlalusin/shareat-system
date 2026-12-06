@@ -148,6 +148,21 @@ describe('B0311 - the Cashier defaults for record_salary_advance and the four re
     });
   });
 
+  it('M6: the system audit row lists EVERY (store, capability) pair it ticked, including one an owner had unticked (revoked) on purpose', async () => {
+    await rolledBack(async (tx) => {
+      const w = await world(tx);
+      // the owner unticked create_expense for Cashiers at this store (a revoked default); the block re-ticks it, and the audit row must SAY so
+      await tx.execute(dsql`insert into position_capability_defaults (org_id, position_id, store_id, capability, set_by, revoked_at, revoked_by, revoke_reason) values (${w.orgId}, ${w.positionIds['Cashier']!}, ${w.storeId}, 'create_expense', ${w.adminId}, now(), ${w.adminId}, 'owner unticked it')`);
+      await runBlock(tx);
+      await owner(tx);
+      const [audit] = await rows<{ after: { rowsAdded: number; pairs: { storeId: string; capability: string }[] } }>(tx, dsql`select after from audit_log where org_id = ${w.orgId} and action = 'position_default.backfilled'`);
+      expect(audit!.after.rowsAdded).toBe(5);
+      expect(audit!.after.pairs).toHaveLength(5);
+      expect(audit!.after.pairs.every((p) => p.storeId === w.storeId)).toBe(true);
+      expect(audit!.after.pairs.map((p) => p.capability).sort()).toEqual([...FIVE].sort());
+    });
+  });
+
   it('an organisation with no single attribution person (two admins, no super admin) gets NO rows and the block does not refuse', async () => {
     await rolledBack(async (tx) => {
       const w = await world(tx, { adminCount: 2 });

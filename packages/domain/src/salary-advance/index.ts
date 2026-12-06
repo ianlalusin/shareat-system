@@ -288,9 +288,18 @@ export async function recordSalaryAdvance(tx: Tx, actor: Actor, input: RecordSal
  */
 export async function voidSalaryAdvance(tx: Tx, actor: Actor, input: { advanceId: string; reason: string }): Promise<{ reversalEntryId: string }> {
   const fn = 'voidSalaryAdvance';
+  // L9: judge the right BEFORE locking or reading any detail, and answer a missing id and a missing right in the same words (nothing to learn by probing ids).
+  const peek = await salaryAdvancesRepo.getById(tx, actor.orgId, input.advanceId);
+  const allowed = peek ? await can(tx, actor, 'approve_expense', { storeId: peek.storeId }) : false;
+  if (!peek || !allowed) throw refuse(`${fn}: not found or not allowed`, 'That advance could not be found.');
+  await authorize(tx, actor, 'approve_expense', { storeId: peek.storeId }); // passes (the peek above already refused otherwise); the named gate every write passes
   const adv = await salaryAdvancesRepo.lockById(tx, actor.orgId, input.advanceId);
   if (!adv) throw refuse(`${fn}: not found`, 'That advance could not be found.');
-  await authorize(tx, actor, 'approve_expense', { storeId: adv.storeId });
+  // H1: a manager must not void the advance recorded FOR themself (it would wipe their own debt); admin may (the same line as recording for yourself, R2).
+  if (adv.personId === actor.personId) {
+    const role = (await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role;
+    if (!isAdministrative(role)) throw refuse(`${fn}: own advance`, 'You cannot void an advance recorded for yourself. Ask another manager.');
+  }
   assertFieldRules(SALARY_ADVANCE_VOID_RULES, { reason: input.reason });
   const reason = reasonOf(input.reason, 'The reason for voiding', fn);
   if (adv.status !== 'paid') throw refuse(`${fn}: it is ${adv.status}`, 'That advance has already been voided.');
@@ -320,13 +329,15 @@ export async function voidSalaryAdvance(tx: Tx, actor: Actor, input: { advanceId
 }
 
 /** What a person still owes on salary advances: the sum left on their live advance agreements. */
-export async function advanceBalanceOf(tx: Tx, orgId: string, personId: string): Promise<Money> {
+export async function advanceBalanceOf(tx: Tx, orgId: string, personId: string, onlyStoreIds?: readonly string[]): Promise<Money> {
   let owed = ZERO;
   for (const a of await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId)) {
     if (a.sourceType !== 'salary_advance' || !a.chargeLive) continue;
+    if (onlyStoreIds && !onlyStoreIds.includes(a.storeId)) continue;
     const left = subtract(money(a.amount), money(a.recovered));
     if (compare(left, ZERO) > 0) owed = add(owed, left);
   }
+  if (onlyStoreIds) return owed; // a narrowed view (M5) shows only what the agreements at those stores still owe
   const room = await owedOn1230(tx, orgId, personId);
   return compare(owed, room) < 0 ? owed : room;
 }
@@ -375,7 +386,8 @@ export async function recordSalaryAdvanceRepayment(
     ],
   });
   if (!already.created) return { entryId: already.entryId, replayed: true };
-  await applyDeductionRecovery(tx, actor.orgId, input.personId, already.entryId, amount, today);
+  // H3: cash paid back on advances is spent on the salary_advance agreements only (never on an older shortage agreement).
+  await applyDeductionRecovery(tx, actor.orgId, input.personId, already.entryId, amount, today, undefined, { advance: amount, other: ZERO });
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'salary_advance.repaid_cash',
@@ -416,12 +428,24 @@ export interface AdvanceHistoryRow {
  * A cashier with only `record_salary_advance` therefore cannot read a colleague's (landmine 18).
  */
 export async function listSalaryAdvanceHistory(tx: Tx, actor: Actor, input: { personId: string; storeId: string }): Promise<{ rows: AdvanceHistoryRow[]; owed: Money }> {
-  if (input.personId !== actor.personId) await authorize(tx, actor, 'approve_expense', { storeId: input.storeId });
-  const advances = await salaryAdvancesRepo.listForPerson(tx, actor.orgId, input.personId);
+  const own = input.personId === actor.personId; // L8: anyone may read their OWN history, with no capability at all (R6)
+  if (!own) await authorize(tx, actor, 'approve_expense', { storeId: input.storeId });
+  let advances = await salaryAdvancesRepo.listForPerson(tx, actor.orgId, input.personId);
+  let allLines = await salaryAdvancesRepo.historyLines(tx, actor.orgId, input.personId);
+  // M5: someone else's history is shown only for the stores where the reader holds the manager right (admin holds it everywhere): the advances of the person at stores the
+  // reader does not manage, and every line posted there, stay out of the list.
+  let visible: string[] | undefined;
+  if (!own) {
+    const ids = [...new Set([...advances.map((a) => a.storeId), ...allLines.map((l) => l.storeId).filter((x): x is string => !!x)])];
+    visible = [];
+    for (const id of ids) if (await can(tx, actor, 'approve_expense', { storeId: id })) visible.push(id);
+    advances = advances.filter((a) => visible!.includes(a.storeId));
+    allLines = allLines.filter((l) => l.storeId !== null && visible!.includes(l.storeId));
+  }
   const byEntry = new Map(advances.map((a) => [a.journalEntryId, a] as const));
   const state = await salaryAdvancesRepo.agreementStateOfEntries(tx, actor.orgId, advances.map((a) => a.journalEntryId));
   const names = await salaryAdvancesRepo.personNames(tx, actor.orgId, advances.map((a) => a.recordedBy));
-  const lines = await salaryAdvancesRepo.historyLines(tx, actor.orgId, input.personId);
+  const lines = allLines;
   const rows: AdvanceHistoryRow[] = [];
   for (const l of lines) {
     const debit = money(l.debit);
@@ -446,7 +470,7 @@ export async function listSalaryAdvanceHistory(tx: Tx, actor: Actor, input: { pe
       rows.push({ ...base, kind: 'pay_run_voided', label: 'Pay run voided: given back', amount: debit });
     }
   }
-  return { rows, owed: await advanceBalanceOf(tx, actor.orgId, input.personId) };
+  return { rows, owed: await advanceBalanceOf(tx, actor.orgId, input.personId, visible) };
 }
 
 /** The store's recent advances for a manager (the list on the page). `approve_expense` at the store. */
