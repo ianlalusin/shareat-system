@@ -55,8 +55,8 @@ export default async function UsageRecordPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/inventory/usage?store=${record.storeId}`} className={NAV_LINK}>
-          ← Usage &amp; wastage
+        <Link data-screen-return href={`/inventory/usage?store=${record.storeId}`} className={NAV_LINK}>
+          Usage &amp; wastage
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {KIND_LABEL[record.kind] ?? record.kind} — {locationName}
@@ -162,7 +162,7 @@ export default async function UsageRecordPage({
       )}
 
       <Link href={`/inventory?store=${record.storeId}`} className={NAV_LINK}>
-        View stock on hand →
+        View stock on hand
       </Link>
     </Page>
   );

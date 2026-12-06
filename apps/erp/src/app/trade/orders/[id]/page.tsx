@@ -107,8 +107,8 @@ export default async function TradeOrderPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/trade/orders?store=${order.storeId}`} className="text-sm underline underline-offset-4">
-          ← Trade orders
+        <Link data-screen-return href={`/trade/orders?store=${order.storeId}`} className="text-sm underline underline-offset-4">
+          Trade orders
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {sellingStore?.name ?? '—'} → {isInternal ? (receivingStore?.name ?? '—') : customer.name}

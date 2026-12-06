@@ -205,7 +205,7 @@ describe('T-243 — readiness checks carry their own remedy link (DEF-216)', () 
     const checks = await withOrgPrincipal(orgA, (tx) => storeReadiness(tx, adminA, store!));
     expect(checks.find((c) => c.key === 'room')!.remedy).toEqual({
       href: `/inventory/locations?store=${storeId}`,
-      label: 'Add a stock room →',
+      label: 'Add a stock room',
     });
   });
 
@@ -215,7 +215,7 @@ describe('T-243 — readiness checks carry their own remedy link (DEF-216)', () 
     const checks = await withOrgPrincipal(orgA, (tx) => storeReadiness(tx, adminA, store!));
     expect(checks.find((c) => c.key === 'salesChannel')!.remedy).toEqual({
       href: `/settings/sales-channels?store=${storeId}`,
-      label: 'Add a sales channel →',
+      label: 'Add a sales channel',
     });
   });
 
@@ -225,7 +225,7 @@ describe('T-243 — readiness checks carry their own remedy link (DEF-216)', () 
     const checks = await withOrgPrincipal(orgA, (tx) => storeReadiness(tx, adminA, store!));
     expect(checks.find((c) => c.key === 'signIn')!.remedy).toEqual({
       href: '/staff',
-      label: 'Issue a PIN from Staff →',
+      label: 'Issue a PIN from Staff',
     });
   });
 

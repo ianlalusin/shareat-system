@@ -100,8 +100,8 @@ export default async function UserAccessPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <a href="/admin/users" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-          ← Users and roles
+        <a data-screen-return href="/admin/users" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+          Users and roles
         </a>
         <h1 className="mt-1 text-2xl font-semibold">{person.displayName}</h1>
         <p className="text-sm text-neutral-500 dark:text-neutral-400">

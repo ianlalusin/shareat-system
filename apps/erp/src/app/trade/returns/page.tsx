@@ -128,8 +128,8 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
         The goods come back, and the customer holds a credit or takes cash. A return from one of our own stores
         to the commissary is never a credit.
       </>} actions={
-        <Link href="/trade/orders" className="text-sm underline underline-offset-4">
-          ← Trade orders
+        <Link data-screen-return href="/trade/orders" className="text-sm underline underline-offset-4">
+          Trade orders
         </Link>
       } />
 

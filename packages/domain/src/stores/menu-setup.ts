@@ -43,7 +43,7 @@ export async function storeMenuSetup(tx: Tx, actor: Actor, input: { storeId: str
       kind: 'manual',
       blocking: false,
       detail: priced > 0 ? `${plural(priced, 'item size', 'item sizes')} priced here.` : 'Nothing is priced at this store yet, so the till has nothing to sell.',
-      remedy: { href: `${MENU_SETUP_ROUTE.prices}${q}`, label: 'Set prices →' },
+      remedy: { href: `${MENU_SETUP_ROUTE.prices}${q}`, label: 'Set prices' },
     },
     {
       key: 'hours',
@@ -52,7 +52,7 @@ export async function storeMenuSetup(tx: Tx, actor: Actor, input: { storeId: str
       kind: 'manual',
       blocking: false,
       detail: dayparts > 0 ? `${plural(dayparts, 'set of hours', 'sets of hours')}, like Lunch and Dinner.` : 'No lunch or dinner hours yet. Without them every price applies all day.',
-      remedy: { href: `${MENU_SETUP_ROUTE.hours}${q}`, label: 'Set menu hours →' },
+      remedy: { href: `${MENU_SETUP_ROUTE.hours}${q}`, label: 'Set menu hours' },
     },
     {
       key: 'kitchen',
@@ -66,7 +66,7 @@ export async function storeMenuSetup(tx: Tx, actor: Actor, input: { storeId: str
           : stations === 0
             ? 'No kitchen station yet, so an order has no screen or slip to go to.'
             : 'Stations exist but no item is routed to one yet.',
-      remedy: { href: `${MENU_SETUP_ROUTE.kitchen}${q}`, label: 'Set up the kitchen →' },
+      remedy: { href: `${MENU_SETUP_ROUTE.kitchen}${q}`, label: 'Set up the kitchen' },
     },
     {
       key: 'tables',
@@ -75,7 +75,7 @@ export async function storeMenuSetup(tx: Tx, actor: Actor, input: { storeId: str
       kind: 'manual',
       blocking: false,
       detail: tables > 0 ? `${plural(tables, 'table', 'tables')}.` : 'No tables yet. Add them in the Tables section further down this page.',
-      remedy: { href: `/admin/stores/${storeId}`, label: 'Add tables →' },
+      remedy: { href: `/admin/stores/${storeId}`, label: 'Add tables' },
     },
     {
       key: 'refill',
@@ -84,7 +84,7 @@ export async function storeMenuSetup(tx: Tx, actor: Actor, input: { storeId: str
       kind: 'manual',
       blocking: false,
       detail: refillSet ? 'This store has its own refill timings.' : 'Not set yet: the company defaults apply (60 seconds between refills, 10 minutes in the kitchen, 20 for the first serving).',
-      remedy: { href: `${MENU_SETUP_ROUTE.refill}${q}`, label: 'Set refill rules →' },
+      remedy: { href: `${MENU_SETUP_ROUTE.refill}${q}`, label: 'Set refill rules' },
     },
     {
       key: 'tablet',
@@ -93,7 +93,7 @@ export async function storeMenuSetup(tx: Tx, actor: Actor, input: { storeId: str
       kind: 'manual',
       blocking: false,
       detail: tablets > 0 ? `${plural(tablets, 'tablet', 'tablets')} paired.` : 'No tablet is paired to this store yet.',
-      remedy: { href: MENU_SETUP_ROUTE.tablets, label: 'Set up a tablet →' },
+      remedy: { href: MENU_SETUP_ROUTE.tablets, label: 'Set up a tablet' },
     },
   ];
 }

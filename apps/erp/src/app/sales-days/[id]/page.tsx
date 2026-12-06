@@ -168,11 +168,11 @@ export default async function SalesDayDetailPage({
     <Page view="detail" sectioned density="table">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <a
+          <a data-screen-return
             href={`/sales-days?${carry.toString()}`}
             className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}
           >
-            ← All sales days
+            All sales days
           </a>
           <h1 className="mt-1 text-2xl font-semibold">{formatBusinessDayLong(day.businessDate)}</h1>
           <PageDescription>
@@ -206,7 +206,7 @@ export default async function SalesDayDetailPage({
           a manager. Check each line against what POS says was sold, then post it. If nobody does, a draft made from POS sales is posted at
           the expected quantity at 2:00 p.m. the next day. This does not stop the day from being submitted or verified.{' '}
           <a href={`/inventory/usage?store=${day.storeId}`} className={NAV_LINK}>
-            Open the usage queue →
+            Open the usage queue
           </a>
         </Banner>
       )}

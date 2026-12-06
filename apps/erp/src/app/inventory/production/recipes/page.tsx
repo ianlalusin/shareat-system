@@ -49,8 +49,8 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
         <Link href={COOKBOOK_PATH} className={NAV_LINK}>
           Cookbook
         </Link>
-        <Link href="/inventory/production" className={NAV_LINK}>
-          ← Production
+        <Link data-screen-return href="/inventory/production" className={NAV_LINK}>
+          Production
         </Link>
       </LinkRowBar>
 

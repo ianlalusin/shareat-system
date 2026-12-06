@@ -36,8 +36,8 @@ export default async function ScorecardPage() {
   return (
     <Page density="wide">
       <div>
-        <Link href="/findings" className={NAV_LINK}>
-          ← Findings
+        <Link data-screen-return href="/findings" className={NAV_LINK}>
+          Findings
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">Responsiveness scorecard</h1>
         <PageDescription>

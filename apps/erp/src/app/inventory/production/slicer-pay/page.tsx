@@ -63,8 +63,8 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
         </>
       }
       actions={
-        <Link href={`/inventory/production?store=${storeId}`} className={NAV_LINK}>
-          ← Production
+        <Link data-screen-return href={`/inventory/production?store=${storeId}`} className={NAV_LINK}>
+          Production
         </Link>
       }
     >

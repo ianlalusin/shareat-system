@@ -140,7 +140,7 @@ export default async function ItemDetailPage({
     <Page view="detail" density="table">
       <div>
         <a data-screen-return href="/items" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-          ← Items
+          Items
         </a>
         {/* T-689: the item's ONE Edit button sits with its name; the cards below only read. */}
         <div className="mt-1 flex flex-wrap items-start justify-between gap-3">

@@ -34,8 +34,8 @@ export default async function InboundShipmentsPage({
           </>}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <Link href="/inventory/deliveries" className={NAV_LINK}>
-          ← Deliveries
+        <Link data-screen-return href="/inventory/deliveries" className={NAV_LINK}>
+          Deliveries
         </Link>
       </div>
 
