@@ -87,10 +87,10 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
         </label>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} disabled={!ready}>
+        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready}>
           {label}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" icon={null} onClick={() => setOpen(false)}>
           Cancel
         </Button>
       </div>

@@ -426,7 +426,7 @@ function StuckEvent({
               className="w-full"
             />
           </Field>
-          <Button type="submit" variant="danger" className="w-full sm:w-auto">
+          <Button type="submit" variant="danger" icon={null} className="w-full sm:w-auto">
             Discard
           </Button>
         </CheckedForm>

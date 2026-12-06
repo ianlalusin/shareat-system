@@ -322,7 +322,7 @@ function ShortDay({ day, locked }: { day: Day; locked: boolean }) {
           <Button type="submit" name="shortDecision" value="deduct" variant={day.shortDecision === 'deduct' ? 'primary' : 'secondary'} disabled={locked}>
             Deduct
           </Button>
-          <Button type="submit" name="shortDecision" value="approved" variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} disabled={locked}>
+          <Button type="submit" name="shortDecision" value="approved" variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} disabled={locked} icon={null}>
             Approve early out
           </Button>
         </div>

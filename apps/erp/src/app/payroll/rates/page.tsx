@@ -64,7 +64,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
       <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-medium">Contributions (SSS, PhilHealth, Pag-IBIG)</h2>
-          <FormModal trigger="+ Add row" triggerVariant="secondary" triggerLabel="Add a contribution row" title="Add a contribution row" size="lg">
+          <FormModal trigger="+ Add row" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a contribution row" title="Add a contribution row" size="lg">
             <StatutoryRateForm />
           </FormModal>
         </div>
@@ -89,13 +89,13 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <Badge tone="warning" label="Not yet approved" />
                     <form action={confirmStatutoryRateAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <Button type="submit" variant="secondary">
+                      <Button type="submit" variant="secondary" icon={null}>
                         Approve
                       </Button>
                     </form>
                     <form action={discardStatutoryRateAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <Button type="submit" variant="secondary">
+                      <Button type="submit" variant="secondary" icon={null}>
                         Discard
                       </Button>
                     </form>
@@ -111,7 +111,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
       <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-medium">Withholding tax tables</h2>
-          <FormModal trigger="+ Add table" triggerVariant="secondary" triggerLabel="Add a withholding table" title="Add a withholding table" size="md">
+          <FormModal trigger="+ Add table" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a withholding table" title="Add a withholding table" size="md">
             <CheckedForm rules={PAYROLL_BRACKET_SET_RULES} action={addWithholdingBracketSetAction}>
               <FormGrid layout="fields">
                 <Field label="Pay frequency" width="code">
@@ -161,14 +161,14 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <form action={confirmWithholdingBracketSetAction}>
                       <input type="hidden" name="frequency" value={b.frequency} />
                       <input type="hidden" name="effectiveFrom" value={b.effectiveFrom} />
-                      <Button type="submit" variant="secondary">
+                      <Button type="submit" variant="secondary" icon={null}>
                         Approve
                       </Button>
                     </form>
                     <form action={discardWithholdingBracketSetAction}>
                       <input type="hidden" name="frequency" value={b.frequency} />
                       <input type="hidden" name="effectiveFrom" value={b.effectiveFrom} />
-                      <Button type="submit" variant="secondary">
+                      <Button type="submit" variant="secondary" icon={null}>
                         Discard
                       </Button>
                     </form>
@@ -189,7 +189,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
               for a store refuses until it has a confirmed minimum wage.
             </HelpTip>
           </div>
-          <FormModal trigger="+ Add wage" triggerVariant="secondary" triggerLabel="Add a minimum wage" title="Add a minimum wage" size="sm">
+          <FormModal trigger="+ Add wage" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a minimum wage" title="Add a minimum wage" size="sm">
             <CheckedForm rules={PAYROLL_MIN_WAGE_RULES} action={addMinimumWageAction}>
               <FormGrid layout="fields">
                 <Field label="Store" width="name">
@@ -237,13 +237,13 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <Badge tone="warning" label="Not yet approved" />
                     <form action={confirmMinimumWageAction}>
                       <input type="hidden" name="id" value={m.id} />
-                      <Button type="submit" variant="secondary">
+                      <Button type="submit" variant="secondary" icon={null}>
                         Approve
                       </Button>
                     </form>
                     <form action={discardMinimumWageAction}>
                       <input type="hidden" name="id" value={m.id} />
-                      <Button type="submit" variant="secondary">
+                      <Button type="submit" variant="secondary" icon={null}>
                         Discard
                       </Button>
                     </form>
