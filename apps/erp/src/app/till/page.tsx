@@ -76,7 +76,7 @@ export default async function TillPage({
         </PageDescription>
       </div>
 
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
           <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Store</span>
           <Select name="store" defaultValue={storeId} className="w-full">
@@ -96,12 +96,12 @@ export default async function TillPage({
       {open ? (
         <OpenShift view={open} storeId={storeId} accounts={accounts} />
       ) : (
-        <section className="space-y-3 rounded-lg border border-dashed border-neutral-300 p-5 dark:border-neutral-700">
+        <section className="space-y-4 rounded-lg border border-dashed border-neutral-300 p-4 dark:border-neutral-700">
           <h2 className="text-sm font-medium">Nobody is holding this till</h2>
           <p className="max-w-2xl text-xs text-neutral-500">
             A store can have only one open shift at a time. Two open shifts would mean two people think they hold the same cash.
           </p>
-          <CheckedForm rules={TILL_OPEN_SHIFT_RULES} action={openShiftAction} className="space-y-3">
+          <CheckedForm rules={TILL_OPEN_SHIFT_RULES} action={openShiftAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>
             <Field label="Trading date" rule={TILL_OPEN_SHIFT_RULES.businessDate}>
@@ -126,10 +126,10 @@ export default async function TillPage({
       )}
 
       {/* ---------------------------------------------------------------- history */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">Recent shifts</h2>
         {recent.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+          <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
             No shift has been closed at this store yet.
           </p>
         ) : (
@@ -166,12 +166,12 @@ function OpenShift({
   const nextMoment = nextMomentFor(counts, accounts);
 
   return (
-    <section className="space-y-4 rounded-lg border border-success p-5">
+    <section className="space-y-4 rounded-lg border border-success p-4">
       <div className="flex flex-wrap items-baseline gap-2">
         <h2 className="text-sm font-medium">
           Shift {shift.shiftNo} — {formatBusinessDayLong(shift.businessDate)}
         </h2>
-        <span className="rounded bg-success-soft px-1.5 py-0.5 text-xs text-success">
+        <span className="rounded bg-success-soft px-2 py-0.5 text-xs text-success">
           Open
         </span>
         <span className="text-xs text-neutral-500">
@@ -183,7 +183,7 @@ function OpenShift({
       {counts.length > 0 && <CountTable counts={counts} />}
 
       {nextMoment && (
-      <form action={recordCountAction} className="space-y-3">
+      <form action={recordCountAction} className="space-y-4">
         <input type="hidden" name="storeId" value={storeId} />
         <input type="hidden" name="shiftId" value={shift.id} />
         <input type="hidden" name="moment" value={nextMoment} />
@@ -206,7 +206,7 @@ function OpenShift({
                 name={`count:${a.id}`}
                 inputMode="decimal"
                 placeholder="0.00"
-                className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
               />
             </label>
           ))}
@@ -218,7 +218,7 @@ function OpenShift({
       )}
 
       {closeCounts.length > 0 && (
-        <form action={closeShiftAction} className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+        <form action={closeShiftAction} className="flex flex-wrap items-end gap-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="shiftId" value={shift.id} />
           <Input name="notes" placeholder="Handover notes (optional)" className="w-full min-w-0 flex-1 basis-64" />
@@ -247,12 +247,12 @@ function ClosedShift({
   const settled = counts.filter((c) => c.moment === 'close' && chargedLineIds.has(c.id));
 
   return (
-    <div className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+    <div className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="flex flex-wrap items-baseline gap-2">
         <span className="text-sm font-medium">
           Shift {shift.shiftNo} — {formatBusinessDayLong(shift.businessDate)}
         </span>
-        <span className="rounded bg-closed-soft px-1.5 py-0.5 text-xs text-closed">
+        <span className="rounded bg-closed-soft px-2 py-0.5 text-xs text-closed">
           {statusLabel(shift.status)}
         </span>
         <span className="text-xs text-neutral-500">
@@ -265,7 +265,7 @@ function ClosedShift({
       {settled.map((c) => (
         <p
           key={c.id}
-          className="rounded border border-neutral-200 p-3 text-xs text-neutral-500 dark:border-neutral-800"
+          className="rounded border border-neutral-200 p-4 text-xs text-neutral-500 dark:border-neutral-800"
         >
           {peso(Math.abs(varianceOf(c)))} charged to a named person as an advance to that employee. Topping up the till from the office is a separate transfer.
         </p>
@@ -275,7 +275,7 @@ function ClosedShift({
         <form
           key={c.id}
           action={chargeShortageAction}
-          className="flex flex-wrap items-end gap-2 rounded border border-danger p-3"
+          className="flex flex-wrap items-end gap-2 rounded border border-danger p-4"
         >
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="countLineId" value={c.id} />
@@ -310,10 +310,10 @@ function CountTable({ counts }: { counts: TillCountRow[] }) {
       <table className="w-full min-w-[34rem] text-sm">
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">
-            <th className="py-1 pr-3 font-medium">Moment</th>
-            <th className="py-1 pr-3 font-medium">Pocket</th>
-            <th className="py-1 pr-3 text-right font-medium">Counted</th>
-            <th className="py-1 pr-3 text-right font-medium">Expected</th>
+            <th className="py-1 pr-4 font-medium">Moment</th>
+            <th className="py-1 pr-4 font-medium">Pocket</th>
+            <th className="py-1 pr-4 text-right font-medium">Counted</th>
+            <th className="py-1 pr-4 text-right font-medium">Expected</th>
             <th className="py-1 font-medium">Variance</th>
           </tr>
         </thead>
@@ -322,18 +322,18 @@ function CountTable({ counts }: { counts: TillCountRow[] }) {
             const v = varianceOf(c);
             return (
               <tr key={c.id} className="border-t border-neutral-200 dark:border-neutral-800">
-                <td className="py-1.5 pr-3 text-xs text-neutral-500">{c.moment === 'open' ? 'Opening' : 'Closing'}</td>
-                <td className="py-1.5 pr-3">
+                <td className="py-2 pr-4 text-xs text-neutral-500">{c.moment === 'open' ? 'Opening' : 'Closing'}</td>
+                <td className="py-2 pr-4">
                   {c.moneyAccountName}
                 </td>
-                <td className="py-1.5 pr-3 text-right font-mono tabular-nums">
+                <td className="py-2 pr-4 text-right font-mono tabular-nums">
                   {peso(Number(c.counted))}
                 </td>
-                <td className="py-1.5 pr-3 text-right font-mono tabular-nums text-neutral-500">
+                <td className="py-2 pr-4 text-right font-mono tabular-nums text-neutral-500">
                   {peso(Number(c.expected))}
                 </td>
                 <td
-                  className={`py-1.5 text-xs ${
+                  className={`py-2 text-xs ${
                     v === 0
                       ? 'text-neutral-500'
                       : v < 0

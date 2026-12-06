@@ -221,7 +221,7 @@ export default async function SalesDayDetailPage({
       {/* busiest-first: the Submit / Verify & post action row (the card a manager acts on), then the read-only panels (T-683). */}
       <section className="grid gap-4 md:grid-cols-2">
         {day.status === 'open' && (
-          <form action={submitSalesDayAction} className="space-y-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+          <form action={submitSalesDayAction} className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             {hiddenIds}
             <DraftMark personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />
             <h2 className="font-medium">Submit</h2>
@@ -246,7 +246,7 @@ export default async function SalesDayDetailPage({
         )}
 
         {day.status === 'submitted' && can.verify && !can.ownBlocked && (
-          <form action={verifySalesDayAction} className="flex flex-col justify-between gap-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+          <form action={verifySalesDayAction} className="flex flex-col justify-between gap-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             {hiddenIds}
             <div>
               <h2 className="font-medium">Verify &amp; post</h2>
@@ -325,19 +325,19 @@ export default async function SalesDayDetailPage({
             <table className="w-full min-w-[520px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Channel</th>
-                  <th className="px-3 py-2 font-medium">Remittance</th>
-                  <th className="px-3 py-2 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2 font-medium">Channel</th>
+                  <th className="px-4 py-2 font-medium">Remittance</th>
+                  <th className="px-4 py-2 text-right font-medium">Amount</th>
                 </tr>
               </thead>
               <tbody>
                 {channels.map((c) => (
                   <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">{c.channelName}</td>
-                    <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
+                    <td className="px-4 py-2">{c.channelName}</td>
+                    <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
                       {c.isRemittedDaily ? 'reaches the till' : `settles later → ${accountLabel(c.receivableAccountCode)}`}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-4 py-2 text-right tabular-nums">
                       {/* ⭐ "confirmed no sales" is a different claim from a blank, and from a zero. */}
                       {c.noSales ? (
                         <span className="text-xs italic text-neutral-500 dark:text-neutral-400">
@@ -381,26 +381,26 @@ export default async function SalesDayDetailPage({
       )}
 
       {isFeedDay && day.status === 'verified' && (corrections.length > 0 || drift) && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <h2 className="font-medium">Corrections</h2>
           {corrections.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 text-left dark:border-neutral-800">
-                    <th className="px-3 py-2 font-medium">Dated</th>
-                    <th className="px-3 py-2 font-medium">Reason</th>
-                    <th className="px-3 py-2 font-medium">Posted by</th>
-                    <th className="px-3 py-2 font-medium">Entry</th>
+                    <th className="px-4 py-2 font-medium">Dated</th>
+                    <th className="px-4 py-2 font-medium">Reason</th>
+                    <th className="px-4 py-2 font-medium">Posted by</th>
+                    <th className="px-4 py-2 font-medium">Entry</th>
                   </tr>
                 </thead>
                 <tbody>
                   {corrections.map((c) => (
                     <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-3 py-2">{formatBusinessDayLong(c.entryDate)}</td>
-                      <td className="px-3 py-2">{c.reason}</td>
-                      <td className="px-3 py-2">{personName(persons, c.postedBy)}</td>
-                      <td className="px-3 py-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">{c.journalEntryId}</td>
+                      <td className="px-4 py-2">{formatBusinessDayLong(c.entryDate)}</td>
+                      <td className="px-4 py-2">{c.reason}</td>
+                      <td className="px-4 py-2">{personName(persons, c.postedBy)}</td>
+                      <td className="px-4 py-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">{c.journalEntryId}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -414,7 +414,7 @@ export default async function SalesDayDetailPage({
             </p>
           )}
           {drift && can.verify && (
-            <CheckedForm rules={SALES_DAY_CORRECTION_RULES} action={postPosCorrectionAction} className="flex flex-wrap items-end gap-3">
+            <CheckedForm rules={SALES_DAY_CORRECTION_RULES} action={postPosCorrectionAction} className="flex flex-wrap items-end gap-4">
               {hiddenIds}
               <input type="hidden" name="feedId" value={drift.latestFeedId} />
               <Field label="Dated" rule={SALES_DAY_CORRECTION_RULES.entryDate}>
@@ -476,7 +476,7 @@ export default async function SalesDayDetailPage({
       )}
 
       {platformChannels.length > 0 && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <h2 className="font-medium">Platform sales</h2>
           <p className="text-neutral-600 dark:text-neutral-400">
             Orders that were not rung through POS. They are added to this day when it is verified. Leave a box blank for
@@ -528,7 +528,7 @@ export default async function SalesDayDetailPage({
                 {platformFields}
               </EditableRecord>
             ) : (
-              <CheckedForm rules={SALES_DAY_EDIT_RULES} action={editSalesDayAction} className="space-y-3">
+              <CheckedForm rules={SALES_DAY_EDIT_RULES} action={editSalesDayAction} className="space-y-4">
                 <input type="hidden" name="storeId" value={sp.store ?? ''} />
                 <input type="hidden" name="salesDayId" value={day.id} />
                 <input type="hidden" name="platform" value="1" />
@@ -549,7 +549,7 @@ export default async function SalesDayDetailPage({
       )}
 
       {unverified && !isPosReceiptsDay && can.void && (
-        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="space-y-3 rounded-lg border border-danger p-4 text-sm">
+        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="space-y-4 rounded-lg border border-danger p-4 text-sm">
           {hiddenIds}
           <h2 className="font-medium text-danger">Withdraw this unverified day</h2>
           <p className="text-neutral-600 dark:text-neutral-400">
@@ -573,7 +573,7 @@ export default async function SalesDayDetailPage({
       )}
 
       {day.status === 'verified' && !isPosReceiptsDay && can.void && (
-        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="space-y-3 rounded-lg border border-danger p-4 text-sm">
+        <CheckedForm rules={SALES_DAY_VOID_RULES} action={voidSalesDayAction} className="space-y-4 rounded-lg border border-danger p-4 text-sm">
           {hiddenIds}
           <h2 className="font-medium text-danger">Void (reverses the posting)</h2>
           <p className="text-neutral-600 dark:text-neutral-400">
@@ -604,26 +604,26 @@ function LedgerTable({ lines }: { lines: EntryLine[] }) {
       <table className="w-full min-w-[560px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">#</th>
-            <th className="px-3 py-2 font-medium">Account</th>
-            <th className="px-3 py-2 font-medium">Party</th>
-            <th className="px-3 py-2 text-right font-medium">Debit</th>
-            <th className="px-3 py-2 text-right font-medium">Credit</th>
+            <th className="px-4 py-2 font-medium">#</th>
+            <th className="px-4 py-2 font-medium">Account</th>
+            <th className="px-4 py-2 font-medium">Party</th>
+            <th className="px-4 py-2 text-right font-medium">Debit</th>
+            <th className="px-4 py-2 text-right font-medium">Credit</th>
           </tr>
         </thead>
         <tbody>
           {lines.map((l) => (
             <tr key={l.lineNo} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-              <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">{l.lineNo}</td>
-              <td className="px-3 py-2">{accountCodeAndName(l.accountCode)}</td>
-              <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
+              <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{l.lineNo}</td>
+              <td className="px-4 py-2">{accountCodeAndName(l.accountCode)}</td>
+              <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
                 {l.partyType ? `${l.partyType}:${l.partyId}` : '—'}
               </td>
               {/* Blank, not ₱0.00 — compared numerically because Postgres returns "0.00". */}
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-4 py-2 text-right tabular-nums">
                 {Number(l.debit) === 0 ? '' : formatMoney(money(l.debit))}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-4 py-2 text-right tabular-nums">
                 {Number(l.credit) === 0 ? '' : formatMoney(money(l.credit))}
               </td>
             </tr>
@@ -637,15 +637,15 @@ function LedgerTable({ lines }: { lines: EntryLine[] }) {
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-      <h2 className="mb-3 font-medium">{title}</h2>
-      <dl className="space-y-1.5">{children}</dl>
+      <h2 className="mb-2 font-medium">{title}</h2>
+      <dl className="space-y-2">{children}</dl>
     </div>
   );
 }
 
 function Row({ label, value, strong }: { label: string; value: React.ReactNode; strong?: boolean }) {
   return (
-    <div className={`flex justify-between gap-4 ${strong ? 'border-t border-neutral-200 pt-1.5 font-medium dark:border-neutral-800' : ''}`}>
+    <div className={`flex justify-between gap-4 ${strong ? 'border-t border-neutral-200 pt-2 font-medium dark:border-neutral-800' : ''}`}>
       <dt className="text-neutral-500 dark:text-neutral-400">{label}</dt>
       <dd className="text-right tabular-nums">{value}</dd>
     </div>

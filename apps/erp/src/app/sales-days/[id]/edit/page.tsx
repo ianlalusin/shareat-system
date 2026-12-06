@@ -152,7 +152,7 @@ export default async function EditSalesDayPage({
 
       <FlashBanner flash={sp} />
 
-      <CheckedForm rules={SALES_DAY_EDIT_RULES} action={editSalesDayAction} className="space-y-6 text-sm">
+      <CheckedForm rules={SALES_DAY_EDIT_RULES} action={editSalesDayAction} className="space-y-4 text-sm">
         <input type="hidden" name="storeId" value={day.storeId} />
         <input type="hidden" name="salesDayId" value={day.id} />
         <SalesDayForm

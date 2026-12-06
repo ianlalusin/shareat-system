@@ -60,9 +60,9 @@ function Figure({ label, value, note, large = false }: { readonly label: string;
  */
 function AmountList({ rows, columns = false }: { readonly rows: readonly { readonly label: string; readonly amount: string }[]; readonly columns?: boolean }) {
   return (
-    <dl className={`overflow-hidden rounded-[20px] border border-surface-border ${columns ? 'sm:grid sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3' : ''}`}>
+    <dl className={`overflow-hidden rounded-[20px] border border-surface-border ${columns ? 'sm:grid sm:grid-cols-2 sm:gap-x-4 lg:grid-cols-3' : ''}`}>
       {rows.map((r, i) => (
-        <div key={`${r.label}-${i}`} className="flex items-baseline justify-between gap-4 border-b border-surface-border px-3 py-2 last:border-b-0">
+        <div key={`${r.label}-${i}`} className="flex items-baseline justify-between gap-4 border-b border-surface-border px-4 py-2 last:border-b-0">
           <dt className="min-w-0">{r.label}</dt>
           {/* a figure stays whole ("-" never alone on a line); only a sentence in the amount place may wrap */}
           <dd className={`text-right tabular-nums ${r.amount.length <= 16 ? 'shrink-0 whitespace-nowrap' : 'min-w-0'}`}>{r.amount}</dd>
@@ -77,7 +77,7 @@ function LineItems({ items }: { readonly items: readonly { readonly title: strin
   return (
     <ul className="space-y-2">
       {items.map((it, i) => (
-        <li key={`${it.title}-${it.amount}-${i}`} className="rounded-[20px] border border-surface-border px-3 py-2">
+        <li key={`${it.title}-${it.amount}-${i}`} className="rounded-[20px] border border-surface-border px-4 py-2">
           <div className="flex items-baseline justify-between gap-4">
             <span className="min-w-0 font-medium">{it.title}</span>
             <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{it.amount}</span>
@@ -103,7 +103,7 @@ export function ChargeList({ charges, filters, lineId }: { readonly charges: rea
       {charges.map((c) => {
         const st = chargeStateWord(c.state);
         return (
-          <li key={c.otherLineId} className="space-y-1 rounded-[20px] border border-surface-border px-3 py-2">
+          <li key={c.otherLineId} className="space-y-1 rounded-[20px] border border-surface-border px-4 py-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
               <span className="min-w-0 font-medium">
                 {noteText(c.description) || 'Charge'}
@@ -160,13 +160,13 @@ export function DayDetail({
   const grab = detail.platform === 'grab';
 
   return (
-    <section className="space-y-5 rounded-[20px] border border-surface-border p-4 md:p-5" aria-label="Day detail">
+    <section className="space-y-4 rounded-[20px] border border-surface-border p-4 md:p-4" aria-label="Day detail">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h2 className="text-lg font-semibold">
             {detail.storeName}, {platformWord(detail.platform)}, {shortDate(detail.salesDate)}
           </h2>
-          <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex flex-wrap items-center gap-2">
             <Badge tone={state.tone} label={state.label} />
             {detail.changedSinceBooked ? <Badge tone="warning" label="Changed since it was booked" /> : null}
           </span>
@@ -179,7 +179,7 @@ export function DayDetail({
 
       <div className="space-y-2">
         <h3 className="font-medium">Does the file match what staff recorded?</h3>
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Figure label="Figure in the file" value={peso(detail.fileFigure)} />
           <Figure label="Staff recorded" value={detail.staffFigure === null ? 'Not recorded yet' : peso(detail.staffFigure)} />
           <Figure label="Difference" value={detail.difference === null ? 'Not known yet' : peso(detail.difference)} note={detail.difference === null ? undefined : differenceWords(detail.difference)} large={detail.differenceLarge} />
@@ -206,7 +206,7 @@ export function DayDetail({
           {detail.blockers.length === 0 ? (
             <p className="text-sm">Nothing. This day is ready.</p>
           ) : (
-            <ul className="list-disc space-y-1 pl-5 text-sm">
+            <ul className="list-disc space-y-1 pl-4 text-sm">
               {detail.blockers.map((b) => (
                 <li key={b.sentence}>{b.sentence}</li>
               ))}
@@ -250,7 +250,7 @@ export function DayDetail({
             {detail.earlierCharges.map((e, i) => {
               const st = earlierChargeWord(e.netted, detail.blockers.length > 0);
               return (
-                <li key={i} className="space-y-1 rounded-[20px] border border-surface-border px-3 py-2">
+                <li key={i} className="space-y-1 rounded-[20px] border border-surface-border px-4 py-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                     <span className="min-w-0 font-medium">
                       {e.invoiceNumber ? `Invoice ${e.invoiceNumber}` : 'An earlier invoice'}, document {e.document}
@@ -290,7 +290,7 @@ export function DayDetail({
             <FormModal trigger={<span>Change</span>} triggerLabel="Change the loan allocation" triggerVariant="secondary" title="Change the loan allocation"
               description={`Choose which loan each part of the loan payment belongs to. The amounts must add up to ${peso(deductionTotal)}. Leave a pair empty to skip it.`}
             >
-              <form action={overrideLoanAllocationAction} className="space-y-3">
+              <form action={overrideLoanAllocationAction} className="space-y-4">
                 <input type="hidden" name="lineId" value={detail.lineId} />
                 <FilterFields filters={filters} />
                 {[...deductions.map(() => ''), ''].map((_, i) => (
@@ -343,7 +343,7 @@ export function DayDetail({
                 <CheckedForm
                   rules={SETTLEMENT_DIFFERENCE_RULES}
                   action={approveDayAction}
-                  className="space-y-2 rounded-[20px] border border-warning bg-warning-soft p-3 text-warning-ink [&>p[role=status]]:hidden"
+                  className="space-y-2 rounded-[20px] border border-warning bg-warning-soft p-4 text-warning-ink [&>p[role=status]]:hidden"
                 >
                   <p className="text-sm">
                     {ack.sign === 'short' ? (

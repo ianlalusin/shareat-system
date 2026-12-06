@@ -788,7 +788,7 @@ describe('OW1 — a recent platform_paid row shows "Platform paid"; a null-dispo
     // resolved, so both land in "Recent history" — its Disposition <td> is the only column on this
     // page sharing this exact class string (the OPEN table's Order-ref column shares it too, but
     // this fixture's `open: []` keeps that table off the page).
-    const dispositionCells = [...html.matchAll(/<td class="px-3 py-2 text-neutral-600 dark:text-neutral-400">([\s\S]*?)<\/td>/g)].map(
+    const dispositionCells = [...html.matchAll(/<td class="px-4 py-2 text-neutral-600 dark:text-neutral-400">([\s\S]*?)<\/td>/g)].map(
       (m) => stripTags(m[1]!),
     );
     expect(dispositionCells, 'expected one Disposition cell per recent row').toHaveLength(2);

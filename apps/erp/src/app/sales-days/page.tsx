@@ -149,32 +149,32 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Date</th>
-                <th className="px-3 py-2 font-medium">Store</th>
-                <th className="px-3 py-2 text-right font-medium">Total</th>
-                <th className="px-3 py-2 text-right font-medium">Cash</th>
-                <th className="px-3 py-2 text-right font-medium">Online</th>
-                <th className="px-3 py-2 font-medium">Source</th>
-                <th className="px-3 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">Date</th>
+                <th className="px-4 py-2 font-medium">Store</th>
+                <th className="px-4 py-2 text-right font-medium">Total</th>
+                <th className="px-4 py-2 text-right font-medium">Cash</th>
+                <th className="px-4 py-2 text-right font-medium">Online</th>
+                <th className="px-4 py-2 font-medium">Source</th>
+                <th className="px-4 py-2 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
               {days.map((d) => (
                 <LinkRow key={d.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-2 font-mono">
+                  <td className="px-4 py-2 font-mono">
                     <RowLink href={`/sales-days/${d.id}?${carry.toString()}`}>
                       {formatBusinessDayLong(d.businessDate)}
                     </RowLink>
                   </td>
-                  <td className="px-3 py-2">{storeById.get(d.storeId)?.code ?? d.storeId}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(d.totalSales))}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(d.cashCollected))}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatMoney(money(d.onlineCollected))}</td>
+                  <td className="px-4 py-2">{storeById.get(d.storeId)?.code ?? d.storeId}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(d.totalSales))}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(d.cashCollected))}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{formatMoney(money(d.onlineCollected))}</td>
                   {/* Provenance: a pulled figure and a typed one are not equally trustworthy. */}
-                  <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  <td className="px-4 py-2 text-xs text-neutral-500 dark:text-neutral-400">
                     {d.source === 'legacy_typed' ? 'Typed' : 'POS'}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2">
                     <Badge status={d.status} />
                   </td>
                 </LinkRow>

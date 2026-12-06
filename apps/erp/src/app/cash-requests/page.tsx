@@ -100,7 +100,7 @@ export default async function CashRequestsPage({
                 {/* raw <input>: t343-s5-5v-number-boxes.test.ts scans the source for this tag */}
                 <input
                   {...nativeAttrs(CASH_REQUEST_CREATE_RULES.amount)}
-                  className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                  className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                 />
               </Field>
               <Field label="Date" rule={CASH_REQUEST_CREATE_RULES.on}>
@@ -121,7 +121,7 @@ export default async function CashRequestsPage({
 
       <FlashBanner flash={sp} fieldLabels={{ store: 'Store', 'requested-for': 'Who holds the money' }} />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <div className="text-xs text-neutral-500 dark:text-neutral-400">
             Cash still held by staff, across {open.length} {open.length === 1 ? 'request' : 'requests'}
@@ -140,14 +140,14 @@ export default async function CashRequestsPage({
           <table aria-label="Cash requests" className="w-full min-w-[900px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Purpose</th>
-                <th className="px-3 py-2 font-medium">Holder</th>
-                <th className="px-3 py-2 font-medium">Store</th>
-                <th className="px-3 py-2 font-medium">Asked</th>
-                <th className="px-3 py-2 text-right font-medium">Released</th>
-                <th className="px-3 py-2 text-right font-medium">Spent</th>
-                <th className="px-3 py-2 text-right font-medium">Still out</th>
-                <th className="px-3 py-2 font-medium">State</th>
+                <th className="px-4 py-2 font-medium">Purpose</th>
+                <th className="px-4 py-2 font-medium">Holder</th>
+                <th className="px-4 py-2 font-medium">Store</th>
+                <th className="px-4 py-2 font-medium">Asked</th>
+                <th className="px-4 py-2 text-right font-medium">Released</th>
+                <th className="px-4 py-2 text-right font-medium">Spent</th>
+                <th className="px-4 py-2 text-right font-medium">Still out</th>
+                <th className="px-4 py-2 font-medium">State</th>
               </tr>
             </thead>
             <tbody>
@@ -163,7 +163,7 @@ export default async function CashRequestsPage({
                       dormant ? 'opacity-60' : ''
                     }`}
                   >
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <RowLink href={`/cash-requests/${r.id}`}>
                         {r.purpose}
                       </RowLink>
@@ -171,11 +171,11 @@ export default async function CashRequestsPage({
                         {formatBusinessDayLong(r.requestedOn)}
                       </div>
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       {personById.get(r.requestedFor)?.displayName ?? '—'}
                     </td>
-                    <td className="px-3 py-2">{storeById.get(r.storeId)?.code ?? '—'}</td>
-                    <td className="px-3 py-2 font-mono text-xs tabular-nums">
+                    <td className="px-4 py-2">{storeById.get(r.storeId)?.code ?? '—'}</td>
+                    <td className="px-4 py-2 font-mono text-xs tabular-nums">
                       {peso(r.requestedAmount)}
                       {/* ⚠️ Approved may differ from asked, deliberately — approving less is the
                           common case and approving more is allowed. Hiding the difference would
@@ -186,16 +186,16 @@ export default async function CashRequestsPage({
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(r.float.released)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(r.float.spent)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(r.float.outstanding)}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <Badge tone={statusTone(r.status)} label={STATUS_LABEL[r.status] ?? r.status} />
                     </td>
                   </LinkRow>

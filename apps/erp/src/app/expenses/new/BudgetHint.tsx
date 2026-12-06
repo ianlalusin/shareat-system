@@ -80,7 +80,7 @@ export function BudgetHint({ caps, periodKey }: { caps: BudgetCap[]; periodKey: 
         : 'border-neutral-200 bg-neutral-50 text-neutral-700 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300';
 
   return (
-    <div className={`rounded-lg border p-3 text-sm ${tone}`}>
+    <div className={`rounded-lg border p-4 text-sm ${tone}`}>
       <strong className="font-medium">{cap.label}</strong> — {peso(Number(cap.amount))} capped for{' '}
       {periodKey}, {peso(Number(cap.consumed))} spent, <strong>{peso(remaining)} left</strong>.
       {entered > 0 && (
