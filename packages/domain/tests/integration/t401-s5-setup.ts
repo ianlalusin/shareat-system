@@ -5,8 +5,7 @@
  * A world = one org, stores A (multi_room: Kitchen default, Display, Stockroom) and B (Kitchen), both LINKED to POS with tenders,
  * the whole of 2026 open for stock periods, a chart of accounts, and: admin (every store), manager (A and B), staff.
  * Stock items: Coke (retail, pcs), Cheese (raw, kg), Sauce (raw, pcs), Pork (raw, kg), Rice (raw, kg).
- * Menu variants are made raw (a menu item + default variant + a rule); links and switches are made raw too, so that a test
- * of the usage plan does not depend on linkPosV1Item / switchUsageSource (which are other tests' subject).
+ * Menu variants are made raw (a menu item + default variant + a rule); links are made raw too (T-685: the link writer, the usage-source switch and the plan are gone; the tables stay).
  */
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
@@ -200,13 +199,6 @@ export async function rawLink(w: World, storeId: string, posItemKey: string, var
   return row!.id;
 }
 
-/** A switch row, raw (the insert trigger stamps created_at = now()). */
-export async function rawSwitch(w: World, storeId: string, source: 'menu_rules' | 'v1_pos_map', reason: string | null = null, differenceCount: number | null = 0): Promise<void> {
-  await sql`
-    insert into menu_usage_source_switches (org_id, store_id, source, reason, difference_count, created_by)
-    values (${w.orgId}, ${storeId}, ${source}, ${reason}, ${differenceCount}, ${w.admin.personId})`;
-}
-
 /** A pos_item_maps row, raw (so a test of the plan does not depend on upsertPosItemMap). */
 export async function rawMap(
   w: World,
@@ -233,37 +225,6 @@ export async function refusalOf(run: () => Promise<unknown>): Promise<string | n
     throw e;
   }
 }
-
-// ---- the contract the BUILDER must meet (assumed by the tester; every name is in the tester's report) ---------------------
-import * as domainModule from '@shareat/domain';
-import * as dbModule from '@shareat/db';
-
-export interface SourceDifference {
-  /** business date 'YYYY-MM-DD' for a day-feed difference; null/undefined for a standing link-vs-map difference */
-  businessDate?: string | null;
-  posItemKey: string;
-  kind?: string;
-}
-export interface Comparison { differenceCount: number; differences: SourceDifference[] }
-export type UsageSource = 'v1_pos_map' | 'menu_rules';
-export const s5 = domainModule as unknown as {
-  linkPosV1Item(actor: Actor, input: { storeId: string; posItemKey: string; variantId: string; locationId?: string | null }, tx?: Tx): Promise<{ id: string }>;
-  unlinkPosV1Item(actor: Actor, input: { storeId: string; posItemKey: string }, tx?: Tx): Promise<unknown>;
-  seedLinkFromMap(actor: Actor, input: { storeId: string; posItemKey: string; variantId: string }, tx?: Tx): Promise<unknown>;
-  compareDepletionSources(actor: Actor, input: { storeId: string; days?: number }, tx?: Tx): Promise<Comparison>;
-  switchUsageSource(
-    actor: Actor,
-    input: { storeId: string; source: UsageSource; acceptDifferences?: boolean; reason?: string },
-    tx?: Tx,
-  ): Promise<unknown>;
-  setDepletionRule(actor: Actor, input: Record<string, unknown>, tx?: Tx): Promise<{ id: string }>;
-  cancelScheduledDepletionRule(actor: Actor, input: { id: string }, tx?: Tx): Promise<{ id: string }>;
-  setItemStatus(tx: Tx | null, actor: Actor, input: { itemId: string; status: 'active' | 'inactive' }): Promise<{ changed: boolean }>;
-};
-export const repoS5 = dbModule as unknown as {
-  menuRepo: { usageSourceInForce(tx: Tx, storeId: string): Promise<UsageSource> };
-  itemsRepo: { retireReadout(tx: Tx, orgId: string, itemId: string): Promise<{ activePosMaps: number; activeRecipes: number; activeMenuRules?: number }> };
-};
 
 export async function count(table: string, orgId: string): Promise<number> {
   // pos_usage_pull_lines has no org_id: count through its pulls

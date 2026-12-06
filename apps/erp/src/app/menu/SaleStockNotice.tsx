@@ -1,6 +1,6 @@
 /**
  * T-673 S3 - the one-line notice under the Menu header for the selected store: it either says this store lowers stock at each sale, or (when the organisation's
- * setting is On but this store is not covered yet) says the one thing missing and links to the page that fixes it. Setting Off = no notice at all.
+ * setting is On but this store's new POS is not live yet) says so and links to the page that fixes it. Setting Off = no notice at all.
  */
 import Link from 'next/link';
 import { Banner } from '@/components/ui';
@@ -18,16 +18,11 @@ export function SaleStockNotice({ status, storeId, storeName, canManageStores = 
       </Banner>
     );
   }
-  const usageSource = status.whyNot === 'usage_source';
   return (
     <Banner tone="info">
       <span data-sale-stock-notice="off">
-        {`Lower stock at each sale is On, but ${storeName} does not use it yet: ${usageSource ? 'its daily stock usage does not come from the menu rules.' : 'its new POS is not live yet.'} `}
-        {usageSource ? (
-          <Link href={`/menu/usage-source?store=${storeId}`} className={NAV_LINK}>
-            Switch the usage source
-          </Link>
-        ) : canManageStores ? (
+        {`Lower stock at each sale is On, but ${storeName} does not lower stock yet: its new POS is not live yet. `}
+        {canManageStores ? (
           <Link href={`/admin/stores/${storeId}`} className={NAV_LINK}>
             Go to the store page
           </Link>

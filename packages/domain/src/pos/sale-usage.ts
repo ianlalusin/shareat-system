@@ -18,16 +18,15 @@
  * A recipe line whose unit cannot be converted (only g<->kg, ml<->L) takes nothing off and is audited once per sale as `pos.sale_stock_needs_setup`
  * (the finding is one per store and item, however many sales).
  *
- * Applies only where `lowersStockAtEachSale` says so: the org flag `stock.lower_at_each_sale` on the sale's business date, the store's usage source
- * is the menu rules, and the store's new POS is live. The daily pull and the auto-post leave those store-days alone (usage-pull.ts, usage-auto-post.ts).
+ * Applies only where `lowersStockAtEachSale` says so: the org flag `stock.lower_at_each_sale` on the sale's business date and the store's new POS is live.
+ * The usage source is always the menu rules (T-685 retired the v1 item maps, the daily pull and the usage-source switch): no switch row is read.
  *
  * NOT exported from the domain barrel: it has no `authorize` (the sale's own `record_sale` gate stands for it), so it must not be reachable from an app.
  */
 import { can, type Actor } from '@shareat/auth';
 import { posMappingRepo, posV2Repo, storesRepo, stockLayersRepo, stockLedgerRepo, stockLocationsRepo, itemsRepo, type Tx } from '@shareat/db';
-import { businessDayRange, toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
-import { readPosRules } from '../business-rules/pos-rules';
 import { audit, businessDateOf } from './shared';
 import { consume } from '../stock/consume';
 import { postConsumption } from '../stock/consumption-posting';
@@ -37,7 +36,7 @@ import { cogsCategoryForItemKind } from '../stock/usage-records';
 import type { ConsumedLine } from '../stock/layers';
 import { addQuantity, compareQuantity, quantity, ZERO_QUANTITY, type Quantity } from '../stock/quantity';
 import { ruleValue } from '../business-rules/rules';
-import { ruleInForceAtSale, storeReadsMenuRules } from './depletion-source';
+import { ruleInForceAtSale } from './depletion-source';
 import { lowersStockAtEachSale } from './per-sale-gate';
 import { explodePosSales, type MapLookup, type RecipeLookup } from './plan';
 
@@ -46,23 +45,6 @@ export const SALE_STOCK_JOURNAL_SOURCE_TYPE = 'pos_sale_usage';
 
 // `lowersStockAtEachSale` lives in the leaf `per-sale-gate.ts` (T-673 S2: the stock ledger's hook asks it too); re-exported here so every existing caller is unchanged.
 export { lowersStockAtEachSale };
-
-/**
- * T-673 S1 fix: the FACT the pull and the auto-post go by. A store-day is left alone iff at least one per-sale stock movement exists for the store
- * on that business date, whatever the flag or the usage source say today. (Read as of NOW the flag got it wrong both ways: switched Off today, the
- * day's sales had already come off per sale and the pull took them again; switched on today, yesterday's pull was refused though nothing had been
- * taken.) If per-sale ran for only part of the day the whole day is still refused: count to correct the gap.
- */
-export async function stockLoweredAtSaleOnDay(tx: Tx, orgId: string, storeId: string, businessDate: string): Promise<boolean> {
-  // The business day does NOT start at midnight: a sale at 02:10 belongs to the day before (`startHourDate`, hour = `pos.business_day_start_hour`).
-  // Window the day the same way, or a 02:10 sale lands in the NEXT calendar day's window and the pull of its own day counts the same sales again.
-  const { businessDayStartHour } = await readPosRules(tx, orgId, businessDate);
-  const range = businessDayRange(businessDate as BusinessDate);
-  const shift = businessDayStartHour * 3_600_000;
-  const start = new Date(range.start.getTime() + shift);
-  const end = new Date(range.end.getTime() + shift);
-  return stockLedgerRepo.anyMovementOfSourceInRange(tx, storeId, SALE_STOCK_SOURCE_TYPE, start, end);
-}
 
 /** For the usage screen: does this store lower stock at each sale today? (A person who may not record stock movements here is simply told no.) */
 export async function storeLowersStockToday(tx: Tx, actor: Actor, storeId: string): Promise<boolean> {
@@ -74,10 +56,10 @@ export async function storeLowersStockToday(tx: Tx, actor: Actor, storeId: strin
 export interface SaleStockStatus {
   /** The org-wide "Lower stock at each sale" setting is On today. */
   readonly orgFlagOn: boolean;
-  /** This store lowers stock at each sale today (the setting is On AND its usage source is the menu rules AND its new POS is live). */
+  /** This store lowers stock at each sale today (the setting is On AND its new POS is live). */
   readonly lowers: boolean;
   /** When the setting is On but this store is not covered: the one thing missing. Null when it lowers, or the setting is Off. */
-  readonly whyNot: 'usage_source' | 'pos_not_live' | null;
+  readonly whyNot: 'pos_not_live' | null;
 }
 
 /** For the menu page: the store's answer to "does a sale lower stock itself?" and, when not, why. Read-only; the page gate is the control. */
@@ -85,7 +67,6 @@ export async function saleStockStatus(tx: Tx, orgId: string, storeId: string): P
   const businessDate = await businessDateOf(tx, orgId, storeId, undefined);
   const orgFlagOn = (await ruleValue(tx, orgId, 'stock.lower_at_each_sale', businessDate)).flag();
   if (!orgFlagOn) return { orgFlagOn: false, lowers: false, whyNot: null };
-  if (!(await storeReadsMenuRules(tx, storeId))) return { orgFlagOn, lowers: false, whyNot: 'usage_source' };
   const lowers = await lowersStockAtEachSale(tx, orgId, storeId, businessDate);
   return { orgFlagOn, lowers, whyNot: lowers ? null : 'pos_not_live' };
 }

@@ -1480,7 +1480,6 @@ export async function costBasisFor(
  */
 export interface RetireReadout {
   onHand: { storeName: string; quantity: string }[];
-  activePosMaps: number;
   activeRecipes: number;
   /** T-401 S5 (I27): menu depletion rules, in force or scheduled, that name this item (directly or through a recipe) on a variant with an active link at a store that now reads the menu rules. */
   activeMenuRules: number;
@@ -1496,10 +1495,6 @@ export async function retireReadout(tx: Tx, orgId: string, itemId: string): Prom
     having sum(m.quantity) <> 0
     order by s.name asc, s.id asc
   `)) as unknown as { store_name: string; quantity: string }[];
-  const maps = (await tx.execute(sql`
-    select count(*)::int as n from pos_item_maps
-    where org_id = ${orgId} and item_id = ${itemId} and status = 'active'
-  `)) as unknown as { n: number }[];
   const recipes = (await tx.execute(sql`
     select count(distinct r.id)::int as n from production_recipes r
     where r.org_id = ${orgId} and r.status = 'active'
@@ -1518,12 +1513,9 @@ export async function retireReadout(tx: Tx, orgId: string, itemId: string): Prom
            or r.id = (select r2.id from menu_depletion_rules r2
                       where r2.variant_id = r.variant_id and r2.effective_from <= now()
                       order by r2.effective_from desc, r2.created_at desc, r2.id desc limit 1))
-      and coalesce((select s.source from menu_usage_source_switches s where s.store_id = l.store_id
-                    order by s.created_at desc, s.id desc limit 1), 'v1_pos_map') = 'menu_rules'
   `)) as unknown as { n: number }[];
   return {
     onHand: stock.map((r) => ({ storeName: r.store_name, quantity: r.quantity })),
-    activePosMaps: Number(maps[0]?.n ?? 0),
     activeRecipes: Number(recipes[0]?.n ?? 0),
     activeMenuRules: Number(menuRules[0]?.n ?? 0),
   };

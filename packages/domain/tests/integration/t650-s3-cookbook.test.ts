@@ -8,10 +8,9 @@ import { afterAll, describe, expect, it } from 'vitest';
  * `requireUsableRuleTarget` refusing a kitchen recipe (the depletion test); the per-serving scale ignoring the portions (the depletion quantities).
  * The two CHECKs are the database's own: proven with raw SQL.
  */
-import { buildPlan, createProductionDraft, createRecipe, editRecipe, postProduction, setDepletionRule } from '@shareat/domain';
-import { closeDb, productionRepo } from '@shareat/db';
-import { planOnly } from './t401-s5-golden-scenario';
-import { asOrg, makeDay, rawLink, rawSwitch, rawVariant, sold, sql, stockUp, uid, world, type World } from './t401-s5-setup';
+import { createProductionDraft, createRecipe, editRecipe, explodePosSales, postProduction, setDepletionRule } from '@shareat/domain';
+import { closeDb, menuRepo, posMappingRepo, productionRepo } from '@shareat/db';
+import { asOrg, rawVariant, sql, uid, world, type World } from './t401-s5-setup';
 
 afterAll(async () => {
   await closeDb();
@@ -19,7 +18,6 @@ afterAll(async () => {
 });
 
 const SENTENCE = 'A cookbook recipe is not produced into stock; a dish that uses it takes its ingredients when sold.';
-void buildPlan;
 
 async function kitchenRecipe(w: World, over: { portions?: string; method?: string } = {}) {
   const name = `Fishcake ${uid('k')}`;
@@ -126,12 +124,17 @@ describe('T-650 S3 - the cookbook', () => {
     const v = await rawVariant(w, 'Fishcake');
     const rule = await setDepletionRule(w.admin, { variantId: v, mode: 'recipe', recipeId: k.id });
     expect(rule.id).toBeTruthy();
-    await rawLink(w, w.a.storeId, 'fishcake', v);
-    await rawSwitch(w, w.a.storeId, 'menu_rules', 'cookbook', 0);
-    await stockUp(w, w.a.storeId, w.a.kitchen, w.cheese, '10');
-    await stockUp(w, w.a.storeId, w.a.kitchen, w.rice, '10');
-    const d = await makeDay(w, w.a.storeId, '2026-08-20', sold([{ key: 'fishcake', qty: 4 }]));
-    const plan = await planOnly(w, w.a.storeId, d, w.a.kitchen);
+    // T-685: the plan is the per-sale maths (`explodePosSales`, the same function the per-sale writer uses), fed the rule in force and the recipe.
+    const inForce = (await asOrg(w.orgId, (tx) => menuRepo.rulesInForce(tx, w.orgId, [v]))).get(v)!;
+    const recipes = await asOrg(w.orgId, (tx) => posMappingRepo.getRecipesForExplosion(tx, w.orgId, [k.id]));
+    const plan = {
+      lines: explodePosSales({
+        posItems: [{ posItemKey: 'fishcake', posItemName: 'Fishcake', physicalQty: '4' }],
+        mapsByPosItemKey: new Map([['fishcake', { mode: inForce.mode, itemId: inForce.itemId, recipeId: inForce.recipeId, quantityPerSale: inForce.quantityPerSale, locationId: null }]]),
+        recipesById: new Map(recipes.filter((r) => r.status === 'active').map((r) => [r.id, { outputQuantity: r.outputQuantity, lines: r.lines }])),
+        defaultLocationId: w.a.kitchen,
+      }),
+    };
     const lines = plan.lines.filter((l) => l.posItemKey === 'fishcake').map((l) => ({ section: l.section, item: l.itemId, qty: l.quantity })).sort((a, b) => String(a.item).localeCompare(String(b.item)));
     expect(lines).toEqual(
       [

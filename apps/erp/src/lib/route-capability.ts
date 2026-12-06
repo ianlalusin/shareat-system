@@ -174,7 +174,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // Every word a screen under /inventory exists for: stock moves and receiving, rooms, thresholds, counts, usage and wastage (record and post), transfers, supplier returns, production, and their voids.
   '/inventory': [
     'record_stock_movement', 'record_wastage', 'receive_delivery', 'transfer_stock', 'void_transfer', 'record_supplier_return', 'void_supplier_return',
-    'set_item_threshold', 'manage_locations', 'open_count_session', 'commit_count', 'post_usage', 'void_usage_record', 'finalize_pos_usage_pull',
+    'set_item_threshold', 'manage_locations', 'open_count_session', 'commit_count', 'post_usage', 'void_usage_record',
     'post_production', 'edit_posted_production', 'void_production',
   ],
   '/till': ['record_till_count', 'resolve_till_variance'],

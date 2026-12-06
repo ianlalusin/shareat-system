@@ -81,7 +81,6 @@ export * from './deliveries/documents';
 export * from './deliveries/inter-entity';
 export * from './stock/usage-records';
 export * from './stock/usage-tolerance';
-export * from './stock/usage-auto-post';
 export * from './stock/usage-check-report';
 export * from './stock/count-workflow';
 export * from './commissary/outcome';
@@ -108,8 +107,6 @@ export * from './production/unit-conversion';
 export * from './production/cook-usage-view';
 // T-177 — POS item mapping and the daily usage pull.
 export * from './pos/plan';
-export * from './pos/item-map';
-export * from './pos/usage-pull';
 export * from './pos/depletion-source';
 export { storeLowersStockToday, saleStockStatus, stockLoweringToday, type SaleStockStatus } from './pos/sale-usage';
 // T-524 — the POS v2 domain (stands, orders, kitchen, per-line discounts, pay with a server recompute).
