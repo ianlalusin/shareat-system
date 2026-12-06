@@ -18,6 +18,7 @@ import { listReservationsForTablet, type ReservationView } from './reservations'
 import { listKitchenQueue, listOpenStands, listRefillableTables, listRefillQueue } from './sale';
 import { businessDateOf, readRules, requireStoreScope, type PosDeps } from './shared';
 import { soldOutToday } from './sold-out';
+import { listPendingChangeRequests } from './change-requests';
 import { readPosOfflineRules, readRefillSideMax } from '../business-rules/pos-rules';
 
 /** The POS capabilities the tablet greys its buttons by (the closed list of R7's `staff`). */
@@ -116,7 +117,7 @@ export function loadPosSnapshot(pairing: PosPairing, deps?: PosDeps): Promise<Po
 export type PosStateAnswer =
   | { status: 'forbidden' }
   | { status: 'not_modified' }
-  | { status: 'ok'; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null; /** T-654 S2: today's sold-out marks of the store, for a person who sells or asks for refills; null for the others. */ soldOut: { menuItemId: string; variantId: string | null }[] | null; /** The business day of `soldOut` (null when soldOut is). */ soldOutDate: string | null } };
+  | { status: 'ok'; body: { stateVersion: number; openStands: unknown[] | null; kitchenQueue: unknown[] | null; refillQueue: unknown[] | null; refillTables: unknown[] | null; /** T-681 S3: the pending change requests: full rows for a person who holds record_sale (the cashier list), just {sessionId, kind} for one who only asks for refills (a table badge); null for the rest. */ changeRequests: unknown[] | null; /** T-654 S2: today's sold-out marks of the store, for a person who sells or asks for refills; null for the others. */ soldOut: { menuItemId: string; variantId: string | null }[] | null; /** The business day of `soldOut` (null when soldOut is). */ soldOutDate: string | null } };
 
 /**
  * `since` is the version the screen already holds (-1 when it has none). Store scope is judged FIRST, so a 304 never confirms another store's version;
@@ -142,8 +143,12 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
     const refillQueue = (await can(tx, actor, 'request_pos_refill', at)) ? (await listRefillQueue(tx, actor, at)).tickets : null;
     // T-529: the open package tables, for a person who may ask for a refill or confirm heads.
     const refillTables = (await can(tx, actor, 'request_pos_refill', at)) || (await can(tx, actor, 'confirm_pos_heads', at)) ? (await listRefillableTables(tx, actor, at)).tables : null;
+    // T-681 S3: the cashier's list of pending change requests, and the servers' badges (the write bumps state_version, so one poll shows it).
+    const canDecide = await can(tx, actor, 'record_sale', at);
+    const pendingChanges = canDecide || (await can(tx, actor, 'request_pos_refill', at)) ? await listPendingChangeRequests(tx, actor, at) : null;
+    const changeRequests = pendingChanges === null ? null : canDecide ? pendingChanges : pendingChanges.map((r) => ({ sessionId: r.sessionId, kind: r.kind }));
     // T-654 S2: the store's sold-out marks of today, so every tablet greys the item within one poll (the mark bumps state_version).
     const soldToday = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? await soldOutToday(tx, actor.orgId, input.storeId) : null;
-    return { status: 'ok', body: { stateVersion, openStands, kitchenQueue, refillQueue, refillTables, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };
+    return { status: 'ok', body: { stateVersion, openStands, kitchenQueue, refillQueue, refillTables, changeRequests, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };
   });
 }

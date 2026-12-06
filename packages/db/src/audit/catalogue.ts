@@ -253,6 +253,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.heads_changed', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
   // T-671 S1: a manager opened a bill the server had not counted heads for (reason + approver in the payload).
   def('pos.heads_unlocked', 'order', 'high', 'store', 'table_sessions', 'T-671'),
+  // T-681 S3: a server asked for a guest-count or package change, and the cashier approved or rejected it (entity = the request; payload carries the table, the old and new value, the reason and who).
+  def('pos.change_requested', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
+  def('pos.change_approved', 'order', 'high', 'store', 'pos_change_requests', 'T-681'),
+  def('pos.change_rejected', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
@@ -557,7 +561,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.receipt_refunded', 'order', 'high', 'store', 'pos_orders', 'T-402', POS),
   def('pos.receipt_deleted', 'order', 'critical', 'store', 'pos_orders', 'T-402', POS),
   def('pos.guest_count_approved', 'order', 'normal', 'store', 'pos_orders', 'T-402', POS),
-  def('pos.package_change_approved', 'order', 'normal', 'store', 'pos_orders', 'T-402', POS),
+  // T-681 S4: no longer reserved; written when a cashier approves a package change (entity = the table session).
+  def('pos.package_change_approved', 'order', 'normal', 'store', 'table_sessions', 'T-681'),
   def('pos.payment_completed', 'order', 'low', 'store', 'pos_orders', 'T-402', POS),
   def('pos.manager_override', 'order', 'high', 'store', 'pos_orders', 'T-402', POS),
 

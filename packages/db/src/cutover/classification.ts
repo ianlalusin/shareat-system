@@ -1677,6 +1677,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'Floor records of the pilot (T-523 R4): row 436: v1 receives Lipa’s December day totals through T-531’s bridge, so no booked figure lives only here (pre-2027 POS data is test data, row 379). Purged with its lines and receipts (one TRUNCATE).',
   },
+  pos_change_requests: {
+    class: 'purge',
+    reason:
+      "T-681 S3: change requests of pilot sessions. Born in v2 (v1 kept 'pending' on the session document), so nothing to migrate; purged with the sessions they hang off (row 436: v1 receives Lipa's December day totals through T-531's bridge).",
+  },
   table_session_lines: {
     class: 'purge',
     reason:

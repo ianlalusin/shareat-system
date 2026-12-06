@@ -1,0 +1,97 @@
+'use client';
+
+/**
+ * T-681 S3+S4 - v1's cashier ApprovalQueue: each pending change request with the table, who asked, old -> new and the reason. Approve (a confirm box first) applies it; Reject (a confirm box, no reason)
+ * changes nothing. The server judges `record_sale` again and applies the change in one transaction: if it cannot (the package is served, the package went off sale) the request stays pending and the
+ * sentence is shown here. Online only (a Server Action), like the other cashier corrections.
+ */
+import { useState } from 'react';
+import { Banner } from '@/components/ui';
+import { standLabel } from '@shareat/domain/pos/stand-label';
+import { decideChangeAction } from '../refills/actions';
+
+export interface ChangeRequestRow {
+  id: string;
+  sessionId: string;
+  kind: 'heads' | 'package';
+  requestedHeads: number | null;
+  requestedPackageName: string | null;
+  currentPackageName: string | null;
+  reasonLabel: string;
+  reasonNote: string | null;
+  requestedByName: string;
+  standNumber: number | null;
+  standName: string | null;
+  billedHeads: number;
+}
+
+const NO_CONNECTION = 'That did not send. Check the internet and try again.';
+// Plain literals: the touch-target census reads them.
+const GO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+const NO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-danger bg-surface px-4 text-base font-semibold text-danger hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+const PLAIN = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
+
+export function describeChange(r: ChangeRequestRow): string {
+  return r.kind === 'heads' ? `Guests: ${r.billedHeads} → ${r.requestedHeads}` : `Package: ${r.currentPackageName ?? 'current'} → ${r.requestedPackageName ?? 'new package'}`;
+}
+
+export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows: readonly ChangeRequestRow[]; online: boolean }) {
+  const [confirm, setConfirm] = useState<{ id: string; decision: 'approve' | 'reject' } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
+  if (rows.length === 0) return null;
+  const decide = async (id: string, decision: 'approve' | 'reject') => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const r = await decideChangeAction({ storeId, requestId: id, decision });
+      if (!r.ok) setProblem({ id, text: r.error });
+      setConfirm(null);
+    } catch {
+      setProblem({ id, text: NO_CONNECTION });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section aria-label="Change requests" className="space-y-2 rounded-2xl border border-warning bg-warning-soft p-3">
+      <h2 className="text-lg font-semibold">{`Change requests (${rows.length})`}</h2>
+      {online ? null : <Banner tone="info">Approving needs the internet. Connect, then decide.</Banner>}
+      <ul className="space-y-2">
+        {rows.map((r) => {
+          const table = standLabel({ number: r.standNumber ?? 0, name: r.standName });
+          const asking = confirm?.id === r.id ? confirm.decision : null;
+          return (
+            <li key={r.id} data-request={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-surface p-3">
+              <p className="text-base font-bold">{`${table} · ${describeChange(r)}`}</p>
+              <p className="text-sm text-muted">{`Asked by ${r.requestedByName} · ${r.reasonLabel}${r.reasonNote ? `: ${r.reasonNote}` : ''}`}</p>
+              {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
+              {asking ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold">{asking === 'approve' ? `Approve this change for ${table}?` : `Reject this request for ${table}?`}</p>
+                  <div className="flex gap-2">
+                    <button type="button" data-erp-size="free" className={asking === 'approve' ? GO : NO} disabled={busy || !online} onClick={() => void decide(r.id, asking)}>
+                      {asking === 'approve' ? 'Yes, approve' : 'Yes, reject'}
+                    </button>
+                    <button type="button" data-erp-size="free" className={PLAIN} disabled={busy} onClick={() => setConfirm(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <button type="button" data-erp-size="free" className={GO} disabled={!online} aria-label={`Approve, ${table}`} onClick={() => (setProblem(null), setConfirm({ id: r.id, decision: 'approve' }))}>
+                    Approve
+                  </button>
+                  <button type="button" data-erp-size="free" className={NO} disabled={!online} aria-label={`Reject, ${table}`} onClick={() => (setProblem(null), setConfirm({ id: r.id, decision: 'reject' }))}>
+                    Reject
+                  </button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
