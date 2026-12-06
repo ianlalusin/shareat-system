@@ -53,8 +53,8 @@ export default async function ConversationPage({ params, searchParams }: { param
               {head.status === 'done' ? 'Reopen' : 'Mark done'}
             </SubmitButton>
           </form>
-          <Link href="/inbox" className="inline-flex min-h-11 items-center underline underline-offset-4">
-            ← Inbox
+          <Link data-screen-return href="/inbox" className="inline-flex min-h-11 items-center underline underline-offset-4">
+            Inbox
           </Link>
         </div>
       }

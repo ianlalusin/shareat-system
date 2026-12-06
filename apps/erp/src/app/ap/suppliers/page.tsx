@@ -61,7 +61,7 @@ export default async function SuppliersPage({
             reconciliation and one payment cover every store it supplies.
           </>} actions={
         <div className="flex items-center gap-3">
-          <Link href="/ap" className={NAV_LINK}>← Payables</Link>
+          <Link data-screen-return href="/ap" className={NAV_LINK}>Payables</Link>
           {/* T-448: suppliers change rarely, so adding one is a header action, not a form on the invoices page. */}
           <FormModal trigger="+ Add supplier" title="Add a supplier" size="md">
             <CheckedForm rules={SUPPLIER_ADD_RULES} action={createSupplierAction} className="space-y-3">

@@ -151,8 +151,8 @@ export default async function ExpenseDetailPage({
     <Page view="detail" sectioned density="table">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <a href={`/expenses?${carry}`} className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-            ← All expenses
+          <a data-screen-return href={`/expenses?${carry}`} className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+            All expenses
           </a>
           <h1 className="mt-1 text-2xl font-semibold">{expense.particulars}</h1>
           <PageDescription>

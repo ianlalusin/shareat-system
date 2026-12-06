@@ -74,8 +74,8 @@ export default async function CashRequestPage({
   return (
     <Page view="detail" density="table">
       <div>
-        <Link href="/cash-requests" className={NAV_LINK}>
-          ← Cash requests
+        <Link data-screen-return href="/cash-requests" className={NAV_LINK}>
+          Cash requests
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{req.purpose}</h1>
         <PageDescription>

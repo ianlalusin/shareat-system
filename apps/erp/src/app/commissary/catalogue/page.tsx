@@ -208,7 +208,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                     <td className="px-3 py-2">{statusLabel(l.status)}</td>
                     <td className="px-3 py-2">
                       <RowLink href={`/commissary/catalogue?commissary=${commissaryStoreId}&branch=${l.branchStoreId}`}>
-                        Map items →
+                        Map items
                       </RowLink>
                     </td>
                   </LinkRow>

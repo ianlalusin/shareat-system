@@ -82,8 +82,8 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
   return (
     <Page density="table" className="space-y-6">
       <div>
-        <Link href="/payroll/statutory-payments" className={NAV_LINK}>
-          ← All government payments
+        <Link data-screen-return href="/payroll/statutory-payments" className={NAV_LINK}>
+          All government payments
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">Record a government payment</h1>
         <PageDescription>

@@ -116,8 +116,8 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
         }
       />
       <LinkRowBar>
-        <Link href="/inventory" className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href="/inventory" className={NAV_LINK}>
+          Stock on hand
         </Link>
       </LinkRowBar>
       <FlashBanner flash={sp} />

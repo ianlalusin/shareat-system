@@ -63,7 +63,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             verified here. Verifying <strong>is</strong> the approval.
           </>} actions={
         <div className="flex items-center gap-3">
-          <Link href="/ap/suppliers" className={NAV_LINK}>Suppliers →</Link>
+          <Link href="/ap/suppliers" className={NAV_LINK}>Suppliers</Link>
           {/* T-448: invoices are logged daily, so the form opens from the header instead of sitting under the list. */}
           <FormModal
             trigger="+ Log invoice"
@@ -171,11 +171,11 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
           {/* Plain GET links: each filter is a flag, so no typing is read from the URL. */}
           <span className="flex flex-wrap items-center gap-2">
             {onlySelfVerified || onlyPending ? (
-              <Link href="/ap" className={FILTER_CHIP}>Show all invoices →</Link>
+              <Link href="/ap" className={FILTER_CHIP}>Show all invoices</Link>
             ) : (
               <>
-                {pendingCount > 0 && <Link href="/ap?status=pending" className={FILTER_CHIP}>Not verified ({pendingCount}) →</Link>}
-                <Link href="/ap?selfVerified=1" className={FILTER_CHIP}>Self-verified only →</Link>
+                {pendingCount > 0 && <Link href="/ap?status=pending" className={FILTER_CHIP}>Not verified ({pendingCount})</Link>}
+                <Link href="/ap?selfVerified=1" className={FILTER_CHIP}>Self-verified only</Link>
               </>
             )}
           </span>

@@ -82,8 +82,8 @@ export default async function RecurringExpensesPage({
     <Page density="table">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-[16rem]">
-          <Link href="/expenses" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-            ← Expenses
+          <Link data-screen-return href="/expenses" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+            Expenses
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">Recurring expenses</h1>
           <PageDescription>

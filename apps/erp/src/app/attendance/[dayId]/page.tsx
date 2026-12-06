@@ -87,8 +87,8 @@ export default async function AttendanceDayPage({
   return (
     <Page view="detail" sectioned density="table">
       <div className="space-y-1">
-        <Link href="/attendance" className={NAV_LINK}>
-          ← Attendance review
+        <Link data-screen-return href="/attendance" className={NAV_LINK}>
+          Attendance review
         </Link>
         <h1 className="text-2xl font-semibold">
           {day.personName} · {formatBusinessDayLong(day.shiftDay)}

@@ -91,8 +91,8 @@ export default async function WastageDetailPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/wastage?store=${row.storeId}`} className="text-sm underline underline-offset-4">
-          ← Order wastage
+        <Link data-screen-return href={`/wastage?store=${row.storeId}`} className="text-sm underline underline-offset-4">
+          Order wastage
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {row.channel} — {peso(row.amount)}

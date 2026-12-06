@@ -177,8 +177,8 @@ export default async function EmploymentDetailPage({
   return (
     <Page view="detail" sectioned density="table">
       <div className="space-y-2">
-        <a href="/staff" className="text-sm text-neutral-500 underline underline-offset-2 dark:text-neutral-400">
-          ← Staff
+        <a data-screen-return href="/staff" className="text-sm text-neutral-500 underline underline-offset-2 dark:text-neutral-400">
+          Staff
         </a>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
           <div className="flex min-w-0 items-center gap-4">

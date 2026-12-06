@@ -61,8 +61,8 @@ export default async function StatutoryPaymentPage({
     <Page view="detail" sectioned density="table">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Link href="/payroll/statutory-payments" className={NAV_LINK}>
-            ← All government payments
+          <Link data-screen-return href="/payroll/statutory-payments" className={NAV_LINK}>
+            All government payments
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">
             {agencyLabel(payment.agency)} payment, {payment.referenceNo}

@@ -43,8 +43,8 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
   return (
     <Page density="table">
       <div>
-        <Link href="/ap" className={NAV_LINK}>
-          ← Accounts payable
+        <Link data-screen-return href="/ap" className={NAV_LINK}>
+          Accounts payable
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">Invoices by VAT type and official receipt</h1>
         <PageDescription>
