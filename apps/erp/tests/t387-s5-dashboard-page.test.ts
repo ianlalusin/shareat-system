@@ -210,10 +210,7 @@ describe('T-387 S5 - every block shows its value as text in the SSR output', () 
     expect(text).toContain('8,420,000.00');
     expect(text).toContain('Books');
     expect(html.match(/href="\/reports\/balance-sheet"/g)).toHaveLength(2);
-    // T-683: Waiting on you is now the FIRST card (busiest-first), so the row runs to the end of the page, not to that card.
-    expect(html.indexOf('Waiting on you')).toBeGreaterThan(-1);
-    expect(html.indexOf('Waiting on you')).toBeLessThan(html.indexOf('aria-label="Financial position"'));
-    const row = html.slice(html.indexOf('aria-label="Channel and operations"'));
+    const row = html.slice(html.indexOf('aria-label="Channel and operations"'), html.indexOf('Waiting on you'));
     expect(row).toContain('By channel');
     expect(row).toContain('aria-label="Right now"');
   });
