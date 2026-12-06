@@ -442,3 +442,110 @@ describe('T6 - nothing to change', () => {
     );
   }
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// M1 (audit fix) - a stale form never overwrites what someone else changed since it was opened
+// ---------------------------------------------------------------------------------------------------------------------
+/** What a freshly opened form posts back for an unchanged item (the `o_*` hidden originals). */
+const opened = (id: string, o: { name: string; code: string; aliasIds?: string[]; category?: string; unit?: string }): Record<string, string> => ({
+  o_isPurchasable: '1', o_sellableRetail: '0', o_sellableWholesale: '0',
+  o_name: o.name, o_code: o.code, o_aliasIds: (o.aliasIds ?? []).join(','),
+  o_expenseCategoryId: o.category ?? '', o_expenseSubcategoryId: '', o_parentId: '', o_baseUnit: o.unit ?? 'kg',
+  itemId: id,
+});
+
+describe('M1 - the form posts what it was opened with; the save judges what the person changed against that', () => {
+  it(
+    'an other name added by someone else AFTER the page loaded survives a stale save of the category. Mutant: aliasKeep is diffed against the current aliases',
+    async () => {
+      const f = await fixture('m1a');
+      const id = await insertItem(f, 'Alpha', 'ALPH-001', { category: f.catX });
+      const seen = await addAlias(f, id, 'sili');
+      await addAlias(f, id, 'chili'); // added by an admin AFTER this person's page loaded: not in o_aliasIds, not in aliasKeep
+      const r = await save(f.superAdmin, {
+        ...opened(id, { name: 'Alpha', code: 'ALPH-001', aliasIds: [seen], category: f.catX }),
+        flagsSent: '1', isPurchasable: 'on', name: 'Alpha', code: 'ALPH-001', baseUnit: 'kg', parentId: '',
+        aliasSent: '1', aliasKeep: [seen], expenseCategoryId: f.catY, expenseSubcategoryId: '',
+      });
+      expect(r.error).toBeUndefined();
+      expect(r.ok).toBe('Saved: Expense category.');
+      expect(await aliasesOf(id), 'the alias added after the page loaded is kept').toEqual(['chili', 'sili']);
+      expect((await rowOf(id)).expense_category_id).toBe(f.catY);
+    },
+    90_000,
+  );
+
+  it(
+    'another user renamed the item since the page loaded: a stale save that only changes the category does NOT revert the name. Mutant: every posted field is written back',
+    async () => {
+      const f = await fixture('m1b');
+      const id = await insertItem(f, 'Alpha', 'ALPH-001', { category: f.catX });
+      await sql`update items set name = 'Beta' where id = ${id}`; // someone else, after this form was opened
+      const r = await save(f.superAdmin, {
+        ...opened(id, { name: 'Alpha', code: 'ALPH-001', category: f.catX }),
+        flagsSent: '1', isPurchasable: 'on', name: 'Alpha', code: 'ALPH-001', baseUnit: 'kg', parentId: '',
+        expenseCategoryId: f.catY, expenseSubcategoryId: '',
+      });
+      expect(r.error).toBeUndefined();
+      const row = await rowOf(id);
+      expect(row.name, "someone else's rename is kept").toBe('Beta');
+      expect(row.expense_category_id).toBe(f.catY);
+    },
+    90_000,
+  );
+
+  it(
+    'both changed the same field (name): refused whole in words, the name control is marked, NOTHING saved (the category change too). Mutant: last write wins',
+    async () => {
+      const f = await fixture('m1c');
+      const id = await insertItem(f, 'Alpha', 'ALPH-001', { category: f.catX });
+      await sql`update items set name = 'Beta' where id = ${id}`;
+      const audits = await auditCount(f.orgId);
+      const r = await save(f.superAdmin, {
+        ...opened(id, { name: 'Alpha', code: 'ALPH-001', category: f.catX }),
+        flagsSent: '1', isPurchasable: 'on', name: 'Gamma', code: 'ALPH-001', baseUnit: 'kg', parentId: '',
+        expenseCategoryId: f.catY, expenseSubcategoryId: '',
+      });
+      expect(r.error).toBe('Someone else changed this item since you opened it — reopen and try again.');
+      expect(r.field).toBe('item-name');
+      expect(r.typed?.fields).toMatchObject({ name: 'Gamma' });
+      const row = await rowOf(id);
+      expect(row.name).toBe('Beta');
+      expect(row.expense_category_id, 'nothing saved').toBe(f.catX);
+      expect(await auditCount(f.orgId)).toBe(audits);
+    },
+    90_000,
+  );
+
+  it(
+    'removing an other name removes only names the person saw and took off the list; and L6: "use the suggested code" with an unchanged name is not a change. Mutant: keep-list diffed against current / adopt counts alone',
+    async () => {
+      const f = await fixture('m1d');
+      const id = await insertItem(f, 'Alpha', 'ALPH-001', { category: f.catX });
+      const a = await addAlias(f, id, 'sili');
+      const b = await addAlias(f, id, 'bagoong');
+      const r = await save(f.superAdmin, {
+        ...opened(id, { name: 'Alpha', code: 'ALPH-001', aliasIds: [a, b], category: f.catX }),
+        flagsSent: '1', isPurchasable: 'on', name: 'Alpha', code: 'ALPH-001', adoptSuggestedCode: 'on', baseUnit: 'kg', parentId: '',
+        aliasSent: '1', aliasKeep: [a], expenseCategoryId: f.catX, expenseSubcategoryId: '',
+      });
+      expect(r.error).toBeUndefined();
+      expect(r.ok).toBe('Saved: Other names.');
+      expect(await aliasesOf(id)).toEqual(['sili']);
+      const again = await save(f.superAdmin, {
+        ...opened(id, { name: 'Alpha', code: 'ALPH-001', aliasIds: [a], category: f.catX }),
+        flagsSent: '1', isPurchasable: 'on', name: 'Alpha', code: 'ALPH-001', adoptSuggestedCode: 'on',
+      });
+      expect(again.ok, 'the tick alone, name unchanged, is no change').toBe('Nothing to change.');
+      // A code that does NOT match the name's stem would be re-allocated if the tick counted on its own.
+      const odd = await insertItem(f, 'Alpha Odd', 'ZZZZ-001', { category: f.catX });
+      const ticked = await save(f.superAdmin, {
+        ...opened(odd, { name: 'Alpha Odd', code: 'ZZZZ-001', category: f.catX }),
+        flagsSent: '1', isPurchasable: 'on', name: 'Alpha Odd', code: 'ZZZZ-001', adoptSuggestedCode: 'on',
+      });
+      expect(ticked.ok).toBe('Nothing to change.');
+      expect((await rowOf(odd)).code, 'the code was not rewritten').toBe('ZZZZ-001');
+    },
+    90_000,
+  );
+});

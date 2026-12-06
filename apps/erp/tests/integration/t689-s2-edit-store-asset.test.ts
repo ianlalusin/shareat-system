@@ -99,7 +99,7 @@ async function run(who: Person, call: () => Promise<void>) {
   const raw = currentJar().get(FLASH_COOKIE)?.value;
   const { decodeFlash } = await import('../../src/lib/flash');
   const payload = raw ? (decodeFlash(raw) as { t?: { form: string; fields: Record<string, string | string[]> } } | null) : null;
-  return { ok: out.flash.ok, error: out.flash.error, field: (out.flash as Record<string, string | undefined>)['field'], typed: payload?.t };
+  return { ok: out.flash.ok, error: out.flash.error, confirm: (out.flash as Record<string, string | undefined>)['confirm'], field: (out.flash as Record<string, string | undefined>)['field'], typed: payload?.t };
 }
 const saveStore = (who: Person, fields: Record<string, string>) => run(who, () => storeActions.saveStoreAction(fd(fields)));
 const saveAsset = (who: Person, fields: Record<string, string>) => run(who, () => assetActions.saveAssetAction(fd(fields)));
@@ -144,7 +144,7 @@ describe('T689-S2 store - one Edit store button', () => {
 
 describe('T689-S2 store - all or nothing', () => {
   it(
-    'a bad TIN branch code with a good name: refused, the name is NOT saved, the TIN control is named, typed values come back. Mutant: save the details one field at a time',
+    'a bad TIN branch code with a good name: the rules judge the WHOLE patch, so it is refused, the name is NOT saved, the TIN control is named by its rule, typed values come back. Mutant: the details rules judge each field alone (a good name alone passes). The rollback itself is proved by the next test, where the refusal comes AFTER a write',
     async () => {
       const f = await fixture('s2a');
       const r = await saveStore(f.admin, { storeId: f.storeId, name: 'Renamed Store', timezone: 'Asia/Manila', address: '', contactNumber: '', tinBranchCode: '1' });
@@ -186,6 +186,26 @@ describe('T689-S2 store - all or nothing', () => {
     const again = await saveStore(f.admin, post);
     expect(again.ok).toBe('Nothing to change.');
   });
+});
+
+describe('T689-S2 store - M1 a stale form never overwrites what someone else changed', () => {
+  it(
+    'someone changed the address after the form opened: a stale save of the name keeps their address; both changing the name is refused whole. Mutant: every posted field is written back',
+    async () => {
+      const f = await fixture('s2m1');
+      const opened = { o_name: 'Lipa Test', o_timezone: 'Asia/Manila', o_address: '', o_contactNumber: '', o_tinBranchCode: '', o_stockModel: 'single_room' };
+      await sql`update stores set address = 'Their new address' where id = ${f.storeId}`;
+      const r = await saveStore(f.admin, { ...opened, storeId: f.storeId, name: 'Renamed Store', timezone: 'Asia/Manila', address: '', contactNumber: '', tinBranchCode: '', stockModel: 'single_room' });
+      expect(r.error).toBeUndefined();
+      expect(r.ok).toMatch(/^Saved: Name\./);
+      expect(await storeRow(f.storeId)).toMatchObject({ name: 'Renamed Store', address: 'Their new address' });
+      await sql`update stores set name = 'Third name' where id = ${f.storeId}`;
+      const both = await saveStore(f.admin, { ...opened, o_name: 'Renamed Store', storeId: f.storeId, name: 'Mine', timezone: 'Asia/Manila', address: '', contactNumber: '', tinBranchCode: '', stockModel: 'single_room' });
+      expect(both.error).toBe('Someone else changed this store since you opened it — reopen and try again.');
+      expect(both.field).toBe('store-name');
+      expect((await storeRow(f.storeId)).name).toBe('Third name');
+    },
+  );
 });
 
 describe('T689-S2 store - separate actions stay separate', () => {
@@ -342,6 +362,71 @@ describe('T689-S2 asset - all or nothing', () => {
       const row = await assetRow(id);
       expect(row.useful_life_months).toBe(30);
       expect(row.in_service_on, 'still held').toBeNull();
+    },
+  );
+});
+
+describe('T689-S2 asset - M2 a refusal AFTER a write rolls the write back; M1 stale form; L4 confirming a needs-review asset', () => {
+  it(
+    'terms are written (name), THEN the in-service date needs confirming and is refused: the rename is rolled back, the date control is named. Mutant: the refusal is swallowed inside the transaction (the rename commits)',
+    async () => {
+      const f = await fixture('a2m2');
+      const { createAsset, runDepreciationAsSystem } = await import('@shareat/domain');
+      const { withOrgPrincipal } = await import('../../src/app/fixed-assets/lib');
+      const { id } = await withOrgPrincipal(f.orgId, (tx) =>
+        createAsset(tx, f.admin, {
+          storeId: f.storeId, name: 'Chest freezer', category: 'equipment', acquiredOn: '2026-03-15', cost: '24000.00', usefulLifeMonths: 24,
+          interval: 'monthly', salvageValue: '0',
+        } as Parameters<typeof createAsset>[2]),
+      );
+      await runDepreciationAsSystem(f.orgId, { through: '2026-10' });
+      const before = await auditCount(f.orgId);
+      const r = await saveAsset(f.admin, {
+        assetId: id, name: 'Renamed freezer', category: 'equipment', usefulLifeMonths: '24', interval: 'monthly', salvageValue: '0', notes: '',
+        o_name: 'Chest freezer', o_category: 'equipment', o_usefulLifeMonths: '24', o_interval: 'monthly', o_salvageValue: '0', o_notes: '',
+        mode: 'set', inServiceOn: '2026-10-01', reason: 'Bought in October', o_mode: 'acquired', o_inServiceOn: '',
+      });
+      expect(r.error ?? r.confirm, 'a refusal that asks for confirmation').toBeTruthy();
+      expect(r.ok).toBeUndefined();
+      const row = await assetRow(id);
+      expect(row.name, 'the rename written before the refusal was rolled back').toBe('Chest freezer');
+      expect(await auditCount(f.orgId)).toBe(before);
+    },
+    120_000,
+  );
+
+  it(
+    'a stale form: someone changed the notes after it opened; saving only the name keeps their notes; both changing the name is refused whole. Mutant: every posted field is written back',
+    async () => {
+      const f = await fixture('a2m1');
+      const id = await makeAsset(f);
+      const opened = { o_name: 'Chest freezer', o_category: 'equipment', o_usefulLifeMonths: '36', o_interval: 'monthly', o_salvageValue: '1000.00', o_notes: 'Stored notes', o_mode: 'acquired', o_inServiceOn: '' };
+      await sql`update fixed_assets set notes = 'Their notes' where id = ${id}`;
+      const r = await saveAsset(f.admin, { ...opened, assetId: id, ...TERMS, name: 'Renamed freezer', mode: 'acquired', inServiceOn: '', reason: '' });
+      expect(r.error).toBeUndefined();
+      expect(r.ok).toBe('Saved: Name.');
+      const notes = async () => (await sql<{ notes: string }[]>`select notes from fixed_assets where id = ${id}`)[0]!.notes;
+      expect(await notes()).toBe('Their notes');
+      await sql`update fixed_assets set name = 'Third name' where id = ${id}`;
+      const both = await saveAsset(f.admin, { ...opened, o_name: 'Renamed freezer', assetId: id, ...TERMS, name: 'Mine', usefulLifeMonths: '48', mode: 'acquired', inServiceOn: '', reason: '' });
+      expect(both.error).toBe('Someone else changed this asset since you opened it — reopen and try again.');
+      expect(both.field).toBe('asset-name');
+      const row = await assetRow(id);
+      expect(row.name).toBe('Third name');
+      expect(row.useful_life_months, 'nothing saved').toBe(36);
+    },
+  );
+
+  it(
+    'L4: an asset marked needs-review, Save with no box changed, writes the confirmation and says "Terms confirmed." - never "Nothing to change." after a write. Mutant: message from the changed list only',
+    async () => {
+      const f = await fixture('a2l4');
+      const id = await makeAsset(f);
+      await sql`update fixed_assets set needs_review = true where id = ${id}`;
+      const r = await saveAsset(f.admin, { assetId: id, ...TERMS, mode: 'acquired', inServiceOn: '', reason: '', o_name: 'Chest freezer', o_category: 'equipment', o_usefulLifeMonths: '36', o_interval: 'monthly', o_salvageValue: '1000.00', o_notes: 'Stored notes', o_mode: 'acquired', o_inServiceOn: '' });
+      expect(r.error).toBeUndefined();
+      expect(r.ok).toBe('Saved: Terms confirmed.');
+      expect((await assetRow(id)).needs_review).toBe(false);
     },
   );
 });

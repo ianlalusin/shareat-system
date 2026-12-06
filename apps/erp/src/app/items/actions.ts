@@ -203,6 +203,18 @@ export async function saveItemAction(formData: FormData): Promise<void> {
   }
   if (has('parentId')) input.parentId = str(formData, 'parentId') || null;
   if (has('baseUnit')) input.baseUnit = str(formData, 'baseUnit') as BaseUnit;
+  // M1: the values the form was OPENED with (hidden `o_*`). The save judges what the person changed against these, never against the row as it is now.
+  const op = (k: string) => (has('o_' + k) ? str(formData, 'o_' + k) : undefined);
+  const opened: NonNullable<SaveItemInput['opened']> = {};
+  if (has('o_isPurchasable')) opened.flags = { isPurchasable: op('isPurchasable') === '1', sellableRetail: op('sellableRetail') === '1', sellableWholesale: op('sellableWholesale') === '1' };
+  if (has('o_name')) opened.name = op('name') ?? '';
+  if (has('o_code')) opened.code = op('code') ?? '';
+  if (has('o_aliasIds')) opened.aliasIds = (op('aliasIds') ?? '').split(',').filter(Boolean);
+  if (has('o_expenseCategoryId')) opened.expenseCategoryId = op('expenseCategoryId') || null;
+  if (has('o_expenseSubcategoryId')) opened.expenseSubcategoryId = op('expenseSubcategoryId') || null;
+  if (has('o_parentId')) opened.parentId = op('parentId') || null;
+  if (has('o_baseUnit')) opened.baseUnit = op('baseUnit') as BaseUnit;
+  if (Object.keys(opened).length > 0) input.opened = opened;
 
   let message = '';
   try {

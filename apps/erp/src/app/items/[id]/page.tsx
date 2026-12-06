@@ -166,7 +166,16 @@ export default async function ItemDetailPage({
                 action={saveItemAction}
                 label={item.name}
                 rules={editRules}
-                hidden={{ itemId: item.id, ...(may.flags ? { flagsSent: '1' } : {}) }}
+                hidden={{
+                  itemId: item.id,
+                  ...(may.flags ? { flagsSent: '1', o_isPurchasable: item.isPurchasable ? '1' : '0', o_sellableRetail: item.sellableRetail ? '1' : '0', o_sellableWholesale: item.sellableWholesale ? '1' : '0' } : {}),
+                  // M1: what this form is OPENED with. The save judges what the person changed against these, so a stale form never overwrites someone else's edit.
+                  ...(may.name ? { o_name: item.name, o_code: item.code } : {}),
+                  ...(may.aliases ? { o_aliasIds: aliases.map((a) => a.id).join(',') } : {}),
+                  ...(may.category ? { o_expenseCategoryId: item.expenseCategoryId ?? '', o_expenseSubcategoryId: item.expenseSubcategoryId ?? '' } : {}),
+                  ...(may.variant ? { o_parentId: item.variantOfItemId ?? '' } : {}),
+                  ...(may.unit ? { o_baseUnit: item.baseUnit } : {}),
+                }}
                 typed={typed}
                 errorField={errorField}
                 errorText={sp.error}

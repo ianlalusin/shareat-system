@@ -112,7 +112,18 @@ export default async function AssetDetailPage({
             action={saveAssetAction}
             label={asset.name}
             editText="Edit asset"
-            hidden={{ assetId: asset.id, filterStore: sp.store ?? '', ...(sp.confirm ? { confirmedPlan: sp.plan ?? '' } : {}) }}
+            hidden={{
+              assetId: asset.id,
+              filterStore: sp.store ?? '',
+              // M1: what this form is OPENED with; the save writes only what the person changed since.
+              o_name: asset.name,
+              o_category: asset.category,
+              o_usefulLifeMonths: String(asset.usefulLifeMonths),
+              o_interval: asset.interval,
+              o_salvageValue: asset.salvageValue ?? '',
+              o_notes: asset.notes ?? '',
+              o_mode: asset.inServiceSource ?? 'acquired',
+              o_inServiceOn: asset.inServiceOn ?? '', ...(sp.confirm ? { confirmedPlan: sp.plan ?? '' } : {}) }}
             typed={typed}
             rules={editRules}
             errorField={errorField}

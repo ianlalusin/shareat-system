@@ -26,3 +26,22 @@ export function refuseAtField(field: string, err: unknown): FieldRefusal {
 export function fieldOfRefusal(err: unknown): { field: string | undefined; error: unknown } {
   return err instanceof FieldRefusal ? { field: err.field, error: err.inner } : { field: undefined, error: err };
 }
+
+/**
+ * T-689 L5. The rule owner names the control a refusal is about: `atField('code', () => validateItemCodeOverride(...))` stamps the
+ * `field` on a refusal thrown inside (the first, innermost stamp wins) and rethrows the same error. Nothing is reworded.
+ */
+export async function atField<T>(field: string, fn: () => Promise<T> | T): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof Error && !(err instanceof FieldRefusal) && (err as { field?: string }).field === undefined) Object.assign(err, { field });
+    throw err;
+  }
+}
+
+/** The control a caught refusal names (set by the rule owner), else `fallback`: the step that was running. */
+export function fieldOfError(err: unknown, fallback: string): string {
+  const f = err instanceof Error && !(err instanceof FieldRefusal) ? (err as { field?: unknown }).field : undefined;
+  return typeof f === 'string' ? f : fallback;
+}

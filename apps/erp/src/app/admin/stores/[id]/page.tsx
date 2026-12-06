@@ -122,7 +122,16 @@ export default async function StoreDetailPage({
             action={saveStoreAction}
             label={store.name}
             editText="Edit store"
-            hidden={{ storeId: store.id }}
+            hidden={{
+              storeId: store.id,
+              // M1: what this form is OPENED with; the save writes only what the person changed since.
+              o_name: store.name,
+              o_timezone: store.timezone,
+              o_address: store.address ?? '',
+              o_contactNumber: store.contactNumber ?? '',
+              o_tinBranchCode: store.tinBranchCode ?? '',
+              o_stockModel: store.stockModel,
+            }}
             typed={typed}
             rules={ADMIN_STORE_DETAILS_RULES}
             errorField={errorField}

@@ -133,6 +133,20 @@ export async function saveAssetAction(formData: FormData): Promise<void> {
     };
   }
 
+  // M1: what the form was OPENED with (hidden `o_*`); the save writes only what the person changed since.
+  const has = (k: string) => formData.has(k);
+  const opened: NonNullable<SaveAssetInput['opened']> = {};
+  const ot: Partial<NonNullable<SaveAssetInput['terms']>> = {};
+  if (has('o_name')) ot.name = str(formData, 'o_name');
+  if (has('o_category')) ot.category = str(formData, 'o_category');
+  if (has('o_usefulLifeMonths')) ot.usefulLifeMonths = str(formData, 'o_usefulLifeMonths');
+  if (has('o_interval')) ot.interval = str(formData, 'o_interval');
+  if (has('o_salvageValue')) ot.salvageValue = str(formData, 'o_salvageValue') || null;
+  if (has('o_notes')) ot.notes = str(formData, 'o_notes') || null;
+  if (Object.keys(ot).length > 0) opened.terms = ot;
+  if (has('o_mode')) opened.inService = { mode: str(formData, 'o_mode'), inServiceOn: str(formData, 'o_inServiceOn') };
+  if (Object.keys(opened).length > 0) input.opened = opened;
+
   let message = '';
   try {
     const { changed } = await withOrgPrincipal(actor.orgId, async (tx) => {

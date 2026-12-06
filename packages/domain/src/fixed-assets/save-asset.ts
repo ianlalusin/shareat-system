@@ -22,7 +22,8 @@ import { authorize, type Actor } from '@shareat/auth';
 import { fixedAssetsRepo, type Tx } from '@shareat/db';
 import { ASSET_EDIT_SERVICE_RULES, ASSET_IN_SERVICE_RULES, ASSET_TERMS_RULES } from '../field-rules/fixed-assets';
 import { assertFieldRules } from '../shared/field-rules-assert';
-import { refuseAtField } from '../shared/field-refusal';
+import { fieldOfError, refuseAtField } from '../shared/field-refusal';
+import { judge, staleRefusal, type Verdict } from '../shared/stale-edit';
 import { gone } from '../shared/refusal';
 import { setAssetInService } from './in-service';
 import { updateAssetTerms, type UpdateAssetTermsInput } from './terms';
@@ -38,19 +39,15 @@ export interface SaveAssetInput {
     reason: string;
     confirmedPlan?: string;
   };
+  /** What the form showed when it was opened (M1). A part left out means "the current value". Only what the person changed since is written. */
+  opened?: {
+    terms?: Partial<UpdateAssetTermsInput>;
+    inService?: { mode?: string; inServiceOn?: string };
+  };
 }
 
 /** The control keys a refusal can name. */
 export type SaveAssetField = 'name' | 'category' | 'usefulLifeMonths' | 'interval' | 'salvageValue' | 'inServiceMode' | 'inServiceOn' | 'reason';
-
-function termsFieldOf(err: unknown): SaveAssetField {
-  const raw = err instanceof Error ? `${err.message} ${(err as { userMessage?: string }).userMessage ?? ''}`.toLowerCase() : '';
-  if (raw.includes('salvage')) return 'salvageValue';
-  if (raw.includes('useful life') || raw.includes('usefullifemonths')) return 'usefulLifeMonths';
-  if (raw.includes('interval')) return 'interval';
-  if (raw.includes('category')) return 'category';
-  return 'name';
-}
 
 function sameNumber(a: string | null, b: string | null): boolean {
   const x = (a ?? '').trim();
@@ -69,62 +66,96 @@ export async function saveAsset(tx: Tx, actor: Actor, input: SaveAssetInput): Pr
     try {
       assertFieldRules(ASSET_TERMS_RULES, { name: input.terms.name, usefulLifeMonths: input.terms.usefulLifeMonths, salvageValue: input.terms.salvageValue });
     } catch (err) {
-      throw refuseAtField(termsFieldOf(err), err);
+      throw refuseAtField(fieldOfError(err, 'name'), err);
     }
   }
   if (input.inService) {
     try {
       assertFieldRules(ASSET_EDIT_SERVICE_RULES, { inServiceOn: input.inService.inServiceOn ?? '', reason: input.inService.reason });
     } catch (err) {
-      throw refuseAtField(err instanceof Error && err.message.includes('inServiceOn') ? 'inServiceOn' : 'reason', err);
+      throw refuseAtField(fieldOfError(err, 'reason'), err);
     }
   }
   const asset = await fixedAssetsRepo.getByIdForUpdate(tx, actor.orgId, input.assetId);
-  if (!asset) throw gone(`saveAsset: asset ${input.assetId} does not exist.`, 'asset');
+  if (!asset) throw gone('saveAsset: asset ' + input.assetId + ' does not exist.', 'asset');
   const changed: string[] = [];
+  const o = input.opened ?? {};
 
-  // 1. Terms (manage_fixed_assets, enforced by updateAssetTerms).
+  // Decide first, before anything is written (M1): what the person changed (posted vs OPENED), and whether someone else changed the
+  // same part since. A part the person did not change rides as it is stored NOW, so someone else's edit is kept.
   const t = input.terms;
+  const termsChanged: string[] = [];
+  let terms: UpdateAssetTermsInput | undefined;
   if (t) {
-    const termsChanged: string[] = [];
-    if (t.name.trim() !== asset.name) termsChanged.push('Name');
-    if (t.category !== asset.category) termsChanged.push('Category');
-    if (t.usefulLifeMonths.trim() !== String(asset.usefulLifeMonths)) termsChanged.push('Useful life');
-    if (t.interval !== asset.interval) termsChanged.push('Interval');
-    if (!sameNumber(t.salvageValue, asset.salvageValue)) termsChanged.push('Salvage value');
-    if ((t.notes ?? '') !== (asset.notes ?? '')) termsChanged.push('Notes');
-    if (termsChanged.length > 0 || asset.needsReview) {
-      try {
-        await updateAssetTerms(tx, actor, input.assetId, t);
-      } catch (err) {
-        throw refuseAtField(termsFieldOf(err), err);
+    const cur = {
+      name: asset.name,
+      category: asset.category,
+      usefulLifeMonths: String(asset.usefulLifeMonths),
+      interval: asset.interval,
+      salvageValue: asset.salvageValue,
+      notes: asset.notes,
+    };
+    const text = (v: string | null | undefined) => (v ?? '').trim();
+    const pick = <K extends 'name' | 'category' | 'usefulLifeMonths' | 'interval' | 'salvageValue' | 'notes'>(key: K, label: string, same: (a: string | null, b: string | null) => boolean, field: SaveAssetField | null): UpdateAssetTermsInput[K] => {
+      const posted = t[key] as string | null;
+      const openedV = (o.terms?.[key] !== undefined ? o.terms[key] : cur[key]) as string | null;
+      const v: Verdict = judge<string | null>(openedV, posted, cur[key] as string | null, same);
+      if (v === 'stale') throw staleRefusal(field ?? 'name', 'asset');
+      if (v === 'apply') {
+        termsChanged.push(label);
+        return posted as UpdateAssetTermsInput[K];
       }
-      changed.push(...termsChanged);
+      return cur[key] as UpdateAssetTermsInput[K];
+    };
+    const sameText = (a: string | null, b: string | null) => text(a) === text(b);
+    terms = {
+      name: pick('name', 'Name', sameText, 'name') as string,
+      category: pick('category', 'Category', (a, b) => a === b, 'category') as string,
+      usefulLifeMonths: pick('usefulLifeMonths', 'Useful life', sameText, 'usefulLifeMonths') as string,
+      interval: pick('interval', 'Interval', (a, b) => a === b, 'interval') as string,
+      salvageValue: pick('salvageValue', 'Salvage value', sameNumber, 'salvageValue'),
+      notes: pick('notes', 'Notes', (a, b) => (a ?? '') === (b ?? ''), 'name'),
+    };
+  }
+  const s = input.inService;
+  let inServiceApply = false;
+  if (s && s.mode) {
+    const key = (mode: string | null | undefined, on: string | null | undefined) => (mode ?? '') + '|' + (mode === 'set' ? (on ?? '') : '');
+    const openedKey = o.inService ? key(o.inService.mode, o.inService.inServiceOn) : key(asset.inServiceSource, asset.inServiceOn);
+    const v = judge(openedKey, key(s.mode, s.inServiceOn), key(asset.inServiceSource, asset.inServiceOn));
+    if (v === 'stale') throw staleRefusal('inServiceMode', 'asset');
+    inServiceApply = v === 'apply';
+  }
+
+  // 1. Terms (manage_fixed_assets, enforced by updateAssetTerms). An asset still marked "needs review" always takes the call: Save on
+  // its terms, with nothing else changed, is the person CONFIRMING them.
+  if (terms && (termsChanged.length > 0 || asset.needsReview)) {
+    try {
+      await updateAssetTerms(tx, actor, input.assetId, terms);
+    } catch (err) {
+      throw refuseAtField(fieldOfError(err, 'name'), err);
     }
+    changed.push(...(termsChanged.length > 0 ? termsChanged : ['Terms confirmed']));
   }
 
   // 2. In service (manage_fixed_assets, enforced by setAssetInService; it also plans the reversal the person must confirm).
-  const s = input.inService;
-  if (s && s.mode) {
-    const dateChanged = s.mode === 'set' && (s.inServiceOn ?? '') !== (asset.inServiceOn ?? '');
-    if (s.mode !== asset.inServiceSource || dateChanged) {
-      try {
-        assertFieldRules(ASSET_IN_SERVICE_RULES, { inServiceOn: s.mode === 'set' ? (s.inServiceOn ?? '') : '', reason: s.reason });
-      } catch (err) {
-        throw refuseAtField(err instanceof Error && err.message.includes('inServiceOn') ? 'inServiceOn' : 'reason', err);
-      }
-      try {
-        await setAssetInService(tx, actor, input.assetId, {
-          mode: s.mode,
-          inServiceOn: s.mode === 'set' ? s.inServiceOn : undefined,
-          reason: s.reason,
-          confirmedPlan: s.confirmedPlan,
-        });
-      } catch (err) {
-        throw refuseAtField(s.mode === 'set' && /date/i.test(err instanceof Error ? err.message : '') ? 'inServiceOn' : 'inServiceMode', err);
-      }
-      changed.push('In service');
+  if (s && s.mode && inServiceApply) {
+    try {
+      assertFieldRules(ASSET_IN_SERVICE_RULES, { inServiceOn: s.mode === 'set' ? (s.inServiceOn ?? '') : '', reason: s.reason });
+    } catch (err) {
+      throw refuseAtField(fieldOfError(err, 'reason'), err);
     }
+    try {
+      await setAssetInService(tx, actor, input.assetId, {
+        mode: s.mode,
+        inServiceOn: s.mode === 'set' ? s.inServiceOn : undefined,
+        reason: s.reason,
+        confirmedPlan: s.confirmedPlan,
+      });
+    } catch (err) {
+      throw refuseAtField(fieldOfError(err, 'inServiceMode'), err);
+    }
+    changed.push('In service');
   }
   return { changed };
 }

@@ -173,6 +173,15 @@ export async function saveStoreAction(fd: FormData): Promise<void> {
         ...(fd.has('contactNumber') ? { contactNumber: str(fd, 'contactNumber') } : {}),
         ...(fd.has('tinBranchCode') ? { tinBranchCode: str(fd, 'tinBranchCode') } : {}),
         ...(raw !== undefined ? { stockModel: raw as 'single_room' | 'multi_room' } : {}),
+        // M1: what the form was OPENED with (hidden `o_*`); the save writes only what the person changed since.
+        opened: {
+          ...(fd.has('o_name') ? { name: str(fd, 'o_name') } : {}),
+          ...(fd.has('o_timezone') ? { timezone: str(fd, 'o_timezone') } : {}),
+          ...(fd.has('o_address') ? { address: str(fd, 'o_address') } : {}),
+          ...(fd.has('o_contactNumber') ? { contactNumber: str(fd, 'o_contactNumber') } : {}),
+          ...(fd.has('o_tinBranchCode') ? { tinBranchCode: str(fd, 'o_tinBranchCode') } : {}),
+          ...(fd.has('o_stockModel') && (str(fd, 'o_stockModel') === 'single_room' || str(fd, 'o_stockModel') === 'multi_room') ? { stockModel: str(fd, 'o_stockModel') as 'single_room' | 'multi_room' } : {}),
+        },
       }),
     );
     message = changed.length === 0 ? 'Nothing to change.' : `Saved: ${changed.join(', ')}. ⛔ The code is deliberately not editable — it is the stable handle.`;
