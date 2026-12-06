@@ -1,4 +1,5 @@
 'use client';
+// busiest-first: exempt (POS workflow screen, not a card page). (T-683)
 
 /**
  * T-531 R6 - the Till tab: the reading so far (X), Close day (Z) with a manager's approval, the recent Zs with their v1 status, and a link to the ERP till

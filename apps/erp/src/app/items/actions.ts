@@ -510,6 +510,24 @@ export async function mergeItemsAction(formData: FormData): Promise<void> {
 }
 
 /**
+ * T-690: the look-alike panel's "which one do you keep?" — one radio choice (`keepId`) + one "Keep this one" button, instead
+ * of a "Keep “A”" and a "Keep “B”" button each. `keepId` must be one of the pair; the other becomes the loser. The merge
+ * itself — and its super-admin gate — stays in `mergeItems` through `mergeItemsAction`.
+ */
+export async function mergeItemPairAction(formData: FormData): Promise<void> {
+  const aId = str(formData, 'aId');
+  const bId = str(formData, 'bId');
+  const keepId = str(formData, 'keepId');
+  if (!keepId || (keepId !== aId && keepId !== bId) || aId === bId) {
+    return await redirectWithFlash('/items', {}, { error: 'Pick which of the two items to keep.' });
+  }
+  const fd = new FormData();
+  fd.set('winnerId', keepId);
+  fd.set('loserId', keepId === aId ? bId : aId);
+  return mergeItemsAction(fd);
+}
+
+/**
  * ⭐ T-638. Say how the price a commissary charges stores for this item is worked out (the Wholesale row on /items/[id]).
  * `manage_price_lists` (admin only; Ian 25 Nov). T-440 S9 G6: the field check runs only for a caller `setItemPricing`'s own authorize() would let in, so
  * a person without the right is told "you may not", never "your amount is wrong". A figure the chosen rule does not use is

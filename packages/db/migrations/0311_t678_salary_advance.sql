@@ -1,4 +1,4 @@
--- 0311 - T-678: salary advance (cashier or manager hands cash to a colleague, records it at once, payroll takes it back). Spec: C:\shareat\678-spec.md "Ian's answers, 5 Dec - FINAL RULINGS" R1-R7; bible row 523.
+-- 0311 - T-678: salary advance (cashier or manager hands cash to a colleague, records it at once, payroll takes it back). Spec: C:\shareat\678-spec.md "Ian's answers, 5 Dec - FINAL RULINGS" R1-R7; bible row 525.
 -- Hand-authored per ADR-012 s5. Journal idx 311, `when` = 0310's + 86400000 = 0309's (1812771107084) + 2 x 86400000 = 1812943907084. 0310 is T-676's (PR #445) and is NOT on main when this was written:
 -- this file assumes 0310 exists. It touches nothing 0310 touches EXCEPT the log_break_glass_approval capability list (below), which is re-copied from 0296 plus 'record_salary_advance':
 -- if 0310 re-creates that function (a new capability of T-676's), merge the two lists in ONE file before this lands.

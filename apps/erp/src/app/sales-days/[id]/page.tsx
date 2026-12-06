@@ -218,6 +218,56 @@ export default async function SalesDayDetailPage({
         </div>
       )}
 
+      {/* busiest-first: the Submit / Verify & post action row (the card a manager acts on), then the read-only panels (T-683). */}
+      <section className="grid gap-4 md:grid-cols-2">
+        {day.status === 'open' && (
+          <form action={submitSalesDayAction} className="space-y-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+            {hiddenIds}
+            <DraftMark personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />
+            <h2 className="font-medium">Submit</h2>
+            <p className="text-neutral-600 dark:text-neutral-400">
+              Hands the day on for checking. <strong>Its revenue is still not counted.</strong> Submitting
+              is not verifying.
+            </p>
+            <p className="text-neutral-600 dark:text-neutral-400">
+              Verify &amp; post comes after this, on the submitted day.
+            </p>
+            <Button type="submit" variant="primary">
+              Submit
+            </Button>
+          </form>
+        )}
+
+        {day.status === 'submitted' && can.verify && can.ownBlocked && (
+          <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+            <h2 className="font-medium">Verification</h2>
+            <p className="mt-1 text-neutral-600 dark:text-neutral-400">You submitted this day, so someone else has to verify it.</p>
+          </div>
+        )}
+
+        {day.status === 'submitted' && can.verify && !can.ownBlocked && (
+          <form action={verifySalesDayAction} className="flex flex-col justify-between gap-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+            {hiddenIds}
+            <div>
+              <h2 className="font-medium">Verify &amp; post</h2>
+              <p className="mt-1 text-neutral-600 dark:text-neutral-400">
+                <strong>This is what counts the revenue.</strong> The entry is dated{' '}
+                {formatBusinessDayLong(day.businessDate)}, not today.
+              </p>
+            </div>
+            {closedMonth && (
+              <>
+                <input type="hidden" name="salesDayDate" value={day.businessDate} />
+                <ClosedMonthOverride closedMonths={[closedMonth]} dateFieldName="salesDayDate" initialDate={day.businessDate} />
+              </>
+            )}
+            <Button type="submit" variant="primary">
+              Verify &amp; post
+            </Button>
+          </form>
+        )}
+      </section>
+
       <section className="grid gap-4 md:grid-cols-2">
         <Panel title="Revenue">
           <Row label="Unlimited" value={formatMoney(money(day.unliSales))} />
@@ -491,55 +541,6 @@ export default async function SalesDayDetailPage({
           })()}
         </section>
       )}
-
-      <section className="grid gap-4 md:grid-cols-2">
-        {day.status === 'open' && (
-          <form action={submitSalesDayAction} className="space-y-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-            {hiddenIds}
-            <DraftMark personId={actor.personId} storeId={day.storeId} businessDate={day.businessDate} />
-            <h2 className="font-medium">Submit</h2>
-            <p className="text-neutral-600 dark:text-neutral-400">
-              Hands the day on for checking. <strong>Its revenue is still not counted.</strong> Submitting
-              is not verifying.
-            </p>
-            <p className="text-neutral-600 dark:text-neutral-400">
-              Verify &amp; post comes after this, on the submitted day.
-            </p>
-            <Button type="submit" variant="primary">
-              Submit
-            </Button>
-          </form>
-        )}
-
-        {day.status === 'submitted' && can.verify && can.ownBlocked && (
-          <div className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-            <h2 className="font-medium">Verification</h2>
-            <p className="mt-1 text-neutral-600 dark:text-neutral-400">You submitted this day, so someone else has to verify it.</p>
-          </div>
-        )}
-
-        {day.status === 'submitted' && can.verify && !can.ownBlocked && (
-          <form action={verifySalesDayAction} className="flex flex-col justify-between gap-3 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-            {hiddenIds}
-            <div>
-              <h2 className="font-medium">Verify &amp; post</h2>
-              <p className="mt-1 text-neutral-600 dark:text-neutral-400">
-                <strong>This is what counts the revenue.</strong> The entry is dated{' '}
-                {formatBusinessDayLong(day.businessDate)}, not today.
-              </p>
-            </div>
-            {closedMonth && (
-              <>
-                <input type="hidden" name="salesDayDate" value={day.businessDate} />
-                <ClosedMonthOverride closedMonths={[closedMonth]} dateFieldName="salesDayDate" initialDate={day.businessDate} />
-              </>
-            )}
-            <Button type="submit" variant="primary">
-              Verify &amp; post
-            </Button>
-          </form>
-        )}
-      </section>
 
       {isPosReceiptsDay && day.status !== 'voided' && can.void && (
         <p className="rounded-lg border border-surface-border p-4 text-sm text-neutral-700 dark:text-neutral-300">

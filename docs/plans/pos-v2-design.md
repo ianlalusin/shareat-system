@@ -1,5 +1,7 @@
 # POS v2 design: the POS as a piece of the ERP, with no Firebase database
 
+> ⛔ **SUPERSEDED IN PART by bible row 523 (T-686, 5 Dec 2026): the nightly receipt bridge (section 3.1) is retired; the v1 day feed (A11 and the guards after it) is kept only as a testing aid until go-live; no POS v1 store books in ERP v2 for real. A store moves from the v1 pair to the v2 pair on its switch day, POS and ERP together, Lipa first.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 | | |
 |---|---|
 | **Status** | ✅ **APPROVED by Ian, 2026-11-06** (answers in §11; bible rows 430–434). Lipa goes live on it **Mon 7 Dec 2026**, gated on the 24 h soak (§9). Each slice still gets its own spec, written in plan mode, before code. |

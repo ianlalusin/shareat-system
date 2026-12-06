@@ -1,3 +1,4 @@
+// busiest-first: exempt (field grid inside one card, not a split of cards). (T-683)
 import { notFound } from 'next/navigation';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { peso } from '../../../../lib/format';

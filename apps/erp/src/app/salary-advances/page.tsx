@@ -18,8 +18,8 @@ export const metadata = { title: 'Salary advances - Shareat System' };
 export const dynamic = 'force-dynamic';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
-const RAW_BOX = 'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
-const CARD = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const RAW_BOX = 'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
+const CARD = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 
 /**
  * `/salary-advances`. T-678 (Ian, 5 Dec 2026: no approval step; the cashier or manager pays the cash and records it in one go; payroll takes it back).
@@ -177,7 +177,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
           </p>
           <DataTable label="Advance history" columns={historyColumns} rows={data.history.rows} rowKey={(r) => `${r.kind}-${r.date}-${r.amount}-${r.advanceId ?? ''}-${r.label}`} emptyWords="No advances for this person." noun="entries" pagePrefix="hist" />
           {store.isManager && compare(data.history.owed, ZERO) > 0 && (
-            <CheckedForm rules={SALARY_ADVANCE_REPAY_RULES} action={repayAdvanceAction} className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+            <CheckedForm rules={SALARY_ADVANCE_REPAY_RULES} action={repayAdvanceAction} className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
               <input type="hidden" name="storeId" value={store.id} />
               <input type="hidden" name="personId" value={sp.person} />
               <input type="hidden" name="requestId" value={randomUUID()} />
@@ -216,9 +216,9 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
               <input {...nativeAttrs(SALARY_ADVANCE_POLICY_RULES.maxOwed)} defaultValue={maxOwedText} placeholder="No limit" className={RAW_BOX} />
             </Field>
           </FormGrid>
-          <fieldset className="space-y-1">
+          <fieldset className="space-y-2">
             <legend className="text-sm font-medium">Days advances may be given</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
               {DAYS.map((d, i) => (
                 <Checkbox key={d} label={d} name="weekday" value={i} defaultChecked={dayOn[i]} />
               ))}

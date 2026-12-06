@@ -1,6 +1,6 @@
 /**
  * T-678 - salary advance: a cashier or manager hands cash to a colleague, records it in the same breath, and payroll takes it back.
- * Spec: C:\shareat\678-spec.md "Ian's answers, 5 Dec - FINAL RULINGS" R1-R7; bible row 523. Posting: docs/POSTING-PATTERNS.md `salary_advance.disbursement`.
+ * Spec: C:\shareat\678-spec.md "Ian's answers, 5 Dec - FINAL RULINGS" R1-R7; bible row 525. Posting: docs/POSTING-PATTERNS.md `salary_advance.disbursement`.
  *
  * ```
  * disbursement  Dr 1230 Advances to employees (party = the colleague)   Cr the money account (1110 cashier till, or the chosen account)

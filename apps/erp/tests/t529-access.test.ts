@@ -8,10 +8,10 @@
  *       canServe = holds serve_pos_ticket AND online (there is no `line.served` outbox kind, T-525 R3: serving is online only).
  *       note = KITCHEN_OFFLINE_NOTE when a paired tablet is offline, else null.
  *   apps/erp/src/app/pos/_refills/access.ts
- *     refillAccess({ held, paired, online }): { canAsk: boolean; canServe: boolean; canConfirmHeads: boolean; note: string | null }
- *       phone (paired=false): canAsk = request_pos_refill AND online; canServe = serve_pos_ticket AND online; canConfirmHeads = confirm_pos_heads AND online;
+ *     refillAccess({ held, paired, online }): { canAsk: boolean; canConfirmHeads: boolean; note: string | null }
+ *       phone (paired=false): canAsk = request_pos_refill AND online; canConfirmHeads = confirm_pos_heads AND online;
  *         offline: note = REFILLS_PHONE_OFFLINE_NOTE.
- *       store tablet (paired=true): canAsk = request_pos_refill (online OR offline: it goes through the outbox); canServe = serve_pos_ticket AND online;
+ *       store tablet (paired=true): canAsk = request_pos_refill (online OR offline: it goes through the outbox);
  *         canConfirmHeads = false always (the tablet uses heads.set); note null.
  *
  * RED NOW FOR THE RIGHT REASON: the modules do not exist (lazy import: "MISSING MODULE ... not built").
@@ -59,7 +59,7 @@ describe('Kitchen access', () => {
 describe('Refills access', () => {
   it('a server\'s phone online: can ask and confirm heads, cannot serve (0240: Server has no serve_pos_ticket)', async () => {
     const { refillAccess } = await load('_refills/access');
-    expect(refillAccess({ held: held('request_pos_refill', 'confirm_pos_heads'), paired: false, online: true })).toEqual({ canAsk: true, canServe: false, canConfirmHeads: true, note: null });
+    expect(refillAccess({ held: held('request_pos_refill', 'confirm_pos_heads'), paired: false, online: true })).toEqual({ canAsk: true, canConfirmHeads: true, note: null });
   });
   it('a phone person without confirm_pos_heads cannot confirm heads (a cashier on everyday access only)', async () => {
     const { refillAccess } = await load('_refills/access');
@@ -69,28 +69,21 @@ describe('Refills access', () => {
     const { refillAccess } = await load('_refills/access');
     expect(refillAccess({ held: held('confirm_pos_heads'), paired: false, online: true }).canAsk).toBe(false);
   });
-  it('a phone with serve_pos_ticket gets the Served button', async () => {
-    const { refillAccess } = await load('_refills/access');
-    expect(refillAccess({ held: held('request_pos_refill', 'serve_pos_ticket'), paired: false, online: true }).canServe).toBe(true);
-  });
   it('a phone OFFLINE can do nothing and says the exact sentence', async () => {
     const { refillAccess } = await load('_refills/access');
     expect(refillAccess({ held: held('request_pos_refill', 'confirm_pos_heads', 'serve_pos_ticket'), paired: false, online: false })).toEqual({
-      canAsk: false, canServe: false, canConfirmHeads: false, note: REFILLS_PHONE_OFFLINE,
+      canAsk: false, canConfirmHeads: false, note: REFILLS_PHONE_OFFLINE,
     });
   });
-  it('the store tablet can ask for a refill ONLINE and OFFLINE (outbox), never confirms heads, even holding confirm_pos_heads', async () => {
+  it('the store tablet can ask for a refill ONLINE and OFFLINE (outbox); it counts guests ONLINE only (v1: any signed-in device that may count; T-681), never offline [kills: tablet cannot count / tablet counts offline]', async () => {
     const { refillAccess } = await load('_refills/access');
     const caps = held('request_pos_refill', 'confirm_pos_heads', 'record_sale');
-    expect(refillAccess({ held: caps, paired: true, online: true })).toEqual({ canAsk: true, canServe: false, canConfirmHeads: false, note: null });
-    expect(refillAccess({ held: caps, paired: true, online: false })).toEqual({ canAsk: true, canServe: false, canConfirmHeads: false, note: null });
+    expect(refillAccess({ held: caps, paired: true, online: true })).toEqual({ canAsk: true, canConfirmHeads: true, note: null });
+    expect(refillAccess({ held: caps, paired: true, online: false })).toEqual({ canAsk: true, canConfirmHeads: false, note: null });
   });
-  it('the store tablet serves a refill only online, and only with serve_pos_ticket', async () => {
+  it('a paired tablet whose person may NOT count (no confirm_pos_heads) still cannot [kills: tablet count ignores the capability]', async () => {
     const { refillAccess } = await load('_refills/access');
-    const caps = held('request_pos_refill', 'serve_pos_ticket');
-    expect(refillAccess({ held: caps, paired: true, online: true }).canServe).toBe(true);
-    expect(refillAccess({ held: caps, paired: true, online: false }).canServe).toBe(false);
-    expect(refillAccess({ held: held('request_pos_refill'), paired: true, online: true }).canServe).toBe(false);
+    expect(refillAccess({ held: held('request_pos_refill', 'record_sale'), paired: true, online: true }).canConfirmHeads).toBe(false);
   });
   it('the note constant is exported with the same words', async () => {
     const m = await load('_refills/access');

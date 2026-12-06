@@ -1,4 +1,5 @@
 'use client';
+// busiest-first: On shift now first, then the Today feed; both are live and left-to-right matches the glance. (T-683)
 
 /**
  * The clock terminal. T-184. `docs/tasks/184-offline-clock-terminal.md`.

@@ -6,6 +6,10 @@ Shared UI primitives, status vocabulary, dialogs, form layout and responsive wor
 
 Parent blueprint: [up one directory](../README.md).
 
+## Spacing
+
+Compact (Ian standing rule), spacing 8 / 16 / 32: `gap-2/4/8`, `p-2/4/8`, `space-y-2/4/8`. 8 inside one group, 16 between related items and for padding inside a card, panel or dialog, 32 only between page zones (never inside a tab, dialog or operator screen). 4px only for badge interior, title-to-caption and optical nudges. `<Table dense>` makes cell sides 8 for wide report tables. Guard: `apps/erp/tests/t687-spacing-scale-guard.test.ts`.
+
 ## Interface
 
 - [index.ts](./index.ts) — `Button`, `ButtonProps`, `ButtonVariant`, `Input`, `InputProps`, `Card`, `CardProps`, `FormGrid`, `Field`, `FormSection`, `CardGrid`, `FormGridProps`, `FieldProps`, `Badge`, `BadgeProps`, `Banner`, `BannerProps`, `BannerTone`, `FlashBanner`, `Select`, `SelectProps`, `Textarea`, `TextareaProps`, `Checkbox`, `CheckboxProps`, `Table`, `Th`, `Td`, `NumTd`, `LinkRow`, `RowLink`, `RowAction`, `ROW_LINK_STRETCH`, `TableCardSummary`, `EmptyState`, `EmptyStateProps`, `EmptyStateIllustration`, `StatusIcon`, `STATUS_ICON_KINDS`, `StatusIconKind`, `statusTone`, `statusLabel`, `STATUS_TONE`, `unmappedStatuses`, `Tone`, `StatusHero`, `StatusHeroProps`, `ConfirmDestructive`, `ConfirmDestructiveProps`, `SplitWorkspace`, `Dialog`, `FormModal`, `DialogProps`, `DialogSize`, `FormModalProps`, `HelpTip`, `HelpTipProps`, `DisclosureCard`, `SaveBar`.

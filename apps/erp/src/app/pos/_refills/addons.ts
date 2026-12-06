@@ -3,7 +3,6 @@
  * The money and the rules stay in the domain: `addLines` re-prices every line, and refuses a package from a person who holds `request_pos_refill` and not `record_sale`.
  * The phone never offers a package (v1 lists none); a cashier's tablet keeps its own Orders tab ("Add items") and does not use this.
  */
-import { standLabel } from '@shareat/domain/pos/stand-label';
 import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
 import type { CartLine } from '../_orders/payloads';
 
@@ -18,14 +17,6 @@ export const ADDON_MAX_LINES = 100;
  */
 export function addonAccess(a: { held: ReadonlySet<string>; paired: boolean; online: boolean }): { canAdd: boolean } {
   return { canAdd: a.held.has('request_pos_refill') && (a.paired || a.online) };
-}
-
-/** Every open dine-in table of the store (v1 lists all of them, a la carte only ones too), by stand number. Rows are the state poll's `openStands`. */
-export function addonTables(rows: readonly { sessionId: string; standNumber: number | null; standName?: string | null; mode?: string }[] | null): { sessionId: string; standNumber: number; standName: string | null; label: string }[] {
-  return (rows ?? [])
-    .filter((r) => r.mode !== 'take_out' && r.standNumber !== null)
-    .map((r) => ({ sessionId: r.sessionId, standNumber: r.standNumber as number, standName: r.standName ?? null, label: standLabel({ number: r.standNumber as number, name: r.standName }) }))
-    .sort((a, b) => a.standNumber - b.standNumber);
 }
 
 /**

@@ -134,6 +134,7 @@ on a branch, and never touches `main`. This one is a closer.
   Same product, same business rules, new persistence layer.
 - **`ERP-rebuild` is READ-ONLY.** Never edit it, branch it, or run git in it.
 - **Never touch `C:\Users\ianla\webapps\inactive projects`.**
+- **ERP v2 goes live together with POS v2, store by store, Lipa first (bible row 523).** Never build or revive a POS v1 bridge; the 06:00 v1 day import stays only as a testing aid until go-live.
 - **Opus plans, Sonnet codes.** No implementation without a written task spec in
   `docs/tasks/`.
 - **Port 9008** for the dev server, **5435** for local Postgres. Nothing else.

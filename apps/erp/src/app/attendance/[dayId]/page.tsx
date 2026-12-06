@@ -108,18 +108,19 @@ export default async function AttendanceDayPage({
         </Banner>
       )}
 
+      {/* busiest-first: Decisions (the editing card; Verify/void last), then Evidence (read-only reference) (T-683). */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <Evidence detail={detail} />
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">Decisions</h2>
           <ShortDay day={day} locked={locked} />
           <Overtime day={day} locked={locked} />
-          <StartAnchor day={day} locked={locked} />
           <EarlyOut day={day} locked={locked} />
+          <StartAnchor day={day} locked={locked} />
           <HalfDay day={day} locked={locked} />
           <WorkedAs day={day} locked={locked} />
           <VerifyVoid day={day} locked={locked} />
         </div>
+        <Evidence detail={detail} />
       </div>
     </Page>
   );
@@ -321,7 +322,7 @@ function ShortDay({ day, locked }: { day: Day; locked: boolean }) {
           <Button type="submit" name="shortDecision" value="deduct" variant={day.shortDecision === 'deduct' ? 'primary' : 'secondary'} disabled={locked}>
             Deduct
           </Button>
-          <Button type="submit" name="shortDecision" value="approved" variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} disabled={locked}>
+          <Button type="submit" name="shortDecision" value="approved" variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} disabled={locked} icon={null}>
             Approve early out
           </Button>
         </div>

@@ -1,0 +1,52 @@
+{
+  "areas": {
+    "customer": {
+      "off": 74,
+      "hairline": 34
+    },
+    "kit": {
+      "off": 0,
+      "hairline": 65
+    },
+    "reports": {
+      "off": 232,
+      "hairline": 57
+    },
+    "pos": {
+      "off": 191,
+      "hairline": 45
+    },
+    "menu": {
+      "off": 148,
+      "hairline": 72
+    },
+    "daily": {
+      "off": 379,
+      "hairline": 152
+    },
+    "people": {
+      "off": 141,
+      "hairline": 105
+    },
+    "inventory": {
+      "off": 242,
+      "hairline": 116
+    },
+    "money": {
+      "off": 200,
+      "hairline": 81
+    },
+    "trade": {
+      "off": 125,
+      "hairline": 35
+    },
+    "setup": {
+      "off": 227,
+      "hairline": 146
+    },
+    "shared": {
+      "off": 73,
+      "hairline": 45
+    }
+  }
+}

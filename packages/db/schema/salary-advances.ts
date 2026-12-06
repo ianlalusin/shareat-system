@@ -1,6 +1,6 @@
 /**
  * T-678 (migration 0311) - salary advances: cash a colleague is handed from the till, recorded on the spot, taken back from pay.
- * Spec: C:\shareat\678-spec.md "Ian's answers, 5 Dec - FINAL RULINGS" R1-R7 (bible row 523).
+ * Spec: C:\shareat\678-spec.md "Ian's answers, 5 Dec - FINAL RULINGS" R1-R7 (bible row 525).
  *
  * `salary_advances`        one row per advance: store, person, amount, reason, money account, who and when (server time), and the journal entry it posted
  *                          (Dr 1230 party employee / Cr the money account, `salary_advance.disbursement`). States stored: paid | voided. "Repaid" is NOT stored: it is

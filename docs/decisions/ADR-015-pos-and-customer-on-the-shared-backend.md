@@ -1,5 +1,7 @@
 # ADR-015 — POS and CUSTOMER on the shared backend: copy, harden, swap by owner; 24-hour offline selling on the device
 
+> ⛔ **SUPERSEDED IN PART by bible row 523 (T-686, 5 Dec 2026): phase E (ERP reads the POS v1 day feed) and the interim day-feed rules are kept only as a testing aid until go-live, removed at each store's switch. POS v2 and ERP v2 go live together, Lipa first.** Plan: `shareat-coord/specs/686-v2-together-retire-v1-bridges.md`.
+
 | | |
 |---|---|
 | **Status** | ✅ **ACCEPTED 2026-10-04** (Ian's rulings, bible §13 rows 269–276). ⚠️ **One part is PROVISIONAL:** the Firebase exit scope (§6, row 275) is the orchestrator's working default, pending Ian's confirmation |

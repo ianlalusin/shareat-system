@@ -25,7 +25,7 @@ export function SalesResult({ lines }: { lines: FranchiseSalesLine[] }) {
   return (
     <section className="space-y-4" aria-label="Sales looked at">
       <h2 className="text-lg font-semibold">Sales looked at</h2>
-      <Table card={{ title: 'Day', keys: ['Status', 'Gross', 'Net'] }}>
+      <Table dense card={{ title: 'Day', keys: ['Status', 'Gross', 'Net'] }}>
         <thead>
           <tr>
             <Th>Day</Th>
@@ -89,7 +89,7 @@ export function StockResult({ lines }: { lines: FranchiseStockLine[] }) {
   return (
     <section className="space-y-4" aria-label="Stock looked at">
       <h2 className="text-lg font-semibold">Stock looked at</h2>
-      <Table card={{ title: 'Item', keys: ['Store', 'On hand'] }}>
+      <Table dense card={{ title: 'Item', keys: ['Store', 'On hand'] }}>
         <thead>
           <tr>
             <Th>Store</Th>

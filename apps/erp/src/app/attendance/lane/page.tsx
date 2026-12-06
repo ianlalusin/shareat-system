@@ -1,3 +1,4 @@
+// busiest-first: exempt (grid of identical lane cards; their order is the sort order). (T-683)
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import type { LaneHealthReport, QuarantineView } from '@shareat/domain';
@@ -425,7 +426,7 @@ function StuckEvent({
               className="w-full"
             />
           </Field>
-          <Button type="submit" variant="danger" className="w-full sm:w-auto">
+          <Button type="submit" variant="danger" icon={null} className="w-full sm:w-auto">
             Discard
           </Button>
         </CheckedForm>

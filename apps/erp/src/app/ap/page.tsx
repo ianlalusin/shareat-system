@@ -189,7 +189,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
         {q && beforeSearch.length > 0 && invoices.length === 0 ? (
           <NoMatches q={q} clearHref={clearSearchHref('/ap', { status: sp.status, selfVerified: sp.selfVerified })} />
         ) : invoices.length > 0 ? (
-          <Table card={{ title: 'Supplier', subtitle: 'Date', keys: ['Verified'] }}>
+          <Table dense card={{ title: 'Supplier', subtitle: 'Date', keys: ['Verified'] }}>
             <caption className="sr-only">Supplier invoices</caption>
             <thead>
               <tr>

@@ -6,6 +6,7 @@ import { AppShell } from '../components/shell/AppShell';
 import { Toaster } from '../components/feedback/Toaster';
 import { TooltipLayer } from '@/components/ui/TooltipLayer';
 import { NumericEntryBehaviour } from '@/components/forms/NumericEntry';
+import { KeepScroll } from '@/components/forms/KeepScroll';
 import { readToastFlash } from '../lib/flash-toast';
 import { THEME_COOKIE_NAME, parseTheme } from '../components/shell/theme-state';
 
@@ -77,6 +78,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* T-570 (DEF-821): every number box filters and groups as it is typed. One mount, because the rule is the
             app's, not a per-form choice — see components/forms/NumericEntry.tsx. */}
         <NumericEntryBehaviour />
+        {/* T-684: a save on the same page keeps the scroll position (the App Router resets it after a redirect). */}
+        <KeepScroll />
       </body>
     </html>
   );

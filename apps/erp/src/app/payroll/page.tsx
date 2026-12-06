@@ -316,7 +316,7 @@ export default async function PayrollPage({
               Nothing is payable in this period. No attendance or leave in these dates produced a payslip.
             </p>
           ) : (
-            <Table card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
+            <Table dense card={{ title: 'Person', keys: ['Net', 'Gross'] }}>
               <thead>
                 <tr>
                   <Th>Person</Th>
@@ -400,19 +400,19 @@ export default async function PayrollPage({
                   </p>
                   <ul className="space-y-2">
                     {pv.advanceBoxes.map((b) => (
-                      <li key={b.personId} className="flex flex-wrap items-end gap-3">
+                      <li key={b.personId} className="flex flex-wrap items-end gap-4">
                         <span className="min-w-0 flex-1 basis-40 text-sm">
                           {b.personName}
                           <span className="block text-xs text-muted">owes {peso(Number(b.owed))} · taking {peso(Number(b.taken))} now</span>
                         </span>
-                        <label className="flex flex-col gap-1">
+                        <label className="flex flex-col gap-2">
                           <span className={LABEL}>Amount to take</span>
                           <input
                             name={`adv_${b.personId}`}
                             inputMode="decimal"
                             defaultValue={String(b.typed ?? b.suggested)}
                             aria-label={`Advance to take from ${b.personName}`}
-                            className="w-full sm:min-w-32 sm:flex-1 rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                            className="w-full sm:min-w-32 sm:flex-1 rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                           />
                         </label>
                       </li>
@@ -439,14 +439,14 @@ export default async function PayrollPage({
               ) : null;
             }
             return (
-              <form action={postPayRunAction} className="space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+              <form action={postPayRunAction} className="space-y-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
                 <input type="hidden" name="storeId" value={storeId} />
                 <input type="hidden" name="periodStart" value={periodStart} />
                 <input type="hidden" name="periodEnd" value={periodEnd} />
                 {previewKeys}
                 {boxes}
-                <div className="flex flex-wrap items-end gap-3">
-                  <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+                <div className="flex flex-wrap items-end gap-4">
+                  <label className="flex min-w-0 flex-1 basis-48 flex-col gap-2">
                     <span className={LABEL}>Pay from</span>
                     <Select name="moneyAccountId" className="w-full">
                       {accounts.map((a) => (

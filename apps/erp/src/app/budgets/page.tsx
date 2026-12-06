@@ -1,3 +1,4 @@
+// busiest-first: exempt (field grid inside a row, not a split of cards). (T-683)
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import Link from 'next/link';
 import { REISSUE_INTERVALS } from '@shareat/db/schema';

@@ -5,6 +5,11 @@ export const POS_REASON_RULES = defineFieldRules('pos.reason', {
   reason: { label: 'The reason', kind: 'text', min: 3, max: 200, requires: 'The reason must be 3 to 200 characters.' },
 });
 
+/** T-681 H1: why the cashier corrected a counted table's guests (audited): 8 to 200 characters. */
+export const POS_HEADS_CORRECTION_RULES = defineFieldRules('pos.heads_correction', {
+  reason: { label: 'The reason', kind: 'text', min: 8, max: 200, requires: 'The reason must be 8 to 200 characters.' },
+});
+
 /** A line's kitchen note: optional, up to 200 characters (the column's CHECK). */
 export const POS_LINE_NOTE_RULES = defineFieldRules('pos.lineNote', {
   note: { label: 'The note', optional: true, kind: 'text', max: 200, requires: 'The note can be up to 200 characters.' },

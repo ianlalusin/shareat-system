@@ -131,7 +131,7 @@ describe('T-526 R1/R3 - which tabs a person sees', () => {
 
   it('all three capabilities: Orders, Lobby, Kitchen, Refills, Reservations, Receipts, Till in that order, with their routes', () => {
     const all = ['record_sale', 'serve_pos_ticket', 'request_pos_refill'];
-    expect(labels(all)).toEqual(['Orders', 'Lobby', 'Kitchen', 'Refills', 'Reservations', 'Receipts', 'Till']); // T-628 added Reservations, T-644 Lobby (both record_sale, by prefix)
+    expect(labels(all)).toEqual(['Orders', 'Lobby', 'Kitchen', 'Server', 'Reservations', 'Receipts', 'Till']); // T-628 added Reservations, T-644 Lobby (both record_sale, by prefix)
     expect(hrefs(all)).toEqual(['/pos', '/pos/lobby', '/pos/kitchen', '/pos/refills', '/pos/reservations', '/pos/receipts', '/pos/till']);
   });
   it('record_sale alone: Orders, Lobby, Reservations, Receipts, Till (never Kitchen or Refills)', () => {
@@ -141,7 +141,7 @@ describe('T-526 R1/R3 - which tabs a person sees', () => {
     expect(labels(['serve_pos_ticket'])).toEqual(['Kitchen']);
   });
   it('request_pos_refill alone: Refills only', () => {
-    expect(labels(['request_pos_refill'])).toEqual(['Refills']);
+    expect(labels(['request_pos_refill'])).toEqual(['Server']);
   });
   it('no POS capability: no tabs; an unrelated capability changes nothing', () => {
     expect(labels([])).toEqual([]);
@@ -149,7 +149,10 @@ describe('T-526 R1/R3 - which tabs a person sees', () => {
   });
   it('Kitchen and Refills show their live counts from the state body; a list the person may not read, or no body yet, shows no count', () => {
     expect(tabCount('kitchen', body7)).toBe(3);
-    expect(tabCount('refills', body7)).toBe(1);
+    expect(tabCount('refills', body7)).toBeNull(); // T-681 L7: no refillTables in this body: no badge (the kitchen queue is not shown on the Server page)
+    const tablesBody = { ...body7, refillTables: [{ headsServer: null }, { headsServer: 4 }, { headsServer: null }] };
+    expect(tabCount('refills', tablesBody)).toBe(2); // tables waiting to be counted, not tickets
+    expect(tabCount('refills', { ...tablesBody, refillTables: [{ headsServer: 2 }] })).toBe(0);
     expect(tabCount('kitchen', { ...body7, kitchenQueue: null })).toBeNull();
     expect(tabCount('refills', null)).toBeNull();
   });
