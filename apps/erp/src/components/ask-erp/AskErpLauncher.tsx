@@ -199,7 +199,7 @@ export function AskErpLauncher() {
         if (e.key === 'Escape') setOpen(false);
       }}
     >
-      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-surface-border px-4 py-3">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-surface-border px-4 py-2">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-ink">Ask ERP</h2>
           <p className="mt-0.5 text-xs text-muted">Answers come from the company&apos;s documents and the screens you may open. Check an important figure on its screen.</p>
@@ -227,7 +227,7 @@ export function AskErpLauncher() {
 
         {turns.map((t, i) =>
           t.role === 'user' ? (
-            <p key={i} className="ml-8 whitespace-pre-wrap rounded-[12px] bg-canvas px-3 py-2 text-sm text-ink">
+            <p key={i} className="ml-8 whitespace-pre-wrap rounded-[12px] bg-canvas px-4 py-2 text-sm text-ink">
               {t.content}
             </p>
           ) : (
@@ -255,7 +255,7 @@ export function AskErpLauncher() {
       <CheckedForm
         rules={ASK_ERP_RULES}
         action={askErpFormAction}
-        className="shrink-0 space-y-2 border-t border-surface-border px-4 py-3"
+        className="shrink-0 space-y-2 border-t border-surface-border px-4 py-2"
         onSubmitCapture={(e: FormEvent<HTMLFormElement>) => {
           e.preventDefault();
           ask(e.currentTarget);
@@ -278,7 +278,7 @@ export function AskErpLauncher() {
             />
           </Field>
         </div>
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs tabular-nums text-muted">
             {count}/{ASK_ERP_RULES.question.max}
           </span>

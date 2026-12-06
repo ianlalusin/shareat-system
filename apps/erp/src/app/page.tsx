@@ -215,7 +215,7 @@ export default async function DashboardPage({
 
   return (
     <Page density="wide" view="dashboard">
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-col gap-4">
           <div>
             <h1 className="text-2xl font-semibold">Dashboard</h1>
@@ -233,7 +233,7 @@ export default async function DashboardPage({
         </div>
         {/* busiest-first: Waiting on you (the only actionable card; BOSS ruling T-683), then sales hero, financial position, charts. */}
         <section className="flex flex-col gap-2">
-          <div className="flex items-center gap-4 border-t-2 border-ink pt-3">
+          <div className="flex items-center gap-4 border-t-2 border-ink pt-2">
             <h2 className="m-0 font-display text-3xl font-bold leading-none">Waiting on you</h2>
             <span className="text-sm text-muted">tap a number to deal with it</span>
           </div>
@@ -245,7 +245,7 @@ export default async function DashboardPage({
           </div>
         </section>
 
-        <section className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+        <section className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-4">
             <HeroNumber
               kicker={`Sales · ${rangeText} · ${storeLabel.toLowerCase()}`}
@@ -300,12 +300,12 @@ export default async function DashboardPage({
           ))}
         </MetricStrip>
 
-        <section aria-label="Channel and operations" className="grid min-w-0 items-start gap-6 lg:grid-cols-2">
+        <section aria-label="Channel and operations" className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
           {channelRows.length > 0 ? (
             <ChannelDonut rows={channelRows} subtitle="where the orders came from" />
           ) : (
             <div className="flex flex-col gap-4">
-              <h2 className="m-0 border-t-2 border-ink pt-3 font-display text-3xl font-bold leading-none">By channel</h2>
+              <h2 className="m-0 border-t-2 border-ink pt-2 font-display text-3xl font-bold leading-none">By channel</h2>
               <EmptyState message={`No sales from ${formatBusinessDayLong(fromDate)} to ${formatBusinessDayLong(toDate)}.`} />
             </div>
           )}
@@ -321,7 +321,7 @@ export default async function DashboardPage({
 
         {govTile ? (
           <section aria-label="Government payments" className="flex flex-col gap-2">
-            <div className="flex items-center gap-4 border-t-2 border-ink pt-3">
+            <div className="flex items-center gap-4 border-t-2 border-ink pt-2">
               <h2 className="m-0 font-display text-3xl font-bold leading-none">Government payments</h2>
               <span className="text-sm text-muted">SSS, PhilHealth, Pag-IBIG and BIR · owed and not yet paid</span>
             </div>
@@ -360,7 +360,7 @@ export default async function DashboardPage({
 
         {usageScorecard.length > 0 ? (
           <section className="flex flex-col gap-2">
-            <div className="flex items-center gap-4 border-t-2 border-ink pt-3">
+            <div className="flex items-center gap-4 border-t-2 border-ink pt-2">
               <h2 className="m-0 font-display text-3xl font-bold leading-none">Usage check</h2>
               <span className="text-sm text-muted">POS usage drafts · {rangeText}</span>
             </div>
@@ -401,7 +401,7 @@ function StatCard({ label, value, note, href, className = '', currency = true }:
   return (
     // The caller's borders sit on a wrapper so the Link's own className stays static for the T-262 control sweep.
     <div className={`border-surface-border ${className}`}>
-      <Link href={href} className="dash-rise flex h-full min-h-11 min-w-0 flex-col gap-1 px-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset hover:bg-canvas">
+      <Link href={href} className="dash-rise flex h-full min-h-11 min-w-0 flex-col gap-1 px-4 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-inset hover:bg-canvas">
         <span className="text-xs font-bold uppercase tracking-[0.14em] text-muted">{label}</span>
         <span className="break-words font-display text-2xl font-bold leading-tight tabular-nums">
           {currency && <span className="mr-0.5 text-[0.5em] text-muted">₱</span>}

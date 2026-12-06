@@ -144,7 +144,7 @@ function Toolbar({ editor, fields }: { editor: Editor; fields: boolean }) {
   const lh = (editor.getAttributes('paragraph').lineHeight ?? editor.getAttributes('heading').lineHeight ?? '') as string;
   const inTable = editor.isActive('table');
   return (
-    <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1.5">
+    <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-2">
       <Select aria-label="Paragraph style" value={style} onChange={(e) => (e.target.value === 'p' ? c().setParagraph().run() : c().toggleHeading({ level: Number(e.target.value.slice(1)) as 1 | 2 | 3 }).run())}>
         <option value="p">Paragraph</option>
         <option value="h1">Heading 1</option>
