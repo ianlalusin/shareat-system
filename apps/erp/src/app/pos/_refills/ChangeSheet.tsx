@@ -22,8 +22,8 @@ const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 const TAB = 'min-h-12 flex-1 inline-flex items-center justify-center rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const STEP = 'min-h-14 min-w-14 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-2xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const CHOICE = 'min-h-12 w-full inline-flex items-center justify-between gap-2 rounded-2xl border px-4 py-2 text-left text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
-const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
-const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-5 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
+const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
+const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 
 type Pkg = { variantId: string; name: string; amount: string | null; bundleHeads: number | null };
 
@@ -71,7 +71,7 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
   };
 
   return (
-    <section aria-label={`Request change, ${label}`} className="space-y-3">
+    <section aria-label={`Request change, ${label}`} className="space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">{`Request Change for ${label}`}</h2>
@@ -91,7 +91,7 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
       </div>
       {waiting ? <Banner tone="info">{`A ${tab === 'heads' ? 'guest-count' : 'package'} change is already waiting for the cashier on this table.`}</Banner> : null}
       {tab === 'heads' ? (
-        <div className="space-y-1">
+        <div className="space-y-2">
           <p className="text-sm text-muted">{`Now ${currentHeads} guests. How many should it be?`}</p>
           <div className="flex items-center justify-center gap-4">
             <button type="button" data-erp-size="free" className={STEP} aria-label="One fewer guest" disabled={waiting || heads <= 1} onClick={() => setHeads((h) => Math.max(1, h - 1))}>
@@ -130,9 +130,9 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
           </button>
         ))}
         {other ? (
-          <label className="block space-y-1 text-sm">
+          <label className="block space-y-2 text-sm">
             <span className="font-semibold">Note (needed for Other)</span>
-            <textarea className="min-h-20 w-full rounded-2xl border border-surface-border bg-surface p-3 text-base" value={note} onChange={(e) => setNote(e.target.value)} />
+            <textarea className="min-h-20 w-full rounded-2xl border border-surface-border bg-surface p-4 text-base" value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
         ) : null}
       </div>

@@ -69,7 +69,7 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
     }
   };
   return (
-    <section aria-label="Change requests" className="space-y-2 rounded-2xl border border-warning bg-warning-soft p-3">
+    <section aria-label="Change requests" className="space-y-2 rounded-2xl border border-warning bg-warning-soft p-4">
       <h2 className="text-lg font-semibold">{`Change requests (${rows.length})`}</h2>
       {online ? null : <Banner tone="info">Approving needs the internet. Connect, then decide.</Banner>}
       <ul className="space-y-2">
@@ -77,7 +77,7 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
           const table = standLabel({ number: r.standNumber ?? 0, name: r.standName });
           const asking = confirm?.id === r.id ? confirm.decision : null;
           return (
-            <li key={r.id} data-request={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-surface p-3">
+            <li key={r.id} data-request={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-surface p-4">
               <p className="text-base font-bold">{`${table} · ${describeChange(r)}`}</p>
               <p className="text-sm text-muted">{`Asked by ${r.requestedByName} · ${r.reasonLabel}${r.reasonNote ? `: ${r.reasonNote}` : ''}`}</p>
               {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
