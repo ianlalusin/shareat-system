@@ -190,3 +190,43 @@ describe('T-159 — everything else is denied', () => {
     await assertFails(getDoc(doc(terminal(), 'clock_terminals/anything')));
   });
 });
+
+// -------------------------------------------------------------------------------------
+// T-659 S2 - the face punch. ⚠️ Written for the emulator suite; Java and the emulators are NOT installed on the machine this slice was built on, so these were NOT run there.
+// -------------------------------------------------------------------------------------
+const faceEvent = (id: string, over: Record<string, unknown> = {}) => ({
+  clientPunchId: id,
+  occurredAt: Date.now(),
+  deviceId: DEVICE,
+  storeId: LIPA,
+  credentialKind: 'face',
+  credentialRef: 'face',
+  method: 'face',
+  assertedIntent: 'in',
+  facePasscode: '123456',
+  faceEmbedding: Array.from({ length: 1024 }, () => 0.1),
+  faceQuality: 0.9,
+  challengeKind: 'blink',
+  challengeNonce: 'n',
+  challengeStartedAt: 1,
+  challengeCompletedAt: 2,
+  hasPhoto: true,
+  ...over,
+});
+
+describe('T-659 S2 - the inbox accepts a face punch, and only a face punch carries face fields', () => {
+  it('a terminal may create a face punch with the passcode, the embedding and the challenge', async () => {
+    await assertSucceeds(setDoc(doc(terminal(), 'inbox/face-1'), faceEvent('face-1')));
+  });
+  it('a card punch smuggling a passcode or an embedding is refused', async () => {
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-2'), event('face-2', { facePasscode: '123456' })));
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-3'), event('face-3', { faceEmbedding: [0.1] })));
+  });
+  it('a face punch without a six-character passcode, or with an oversized embedding, is refused', async () => {
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), faceEvent('face-4', { facePasscode: '12' })));
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-5'), faceEvent('face-5', { faceEmbedding: Array.from({ length: 2000 }, () => 0.1) })));
+  });
+  it('a terminal cannot stamp its own verdict on a punch', async () => {
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-6'), faceEvent('face-6', { faceVerdict: 'matched' })));
+  });
+});

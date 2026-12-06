@@ -5,7 +5,7 @@
   "description": "T-159 — the two-lane ruleset and its suite. Deliberately NOT a workspace member: it owns no application code, and the rules-testing SDK must not become a dependency of anything that ships.",
   "type": "module",
   "scripts": {
-    "test": "firebase emulators:exec --only firestore,auth --project shareat-rules \"vitest run\""
+    "test": "firebase emulators:exec --only firestore,auth,storage --project shareat-rules \"vitest run\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

@@ -205,11 +205,42 @@ export function createFirestoreInboxDriver(): InboxDriver {
       const snap = await db().collection('inbox').where('processedAt', '==', null).limit(limit).get();
       return snap.docs.map((d) => ({ docId: d.id, data: d.data() }));
     },
-    async markProcessed({ docId, punchId }) {
+    async markProcessed({ docId, punchId, faceVerdict }) {
       await db().collection('inbox').doc(docId).update({
         processedAt: FieldValue.serverTimestamp(),
         ...(punchId ? { punchId } : {}),
+        // T-659 S2: the verdict WORD of a new face punch (never a score), so the tablet that filed it can say the right sentence.
+        ...(faceVerdict ? { faceVerdict } : {}),
+        // T-659 S2: a face punch carries the staff passcode, a manager's passcode (an override) and the selfie's embedding on the document. They are needed
+        // only until the server has read them: scrub them the moment the event is decided, so they never sit in Firestore for good. Deleting a field that
+        // is not there is a no-op, so every other event is unaffected.
+        facePasscode: FieldValue.delete(),
+        overridePasscode: FieldValue.delete(),
+        faceEmbedding: FieldValue.delete(),
       });
     },
   };
+}
+
+// -------------------------------------------------------------------------------------
+// T-659 S2 - who is this tablet? (the face clock's "who is this" route)
+// -------------------------------------------------------------------------------------
+
+/**
+ * Verifies a clock terminal's Firebase ID token and returns the two claims T-159 minted into it. Public-key work on the sync project (the one terminals sign in
+ * to), NOT the identity project `verifyFirebaseIdToken` serves. Returns null for any token that does not verify or lacks either claim: a person's token has no
+ * `deviceId`, so it can never pass for a terminal. The caller still re-checks the terminal row in Postgres (revoked, store).
+ */
+export async function verifyTerminalIdToken(idToken: string): Promise<{ deviceId: string; storeId: string } | null> {
+  if (!idToken) return null;
+  try {
+    const decoded = await getAuth(app()).verifyIdToken(idToken, true);
+    const deviceId = decoded.deviceId;
+    const storeId = decoded.storeId;
+    if (typeof deviceId !== 'string' || !deviceId || typeof storeId !== 'string' || !storeId) return null;
+    return { deviceId, storeId };
+  } catch {
+    // The reason is never echoed to the caller (a flat refusal); the route logs nothing about the token.
+    return null;
+  }
 }

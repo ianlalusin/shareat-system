@@ -67,9 +67,19 @@ service cloud.firestore {
                     // DEF-863: and nothing else -- an extra or smuggled field is refused.
                     && request.resource.data.keys().hasOnly(
                          ['clientPunchId', 'occurredAt', 'deviceId', 'storeId', 'method', 'assertedIntent',
-                          'credentialKind', 'credentialRef', 'workedAs'])
+                          'credentialKind', 'credentialRef', 'workedAs',
+                          // T-659 S2: the face punch. Optional, and only on method 'face' (below).
+                          'facePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce',
+                          'challengeStartedAt', 'challengeCompletedAt', 'hasPhoto', 'overridePasscode'])
                     // T-635 S2: workedAs is OPTIONAL (an event without it means regular; an old queued punch still writes), and when present it is one of the two words.
                     && (!('workedAs' in request.resource.data) || request.resource.data.workedAs in ['slicer', 'regular'])
+                    // T-659 S2: a face punch names its person by passcode (facePasscode, six digits); the face fields exist ONLY on method 'face', and the embedding is a list of at most 1024.
+                    && (request.resource.data.method == 'face'
+                          ? (request.resource.data.facePasscode is string && request.resource.data.facePasscode.size() == 6
+                             && (!('faceEmbedding' in request.resource.data)
+                                 || (request.resource.data.faceEmbedding is list && request.resource.data.faceEmbedding.size() <= 1024)))
+                          : !request.resource.data.keys().hasAny(['facePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce',
+                                                                  'challengeStartedAt', 'challengeCompletedAt', 'hasPhoto', 'overridePasscode']))
                     && request.resource.data.clientPunchId is string
                     // The idempotency key IS the document id, so the SDK's own retry writes to the
                     // same path instead of creating a second event. Defence in depth, ahead of the

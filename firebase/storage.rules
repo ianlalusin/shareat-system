@@ -4,8 +4,24 @@ rules_version = '2';
 // receipts, payment proofs, staff photos, exports.
 // Reached ONLY by the Shareat System Admin SDK, which bypasses rules entirely.
 // Nothing else has business here, so nothing else is allowed.
+//
+// T-659 S2: ONE exception, and it is write-only. A provisioned clock terminal may CREATE the selfie of its own face punch under
+// `punch-photos/{its own deviceId}/{file}.jpg` (INTAKE): a JPEG of at most 150 KB (the tablet aims at 100 KB), and never replace or delete one.
+// No device can READ any object here, its own included (no `read`, no `get`, no `list`): the photo is personal data and is opened only by
+// the server, for a reviewer, with the view audited. The ingestor derives the path itself, never trusting one the event names, then MOVES the object to
+// `orgs/{org}/punch-photos/...`, which no rule matches at all.
 service firebase.storage {
   match /b/{bucket}/o {
+    match /punch-photos/{terminalId}/{fileName} {
+      allow create: if request.auth != null
+                    && 'deviceId' in request.auth.token
+                    && request.auth.token.deviceId == terminalId
+                    && request.resource.contentType == 'image/jpeg'
+                    && request.resource.size > 0
+                    && request.resource.size <= 150 * 1024
+                    && fileName.matches('[0-9A-Za-z-]{8,64}[.]jpg');
+      allow read, update, delete: if false;
+    }
     match /{allPaths=**} {
       allow read, write: if false;
     }

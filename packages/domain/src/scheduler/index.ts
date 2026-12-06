@@ -606,7 +606,8 @@ async function runInboxRelayForOrg(
     for (const doc of events) {
       const clientPunchId = eventClientPunchId(doc);
       const punchId = (clientPunchId && report.processed[clientPunchId]) || null;
-      await driver.markProcessed({ docId: doc.docId, punchId });
+      const faceVerdict = (clientPunchId && report.faceVerdicts[clientPunchId]) || undefined;
+      await driver.markProcessed({ docId: doc.docId, punchId, ...(faceVerdict ? { faceVerdict } : {}) });
     }
 
     // ⚠️ Same shape as `mirror_publish` above: `finishRun` derives `failed_count` from

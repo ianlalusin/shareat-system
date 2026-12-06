@@ -184,9 +184,23 @@ export async function insertPunchFace(
     challengeCompletedAt?: Date | null;
     verdict: FaceVerdict;
     purgeAfter: string;
+    /** T-659 S2: an 'override' punch is born reviewed by the manager who typed their passcode (the DB CHECKs demand all three together). */
+    reviewedBy?: string | null;
+    reviewedAt?: Date | null;
+    reviewOutcome?: 'approved' | 'rejected' | null;
   },
 ): Promise<{ id: string }> {
   const [row] = await tx.insert(attendancePunchFaces).values(input).returning({ id: attendancePunchFaces.id });
   // `!` is safe: a plain INSERT ... RETURNING yields exactly one row or throws.
   return { id: row!.id };
+}
+
+/** T-659 S2: attach the stored photo to its punch-face row (one statement, only while the row has none). */
+export async function setPunchFacePhoto(tx: Tx, orgId: string, punchFaceId: string, photoFileId: string): Promise<boolean> {
+  const rows = await tx
+    .update(attendancePunchFaces)
+    .set({ photoFileId })
+    .where(and(eq(attendancePunchFaces.orgId, orgId), eq(attendancePunchFaces.id, punchFaceId), isNull(attendancePunchFaces.photoFileId)))
+    .returning({ id: attendancePunchFaces.id });
+  return rows.length === 1;
 }

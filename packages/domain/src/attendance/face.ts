@@ -72,6 +72,14 @@ export type FaceVerdictResult =
   | { verdict: 'flagged'; bestScore: number | null; matchedTemplateId: string | null; threshold: number; reason: 'below_threshold' | 'no_templates' | 'bad_embedding' }
   | { verdict: 'no_face'; bestScore: null; matchedTemplateId: null; threshold: number; reason: 'no_embedding' };
 
+/** T-659 S2: a manager typed their own passcode instead of a face (camera down, or the person objects to it). No score, no template. */
+export interface FaceOverrideVerdict {
+  verdict: 'override';
+  bestScore: null;
+  matchedTemplateId: null;
+  reason: 'manager_override';
+}
+
 /**
  * 1:1 match of a selfie's embedding against the active templates (enrolment + auto) of the person the passcode named. Never throws on a low score.
  *  - no embedding at all (the device saw no face)      -> 'no_face'
@@ -343,6 +351,8 @@ export interface PunchFaceFacts {
   nonceSource?: FaceNonceSource | null;
   challengeStartedAt?: Date | null;
   challengeCompletedAt?: Date | null;
+  /** T-659 S2: set for a manager override (verdict 'override'): who approved it. The row is born reviewed 'approved' by them. */
+  overrideApproverId?: string | null;
 }
 
 /**
@@ -353,7 +363,7 @@ export interface PunchFaceFacts {
  */
 export async function recordPunchFace(
   tx: Tx,
-  input: { orgId: string; storeId: string; personId: string; punchId: string; punchDate: string; embedding: number[] | null; verdict: FaceVerdictResult; facts?: PunchFaceFacts },
+  input: { orgId: string; storeId: string; personId: string; punchId: string; punchDate: string; embedding: number[] | null; verdict: FaceVerdictResult | FaceOverrideVerdict; facts?: PunchFaceFacts },
 ): Promise<{ id: string }> {
   const purgeAfter = await facePurgeAfter(tx, input.orgId, input.punchDate);
   const v = input.verdict;
@@ -367,6 +377,7 @@ export async function recordPunchFace(
     matchedTemplateId: v.matchedTemplateId,
     verdict: v.verdict,
     purgeAfter,
-    ...(input.facts ?? {}),
+    ...(({ overrideApproverId: _approver, ...rest }) => rest)(input.facts ?? {}),
+    ...(input.facts?.overrideApproverId ? { reviewedBy: input.facts.overrideApproverId, reviewedAt: new Date(), reviewOutcome: 'approved' as const } : {}),
   });
 }

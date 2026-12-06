@@ -27,3 +27,4 @@ export * from './today-state';
 // T-659 S1 - face clock-in, the server side (notice, consent, enrolment, 1:1 match). face-math is the DB-free leaf.
 export * from './face-math';
 export * from './face';
+export * from './face-clock';

@@ -21,6 +21,7 @@ import { sql } from 'drizzle-orm';
 import {
   attendanceConfigRepo,
   attendanceCredentialsRepo,
+  attendancePunchesRepo,
   clockTerminalsRepo,
   employmentRepo,
   inboxQuarantineRepo,
@@ -40,17 +41,21 @@ import { CREDENTIAL_KINDS, PUNCH_INTENTS, PUNCH_METHODS } from '@shareat/db/sche
  *
  * ⛔ `face` and `manual` map to **nothing**, on purpose. A face template is never mirrored
  * (bible §5.3), so no device can have matched one locally; and a manual entry is a back-office act
- * with a named human behind it (T-156), not something a terminal files. Neither belongs in the
- * inbox, and the shape check refuses both.
+ * with a named human behind it (T-156), not something a terminal files, so the shape check refuses
+ * `manual`. ⭐ T-659 S2: `face` is accepted, but as a different SHAPE: the tablet sends the passcode and
+ * the selfie's embedding (it matched nothing), and the SERVER matches. See `attendance/face-clock.ts`.
  */
 const METHOD_CREDENTIAL: Record<PunchMethod, CredentialKind | null> = {
   nfc: 'card',
   qr: 'card',
   fingerprint: 'fingerprint',
+  // T-659 S2: `face` is no longer refused outright. It is a different shape (a passcode + a selfie embedding, no scanned credential), handled by the face path below.
   face: null,
   manual: null,
 };
 import { recordPunch } from '../attendance/punches';
+import { faceEventErrors, recordFacePunchOutcome, redactFaceEvent, resolveFacePasscodes } from '../attendance/face-clock';
+import type { StorageDriver } from '../files/driver';
 import { toShiftDay } from '../attendance/shift-day';
 import { adjudicateDay } from '../attendance/adjudicate';
 
@@ -60,11 +65,14 @@ import { adjudicateDay } from '../attendance/adjudicate';
  * nothing") and never built. Same shape as `MirrorDriver` in `./publisher.ts`: faked in tests,
  * real in `packages/sync-firestore`.
  */
+/** T-659 S2: the one word the tablet is told about its face punch (never a score): the person sees a sentence, a manager sees the same word. */
+export type FaceVerdictWord = 'matched' | 'flagged' | 'no_face' | 'override';
+
 export interface InboxDriver {
   /** Unprocessed /inbox docs, capped at `limit`. No ordering guarantee. */
   readUnprocessed(input: { limit: number }): Promise<{ docId: string; data: unknown }[]>;
   /** Stamp processedAt (+ the punch id, when there is one) on one document. Never deletes. */
-  markProcessed(input: { docId: string; punchId: string | null }): Promise<void>;
+  markProcessed(input: { docId: string; punchId: string | null; faceVerdict?: FaceVerdictWord }): Promise<void>;
 }
 
 /**
@@ -116,6 +124,8 @@ export interface IngestReport {
   byReason: Partial<Record<QuarantineReason, number>>;
   /** `clientPunchId` -> the punch it became, for the transport to stamp back. */
   processed: Record<string, string>;
+  /** T-659 S2: `clientPunchId` -> the verdict word of a NEW face punch, stamped back so the tablet can say "clocked in" or "your manager will check this photo". */
+  faceVerdicts: Record<string, FaceVerdictWord>;
   /**
    * T-204/DEF-134 — a genuinely NEW punch (never a replay) recomputes the `attendance_days` row
    * for the day it lands in. This is the count of times that recompute actually ran.
@@ -140,9 +150,15 @@ const FUTURE_TOLERANCE_MS = 5 * 60_000;
  * ⭐ That promise is kept by a **savepoint per event**, not by the `try` alone — see the comment in
  * the loop for the failure that proved the difference.
  */
+/** T-659 S2: what the face path needs from outside the database (the photo bucket). Tests pass an in-memory driver; the relay passes nothing and gets the house driver. */
+export interface IngestDeps {
+  storage?: StorageDriver;
+}
+
 export async function ingestEvents(
   tx: Tx,
   events: readonly unknown[],
+  deps: IngestDeps = {},
 ): Promise<IngestReport> {
   const report: IngestReport = {
     seen: events.length,
@@ -153,6 +169,7 @@ export async function ingestEvents(
     refusedDiscarded: 0,
     byReason: {},
     processed: {},
+    faceVerdicts: {},
     adjudicated: 0,
     adjudicationFailed: 0,
     adjudicationFailures: [],
@@ -170,10 +187,11 @@ export async function ingestEvents(
     // have taken a whole store's day of punches down with it — exactly the failure this ingestor
     // exists to prevent, hiding inside the code meant to prevent it.
     try {
-      const outcome = await tx.transaction((inner) => ingestOne(inner as Tx, raw));
+      const outcome = await tx.transaction((inner) => ingestOne(inner as Tx, raw, deps));
       if (outcome.kind === 'ingested') {
         report.ingested++;
         report.processed[outcome.clientPunchId] = outcome.punchId;
+        if (outcome.faceVerdict) report.faceVerdicts[outcome.clientPunchId] = outcome.faceVerdict;
         if (outcome.healed) report.healed++;
         if (outcome.adjudicated) report.adjudicated++;
         if (outcome.adjudicationFailure) {
@@ -200,7 +218,8 @@ export async function ingestEvents(
       // lost along with the rest of the batch.
       const event = raw as Partial<InboxEvent>;
       await quarantine(tx, {
-        raw,
+        // T-659 S2: a face event is stored without its passcodes and embedding.
+        raw: redactFaceEvent(raw),
         clientPunchId: String(event?.clientPunchId ?? `unparseable-${Date.now()}-${Math.random()}`),
         reason: 'internal_error',
         detail: String(error).slice(0, 500),
@@ -223,14 +242,18 @@ type Outcome =
       adjudicated: boolean;
       /** Set only when the recompute failed. See `IngestReport.adjudicationFailed`. */
       adjudicationFailure: string | null;
+      /** T-659 S2: set for a new face punch. */
+      faceVerdict?: FaceVerdictWord;
     }
   | { kind: 'already'; clientPunchId: string; punchId: string }
   | { kind: 'discarded'; clientPunchId: string }
   | { kind: 'quarantined'; reason: QuarantineReason };
 
-async function ingestOne(tx: Tx, raw: unknown): Promise<Outcome> {
+async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outcome> {
   // ---- 1. Shape ---------------------------------------------------------------------
-  const event = raw as Partial<InboxEvent>;
+  // T-659 S2: everything that can be stored from here on (a quarantine row) is the REDACTED copy of a face event: no passcodes, no embedding.
+  const raw = redactFaceEvent(rawIn);
+  const event = rawIn as Partial<InboxEvent>;
   const clientPunchId = typeof event?.clientPunchId === 'string' ? event.clientPunchId.trim() : '';
   if (!clientPunchId) {
     // Without the idempotency key there is nothing to key a quarantine row on either, so a
@@ -295,20 +318,41 @@ async function ingestOne(tx: Tx, raw: unknown): Promise<Outcome> {
   //
   // ⛔ The converse is the half that matters: a badge revoked at 15:00 cannot punch at 15:01, even
   // from a terminal that has been offline for a week and still holds it in its mirror.
-  const credential = await attendanceCredentialsRepo.resolveCredentialAt(tx, {
-    storeId: terminal.storeId,
-    kind: event.credentialKind as CredentialKind,
-    ref: String(event.credentialRef),
-    at: occurredAt,
-  });
-  if (!credential) {
+  // ⭐ T-659 S2 - the FACE path. A replay is answered BEFORE the passcode is checked (a re-delivery must not charge the throttle or re-verify), then the passcode names
+  // the person (verified here, never on the device) and, for a manager override, the manager. A wrong passcode records nothing.
+  const isFace = event.method === 'face';
+  let overrideApproverId: string | null = null;
+  let resolvedEmploymentId: string | null = null;
+  if (isFace) {
+    const already = await attendancePunchesRepo.findByClientPunchId(tx, clientPunchId);
+    if (already) return { kind: 'already', clientPunchId, punchId: already.id };
+    const pass = await resolveFacePasscodes(tx, {
+      orgId: terminal.orgId,
+      storeId: terminal.storeId,
+      terminalId: terminal.id,
+      passcode: String(event.facePasscode),
+      overridePasscode: typeof event.overridePasscode === 'string' ? event.overridePasscode : null,
+    });
+    if (!pass.ok) return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', pass.detail, terminal.storeId, terminal.id);
+    overrideApproverId = pass.overrideApproverId;
+    resolvedEmploymentId = pass.employmentId;
+  }
+  const credential = isFace
+    ? null
+    : await attendanceCredentialsRepo.resolveCredentialAt(tx, {
+        storeId: terminal.storeId,
+        kind: event.credentialKind as CredentialKind,
+        ref: String(event.credentialRef),
+        at: occurredAt,
+      });
+  if (!isFace && !credential) {
     return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential',
       `No ${event.credentialKind} credential at this store was live at ${occurredAt.toISOString()}. ` +
         'It may not be enrolled yet, or it may have been revoked before the punch was made.',
       terminal.storeId, terminal.id);
   }
 
-  const employment = await employmentRepo.getEmployment(tx, credential.employmentId);
+  const employment = await employmentRepo.getEmployment(tx, (resolvedEmploymentId ?? credential?.employmentId) as string);
   if (!employment || employment.endedOn !== null) {
     return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential',
       'That credential resolves to an employment that has ended. The badge outlived the job — ' +
@@ -359,6 +403,27 @@ async function ingestOne(tx: Tx, raw: unknown): Promise<Outcome> {
     deviceId: terminal.id,
   });
 
+  // T-659 S2: the verdict row, the photo and a possible auto template belong to a NEW punch only (a replay was answered above).
+  let faceVerdict: FaceVerdictWord | undefined;
+  if (isFace && !alreadyProcessed) {
+    const outcome = await recordFacePunchOutcome(
+      tx,
+      {
+        orgId: employment.orgId,
+        storeId: terminal.storeId,
+        terminalId: terminal.id,
+        clientPunchId,
+        punchId: punch.id,
+        personId: employment.personId,
+        shiftDay,
+        overrideApproverId,
+        event: event as Record<string, unknown>,
+      },
+      deps.storage ? { storage: deps.storage } : {},
+    );
+    faceVerdict = outcome.verdict;
+  }
+
   await clockTerminalsRepo.touchLastSeen(tx, terminal.id, new Date());
 
   // ⭐ If this event was previously stuck, it just healed — with no human action. That is the
@@ -398,7 +463,7 @@ async function ingestOne(tx: Tx, raw: unknown): Promise<Outcome> {
 
   return alreadyProcessed
     ? { kind: 'already', clientPunchId, punchId: punch.id }
-    : { kind: 'ingested', clientPunchId, punchId: punch.id, healed, adjudicated, adjudicationFailure };
+    : { kind: 'ingested', clientPunchId, punchId: punch.id, healed, adjudicated, adjudicationFailure, ...(faceVerdict ? { faceVerdict } : {}) };
 }
 
 function shapeErrors(event: Partial<InboxEvent>): string | null {
@@ -408,17 +473,23 @@ function shapeErrors(event: Partial<InboxEvent>): string | null {
   }
   if (typeof event.deviceId !== 'string' || !event.deviceId) problems.push('deviceId is missing');
   if (typeof event.storeId !== 'string' || !event.storeId) problems.push('storeId is missing');
-  if (!CREDENTIAL_KINDS.includes(event.credentialKind as CredentialKind)) {
+  const faceEvent = event.method === 'face';
+  if (faceEvent) {
+    // T-659 S2: a face punch carries the passcode (facePasscode), not a scanned credential; credentialKind is the word 'face' and credentialRef a fixed placeholder.
+    if (event.credentialKind !== 'face') problems.push('a face punch carries credentialKind "face"');
+    const faceProblems = faceEventErrors(event as Record<string, unknown>);
+    if (faceProblems) problems.push(faceProblems);
+  } else if (!CREDENTIAL_KINDS.includes(event.credentialKind as CredentialKind)) {
     problems.push(
       `credentialKind "${String(event.credentialKind)}" is not one of ${CREDENTIAL_KINDS.join(', ')}`,
     );
   }
-  if (typeof event.credentialRef !== 'string' || !event.credentialRef) {
+  if (!faceEvent && (typeof event.credentialRef !== 'string' || !event.credentialRef)) {
     problems.push('credentialRef is missing — the event says nothing was scanned');
   }
   if (!PUNCH_METHODS.includes(event.method as PunchMethod)) {
     problems.push(`method "${String(event.method)}" is not one of ${PUNCH_METHODS.join(', ')}`);
-  } else if (METHOD_CREDENTIAL[event.method as PunchMethod] !== event.credentialKind) {
+  } else if (!faceEvent && METHOD_CREDENTIAL[event.method as PunchMethod] !== event.credentialKind) {
     // ⛔ A device cannot file a `manual` entry — that is a back-office act with a named human
     // behind it (T-156) — and it cannot file a `face` punch either, because face templates are
     // never mirrored (bible §5.3), so no device can have matched one locally. Both map to null

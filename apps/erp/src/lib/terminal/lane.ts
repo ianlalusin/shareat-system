@@ -67,9 +67,13 @@ export interface MirroredDayFeed {
 
 export interface MirroredConfig {
   configId: string;
+  /** T-659 S2: the organisation, so the tablet can say which one it belongs to when it asks the server "who is this". A claim, never trusted: the server checks the terminal row under it. */
+  orgId?: string;
   credentialNfc: boolean;
   credentialFingerprint: boolean;
   credentialFace: boolean;
+  /** T-659 S2: 'face' = the keypad + camera is the clock; absent or 'scanner' = the badge/fingerprint box, exactly as before. A scanner punch is accepted in either mode. */
+  clockMode?: 'scanner' | 'face';
 }
 
 /**
@@ -272,6 +276,89 @@ export function writePunch(input: PunchInput): {
     ...(input.workedAs ? { workedAs: input.workedAs } : {}),
   });
   return { clientPunchId, acknowledged };
+}
+
+/**
+ * T-659 S2 - a face punch as the inbox document. The tablet sends WHO (the passcode, never checked here: no hash lives on a device), WHAT it saw (the selfie's
+ * embedding, computed on the device) and HOW it was checked (the challenge). It matches nothing: the server compares the embedding with the person's templates
+ * (bible s5.3: templates never reach a device). The photo bytes are NOT in this document; they go to the private bucket first (`face/queue.ts`).
+ * `credentialKind` is the word 'face' and `credentialRef` a fixed placeholder, so the create rule's two required keys are met without a scannable secret.
+ */
+export interface FacePunchEvent {
+  clientPunchId: string;
+  occurredAt: number;
+  deviceId: string;
+  storeId: string;
+  assertedIntent: PunchIntent;
+  facePasscode: string;
+  faceEmbedding?: number[];
+  faceQuality?: number;
+  challengeKind?: string;
+  challengeNonce?: string;
+  challengeStartedAt?: number;
+  challengeCompletedAt?: number;
+  hasPhoto?: boolean;
+  overridePasscode?: string;
+  workedAs?: WorkedAs;
+}
+
+/** The exact document for `/inbox/{clientPunchId}`. Pure; Firestore refuses `undefined`, so a missing optional is left out. */
+export function buildFaceEventDoc(e: FacePunchEvent): Record<string, unknown> {
+  const doc: Record<string, unknown> = {
+    clientPunchId: e.clientPunchId,
+    occurredAt: e.occurredAt,
+    deviceId: e.deviceId,
+    storeId: e.storeId,
+    credentialKind: 'face',
+    credentialRef: 'face',
+    method: 'face',
+    assertedIntent: e.assertedIntent,
+    facePasscode: e.facePasscode,
+  };
+  const optional: Record<string, unknown> = {
+    faceEmbedding: e.faceEmbedding,
+    faceQuality: e.faceQuality,
+    challengeKind: e.challengeKind,
+    challengeNonce: e.challengeNonce,
+    challengeStartedAt: e.challengeStartedAt,
+    challengeCompletedAt: e.challengeCompletedAt,
+    hasPhoto: e.hasPhoto,
+    overridePasscode: e.overridePasscode,
+    workedAs: e.workedAs,
+  };
+  for (const [k, v] of Object.entries(optional)) if (v !== undefined) doc[k] = v;
+  return doc;
+}
+
+/** Write a face punch into `/inbox` at its own id. Same contract as `writePunch`: never `await` the result before telling the person it worked (offline it never settles). */
+export function writeFacePunch(db: Firestore, e: FacePunchEvent): Promise<void> {
+  return setDoc(doc(db, 'inbox', e.clientPunchId), buildFaceEventDoc(e));
+}
+
+/** A punch id minted on the device (the idempotency key), exported for the face queue, which needs it before the event exists. */
+export function mintClientPunchId(): string {
+  return newClientPunchId();
+}
+
+/**
+ * T-659 S2: which of THIS device's own face punches the server has decided, and what word it said. Fires once per document when `faceVerdict` appears. A device
+ * only ever sees the word ('matched' | 'flagged' | 'no_face' | 'override'), never a score.
+ */
+export function watchFaceVerdicts(
+  db: Firestore,
+  deviceId: string,
+  on: (clientPunchId: string, verdict: string) => void,
+): Unsubscribe {
+  const seen = new Set<string>();
+  return onSnapshot(query(collection(db, 'inbox'), where('deviceId', '==', deviceId)), (snap) => {
+    for (const d of snap.docs) {
+      const verdict = (d.data() as { faceVerdict?: unknown }).faceVerdict;
+      if (typeof verdict === 'string' && !seen.has(d.id)) {
+        seen.add(d.id);
+        on(d.id, verdict);
+      }
+    }
+  });
 }
 
 /**

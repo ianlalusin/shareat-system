@@ -62,7 +62,7 @@ const SALT_BYTES = 16;
  * keeps them apart, and it is cheaper and less error-prone than a second environment variable
  * somebody will forget to set — which is exactly how DEF-062's secret came to be unset.
  */
-function derivedKey(label: 'pin-lookup' | 'session-token' | 'setup-identity' | 'flash' | 'pos-tablet' | 'pos-line-approval'): string {
+function derivedKey(label: 'pin-lookup' | 'session-token' | 'setup-identity' | 'flash' | 'pos-tablet' | 'pos-line-approval' | 'face-challenge'): string {
   return createHmac('sha256', env().SESSION_SECRET).update(`shareat:${label}:v1`).digest('hex');
 }
 
@@ -266,6 +266,32 @@ export function posLineApprovalMatches(c: PosLineApprovalClaim, token: string): 
   const actual = canonicalSignatureBytes(token);
   if (!actual || actual.length !== expected.length || actual.length === 0) return false;
   return timingSafeEqual(actual, expected);
+}
+
+/**
+ * T-659 S2 - the server-issued face challenge. The clock tablet asks "who is this" online, the server answers with a kind (blink, turn left ...) and this token; the
+ * tablet carries the token on the punch. The ingestor re-computes the signature, so a nonce is 'server' only when this server really issued it (for THIS terminal,
+ * THIS challenge kind, at THIS time); anything else is stored as a terminal nonce. Under its own derived key; nothing in it is the passcode.
+ * Shape: `v1.<kind>.<issuedAtMs>.<random>.<signature>`.
+ */
+export function issueFaceChallengeNonce(c: { orgId: string; terminalId: string; kind: string; issuedAtMs: number }): string {
+  const random = randomBytes(9).toString('base64url');
+  return `v1.${c.kind}.${c.issuedAtMs}.${random}.${faceChallengeSignature({ ...c, random })}`;
+}
+function faceChallengeSignature(c: { orgId: string; terminalId: string; kind: string; issuedAtMs: number; random: string }): string {
+  return createHmac('sha256', derivedKey('face-challenge')).update([c.orgId, c.terminalId, c.kind, c.issuedAtMs, c.random].join('|')).digest('base64url');
+}
+/** Constant-time check of {@link issueFaceChallengeNonce}. Returns the facts it vouches for, or null for any malformed or forged value (never a throw). */
+export function readFaceChallengeNonce(orgId: string, terminalId: string, nonce: string): { kind: string; issuedAtMs: number } | null {
+  const parts = String(nonce).split('.');
+  if (parts.length !== 5 || parts[0] !== 'v1') return null;
+  const [, kind, issued, random, sig] = parts as [string, string, string, string, string];
+  const issuedAtMs = Number(issued);
+  if (!kind || !random || !sig || !Number.isSafeInteger(issuedAtMs)) return null;
+  const expected = Buffer.from(faceChallengeSignature({ orgId, terminalId, kind, issuedAtMs, random }), 'base64url');
+  const actual = Buffer.from(sig, 'base64url');
+  if (actual.length !== expected.length || actual.length === 0 || !timingSafeEqual(actual, expected)) return null;
+  return { kind, issuedAtMs };
 }
 
 /** Constant-time equality for two hex digests of equal length. */

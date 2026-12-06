@@ -94,7 +94,6 @@ realSourceTypesForSpecName
 recentRuns
 reconcileSupplier
 recordClientEvents
-recordPunchFace
 registerTabletAction
 remainingFor
 remainingOf
@@ -112,7 +111,6 @@ revokeFace
 revokeRoleById
 revokeTabletAction
 rlsScopeOf
-rollAutoTemplate
 runAnalyze
 runCapture
 runLoad
@@ -143,6 +141,5 @@ upsertCategoryLife
 upsertPolicy
 upsertPosItemMap
 validateFingerprintTemplates
-verifyFacePunch
 voidShift
 withPrincipal
