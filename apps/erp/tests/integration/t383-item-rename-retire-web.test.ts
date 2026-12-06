@@ -123,9 +123,7 @@ function form(fields: Record<string, string>): FormData {
 }
 
 let ItemDetailPage: typeof import('../../src/app/items/[id]/page').default;
-// `renameItemAction` does not exist at HEAD: typed loosely so each test fails on its BEHAVIOUR (TypeError), not at import.
 let actions: typeof import('../../src/app/items/actions') & {
-  renameItemAction: (fd: FormData) => Promise<void>;
   setItemStatusAction: (fd: FormData) => Promise<void>; // T-383 S2a: does not exist at HEAD
 };
 
@@ -191,9 +189,8 @@ describe('W1 - the Name and code form is drawn only for who may use it', () => {
         const html = await detailHtmlAs(f[who], id);
         expect(inputTag(html, 'name')).toBeNull();
         expect(html).not.toMatch(/>Rename</);
-        // 2026-10-09, T-384 sweep fallout: the page now carries other EditableRecords (unit, organisation default), so
-        // "no Edit button" is scoped to the RENAME record, whose label is exactly the item name.
-        expect(html).not.toMatch(/aria-label="Edit Coke 1\.5"/);
+        // T-689 S1: the item has ONE Edit button now (flags, category ... for who may); this person gets it WITHOUT a name or code field.
+        expect(inputTag(html, "code")).toBeNull();
         expect(decode(html)).toContain(NOT_SUPER_ADMIN);
       },
       60_000,
@@ -201,17 +198,17 @@ describe('W1 - the Name and code form is drawn only for who may use it', () => {
   }
 });
 
-describe('W2 - renameItemAction', () => {
+describe('W2 - saveItemAction', () => {
   it(
-    'W2: super-admin -> ok "Renamed." and the row is renamed; the same values again -> ok "Nothing to change." Red today: renameItemAction is not a function',
+    'W2: super-admin -> ok "Saved: Name, Code." and the row is renamed; the same values again -> ok "Nothing to change." Red today: saveItemAction is not a function',
     async () => {
       const f = await fixture('w2a');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const to = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
-      expect(param(to, 'ok')).toBe('Renamed.');
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
+      expect(param(to, 'ok')).toBe('Saved: Name, Code.');
       expect(await rowOf(id)).toEqual({ name: 'Coke 1.5 (old)', code: 'CK1O-001' });
-      const again = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
+      const again = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
       expect(param(again, 'ok')).toBe('Nothing to change.');
     },
     60_000,
@@ -224,9 +221,9 @@ describe('W2 - renameItemAction', () => {
       await insertItem(f, 'Pepsi 1.5', 'PEPS-001');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const byName = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'pepsi 1.5', code: 'CK15-001' })));
+      const byName = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'pepsi 1.5', code: 'CK15-001' })));
       expect(param(byName, 'error')).toBe(DUP_NAME);
-      const byCode = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5', code: 'PEPS-001' })));
+      const byCode = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5', code: 'PEPS-001' })));
       expect(param(byCode, 'error')).toMatch(/^PEPS-001 cannot be used: /);
       expect(await rowOf(id)).toEqual({ name: 'Coke 1.5', code: 'CK15-001' });
     },
@@ -239,9 +236,9 @@ describe('W2 - renameItemAction', () => {
       const f = await fixture('w2c');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const n = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: '   ', code: 'CK15-001' })));
+      const n = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: '   ', code: 'CK15-001' })));
       expect(param(n, 'error')).toBe(BLANK_NAME);
-      const c = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5', code: '' })));
+      const c = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5', code: '' })));
       expect(param(c, 'error')).toBe(BLANK_CODE);
       expect(await rowOf(id)).toEqual({ name: 'Coke 1.5', code: 'CK15-001' });
     },
@@ -256,7 +253,7 @@ describe('W2 - renameItemAction', () => {
         expect(await holdsApproveItem(f, f[who]), `${who} must lack approve_item`).toBe(false);
         const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
         ACTOR_HOLDER.actor = f[who];
-        const to = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
+        const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
         expect(param(to, 'error')).toBe(NOT_SUPER_ADMIN);
         expect(await rowOf(id)).toEqual({ name: 'Coke 1.5', code: 'CK15-001' });
       },

@@ -7,10 +7,9 @@ import { DaypartsSection } from '../../../menu/DaypartsSection';
 import {
   deactivateStoreAction,
   reactivateStoreAction,
+  saveStoreAction,
   setStoreOpeningDateAction,
   setStorePosModeAction,
-  setStoreStockModelAction,
-  updateStoreAction,
 } from '../actions';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
@@ -19,7 +18,7 @@ import { ADMIN_STORE_DETAILS_RULES, ADMIN_STORE_OPENING_DATE_RULES, nativeAttrs 
 import { Banner, Button, ConfirmDestructive, DisclosureCard, FlashBanner, FormGrid, Field, Input, Textarea } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { STORE_DETAILS, STORE_OPENING_DATE, STORE_POS_MODE, STORE_STOCK_MODEL } from '../typed-forms';
+import { STORE_EDIT, STORE_EDIT_FIELD_IDS, STORE_OPENING_DATE, STORE_POS_MODE } from '../typed-forms';
 import { PosModeForm } from './PosModeForm';
 import { SellingSection } from './SellingSection';
 import { CHARGE_OPTION_EDIT } from '../../pos-tablets/typed-forms';
@@ -62,7 +61,7 @@ export default async function StoreDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; error?: string; confirm?: string; plan?: string; openingDate?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string; field?: string; confirm?: string; plan?: string; openingDate?: string }>;
 }) {
   const { id } = await params;
   const sp = await withFlash(searchParams);
@@ -101,17 +100,109 @@ export default async function StoreDetailPage({
   const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
   const niceDay = formatBusinessDayLong;
   const failing = readiness.filter((c) => !c.ok).length;
+  const typed = typedFor(sp, STORE_EDIT, store.id, actor.personId);
+  // The flash names the control a refusal marks; only this form's own controls count.
+  const errorField = sp.field && (Object.values(STORE_EDIT_FIELD_IDS) as string[]).includes(sp.field) ? sp.field : undefined;
 
   return (
     <Page view="detail" sectioned density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">
-          {store.code} — {store.name}
-        </h1>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          {store.isActive ? 'Active' : 'Inactive'} · {STOCK_WORDS[store.stockModel] ?? store.stockModel} · {CASH_WORDS[store.remittanceCadence] ?? store.remittanceCadence}
-          {store.unremittedCeiling ? ` · Cash on hand limit ₱${store.unremittedCeiling}` : ''}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold">
+            {store.code} — {store.name}
+          </h1>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">
+            {store.isActive ? 'Active' : 'Inactive'} · {STOCK_WORDS[store.stockModel] ?? store.stockModel} · {CASH_WORDS[store.remittanceCadence] ?? store.remittanceCadence}
+            {store.unremittedCeiling ? ` · Cash on hand limit ₱${store.unremittedCeiling}` : ''}
+          </p>
+        </div>
+        <div className="max-sm:w-full max-sm:[&>span]:flex max-sm:[&>span>button]:w-full">
+          {/* T-689 S2: ONE Edit button for the store (details + how it keeps stock). The opening date, the POS mode and the charge options keep their own controls. */}
+          <EditableRecord
+            action={saveStoreAction}
+            label={store.name}
+            editText="Edit store"
+            hidden={{
+              storeId: store.id,
+              // M1: what this form is OPENED with; the save writes only what the person changed since.
+              o_name: store.name,
+              o_timezone: store.timezone,
+              o_address: store.address ?? '',
+              o_contactNumber: store.contactNumber ?? '',
+              o_tinBranchCode: store.tinBranchCode ?? '',
+              o_stockModel: store.stockModel,
+            }}
+            typed={typed}
+            rules={ADMIN_STORE_DETAILS_RULES}
+            errorField={errorField}
+            errorText={sp.error}
+          >
+            <div className="space-y-8 [&>section+section]:border-t [&>section+section]:border-surface-border [&>section+section]:pt-8">
+              <section aria-labelledby="edit-store-details" className="space-y-4">
+                <h2 id="edit-store-details" className="text-sm font-medium">About this store</h2>
+                <FormGrid className="text-sm">
+                  <Field label={<span className="text-neutral-600 dark:text-neutral-400">Name</span>} rule={ADMIN_STORE_DETAILS_RULES.name}>
+                    <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.name)} id={STORE_EDIT_FIELD_IDS.name} defaultValue={store.name} className="mt-1 w-full" />
+                  </Field>
+                  <Field label={<span className="text-neutral-600 dark:text-neutral-400">Timezone</span>}>
+                    <Input id={STORE_EDIT_FIELD_IDS.timezone} name="timezone" defaultValue={store.timezone} className="mt-1 w-full" />
+                  </Field>
+                  {/* T-229 slice 4 / DEF-208 - what a document printed for THIS BRANCH carries. The registered name, the TIN and the tax type belong to the organisation and are set once, on /settings/organization. */}
+                  <Field span="full" label={<span className="text-neutral-600 dark:text-neutral-400">Trading address</span>}>
+                    <Textarea id={STORE_EDIT_FIELD_IDS.address} name="address" defaultValue={store.address ?? ''} rows={2} className="mt-1 w-full" />
+                  </Field>
+                  <Field label={<span className="text-neutral-600 dark:text-neutral-400">Contact number</span>}>
+                    <Input id={STORE_EDIT_FIELD_IDS.contactNumber} name="contactNumber" defaultValue={store.contactNumber ?? ''} className="mt-1 w-full" />
+                  </Field>
+                  <Field
+                    label={
+                      <span className="text-neutral-600 dark:text-neutral-400">
+                        TIN branch code <span className="text-neutral-500 dark:text-neutral-400">— digits, e.g. 00001</span>
+                      </span>
+                    }
+                    rule={ADMIN_STORE_DETAILS_RULES.tinBranchCode}
+                  >
+                    <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.tinBranchCode)} id={STORE_EDIT_FIELD_IDS.tinBranchCode} defaultValue={store.tinBranchCode ?? ''} className="mt-1 w-full tabular-nums" />
+                  </Field>
+                </FormGrid>
+                <p className="text-xs text-neutral-500">
+                  The store code (<code>{store.code}</code>) cannot be changed, and the registered name and TIN are{' '}
+                  <Link href="/settings/organization" className="underline underline-offset-2">
+                    set once for the whole business
+                  </Link>
+                  .
+                </p>
+              </section>
+
+              <section aria-labelledby="edit-store-stock" className="space-y-3">
+                {/*
+                  T-284 / DEF-316 - Ian: "shareat lipa needs more than 1 storage room, i can not edit the store." `stores.stock_model` had NO
+                  writer; this is that path. Inside the one save, `setStoreStockModel` still runs its room-count pre-flight before it narrows
+                  (DEF-316): the save calls that rule owner, it never writes the column itself.
+                */}
+                <h2 id="edit-store-stock" className="text-sm font-medium">How this store keeps stock</h2>
+                <p className="text-xs text-neutral-500">A Receiving room never counts here, because every store needs somewhere to put a delivery.</p>
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
+                  <input id={STORE_EDIT_FIELD_IDS.stockModel} type="radio" name="stockModel" value="single_room" defaultChecked={store.stockModel === 'single_room'} className="mt-1" />
+                  <span>
+                    <span className="block text-sm font-medium">One room</span>
+                    <span className="block text-xs text-neutral-500 dark:text-neutral-400">For a kiosk or small store that keeps all its stock in one place.</span>
+                  </span>
+                </label>
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
+                  <input type="radio" name="stockModel" value="multi_room" defaultChecked={store.stockModel === 'multi_room'} className="mt-1" />
+                  <span>
+                    <span className="block text-sm font-medium">Several rooms</span>
+                    <span className="block text-xs text-neutral-500 dark:text-neutral-400">
+                      For a commissary, or a store with a separate stockroom and kitchen. After saving, add the rooms under Inventory / Locations.
+                    </span>
+                  </span>
+                </label>
+                <p className="text-xs text-neutral-500">To go back to one room, first deactivate or merge the extra rooms. Receiving does not count.</p>
+              </section>
+            </div>
+          </EditableRecord>
+        </div>
       </div>
 
       <FlashBanner flash={sp} />
@@ -200,45 +291,8 @@ export default async function StoreDetailPage({
               <Row label="Contact number" value={store.contactNumber} />
               <Row label="TIN branch code" value={store.tinBranchCode} />
               <Row label="Timezone" value={store.timezone} />
+              <Row label="Stock is kept in" value={STOCK_WORDS[store.stockModel] ?? store.stockModel} />
             </dl>
-            <EditableRecord action={updateStoreAction} label={store.name} hidden={{ storeId: store.id }} typed={typedFor(sp, STORE_DETAILS, store.id, actor.personId)} rules={ADMIN_STORE_DETAILS_RULES}>
-              <FormGrid className="text-sm">
-                <Field label={<span className="text-neutral-600 dark:text-neutral-400">Name</span>} rule={ADMIN_STORE_DETAILS_RULES.name}>
-                  <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.name)} defaultValue={store.name} className="mt-1 w-full" />
-                </Field>
-                <Field label={<span className="text-neutral-600 dark:text-neutral-400">Timezone</span>}>
-                  <Input name="timezone" defaultValue={store.timezone} className="mt-1 w-full" />
-                </Field>
-                {/* ⭐ T-229 slice 4 / DEF-208 — what a document printed for THIS BRANCH carries. The
-                    registered name, the TIN and the tax type belong to the organisation and are set
-                    once, on /settings/organization: in PH a corporation holds one TIN and each branch
-                    carries a code against it, so duplicating the number per store (as v1 did) is one
-                    number in N places to go wrong. */}
-                <Field span="full" label={<span className="text-neutral-600 dark:text-neutral-400">Trading address</span>}>
-                  <Textarea name="address" defaultValue={store.address ?? ''} rows={2} className="mt-1 w-full" />
-                </Field>
-                <Field label={<span className="text-neutral-600 dark:text-neutral-400">Contact number</span>}>
-                  <Input name="contactNumber" defaultValue={store.contactNumber ?? ''} className="mt-1 w-full" />
-                </Field>
-                <Field
-                  label={
-                    <span className="text-neutral-600 dark:text-neutral-400">
-                      TIN branch code <span className="text-neutral-500 dark:text-neutral-400">— digits, e.g. 00001</span>
-                    </span>
-                  }
-                  rule={ADMIN_STORE_DETAILS_RULES.tinBranchCode}
-                >
-                  <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.tinBranchCode)} defaultValue={store.tinBranchCode ?? ''} className="mt-1 w-full tabular-nums" />
-                </Field>
-              </FormGrid>
-              <p className="mt-3 text-xs text-neutral-500">
-                The store code (<code>{store.code}</code>) cannot be changed, and the registered name and TIN are{' '}
-                <Link href="/settings/organization" className="underline underline-offset-2">
-                  set once for the whole business
-                </Link>
-                .
-              </p>
-            </EditableRecord>
           </div>
           <div className="space-y-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
           {/**
@@ -333,71 +387,6 @@ export default async function StoreDetailPage({
                 )}
               </>
             )}
-          </div>
-          <div className="space-y-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-          {/**
-            * ⭐ T-284 / DEF-316 — Ian: *"shareat lipa needs more than 1 storage room, i can not
-            * edit the store."* `stores.stock_model` was created by migration `0062` and has had
-            * NO writer of any kind since; every store sat on the default `single_room` with no
-            * path off it. This is that path.
-            *
-            * ⛔ Its own form, not a field on Details above, because narrowing to single-room runs
-            * a room-count pre-flight the database does not have on this side (DEF-316) — folding
-            * it in would route the column past that check.
-            */}
-            <h3 className="text-sm font-medium">How this store keeps stock</h3>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 text-sm">
-              <Row label="Stock is kept in" value={STOCK_WORDS[store.stockModel] ?? store.stockModel} />
-            </dl>
-            <EditableRecord action={setStoreStockModelAction} label="stock model" hidden={{ storeId: store.id }} typed={typedFor(sp, STORE_STOCK_MODEL, store.id, actor.personId)}>
-            <div className="space-y-3">
-            <p className="text-xs text-neutral-500">
-              A Receiving room never counts here, because every store needs somewhere to put a delivery.
-            </p>
-
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
-              <input
-                type="radio"
-                name="stockModel"
-                value="single_room"
-                defaultChecked={store.stockModel === 'single_room'}
-                className="mt-1"
-              />
-              <span>
-                <span className="block text-sm font-medium">One room</span>
-                <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                  For a kiosk or small store that keeps all its stock in one place.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
-              <input
-                type="radio"
-                name="stockModel"
-                value="multi_room"
-                defaultChecked={store.stockModel === 'multi_room'}
-                className="mt-1"
-              />
-              <span>
-                <span className="block text-sm font-medium">Several rooms</span>
-                <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-                  For a commissary, or a store with a separate stockroom and kitchen. After saving, add the rooms under Inventory / Locations.
-                  {/* ⚠️ Named, not linked. An inline <Link> inside `text-xs` help text models at
-                      16px against T-262's 24px touch-target floor, and `action-link-sweep`
-                      counted it as a NEW FAIL — a real undersized control, not a bookkeeping
-                      gap. Baselining it would have accepted an accessibility defect to save a
-                      sentence; the success banner after saving names the destination anyway. */}
-                </span>
-              </span>
-            </label>
-
-            <p className="text-xs text-neutral-500">
-              To go back to one room, first deactivate or merge the extra rooms. Receiving does not count.
-            </p>
-
-            </div>
-            </EditableRecord>
           </div>
         </section>
         </div>

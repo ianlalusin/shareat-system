@@ -384,16 +384,16 @@ describe('W5 - the rename section: the "adopt the suggested code" tick', () => {
   );
 
   it(
-    'W5 (action): renameItemAction with the tick ("on") and a new name -> code CHWT-001, flash "Renamed."; unticked -> the code stays CHWN-001. Killing mutants: the action does not pass the flag; the flag is always true. Red today: the code never changes without a typed one',
+    'W5 (action): saveItemAction with the tick ("on") and a new name -> code CHWT-001, flash "Saved: Name." / "Saved: Name, Code."; unticked -> the code stays CHWN-001. Killing mutants: the action does not pass the flag; the flag is always true. Red today: the code never changes without a typed one',
     async () => {
       const f = await fixture('w5a');
       const id = await insertItem(f, 'Chicken wings', 'CHWN-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const off = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Chicken wing tips', code: 'CHWN-001' })));
-      expect(param(off, 'ok')).toBe('Renamed.');
+      const off = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Chicken wing tips', code: 'CHWN-001' })));
+      expect(param(off, 'ok')).toBe('Saved: Name.');
       expect(await rowOf(id)).toEqual({ name: 'Chicken wing tips', code: 'CHWN-001' });
-      const on = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Chicken tips', code: 'CHWN-001', adoptSuggestedCode: 'on' })));
-      expect(param(on, 'ok')).toBe('Renamed.');
+      const on = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Chicken tips', code: 'CHWN-001', adoptSuggestedCode: 'on' })));
+      expect(param(on, 'ok')).toBe('Saved: Name, Code.');
       expect(await rowOf(id)).toEqual({ name: 'Chicken tips', code: 'CHTP-001' });
     },
     90_000,

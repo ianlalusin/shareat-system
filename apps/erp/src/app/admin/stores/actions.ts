@@ -22,11 +22,12 @@ import {
   deactivateStore,
   reactivateStore,
   retireDaypart,
+  fieldOfRefusal,
+  refuseAtField,
+  saveStore,
   setStoreOpeningDate,
   setStorePosMode,
-  setStoreStockModel,
   updateDaypart,
-  updateStoreDetails,
 } from '@shareat/domain';
 import { ADMIN_STORE_CREATE_RULES, ADMIN_STORE_POS_MODE_RULES } from '@shareat/domain/field-rules';
 
@@ -44,7 +45,7 @@ import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
-import { STORE_DETAILS, STORE_OPENING_DATE, STORE_POS_MODE, STORE_STOCK_MODEL } from './typed-forms';
+import { STORE_EDIT, STORE_EDIT_FIELD_IDS, STORE_OPENING_DATE, STORE_POS_MODE } from './typed-forms';
 import { keyFilePresent, posModeStepFor } from './lib';
 import { niceDate, posModeConsequence } from './pos-mode-text';
 // T-346 Amendment R3.1 — the one date-validity check, never re-derived per call site.
@@ -144,66 +145,59 @@ export async function createStoreAction(fd: FormData): Promise<void> {
   );
 }
 
-export async function updateStoreAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/admin/stores');
-  const storeId = str(fd, 'storeId');
-  try {
-    await withOrgPrincipal(actor.orgId, (tx) =>
-      updateStoreDetails(tx, actor, storeId, {
-        name: str(fd, 'name'),
-        timezone: str(fd, 'timezone') || undefined,
-        // ⭐ T-229 slice 4 / DEF-208. `''` means "not stated" and CLEARS the column — never the
-        // empty string (DEF-087's shape). The form submits all three on every save, so an absent
-        // value is a real choice rather than a key that happened not to be sent.
-        address: str(fd, 'address') || null,
-        contactNumber: str(fd, 'contactNumber') || null,
-        tinBranchCode: str(fd, 'tinBranchCode') || null,
-      }),
-    );
-  } catch (err) {
-    return await redirectWithFlash(`/admin/stores/${storeId}`, {}, { error: errorMessage(err), typed: keepTyping(fd, STORE_DETAILS, storeId, { actorId: actor.personId }) });
-  }
-  return await redirectWithFlash(
-    `/admin/stores/${storeId}`,
-    {},
-    { ok: 'Store updated. ⛔ The code is deliberately not editable — it is the stable handle.' },
-  );
-}
+
 
 /**
- * ⭐ T-284 / DEF-316 — how a branch gains a second stockroom. Ian: *"shareat lipa needs more than
- * 1 storage room, i can not edit the store."*
+ * ⭐ T-689 S2. The ONE save of the store record (the "Edit store" form): details and how it keeps stock, all-or-nothing in one
+ * transaction. `saveStore` owns no rule; it calls `updateStoreDetails` and `setStoreStockModel` (the rule owners, each gated by
+ * `manage_stores`) for the fields that changed. A refusal saves nothing, marks the control, and keeps what was typed.
  *
- * ⛔ **Deliberately NOT a field on `updateStoreAction` above.** `stock_model` is an invariant, not
- * a detail: `setStoreStockModel` runs a room-count pre-flight before it narrows, because the
- * database guards this transition from the `stock_locations` side only (DEF-316). Folding it into
- * the details save would route the column past that check.
+ * Not in this form, each with its own action: the opening date (a confirm step), the POS mode (a live switch), the charge options.
  */
-export async function setStoreStockModelAction(fd: FormData): Promise<void> {
+export async function saveStoreAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/admin/stores');
   const storeId = str(fd, 'storeId');
-  const raw = str(fd, 'stockModel');
-  // ⚠️ Validated here rather than cast: the value reaches the database through a CHECK constraint
-  //    either way, but a refusal that names the two legal values is worth more than a 23514.
-  if (raw !== 'single_room' && raw !== 'multi_room') {
-    return await redirectWithFlash(`/admin/stores/${storeId}`, {}, { error: 'Choose either one room or several rooms.', typed: keepTyping(fd, STORE_STOCK_MODEL, storeId, { actorId: actor.personId }) });
-  }
-  const model = raw as 'single_room' | 'multi_room';
+  const raw = fd.has('stockModel') ? str(fd, 'stockModel') : undefined;
+  let message = '';
   try {
-    await withOrgPrincipal(actor.orgId, (tx) => setStoreStockModel(tx, actor, storeId, model));
+    if (raw !== undefined && raw !== 'single_room' && raw !== 'multi_room') {
+      throw refuseAtField('stockModel', new Error('Choose either one room or several rooms.'));
+    }
+    const { changed } = await withOrgPrincipal(actor.orgId, (tx) =>
+      saveStore(tx, actor, {
+        storeId,
+        ...(fd.has('name') ? { name: str(fd, 'name') } : {}),
+        ...(fd.has('timezone') ? { timezone: str(fd, 'timezone') } : {}),
+        // ⭐ T-229 slice 4 / DEF-208. `''` means "not stated" and CLEARS the column, never the empty string (DEF-087's shape).
+        ...(fd.has('address') ? { address: str(fd, 'address') } : {}),
+        ...(fd.has('contactNumber') ? { contactNumber: str(fd, 'contactNumber') } : {}),
+        ...(fd.has('tinBranchCode') ? { tinBranchCode: str(fd, 'tinBranchCode') } : {}),
+        ...(raw !== undefined ? { stockModel: raw as 'single_room' | 'multi_room' } : {}),
+        // M1: what the form was OPENED with (hidden `o_*`); the save writes only what the person changed since.
+        opened: {
+          ...(fd.has('o_name') ? { name: str(fd, 'o_name') } : {}),
+          ...(fd.has('o_timezone') ? { timezone: str(fd, 'o_timezone') } : {}),
+          ...(fd.has('o_address') ? { address: str(fd, 'o_address') } : {}),
+          ...(fd.has('o_contactNumber') ? { contactNumber: str(fd, 'o_contactNumber') } : {}),
+          ...(fd.has('o_tinBranchCode') ? { tinBranchCode: str(fd, 'o_tinBranchCode') } : {}),
+          ...(fd.has('o_stockModel') && (str(fd, 'o_stockModel') === 'single_room' || str(fd, 'o_stockModel') === 'multi_room') ? { stockModel: str(fd, 'o_stockModel') as 'single_room' | 'multi_room' } : {}),
+        },
+      }),
+    );
+    message = changed.length === 0 ? 'Nothing to change.' : `Saved: ${changed.join(', ')}. ⛔ The code is deliberately not editable — it is the stable handle.`;
   } catch (err) {
-    return await redirectWithFlash(`/admin/stores/${storeId}`, {}, { error: errorMessage(err), typed: keepTyping(fd, STORE_STOCK_MODEL, storeId, { actorId: actor.personId }) });
+    const { field, error } = fieldOfRefusal(err);
+    return await redirectWithFlash(
+      `/admin/stores/${storeId}`,
+      {},
+      {
+        error: errorMessage(error),
+        ...(field && field in STORE_EDIT_FIELD_IDS ? { field: STORE_EDIT_FIELD_IDS[field as keyof typeof STORE_EDIT_FIELD_IDS] } : {}),
+        typed: keepTyping(fd, STORE_EDIT, storeId, { actorId: actor.personId }),
+      },
+    );
   }
-  return await redirectWithFlash(
-    `/admin/stores/${storeId}`,
-    {},
-    {
-      ok:
-        model === 'multi_room'
-          ? 'This store may now hold several stockrooms. Add them under Inventory / Locations.'
-          : 'This store is back to a single stockroom.',
-    },
-  );
+  return await redirectWithFlash(`/admin/stores/${storeId}`, {}, { ok: message });
 }
 
 /**

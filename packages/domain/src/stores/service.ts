@@ -54,6 +54,7 @@ import { describeStoreReversal, executeReversals, planInServiceReversal, require
 // ⭐ The LEAF module, not `../organizations` — `organizations/index.ts` imports `createStore` from
 // this file, so importing its barrel back would close an import cycle. See `identifiers.ts`.
 import { normaliseBranchCode } from '../organizations/identifiers';
+import { atField } from '../shared/field-refusal';
 // ⛔ The pure rule is CALLED, never re-implemented here — see `setStoreStockModel`.
 import { singleRoomViolation, type StockModel } from '../stock-locations/rules';
 import { seedAttendanceConfig } from '../attendance/config';
@@ -280,7 +281,7 @@ export async function updateStoreDetails(
   const normalised =
     patch.tinBranchCode === undefined
       ? patch
-      : { ...patch, tinBranchCode: normaliseBranchCode(patch.tinBranchCode) };
+      : { ...patch, tinBranchCode: await atField('tinBranchCode', () => normaliseBranchCode(patch.tinBranchCode as string | null)) };
   await storesRepo.updateStore(tx, actor.orgId, storeId, normalised);
 }
 

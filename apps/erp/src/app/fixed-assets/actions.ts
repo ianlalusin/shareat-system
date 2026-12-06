@@ -16,24 +16,23 @@ import {
   assertFieldRules,
   createAsset,
   disposeAsset,
+  fieldOfRefusal,
   runDepreciation,
-  setAssetInService,
-  updateAssetTerms,
+  saveAsset,
   type DepreciationInterval,
+  type SaveAssetInput,
 } from '@shareat/domain';
 import { fixedAssetsRepo, type AssetCategory } from '@shareat/db';
 import {
   ASSET_CREATE_RULES,
   ASSET_DISPOSE_RULES,
-  ASSET_IN_SERVICE_CONFIRM_RULES,
-  ASSET_IN_SERVICE_RULES,
 } from '@shareat/domain/field-rules';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash, type Nav } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { ASSET_IN_SERVICE_EDIT, ASSET_TERMS_EDIT } from './typed-forms';
+import { ASSET_EDIT, ASSET_EDIT_FIELD_IDS } from './typed-forms';
 import { recordingRefusalsFor } from '../expenses/lib';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -96,90 +95,84 @@ export async function createAssetAction(formData: FormData): Promise<void> {
 }
 
 /**
- * Edit an asset's depreciation terms.
+ * ⭐ T-689 S2. The ONE save of the asset record (the "Edit asset" form): depreciation terms and when it goes into service,
+ * all-or-nothing in one transaction. `saveAsset` owns no rule; it calls `updateAssetTerms` and `setAssetInService` (the rule owners,
+ * each gated by `manage_fixed_assets`) for the parts that changed. A refusal saves nothing, marks the control, keeps what was typed.
  *
- * ⭐ This also CLEARS `needsReview` — that is the flag's whole definition. It means "these are
- * defaults nobody has confirmed", so a human deliberately editing the terms is exactly the event
- * that makes it untrue (spec invariant 5).
+ * ⭐ This still CLEARS `needsReview` (the flag's whole definition: a person looked at the terms): `saveAsset` calls the terms owner
+ * whenever a terms field changed OR the asset is still marked "needs review".
+ *
+ * ⭐ T-346 S2 (DEF-427) confirm step. When the new start date would reverse posted depreciation, `setAssetInService` refuses with
+ * its OWN "...confirm to proceed" sentence and a plan token. That refusal rolls the terms back too (nothing is saved); the page shows
+ * the sentence in a banner and reopens the form with what was typed, now carrying `confirmedPlan`; pressing Save again IS the
+ * confirmation and applies terms and date together. Dispose stays its own action.
  */
-export async function updateTermsAction(formData: FormData): Promise<void> {
+export async function saveAssetAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   const assetId = str(formData, 'assetId');
   const nav = carryNav(formData);
-
-  try {
-    await withOrgPrincipal(actor.orgId, (tx) =>
-      updateAssetTerms(tx, actor, assetId, {
-        name: str(formData, 'name'),
-        category: str(formData, 'category'),
-        usefulLifeMonths: str(formData, 'usefulLifeMonths'),
-        interval: str(formData, 'interval'),
-        salvageValue: str(formData, 'salvageValue') || null,
-        notes: str(formData, 'notes') || null,
-      }),
-    );
-  } catch (err) {
-    return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, { error: errorMessage(err), typed: keepTyping(formData, ASSET_TERMS_EDIT, assetId, { actorId: actor.personId }) });
-  }
-
-  return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, { ok: 'terms' });
-}
-
-/**
- * Correct WHEN an asset went into service. T-346 S2 (DEF-427), §3.4/§3.6.
- *
- * ⭐ The confirm step is a second submit, not a client-side dialog — the plan token (`planToken` on the
- * refusal) round-trips through the URL's `plan` param and is resubmitted as the hidden `confirmedPlan`, the same shape
- * `disposeAssetAction`'s sibling screens use nowhere else in this app because nothing else needed
- * a "this reverses N entries" checkpoint before this task. `setAssetInService`'s OWN error message
- * (the one thing that names which entries and how much) is what the confirm banner shows verbatim.
- */
-export async function setAssetInServiceAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const assetId = str(formData, 'assetId');
-  const nav = carryNav(formData);
-  const mode = str(formData, 'mode') as 'acquired' | 'store_opening' | 'set';
-  // The token of the plan the person confirmed (T-368 S2 / DEF-441), resubmitted from the confirm step.
   const confirmedPlan = str(formData, 'confirmedPlan') || undefined;
-
-  try {
-    // The confirm step carries the plan token and only a reason; the edit form carries the date as well.
-    // Judged only once the actor holds the gate: capability copied from setAssetInService's first authorize() (S9 pattern iii;
-    // two rule sets, so the rule stays in the action).
-    await withOrgPrincipal(actor.orgId, async (tx) => {
-      if (await can(tx, actor, 'manage_fixed_assets', {})) {
-        if (confirmedPlan !== undefined) assertFieldRules(ASSET_IN_SERVICE_CONFIRM_RULES, formData);
-        else assertFieldRules(ASSET_IN_SERVICE_RULES, formData);
-      }
-      return setAssetInService(tx, actor, assetId, {
-        mode,
-        inServiceOn: mode === 'set' ? str(formData, 'inServiceOn') : undefined,
-        reason: str(formData, 'reason'),
-        confirmedPlan,
-      });
-    });
-  } catch (err) {
-    const message = errorMessage(err);
-    // "confirm to proceed" is `setAssetInService`'s own refusal shape (in-service.ts) — the ONE
-    // string this action recognises to show a confirm checkpoint instead of a plain error.
-    if (message.endsWith('confirm to proceed')) {
-      const plan = (err as { planToken?: string }).planToken ?? '';
-      // The consent text names the entries and amounts it will reverse: it rides the flash cookie, never the
-      // address. It cannot be rebuilt from `plan` (a hash of entry ids), so it is carried whole, never truncated.
-      return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, {
-        confirm: message,
-        plan,
-        keep: {
-          mode,
-          inServiceOn: str(formData, 'inServiceOn'),
-          reason: str(formData, 'reason'),
-        },
-      });
-    }
-    return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, { error: message, typed: keepTyping(formData, ASSET_IN_SERVICE_EDIT, assetId, { actorId: actor.personId }) });
+  const input: SaveAssetInput = { assetId };
+  if (formData.has('usefulLifeMonths')) {
+    input.terms = {
+      name: str(formData, 'name'),
+      category: str(formData, 'category'),
+      usefulLifeMonths: str(formData, 'usefulLifeMonths'),
+      interval: str(formData, 'interval'),
+      salvageValue: str(formData, 'salvageValue') || null,
+      notes: str(formData, 'notes') || null,
+    };
+  }
+  if (formData.has('mode')) {
+    const mode = str(formData, 'mode');
+    input.inService = {
+      mode: mode === 'acquired' || mode === 'store_opening' || mode === 'set' ? mode : '',
+      inServiceOn: str(formData, 'inServiceOn'),
+      reason: str(formData, 'reason'),
+      confirmedPlan,
+    };
   }
 
-  return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, { ok: 'inservice' });
+  // M1: what the form was OPENED with (hidden `o_*`); the save writes only what the person changed since.
+  const has = (k: string) => formData.has(k);
+  const opened: NonNullable<SaveAssetInput['opened']> = {};
+  const ot: Partial<NonNullable<SaveAssetInput['terms']>> = {};
+  if (has('o_name')) ot.name = str(formData, 'o_name');
+  if (has('o_category')) ot.category = str(formData, 'o_category');
+  if (has('o_usefulLifeMonths')) ot.usefulLifeMonths = str(formData, 'o_usefulLifeMonths');
+  if (has('o_interval')) ot.interval = str(formData, 'o_interval');
+  if (has('o_salvageValue')) ot.salvageValue = str(formData, 'o_salvageValue') || null;
+  if (has('o_notes')) ot.notes = str(formData, 'o_notes') || null;
+  if (Object.keys(ot).length > 0) opened.terms = ot;
+  if (has('o_mode')) opened.inService = { mode: str(formData, 'o_mode'), inServiceOn: str(formData, 'o_inServiceOn') };
+  if (Object.keys(opened).length > 0) input.opened = opened;
+
+  let message = '';
+  try {
+    const { changed } = await withOrgPrincipal(actor.orgId, async (tx) => {
+      // The screen's own rules for the terms boxes are judged by `updateAssetTerms` itself, after its gate; the in-service boxes by
+      // `saveAsset`, only when that part changes. Nothing is judged here (T-440 S9 (iii)).
+      return saveAsset(tx, actor, input);
+    });
+    message = changed.length === 0 ? 'Nothing to change.' : `Saved: ${changed.join(', ')}.`;
+  } catch (err) {
+    const { field, error } = fieldOfRefusal(err);
+    const text = errorMessage(error);
+    const typed = keepTyping(formData, ASSET_EDIT, assetId, { actorId: actor.personId });
+    // "confirm to proceed" is `setAssetInService`'s own refusal shape (in-service.ts), the ONE string this action recognises to show
+    // the confirm checkpoint. Its text names the entries and amounts it will reverse, so it rides the flash cookie whole.
+    if (text.endsWith('confirm to proceed')) {
+      const plan = (error as { planToken?: string }).planToken ?? '';
+      return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, { confirm: text, plan, field: ASSET_EDIT_FIELD_IDS.inServiceMode, typed });
+    }
+    return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, {
+      error: text,
+      ...(field && field in ASSET_EDIT_FIELD_IDS ? { field: ASSET_EDIT_FIELD_IDS[field as keyof typeof ASSET_EDIT_FIELD_IDS] } : {}),
+      typed,
+    });
+  }
+
+  return await redirectWithFlash(`/fixed-assets/${assetId}`, nav, { ok: message });
 }
 
 export async function disposeAssetAction(formData: FormData): Promise<void> {

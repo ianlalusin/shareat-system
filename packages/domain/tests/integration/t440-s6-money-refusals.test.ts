@@ -53,7 +53,7 @@ import { SERVICE_CHARGE_DISTRIBUTE_RULES } from '../../src/field-rules/service-c
 import { STATUTORY_DISCOUNT_RECORD_RULES } from '../../src/field-rules/statutory-discounts';
 import { TILL_OPEN_SHIFT_RULES } from '../../src/field-rules/till';
 import { BUDGET_CAP_RULES } from '../../src/field-rules/budgets';
-import { ASSET_CREATE_RULES, ASSET_TERMS_RULES, ASSET_IN_SERVICE_RULES } from '../../src/field-rules/fixed-assets';
+import { ASSET_CREATE_RULES, ASSET_TERMS_RULES, ASSET_EDIT_SERVICE_RULES } from '../../src/field-rules/fixed-assets';
 
 const sql = postgres(url, { max: 5 });
 const APP = '../../../../apps/erp/src/app';
@@ -148,8 +148,8 @@ const CASES: Case[] = [
   { title: 'budgets setBudgetAction: a negative cap', mod: 'budgets/actions', action: 'setBudgetAction', set: BUDGET_CAP_RULES, rule: 'amount', value: '-1', table: 'expense_budgets' },
   { title: 'fixed-assets createAssetAction: an acquisition date in the future', mod: 'fixed-assets/actions', action: 'createAssetAction', set: ASSET_CREATE_RULES, rule: 'acquiredOn', value: '2999-01-01', table: 'fixed_assets', mutant: 'notAfterToday dropped' },
   { title: 'fixed-assets createAssetAction: a useful life of 1201 months', mod: 'fixed-assets/actions', action: 'createAssetAction', set: ASSET_CREATE_RULES, rule: 'usefulLifeMonths', value: '1201', table: 'fixed_assets', mutant: 'max 1200 dropped' },
-  { title: 'fixed-assets updateTermsAction: a useful life of 0', mod: 'fixed-assets/actions', action: 'updateTermsAction', set: ASSET_TERMS_RULES, rule: 'usefulLifeMonths', value: '0', table: 'fixed_assets', extra: { assetId: FAKE() } },
-  { title: 'fixed-assets setAssetInServiceAction: a blank reason', mod: 'fixed-assets/actions', action: 'setAssetInServiceAction', set: ASSET_IN_SERVICE_RULES, rule: 'reason', value: '  ', table: 'fixed_assets', extra: { assetId: FAKE(), mode: 'set' } },
+  { title: 'fixed-assets saveAssetAction: a useful life of 0', mod: 'fixed-assets/actions', action: 'saveAssetAction', set: ASSET_TERMS_RULES, rule: 'usefulLifeMonths', value: '0', table: 'fixed_assets', extra: { assetId: FAKE() } },
+  { title: 'fixed-assets saveAssetAction: an in-service date that is not a date', mod: 'fixed-assets/actions', action: 'saveAssetAction', set: ASSET_EDIT_SERVICE_RULES, rule: 'inServiceOn', value: 'soon', table: 'fixed_assets', extra: { assetId: FAKE(), mode: 'set' } },
 ];
 
 describe('T-440 S6: a bad value is refused with the rule sentence and nothing is written', () => {
