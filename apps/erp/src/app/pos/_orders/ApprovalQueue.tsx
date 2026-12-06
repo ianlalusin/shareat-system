@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { Banner } from '@/components/ui';
 import { standLabel } from '@shareat/domain/pos/stand-label';
-import { decideChangeAction } from '../refills/actions';
+import { decideChangeAction, previewChangeAction } from '../refills/actions';
 
 export interface ChangeRequestRow {
   id: string;
@@ -38,8 +38,22 @@ export function describeChange(r: ChangeRequestRow): string {
 export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows: readonly ChangeRequestRow[]; online: boolean }) {
   const [confirm, setConfirm] = useState<{ id: string; decision: 'approve' | 'reject' } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Audit H1: what approving would do (read before the cashier confirms). */
+  const [preview, setPreview] = useState<{ id: string; blocked: string | null; notes: string[] } | null>(null);
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(null);
   if (rows.length === 0) return null;
+  const askApprove = async (id: string) => {
+    setProblem(null);
+    setPreview(null);
+    setConfirm({ id, decision: 'approve' });
+    try {
+      const r = await previewChangeAction({ storeId, requestId: id });
+      if (r.ok) setPreview({ id, blocked: r.blocked, notes: r.notes });
+      else setProblem({ id, text: r.error });
+    } catch {
+      setProblem({ id, text: NO_CONNECTION });
+    }
+  };
   const decide = async (id: string, decision: 'approve' | 'reject') => {
     setBusy(true);
     setProblem(null);
@@ -47,6 +61,7 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
       const r = await decideChangeAction({ storeId, requestId: id, decision });
       if (!r.ok) setProblem({ id, text: r.error });
       setConfirm(null);
+      setPreview(null);
     } catch {
       setProblem({ id, text: NO_CONNECTION });
     } finally {
@@ -69,18 +84,20 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
               {asking ? (
                 <div className="space-y-2">
                   <p className="text-sm font-semibold">{asking === 'approve' ? `Approve this change for ${table}?` : `Reject this request for ${table}?`}</p>
+                  {asking === 'approve' && preview?.id === r.id && preview.blocked ? <Banner tone="error">{preview.blocked}</Banner> : null}
+                  {asking === 'approve' && preview?.id === r.id ? preview.notes.map((n) => <Banner key={n} tone="info">{n}</Banner>) : null}
                   <div className="flex gap-2">
-                    <button type="button" data-erp-size="free" className={asking === 'approve' ? GO : NO} disabled={busy || !online} onClick={() => void decide(r.id, asking)}>
+                    <button type="button" data-erp-size="free" className={asking === 'approve' ? GO : NO} disabled={busy || !online || (asking === 'approve' && (preview?.id !== r.id || preview.blocked !== null))} onClick={() => void decide(r.id, asking)}>
                       {asking === 'approve' ? 'Yes, approve' : 'Yes, reject'}
                     </button>
-                    <button type="button" data-erp-size="free" className={PLAIN} disabled={busy} onClick={() => setConfirm(null)}>
+                    <button type="button" data-erp-size="free" className={PLAIN} disabled={busy} onClick={() => (setConfirm(null), setPreview(null))}>
                       Cancel
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="flex gap-2">
-                  <button type="button" data-erp-size="free" className={GO} disabled={!online} aria-label={`Approve, ${table}`} onClick={() => (setProblem(null), setConfirm({ id: r.id, decision: 'approve' }))}>
+                  <button type="button" data-erp-size="free" className={GO} disabled={!online} aria-label={`Approve, ${table}`} onClick={() => void askApprove(r.id)}>
                     Approve
                   </button>
                   <button type="button" data-erp-size="free" className={NO} disabled={!online} aria-label={`Reject, ${table}`} onClick={() => (setProblem(null), setConfirm({ id: r.id, decision: 'reject' }))}>

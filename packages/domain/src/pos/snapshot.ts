@@ -18,7 +18,7 @@ import { listReservationsForTablet, type ReservationView } from './reservations'
 import { listKitchenQueue, listOpenStands, listRefillableTables, listRefillQueue } from './sale';
 import { businessDateOf, readRules, requireStoreScope, type PosDeps } from './shared';
 import { soldOutToday } from './sold-out';
-import { listPendingChangeRequests } from './change-requests';
+import { listPendingChangeKinds, listPendingChangeRequests } from './change-requests';
 import { readPosOfflineRules, readRefillSideMax } from '../business-rules/pos-rules';
 
 /** The POS capabilities the tablet greys its buttons by (the closed list of R7's `staff`). */
@@ -145,8 +145,7 @@ export function readPosState(actor: Actor, input: { storeId: string; since: numb
     const refillTables = (await can(tx, actor, 'request_pos_refill', at)) || (await can(tx, actor, 'confirm_pos_heads', at)) ? (await listRefillableTables(tx, actor, at)).tables : null;
     // T-681 S3: the cashier's list of pending change requests, and the servers' badges (the write bumps state_version, so one poll shows it).
     const canDecide = await can(tx, actor, 'record_sale', at);
-    const pendingChanges = canDecide || (await can(tx, actor, 'request_pos_refill', at)) ? await listPendingChangeRequests(tx, actor, at) : null;
-    const changeRequests = pendingChanges === null ? null : canDecide ? pendingChanges : pendingChanges.map((r) => ({ sessionId: r.sessionId, kind: r.kind }));
+    const changeRequests: unknown[] | null = canDecide ? await listPendingChangeRequests(tx, actor, at) : (await can(tx, actor, 'request_pos_refill', at)) ? await listPendingChangeKinds(tx, actor, at) : null;
     // T-654 S2: the store's sold-out marks of today, so every tablet greys the item within one poll (the mark bumps state_version).
     const soldToday = (await can(tx, actor, 'record_sale', at)) || (await can(tx, actor, 'request_pos_refill', at)) ? await soldOutToday(tx, actor.orgId, input.storeId) : null;
     return { status: 'ok', body: { stateVersion, openStands, kitchenQueue, refillQueue, refillTables, changeRequests, soldOut: soldToday?.marks ?? null, soldOutDate: soldToday?.businessDate ?? null } };

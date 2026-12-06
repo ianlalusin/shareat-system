@@ -778,6 +778,17 @@ export async function cancelLineRemaining(tx: Tx, actor: Actor, input: { storeId
 // package line is CANCELLED, never deleted, and the table's senior/PWD (and other) discounts are re-applied to the new line, so no discount or void history vanishes.
 // ---------------------------------------------------------------------------------------------------------------------
 export const PACKAGE_SERVED_CHANGE = 'Part of this package was already served, so it cannot be swapped. Reject the request, or change the heads instead.';
+/** Audit H1: the sentence when a senior/PWD discount (the law, not the cashier's choice) cannot ride along to the new package. */
+export const statutoryCannotCarry = (n: number): string => `The new package cannot keep the senior/PWD discount for ${n} ${n === 1 ? 'guest' : 'guests'} — change the package or the count first.`;
+/** The words a cashier reads before confirming: what a dropped discount was. */
+const DISCOUNT_WORD: Record<string, string> = { senior: 'senior discount', pwd: 'PWD discount', preset: 'preset discount', custom: 'custom discount' };
+export const droppedLine = (d: { kind: string; qty: number }): string => `The ${DISCOUNT_WORD[d.kind] ?? `${d.kind} discount`} on ${d.qty} ${d.qty === 1 ? 'guest' : 'guests'} will be dropped: the new package cannot take it.`;
+/** Audit L9: the first required choice group (min selections above 0) of the new package that the table's old package line did not make, or null. */
+export function missingRequiredChoice(variant: { optionGroups: readonly { name: string; minSelections: number; values: readonly { id: string }[] }[] }, chosen: readonly string[]): string | null {
+  const have = new Set(chosen);
+  for (const g of variant.optionGroups) if (g.minSelections > g.values.filter((v) => have.has(v.id)).length) return g.name;
+  return null;
+}
 export interface SwapPackageResult {
   cancelledLineIds: string[];
   newLineIds: string[];
@@ -806,6 +817,8 @@ export async function swapPackage(tx: Tx, actor: Actor, ctx: { storeId: string; 
   const keep = [...new Set(old.flatMap((l) => l.optionValueIds ?? []))].filter((id) => offered.has(id));
   const oldDiscounts = old.flatMap((l) => l.discounts);
   const oldName = old.find((l) => l.bundleHeads !== null)?.name ?? old[0]!.name;
+  // Audit M4 (as followHeads): the cancelled line's discounts come off it, so a discount report never counts the same guest on the old line and the new one. The rows stay as history (status removed).
+  await posV2Repo.removeLineDiscounts(tx, actor.orgId, ctx.storeId, oldDiscounts.map((d) => d.id), actor.personId, at);
   await posV2Repo.markLinesCancelled(tx, actor.orgId, ctx.storeId, old.map((l) => l.id));
   const { written } = await writeLines(tx, actor, ctx, session, [{ lineId: randomUUID(), menuItemId: item.id, variantId, qty: heads, addedAtDevice: at, ...(keep.length > 0 ? { optionValueIds: keep } : {}) }]);
   // B2: the discounts follow the guests. Statutory (senior/PWD) first, each into the new line(s) with room (a discount never covers more units than the line has; a fixed amount above the new unit price is not carried).
@@ -819,6 +832,7 @@ export async function swapPackage(tx: Tx, actor: Actor, ctx: { storeId: string; 
     for (const s of slots) {
       if (left <= 0) break;
       if (d.valueType === 'fixed' && compare(money(d.value), s.line.unitPrice) > 0) continue;
+      if (compare(s.line.unitPrice, ZERO) <= 0) continue; // a free line takes no discount (addLineDiscount's rule)
       const take = Math.min(left, s.room);
       if (take <= 0) continue;
       rows.push({ id: randomUUID(), orgId: actor.orgId, storeId: ctx.storeId, sessionLineId: s.line.id, kind: d.kind, presetId: d.presetId, valueType: d.valueType, value: money(d.value), qty: take, dinerNo: d.dinerNo, appliedBy: d.appliedBy, appliedAtDevice: d.appliedAtDevice });
@@ -828,6 +842,9 @@ export async function swapPackage(tx: Tx, actor: Actor, ctx: { storeId: string; 
     }
     if (left > 0) dropped.push({ kind: d.kind, qty: left, reason: 'no room or price too low on the new package' });
   }
+  // Audit H1: senior/PWD is the law, so it is never silently dropped: the approval is refused (the whole transaction rolls back) and the cashier changes the package or the count first.
+  const lostStatutory = dropped.filter((d) => d.kind === 'senior' || d.kind === 'pwd').reduce((a, d) => a + d.qty, 0);
+  if (lostStatutory > 0) throw refuse('pos: package cannot keep statutory discount', statutoryCannotCarry(lostStatutory));
   await posV2Repo.insertLineDiscounts(tx, rows);
   return { cancelledLineIds: old.map((l) => l.id), newLineIds: written.map((l) => l.id), fromName: oldName, toName: written[0]!.name, heads, carried, dropped };
 }

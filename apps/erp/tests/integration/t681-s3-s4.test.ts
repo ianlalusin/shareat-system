@@ -14,6 +14,7 @@ import { insRule, newItem } from '../../../../packages/db/tests/integration/_fix
  *   M5 swapPackage prices from the request time instead of now ................ "... bills at the price at APPROVAL"
  *   M6 authorize(request_pos_refill) / authorize(record_sale) removed ......... "capabilities"
  *   M7 audit calls removed .................................................... "audit rows"
+ * (the audit pass's own mutants M1a/M1b, M3-M5, H1-H2, L6-L9 live in t681-s3-audit.test.ts)
  */
 afterAll(closeAll);
 
@@ -68,7 +69,7 @@ describe('one pending request per kind per table', () => {
     const b = await ask(f, sv, t.sessionId, { kind: 'package', variantId: pkg2.variantId });
     expect(await sentence(ask(f, sv, t.sessionId, { kind: 'package', variantId: pkg2.variantId }))).toBe('A package change is already waiting for the cashier on this table.');
     // the database alone refuses it (the domain pre-check bypassed) [M1]
-    await expect(sql`insert into pos_change_requests (org_id, store_id, session_id, kind, requested_heads, reason_key, requested_by) values (${f.orgId}, ${f.storeId}, ${t.sessionId}, 'heads', 9, 'guest_request', ${f.counterId})`).rejects.toThrow(/pos_change_requests_one_pending_unique/);
+    await expect(sql`insert into pos_change_requests (org_id, store_id, session_id, kind, requested_heads, reason_key, requested_by, heads_at_request) values (${f.orgId}, ${f.storeId}, ${t.sessionId}, 'heads', 9, 'guest_request', ${f.counterId}, 2)`).rejects.toThrow(/pos_change_requests_one_pending_unique/);
     await decide(f, f.counter, a.requestId, 'reject');
     const again = await ask(f, sv, t.sessionId, { kind: 'heads', heads: 6 });
     expect(again.requestId).not.toBe(a.requestId);
@@ -168,7 +169,7 @@ describe('package change keeps discounts and voids, bills at the price at APPROV
     const fresh = lines.find((l) => l.id !== t.packageLineId)!;
     expect(fresh).toMatchObject({ qty: 3, unit_price: '650.00', menu_item_variant_id: pkg2.variantId, kitchen_status: 'queued' });
     const disc = await sql<{ session_line_id: string; kind: string; qty: number; diner_no: number; status: string }[]>`select session_line_id, kind, qty, diner_no, status from table_session_line_discounts where session_line_id in (${t.packageLineId}, ${fresh.id}) order by session_line_id`;
-    expect(disc.map((d) => [d.session_line_id === fresh.id ? 'new' : 'old', d.kind, d.qty, d.diner_no, d.status]).sort()).toEqual([['new', 'senior', 1, 1, 'active'], ['old', 'senior', 1, 1, 'active']]); // [M4]
+    expect(disc.map((d) => [d.session_line_id === fresh.id ? 'new' : 'old', d.kind, d.qty, d.diner_no, d.status]).sort()).toEqual([['new', 'senior', 1, 1, 'active'], ['old', 'senior', 1, 1, 'removed']]); // [M4] audit M4: the cancelled line's discount comes off it (history, not live)
     const [add] = await sql<{ kitchen_status: string; qty: number }[]>`select kitchen_status, qty from table_session_lines where id = ${addOn}`;
     expect(add).toEqual({ kitchen_status: 'queued', qty: 2 });
     expect((await request(r.requestId)).status).toBe('approved');

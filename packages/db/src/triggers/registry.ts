@@ -1766,4 +1766,11 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'validator',
     reason: 'Checks a new signature against the CURRENT version of its document and its void state (0259, T-584). It reads the mutable state of another row, so a replay must not re-run it.',
   },
+  // T-681 S3 (0312) - a change request is decided once: history guard, ENABLE ALWAYS. Raises 23001 (already decided) or 23514 (not a valid next status).
+  pos_change_requests_status_guard: {
+    table: 'pos_change_requests',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'A change request moves only pending -> approved | rejected | closed, once; a decided request never changes again (0312, T-681 audit L7). Decides only from OLD/NEW.',
+  },
 } as const;

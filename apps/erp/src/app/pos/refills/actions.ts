@@ -6,7 +6,7 @@
  * The tablet does NOT use these: it sends `refill.requested` through the outbox. A domain refusal comes back as a RESULT, never a thrown error.
  */
 import { can } from '@shareat/auth';
-import { addLines, confirmHeads, correctHeads, decideChange, listChangePackages, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
+import { addLines, confirmHeads, correctHeads, decideChange, listChangePackages, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -129,6 +129,19 @@ export async function decideChangeAction(input: { storeId: string; requestId: st
   try {
     const r = await withOrgPrincipal(actor.orgId, (tx) => decideChange(tx, actor, { storeId: store.storeId, requestId: input.requestId, decision: input.decision }));
     return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-681 audit H1 - what approving would do, read before the cashier confirms: a refusal sentence, or the plain lines of what would be dropped. Writes nothing. */
+export async function previewChangeAction(input: { storeId: string; requestId: string }): Promise<{ ok: true; blocked: string | null; notes: string[] } | { ok: false; error: string }> {
+  const actor = await requireActor('/pos');
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => previewChange(tx, actor, { storeId: store.storeId, requestId: input.requestId }));
+    return { ok: true, blocked: r.blocked, notes: r.notes };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }

@@ -4,7 +4,7 @@ export type { PriceDiscountInput, PriceLineInput, PriceSnapshot, PricedDiscount,
 export type { PosDeps, PosRules } from './shared';
 export { openStand, addLines, confirmHeads, correctHeads, unlockHeads, setHeadsCashier, requestRefill, serveLine, serveLeftoverLines, RECENTLY_SERVED_HOURS, cancelLine, cancelLineRemaining } from './order';
 export type { LineInput, OpenStandInput } from './order';
-export { requestChange, decideChange, listChangePackages, listPendingChangeRequests, CHANGE_REASON_LABELS } from './change-requests';
+export { requestChange, decideChange, listChangePackages, listPendingChangeRequests, listPendingChangeKinds, previewChange, CHANGE_REASON_LABELS } from './change-requests';
 export type { RequestChangeInput, DecideChangeInput, ChangeReasonKey, ChangeKind } from './change-requests';
 export { addLineDiscount, removeLineDiscount, applyPresetToAllLines } from './discounts';
 export type { AddLineDiscountInput } from './discounts';

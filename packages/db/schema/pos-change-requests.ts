@@ -14,7 +14,7 @@ import { tableSessions } from './pos-v2';
 export const CHANGE_REQUEST_KINDS = ['heads', 'package'] as const;
 /** v1's five fixed reasons (request-change-dialog.tsx:29-35). Constants, not settings: they carry no money or rule, only an audit note. */
 export const CHANGE_REQUEST_REASONS = ['guest_request', 'guest_left', 'additional_guest', 'item_unavailable', 'other'] as const;
-export const CHANGE_REQUEST_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export const CHANGE_REQUEST_STATUSES = ['pending', 'approved', 'rejected', 'closed'] as const; // closed = the table was paid or voided while the request waited (L6)
 
 export const posChangeRequests = pgTable(
   'pos_change_requests',
@@ -31,6 +31,8 @@ export const posChangeRequests = pgTable(
     reasonNote: text('reason_note'),
     status: text('status', { enum: CHANGE_REQUEST_STATUSES }).notNull().default('pending'),
     requestedBy: uuid('requested_by').notNull().references(() => persons.id, { onDelete: 'restrict' }),
+    /** The billed heads when the request was made: an approval is refused if the table's billed heads moved since (M3). */
+    headsAtRequest: integer('heads_at_request').notNull(),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     decidedBy: uuid('decided_by').references(() => persons.id, { onDelete: 'restrict' }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
@@ -45,7 +47,9 @@ export const posChangeRequests = pgTable(
     check('pos_change_requests_kind_value_check', sql`(${t.kind} = 'heads' and ${t.requestedHeads} between 1 and 200 and ${t.requestedVariantId} is null) or (${t.kind} = 'package' and ${t.requestedVariantId} is not null and ${t.requestedHeads} is null)`),
     check('pos_change_requests_reason_key_check', sql`${t.reasonKey} in ('guest_request','guest_left','additional_guest','item_unavailable','other')`),
     check('pos_change_requests_reason_note_check', sql`(${t.reasonNote} is null or length(${t.reasonNote}) <= 200) and (${t.reasonKey} <> 'other' or length(btrim(coalesce(${t.reasonNote}, ''))) > 0)`),
-    check('pos_change_requests_status_check', sql`${t.status} in ('pending','approved','rejected')`),
+    check('pos_change_requests_heads_at_request_check', sql`${t.headsAtRequest} between 0 and 200`),
+    // NOTE: trigger pos_change_requests_status_guard (BEFORE UPDATE, ENABLE ALWAYS) - hand-added in migration 0312: pending -> approved | rejected | closed only, once.
+    check('pos_change_requests_status_check', sql`${t.status} in ('pending','approved','rejected','closed')`),
     check('pos_change_requests_decided_shape_check', sql`(${t.status} = 'pending' and ${t.decidedBy} is null and ${t.decidedAt} is null) or (${t.status} <> 'pending' and ${t.decidedBy} is not null and ${t.decidedAt} is not null)`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_change_requests_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.sessionId], foreignColumns: [tableSessions.storeId, tableSessions.id], name: 'pos_change_requests_session_same_store_fk' }).onDelete('restrict'),

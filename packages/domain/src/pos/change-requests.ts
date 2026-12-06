@@ -6,11 +6,11 @@
  * the heads under the usual rules); approving a package change goes through `swapPackage` (order.ts: the old line cancelled, discounts carried, priced at the moment of approval). Every step is audited with who and when.
  * Authorize FIRST, then R1 (store switched on), then the rule. A refusal is a plain sentence; a thrown refusal rolls the whole decision back, so a failed approval leaves the request pending and the table as it was.
  */
-import { authorize, type Actor } from '@shareat/auth';
-import { posChangeRequestRepo, posV2Repo, type Tx } from '@shareat/db';
+import { authorize, can, type Actor } from '@shareat/auth';
+import { posChangeRequestRepo, posV2Repo, RefusalError, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { loadStoreMenuWithVersions } from '../menu/load-store-menu';
-import { correctHeads, isUniqueViolation, lockOpenSession, swapPackage } from './order';
+import { correctHeads, droppedLine, isUniqueViolation, lockOpenSession, missingRequiredChoice, swapPackage } from './order';
 import { audit, billedHeads, loadLiveLines, requireContext, uuidInput, wholeNumber } from './shared';
 
 /** v1's five fixed reasons (request-change-dialog.tsx:29-35), in v1's order. */
@@ -27,6 +27,8 @@ export type ChangeKind = 'heads' | 'package';
 const NOTE_MAX = 200;
 const PENDING_INDEX = 'pos_change_requests_one_pending_unique';
 const KIND_WORD: Record<ChangeKind, string> = { heads: 'guest-count', package: 'package' };
+/** Audit M3: the table's billed heads moved after the request was made (another change was approved, a count was corrected), so the old ask no longer describes the table. */
+export const STALE_REQUEST = 'This table was changed after the request — ask again.';
 export const alreadyPendingSentence = (kind: ChangeKind): string => `A ${KIND_WORD[kind]} change is already waiting for the cashier on this table.`;
 
 export interface RequestChangeInput {
@@ -89,14 +91,18 @@ export async function requestChange(tx: Tx, actor: Actor, input: RequestChangeIn
     requestedVariantId = uuidInput(input.variantId, 'The package');
     const asOf = await loadStoreMenuWithVersions(tx, actor.orgId, input.storeId, new Date());
     const item = asOf.menu.menu.items.find((i) => i.itemType === 'package' && i.variants.some((v) => v.id === requestedVariantId));
-    const offer = item?.variants.find((v) => v.id === requestedVariantId)?.channels.store;
-    if (!item || !offer || !offer.orderable) throw refuse('pos: change package not on sale', 'That package is not on sale at this store right now.');
+    const variant = item?.variants.find((v) => v.id === requestedVariantId);
+    const offer = variant?.channels.store;
+    if (!item || !variant || !offer || !offer.orderable) throw refuse('pos: change package not on sale', 'That package is not on sale at this store right now.');
+    // Audit L9: a package that needs a choice (a flavour group with a minimum) the table's package never made is refused NOW, in words, not when the cashier taps Approve.
+    const group = missingRequiredChoice(variant, pkg.flatMap((l) => l.optionValueIds ?? []));
+    if (group !== null) throw refuse('pos: change package needs a choice', `${item.name} needs a ${group} choice that this table has not made. Choose another package, or ask the cashier to move the table at the till.`);
     const held = new Set(pkg.map((l) => l.menuItemVariantId));
     if (held.size === 1 && held.has(requestedVariantId)) throw refuse('pos: change package same', 'This table is already on that package.');
   }
   let row;
   try {
-    row = await posChangeRequestRepo.insertRequest(tx, { orgId: actor.orgId, storeId: input.storeId, sessionId: session.id, kind: input.kind, requestedHeads, requestedVariantId, reasonKey: reason.reasonKey, reasonNote: reason.reasonNote, requestedBy: actor.personId });
+    row = await posChangeRequestRepo.insertRequest(tx, { orgId: actor.orgId, storeId: input.storeId, sessionId: session.id, kind: input.kind, requestedHeads, requestedVariantId, reasonKey: reason.reasonKey, reasonNote: reason.reasonNote, requestedBy: actor.personId, headsAtRequest: before });
   } catch (err) {
     if (isUniqueViolation(err, PENDING_INDEX)) throw refuse('pos: change already pending (race)', alreadyPendingSentence(input.kind));
     throw err;
@@ -139,6 +145,7 @@ export async function decideChange(tx: Tx, actor: Actor, input: DecideChangeInpu
   }
 
   const session = await lockOpenSession(tx, actor.orgId, input.storeId, req.sessionId);
+  if (billedHeads(session.headsCashier, session.headsServer) !== req.headsAtRequest) throw refuse('pos: change request stale', STALE_REQUEST);
   const label = CHANGE_REASON_LABELS[req.reasonKey];
   let applied: Record<string, unknown>;
   if (req.kind === 'heads') {
@@ -165,16 +172,45 @@ export async function decideChange(tx: Tx, actor: Actor, input: DecideChangeInpu
   return { wrote: true };
 }
 
-/** The pending requests of the store (cashier list), oldest first. Needs `record_sale`; a server sees only which kinds are pending on which table (`listPendingKinds`). */
+class PreviewRollback extends Error {}
+
+/**
+ * What approving this request would do, shown in the cashier's confirm box BEFORE she taps Yes (audit H1): a refusal sentence (`blocked`), or the plain lines of what would be dropped (`notes`).
+ * It runs the real approval inside a savepoint and rolls it back, so the preview can never disagree with the approval. Writes nothing. Needs `record_sale`.
+ */
+export async function previewChange(tx: Tx, actor: Actor, input: { storeId: string; requestId: string }): Promise<{ blocked: string | null; notes: string[] }> {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  const req = await posChangeRequestRepo.getRequest(tx, actor.orgId, input.storeId, uuidInput(input.requestId, 'The request'));
+  if (!req) throw gone('pos: change request not found', 'request');
+  if (req.status !== 'pending') return { blocked: `That request was already ${req.status}.`, notes: [] };
+  let result: { blocked: string | null; notes: string[] } = { blocked: null, notes: [] };
+  try {
+    await tx.transaction(async (sp) => {
+      try {
+        const session = await lockOpenSession(sp, actor.orgId, input.storeId, req.sessionId);
+        if (billedHeads(session.headsCashier, session.headsServer) !== req.headsAtRequest) throw refuse('pos: change request stale', STALE_REQUEST);
+        if (req.kind === 'package') {
+          const r = await swapPackage(sp, actor, { storeId: input.storeId, pairingId: null }, session, req.requestedVariantId!, new Date());
+          result = { blocked: null, notes: r.dropped.map(droppedLine) };
+        }
+      } catch (err) {
+        if (!(err instanceof RefusalError)) throw err;
+        result = { blocked: err.userMessage, notes: [] };
+      }
+      throw new PreviewRollback();
+    });
+  } catch (err) {
+    if (!(err instanceof PreviewRollback)) throw err;
+  }
+  return result;
+}
+
+/** The pending requests of the store (cashier list), oldest first. Needs `record_sale`; a server sees only which kinds are pending on which table (`listPendingChangeKinds`). One query for the list, one for the package names. */
 export async function listPendingChangeRequests(tx: Tx, actor: Actor, input: { storeId: string }) {
+  await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const rows = await posChangeRequestRepo.listPendingOfStore(tx, actor.orgId, input.storeId);
   // v1's queue shows old -> new: a package request names the package the table is on now.
-  const current = new Map<string, string>();
-  for (const r of rows) {
-    if (r.kind !== 'package' || current.has(r.sessionId)) continue;
-    const pkg = (await loadLiveLines(tx, actor.orgId, input.storeId, r.sessionId)).find((l) => l.kind === 'package');
-    if (pkg) current.set(r.sessionId, pkg.name);
-  }
+  const current = await posChangeRequestRepo.currentPackageNames(tx, actor.orgId, input.storeId, [...new Set(rows.filter((r) => r.kind === 'package').map((r) => r.sessionId))]);
   return rows.map((r) => ({
     id: r.id,
     sessionId: r.sessionId,
@@ -191,4 +227,10 @@ export async function listPendingChangeRequests(tx: Tx, actor: Actor, input: { s
     standName: r.standName,
     billedHeads: billedHeads(r.headsCashier, r.headsServer),
   }));
+}
+
+/** The servers' badges: which kind of change waits on which open table. Needs `request_pos_refill` or `record_sale`. */
+export async function listPendingChangeKinds(tx: Tx, actor: Actor, input: { storeId: string }): Promise<{ sessionId: string; kind: ChangeKind }[]> {
+  if (!(await can(tx, actor, 'request_pos_refill', { storeId: input.storeId }))) await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
+  return posChangeRequestRepo.listPendingKindsOfStore(tx, actor.orgId, input.storeId);
 }

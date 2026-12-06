@@ -7,7 +7,8 @@
 -- WHAT IT ADDS: one table, pos_change_requests.
 --   kind            'heads' (requested_heads 1..200) | 'package' (requested_variant_id); the CHECK ties each kind to its own value and no other.
 --   reason_key      v1's five fixed reasons (guest_request, guest_left, additional_guest, item_unavailable, other); 'other' needs a non-blank note (<= 200).
---   status          pending | approved | rejected; decided_by + decided_at exist together and only once decided.
+--   heads_at_request the billed heads when asked; an approval is refused when the table moved since (audit M3).
+--   status          pending | approved | rejected | closed (closed = the table was paid or voided while it waited, audit L6); decided_by + decided_at exist together and only once decided.
 -- GRANTS (ADR-012 s5 4a): SELECT + INSERT (default) and UPDATE (status, decided_by, decided_at): the cashier decides once, nothing else is rewritten. No DELETE (a request is history).
 -- RLS ENABLE + FORCE and one org_isolation policy through app_current_org(). Same-org FKs from birth: stores, persons, menu_item_variants by (org_id, x); the session by the store-scoped (store_id, id) composite.
 -- NO new capability: asking = request_pos_refill, deciding = record_sale (R6). LOCK BUDGET: lock_timeout 5s first; a new, empty table.
@@ -27,6 +28,7 @@ CREATE TABLE "pos_change_requests" (
 	"reason_note" text,
 	"status" text DEFAULT 'pending' NOT NULL,
 	"requested_by" uuid NOT NULL,
+	"heads_at_request" integer NOT NULL,
 	"requested_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"decided_by" uuid,
 	"decided_at" timestamp with time zone,
@@ -35,7 +37,8 @@ CREATE TABLE "pos_change_requests" (
 	CONSTRAINT "pos_change_requests_kind_value_check" CHECK (("kind" = 'heads' AND "requested_heads" BETWEEN 1 AND 200 AND "requested_variant_id" IS NULL) OR ("kind" = 'package' AND "requested_variant_id" IS NOT NULL AND "requested_heads" IS NULL)),
 	CONSTRAINT "pos_change_requests_reason_key_check" CHECK ("reason_key" IN ('guest_request', 'guest_left', 'additional_guest', 'item_unavailable', 'other')),
 	CONSTRAINT "pos_change_requests_reason_note_check" CHECK (("reason_note" IS NULL OR length("reason_note") <= 200) AND ("reason_key" <> 'other' OR length(btrim(coalesce("reason_note", ''))) > 0)),
-	CONSTRAINT "pos_change_requests_status_check" CHECK ("status" IN ('pending', 'approved', 'rejected')),
+	CONSTRAINT "pos_change_requests_heads_at_request_check" CHECK ("heads_at_request" BETWEEN 0 AND 200),
+	CONSTRAINT "pos_change_requests_status_check" CHECK ("status" IN ('pending', 'approved', 'rejected', 'closed')),
 	CONSTRAINT "pos_change_requests_decided_shape_check" CHECK (("status" = 'pending' AND "decided_by" IS NULL AND "decided_at" IS NULL) OR ("status" <> 'pending' AND "decided_by" IS NOT NULL AND "decided_at" IS NOT NULL))
 );
 --> statement-breakpoint
@@ -72,3 +75,24 @@ ALTER TABLE "pos_change_requests" FORCE ROW LEVEL SECURITY;
 CREATE POLICY "pos_change_requests_org_isolation" ON "pos_change_requests" FOR ALL USING ("org_id" = app_current_org()) WITH CHECK ("org_id" = app_current_org());
 --> statement-breakpoint
 GRANT UPDATE ("status", "decided_by", "decided_at") ON "pos_change_requests" TO "shareat_app";
+
+--> statement-breakpoint
+
+-- Audit L7: a request is decided ONCE. pending -> approved | rejected | closed, nothing else; a decided row never changes again. Decides only from OLD/NEW: a history guard, ENABLE ALWAYS (triggers/registry.ts).
+CREATE FUNCTION "pos_change_requests_status_guard"() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $fn$
+BEGIN
+	IF OLD.status <> 'pending' THEN
+		RAISE EXCEPTION 'A change request that was already % cannot change again (%).', OLD.status, OLD.id USING ERRCODE = 'restrict_violation';
+	END IF;
+	IF NEW.status NOT IN ('approved', 'rejected', 'closed') THEN
+		RAISE EXCEPTION 'A pending change request can only be approved, rejected or closed (%).', OLD.id USING ERRCODE = 'check_violation';
+	END IF;
+	RETURN NEW;
+END;
+$fn$;
+--> statement-breakpoint
+REVOKE EXECUTE ON FUNCTION "pos_change_requests_status_guard"() FROM PUBLIC;
+--> statement-breakpoint
+CREATE TRIGGER "pos_change_requests_status_guard" BEFORE UPDATE ON "pos_change_requests" FOR EACH ROW EXECUTE FUNCTION "pos_change_requests_status_guard"();
+--> statement-breakpoint
+ALTER TABLE "pos_change_requests" ENABLE ALWAYS TRIGGER "pos_change_requests_status_guard";
