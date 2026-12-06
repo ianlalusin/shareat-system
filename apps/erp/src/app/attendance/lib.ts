@@ -7,6 +7,8 @@
  * would never be paid by anything), and no day could be verified or voided.
  */
 import {
+  listFaceReviewQueue,
+  type FaceReviewItem,
   leaveGrid,
   type LeaveRow,
   attendanceDayDetail,
@@ -34,6 +36,19 @@ export async function loadQueue(
   input: { storeId: string; from: string; to: string },
 ): Promise<QueuedDay[]> {
   return withOrgPrincipal(orgId, (tx) => attendanceReviewQueue(tx, actor, input));
+}
+
+/**
+ * T-659 S3: the camera clock-ins (flagged, no face, manager override) of this store in the last 30 days. A viewer without `manage_attendance` here gets an empty list, not an error:
+ * the review screen is already gated by what it reads first. Never a score or a vector.
+ */
+export async function loadFaceReview(orgId: string, actor: Actor, input: { storeId: string }): Promise<FaceReviewItem[]> {
+  try {
+    return await withOrgPrincipal(orgId, (tx) => listFaceReviewQueue(tx, actor, input));
+  } catch (err) {
+    if (err instanceof AuthorizationError) return [];
+    throw err;
+  }
 }
 
 export async function loadRoster(

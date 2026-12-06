@@ -450,6 +450,14 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('attendance.face_enrolled', 'security', 'high', 'store', 'persons', 'T-659', ADMIN),
   def('attendance.face_revoked', 'security', 'high', 'store', 'persons', 'T-659', ADMIN),
   def('attendance.face_notice_published', 'settings', 'normal', 'org', 'attendance_face_notices', 'T-659'),
+  // T-659 S3: a manager decided a flagged or override camera clock-in (approved, or rejected so it does not count for pay); a manager OPENED a punch photo (or was refused: its own
+  // transaction); the nightly retention purge (a count, system); a store was switched between the scanner and the camera. Entities are ids; no photo path, URL, score or vector anywhere.
+  def('attendance.face_punch_approved', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659'),
+  def('attendance.face_punch_rejected', 'security', 'high', 'store', 'attendance_punch_faces', 'T-659'),
+  def('attendance.punch_photo_viewed', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659', ADMIN),
+  def('attendance.punch_photo_view_refused', 'security', 'high', 'store', 'attendance_punch_faces', 'T-659', ADMIN),
+  def('attendance.face_photos_purged', 'data', 'normal', 'org', 'attendance_punch_faces', 'T-659', { actor: 'system', viewers: 'admin' }),
+  def('attendance.clock_mode_changed', 'settings', 'high', 'store', 'store_attendance_config', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('manager.elevated', 'security', 'critical', 'org', 'persons', 'T-402', { ...ADMIN, actor: 'either' }),

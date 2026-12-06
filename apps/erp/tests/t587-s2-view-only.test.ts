@@ -71,6 +71,7 @@ const WRITE: Record<string, { caps: string[]; files: string[] }> = {
   '/attendance/terminals': { caps: ['provision_clock_terminal'], files: [`${D}/attendance/terminals.ts`] },
   '/attendance/lane': { caps: ['manage_attendance', 'provision_clock_terminal'], files: [`${D}/sync/health.ts`] },
   '/settings/pos-link': { caps: ['manage_chart_of_accounts'], files: [`${A}/settings/pos-link/actions.ts`] },
+  '/settings/face-clock': { caps: ['manage_store_settings'], files: [`${D}/attendance/face-review.ts`] }, // T-659 S3: the route key IS the write word, so the pill can never show
 };
 const HREFS = Object.keys(WRITE);
 const route = (href: string) => href.split('?')[0]!;
@@ -101,13 +102,13 @@ beforeEach(() => {
 });
 
 describe('T-587 S2 - the View only pill, one test per row', () => {
-  it('there is one entry per hub row (24 rows, 23 distinct routes), so no row is left untested', () => {
+  it('there is one entry per hub row (25 rows, 24 distinct routes), so no row is left untested', () => {
     const src = read(`${A}/settings/page.tsx`);
     const hubHrefs = [...src.matchAll(/<SettingsRow\s+href="([^"]+)"/g)].map((m) => m[1]);
     expect([...new Set(hubHrefs)].sort()).toEqual([...HREFS].sort());
     // T-640: 22 -> 23 (+/settings/ai-hub). T-655: 23 -> 23 rows (POS tablet approvals out, "Tables, discounts and charges" in); that new row shares /admin/stores with "Stores", so 22 distinct routes.
-    expect(hubHrefs.length).toBe(24); // T-654: 23 -> 24 (+/settings/social)
-    expect(HREFS.length).toBe(23); // T-654: 22 -> 23 (+/settings/social)
+    expect(hubHrefs.length).toBe(25); // T-659 S3: 24 -> 25 (+/settings/face-clock); T-654: 23 -> 24 (+/settings/social)
+    expect(HREFS.length).toBe(24); // T-659 S3: 23 -> 24 (+/settings/face-clock); T-654: 22 -> 23 (+/settings/social)
   });
 
   it.each(HREFS)('%s: without its write capability the row is View only (hidden when the route needs that same word); with it, no pill', async (href) => {

@@ -81,6 +81,7 @@ export default async function SettingsPage() {
             writeCap="manage_store_settings"
           />
           <SettingsRow href="/settings/wastage-monitor" title="Wastage Monitor" hint="Who answers for a wasted or refunded order at each store." writeCap="manage_store_settings" />
+          <SettingsRow href="/settings/face-clock" title="Face clock-in" also="Camera clock-in, Face trial" hint="Switch a store between the scanner and the camera, and read how the camera trial is going." writeCap="manage_store_settings" />
           <SettingsRow href="/settings/attendance" title="Attendance & payroll" hint="Shift hours, late policy, overtime, holiday pay and the pay period." writeCap="manage_store_settings" />
           <SettingsRow href="/budgets" title="Spending limits" also="Budgets, Expense budgets" hint="A spending cap per category, store and period." writeCap="manage_expense_budgets" />
           <SettingsRow href="/expenses/recurring" title="Recurring bills" hint="Bills that repeat, kept as templates." writeCap="manage_recurring_expenses" />

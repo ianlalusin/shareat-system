@@ -38,6 +38,7 @@ import { runDepreciationAsSystem } from '../fixed-assets/depreciate';
 import { runAmortisationAsSystem } from '../prepaid';
 import { runOrderWastageBackstop } from '../wastage/orders';
 import { sweepOrphanedFiles } from '../files';
+import { purgeFacePhotos } from '../attendance/face-review';
 import { fiscalPeriodSeedWindow } from '../organizations';
 import { autoPostDueUsageDrafts } from '../stock/usage-auto-post';
 import { evaluateDayStartForOrg } from '../stock/auto-sold-out';
@@ -1028,13 +1029,16 @@ async function runOrphanFileSweepForOrg(
 ): Promise<JobOutcome> {
   return runJobForOrg(org, 'orphan_file_sweep', period, trigger, async () => {
     const result = await sweepOrphanedFiles(org.id, 24);
-    const failures: SchedulerFailure[] = result.failed.map((f) => ({
+    // T-659 S3: the face-photo retention rides this nightly job (already armed): punch photos and their face rows past `purge_after`, and punch photos nothing references.
+    // A purge that fails is reported in this run's failures; it never stops the orphan sweep above.
+    const purge = await purgeFacePhotos(org.id).catch((err: unknown) => ({ rows: 0, strays: 0, objects: 0, failed: [{ path: 'face photo purge', error: String(err).slice(0, 200) }] }));
+    const failures: SchedulerFailure[] = [...result.failed, ...purge.failed].map((f) => ({
       subjectId: f.path,
       subjectName: f.path,
       reason: f.error,
     }));
     return {
-      posted: result.removed,
+      posted: result.removed + purge.objects,
       skipped: result.claimed,
       failures,
       // ⭐ DEF-306: a capped batch and a fully-drained one otherwise look identical in
@@ -1042,7 +1046,7 @@ async function runOrphanFileSweepForOrg(
       // Compared against the SAME constant `listOrphans` limits on (`filesRepo.ORPHAN_SWEEP_BATCH_LIMIT`)
       // rather than a duplicated literal, so changing the limit cannot silently stop this from firing.
       detail:
-        `referencedUnlinked ${result.referencedUnlinked}` + (result.candidates === filesRepo.ORPHAN_SWEEP_BATCH_LIMIT
+        `referencedUnlinked ${result.referencedUnlinked} · face photos purged ${purge.rows} (+${purge.strays} stray)` + (result.candidates === filesRepo.ORPHAN_SWEEP_BATCH_LIMIT
           ? ` · hit the ${filesRepo.ORPHAN_SWEEP_BATCH_LIMIT}-candidate cap — more orphans may remain in this org`
           : ''),
     };

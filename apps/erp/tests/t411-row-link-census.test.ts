@@ -120,6 +120,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/payroll/statutory-payments/[id]/page.tsx', // T-193 S5: the payment's own lines, no row destination
   'app/payroll/thirteenth-month/page.tsx',
   'app/sales-days/[id]/page.tsx',
+  'app/settings/face-clock/page.tsx', // T-659 S3: a clock-mode switch per store and a read-only weekly trial table; no row opens a record
   'app/settings/pos-link/page.tsx',
   'app/till/page.tsx',
   'app/pos-reservations/page.tsx', // T-628: a read-only list of reservations and held deposits; the POS tablet owns them, there is no detail page

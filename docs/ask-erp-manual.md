@@ -53,6 +53,10 @@ Findings (/findings) is the list of things the system noticed: books that do not
 
 Staff, attendance and payroll have their own screens (/staff, /attendance, /payroll). Pay and personal details are private and are not available through Ask ERP.
 
+## Clocking in with the camera
+
+A store can clock people in with a camera instead of a badge or fingerprint scanner. The person types their six-digit passcode, then looks at the camera and does one small thing it asks for (blink, turn their head, or smile). The picture is taken by itself. If the face matches the one enrolled for that person the clock-in is simply recorded. If it does not match, or no face was found, the clock-in is still recorded and a manager is asked to check the photo on the Attendance review screen (/attendance): Approve keeps it, Reject means it does not count for pay. A person who cannot or will not use the camera asks a manager, who types their own code to clock them in. Photos are personal data: only a manager of that store can open one, every opening is recorded, and photos are deleted after the number of days set in business rules (90 by default). An administrator switches a store between the scanner and the camera, and reads how the trial is going, under Settings, Face clock-in (/settings/face-clock). A store on the camera still accepts the scanner.
+
 ## Settings
 
 Stores, access, business rules and the AI hub are under Settings (/settings). Only a super admin can use the AI hub, which holds the AI keys and the monthly spending cap. The number of questions one person may ask a day is also set there.

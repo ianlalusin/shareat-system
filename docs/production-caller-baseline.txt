@@ -70,7 +70,6 @@ listRoster
 listWriteOffsForCharge
 loadPosTablets
 lobbyPartiesAhead
-markReviewed
 mintUniqueToken
 newCorrelationId
 openFloatsForStore

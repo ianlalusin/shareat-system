@@ -28,3 +28,5 @@ export * from './today-state';
 export * from './face-math';
 export * from './face';
 export * from './face-clock';
+// T-659 S3 - review, the audited photo view, retention, the clock-mode switch and the trial report.
+export * from './face-review';

@@ -28,6 +28,7 @@ import {
   recordLeaveDocumentViewed,
   recordLeaveDocumentViewRefused,
 } from '../leave/document-access';
+import { PUNCH_PHOTO_LINK_SECONDS, decidePunchPhotoRead, recordPunchPhotoViewRefused, recordPunchPhotoViewed } from '../attendance/face-review';
 import { signatureLinkGrant } from './signature';
 import { fileBytesMatchType } from './magic';
 
@@ -312,8 +313,17 @@ export async function authorizeFileRead(
     }
     // ⛔ T-434: a signature goes through its own rule, its own 60 s link and its own audit - never `assertCanRead`.
     if (file.purpose === 'staff_signature') return signatureLinkGrant(trx, actor, file);
-    // ⛔ T-659 S1: FAIL CLOSED. A punch photo has no read rule yet (S3 builds the audited review view); until then nobody opens one, and a guessed id looks like a missing file.
-    if (file.purpose === 'punch_photo') throw new FileNotFoundError(`readFileUrl: file ${input.fileId} does not exist in this org.`);
+    // ⛔ T-659 S3: a punch photo is biometric personal data, opened by its OWN rule only (a manage_attendance holder at the punch's store, never the person in it), a 60-second link, and
+    // EVERY view audited. A refused attempt is audited in its own transaction and answers with the same not-found as a missing id, so a guessed id confirms nothing.
+    if (file.purpose === 'punch_photo') {
+      const verdict = await decidePunchPhotoRead(trx, actor, file);
+      if (!verdict.allowed) {
+        await recordPunchPhotoViewRefused(actor, verdict);
+        throw new FileNotFoundError(`readFileUrl: file ${input.fileId} does not exist in this org.`);
+      }
+      await recordPunchPhotoViewed(trx, actor, verdict);
+      return { storagePath: file.storagePath, contentType: file.contentType, expiresInSeconds: Math.min(input.expiresInSeconds ?? PUNCH_PHOTO_LINK_SECONDS, PUNCH_PHOTO_LINK_SECONDS) };
+    }
     await assertCanRead(trx, actor, file);
     return { storagePath: file.storagePath, contentType: file.contentType, expiresInSeconds: input.expiresInSeconds ?? 300 };
   };

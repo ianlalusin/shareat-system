@@ -80,6 +80,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/settings': 'manage_store_settings',
   // T-375 S1: which POS store a branch sells under decides where its sales are booked, so it is admin-only
   // (the longer prefix wins over `/settings`). `linkStoreToPos` checks the same word on the write.
+  '/settings/face-clock': 'manage_store_settings', // T-659 S3: the clock-mode switch and the camera trial report (counts only)
   '/settings/pos-link': 'manage_chart_of_accounts',
   // T-401 S6: the usage tolerance band is org policy, admin-only like the menu depletion rules (`set_menu_depletion`); the setters check the same word.
   '/settings/usage-tolerance': 'set_menu_depletion',
