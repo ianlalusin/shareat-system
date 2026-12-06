@@ -43,7 +43,7 @@ function offenders(source: string): string[] {
   for (const m of source.matchAll(links)) {
     const cls = /className\s*=\s*(?:"([^"]*)"|\{`([^`]*)`\}|\{'([^']*)'\})/.exec(m[2] ?? '');
     const className = cls ? cls[1] ?? cls[2] ?? cls[3] ?? '' : '';
-    if (/\brounded/.test(className) && ARROW.test(m[3])) hits.push(`rounded link, line ${line(m.index ?? 0)}: ${m[3].trim().slice(0, 80)}`);
+    if (/\brounded/.test(className) && ARROW.test(m[3] ?? "")) hits.push(`rounded link, line ${line(m.index ?? 0)}: ${(m[3] ?? "").trim().slice(0, 80)}`);
   }
   return hits;
 }
