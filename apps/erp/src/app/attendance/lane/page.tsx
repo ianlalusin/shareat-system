@@ -102,7 +102,7 @@ export default async function LanePage({
       <HealthPanel health={health} now={now} />
 
       {/* ── What is stuck ───────────────────────────────────────────────────────────── */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
           Stuck punches{' '}
           <span className="font-mono tabular-nums text-neutral-500">({quarantine.open.length})</span>
@@ -127,7 +127,7 @@ export default async function LanePage({
 
       {/* ── Events that name no store at all ────────────────────────────────────────── */}
       {quarantine.unattributed.length > 0 && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           <h2 className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
             Punches that name no store{' '}
             <span className="font-mono tabular-nums text-neutral-500">
@@ -213,7 +213,7 @@ function HealthPanel({ health, now }: { health: LaneHealthReport; now: Date }) {
       : 'border-success bg-success-soft';
 
   return (
-    <section className={`space-y-4 rounded-lg border p-4 sm:p-5 ${tone}`}>
+    <section className={`space-y-4 rounded-lg border p-4 sm:p-4 ${tone}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-sm font-medium">
           {health.needsAttention ? 'The lane needs attention' : incomplete ? 'No problems found, but some readings are missing' : 'The lane is healthy'}
@@ -386,16 +386,16 @@ function StuckEvent({
 
       {/* ⭐ The raw body, shown exactly as received. By definition we failed to interpret this
           event, so showing our reading of it would show the mistake instead of the evidence. */}
-      <details className="mt-3">
+      <details className="mt-4">
         <summary className="cursor-pointer text-xs text-neutral-600 dark:text-neutral-400">
           Show the raw event
         </summary>
-        <pre className="mt-2 overflow-x-auto rounded border border-surface-border bg-canvas p-3 text-xs">
+        <pre className="mt-2 overflow-x-auto rounded border border-surface-border bg-canvas p-4 text-xs">
           {rawJson(row.rawEvent)}
         </pre>
       </details>
 
-      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
         {/* ⭐ Retry is usually the whole fix — an event stuck on an unenrolled staffer goes
             through the moment they are enrolled, and nothing else has to happen. */}
         {row.retryable ? (

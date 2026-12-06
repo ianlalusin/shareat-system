@@ -15,7 +15,7 @@ export default async function EditTemplatePage({ params }: { params: Promise<{ i
   const view = UUID.test(id) ? await templateEditorView(actor, id) : null;
   if (!view) return <TemplateNotFound />;
   return (
-    <Page density="table" className="space-y-6" title={view.title} description={view.description}>
+    <Page density="table" className="space-y-4" title={view.title} description={view.description}>
       {view.editor}
     </Page>
   );

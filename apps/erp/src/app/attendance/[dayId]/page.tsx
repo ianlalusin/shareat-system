@@ -109,7 +109,7 @@ export default async function AttendanceDayPage({
       )}
 
       {/* busiest-first: Decisions (the editing card; Verify/void last), then Evidence (read-only reference) (T-683). */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <h2 className="text-lg font-semibold">Decisions</h2>
           <ShortDay day={day} locked={locked} />
@@ -199,7 +199,7 @@ function Evidence({ detail }: { detail: DayReviewDetail }) {
               worked; overriding the half day pays a FULL day for a shift that was short, which is
               what v1 did and why it over-paid relative to presence in 58 of 346 sessions. */}
           {day.anomalies.includes('half_day_near_full') && (
-            <p className="mt-3 rounded bg-warning-soft p-2 text-xs text-warning-ink">
+            <p className="mt-2 rounded bg-warning-soft p-2 text-xs text-warning-ink">
               <strong>If the undertime was permitted, approve the pending overtime</strong> — that
               credits the hours actually worked. Do <strong>not</strong> override the half day to
               a full one: permission excuses the absence, it does not pay for the missing time.
@@ -435,7 +435,7 @@ function HalfDay({ day, locked }: { day: Day; locked: boolean }) {
  */
 function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
   return (
-    <div className={`${CARD} space-y-3`}>
+    <div className={`${CARD} space-y-4`}>
       <h3 className="text-sm font-medium">Settle this day</h3>
 
       <form action={verifyDayAction} className="space-y-1">
@@ -449,7 +449,7 @@ function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
         </Button>
       </form>
 
-      <form action={voidDayAction} className="space-y-1 border-t border-surface-border pt-3">
+      <form action={voidDayAction} className="space-y-1 border-t border-surface-border pt-2">
         <Ident day={day} />
         <p className="text-xs text-neutral-500">
           A voided day contributes nothing to payroll. The punches survive — the evidence outlives
