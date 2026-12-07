@@ -42,6 +42,7 @@
     "spacing:baseline": "node scripts/spacing-census.mjs --write",
     "month-end": "tsx scripts/month-end.ts",
     "dev:seed": "tsx scripts/dev-seed.ts",
+    "face-seal-key": "tsx scripts/face-seal-key.ts",
     "storage-smoke": "tsx scripts/storage-smoke.ts",
     "smoke:pin-throttle": "tsx scripts/smoke-pin-throttle.ts",
     "capture:attendance-golden": "tsx scripts/capture-attendance-golden.ts",

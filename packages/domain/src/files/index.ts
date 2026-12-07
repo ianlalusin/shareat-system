@@ -113,12 +113,16 @@ export async function uploadFile(
  * the gate, not a replacement: `uploadFile` still authorizes.
  */
 export async function canUploadFile(tx: Tx, actor: Actor, purpose: FilePurpose, storeId: string | null): Promise<boolean> {
+  if (purpose === 'punch_photo') return false; // T-659 S4 (L9): never through the generic upload path
   return can(tx, actor, PURPOSE_CAPABILITY[purpose], { ...(storeId ? { storeId } : {}) });
 }
 
 async function runUpload(tx: Tx, actor: Actor, input: UploadInput): Promise<UploadResult> {
   const limits = PURPOSE_LIMITS[input.purpose];
   if (!limits) throw new Error(`uploadFile: ${input.purpose} is not a known kind of file.`);
+  // ⛔ T-659 S4 (L9, BOSS): a clock-in photo is biometric personal data with exactly ONE way in: the clock tablet's write-only intake folder, taken up by the face ingestor after its
+  // passcode check and its JPEG decode. A person (even a manager) uploading one through the web would create a face photo with no punch, no consent and no retention date.
+  if (input.purpose === 'punch_photo') throw new Error('uploadFile: a clock-in photo cannot be uploaded here. It reaches the system only from the clock tablet.');
 
   // ⭐ Gated on the capability that governs the THING. Attaching a receipt is part of recording an
   // expense, so it needs `create_expense` — not a generic upload permission that would let anyone

@@ -13,10 +13,23 @@
  *   somebody other than the person clocking in. The verdict is 'override' and the row is born approved by them.
  *
  * ## Privacy
- * A quarantined face event is stored WITHOUT the passcodes and the embedding (`redactFaceEvent`): a wrong passcode must not leave a real one, and a biometric must
+ * A quarantined face event is stored WITHOUT the passcodes, the embedding and the sealed blob (`redactFaceEvent`): a wrong passcode must not leave a real one, and a biometric must
  * not sit in the quarantine table. The cost is that Retry cannot heal a face event; the person punches again.
+ *
+ * ## T-659 S4 (BOSS rulings of 6 Dec) - how a face punch reaches the server, and what 'matched' now needs
+ * - ONLINE the tablet POSTs the punch to `/api/clock/face/punch` with its terminal ID token: the secrets travel once, over TLS, and are verified here directly (`face-online.ts`). Nothing is
+ *   written to Firestore or IndexedDB.
+ * - OFFLINE the tablet SEALS the passcode(s) and the embedding to this server's public key (`@shareat/core/face-seal`, RSA-OAEP + AES-GCM, bound to clientPunchId + deviceId + occurredAt).
+ *   The Firestore inbox document and the tablet's IndexedDB hold ciphertext only; `openFaceEvent` opens it here. A relay event carrying a CLEAR passcode or embedding is refused.
+ * - 'matched' needs a SERVER nonce: signed for this terminal, person and passcode (`readFaceChallengeNonce`), fresh (challenge seconds + slack), claimed for the FIRST time (a unique
+ *   index), and the punch must arrive ONLINE. An offline or relayed punch, a local nonce, a stale one or a reused one is always 'flagged' for a manager. Only the word "recorded"
+ *   is ever written back to Firestore.
+ * - CONSENT is checked at ingest: a person with no live consent has their punch recorded flagged, with NO embedding and NO photo kept (M7).
+ * - A throttle PAUSE is not a wrong code: the event is left unprocessed and retried after the cooldown (M6).
  */
 import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { env } from '@shareat/core/env';
+import { openSealed } from '@shareat/core/face-seal';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import {
@@ -27,11 +40,13 @@ import {
   resolveClockTerminal,
   issueFaceChallengeNonce,
   readFaceChallengeNonce,
+  type FaceNonceSubject,
   verifyClockPasscode,
 } from '@shareat/auth';
 import { attendanceConfigRepo, attendanceFaceRepo, clockTerminalsRepo, employmentRepo, filesRepo, personsRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { FACE_CHALLENGE_KINDS, type FaceChallengeKind, type FaceNonceSource } from '@shareat/db/schema';
 import { PURPOSE_LIMITS } from '../files/limits';
+import { inspectPunchJpeg } from '../files/punch-jpeg';
 import { resolveStorageDriver, type StorageDriver } from '../files/driver';
 import { refuse } from '../shared/refusal';
 import { ruleValue } from '../business-rules/rules';
@@ -70,6 +85,7 @@ export function punchPhotoPath(orgId: string, terminalId: string, clientPunchId:
 // ---------------------------------------------------------------------------------------------------------------------
 /** The extra fields a face punch carries on the inbox document. ⛔ Never the photo bytes. */
 export interface FaceEventFields {
+  /** ⛔ In the clear ONLY inside the server (the online route's request, or after `openFaceEvent`): never on a Firestore document, never in IndexedDB (sealed into `faceCipher` there). */
   facePasscode: string;
   /** Absent when the camera was down (an override) or no face was found. */
   faceEmbedding?: number[];
@@ -83,14 +99,23 @@ export interface FaceEventFields {
   hasPhoto?: boolean;
   /** A manager's own passcode: this punch is an override. */
   overridePasscode?: string;
+  /** The sealed blob an OFFLINE tablet files in place of the five secret fields above (passcodes, embedding, quality, challenge facts). */
+  faceCipher?: string;
 }
 
 /** The fields an inbox document may carry that the ingestor scrubs after reading (the Firestore driver deletes these keys). */
-export const FACE_SECRET_FIELDS = ['facePasscode', 'overridePasscode', 'faceEmbedding'] as const;
+export const FACE_SECRET_FIELDS = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceCipher'] as const;
+
+/** The only fields a sealed blob may carry back into the event once opened (an allow-list: the blob cannot smuggle `deviceId` or `assertedIntent` over the plaintext ones). */
+export const FACE_SEALED_KEYS = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'] as const;
+
+/** The shape Firestore's storage rule also enforces on the document id: letters, digits and dashes, 8 to 64. It is also the photo's file name. */
+export const CLIENT_PUNCH_ID_PATTERN = /^[0-9A-Za-z-]{8,64}$/;
 
 /** Why a face event is malformed, or null. Pure. The shared event checks (clientPunchId, terminal, intent) are the ingestor's. */
 export function faceEventErrors(e: Record<string, unknown>): string | null {
   const problems: string[] = [];
+  if (typeof e.clientPunchId !== 'string' || !CLIENT_PUNCH_ID_PATTERN.test(e.clientPunchId)) problems.push('clientPunchId is not 8 to 64 letters, digits or dashes');
   if (typeof e.facePasscode !== 'string' || !/^\d{6}$/.test(e.facePasscode)) problems.push('facePasscode is not six digits');
   if (e.overridePasscode !== undefined && e.overridePasscode !== null && (typeof e.overridePasscode !== 'string' || !/^\d{6}$/.test(e.overridePasscode))) {
     problems.push('overridePasscode is not six digits');
@@ -119,14 +144,54 @@ export function redactFaceEvent(raw: unknown): unknown {
   return out;
 }
 
+/** How a face event reached the server: straight from the tablet's own request (online, nothing parked), or through the Firestore inbox relay (the tablet was offline). */
+export type FaceVia = 'online' | 'relay';
+
+export type OpenedFaceEvent =
+  | { kind: 'ok'; event: Record<string, unknown> }
+  /** The sealed blob cannot be opened YET (no server key configured): leave the event unprocessed; it is retried when the key is set. */
+  | { kind: 'defer'; detail: string }
+  | { kind: 'bad'; detail: string };
+
+/**
+ * Turns the document a tablet filed into the event the ingestor reads. ONLINE the secrets are already in the request body (never persisted): they are passed through. Through the RELAY
+ * they must be sealed (`faceCipher`): a relay document carrying a clear passcode, override passcode or embedding is refused, so a Firestore document with a clear secret can never
+ * become a punch (and the scrub deletes it). The sealed blob is opened with the private key and the binding recomputed from the PLAINTEXT part of the document, so a blob lifted onto
+ * another punch, tablet or time does not open.
+ */
+export async function openFaceEvent(raw: Record<string, unknown>, via: FaceVia, deps: { privateKey?: string | null } = {}): Promise<OpenedFaceEvent> {
+  if (via === 'online') return { kind: 'ok', event: raw };
+  for (const k of ['facePasscode', 'overridePasscode', 'faceEmbedding'] as const) {
+    if (raw[k] !== undefined) return { kind: 'bad', detail: 'A face clock-in carried a clear passcode or face vector; only a sealed one is accepted through the inbox.' };
+  }
+  if (typeof raw.faceCipher !== 'string') return { kind: 'bad', detail: 'A face clock-in through the inbox must carry its sealed secrets (faceCipher).' };
+  const privateKey = deps.privateKey === undefined ? (env().FACE_SEAL_PRIVATE_KEY ?? null) : deps.privateKey;
+  if (!privateKey) return { kind: 'defer', detail: 'The server has no key to open sealed face clock-ins yet; the event waits.' };
+  if (typeof raw.clientPunchId !== 'string' || typeof raw.deviceId !== 'string' || typeof raw.occurredAt !== 'number') {
+    return { kind: 'bad', detail: 'A sealed face clock-in lacks the identity its seal is bound to.' };
+  }
+  const opened = await openSealed(privateKey, { clientPunchId: raw.clientPunchId, deviceId: raw.deviceId, occurredAt: raw.occurredAt }, raw.faceCipher);
+  if (!opened || typeof opened !== 'object' || Array.isArray(opened)) return { kind: 'bad', detail: 'The sealed secrets of this face clock-in did not open (wrong key, another punch, or damaged).' };
+  const event: Record<string, unknown> = { ...raw };
+  delete event.faceCipher;
+  for (const k of FACE_SEALED_KEYS) {
+    const v = (opened as Record<string, unknown>)[k];
+    if (v !== undefined && v !== null) event[k] = v;
+  }
+  return { kind: 'ok', event };
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // "Who is this" - the online step before the camera opens
 // ---------------------------------------------------------------------------------------------------------------------
 export interface FaceBeginResult {
   /** A photo-free greeting: the first name, nothing more. */
   firstName: string;
-  /** The person's staff code, as it already appears on the roster the tablet mirrors: lets the tablet pick clock in or out and ask a slicer "working as". Not a secret. */
-  staffCode: string | null;
+  /**
+   * The person's employment id, an opaque uuid the tablet's roster mirror already carries: it lets the tablet pick clock in or out and ask a slicer "working as".
+   * ⛔ NOT the staff code (BOSS H1): that is the human-typed Employee ID and half of a credential at other doors, and a tablet token must not be able to turn a guessed passcode into one.
+   */
+  employmentId: string;
   /** False when this person has no enrolled face yet: the tablet says so and goes to the manager. */
   enrolled: boolean;
   challenge: { kind: FaceChallengeKind; nonce: string; seconds: number };
@@ -159,9 +224,9 @@ export async function beginFaceClock(input: { terminalId: string; storeId: strin
     const kind = FACE_CHALLENGE_KINDS[randomInt(0, FACE_CHALLENGE_KINDS.length)] as FaceChallengeKind;
     return {
       firstName: firstNameOf(person?.displayName ?? '', parts?.firstName ?? null),
-      staffCode: employment.staffCode ?? null,
+      employmentId: employment.id,
       enrolled: live.some((t) => t.source === 'enrolment'),
-      challenge: { kind, nonce: issueFaceChallengeNonce({ orgId, terminalId: terminal.id, kind, issuedAtMs: Date.now() }), seconds },
+      challenge: { kind, nonce: issueFaceChallengeNonce({ orgId, terminalId: terminal.id, personId, passcode: input.passcode, kind, issuedAtMs: Date.now() }), seconds },
     };
   });
 }
@@ -171,7 +236,8 @@ export async function beginFaceClock(input: { terminalId: string; storeId: strin
 // ---------------------------------------------------------------------------------------------------------------------
 export type FacePassOutcome =
   | { ok: true; personId: string; employmentId: string; overrideApproverId: string | null }
-  | { ok: false; detail: string };
+  /** `retry`: the refusal was a throttle PAUSE, not a wrong code: the event must stay unprocessed and be tried again after the cooldown (M6). */
+  | { ok: false; detail: string; retry?: boolean };
 
 /**
  * Who is punching, from the passcode(s) on the event. The staff passcode must belong to someone with an open employment at the terminal's store; an override's
@@ -186,6 +252,7 @@ export async function resolveFacePasscodes(
   try {
     personId = (await verifyClockPasscode(null, { orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, passcode: input.passcode })).personId;
   } catch (err) {
+    if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.' };
     if (err instanceof AuthenticationError) return { ok: false, detail: 'The passcode on this clock-in is wrong, so nothing was recorded.' };
     throw err;
   }
@@ -197,6 +264,7 @@ export async function resolveFacePasscodes(
   try {
     managerId = (await verifyClockPasscode(null, { orgId: input.orgId, storeId: input.storeId, terminalId: input.terminalId, passcode: input.overridePasscode })).personId;
   } catch (err) {
+    if (err instanceof AuthenticationError && err.throttled) return { ok: false, retry: true, detail: 'The passcode pad is paused after too many wrong passcodes; this clock-in will be tried again after the pause.' };
     if (err instanceof AuthenticationError) return { ok: false, detail: 'The manager passcode on this override was not accepted, so nothing was recorded.' };
     throw err;
   }
@@ -219,7 +287,12 @@ export interface FacePunchRecordInput {
   personId: string;
   shiftDay: string;
   overrideApproverId: string | null;
+  /** The OPENED event: the secrets are in it, in memory only. */
   event: Record<string, unknown>;
+  /** How it arrived. Only 'online' can earn 'matched': an offline (relayed) punch is always checked by a manager. */
+  via: FaceVia;
+  /** The server clock, injected for the tests. */
+  nowMs?: number;
 }
 
 export interface FacePunchRecordResult {
@@ -227,33 +300,68 @@ export interface FacePunchRecordResult {
   nonceSource: FaceNonceSource | null;
   photo: 'stored' | 'none' | 'rejected';
   autoTemplateAdded: boolean;
+  /** Why a would-be 'matched' was held for a manager, for the log and the tests (never sent to a device). */
+  heldBecause: 'no_consent' | 'no_server_challenge' | null;
 }
 
-const jpegMagic = (b: Uint8Array): boolean => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+/** Slack on top of `attendance.face_challenge_seconds` for the round trip and the person looking at the result: a server nonce older than (seconds + this) is stale. */
+export const FACE_NONCE_SLACK_SECONDS = 30;
+
+/** The nonce is a bearer token: the table keeps only its digest. */
+export const faceNonceDigest = (nonce: string): string => createHash('sha256').update(nonce).digest('hex');
 
 /**
  * After `recordPunch`: match, store the verdict row, attach the photo, maybe roll an auto template. Called once per NEW punch (a replay never reaches it).
  * Every step that can fail for a reason other than a bug (no photo, a bad photo) degrades to "no photo" and says so in the log: the punch is already recorded.
+ *
+ * The order of the gates matters and is the S4 contract:
+ *  1. CONSENT (M7): no live consent -> verdict 'flagged', NO embedding stored, NO photo kept (the intake object is removed). The punch itself stands.
+ *  2. OVERRIDE: a manager's own passcode; verdict 'override', no embedding needed.
+ *  3. MATCH: `verifyFacePunch`.
+ *  4. SERVER NONCE (H2): a would-be 'matched' needs a nonce this server signed for this terminal + person + passcode, fresh, claimed for the first time, and the punch must have arrived
+ *     ONLINE. Anything else -> 'flagged' ('no_server_challenge'). A nonce that verifies is claimed even when the punch is held, so a replay can never claim it later.
  */
 export async function recordFacePunchOutcome(tx: Tx, input: FacePunchRecordInput, deps: { storage?: StorageDriver } = {}): Promise<FacePunchRecordResult> {
   const e = input.event;
-  const embedding = Array.isArray(e.faceEmbedding) ? (e.faceEmbedding as number[]) : null;
+  const storage = deps.storage ?? resolveStorageDriver();
+  const nowMs = input.nowMs ?? Date.now();
+  const consented = await attendanceFaceRepo.hasLiveConsent(tx, input.orgId, input.personId);
+  const embedding = consented && Array.isArray(e.faceEmbedding) ? (e.faceEmbedding as number[]) : null;
   const quality = typeof e.faceQuality === 'number' ? e.faceQuality : 0;
   const kind = FACE_CHALLENGE_KINDS.includes(e.challengeKind as FaceChallengeKind) ? (e.challengeKind as FaceChallengeKind) : null;
   const nonceText = typeof e.challengeNonce === 'string' ? e.challengeNonce : null;
 
-  // A nonce is 'server' only when this server issued it, for this terminal, for the very kind the tablet says it performed.
-  const vouched = nonceText ? readFaceChallengeNonce(input.orgId, input.terminalId, nonceText) : null;
-  const nonceSource: FaceNonceSource | null = nonceText ? (vouched && vouched.kind === kind ? 'server' : 'terminal') : null;
+  // Is the nonce this server's own, for this very person and passcode, for the kind the tablet says it performed? (Signature only; fresh + unused are decided below.)
+  const subject: FaceNonceSubject | null = typeof e.facePasscode === 'string' ? { orgId: input.orgId, terminalId: input.terminalId, personId: input.personId, passcode: e.facePasscode } : null;
+  const vouched = nonceText && subject ? readFaceChallengeNonce(subject, nonceText) : null;
+  const signedForThisKind = Boolean(vouched && vouched.kind === kind);
+  let nonceSource: FaceNonceSource | null = nonceText ? 'terminal' : null;
+  let nonceEarned = false;
+  if (nonceText && signedForThisKind && vouched) {
+    const seconds = (await ruleValue(tx, input.orgId, 'attendance.face_challenge_seconds', input.shiftDay)).count();
+    const ageMs = nowMs - vouched.issuedAtMs;
+    const fresh = ageMs >= -5_000 && ageMs <= (seconds + FACE_NONCE_SLACK_SECONDS) * 1000;
+    // Claim it (burns it) whenever the signature is genuine, so a replay can never use it later; it EARNS 'server' only when it was fresh, first-use and the punch is online.
+    const first = await attendanceFaceRepo.claimNonce(tx, { orgId: input.orgId, terminalId: input.terminalId, nonceDigest: faceNonceDigest(nonceText) });
+    if (first && fresh && input.via === 'online') {
+      nonceEarned = true;
+      nonceSource = 'server';
+    }
+  }
 
   let verdict: FaceVerdictResult | FaceOverrideVerdict;
+  let heldBecause: FacePunchRecordResult['heldBecause'] = null;
   if (input.overrideApproverId) {
     verdict = { verdict: 'override', bestScore: null, matchedTemplateId: null, reason: 'manager_override' };
+  } else if (!consented) {
+    verdict = { verdict: 'flagged', bestScore: null, matchedTemplateId: null, threshold: 0, reason: 'no_consent' };
+    heldBecause = 'no_consent';
   } else {
     verdict = await verifyFacePunch(tx, { orgId: input.orgId, personId: input.personId, embedding, onDate: input.shiftDay });
-    // A face with no challenge on record was not liveness-checked: never 'matched', always in front of a manager.
-    if (verdict.verdict === 'matched' && kind === null) {
-      verdict = { verdict: 'flagged', bestScore: verdict.bestScore, matchedTemplateId: verdict.matchedTemplateId, threshold: verdict.threshold, reason: 'below_threshold' };
+    // A face with no earned server challenge was not liveness-checked here: never 'matched', always in front of a manager.
+    if (verdict.verdict === 'matched' && !(kind !== null && nonceEarned)) {
+      verdict = { verdict: 'flagged', bestScore: verdict.bestScore, matchedTemplateId: verdict.matchedTemplateId, threshold: verdict.threshold, reason: 'no_server_challenge' };
+      heldBecause = 'no_server_challenge';
     }
   }
 
@@ -276,13 +384,20 @@ export async function recordFacePunchOutcome(tx: Tx, input: FacePunchRecordInput
   });
 
   let photo: FacePunchRecordResult['photo'] = 'none';
-  if (e.hasPhoto === true) photo = await attachPhoto(tx, input, punchFaceId, deps.storage ?? resolveStorageDriver());
+  if (e.hasPhoto === true) {
+    if (!consented) {
+      // M7: no consent, no picture kept. Take the intake object away so it does not wait for the lifecycle rule.
+      await storage.remove(punchPhotoIntakePath(input.terminalId, input.clientPunchId)).catch(() => undefined);
+    } else {
+      photo = await attachPhoto(tx, input, punchFaceId, storage);
+    }
+  }
 
   let autoTemplateAdded = false;
   if (verdict.verdict === 'matched' && embedding && kind !== null) {
     autoTemplateAdded = await rollAutoTemplate(tx, { orgId: input.orgId, personId: input.personId, embedding, quality, verdict });
   }
-  return { verdict: verdict.verdict, nonceSource, photo, autoTemplateAdded };
+  return { verdict: verdict.verdict, nonceSource, photo, autoTemplateAdded, heldBecause };
 }
 
 async function attachPhoto(tx: Tx, input: FacePunchRecordInput, punchFaceId: string, storage: StorageDriver): Promise<'stored' | 'none' | 'rejected'> {
@@ -303,8 +418,10 @@ async function attachPhoto(tx: Tx, input: FacePunchRecordInput, punchFaceId: str
     logger.warn({ clientPunchId: input.clientPunchId, err: String(err).slice(0, 200) }, 'face punch: the photo is not in storage; recorded without it');
     return 'none';
   }
-  if (!jpegMagic(bytes) || bytes.length > PURPOSE_LIMITS.punch_photo.maxBytes) {
-    logger.warn({ clientPunchId: input.clientPunchId, size: bytes.length }, 'face punch: the photo is not a JPEG within the size limit; removed');
+  // H2: a REAL JPEG, decoded here (header, canvas size, end-of-image, full pixel decode), within the size limit. A renamed file, a polyglot or a bomb is removed and never stored.
+  const inspected = inspectPunchJpeg(bytes, { maxBytes: PURPOSE_LIMITS.punch_photo.maxBytes });
+  if (!inspected.ok) {
+    logger.warn({ clientPunchId: input.clientPunchId, size: bytes.length, why: inspected.why }, 'face punch: the photo is not a JPEG that decodes within the limits; removed');
     await storage.remove(intake).catch(() => undefined);
     return 'rejected';
   }

@@ -524,6 +524,9 @@ async function runInboxRelayJobs(
   driver: InboxDriver,
   limit: number,
 ): Promise<JobOutcome[]> {
+  // T-659 S4 (M3): first, the backstop under the Firestore TTL policy: delete inbox documents (face punches carry an `expireAt`) that outlived it, decided or not, so an
+  // unresolved or unknown-terminal face document cannot hold its sealed blob for ever. A failure here never stops the relay.
+  if (driver.scrubExpired) await driver.scrubExpired({ limit: 200 }).catch(() => 0);
   let events: InboxDoc[];
   try {
     events = await driver.readUnprocessed({ limit });
@@ -605,9 +608,12 @@ async function runInboxRelayForOrg(
     // committed in Postgres, and every one of those outcomes is idempotent on replay.
     for (const doc of events) {
       const clientPunchId = eventClientPunchId(doc);
+      // T-659 S4 (M6): a face event deferred (a throttle pause, or no key yet to open it) is NOT decided: it stays unprocessed and is read again on the next run.
+      if (clientPunchId && report.deferred[clientPunchId] !== undefined) continue;
       const punchId = (clientPunchId && report.processed[clientPunchId]) || null;
-      const faceVerdict = (clientPunchId && report.faceVerdicts[clientPunchId]) || undefined;
-      await driver.markProcessed({ docId: doc.docId, punchId, ...(faceVerdict ? { faceVerdict } : {}) });
+      // T-659 S4 (H2): the only thing written back about a face punch is the word "recorded". The verdict never goes into a Firestore document.
+      const faceRecorded = punchId !== null && (doc.data as { method?: unknown } | null)?.method === 'face';
+      await driver.markProcessed({ docId: doc.docId, punchId, ...(faceRecorded ? { faceVerdict: 'recorded' as const } : {}) });
     }
 
     // ⚠️ Same shape as `mirror_publish` above: `finishRun` derives `failed_count` from
@@ -1030,7 +1036,7 @@ async function runOrphanFileSweepForOrg(
     const result = await sweepOrphanedFiles(org.id, 24);
     // T-659 S3: the face-photo retention rides this nightly job (already armed): punch photos and their face rows past `purge_after`, and punch photos nothing references.
     // A purge that fails is reported in this run's failures; it never stops the orphan sweep above.
-    const purge = await purgeFacePhotos(org.id).catch((err: unknown) => ({ rows: 0, strays: 0, objects: 0, failed: [{ path: 'face photo purge', error: String(err).slice(0, 200) }] }));
+    const purge = await purgeFacePhotos(org.id).catch((err: unknown) => ({ rows: 0, strays: 0, objects: 0, recomputed: 0, noncesDeleted: 0, intakeTrimmed: 0, failed: [{ path: 'face photo purge', error: String(err).slice(0, 200) }] }));
     const failures: SchedulerFailure[] = [...result.failed, ...purge.failed].map((f) => ({
       subjectId: f.path,
       subjectName: f.path,

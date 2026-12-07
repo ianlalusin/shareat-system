@@ -18,6 +18,7 @@ import {
   orderBy,
   query,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
 } from 'firebase/firestore';
@@ -194,6 +195,7 @@ describe('T-159 — everything else is denied', () => {
 // -------------------------------------------------------------------------------------
 // T-659 S2 - the face punch. ⚠️ Written for the emulator suite; Java and the emulators are NOT installed on the machine this slice was built on, so these were NOT run there.
 // -------------------------------------------------------------------------------------
+const days = (n: number) => Timestamp.fromMillis(Date.now() + n * 86_400_000);
 const faceEvent = (id: string, over: Record<string, unknown> = {}) => ({
   clientPunchId: id,
   occurredAt: Date.now(),
@@ -203,28 +205,29 @@ const faceEvent = (id: string, over: Record<string, unknown> = {}) => ({
   credentialRef: 'face',
   method: 'face',
   assertedIntent: 'in',
-  facePasscode: '123456',
-  faceEmbedding: Array.from({ length: 1024 }, () => 0.1),
-  faceQuality: 0.9,
-  challengeKind: 'blink',
-  challengeNonce: 'n',
-  challengeStartedAt: 1,
-  challengeCompletedAt: 2,
+  faceCipher: JSON.stringify({ v: 1, k: 'AAAA', iv: 'AAAA', c: 'AAAA' }),
   hasPhoto: true,
+  expireAt: days(14),
   ...over,
 });
 
-describe('T-659 S2 - the inbox accepts a face punch, and only a face punch carries face fields', () => {
-  it('a terminal may create a face punch with the passcode, the embedding and the challenge', async () => {
+describe('T-659 S4 - the inbox accepts a SEALED face punch and never a clear secret', () => {
+  it('a terminal may create a face punch with ciphertext, a photo flag and an expiry', async () => {
     await assertSucceeds(setDoc(doc(terminal(), 'inbox/face-1'), faceEvent('face-1')));
   });
-  it('a card punch smuggling a passcode or an embedding is refused', async () => {
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-2'), event('face-2', { facePasscode: '123456' })));
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-3'), event('face-3', { faceEmbedding: [0.1] })));
+  it('a clear passcode, override passcode, embedding or challenge fact is refused on a face punch (H2)', async () => {
+    for (const [i, extra] of [{ facePasscode: '123456' }, { overridePasscode: '123456' }, { faceEmbedding: [0.1] }, { challengeNonce: 'n' }, { faceQuality: 0.9 }].entries()) {
+      await assertFails(setDoc(doc(terminal(), `inbox/face-clear-${i}`), faceEvent(`face-clear-${i}`, extra)));
+    }
   });
-  it('a face punch without a six-character passcode, or with an oversized embedding, is refused', async () => {
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), faceEvent('face-4', { facePasscode: '12' })));
-    await assertFails(setDoc(doc(terminal(), 'inbox/face-5'), faceEvent('face-5', { faceEmbedding: Array.from({ length: 2000 }, () => 0.1) })));
+  it('a face punch needs its ciphertext and an expiry no more than 30 days away', async () => {
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-4'), faceEvent('face-4', { faceCipher: undefined })));
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-5'), faceEvent('face-5', { expireAt: days(60) })));
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-5b'), faceEvent('face-5b', { expireAt: undefined })));
+  });
+  it('a card punch smuggling face fields is refused', async () => {
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-2'), event('face-2', { faceCipher: 'x' })));
+    await assertFails(setDoc(doc(terminal(), 'inbox/face-3'), event('face-3', { facePasscode: '123456' })));
   });
   it('a terminal cannot stamp its own verdict on a punch', async () => {
     await assertFails(setDoc(doc(terminal(), 'inbox/face-6'), faceEvent('face-6', { faceVerdict: 'matched' })));

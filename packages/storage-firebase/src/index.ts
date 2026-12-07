@@ -216,6 +216,14 @@ export function firebaseStorageDriver(config: FirebaseDriverConfig): StorageDriv
       return new Uint8Array(buf);
     },
 
+    async list(prefix: string, limit: number): Promise<{ path: string; createdAt: Date }[]> {
+      // T-659 S4 (M8): paths and times only, oldest first. The caller (the face intake sweep) removes the extras through `remove`.
+      const [files] = await bucket.getFiles({ prefix, maxResults: Math.max(1, limit) });
+      return files
+        .map((f) => ({ path: f.name, createdAt: new Date(String(f.metadata.timeCreated ?? 0)) }))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    },
+
     async remove(path: string): Promise<void> {
       // ⚠️ `ignoreNotFound` so a retry of a failed cleanup is not itself a failure. Deleting a file
       // that is already gone is the outcome the caller wanted.

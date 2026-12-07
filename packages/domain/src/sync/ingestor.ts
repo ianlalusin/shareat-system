@@ -54,7 +54,7 @@ const METHOD_CREDENTIAL: Record<PunchMethod, CredentialKind | null> = {
   manual: null,
 };
 import { recordPunch } from '../attendance/punches';
-import { faceEventErrors, recordFacePunchOutcome, redactFaceEvent, resolveFacePasscodes } from '../attendance/face-clock';
+import { faceEventErrors, openFaceEvent, recordFacePunchOutcome, redactFaceEvent, resolveFacePasscodes, type FaceVia } from '../attendance/face-clock';
 import type { StorageDriver } from '../files/driver';
 import { toShiftDay } from '../attendance/shift-day';
 import { adjudicateDay } from '../attendance/adjudicate';
@@ -65,14 +65,23 @@ import { adjudicateDay } from '../attendance/adjudicate';
  * nothing") and never built. Same shape as `MirrorDriver` in `./publisher.ts`: faked in tests,
  * real in `packages/sync-firestore`.
  */
-/** T-659 S2: the one word the tablet is told about its face punch (never a score): the person sees a sentence, a manager sees the same word. */
+/**
+ * T-659 S2 / S4: the verdict of a new face punch. Inside the server and in the ONLINE route's answer to the tablet that just clocked in it is one of four words (never a score).
+ * What the relay writes BACK to a Firestore document is only ever the word 'recorded' (S4, H2): a document readable by anyone with the inbox must say nothing about the match.
+ */
 export type FaceVerdictWord = 'matched' | 'flagged' | 'no_face' | 'override';
+export type FaceWriteBack = 'recorded';
 
 export interface InboxDriver {
   /** Unprocessed /inbox docs, capped at `limit`. No ordering guarantee. */
   readUnprocessed(input: { limit: number }): Promise<{ docId: string; data: unknown }[]>;
   /** Stamp processedAt (+ the punch id, when there is one) on one document. Never deletes. */
-  markProcessed(input: { docId: string; punchId: string | null; faceVerdict?: FaceVerdictWord }): Promise<void>;
+  markProcessed(input: { docId: string; punchId: string | null; faceVerdict?: FaceWriteBack }): Promise<void>;
+  /**
+   * T-659 S4 (M3): delete inbox documents whose `expireAt` has passed, decided or not (the backstop under the Firestore TTL policy, which only runs when someone has enabled it on the
+   * project). Returns how many. Optional so a test driver need not implement it.
+   */
+  scrubExpired?(input: { limit: number }): Promise<number>;
 }
 
 /**
@@ -124,8 +133,15 @@ export interface IngestReport {
   byReason: Partial<Record<QuarantineReason, number>>;
   /** `clientPunchId` -> the punch it became, for the transport to stamp back. */
   processed: Record<string, string>;
-  /** T-659 S2: `clientPunchId` -> the verdict word of a NEW face punch, stamped back so the tablet can say "clocked in" or "your manager will check this photo". */
+  /** T-659 S2: `clientPunchId` -> the verdict word of a NEW face punch. S4: the RELAY stamps only 'recorded' back; the word itself goes to the tablet only through the online route's own answer. */
   faceVerdicts: Record<string, FaceVerdictWord>;
+  /**
+   * T-659 S4 (M6): events left UNPROCESSED on purpose and to be retried, with why: a throttle pause on the passcode pad, or a sealed event the server has no key for yet. The transport
+   * must NOT stamp these processed.
+   */
+  deferred: Record<string, string>;
+  /** T-659 S4: ONLINE face punches the server refused for a definite reason (a wrong passcode) and did not quarantine: `clientPunchId` -> the sentence for the person. */
+  refused: Record<string, string>;
   /**
    * T-204/DEF-134 — a genuinely NEW punch (never a replay) recomputes the `attendance_days` row
    * for the day it lands in. This is the count of times that recompute actually ran.
@@ -153,6 +169,12 @@ const FUTURE_TOLERANCE_MS = 5 * 60_000;
 /** T-659 S2: what the face path needs from outside the database (the photo bucket). Tests pass an in-memory driver; the relay passes nothing and gets the house driver. */
 export interface IngestDeps {
   storage?: StorageDriver;
+  /** How a face event arrived. Default 'relay' (the Firestore inbox); the online route passes 'online'. Only 'online' can earn a 'matched' verdict. */
+  faceVia?: FaceVia;
+  /** Tests: the server's private seal key (default: the environment's). */
+  faceSealPrivateKey?: string | null;
+  /** Tests: the server clock for the nonce freshness check. */
+  nowMs?: number;
 }
 
 export async function ingestEvents(
@@ -170,6 +192,8 @@ export async function ingestEvents(
     byReason: {},
     processed: {},
     faceVerdicts: {},
+    deferred: {},
+    refused: {},
     adjudicated: 0,
     adjudicationFailed: 0,
     adjudicationFailures: [],
@@ -206,6 +230,10 @@ export async function ingestEvents(
         report.processed[outcome.clientPunchId] = outcome.punchId;
       } else if (outcome.kind === 'discarded') {
         report.refusedDiscarded++;
+      } else if (outcome.kind === 'deferred') {
+        report.deferred[outcome.clientPunchId] = outcome.detail;
+      } else if (outcome.kind === 'refused') {
+        report.refused[outcome.clientPunchId] = outcome.detail;
       } else {
         report.quarantined++;
         report.byReason[outcome.reason] = (report.byReason[outcome.reason] ?? 0) + 1;
@@ -247,13 +275,17 @@ type Outcome =
     }
   | { kind: 'already'; clientPunchId: string; punchId: string }
   | { kind: 'discarded'; clientPunchId: string }
+  /** T-659 S4: neither processed nor quarantined; the transport leaves the document and it is read again later. */
+  | { kind: 'deferred'; clientPunchId: string; detail: string }
+  /** T-659 S4: an ONLINE face punch refused outright (wrong passcode): nothing recorded, nothing parked, the person is told. */
+  | { kind: 'refused'; clientPunchId: string; detail: string }
   | { kind: 'quarantined'; reason: QuarantineReason };
 
 async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outcome> {
   // ---- 1. Shape ---------------------------------------------------------------------
   // T-659 S2: everything that can be stored from here on (a quarantine row) is the REDACTED copy of a face event: no passcodes, no embedding.
   const raw = redactFaceEvent(rawIn);
-  const event = rawIn as Partial<InboxEvent>;
+  let event = rawIn as Partial<InboxEvent>;
   const clientPunchId = typeof event?.clientPunchId === 'string' ? event.clientPunchId.trim() : '';
   if (!clientPunchId) {
     // Without the idempotency key there is nothing to key a quarantine row on either, so a
@@ -274,6 +306,15 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   // on nobody's authority.
   const discarded = await inboxQuarantineRepo.findDiscarded(tx, clientPunchId);
   if (discarded) return { kind: 'discarded', clientPunchId };
+
+  // T-659 S4: a face event's secrets are opened HERE (online: already in the request; relay: sealed, opened with the server key), before anything reads the passcode.
+  const faceVia: FaceVia = deps.faceVia ?? 'relay';
+  if (event?.method === 'face') {
+    const opened = await openFaceEvent(rawIn as Record<string, unknown>, faceVia, deps.faceSealPrivateKey === undefined ? {} : { privateKey: deps.faceSealPrivateKey });
+    if (opened.kind === 'defer') return { kind: 'deferred', clientPunchId, detail: opened.detail };
+    if (opened.kind === 'bad') return quarantineAnd(tx, raw, clientPunchId, 'malformed', opened.detail);
+    event = opened.event as Partial<InboxEvent>;
+  }
 
   const missing = shapeErrors(event);
   if (missing) {
@@ -333,7 +374,12 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
       passcode: String(event.facePasscode),
       overridePasscode: typeof event.overridePasscode === 'string' ? event.overridePasscode : null,
     });
-    if (!pass.ok) return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', pass.detail, terminal.storeId, terminal.id);
+    if (!pass.ok) {
+      // M6: a throttle pause is "slow down", not "wrong": the document stays and is read again after the cooldown. ONLINE the person is simply told; nothing is parked.
+      if (pass.retry) return { kind: 'deferred', clientPunchId, detail: pass.detail };
+      if (faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.detail };
+      return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', pass.detail, terminal.storeId, terminal.id);
+    }
     overrideApproverId = pass.overrideApproverId;
     resolvedEmploymentId = pass.employmentId;
   }
@@ -418,6 +464,8 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
         shiftDay,
         overrideApproverId,
         event: event as Record<string, unknown>,
+        via: faceVia,
+        ...(deps.nowMs !== undefined ? { nowMs: deps.nowMs } : {}),
       },
       deps.storage ? { storage: deps.storage } : {},
     );

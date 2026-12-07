@@ -16,11 +16,12 @@
  * It also removes punch photos nothing references any more (the link a face revocation wipes), which would otherwise sit in the bucket for ever. It rides the nightly
  * orphan-file sweep (`scheduler/index.ts`), already armed: a new scheduler job would need a migration and a new timer for no gain.
  */
-import { attendanceConfigRepo, attendanceDaysRepo, attendanceFaceRepo, auditLogRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { attendanceConfigRepo, attendanceDaysRepo, attendanceFaceRepo, auditLogRepo, clockTerminalsRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import type { ClockMode } from '@shareat/db/schema';
 import { authorize, can, type Actor } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
+import { ruleValue } from '../business-rules/rules';
 import { refuse } from '../shared/refusal';
 import { resolveStorageDriver, type StorageDriver } from '../files/driver';
 import { adjudicateDay } from './adjudicate';
@@ -185,62 +186,127 @@ export interface FacePurgeResult {
   strays: number;
   /** storage objects removed. */
   objects: number;
-  /** objects that could not be removed after their rows were deleted: bytes stranded, reported and never silent. */
+  /** objects that could NOT be removed: their rows are KEPT (the row is the pending delete) and the removal is retried on the next run. Reported, never silent. */
   failed: { path: string; error: string }[];
+  /** T-659 S4 (M5): rows whose `purge_after` was brought forward because the retention rule was shortened since they were written. */
+  recomputed: number;
+  /** T-659 S4 (H2): spent challenge-nonce claims deleted (a nonce past its freshness window can never verify again). */
+  noncesDeleted: number;
+  /** T-659 S4 (M8): intake objects removed because one tablet had left more than the cap in the write-only folder. */
+  intakeTrimmed: number;
 }
 
 const PURGE_BATCH = 200;
+/** Nonce claims are kept this many days, far longer than the freshness window (challenge seconds + slack), then deleted. */
+export const FACE_NONCE_KEEP_DAYS = 3;
+/**
+ * T-659 S4 (M8): the most objects ONE tablet may leave in its write-only intake folder (`punch-photos/{terminal}/`). The ingestor moves each object out within seconds of its punch,
+ * so a healthy tablet holds a handful; the storage lifecycle rule deletes anything left after 3 days. A tablet (or a stolen token) that keeps uploading would otherwise fill the
+ * bucket between those two; the nightly sweep removes the OLDEST beyond this cap. Storage is billed by the byte, and the cap is a guard, not a quota anyone should meet.
+ */
+export const FACE_INTAKE_OBJECT_CAP_PER_TERMINAL = 500;
 
 /**
- * Delete punch photos and their face rows past `purge_after`, and stray punch photos. Rows first (one transaction per batch, audited as a COUNT), the storage objects after the
- * commit (a bucket call must not hold a pooled connection, and a failed removal must not roll the rows back: the row is the record that the object is due, the failure is returned).
- * `today` is a Manila business date; a row is due when `purge_after < today` (a 90-day rule: kept through day 90, gone on day 91).
+ * The nightly face retention (rides the orphan-file sweep). T-659 S3, hardened by S4:
+ *  1. (M5) bring `purge_after` forward when the retention rule has SHORTENED, so an old row never outlives the rule that is in force now;
+ *  2. (M5) for every row due (`purge_after < today`: kept through day 90 of a 90-day rule, gone on day 91) and every stray punch photo: delete the STORAGE OBJECT FIRST. Only a row whose
+ *     object is gone is deleted; a removal that fails leaves the row (and its stored_files row) in place as the pending delete, and the next run retries it. The previous order (rows
+ *     first, objects after the commit) could strand a biometric in the bucket with no row left to say it was due;
+ *  3. delete spent nonce claims; 4. (M8) trim one-tablet intake floods.
+ * `today` is a Manila business date.
  */
 export async function purgeFacePhotos(orgId: string, opts: { today?: string; storage?: StorageDriver } = {}): Promise<FacePurgeResult> {
   const today = opts.today ?? toBusinessDate();
   const storage = opts.storage ?? resolveStorageDriver();
-  const result: FacePurgeResult = { rows: 0, strays: 0, objects: 0, failed: [] };
+  const result: FacePurgeResult = { rows: 0, strays: 0, objects: 0, failed: [], recomputed: 0, noncesDeleted: 0, intakeTrimmed: 0 };
+
+  result.recomputed = await withOrgPrincipal(orgId, async (tx) => {
+    const retention = (await ruleValue(tx, orgId, 'attendance.face_photo_retention_days', today)).days();
+    return attendanceFaceRepo.recomputePurgeAfter(tx, orgId, retention);
+  });
+
+  // Rows whose object could not be removed this run: skipped for the rest of the run (they stay for the next one) so the loop cannot spin on them.
+  const stuck = new Set<string>();
   for (;;) {
-    const batch = await withOrgPrincipal(orgId, async (tx) => {
-      const due = await attendanceFaceRepo.listDueForPurge(tx, { orgId, today, limit: PURGE_BATCH });
-      const strays = await attendanceFaceRepo.listStrayPunchPhotos(tx, { orgId, limit: Math.max(0, PURGE_BATCH - due.length) });
-      if (due.length === 0 && strays.length === 0) return null;
-      const paths: string[] = [];
-      for (const d of due) {
-        await attendanceFaceRepo.deletePunchFace(tx, orgId, d.id);
-        if (d.fileId) {
-          await attendanceFaceRepo.deletePunchPhotoFile(tx, orgId, d.fileId);
-          if (d.storagePath) paths.push(d.storagePath);
-        }
-      }
-      for (const s of strays) {
-        await attendanceFaceRepo.deletePunchPhotoFile(tx, orgId, s.fileId);
-        paths.push(s.storagePath);
-      }
-      await auditLogRepo.appendSystem(tx, orgId, {
-        action: 'attendance.face_photos_purged',
-        storeId: null,
-        entityId: orgId,
-        before: null,
-        after: { rows: due.length, strays: strays.length, today },
-        source: 'cron',
-      });
-      return { rows: due.length, strays: strays.length, paths };
+    const due = await withOrgPrincipal(orgId, async (tx) => {
+      const rows = (await attendanceFaceRepo.listDueForPurge(tx, { orgId, today, limit: PURGE_BATCH })).filter((r) => !stuck.has(r.id));
+      const strays = (await attendanceFaceRepo.listStrayPunchPhotos(tx, { orgId, limit: Math.max(0, PURGE_BATCH - rows.length) })).filter((r) => !stuck.has(r.fileId));
+      return { rows, strays };
     });
-    if (!batch) break;
-    result.rows += batch.rows;
-    result.strays += batch.strays;
-    for (const path of batch.paths) {
+    if (due.rows.length === 0 && due.strays.length === 0) break;
+
+    // 2a. objects first.
+    const gone = { rows: [] as typeof due.rows, strays: [] as typeof due.strays };
+    for (const r of due.rows) {
+      if (!r.storagePath) {
+        gone.rows.push(r);
+        continue;
+      }
       try {
-        await storage.remove(path);
+        await storage.remove(r.storagePath);
         result.objects++;
+        gone.rows.push(r);
       } catch (err) {
-        result.failed.push({ path, error: String(err).slice(0, 200) });
+        stuck.add(r.id);
+        result.failed.push({ path: r.storagePath, error: String(err).slice(0, 200) });
       }
     }
-    if (batch.rows + batch.strays < PURGE_BATCH) break;
+    for (const st of due.strays) {
+      try {
+        await storage.remove(st.storagePath);
+        result.objects++;
+        gone.strays.push(st);
+      } catch (err) {
+        stuck.add(st.fileId);
+        result.failed.push({ path: st.storagePath, error: String(err).slice(0, 200) });
+      }
+    }
+
+    // 2b. then the rows of the objects that are gone, in one transaction, audited as a COUNT.
+    if (gone.rows.length > 0 || gone.strays.length > 0) {
+      await withOrgPrincipal(orgId, async (tx) => {
+        for (const d of gone.rows) {
+          await attendanceFaceRepo.deletePunchFace(tx, orgId, d.id);
+          if (d.fileId) await attendanceFaceRepo.deletePunchPhotoFile(tx, orgId, d.fileId);
+        }
+        for (const st of gone.strays) await attendanceFaceRepo.deletePunchPhotoFile(tx, orgId, st.fileId);
+        await auditLogRepo.appendSystem(tx, orgId, {
+          action: 'attendance.face_photos_purged',
+          storeId: null,
+          entityId: orgId,
+          before: null,
+          after: { rows: gone.rows.length, strays: gone.strays.length, today },
+          source: 'cron',
+        });
+      });
+      result.rows += gone.rows.length;
+      result.strays += gone.strays.length;
+    }
+    if (due.rows.length + due.strays.length < PURGE_BATCH) break;
   }
+
+  result.noncesDeleted = await withOrgPrincipal(orgId, (tx) => attendanceFaceRepo.purgeNonces(tx, orgId, FACE_NONCE_KEEP_DAYS));
+  result.intakeTrimmed = await sweepFaceIntake(orgId, storage).catch((err: unknown) => {
+    result.failed.push({ path: 'face intake sweep', error: String(err).slice(0, 200) });
+    return 0;
+  });
   return result;
+}
+
+/** T-659 S4 (M8): per tablet of this org, remove the oldest intake objects beyond `FACE_INTAKE_OBJECT_CAP_PER_TERMINAL`. Returns how many were removed. */
+export async function sweepFaceIntake(orgId: string, storage: StorageDriver, cap: number = FACE_INTAKE_OBJECT_CAP_PER_TERMINAL): Promise<number> {
+  const terminalIds = await withOrgPrincipal(orgId, (tx) => clockTerminalsRepo.listIdsForOrg(tx, orgId));
+  let removed = 0;
+  for (const id of terminalIds) {
+    // Ask for one more page than the cap so "over the cap" is visible; oldest first, so the excess at the FRONT is what goes.
+    const objects = await storage.list(`punch-photos/${id}/`, cap + PURGE_BATCH);
+    const excess = objects.length - cap;
+    for (const o of objects.slice(0, Math.max(0, excess))) {
+      await storage.remove(o.path);
+      removed++;
+    }
+  }
+  return removed;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

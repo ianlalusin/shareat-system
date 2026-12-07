@@ -217,7 +217,16 @@ export function createFirestoreInboxDriver(): InboxDriver {
         facePasscode: FieldValue.delete(),
         overridePasscode: FieldValue.delete(),
         faceEmbedding: FieldValue.delete(),
+        // T-659 S4: the sealed blob goes the same way (it is useless once read, and ciphertext of a biometric has no business lingering).
+        faceCipher: FieldValue.delete(),
       });
+    },
+    async scrubExpired({ limit }) {
+      // T-659 S4 (M3): the backstop under the Firestore TTL policy on `expireAt`. A face punch document that is still here past its expiry (never resolved: an unknown terminal, a
+      // sealed blob the server could not open, a pause that outlived it) is deleted outright, decided or not. Single-field range query: served by the automatic index.
+      const snap = await db().collection('inbox').where('expireAt', '<', new Date()).limit(limit).get();
+      await Promise.all(snap.docs.map((d) => d.ref.delete()));
+      return snap.size;
     },
   };
 }
