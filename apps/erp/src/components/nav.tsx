@@ -57,6 +57,9 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // `record_ap_payment` in ROUTE_CAPABILITY, so the link only shows to someone who can open it.
       { href: '/expenses/reimbursements', label: 'Reimbursements' },
       { href: '/cash-requests', label: 'Cash requests' },
+      // T-678: cash handed to a colleague against their pay. Gated in ROUTE_CAPABILITY, so the link shows only to someone who can open it.
+      { href: '/salary-advances', label: 'Salary advances' },
+      { href: '/salary-advances/mine', label: 'My salary advances' },
     ],
   },
   {

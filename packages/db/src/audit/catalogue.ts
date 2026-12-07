@@ -184,6 +184,14 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-519 S1: a signed staff deduction agreement recorded or cancelled (dotted: new). Payloads carry amounts and ids, never the employee's explanation.
   def('staff_deduction_agreement.recorded', 'money', 'high', 'store', 'staff_deduction_agreements', 'T-519'),
   def('staff_deduction_agreement.cancelled', 'money', 'high', 'store', 'staff_deduction_agreements', 'T-519'),
+  // T-678: salary advance (dotted: new). Payloads carry ids, amounts and the typed reasons; no employee explanation.
+  def('salary_advance.recorded', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.override', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.voided', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.repaid_cash', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance_policy.set', 'settings', 'normal', 'store', 'salary_advance_policies', 'T-678'),
+  def('payroll.advance_amount_set', 'money', 'high', 'store', 'payroll_advance_deductions', 'T-678'),
+  def('position_default.backfilled', 'settings', 'high', 'org', 'position_capability_defaults', 'T-678', { actor: 'system', reserved: true }),
   // T-508 S2a: kitchen stations and the item-to-station routes (dotted: new). Payloads are station settings and item/station ids, no personal data.
   def('kitchen_station.created', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),
   def('kitchen_station.renamed', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),
@@ -407,9 +415,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('menu.variants_reordered', 'menu_price', 'normal', 'org', 'menu_item_variants', 'T-651'),
   def('menu.option_values_reordered', 'menu_price', 'normal', 'org', 'menu_option_values', 'T-651'),
   // S5 (Q3): the v1 usage seam. A link, an unlink, and a store's switch of usage source. Dotted: new, never in 0197's copy list.
-  def('menu.pos_v1_link', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401'),
-  def('menu.pos_v1_unlink', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401'),
-  def('menu.usage_source_switch', 'stock', 'high', 'store', 'menu_usage_source_switches', 'T-401'),
+  // T-685 retired the v1 link, the unlink, the usage-source switch and the usage auto-post: no code writes these now, so they are RESERVED (no caller); old rows in the audit log keep their labels.
+  def('menu.pos_v1_link', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401', RES),
+  def('menu.pos_v1_unlink', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401', RES),
+  def('menu.usage_source_switch', 'stock', 'high', 'store', 'menu_usage_source_switches', 'T-401', RES),
   // S6: the usage tolerance band. The org setting and an item's override are admin-set; an out-of-band post a manager verified with a reason.
   def('menu.usage_tolerance_set', 'stock', 'normal', 'org', 'organizations', 'T-401'),
   def('menu.item_usage_tolerance_set', 'stock', 'normal', 'org', 'items', 'T-401'),
@@ -417,7 +426,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // The system posted a pull-made usage draft itself (14:00 Manila the day after its business date); written by the usage auto-post job, never by a person.
   // The org's usage system person (the author of every POS-pull usage draft) was created, once, on first use (audit ruling A9).
   def('stock.usage_system_author_created', 'stock', 'normal', 'org', 'persons', 'T-401', { actor: 'system' }),
-  def('stock.usage_auto_posted', 'stock', 'normal', 'store', 'stock_usage_records', 'T-401', { actor: 'system' }),
+  def('stock.usage_auto_posted', 'stock', 'normal', 'store', 'stock_usage_records', 'T-401', { actor: 'system', reserved: true }),
   // T-430: a recurring template was created (carries starts_on), resumed, or had its interval/anchor changed (the last two record dropped_due_dates).
   def('recurring.template_created', 'money', 'normal', 'store', 'recurring_expenses', 'T-430'),
   def('recurring.template_resumed', 'money', 'normal', 'store', 'recurring_expenses', 'T-430'),

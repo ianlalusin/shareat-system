@@ -211,11 +211,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
         <Link href="/menu/requests" className={NAV_LINK}>
           Request an item
         </Link>
-        {(extra.held.has('switch_usage_source') || extra.held.has('manage_pos_map')) && (
-          <Link href="/menu/usage-source" className={NAV_LINK}>
-            Usage source
-          </Link>
-        )}
       </div>
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}

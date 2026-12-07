@@ -4,7 +4,7 @@ import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { AuthorizationError, type Actor } from '@shareat/auth';
-import { createRecipe, decideMapRequest, requestMap, upsertPosItemMap } from '@shareat/domain';
+import { createRecipe } from '@shareat/domain';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { testItemCode } from './_fixtures/item-code';
 
@@ -97,36 +97,5 @@ describe('T-403 R1 - production recipe writes are admin-only (manage_recipes)', 
     const res = await asOrg(orgA, (tx) => createRecipe(tx, adminActor, recipeInput()));
     expect(res.ok).toBe(true);
     expect(await recipeCount()).toBe(1);
-  });
-});
-
-describe('T-403 R2 - the v1 POS mapping is admin-only (manage_pos_map)', () => {
-  it('a manager is refused upsertPosItemMap at their OWN store, capability manage_pos_map, nothing written', async () => {
-    const err = await refusal(asOrg(orgA, (tx) => upsertPosItemMap(tx, managerActor, mapInput(storeA))));
-    expect(err.capability).toBe('manage_pos_map');
-    expect(await mapCount()).toBe(0);
-  });
-  it('an admin maps at a store', async () => {
-    const res = await asOrg(orgA, (tx) => upsertPosItemMap(tx, adminActor, mapInput(storeA)));
-    expect(res.ok).toBe(true);
-    expect(await mapCount()).toBe(1);
-  });
-  it('the store scope is kept: an admin scoped to store A only is refused at store B', async () => {
-    const scopedAdmin = await person('Admin A only', 'admin', [storeA]);
-    await refusal(asOrg(orgA, (tx) => upsertPosItemMap(tx, scopedAdmin, mapInput(storeB))));
-    expect(await mapCount()).toBe(0);
-  });
-});
-
-describe('T-403 R3 - staff can still flag an unmappable item; a manager still decides', () => {
-  it('staff (request_pos_map, no manage_pos_map) can requestMap', async () => {
-    const res = await asOrg(orgA, (tx) => requestMap(tx, staffActor, { orgId: orgA, storeId: storeA, posItemKey: 'x', posItemName: 'X' }));
-    expect(res.ok).toBe(true);
-  });
-  it('a manager can still decide the request (decide_pos_map_request unchanged)', async () => {
-    const req = await asOrg(orgA, (tx) => requestMap(tx, staffActor, { orgId: orgA, storeId: storeA, posItemKey: 'x', posItemName: 'X' }));
-    if (!req.ok) throw new Error('setup: request refused');
-    const res = await asOrg(orgA, (tx) => decideMapRequest(tx, managerActor, { requestId: req.requestId, decision: 'rejected' }));
-    expect(res.ok).toBe(true);
   });
 });

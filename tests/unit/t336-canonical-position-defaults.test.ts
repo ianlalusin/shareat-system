@@ -35,6 +35,7 @@ const ORACLE: Readonly<Record<(typeof CANONICAL_POSITIONS)[number], readonly Cap
     'submit_sales_day',
     'record_statutory_discount',
     'record_till_count',
+    'record_salary_advance', // T-678 (Ian, 4 Dec 2026)
     'create_expense',
     'edit_own_expense',
     'record_order_wastage',
@@ -75,15 +76,15 @@ const ORACLE: Readonly<Record<(typeof CANONICAL_POSITIONS)[number], readonly Cap
 const sortedEntries = (rec: Readonly<Record<string, readonly Capability[]>>) =>
   Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, [...v].sort()]));
 
-describe('U1 — CANONICAL_POSITION_DEFAULTS is exactly the ruling (44 rows total)', () => {
+describe('U1 — CANONICAL_POSITION_DEFAULTS is exactly the ruling (45 rows total)', () => {
   it('matches the independent oracle exactly, values sorted, keys the six canonical names', () => {
     expect(Object.keys(CANONICAL_POSITION_DEFAULTS).sort()).toEqual([...CANONICAL_POSITIONS].sort());
     expect(sortedEntries(CANONICAL_POSITION_DEFAULTS)).toEqual(sortedEntries(ORACLE));
   });
 
-  it('the total is 44 (Amendment: Server and Dishwasher each gained F1, 36 -> 38; T-524: +3 Cashier, +1 Kitchen Staff, +2 Server -> 44)', () => {
+  it('the total is 45 (Amendment: Server and Dishwasher each gained F1, 36 -> 38; T-524: +3 Cashier, +1 Kitchen Staff, +2 Server -> 44; T-678: +1 Cashier -> 45)', () => {
     const total = Object.values(ORACLE).reduce((sum, caps) => sum + caps.length, 0);
-    expect(total).toBe(44);
+    expect(total).toBe(45);
   });
 
   it('Dishwasher is exactly {record_stock_movement, record_wastage} — the Amendment, not the original proposal; Server adds only refill and heads (T-524), never serve', () => {
@@ -93,7 +94,7 @@ describe('U1 — CANONICAL_POSITION_DEFAULTS is exactly the ruling (44 rows tota
   });
 
   it('every value is a subset of EVERYDAY_CAPABILITIES (the 21 T-318 moved off the matrix) plus the three T-524 POS floor acts', () => {
-    const allowed: readonly Capability[] = [...EVERYDAY_CAPABILITIES, 'request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads'];
+    const allowed: readonly Capability[] = [...EVERYDAY_CAPABILITIES, 'request_pos_refill', 'serve_pos_ticket', 'confirm_pos_heads', 'record_salary_advance'];
     for (const [name, caps] of Object.entries(CANONICAL_POSITION_DEFAULTS)) {
       for (const c of caps) {
         expect(allowed, `${name}: "${c}" is not one of the 21 everyday capabilities nor a T-524 floor act`).toContain(c);

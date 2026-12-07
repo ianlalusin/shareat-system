@@ -33,17 +33,6 @@ describe('T-589 B7 forms in modals', () => {
     for (const rule of ['name', 'supplierId', 'categoryId', 'defaultAmount', 'anchorDay', 'startsOn']) expect(create).toContain(`nativeAttrs(RECURRING_TEMPLATE_RULES.${rule})`);
   });
 
-  it('menu/usage-source: seed and link forms are in modals; the row Unlink stays inline', () => {
-    const src = app('menu/usage-source/page.tsx');
-    const seed = modalWith(src, 'action={seedLinkAction}');
-    const link = modalWith(src, 'action={linkItemAction}');
-    expect(seed).toContain('trigger="+ Link from the POS map"');
-    expect(names(seed)).toEqual(['posItemKey', 'storeId', 'variantId']);
-    expect(link).toContain('trigger="+ Link to a menu item"');
-    expect(names(link)).toEqual(['locationId', 'posItemKey', 'storeId', 'variantId']);
-    expect(modals(src).some((m) => m.includes('unlinkItemAction'))).toBe(false);
-  });
-
   it('payroll/rates: both add forms are in modals, once each, with their fields', () => {
     const src = app('payroll/rates/page.tsx');
     const bracket = modalWith(src, 'action={addWithholdingBracketSetAction}');

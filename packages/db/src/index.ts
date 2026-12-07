@@ -151,6 +151,7 @@ export * as advisoryLocksRepo from './repo/advisory-locks';
 export * as payrollRepo from './repo/payroll';
 // T-519 S1 - staff deduction agreements.
 export * as deductionAgreementsRepo from './repo/deduction-agreements';
+export * as salaryAdvancesRepo from './repo/salary-advances';
 export type { AgreementRow } from './repo/deduction-agreements';
 // T-436 - leave and absence tracking (migration 0205).
 export * as leaveRepo from './repo/leave';
@@ -349,7 +350,7 @@ export type {
   ProductionRecordRow,
   ProductionRecordLineRow,
 } from './repo/production';
-// T-177 — POS item mapping and the daily usage pull.
+// T-177 — POS item mapping and the daily usage pull (retired by T-685; two reads remain in this repo).
 export * as posMappingRepo from './repo/pos-mapping';
 // T-401 S2 - the ERP menu and catalog master (offers, depletion rules, categories, items, variants, option groups).
 export * as menuRepo from './repo/menu';
@@ -384,14 +385,7 @@ export * as lobbyRepo from './repo/lobby';
 // T-398 S6 - the franchisor's view of a franchisee (sales, stock), its access log and break-glass logging: the only place its SQL is written.
 export * as franchiseRepo from './repo/franchise';
 export type { FranchiseeRow, FranchiseSalesRow, FranchiseStockRow, AccessLogRow } from './repo/franchise';
-export type {
-  PosItemMapRow,
-  PosMapRequestRow,
-  RecipeForExplosion,
-  PosUsagePullRow,
-  PullLineRow,
-  InsertPullLine,
-} from './repo/pos-mapping';
+export type { RecipeForExplosion } from './repo/pos-mapping';
 export {
   POS_MAP_MODES,
   POS_MAP_STATUSES,

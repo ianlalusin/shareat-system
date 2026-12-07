@@ -1332,6 +1332,18 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-519: how much of a payroll entry 1230 recovery each agreement covered. Org-scoped like the payslips it mirrors.',
   },
+  salary_advances: {
+    scope: 'org_column',
+    reason: 'T-678: cash handed to a named employee against their pay. HR and money data like payslips; org isolation is the point, the repo filters by store and person.',
+  },
+  salary_advance_policies: {
+    scope: 'org_column',
+    reason: 'T-678: a store’s salary-advance limits; org-scoped, the repo filters by store.',
+  },
+  payroll_advance_deductions: {
+    scope: 'org_column',
+    reason: 'T-678: the amount a manager typed to take from one person on one pay run; org-scoped like the payslips it sits beside.',
+  },
   kitchen_routes: {
     scope: 'org_column',
     reason: 'T-508 R1/R2: which station cooks which menu item at a store; org-scoped like the menu it points at.',

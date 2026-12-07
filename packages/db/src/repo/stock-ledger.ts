@@ -217,16 +217,3 @@ export async function movementsBySource(
       ),
     );
 }
-
-/**
- * T-673 S1 fix: did any movement of this source type land in the store's rooms inside [start, end)? A FACT about the day, not a setting read
- * now: the daily usage pull asks it to decide whether the day's sales already took their own stock off.
- */
-export async function anyMovementOfSourceInRange(tx: Tx, storeId: string, sourceType: string, start: Date, end: Date): Promise<boolean> {
-  const rows = await tx
-    .select({ id: stockMovements.id })
-    .from(stockMovements)
-    .where(and(eq(stockMovements.storeId, storeId), eq(stockMovements.sourceType, sourceType), sql`${stockMovements.movedAt} >= ${start.toISOString()}::timestamptz`, sql`${stockMovements.movedAt} < ${end.toISOString()}::timestamptz`))
-    .limit(1);
-  return rows.length > 0;
-}

@@ -14,7 +14,7 @@
  * (and `advanceToRecover` still caps it at that payout's gross).
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { auditLogRepo, deductionAgreementsRepo, filesRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, deductionAgreementsRepo, filesRepo, salaryAdvancesRepo, type Tx } from '@shareat/db';
 import { DEDUCTION_SOURCE_TYPES, type DeductionSourceType } from '@shareat/db/schema';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
@@ -45,22 +45,77 @@ const minMoney = (a: Money, b: Money): Money => (compare(a, b) <= 0 ? a : b);
  * What the person's ACTIVE agreements let a payout recover now.
  * `runGross` is the gross of the payslip being built (the wage cap applies, as of `on`, the run's period end); `null` = no wage cap (13th month, separation).
  */
-export async function agreedRecoverable(tx: Tx, orgId: string, personId: string, runGross: Money | null, on: string): Promise<Money> {
+export async function agreedRecoverable(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+  runGross: Money | null,
+  on: string,
+  /** T-678 R7: the amount the manager typed for this person's SALARY ADVANCES. It replaces the wage cap for those agreements only (every other charge keeps the 20% rule). */
+  advanceTyped?: Money,
+): Promise<Money> {
+  const r = await agreedRecoverableSplit(tx, orgId, personId, runGross, on, advanceTyped);
+  return r.total;
+}
+
+/**
+ * T-678 H2: the same figure, split by whose rule produced it. `advance` is ONLY what the manager typed for salary advances (capped by what they still owe and the room on 1230);
+ * `other` is every other agreement under its own rule (20% of gross, per-payroll limits, agreed unpaid). `applyDeductionRecovery` spends each part only on its own kind of agreement,
+ * so typed money never lands on a shortage agreement and the 20% rule never eats an advance.
+ */
+export async function agreedRecoverableSplit(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+  runGross: Money | null,
+  on: string,
+  advanceTyped?: Money,
+): Promise<{ total: Money; advance: Money; other: Money }> {
   const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on);
   let unpaid = ZERO;
   let limits = ZERO;
+  let advanceUnpaid = ZERO;
+  let advanceLimits = ZERO;
   for (const a of active) {
     if (!a.chargeLive) continue; // the charge was reversed: it is no longer owed
     const left = subtract(money(a.amount), money(a.recovered));
     if (compare(left, ZERO) <= 0) continue;
+    if (advanceTyped !== undefined && a.sourceType === 'salary_advance') {
+      advanceUnpaid = add(advanceUnpaid, left);
+      advanceLimits = add(advanceLimits, minMoney(money(a.perPayrollLimit), left));
+      continue;
+    }
     unpaid = add(unpaid, left);
     limits = add(limits, minMoney(money(a.perPayrollLimit), left));
   }
+  // The typed figure is judged HERE too (not only on the screen): never above what the advances still owe.
+  const advanceTake = advanceTyped === undefined ? ZERO : minMoney(minMoney(advanceTyped, advanceUnpaid), advanceLimits);
   // never more than the person still owes on 1230 (money paid back outside payroll, or a correction, lowers it)
   const owed = money(await deductionAgreementsRepo.balanceOn1230(tx, orgId, personId));
   const room = compare(owed, ZERO) > 0 ? owed : ZERO;
-  if (runGross === null) return minMoney(unpaid, room);
-  return minMoney(minMoney(minMoney(wageCap(runGross, await deductionCapPercent(tx, orgId, on)), limits), unpaid), room);
+  const advance = minMoney(advanceTake, room);
+  const roomAfter = subtract(room, advance);
+  const otherWanted = runGross === null ? unpaid : minMoney(minMoney(wageCap(runGross, await deductionCapPercent(tx, orgId, on)), limits), unpaid);
+  const other = minMoney(otherWanted, roomAfter);
+  return { total: add(advance, other), advance, other };
+}
+
+/**
+ * T-678 R7: what the person still owes on SALARY ADVANCES under live agreements signed on or before `on`, and the suggestion the run's amount box is pre-filled with:
+ * the lower of that and 20% of the person's gross in the run (the same percent every other deduction uses). The suggestion is a starting point, never a rule: the manager's typed figure replaces it.
+ */
+export async function advanceOwedAndSuggested(tx: Tx, orgId: string, personId: string, runGross: Money, on: string): Promise<{ owed: Money; suggested: Money }> {
+  const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on);
+  let owed = ZERO;
+  for (const a of active) {
+    if (!a.chargeLive || a.sourceType !== 'salary_advance') continue;
+    const left = subtract(money(a.amount), money(a.recovered));
+    if (compare(left, ZERO) > 0) owed = add(owed, left);
+  }
+  const room = money(await deductionAgreementsRepo.balanceOn1230(tx, orgId, personId));
+  if (compare(room, ZERO) <= 0) return { owed: ZERO, suggested: ZERO };
+  const owedNow = minMoney(owed, room);
+  return { owed: owedNow, suggested: minMoney(owedNow, wageCap(runGross, await deductionCapPercent(tx, orgId, on))) };
 }
 
 /**
@@ -71,18 +126,40 @@ export async function agreedRecoverable(tx: Tx, orgId: string, personId: string,
  * already took from it, the figure left), however many payslips the person has in the run; the map is updated. 13th month and separation omit it (agreed unpaid only).
  * Refuses if the agreements no longer cover the figure (another post got there first): the whole posting rolls back.
  */
-export async function applyDeductionRecovery(tx: Tx, orgId: string, personId: string, entryId: string, recovered: Money, on: string, runTaken?: Map<string, Money>): Promise<void> {
+export async function applyDeductionRecovery(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+  entryId: string,
+  recovered: Money,
+  on: string,
+  runTaken?: Map<string, Money>,
+  /** T-678 H2/H3: when given, `advance` is spent ONLY on salary_advance agreements and the rest ONLY on the others (recovered must equal their sum). Omitted = oldest first across all (13th month, separation). */
+  split?: { advance: Money; other: Money },
+): Promise<void> {
   if (compare(recovered, ZERO) <= 0) return;
   const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, true, on);
+  if (split && compare(add(split.advance, split.other), recovered) !== 0) {
+    throw refuse('applyDeductionRecovery: the split does not add up to the amount recovered', 'The recovery could not be divided between the agreements. Reload and post again.');
+  }
   let left = recovered;
+  let leftAdvance = split?.advance ?? ZERO;
+  let leftOther = split?.other ?? ZERO;
   for (const a of active) {
     if (compare(left, ZERO) <= 0) break;
     if (!a.chargeLive) continue;
+    const isAdv = a.sourceType === 'salary_advance';
+    if (split && compare(isAdv ? leftAdvance : leftOther, ZERO) <= 0) continue;
     const room = subtract(money(a.amount), money(a.recovered));
     if (compare(room, ZERO) <= 0) continue;
     const limitLeft = runTaken ? subtract(money(a.perPayrollLimit), runTaken.get(a.id) ?? ZERO) : room;
-    const take = minMoney(minMoney(room, compare(limitLeft, ZERO) > 0 ? limitLeft : ZERO), left);
+    const kindLeft = split ? (isAdv ? leftAdvance : leftOther) : left;
+    const take = minMoney(minMoney(room, compare(limitLeft, ZERO) > 0 ? limitLeft : ZERO), kindLeft);
     if (compare(take, ZERO) <= 0) continue;
+    if (split) {
+      if (isAdv) leftAdvance = subtract(leftAdvance, take);
+      else leftOther = subtract(leftOther, take);
+    }
     await deductionAgreementsRepo.insertRecovery(tx, { orgId, agreementId: a.id, journalEntryId: entryId, amount: take });
     runTaken?.set(a.id, add(runTaken.get(a.id) ?? ZERO, take));
     left = subtract(left, take);
@@ -299,3 +376,78 @@ export async function recordOwnerSelfAgreement(
     source: 'web',
   });
 }
+
+/**
+ * T-678 R1: a salary advance IS the employee's written consent ("I agree this is taken from my pay"). Called by `recordSalaryAdvance` in the SAME transaction as the
+ * `salary_advance.disbursement` entry (the agreement's source entry), so payroll can recover it with no extra step. Notice and signing are today (no backdating);
+ * the whole amount may be taken in one pay run (the manager's typed box decides how much each run takes, R7). Returns the agreement id.
+ */
+export async function recordSalaryAdvanceAgreement(
+  tx: Tx,
+  actor: Actor,
+  input: { personId: string; storeId: string; sourceEntryId: string; amount: Money; reason: string },
+): Promise<{ id: string }> {
+  const today = toBusinessDate();
+  const { id } = await deductionAgreementsRepo.insertAgreement(tx, {
+    orgId: actor.orgId,
+    personId: input.personId,
+    storeId: input.storeId,
+    sourceType: 'salary_advance',
+    sourceEntryId: input.sourceEntryId,
+    amount: input.amount,
+    perPayrollLimit: input.amount,
+    noticeGivenAt: today,
+    employeeExplanation: `Salary advance, agreed to be taken from pay. Reason given: ${input.reason.trim()}`,
+    signedOn: today,
+    evidenceFileId: null,
+    recordedBy: actor.personId,
+  });
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'staff_deduction_agreement.recorded',
+    storeId: input.storeId,
+    entityId: id,
+    before: null,
+    after: { amount: String(input.amount), perPayrollLimit: String(input.amount), sourceType: 'salary_advance', signedOn: today },
+    source: 'web',
+  });
+  return { id };
+}
+
+/** T-678 R4: a voided advance closes its agreement (nothing is owed on a reversed charge). Cancels only an ACTIVE agreement whose source entry is `entryId`; no-op when there is none. */
+export async function cancelSalaryAdvanceAgreement(tx: Tx, actor: Actor, input: { personId: string; storeId: string; entryId: string; reason: string }): Promise<void> {
+  const found = (await deductionAgreementsRepo.listForPerson(tx, actor.orgId, input.personId)).find((a) => a.sourceEntryId === input.entryId && a.status === 'active');
+  if (!found) return;
+  await deductionAgreementsRepo.cancel(tx, actor.orgId, found.id, { cancelledBy: actor.personId, reason: input.reason });
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'staff_deduction_agreement.cancelled',
+    storeId: input.storeId,
+    entityId: found.id,
+    before: { status: 'active' },
+    after: { status: 'cancelled', reason: input.reason },
+    source: 'web',
+  });
+}
+
+/** Called by `postPayRun` after it inserts the run: saves what the manager typed (or the suggestion that applied) for each person with an advance, and audits it. */
+export async function saveRunAdvanceAmounts(
+  tx: Tx,
+  actor: Actor,
+  input: { runId: string; storeId: string; boxes: { personId: string; typed: Money | null; suggested: Money; owed: Money; posted: Money }[] },
+): Promise<void> {
+  for (const b of input.boxes) {
+    const amount = b.posted; // H2: the row equals what the run actually took from the advances (typed or suggested, after every cap)
+    const { id } = await salaryAdvancesRepo.insertRunDeduction(tx, { orgId: actor.orgId, runId: input.runId, personId: b.personId, amount, suggested: b.suggested, setBy: actor.personId });
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'payroll.advance_amount_set',
+      storeId: input.storeId,
+      entityId: id,
+      before: { suggested: String(b.suggested), owed: String(b.owed) },
+      after: { runId: input.runId, personId: b.personId, amount: String(amount), typed: b.typed !== null, typedAmount: b.typed === null ? null : String(b.typed) },
+      source: 'web',
+    });
+  }
+}
+
