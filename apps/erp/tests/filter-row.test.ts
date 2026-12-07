@@ -42,11 +42,11 @@ describe('FilterRow — the shared filter-row wrapper', () => {
     const html = renderToStaticMarkup(
       createElement(FilterRow, { className: 'mt-6', children: null }),
     );
-    expect(html).toMatch(/class="flex flex-wrap items-end gap-3 gap-y-2 mt-6"/);
+    expect(html).toMatch(/class="flex flex-wrap items-end gap-4 gap-y-2 mt-6"/);
   });
 
   it('leaves no trailing space in the class attribute when no className is passed', () => {
     const html = renderToStaticMarkup(createElement(FilterRow, { children: null }));
-    expect(html).toMatch(/class="flex flex-wrap items-end gap-3 gap-y-2"/);
+    expect(html).toMatch(/class="flex flex-wrap items-end gap-4 gap-y-2"/);
   });
 });

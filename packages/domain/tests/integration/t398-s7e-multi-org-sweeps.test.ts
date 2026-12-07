@@ -1,6 +1,6 @@
 /**
  * T-398 S7e (BUILDER) - O7b: the two daily sweeps with two companies. docs/tasks/398-s7/S7-REFRESH.md s7.
- * `posDayImportSweep` and `usageAutoPostSweep` each run once per company they are given and write a `scheduler_runs` row under THAT company's id,
+ * `posDayImportSweep` runs once per company they are given and write a `scheduler_runs` row under THAT company's id,
  * and a run for one company writes nothing for the other.
  *
  * ## Why one run per orgId and not one all-company run
@@ -14,7 +14,6 @@ import { config } from 'dotenv';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb } from '@shareat/db';
-import { usageAutoPostSweep } from '@shareat/domain';
 import { posDayImportSweep } from '../../src/pos/day-import-job';
 
 config({ path: '.env.local' });
@@ -43,12 +42,9 @@ describe('O7b - the daily sweeps with two companies', () => {
     for (const org of [a, b]) {
       const imp = await posDayImportSweep({ orgId: org, now, trigger: 'manual', fetchers: {} as never });
       expect(imp.outcomes.map((o) => o.orgId)).toEqual([org]);
-      const use = await usageAutoPostSweep({ orgId: org, now, trigger: 'manual' });
-      expect(use.outcomes).toHaveLength(1);
-      expect(use.hadFailures).toBe(false);
     }
 
-    for (const job of ['pos_day_import', 'usage_auto_post']) {
+    for (const job of ['pos_day_import']) {
       const ra = await runs(a, job);
       const rb = await runs(b, job);
       expect(ra, `${job}: one row under company A`).toHaveLength(1);

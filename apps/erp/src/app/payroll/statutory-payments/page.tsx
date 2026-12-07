@@ -46,7 +46,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
   const nameOf = (id: string) => storeNames.get(id) ?? 'A store';
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">Payroll / Government payments</p>
         <h1 className="text-2xl font-semibold">Government payments</h1>
@@ -66,7 +66,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
         </Banner>
       )}
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
           <span className={LABEL}>Agency</span>
           <Select name="agency" defaultValue={agency ?? ''} className="w-full">
@@ -80,7 +80,7 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
         </label>
         <label className="flex min-w-0 flex-1 basis-32 flex-col gap-1">
           <span className={LABEL}>Year</span>
-          <input name="year" type="number" step={1} defaultValue={year ?? ''} placeholder="All years" className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink" />
+          <input name="year" type="number" step={1} defaultValue={year ?? ''} placeholder="All years" className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
         </label>
         <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <span className={LABEL}>Store</span>
@@ -97,12 +97,12 @@ export default async function StatutoryPaymentsPage({ searchParams }: { searchPa
           Filter
         </Button>
         <Link href="/payroll/statutory-payments/new" className={NAV_LINK}>
-          Record a payment →
+          Record a payment
         </Link>
       </form>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
           Nothing is owed to the agencies yet. Post a pay run and its contributions and withholding tax appear here.
         </p>
       ) : (

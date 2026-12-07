@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
-import { deleteUsageDraftAction, postUsageAction, voidPullUsageAction, voidUsageAction } from '../actions';
+import { deleteUsageDraftAction, postUsageAction, voidUsageAction } from '../actions';
 import { usageRecordDetail } from '../lib';
 import { wastageReasonLabel } from '@shareat/domain';
 import { Page } from '@/components/shell/Page';
@@ -11,7 +11,7 @@ import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { Button, ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
-import { INVENTORY_POS_VOID_RULES, INVENTORY_USAGE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { INVENTORY_USAGE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Usage record — Shareat System' };
@@ -46,17 +46,17 @@ export default async function UsageRecordPage({
   if (refusal) return refusal;
   const detail = await usageRecordDetail(actor.orgId, id);
   if (!detail || !(await recordInScope(actor, `/inventory/usage/${id}`, detail.record.storeId))) notFound();
-  const { record, locationName, lines, livePullId } = detail;
+  const { record, locationName, lines } = detail;
 
   const canPost = record.status === 'draft';
   const canDeleteDraft = record.status === 'draft';
-  const canVoid = record.status === 'posted' && !livePullId;
+  const canVoid = record.status === 'posted';
 
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/inventory/usage?store=${record.storeId}`} className={NAV_LINK}>
-          ← Usage &amp; wastage
+        <Link data-screen-return href={`/inventory/usage?store=${record.storeId}`} className={NAV_LINK}>
+          Usage &amp; wastage
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">
           {KIND_LABEL[record.kind] ?? record.kind} — {locationName}
@@ -144,20 +144,6 @@ export default async function UsageRecordPage({
         </dl>
       )}
 
-      {record.status === 'posted' && livePullId && (
-        <CheckedForm rules={INVENTORY_POS_VOID_RULES} action={voidPullUsageAction} className="flex flex-wrap items-end gap-3">
-          <input type="hidden" name="recordId" value={record.id} />
-          <Field label="Void the POS pull — say why" className="flex min-w-0 grow flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400" rule={INVENTORY_POS_VOID_RULES.reason}>
-            <Input {...nativeAttrs(INVENTORY_POS_VOID_RULES.reason)} placeholder="reason" className="w-full" />
-          </Field>
-          <ConfirmDestructive
-            tier="admin-pin"
-            label="Void POS pull"
-            consequence="This usage came from a POS pull, so the whole pull is voided: every usage record it made is reversed, and the day can be pulled again. An administrator must approve with their own PIN."
-          />
-        </CheckedForm>
-      )}
-
       {canVoid && (
         <CheckedForm rules={INVENTORY_USAGE_VOID_RULES} action={voidUsageAction} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="recordId" value={record.id} />
@@ -176,7 +162,7 @@ export default async function UsageRecordPage({
       )}
 
       <Link href={`/inventory?store=${record.storeId}`} className={NAV_LINK}>
-        View stock on hand →
+        View stock on hand
       </Link>
     </Page>
   );

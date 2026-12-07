@@ -86,7 +86,7 @@ export default async function SeparationsPage({
         </PageDescription>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
           <span className={LABEL}>Store</span>
           <Select name="store" defaultValue={storeId} className="w-full">
@@ -104,16 +104,16 @@ export default async function SeparationsPage({
 
       <FlashBanner flash={sp} />
 
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="text-sm font-medium">Worklist — ended, not yet processed</h2>
         {worklist.length === 0 ? (
-          <p className="rounded border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+          <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
             Nobody is waiting on separation processing at this store.
           </p>
         ) : (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {worklist.map((w) => (
-              <li key={w.employmentId} className="flex items-center justify-between gap-3 py-2 text-sm">
+              <li key={w.employmentId} className="flex items-center justify-between gap-2 py-2 text-sm">
                 <span>
                   {w.personName} <span className="text-neutral-500">— {w.employmentStatus.replace(/-/g, ' ')}{w.endedOn ? `, ended ${formatBusinessDayLong(w.endedOn)}` : ''}</span>
                 </span>
@@ -130,10 +130,10 @@ export default async function SeparationsPage({
       </section>
 
       {selected && (
-        <section className="space-y-4 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">Processing {selected.personName}</h2>
 
-          <form method="get" className="flex flex-wrap items-end gap-3">
+          <form method="get" className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="store" value={storeId} />
             <input type="hidden" name="employmentId" value={selected.employmentId} />
             <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
@@ -148,7 +148,7 @@ export default async function SeparationsPage({
           {pvResult?.error && <Banner tone="error">{pvResult.error}</Banner>}
 
           {pvResult?.preview && (
-            <CheckedForm rules={PAYROLL_SEPARATION_RULES} action={postSeparationAction} className="space-y-3">
+            <CheckedForm rules={PAYROLL_SEPARATION_RULES} action={postSeparationAction} className="space-y-4">
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="employmentId" value={selected.employmentId} />
               <input type="hidden" name="separationDate" value={separationDate} />
@@ -183,7 +183,7 @@ export default async function SeparationsPage({
                 </Field>
               </FormGrid>
 
-              <label className="flex items-start gap-2 rounded border border-neutral-200 px-3 py-2 dark:border-neutral-800">
+              <label className="flex items-start gap-2 rounded border border-neutral-200 px-4 py-2 dark:border-neutral-800">
                 <input type="checkbox" name="clearanceConfirmed" className="mt-0.5" />
                 <span>
                   <span className="block text-xs font-medium">Clearance confirmed</span>
@@ -205,10 +205,10 @@ export default async function SeparationsPage({
         </section>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">Processed</h2>
         {separations.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+          <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
             No separation processed yet at this store.
           </p>
         ) : (

@@ -24,8 +24,7 @@ export const dynamic = 'force-dynamic';
  * rendered** (hide, not tease). The test is `navHrefAllowed` over `ROUTE_CAPABILITY` — the very map the sidebar
  * filters by (`AppShell`) and `requirePageAccess` refuses by — so the hub, the sidebar and the page gate cannot
  * drift (T-288; DEF-310's shape). ⛔ Hiding is presentation, never the control: each screen still gates its own
- * read, and every write still runs `authorize()`. A route with NO key in that map (`/menu/usage-source`,
- * `/expenses/recurring`) shows to everyone who reaches the hub.
+ * read, and every write still runs `authorize()`. A route with NO key in that map (`/expenses/recurring`) shows to everyone who reaches the hub.
  *
  * ⭐ **"View only" (T-587 S2).** A row the person can open but not change wears a small "View only" word pill. Each row
  * declares `writeCap`: the capability (or list, ANY one enough) its save action really authorizes, read from the action and
@@ -96,7 +95,6 @@ export default async function SettingsPage() {
           <SettingsRow href="/settings/ai-hub" title="AI hub" hint="AI provider keys, which models answer, the spending cap and the AI switches." writeCap="manage_ai_hub" />
           <SettingsRow href="/payroll/rates" title="Payroll rates" hint="SSS, PhilHealth, Pag-IBIG and tax tables, and minimum wages." writeCap="manage_payroll_rates" />
           <SettingsRow href="/settings/usage-tolerance" title="Usage tolerance" hint="How far recorded stock usage may stray from what POS sales imply." writeCap="set_menu_depletion" />
-          <SettingsRow href="/menu/usage-source" title="Usage source" hint="Whether daily stock usage comes from POS item maps or menu stock rules." writeCap={['switch_usage_source', 'manage_pos_map']} />
           <SettingsRow href="/admin/stores" title="Stores" hint="Open or close a store and set how it organises stock." writeCap="manage_stores" />
         </Section>
 

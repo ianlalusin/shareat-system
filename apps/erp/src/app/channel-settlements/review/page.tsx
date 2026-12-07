@@ -98,7 +98,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       {dayParam && !data.detail ? <Banner tone="warning">That day was not found, or it belongs to a store you cannot review. Pick a day from the list.</Banner> : null}
       {data.detail ? <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} /> : null}
 
-      <form method="get" className="flex flex-wrap items-end gap-3" aria-label="Filter the days">
+      <form method="get" className="flex flex-wrap items-end gap-4" aria-label="Filter the days">
         <Field label="Store">
           <Select name="store" defaultValue={filters.store ?? ''} className="w-full">
             <option value="">All stores</option>
@@ -192,7 +192,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       {data.list.pandagoOnly.length > 0 ? (
         <section className="space-y-2" aria-label="PandaGO only invoices">
           <h2 className="text-lg font-semibold">Foodpanda invoices with PandaGO only</h2>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {data.list.pandagoOnly.map((p) => (
               <li key={p.uploadId} className="space-y-1 rounded-[20px] border border-surface-border p-4 text-sm">
                 <p className="font-medium">
@@ -265,7 +265,7 @@ function DayRows({
     <>
       {newInvoice ? (
         <tr>
-          <td colSpan={columnCount} data-card-span="full" className="border-t border-surface-border bg-canvas px-3 py-2 text-xs font-semibold">
+          <td colSpan={columnCount} data-card-span="full" className="border-t border-surface-border bg-canvas px-4 py-2 text-xs font-semibold">
             Foodpanda invoice {row.invoiceNumber}, {row.storeName}
           </td>
         </tr>

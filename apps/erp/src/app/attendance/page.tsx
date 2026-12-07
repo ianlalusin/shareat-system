@@ -104,7 +104,7 @@ export default async function AttendanceReviewPage({
         </Banner>
       )}
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
           Store
           <Select name="store" defaultValue={storeId} className="w-full">
@@ -128,14 +128,14 @@ export default async function AttendanceReviewPage({
         </Button>
       </form>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">
           Waiting on you{' '}
           <span className="text-sm font-normal text-neutral-500">({queued.length})</span>
         </h2>
 
         {queued.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
             Nothing is waiting on a decision in this period.
           </p>
         ) : (
@@ -149,13 +149,13 @@ export default async function AttendanceReviewPage({
 
       <FaceReviewSection items={faceReview} storeId={storeId} />
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">
           Every day in the period{' '}
           <span className="text-sm font-normal text-neutral-500">({roster.length})</span>
         </h2>
         {roster.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
             No attendance days in this range.
           </p>
         ) : (
@@ -179,12 +179,12 @@ export default async function AttendanceReviewPage({
         )}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">
           Leave in the period <span className="text-sm font-normal text-neutral-500">({leave.length})</span>
         </h2>
         {leave.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
             No leave in this range. Ask for or decide leave on{' '}
             <a href="/attendance/leave" className={NAV_LINK}>
               the leave page
@@ -241,7 +241,7 @@ function LeaveGridRow({ row }: { row: LeaveRow }) {
 /** ⚠️ Every row says WHY it is here. A queue you cannot interpret is `needs_review` all over again. */
 function QueueRow({ day }: { day: QueuedDay }) {
   return (
-    <li className="rounded border border-warning p-3">
+    <li className="rounded border border-warning p-4">
       <Link href={`/attendance/${day.id}`} className="block space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-medium">

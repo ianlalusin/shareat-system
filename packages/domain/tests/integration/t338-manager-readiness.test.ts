@@ -108,7 +108,7 @@ describe('T-338 - the `manager` readiness check', () => {
       expect(c.kind).toBe('manual');
       expect(c.label).toBe('A manager is assigned');
       expect(c.detail.startsWith('No manager assigned to this store')).toBe(true);
-      expect(c.remedy).toEqual({ href: '/admin/users', label: 'Assign a manager in Users and roles →' });
+      expect(c.remedy).toEqual({ href: '/admin/users', label: 'Assign a manager in Users and roles' });
     },
     60_000,
   );

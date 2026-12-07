@@ -184,6 +184,14 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-519 S1: a signed staff deduction agreement recorded or cancelled (dotted: new). Payloads carry amounts and ids, never the employee's explanation.
   def('staff_deduction_agreement.recorded', 'money', 'high', 'store', 'staff_deduction_agreements', 'T-519'),
   def('staff_deduction_agreement.cancelled', 'money', 'high', 'store', 'staff_deduction_agreements', 'T-519'),
+  // T-678: salary advance (dotted: new). Payloads carry ids, amounts and the typed reasons; no employee explanation.
+  def('salary_advance.recorded', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.override', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.voided', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.repaid_cash', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance_policy.set', 'settings', 'normal', 'store', 'salary_advance_policies', 'T-678'),
+  def('payroll.advance_amount_set', 'money', 'high', 'store', 'payroll_advance_deductions', 'T-678'),
+  def('position_default.backfilled', 'settings', 'high', 'org', 'position_capability_defaults', 'T-678', { actor: 'system', reserved: true }),
   // T-508 S2a: kitchen stations and the item-to-station routes (dotted: new). Payloads are station settings and item/station ids, no personal data.
   def('kitchen_station.created', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),
   def('kitchen_station.renamed', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),
@@ -253,6 +261,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.heads_changed', 'order', 'normal', 'store', 'table_sessions', 'T-524'),
   // T-671 S1: a manager opened a bill the server had not counted heads for (reason + approver in the payload).
   def('pos.heads_unlocked', 'order', 'high', 'store', 'table_sessions', 'T-671'),
+  // T-681 S3: a server asked for a guest-count or package change, and the cashier approved or rejected it (entity = the request; payload carries the table, the old and new value, the reason and who).
+  def('pos.change_requested', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
+  def('pos.change_approved', 'order', 'high', 'store', 'pos_change_requests', 'T-681'),
+  def('pos.change_rejected', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
@@ -403,9 +415,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('menu.variants_reordered', 'menu_price', 'normal', 'org', 'menu_item_variants', 'T-651'),
   def('menu.option_values_reordered', 'menu_price', 'normal', 'org', 'menu_option_values', 'T-651'),
   // S5 (Q3): the v1 usage seam. A link, an unlink, and a store's switch of usage source. Dotted: new, never in 0197's copy list.
-  def('menu.pos_v1_link', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401'),
-  def('menu.pos_v1_unlink', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401'),
-  def('menu.usage_source_switch', 'stock', 'high', 'store', 'menu_usage_source_switches', 'T-401'),
+  // T-685 retired the v1 link, the unlink, the usage-source switch and the usage auto-post: no code writes these now, so they are RESERVED (no caller); old rows in the audit log keep their labels.
+  def('menu.pos_v1_link', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401', RES),
+  def('menu.pos_v1_unlink', 'stock', 'normal', 'store', 'menu_pos_v1_links', 'T-401', RES),
+  def('menu.usage_source_switch', 'stock', 'high', 'store', 'menu_usage_source_switches', 'T-401', RES),
   // S6: the usage tolerance band. The org setting and an item's override are admin-set; an out-of-band post a manager verified with a reason.
   def('menu.usage_tolerance_set', 'stock', 'normal', 'org', 'organizations', 'T-401'),
   def('menu.item_usage_tolerance_set', 'stock', 'normal', 'org', 'items', 'T-401'),
@@ -413,7 +426,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // The system posted a pull-made usage draft itself (14:00 Manila the day after its business date); written by the usage auto-post job, never by a person.
   // The org's usage system person (the author of every POS-pull usage draft) was created, once, on first use (audit ruling A9).
   def('stock.usage_system_author_created', 'stock', 'normal', 'org', 'persons', 'T-401', { actor: 'system' }),
-  def('stock.usage_auto_posted', 'stock', 'normal', 'store', 'stock_usage_records', 'T-401', { actor: 'system' }),
+  def('stock.usage_auto_posted', 'stock', 'normal', 'store', 'stock_usage_records', 'T-401', { actor: 'system', reserved: true }),
   // T-430: a recurring template was created (carries starts_on), resumed, or had its interval/anchor changed (the last two record dropped_due_dates).
   def('recurring.template_created', 'money', 'normal', 'store', 'recurring_expenses', 'T-430'),
   def('recurring.template_resumed', 'money', 'normal', 'store', 'recurring_expenses', 'T-430'),
@@ -565,7 +578,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.receipt_refunded', 'order', 'high', 'store', 'pos_orders', 'T-402', POS),
   def('pos.receipt_deleted', 'order', 'critical', 'store', 'pos_orders', 'T-402', POS),
   def('pos.guest_count_approved', 'order', 'normal', 'store', 'pos_orders', 'T-402', POS),
-  def('pos.package_change_approved', 'order', 'normal', 'store', 'pos_orders', 'T-402', POS),
+  // T-681 S4: no longer reserved; written when a cashier approves a package change (entity = the table session).
+  def('pos.package_change_approved', 'order', 'normal', 'store', 'table_sessions', 'T-681'),
   def('pos.payment_completed', 'order', 'low', 'store', 'pos_orders', 'T-402', POS),
   def('pos.manager_override', 'order', 'high', 'store', 'pos_orders', 'T-402', POS),
 

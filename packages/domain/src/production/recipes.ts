@@ -220,15 +220,6 @@ export async function editRecipe(tx: Tx, actor: Actor, input: EditRecipeInput): 
       `Post or void the cook drafted at ${draft.storeName} on ${humanDate(draft.producedOn as BusinessDate)}${andMore(drafts.length - 1)} first: it was worked out from this recipe.`,
     );
   }
-  // E2: a planned usage pull at a store that uses this recipe would change under its manager.
-  const pulls = await productionRepo.listPlannedPullsUsingRecipe(tx, actor.orgId, existing.id);
-  const pull = pulls[0];
-  if (pull) {
-    return refusal(
-      `Finish or void the ${humanDate(pull.businessDate as BusinessDate)} usage pull at ${pull.storeName}${andMore(pulls.length - 1)} first: this recipe decides what that pull takes out of stock, and changing it now would change a pull that is not finished.`,
-    );
-  }
-
   const before = await snapshot(tx, actor.orgId, existing.id);
   await productionRepo.updateRecipe(tx, actor.orgId, existing.id, {
     name: checked.value.name,
@@ -254,7 +245,7 @@ export async function retireRecipe(tx: Tx, actor: Actor, input: { recipeId: stri
   if (first) {
     const one = users.length === 1;
     return refusal(
-      `Re-map ${first.kind === 'map' ? 'the POS item' : 'the menu item'} '${first.name}'${andMore(users.length - 1)} first: ${one ? 'it uses' : 'they use'} the recipe '${existing.name}', and the daily usage would skip ${one ? 'it' : 'them'} once the recipe is retired.`,
+      `Re-map the menu item '${first.name}'${andMore(users.length - 1)} first: ${one ? 'it uses' : 'they use'} the recipe '${existing.name}', and the daily usage would skip ${one ? 'it' : 'them'} once the recipe is retired.`,
     );
   }
   const shape = await snapshot(tx, actor.orgId, existing.id);

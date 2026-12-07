@@ -48,11 +48,6 @@ export const INVENTORY_THRESHOLD_RULES = defineFieldRules('inventory.setThreshol
   threshold: { label: 'Low-stock threshold', optional: true, kind: 'number', min: 0 },
 });
 
-/** Void a POS usage pull (T-550: from the posted usage record's page). */
-export const INVENTORY_POS_VOID_RULES = defineFieldRules('inventory.voidPosUsagePull', {
-  reason: { label: 'The reason', kind: 'text', requires: 'Say why this pull is being voided.' },
-});
-
 /** Save a production draft: only the date is a single named box that every kind carries. */
 export const INVENTORY_PRODUCTION_RULES = defineFieldRules('inventory.createProductionDraft', {
   producedOn: { label: 'The production date', kind: 'date' },

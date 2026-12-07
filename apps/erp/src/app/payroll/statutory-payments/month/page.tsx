@@ -39,10 +39,10 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
   const csv = `/payroll/statutory-payments/month/export?${new URLSearchParams({ agency, month }).toString()}`;
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
-        <Link href="/payroll/statutory-payments" className={NAV_LINK}>
-          ← All government payments
+        <Link data-screen-return href="/payroll/statutory-payments" className={NAV_LINK}>
+          All government payments
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">
           {label}, {monthWords(month)}
@@ -77,7 +77,7 @@ export default async function StatutoryMonthPage({ searchParams }: { searchParam
       </div>
 
       {detail.rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
           No payslip of a posted pay run falls in {monthWords(month)}.
         </p>
       ) : (

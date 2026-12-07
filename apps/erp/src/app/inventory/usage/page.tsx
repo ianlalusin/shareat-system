@@ -58,7 +58,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   // The band table is for one business date: the one asked for, else yesterday (the day a manager is expected to have posted).
   const date = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : addDays(toBusinessDate(), -1);
   const queue = await usageQueueData(actor.orgId, actor, storeId, date);
-  // T-673 S1: a store that counts each sale live takes no daily pull; say so, so nobody waits for one.
+  // T-673 S1: a store that counts each sale live takes stock off at the sale; say so, so nobody waits for a daily figure.
   const perSale = await saleStockNotice(actor, storeId);
   const findingsOpen = perSale && (await canOpenFindings(actor, storeId));
 
@@ -96,14 +96,14 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         }
       />
       <LinkRowBar>
-        <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href={`/inventory?store=${storeId}`} className={NAV_LINK}>
+          Stock on hand
         </Link>
       </LinkRowBar>
       {perSale && (
         <Banner tone="info">
-          This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is no daily POS usage pull for it and nothing to wait for.
-          This applies to stores that read their usage from the menu rules and sell on the new POS, when the Lower stock at each sale setting is On.{' '}
+          This store lowers stock at each sale. Paid à la carte and add-on items take their stock off the moment they are paid, so there is nothing to pull at the end of the day and nothing to wait for.
+          This applies to stores that sell on the new POS, when the Lower stock at each sale setting is On.{' '}
           {findingsOpen ? (
             <Link href={`/findings?store=${storeId}&only=saleStock`} className={NAV_LINK}>
               See sales that sold more than the stock

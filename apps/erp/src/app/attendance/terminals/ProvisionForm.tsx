@@ -58,7 +58,7 @@ export function ProvisionForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+    <form onSubmit={submit} className="flex flex-wrap items-end gap-4">
       <label className="min-w-0 flex-1 basis-48 text-sm">
         <span className="block text-neutral-600 dark:text-neutral-400">Label</span>
         <Input

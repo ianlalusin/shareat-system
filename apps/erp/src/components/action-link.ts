@@ -6,7 +6,7 @@
  * sibling shifts — `getBoundingClientRect` still reports the full padded height, because negative
  * margin repositions a box, it does not shrink it.
  *
- * ⚠️ **32px, not 44px — a measured ruling, not the higher bar.** 44px (`min-h-11 -my-3.5`) was this
+ * ⚠️ **32px, not 44px — a measured ruling, not the higher bar.** 44px (`min-h-11` with a negative vertical margin) was this
  * task's original design and is WRONG: measured to make two adjacent `customers/[customerId]`
  * "entry" links overlap by 3.2px, so a tap in the visual gap between two rows opened the WRONG
  * customer's journal entry — worse than the 16px target it replaced. 32px is the largest size that

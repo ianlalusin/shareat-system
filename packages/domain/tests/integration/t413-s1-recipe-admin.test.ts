@@ -4,7 +4,7 @@ import { sql as dsql } from 'drizzle-orm';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import * as domainModule from '@shareat/domain';
 import { createProductionDraft, editPostedProduction, postProduction, voidProduction } from '@shareat/domain';
-import { asOrg, makeDay, rawMap, rawRule, rawVariant, refusalOf, sql, stockUp, uid, world, type World } from './t401-s5-setup';
+import { asOrg, makeDay, rawRule, rawVariant, refusalOf, sql, stockUp, uid, world, type World } from './t401-s5-setup';
 import { attempt } from './_fixtures/t401-s2-menu';
 import { testItemCode } from './_fixtures/item-code';
 
@@ -364,54 +364,6 @@ describe('invariant 5 - E1: an edit is refused while a DRAFT cook on the recipe 
 });
 
 // =====================================================================================================================
-describe('invariant 6 - E2: an edit is refused while a store whose map names the recipe has a planned usage pull', () => {
-  const plannedPull = async (f: F, storeId: string, kitchen: string, date: string, status = 'planned') => {
-    const dayId = await makeDay(f, storeId, date, []);
-    if (status === 'void') {
-      await sql`insert into pos_usage_pulls (org_id, store_id, sales_day_id, location_id, snapshot_taken_at, status, voided_at, voided_by, void_reason)
-        values (${f.orgId}, ${storeId}, ${dayId}, ${kitchen}, now(), 'void', now(), ${f.admin.personId}, 'test')`;
-    } else {
-      await sql`insert into pos_usage_pulls (org_id, store_id, sales_day_id, location_id, snapshot_taken_at, status)
-        values (${f.orgId}, ${storeId}, ${dayId}, ${kitchen}, now(), ${status})`;
-    }
-  };
-
-  it('planned pull at A (map names the recipe) refuses, naming the store and the date; recipe unchanged. Mutant: E2 removed', async () => {
-    const f = await fixture('i6a');
-    const id = await seedRecipe(f);
-    await rawMap(f, f.a.storeId, 'stew-box', { mode: 'recipe', recipeId: id });
-    await plannedPull(f, f.a.storeId, f.a.kitchen, '2026-08-10');
-    const before = await snap(id);
-    const s = await mustRefuse(() => edit(f, f.admin, id, { outputQuantity: '3' }), 'edit with a planned pull');
-    expect(s).toContain('Lipa');
-    expect(s).toMatch(/usage pull/i);
-    expect(await snap(id)).toEqual(before);
-    expect(await recipeAuditCount(f.orgId)).toBe(0);
-  });
-
-  it('a planned pull at B (which does not use the recipe) does not block, even though A uses it. Mutant: E2 ignores the store filter', async () => {
-    const f = await fixture('i6b');
-    const id = await seedRecipe(f);
-    await rawMap(f, f.a.storeId, 'stew-box', { mode: 'recipe', recipeId: id });
-    await plannedPull(f, f.b.storeId, f.b.kitchen, '2026-08-10');
-    const r = await edit(f, f.admin, id, { outputQuantity: '3' });
-    expect(r.ok, JSON.stringify(r)).toBe(true);
-  });
-
-  it('finalized/void pulls at A, or a map that is inactive, do not block (control: only PLANNED + ACTIVE map do)', async () => {
-    const f = await fixture('i6c');
-    const id = await seedRecipe(f);
-    const m = await rawMap(f, f.a.storeId, 'stew-box', { mode: 'recipe', recipeId: id });
-    await plannedPull(f, f.a.storeId, f.a.kitchen, '2026-08-10', 'void');
-    expect((await edit(f, f.admin, id, { outputQuantity: '3' })).ok, 'a void pull blocked').toBe(true);
-    await plannedPull(f, f.a.storeId, f.a.kitchen, '2026-08-11');
-    await mustRefuse(() => edit(f, f.admin, id, { outputQuantity: '4' }), 'planned + active map');
-    await sql`update pos_item_maps set status = 'inactive' where id = ${m}`;
-    expect((await edit(f, f.admin, id, { outputQuantity: '4' })).ok, 'an inactive map blocked').toBe(true);
-  });
-});
-
-// =====================================================================================================================
 describe('invariant 7 - E3: editPostedProduction on a cook refuses once the recipe changed since posting; void still works', () => {
   async function postedCook(f: F, recipeId: string, qty = '4') {
     await stockUp(f, f.a.storeId, f.a.kitchen, f.rice, '10');
@@ -464,31 +416,7 @@ describe('invariant 7 - E3: editPostedProduction on a cook refuses once the reci
 });
 
 // =====================================================================================================================
-describe('invariant 8 - retire: refused while an active POS map or an in-force/scheduled menu rule names the recipe', () => {
-  it('an active v1 map names it: refused naming the POS item and counting the rest; status unchanged. Mutant: retire skips the dependents check', async () => {
-    const f = await fixture('i8a');
-    const id = await seedRecipe(f);
-    await rawMap(f, f.a.storeId, 'stew-box', { mode: 'recipe', recipeId: id, name: 'Stew Box' });
-    await rawMap(f, f.b.storeId, 'stew-box', { mode: 'recipe', recipeId: id, name: 'Stew Box' });
-    const s = await mustRefuse(() => retire(f, f.admin, id), 'retire with maps');
-    expect(s).toContain('Stew Box');
-    expect(s).toMatch(/1 more|and 1/i);
-    expect((await snap(id)).status).toBe('active');
-    expect(await recipeAuditCount(f.orgId)).toBe(0);
-  });
-
-  it('once the maps are inactive, retire succeeds (control); a map in another mode or for another recipe never blocks', async () => {
-    const f = await fixture('i8b');
-    const id = await seedRecipe(f);
-    const other = await seedRecipe(f, 'Gumbo');
-    const m = await rawMap(f, f.a.storeId, 'stew-box', { mode: 'recipe', recipeId: id });
-    await rawMap(f, f.a.storeId, 'gumbo-box', { mode: 'recipe', recipeId: other });
-    await mustRefuse(() => retire(f, f.admin, id), 'retire with an active map');
-    await sql`update pos_item_maps set status = 'inactive' where id = ${m}`;
-    expect((await retire(f, f.admin, id)).ok).toBe(true);
-    expect((await snap(id)).status).toBe('inactive');
-  });
-
+describe('invariant 8 - retire: refused while an in-force/scheduled menu rule names the recipe (T-685: the v1 POS map leg is gone)', () => {
   it('a depletion rule in force naming it blocks; so does a scheduled one; a rule for another recipe does not', async () => {
     const f = await fixture('i8c');
     const id = await seedRecipe(f);
@@ -600,7 +528,7 @@ describe('invariant 9 - exactly one audit row per write, with the R5 action and 
   it('a refused write of every kind appends nothing (guard, E1 refusal, dependents refusal, bad figure)', async () => {
     const f = await fixture('i9r');
     const id = await seedRecipe(f);
-    await rawMap(f, f.a.storeId, 'stew-box', { mode: 'recipe', recipeId: id });
+    await rawRule(f, await rawVariant(f, 'Stew Plate'), { mode: 'recipe', recipeId: id });
     await mustRefuse(() => create(f, f.admin, { outputQuantity: '0' }), 'create');
     await mustRefuse(() => edit(f, f.admin, id, { lines: [] }), 'edit');
     await mustRefuse(() => retire(f, f.admin, id), 'retire');

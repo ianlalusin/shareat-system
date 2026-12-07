@@ -81,11 +81,10 @@ describe('what the catalogue carried is wired on /menu', () => {
     expect(page).toContain('action={setNoStockForPackagesAndRefillsAction}');
     expect(page).toContain("held.has('set_menu_depletion') ? await countPackageRefillVariantsNeedingNoStock");
   });
-  it('the header links: Prices, Arrange order (manage_menu), Request an item, Usage source (its two capabilities) [kills: link dropped / ungated]', () => {
+  it('the header links: Prices, Arrange order (manage_menu), Request an item [kills: link dropped / ungated]', () => {
     expect(page).toContain('href="/menu/prices"');
     expect(page).toMatch(/data\.canManage && \(\s*<Link href="\/menu\/arrange"/);
     expect(page).toContain('href="/menu/requests"');
-    expect(page).toMatch(/switch_usage_source'\) \|\| extra\.held\.has\('manage_pos_map'\)\) && \(\s*<Link href="\/menu\/usage-source"/);
   });
   it('the Categories tab keeps rename, retire (type the name), Position n of N + Arrange, Holds N, badges, empty message [kills: any dropped]', () => {
     expect(tab).toContain('action={editCategoryAction}');

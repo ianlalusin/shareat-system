@@ -39,8 +39,8 @@ export default async function PriceListPage({
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href="/customers/price-lists" className={NAV_LINK}>
-          ← Price lists
+        <Link data-screen-return href="/customers/price-lists" className={NAV_LINK}>
+          Price lists
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{list.name}</h1>
         {list.description && (

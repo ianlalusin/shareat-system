@@ -80,8 +80,8 @@ export default async function SupplierDetailPage({
     <Page view="detail" sectioned density="table">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <a href="/ap/suppliers" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-            ← Suppliers
+          <a data-screen-return href="/ap/suppliers" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+            Suppliers
           </a>
           <h1 className="mt-1 text-2xl font-semibold">{supplier.name}</h1>
         </div>
@@ -97,7 +97,7 @@ export default async function SupplierDetailPage({
           collapsed edit form below, so a supplier with nothing open read as a blank page. This is the
           read-only view; editing stays in the disclosure. The bank number is masked, as on the register. */}
       <section data-fullwidth className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Supplier details</h2>
           {/* ---------------------------------------------------------------- T-188: the record itself.
               ⛔ Until 2026-08-30 a supplier could be CREATED and never EDITED — `updateSupplier`
@@ -165,7 +165,7 @@ export default async function SupplierDetailPage({
               </span>
             </label>
 
-            <fieldset className="grid gap-3 rounded border border-neutral-200 p-3 sm:grid-cols-2 dark:border-neutral-800">
+            <fieldset className="grid gap-4 rounded border border-neutral-200 p-4 sm:grid-cols-2 dark:border-neutral-800">
               <legend className="px-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
                 Payment terms
               </legend>
@@ -189,7 +189,7 @@ export default async function SupplierDetailPage({
               </Field>
             </fieldset>
 
-            <fieldset className="grid gap-3 rounded border border-neutral-200 p-3 sm:grid-cols-3 dark:border-neutral-800">
+            <fieldset className="grid gap-4 rounded border border-neutral-200 p-4 sm:grid-cols-3 dark:border-neutral-800">
               <legend className="px-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
                 Where payment goes
               </legend>
@@ -203,7 +203,7 @@ export default async function SupplierDetailPage({
             </div>
           </EditableRecord>
         </div>
-        <dl className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <Detail label="Status"><Badge status={supplier.status} /></Detail>
           <Detail label="VAT status">{supplier.vatStatus ? (VAT_STATUS_LABEL[supplier.vatStatus] ?? supplier.vatStatus) : null}</Detail>
           <Detail label="Receipt type">{supplier.issuesOfficialReceipt ? 'Official Receipt (BIR)' : 'Not an Official Receipt'}</Detail>
@@ -244,8 +244,8 @@ export default async function SupplierDetailPage({
                 href={`/ap/suppliers/${id}?store=${s.storeId}`}
                 className={
                   s.storeId === storeId
-                    ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                    : 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900'
+                    ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-4 py-2 text-sm text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
+                    : 'rounded-lg border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900'
                 }
               >
                 {s.storeName} &mdash; {peso(s.outstanding)}{' '}
@@ -270,19 +270,19 @@ export default async function SupplierDetailPage({
             <table aria-label="Open items" className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Expense</th>
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 text-right font-medium">Outstanding</th>
+                  <th className="px-4 py-2 font-medium">Expense</th>
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 text-right font-medium">Outstanding</th>
                 </tr>
               </thead>
               <tbody>
                 {openItems.map((i) => (
                   <LinkRow key={i.expenseId} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <RowLink href={`/expenses/${i.expenseId}`}>{i.particulars}</RowLink>
                     </td>
-                    <td className="px-3 py-2">{formatBusinessDayLong(i.businessDate)}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(i.outstanding)}</td>
+                    <td className="px-4 py-2">{formatBusinessDayLong(i.businessDate)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(i.outstanding)}</td>
                   </LinkRow>
                 ))}
               </tbody>
@@ -327,10 +327,10 @@ export default async function SupplierDetailPage({
             <table aria-label="Invoices" className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Invoice no.</th>
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 text-right font-medium">Total</th>
+                  <th className="px-4 py-2 font-medium">Invoice no.</th>
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 text-right font-medium">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -339,7 +339,7 @@ export default async function SupplierDetailPage({
                     key={inv.id}
                     className="border-b border-neutral-100 last:border-0 hover:bg-neutral-50 dark:border-neutral-900 dark:hover:bg-neutral-900"
                   >
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <RowLink
                         href={`/ap/invoices/${inv.id}`}
                         aria-label={`Open invoice ${inv.invoiceNo ?? 'with no number'} of ${formatBusinessDayLong(inv.invoiceDate)}`}
@@ -348,14 +348,14 @@ export default async function SupplierDetailPage({
                         {inv.invoiceNo ?? 'No number'}
                       </RowLink>
                     </td>
-                    <td className="px-3 py-2">{formatBusinessDayLong(inv.invoiceDate)}</td>
-                    <td className="px-3 py-2">
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <td className="px-4 py-2">{formatBusinessDayLong(inv.invoiceDate)}</td>
+                    <td className="px-4 py-2">
+                      <span className="inline-flex flex-wrap items-center gap-2">
                         {inv.status === 'pending' ? <Badge tone="warning" label="Not verified" /> : <Badge status={inv.status} />}
                         {inv.selfVerified && <Badge tone="warning" label="Verified by its own creator" />}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(inv.totalAmount)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(inv.totalAmount)}</td>
                   </LinkRow>
                 ))}
               </tbody>

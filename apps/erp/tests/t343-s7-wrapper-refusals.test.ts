@@ -113,7 +113,7 @@ const openCountSession = vi.fn();
 const commitCount = vi.fn();
 const recordCount = vi.fn();
 const createItem = vi.fn();
-const updateItem = vi.fn();
+const saveItem = vi.fn();
 const createEmployment = vi.fn();
 const upsertStorePosition = vi.fn();
 const enrolCard = vi.fn();
@@ -140,7 +140,8 @@ vi.mock('@shareat/domain', () => ({
   commitCount: (...args: unknown[]) => commitCount(...args),
   recordCount: (...args: unknown[]) => recordCount(...args),
   createItem: (...args: unknown[]) => createItem(...args),
-  updateItem: (...args: unknown[]) => updateItem(...args),
+  saveItem: (...args: unknown[]) => saveItem(...args),
+  fieldOfRefusal: (e: unknown) => ({ field: undefined, error: e }),
   createEmployment: (...args: unknown[]) => createEmployment(...args),
   upsertStorePosition: (...args: unknown[]) => upsertStorePosition(...args),
   enrolCard: (...args: unknown[]) => enrolCard(...args),
@@ -365,11 +366,11 @@ const rows: Row[] = [
     file: 'items',
     capability: 'manage_items',
     run: async (S) => {
-      updateItem.mockRejectedValueOnce(await authErr('manage_items', S));
-      const { updateItemFlagsAction } = await import('../src/app/items/actions');
+      saveItem.mockRejectedValueOnce(await authErr('manage_items', S));
+      const { saveItemAction } = await import('../src/app/items/actions');
       const fd = new FormData();
       fd.set('itemId', 'item-1');
-      const to = await expectRedirectTo(() => updateItemFlagsAction(fd));
+      const to = await expectRedirectTo(() => saveItemAction(fd));
       return errorOf(to)!;
     },
   },

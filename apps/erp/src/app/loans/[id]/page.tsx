@@ -56,8 +56,8 @@ export default async function LoanPage({
   return (
     <Page view="detail" density="table">
       <div>
-        <Link href="/loans" className={NAV_LINK}>
-          ← Loans
+        <Link data-screen-return href="/loans" className={NAV_LINK}>
+          Loans
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{loan.name}</h1>
         <PageDescription>

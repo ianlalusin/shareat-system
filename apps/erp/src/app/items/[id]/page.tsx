@@ -1,21 +1,15 @@
-import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { ITEMS_RENAME_RULES, ITEMS_UNIT_RULES, mergeFieldRules, nativeAttrs } from '@shareat/domain/field-rules';
 import { notFound } from 'next/navigation';
 import { requirePageAccess } from '../../../lib/page-access';
 import { can } from '@shareat/auth';
 import { aliasesOf, expenseCategoryOptions, expenseSubcategoryOptions, getItem, itemPrices, itemPriceToStores, mayDecideItemRequests, peso, retireReadout, sellabilityByStore, soldAsLabel, unitHistoryExists, variationParentOptions, variationsOf, withOrgPrincipal } from '../lib';
 import { whoSells } from '../../ap/lib';
 import {
-  addItemAliasAction,
-  changeItemUnitAction,
   clearStoreSellabilityAction,
-  removeItemAliasAction,
-  renameItemAction,
-  setItemExpenseCategoryAction,
+  saveItemAction,
   setItemStatusAction,
-  setItemVariantOfAction,
   setStoreSellabilityAction,
   suggestItemCodeAction,
-  updateItemFlagsAction,
 } from '../actions';
 import { ItemCodeField } from '../ItemCodeField';
 import { ItemPricingFields } from '../ItemPricingFields';
@@ -24,9 +18,9 @@ import { SubcategorySelect } from '../SubcategorySelect';
 import { BASE_UNITS, itemKindLabel } from '@shareat/db';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
-import { ITEM_ALIAS, ITEM_CATEGORY, ITEM_FLAGS, ITEM_PRICING, ITEM_RENAME, ITEM_STORE_SELLABILITY, ITEM_UNIT, ITEM_VARIANT } from '../typed-forms';
+import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_PRICING, ITEM_STORE_SELLABILITY } from '../typed-forms';
 import { Page } from '@/components/shell/Page';
-import { EditableRecord, RecordSummary } from '@/components/forms';
+import { ChipListField, EditableRecord, RecordSummary } from '@/components/forms';
 import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, statusLabel } from '@/components/ui';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -53,6 +47,13 @@ function triValue(v: boolean | null | undefined): string {
   return v === true ? 'yes' : v === false ? 'no' : '';
 }
 
+/** The typed value of a name the browser sent once (a string) or many times (an array). */
+function typedList(v: string | string[] | undefined): string[] | undefined {
+  return v === undefined ? undefined : Array.isArray(v) ? v : [v];
+}
+
+const yesNo = (v: boolean) => (v ? 'Yes' : 'No');
+
 export default async function ItemDetailPage({
   params,
   searchParams,
@@ -77,8 +78,9 @@ export default async function ItemDetailPage({
   // who may use it. `changeItemBaseUnit` stays the enforcement. Pattern: channel-settlements/page.tsx.
   const mayApproveItem = await withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'approve_item', {}));
   // T-638. Same presentation-aid rule: `setItemPricing` (manage_price_lists, admin only) is the gate; the price is drawn for everyone who can open the page.
-  const [mayPrice, priceToStores] = await Promise.all([
+  const [mayPrice, mayFlags, priceToStores] = await Promise.all([
     withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_price_lists', {})),
+    withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_items', {})),
     itemPriceToStores(actor.orgId, id),
   ]);
   const soldWholesale = item.sellableWholesale || byStore.some((s) => s.resolved.sellableWholesale);
@@ -106,13 +108,27 @@ export default async function ItemDetailPage({
   const retireFlash = sp.error && RETIRE_OUTCOMES.includes(sp.error) ? sp.error : null;
   const peak = movement.reduce((m, r) => Math.max(m, Number(r.maxPrice)), 0);
 
-  // T-589 B2: what the Name and code, Expense category and Variations cards hold, shown while they are locked.
-  const nameCodeSummary = [{ label: 'Name', value: item.name }, { label: 'Code', value: item.code }];
-  const categorySummary = [
-    { label: 'Bought under', value: categoryChoices.find((c) => c.id === item.expenseCategoryId)?.label ?? (item.expenseCategoryId ? 'A retired category' : null) },
-    { label: 'Sub-category', value: subcategoryChoices.find((s) => s.id === item.expenseSubcategoryId)?.name ?? (item.expenseSubcategoryId ? 'A retired sub-category' : null) },
-  ];
-  const variationSummary = [{ label: 'Variation of', value: parentItem ? `${parentItem.name} (${parentItem.code})` : '(none, a top-level item)' }];
+  // T-689 S1. What THIS person may change in the one "Edit item" form. Presentation aid only: every rule owner re-checks on the server,
+  // and a field posted without the right is refused there, never silently dropped.
+  const may = {
+    flags: mayFlags,
+    name: mayApproveItem,
+    aliases: mayKeepCatalogue && item.status !== 'merged',
+    category: mayKeepCatalogue,
+    variant: mayApproveItem && item.status !== 'merged' && variations.length === 0,
+    unit: mayApproveItem && !unitLocked,
+  };
+  const mayEdit = Object.values(may).some(Boolean);
+  const editRules = mergeFieldRules('items.editItem', ...(may.name ? [ITEMS_RENAME_RULES] : []), ...(may.unit ? [ITEMS_UNIT_RULES] : []));
+  const typed = typedFor(sp, ITEM_EDIT, item.id, actor.personId);
+  const typedFields = typed?.kind === 'typed' ? typed.fields : undefined;
+  const typedKeep = typedList(typedFields?.['aliasKeep']);
+  const typedAdd = typedList(typedFields?.['aliasAdd']);
+  // The flash names the control a refusal marks; only this form's own controls count.
+  const errorField = sp.field && (Object.values(ITEM_EDIT_FIELD_IDS) as string[]).includes(sp.field) ? sp.field : undefined;
+
+  const categoryLabel = categoryChoices.find((c) => c.id === item.expenseCategoryId)?.label ?? (item.expenseCategoryId ? 'A retired category' : null);
+  const subcategoryLabel = subcategoryChoices.find((s) => s.id === item.expenseSubcategoryId)?.name ?? (item.expenseSubcategoryId ? 'A retired sub-category' : null);
 
   const FLAGS = [
     { key: 'isPurchasable', label: 'Bought from suppliers', org: item.isPurchasable },
@@ -124,22 +140,166 @@ export default async function ItemDetailPage({
     <Page view="detail" density="table">
       <div>
         <a data-screen-return href="/items" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-          ← Items
+          Items
         </a>
-        <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold">
-          {item.name}
-          {item.status !== 'active' && <Badge status={item.status} />}
-        </h1>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">
-          <span className="font-mono text-xs">{item.code}</span> · {itemKindLabel(item.kind)} ·
-          priced per {item.baseUnit} · {soldAsLabel(item)}
-        </p>
-        {parentItem && (
+        {/* T-689: the item's ONE Edit button sits with its name; the cards below only read. */}
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+          <div>
+          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
+            {item.name}
+            {item.status !== 'active' && <Badge status={item.status} />}
+          </h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            Variation of{' '}
-            <a href={`/items/${parentItem.id}`} className="inline-block py-0.5 underline underline-offset-2">{parentItem.name}</a>
+            <span className="font-mono text-xs">{item.code}</span> · {itemKindLabel(item.kind)} ·
+            priced per {item.baseUnit} · {soldAsLabel(item)}
           </p>
-        )}
+          {parentItem && (
+            <p className="text-sm text-neutral-500 dark:text-neutral-400">
+              Variation of{' '}
+              <a href={`/items/${parentItem.id}`} className="inline-block py-0.5 underline underline-offset-2">{parentItem.name}</a>
+            </p>
+          )}
+          </div>
+          {mayEdit && (
+            <div className="max-sm:w-full max-sm:[&>span]:flex max-sm:[&>span>button]:w-full">
+              <EditableRecord
+                action={saveItemAction}
+                label={item.name}
+                rules={editRules}
+                hidden={{
+                  itemId: item.id,
+                  ...(may.flags ? { flagsSent: '1', o_isPurchasable: item.isPurchasable ? '1' : '0', o_sellableRetail: item.sellableRetail ? '1' : '0', o_sellableWholesale: item.sellableWholesale ? '1' : '0' } : {}),
+                  // M1: what this form is OPENED with. The save judges what the person changed against these, so a stale form never overwrites someone else's edit.
+                  ...(may.name ? { o_name: item.name, o_code: item.code } : {}),
+                  ...(may.aliases ? { o_aliasIds: aliases.map((a) => a.id).join(',') } : {}),
+                  ...(may.category ? { o_expenseCategoryId: item.expenseCategoryId ?? '', o_expenseSubcategoryId: item.expenseSubcategoryId ?? '' } : {}),
+                  ...(may.variant ? { o_parentId: item.variantOfItemId ?? '' } : {}),
+                  ...(may.unit ? { o_baseUnit: item.baseUnit } : {}),
+                }}
+                typed={typed}
+                errorField={errorField}
+                errorText={sp.error}
+              >
+                <div className="space-y-8 [&>section+section]:border-t [&>section+section]:border-surface-border [&>section+section]:pt-8">
+                  {may.flags && (
+                    <section aria-labelledby="edit-flags" className="space-y-4">
+                      <div>
+                        <h2 id="edit-flags" className="text-sm font-medium">Bought and sold as</h2>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                          Tick what applies to this item everywhere. A store can answer differently on the item page. An item with nothing ticked can be neither bought nor sold.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                        {FLAGS.map((f, i) => (
+                          <Checkbox key={f.key} id={i === 0 ? ITEM_EDIT_FIELD_IDS.flags : undefined} name={f.key} defaultChecked={f.org} label={f.label} />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {(may.name || may.aliases) && (
+                    <section aria-labelledby="edit-names" className="space-y-4">
+                      <h2 id="edit-names" className="text-sm font-medium">Names</h2>
+                      {may.name && (
+                        <>
+                          <FormGrid layout="grid">
+                            <Field rule={ITEMS_RENAME_RULES.name} width="name" label="Name">
+                              <Input {...nativeAttrs(ITEMS_RENAME_RULES.name)} id={ITEM_EDIT_FIELD_IDS.name} type="text" defaultValue={item.name} className="w-full" />
+                            </Field>
+                            <Field rule={ITEMS_RENAME_RULES.code} width="code" label="Code">
+                              <Input {...nativeAttrs(ITEMS_RENAME_RULES.code)} id={ITEM_EDIT_FIELD_IDS.code} type="text" defaultValue={item.code} className="w-full" />
+                            </Field>
+                          </FormGrid>
+                          {/* T-386 R10 (q4): the code stays on rename; the tick offers the new suggestion. */}
+                          <ItemCodeField
+                            nameInputId={ITEM_EDIT_FIELD_IDS.name}
+                            mode="rename"
+                            canOverride
+                            currentCode={item.code}
+                            itemId={item.id}
+                            suggestAction={suggestItemCodeAction}
+                          />
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                            Past records keep pointing at this item and show its new name. To replace an item measured in the wrong
+                            unit: rename this one (for example add &quot;(old)&quot;), add the replacement with the old name, then
+                            retire this one.
+                          </p>
+                        </>
+                      )}
+                      {may.aliases && (
+                        <div className="space-y-1">
+                          <ChipListField
+                            name="alias"
+                            inputId={ITEM_EDIT_FIELD_IDS.aliases}
+                            label="Other names"
+                            placeholder="sili"
+                            stored={aliases.map((a) => ({ id: a.id, text: a.alias }))}
+                            restoredKeep={typedKeep}
+                            restoredAdd={typedAdd}
+                          />
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                            Names people use for {item.name}. Each other name belongs to one item only, and cannot be the official name of another item. Removing one takes effect when you save.
+                          </p>
+                        </div>
+                      )}
+                    </section>
+                  )}
+
+                  {(may.category || may.variant) && (
+                    <section aria-labelledby="edit-filing" className="space-y-4">
+                      <h2 id="edit-filing" className="text-sm font-medium">Filing</h2>
+                      <FormGrid layout="grid">
+                        {may.category && (
+                          <>
+                            <Field width="long" label="Bought under">
+                              <Select id={ITEM_EDIT_FIELD_IDS.category} name="expenseCategoryId" defaultValue={item.expenseCategoryId ?? ''} className="w-full">
+                                <option value="">{item.isPurchasable ? 'Choose a category…' : '(none)'}</option>
+                                {categoryChoices.map((c) => (
+                                  <option key={c.id} value={c.id}>{c.label}</option>
+                                ))}
+                              </Select>
+                            </Field>
+                            <Field width="long" label="Sub-category">
+                              <SubcategorySelect id={ITEM_EDIT_FIELD_IDS.subcategory} options={subcategoryChoices} defaultCategoryId={item.expenseCategoryId ?? ''} defaultValue={item.expenseSubcategoryId ?? ''} />
+                            </Field>
+                          </>
+                        )}
+                        {may.variant && (
+                          <Field width="long" label="Variation of">
+                            <Select id={ITEM_EDIT_FIELD_IDS.variant} name="parentId" defaultValue={item.variantOfItemId ?? ''} className="w-full">
+                              <option value="">(none, a top-level item)</option>
+                              {parentChoices.map((o) => (
+                                <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
+                              ))}
+                            </Select>
+                          </Field>
+                        )}
+                      </FormGrid>
+                    </section>
+                  )}
+
+                  {may.unit && (
+                    <section aria-labelledby="edit-unit" className="space-y-3 rounded-lg border border-surface-border p-4">
+                      <h2 id="edit-unit" className="text-sm font-medium">Measured in</h2>
+                      <FormGrid layout="grid">
+                        <Field rule={ITEMS_UNIT_RULES.baseUnit} width="short" label="Unit">
+                          <Select {...nativeAttrs(ITEMS_UNIT_RULES.baseUnit)} id={ITEM_EDIT_FIELD_IDS.unit} defaultValue={item.baseUnit} className="w-full">
+                            {BASE_UNITS.map((u) => (
+                              <option key={u} value={u}>{u}</option>
+                            ))}
+                          </Select>
+                        </Field>
+                      </FormGrid>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                        Only until the item has stock, counts, invoices, recipes, prices or orders. After that it is fixed.
+                      </p>
+                    </section>
+                  )}
+                </div>
+              </EditableRecord>
+            </div>
+          )}
+        </div>
       </div>
 
       <FlashBanner flash={sp} />
@@ -159,18 +319,13 @@ export default async function ItemDetailPage({
         <div>
           <h2 className="font-medium">Bought and sold as</h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
-            Tick what applies to this item everywhere. A store can answer differently below. An item with
+            What applies to this item everywhere. A store can answer differently below. An item with
             nothing ticked can be neither bought nor sold.
           </p>
         </div>
 
-        <EditableRecord action={updateItemFlagsAction} label={`${item.name} organisation default`} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_FLAGS, item.id, actor.personId)}>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            {FLAGS.map((f) => (
-              <Checkbox key={f.key} name={f.key} defaultChecked={f.org} label={f.label} />
-            ))}
-          </div>
-        </EditableRecord>
+        <RecordSummary rows={FLAGS.map((f) => ({ label: f.label, value: yesNo(f.org) }))} />
+        {!may.flags && <p className="text-sm text-neutral-600 dark:text-neutral-400">Only a manager or admin can change these.</p>}
 
         {/* T-638 (Ian, 25 Nov): the price a commissary charges stores lives here, on the Wholesale row; Commissary -> Catalogue only reads it. */}
         <div id="price-to-stores" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
@@ -209,7 +364,7 @@ export default async function ItemDetailPage({
             </>
           ) : (
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Applies once &ldquo;Sold to other stores or buyers (wholesale)&rdquo; is ticked above.
+              Applies once &ldquo;Sold to other stores or buyers (wholesale)&rdquo; is ticked in Edit.
             </p>
           )}
         </div>
@@ -286,7 +441,7 @@ export default async function ItemDetailPage({
                   <DisclosureCard
                     id={`sell-${s.storeId}`}
                     title={s.storeName}
-                    action="Change"
+                    action="Set for this store"
                     open={typedFor(sp, ITEM_STORE_SELLABILITY, s.storeId, actor.personId) !== null}
                     meta={`uses the default · here: ${soldAsLabel(s.resolved)}`}
                   >
@@ -327,122 +482,24 @@ export default async function ItemDetailPage({
         )}
       </section>
 
-      {/* T-383 R6. Rename: name and code, super-admin only; the domain (`renameItem`) is the enforcement. */}
-      {/* T-599 S4: one "About this item" card; the five blocks keep their own EditableRecord and are divided by a rule, not boxed. */}
+      {/* T-599 S4 / T-689 S1: one "About this item" card, read-only. Every change goes through the one Edit button beside the name. */}
       <section aria-label="About this item" className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="font-medium">About this item</h2>
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium">Name and code</h3>
-        {mayApproveItem ? (
-          <EditableRecord action={renameItemAction} rules={ITEMS_RENAME_RULES} label={item.name} summary={nameCodeSummary} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_RENAME, item.id, actor.personId)}>
-            <FormGrid>
-              <Field rule={ITEMS_RENAME_RULES.name} width="name" label="Name">
-                <Input {...nativeAttrs(ITEMS_RENAME_RULES.name)} id="rename-name"  type="text"  defaultValue={item.name} className="w-full" />
-              </Field>
-              <Field rule={ITEMS_RENAME_RULES.code} width="code" label="Code">
-                <Input {...nativeAttrs(ITEMS_RENAME_RULES.code)}  type="text"  defaultValue={item.code} className="w-full" />
-              </Field>
-              {/* T-386 R10 (q4): the code stays on rename; the tick offers the new suggestion. */}
-              <ItemCodeField
-                nameInputId="rename-name"
-                mode="rename"
-                canOverride
-                currentCode={item.code}
-                itemId={item.id}
-                suggestAction={suggestItemCodeAction}
-              />
-            </FormGrid>
-            <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
-              Past records keep pointing at this item and show its new name. To replace an item measured in the wrong
-              unit: rename this one (for example add &quot;(old)&quot;), add the replacement with the old name, then
-              retire this one.
-            </p>
-          </EditableRecord>
-        ) : (
-          <>
-            <RecordSummary rows={nameCodeSummary} />
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              Only a super-admin can rename, retire or restore an item.
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* T-502 S1/S2. The expense category this item is bought under, so cost drivers read Group -> Category -> Item. Admin sets it. */}
-      <div id="category" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-        <h3 className="text-sm font-medium">Expense category</h3>
-        {mayKeepCatalogue ? (
-          <EditableRecord action={setItemExpenseCategoryAction} label={`${item.name} expense category`} summary={categorySummary} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_CATEGORY, item.id, actor.personId)}>
-            <FormGrid>
-              <Field width="long" label="Bought under">
-                <Select name="expenseCategoryId" defaultValue={item.expenseCategoryId ?? ''} className="w-full">
-                  <option value="">{item.isPurchasable ? 'Choose a category…' : '(none)'}</option>
-                  {categoryChoices.map((c) => (
-                    <option key={c.id} value={c.id}>{c.label}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field width="long" label="Sub-category">
-                <SubcategorySelect options={subcategoryChoices} defaultCategoryId={item.expenseCategoryId ?? ''} defaultValue={item.expenseSubcategoryId ?? ''} />
-              </Field>
-            </FormGrid>
-          </EditableRecord>
-        ) : (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {item.expenseCategoryId
-              ? `Bought under: ${categoryChoices.find((c) => c.id === item.expenseCategoryId)?.label ?? 'a retired category'}${item.expenseSubcategoryId ? ` · ${subcategoryChoices.find((s) => s.id === item.expenseSubcategoryId)?.name ?? 'a retired sub-category'}` : ''}. Only an admin can change it.`
-              : 'No expense category yet. Only an admin can set it.'}
-          </p>
-        )}
-      </div>
-
-      {/* T-502 S1. Other names people type for this item (chili / sili / siling pula). The picker finds the item by any of them. */}
-      <div id="aliases" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-        <h3 className="text-sm font-medium">Other names</h3>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Names people use for {item.name}. Each other name belongs to one item only, and cannot be the official name of another item.
-        </p>
-        {aliases.length > 0 ? (
-          <ul className="space-y-1 text-sm">
-            {aliases.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-center gap-2">
-                <span>{a.alias}</span>
-                {mayKeepCatalogue && (
-                  <form action={removeItemAliasAction}>
-                    <input type="hidden" name="itemId" value={item.id} />
-                    <input type="hidden" name="aliasId" value={a.id} />
-                    <Button type="submit" variant="ghost">Remove</Button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">No other names yet.</p>
-        )}
-        {mayKeepCatalogue && item.status !== 'merged' ? (
-          <EditableRecord action={addItemAliasAction} label={`${item.name} other name`} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_ALIAS, item.id, actor.personId)}>
-            <FormGrid>
-              <Field width="name" label="Add another name">
-                <Input name="alias" type="text" placeholder="sili" className="w-full" />
-              </Field>
-            </FormGrid>
-          </EditableRecord>
-        ) : (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">Only an admin can add or remove other names.</p>
-        )}
-      </div>
-
-      {/*
-        T-443 R1. Variations: each size is its own item (own code, stock, price history) grouped under a top-level parent. One level only;
-        the database trigger `items_variant_guard` is the rule and the domain (`setItemVariantOf`) speaks it in words. Super-admin sets it.
-      */}
-      <div id="variation" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-        <h3 className="text-sm font-medium">Variation of</h3>
+        <RecordSummary
+          rows={[
+            { label: 'Name', value: item.name },
+            { label: 'Code', value: item.code },
+            { label: 'Other names', value: aliases.map((a) => a.alias).join(', ') || null },
+            { label: 'Bought under', value: categoryLabel },
+            { label: 'Sub-category', value: subcategoryLabel },
+            { label: 'Variation of', value: parentItem ? `${parentItem.name} (${parentItem.code})` : '(none, a top-level item)' },
+            { label: 'Measured in', value: item.baseUnit },
+          ]}
+        />
         {variations.length > 0 && (
           <div className="space-y-1 text-sm">
             <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              These items are sizes or variations of {item.name}. Each keeps its own code, stock and price history.
+              These items are sizes or variations of {item.name}. Each keeps its own code, stock and price history. This item has variations, so it cannot itself be a variation. Detach them first to change that.
             </p>
             <ul className="list-inside list-disc">
               {variations.map((v) => (
@@ -455,68 +512,24 @@ export default async function ItemDetailPage({
             </ul>
           </div>
         )}
-        {mayApproveItem && item.status !== 'merged' ? (
-          variations.length > 0 ? (
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              This item has variations, so it cannot itself be a variation. Detach them first to change that.
-            </p>
-          ) : (
-            <EditableRecord action={setItemVariantOfAction} label={`${item.name} variation`} summary={variationSummary} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_VARIANT, item.id, actor.personId)}>
-              <FormGrid>
-                <Field width="long" label="Variation of">
-                  <Select name="parentId" defaultValue={item.variantOfItemId ?? ''} className="w-full">
-                    <option value="">(none, a top-level item)</option>
-                    {parentChoices.map((o) => (
-                      <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
-                    ))}
-                  </Select>
-                </Field>
-              </FormGrid>
-            </EditableRecord>
-          )
-        ) : variations.length === 0 ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            {parentItem ? 'Only a super-admin can change which item this is a variation of.' : 'No variations. Only a super-admin can group items as variations.'}
-          </p>
-        ) : null}
-      </div>
-
-      {/* T-378 R2/R4. The form shows only while the database says the item has no history; the trigger is the rule. */}
-      <div className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-        <h3 className="text-sm font-medium">Measured in</h3>
-        {unitLocked ? (
+        {unitLocked && (
           <p className="flex items-center gap-1 text-sm text-neutral-600 dark:text-neutral-400">
-            {item.baseUnit} — fixed, it already has records
+            The unit is fixed, it already has records
             <HelpTip label="Measured in">
               {"This item's unit can no longer change: it already has stock, counts, invoices, recipes, prices or orders recorded in its current unit, and changing it would re-read every one of them in the new unit."}{' '}
               It is measured in {item.baseUnit}.
             </HelpTip>
           </p>
-        ) : !mayApproveItem ? (
-          <p className="text-sm text-neutral-600 dark:text-neutral-400">
-            Only a super-admin can change an item&apos;s unit. It is measured in {item.baseUnit}.
-          </p>
-        ) : (
-          <EditableRecord action={changeItemUnitAction} rules={ITEMS_UNIT_RULES} label={`${item.name} unit`} hidden={{ itemId: item.id }} typed={typedFor(sp, ITEM_UNIT, item.id, actor.personId)}>
-            <FormGrid>
-              <Field rule={ITEMS_UNIT_RULES.baseUnit} width="short" label="Unit">
-                <Select {...nativeAttrs(ITEMS_UNIT_RULES.baseUnit)}   defaultValue={item.baseUnit} className="w-full">
-                  {BASE_UNITS.map((u) => (
-                    <option key={u} value={u}>{u}</option>
-                  ))}
-                </Select>
-              </Field>
-            </FormGrid>
-            <p className="mt-3 w-full text-xs text-neutral-500 dark:text-neutral-400">
-              Only a super-admin can change it, and only until the item has stock, counts, invoices,
-              recipes, prices or orders.
-            </p>
-          </EditableRecord>
         )}
-      </div>
+        {!may.name && <p className="text-sm text-neutral-600 dark:text-neutral-400">Only a super-admin can rename, retire or restore an item.</p>}
+        {!may.category && <p className="text-sm text-neutral-600 dark:text-neutral-400">Only an admin can change the expense category or other names.</p>}
+        {!mayApproveItem && !unitLocked && <p className="text-sm text-neutral-600 dark:text-neutral-400">Only a super-admin can change an item&apos;s unit. It is measured in {item.baseUnit}.</p>}
+        {!mayApproveItem && variations.length === 0 && (
+          <p className="text-sm text-neutral-600 dark:text-neutral-400">
+            {parentItem ? 'Only a super-admin can change which item this is a variation of.' : 'No variations. Only a super-admin can group items as variations.'}
+          </p>
+        )}
       </section>
-
-
 
         </div>}
         details={<div className="min-w-0 space-y-4">
@@ -661,14 +674,9 @@ export default async function ItemDetailPage({
               }`}
             </p>
           )}
-          {readout.activePosMaps > 0 && (
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {`${readout.activePosMaps} live POS ${readout.activePosMaps === 1 ? 'map' : 'maps'} still use it. Point them at the replacement; sales keep using up this item until its stock runs out.`}
-            </p>
-          )}
           {readout.activeMenuRules > 0 && (
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              {`${readout.activeMenuRules} menu stock ${readout.activeMenuRules === 1 ? 'rule' : 'rules'} at a store that reads its usage from the menu still use it. Switch that store back to the POS item maps before retiring.`}
+              {`${readout.activeMenuRules} menu stock ${readout.activeMenuRules === 1 ? 'rule' : 'rules'} still use it. Change the menu rule before retiring.`}
             </p>
           )}
           {readout.activeRecipes > 0 && (

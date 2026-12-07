@@ -26,6 +26,8 @@ export interface PosContextValue {
   kitchenQueue?: unknown[] | null;
   refillQueue?: unknown[] | null;
   refillTables?: unknown[] | null;
+  /** T-681 S3: the pending change requests (full rows for the cashier, {sessionId, kind} for a server's badges); null for anyone else. */
+  changeRequests?: unknown[] | null;
   /** T-654 S2: today's sold-out marks of this store: the state poll's list while online, the cached snapshot's offline. Empty when there are none. */
   soldOut?: readonly { menuItemId: string; variantId: string | null }[];
   /** The POS words this person holds now (the offline cashier's own list while one is signed in offline). */

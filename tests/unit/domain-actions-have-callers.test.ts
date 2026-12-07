@@ -89,6 +89,34 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  recordSalaryAdvanceAgreement:
+    'INTERNAL — T-678: `recordSalaryAdvance` (packages/domain/src/salary-advance) calls it in the same transaction as the disbursement; the screen /salary-advances calls `recordSalaryAdvance`, so this is not a screen action of its own.',
+  cancelSalaryAdvanceAgreement:
+    'INTERNAL — T-678: `voidSalaryAdvance` (packages/domain/src/salary-advance) calls it in the same transaction as the reversal; the screen /salary-advances calls `voidSalaryAdvance`, so this is not a screen action of its own.',
+  saveRunAdvanceAmounts:
+    'INTERNAL — T-678: `postPayRun` (packages/domain/src/payroll) calls it right after it inserts the run; the screen /payroll calls `postPayRun`, so this is not a screen action of its own.',
+  addItemAlias:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  changeItemBaseUnit:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  removeItemAlias:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  renameItem:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemExpenseCategory:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemVariantOf:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateItem:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setAssetInService:
+    'INTERNAL — T-689 S2: saveAsset (packages/domain/src/fixed-assets/save-asset.ts), the one save behind the Edit asset button (saveAssetAction in apps/erp/src/app/fixed-assets/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateAssetTerms:
+    'INTERNAL — T-689 S2: saveAsset (packages/domain/src/fixed-assets/save-asset.ts), the one save behind the Edit asset button (saveAssetAction in apps/erp/src/app/fixed-assets/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setStoreStockModel:
+    'INTERNAL — T-689 S2: saveStore (packages/domain/src/stores/save-store.ts), the one save behind the Edit store button (saveStoreAction in apps/erp/src/app/admin/stores/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateStoreDetails:
+    'INTERNAL — T-689 S2: saveStore (packages/domain/src/stores/save-store.ts), the one save behind the Edit store button (saveStoreAction in apps/erp/src/app/admin/stores/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
   lowerStockForSale:
     'INTERNAL — T-673 S1: completeSale (the POS sale, reached by the tablet inbox) is its only caller, in the same transaction as the sale, after record_sale was authorized there; it is deliberately not exported from the domain barrel, so no screen can call it.',
   acknowledgeFaceNotice:
@@ -173,17 +201,7 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — `createSalesDay` (`sales-days/create.ts:87`) and `editSalesDay` (`sales-days/edit.ts:45`) call it (T-375 S3, R13) ' +
     'to refuse typed figures on a store linked to POS. A gate inside those two, not a human boundary of its own.',
 
-  // ---- T-550 — the POS usage pull and POS item mapping pages are retired (row 452); the domain and the data stay ----
-  buildPlan:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  finalizeSections:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  upsertPosItemMap:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  requestMap:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  decideMapRequest:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
+  // ---- T-550 / T-685: buildPlan, finalizeSections, upsertPosItemMap, requestMap and decideMapRequest were exempted here; T-685 deleted them with the v1 pull and item map ----
   getStoreChannelSettlementConfig:
     'UNWIRED — T-592 R4=A (Ian, 17 Nov 2026): the settlement wiring left the sales-channels page; nothing reads it, DB data and domain kept until a real reader (the wastage email) is built.',
   saveStoreChannelSettlement:
@@ -352,6 +370,12 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-525: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll, each read only for a person who holds its capability; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
   listRefillableTables:
     'INTERNAL — T-529: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll (`refillTables`), only for a person who holds request_pos_refill or confirm_pos_heads; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
+  listPendingChangeRequests:
+    "INTERNAL — T-681 S3: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll (`changeRequests`: the cashier's full list for a person who holds record_sale, a bare {sessionId, kind} badge for one who only asks for refills); the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.",
+  listPendingChangeKinds:
+    "INTERNAL — T-681 audit M5: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll (`changeRequests`) for a person who holds request_pos_refill but not record_sale: a bare {sessionId, kind} badge per waiting request, no names or values; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.",
+  swapPackage:
+    "INTERNAL — T-681 S4: `decideChange` (packages/domain/src/pos/change-requests.ts) calls it when a cashier approves a package change, inside the same transaction as the request's decision; the screen is the cashier's Approve button (decideChangeAction in apps/erp/src/app/pos/refills/actions.ts), so this is not a screen action of its own.",
   listRefillQueue:
     'INTERNAL — T-525: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll, each read only for a person who holds its capability; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
   listPosQuarantine:

@@ -123,9 +123,7 @@ function form(fields: Record<string, string>): FormData {
 }
 
 let ItemDetailPage: typeof import('../../src/app/items/[id]/page').default;
-// `renameItemAction` does not exist at HEAD: typed loosely so each test fails on its BEHAVIOUR (TypeError), not at import.
 let actions: typeof import('../../src/app/items/actions') & {
-  renameItemAction: (fd: FormData) => Promise<void>;
   setItemStatusAction: (fd: FormData) => Promise<void>; // T-383 S2a: does not exist at HEAD
 };
 
@@ -191,9 +189,8 @@ describe('W1 - the Name and code form is drawn only for who may use it', () => {
         const html = await detailHtmlAs(f[who], id);
         expect(inputTag(html, 'name')).toBeNull();
         expect(html).not.toMatch(/>Rename</);
-        // 2026-10-09, T-384 sweep fallout: the page now carries other EditableRecords (unit, organisation default), so
-        // "no Edit button" is scoped to the RENAME record, whose label is exactly the item name.
-        expect(html).not.toMatch(/aria-label="Edit Coke 1\.5"/);
+        // T-689 S1: the item has ONE Edit button now (flags, category ... for who may); this person gets it WITHOUT a name or code field.
+        expect(inputTag(html, "code")).toBeNull();
         expect(decode(html)).toContain(NOT_SUPER_ADMIN);
       },
       60_000,
@@ -201,17 +198,17 @@ describe('W1 - the Name and code form is drawn only for who may use it', () => {
   }
 });
 
-describe('W2 - renameItemAction', () => {
+describe('W2 - saveItemAction', () => {
   it(
-    'W2: super-admin -> ok "Renamed." and the row is renamed; the same values again -> ok "Nothing to change." Red today: renameItemAction is not a function',
+    'W2: super-admin -> ok "Saved: Name, Code." and the row is renamed; the same values again -> ok "Nothing to change." Red today: saveItemAction is not a function',
     async () => {
       const f = await fixture('w2a');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const to = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
-      expect(param(to, 'ok')).toBe('Renamed.');
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
+      expect(param(to, 'ok')).toBe('Saved: Name, Code.');
       expect(await rowOf(id)).toEqual({ name: 'Coke 1.5 (old)', code: 'CK1O-001' });
-      const again = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
+      const again = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
       expect(param(again, 'ok')).toBe('Nothing to change.');
     },
     60_000,
@@ -224,9 +221,9 @@ describe('W2 - renameItemAction', () => {
       await insertItem(f, 'Pepsi 1.5', 'PEPS-001');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const byName = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'pepsi 1.5', code: 'CK15-001' })));
+      const byName = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'pepsi 1.5', code: 'CK15-001' })));
       expect(param(byName, 'error')).toBe(DUP_NAME);
-      const byCode = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5', code: 'PEPS-001' })));
+      const byCode = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5', code: 'PEPS-001' })));
       expect(param(byCode, 'error')).toMatch(/^PEPS-001 cannot be used: /);
       expect(await rowOf(id)).toEqual({ name: 'Coke 1.5', code: 'CK15-001' });
     },
@@ -239,9 +236,9 @@ describe('W2 - renameItemAction', () => {
       const f = await fixture('w2c');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       ACTOR_HOLDER.actor = f.superAdmin;
-      const n = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: '   ', code: 'CK15-001' })));
+      const n = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: '   ', code: 'CK15-001' })));
       expect(param(n, 'error')).toBe(BLANK_NAME);
-      const c = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5', code: '' })));
+      const c = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5', code: '' })));
       expect(param(c, 'error')).toBe(BLANK_CODE);
       expect(await rowOf(id)).toEqual({ name: 'Coke 1.5', code: 'CK15-001' });
     },
@@ -256,7 +253,7 @@ describe('W2 - renameItemAction', () => {
         expect(await holdsApproveItem(f, f[who]), `${who} must lack approve_item`).toBe(false);
         const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
         ACTOR_HOLDER.actor = f[who];
-        const to = await redirectOf(() => actions.renameItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
+        const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, name: 'Coke 1.5 (old)', code: 'CK1O-001' })));
         expect(param(to, 'error')).toBe(NOT_SUPER_ADMIN);
         expect(await rowOf(id)).toEqual({ name: 'Coke 1.5', code: 'CK15-001' });
       },
@@ -324,18 +321,13 @@ async function otherStore(f: Fixture, name: string): Promise<string> {
   const [s] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${uid('st')}, ${name}) returning id`;
   return s!.id;
 }
-async function liveMap(f: Fixture, itemId: string): Promise<void> {
-  await sql`
-    insert into pos_item_maps (org_id, store_id, pos_item_key, pos_item_name, mode, item_id, quantity_per_sale, status, created_by)
-    values (${f.orgId}, ${f.storeId}, ${uid('pk')}, 'POS Coke', 'direct', ${itemId}, 1, 'active', ${f.superAdmin.personId})`;
-}
 const statusOf = async (id: string) => (await sql<{ status: string }[]>`select status from items where id = ${id}`)[0]!.status;
 const retireAudit = (id: string) =>
   sql<{ action: string }[]>`select action from audit_log where entity = 'items' and entity_id = ${id} and action in ('retire_item','restore_item') order by occurred_at, id`;
 
 describe('W4 - the Retire section', () => {
   it(
-    'W4 (super-admin, active item): with +5 at one store, +3 then -3 at another (net zero) and one live POS map, the section lists the first store with its quantity and unit, the map line with the B2 wording, and not the net-zero store; it carries the explanatory line, a Retire button, and a hidden status=inactive. Killing mutants: readout without HAVING (the net-zero store appears); POS-map line wording; drop the gate (W4 manager leg). Red today: no Retire section',
+    'W4 (super-admin, active item): with +5 at one store, +3 then -3 at another (net zero) (T-685: the readout no longer counts POS maps), the section lists the first store with its quantity and unit, the map line with the B2 wording, and not the net-zero store; it carries the explanatory line, a Retire button, and a hidden status=inactive. Killing mutants: readout without HAVING (the net-zero store appears); POS-map line wording; drop the gate (W4 manager leg). Red today: no Retire section',
     async () => {
       const f = await fixture('w4');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
@@ -343,7 +335,6 @@ describe('W4 - the Retire section', () => {
       await stockAt(f, f.storeId, id, '5');
       await stockAt(f, zulu, id, '3');
       await stockAt(f, zulu, id, '-3');
-      await liveMap(f, id);
       expect(await holdsApproveItem(f, f.superAdmin)).toBe(true);
       const html = decode(await detailHtmlAs(f.superAdmin, id));
       expect(html).toMatch(/Still holds stock at: Store \(5(\.0+)? kg\)/);
@@ -353,9 +344,7 @@ describe('W4 - the Retire section', () => {
       expect(retireStart).toBeGreaterThan(-1);
       const retireSection = html.slice(retireStart, html.indexOf('</section>', retireStart));
       expect(retireSection).not.toContain('Zulu');
-      expect(html).toMatch(
-        /1 live POS maps? still use it\. Point them at the replacement; sales keep using up this item until its stock runs out./,
-      );
+      expect(html).not.toMatch(/live POS maps? still use it/); // T-685: the readout no longer counts POS maps
       expect(html).not.toMatch(/live recipes? still use it/);
       expect(html).toContain(
         'Retiring keeps every record. It can no longer be ordered, received, priced, mapped to a POS item or put on a new recipe. Stock already on hand can still be used, wasted, moved and counted until it runs out. You can restore it.',
@@ -514,20 +503,18 @@ describe('W5c - a malformed status is refused, never coerced', () => {
 
 describe('W4c - the other readout lines', () => {
   it(
-    'W4c: an item used by one active recipe and two active POS maps shows "1 live recipe still use it" and the plural "2 live POS maps still use it". Killing mutants: break either line in page.tsx (drop the recipe line; singular-only wording). Red today only if page.tsx is broken',
+    'W4c: an item used by one active recipe shows "1 live recipe still use it" and no POS-map line (T-685). Killing mutants: break either line in page.tsx (drop the recipe line; singular-only wording). Red today only if page.tsx is broken',
     async () => {
       const f = await fixture('w4c2');
       const id = await insertItem(f, 'Coke 1.5', 'CK15-001');
       const other = await insertItem(f, 'Other', 'OTHR-001');
-      await liveMap(f, id);
-      await liveMap(f, id);
       const [r] = await sql<{ id: string }[]>`
         insert into production_recipes (org_id, name, output_item_id, output_quantity, created_by)
         values (${f.orgId}, ${uid('recipe')}, ${other}, 1, ${f.superAdmin.personId}) returning id`;
       await sql`insert into production_recipe_lines (recipe_id, item_id, quantity, unit) values (${r!.id}, ${id}, 1, 'kg')`;
       const html = decode(await detailHtmlAs(f.superAdmin, id));
       expect(html).toMatch(/1 live recipes? still use it\./);
-      expect(html).toMatch(/2 live POS maps still use it\./);
+      expect(html).not.toMatch(/live POS maps? still use it/);
     },
     60_000,
   );

@@ -189,6 +189,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
     kitchenQueue: state.body?.kitchenQueue ?? null,
     refillQueue: state.body?.refillQueue ?? null,
     refillTables: state.body?.refillTables ?? null,
+    changeRequests: state.body?.changeRequests ?? null,
     // the poll's list while it answers, the cached snapshot's otherwise; either is dropped when it belongs to a business day the tablet's own clock has left behind
     soldOut: state.body?.soldOut
       ? marksHoldingNow(state.body.soldOut, state.body.soldOutDate, clockAt ?? Date.now(), sync.ordersSnapshot?.businessDayStartHour)

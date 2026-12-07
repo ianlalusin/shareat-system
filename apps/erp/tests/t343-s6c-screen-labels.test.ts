@@ -289,18 +289,12 @@ vi.mock('../src/app/items/actions', () => ({
   requestItemAction: vi.fn(),
   clearStoreSellabilityAction: vi.fn(),
   setStoreSellabilityAction: vi.fn(),
-  updateItemFlagsAction: vi.fn(),
-  changeItemUnitAction: vi.fn(),
-  renameItemAction: vi.fn(),
+  saveItemAction: vi.fn(),
   setItemStatusAction: vi.fn(),
   suggestItemCodeAction: vi.fn(),
   // T-443
   dismissDuplicatePairAction: vi.fn(),
   undoDuplicateDismissalAction: vi.fn(),
-  setItemVariantOfAction: vi.fn(),
-  addItemAliasAction: vi.fn(),
-  removeItemAliasAction: vi.fn(),
-  setItemExpenseCategoryAction: vi.fn(),
   // T-638: the price-to-stores form's two actions (imported by ItemPricingFields).
   setItemPricingAction: vi.fn(),
   previewItemPricingAction: vi.fn(),
@@ -788,7 +782,7 @@ describe('OW1 — a recent platform_paid row shows "Platform paid"; a null-dispo
     // resolved, so both land in "Recent history" — its Disposition <td> is the only column on this
     // page sharing this exact class string (the OPEN table's Order-ref column shares it too, but
     // this fixture's `open: []` keeps that table off the page).
-    const dispositionCells = [...html.matchAll(/<td class="px-3 py-2 text-neutral-600 dark:text-neutral-400">([\s\S]*?)<\/td>/g)].map(
+    const dispositionCells = [...html.matchAll(/<td class="px-4 py-2 text-neutral-600 dark:text-neutral-400">([\s\S]*?)<\/td>/g)].map(
       (m) => stripTags(m[1]!),
     );
     expect(dispositionCells, 'expected one Disposition cell per recent row').toHaveLength(2);

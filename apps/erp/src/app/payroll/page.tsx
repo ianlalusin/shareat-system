@@ -56,6 +56,11 @@ export default async function PayrollPage({
   searchParams: Promise<SearchParams>;
 }) {
   const sp = await withFlash(searchParams);
+  // T-678 R7: the amount boxes ride on the address as adv_<personId>=<amount> (the preview is a GET, so Update preview and a bookmark both work).
+  const advanceAmounts: Record<string, string> = {};
+  for (const [k, v] of Object.entries(sp as Record<string, unknown>)) {
+    if (k.startsWith('adv_') && typeof v === 'string' && v.trim() !== '') advanceAmounts[k.slice(4)] = v.trim();
+  }
   const { actor, refusal } = await requirePageAccess('/payroll');
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if (refusal) return refusal;
@@ -86,7 +91,7 @@ export default async function PayrollPage({
   const periodEnd = (picked[1] || sp.end || fallback.end) as string;
 
   const [{ preview: pv, error: previewError }, roster, runs, accounts] = await Promise.all([
-    preview(actor.orgId, actor, { storeId, periodStart, periodEnd }),
+    preview(actor.orgId, actor, { storeId, periodStart, periodEnd, advanceAmounts }),
     rosterFor(actor, storeId),
     runsFor(actor, storeId),
     cashAccountsFor(actor, storeId),
@@ -174,7 +179,7 @@ export default async function PayrollPage({
           action={null}
           meta={`Shift ${cfg.requiredHoursPerShift}h · overtime ${cfg.overtimeMode === 'fixed' ? `${peso(Number(cfg.overtimeFixedHourly ?? 0))} / hour, flat` : `×${cfg.overtimeMultiplier}`} · ${cfg.payrollPeriodType === 'semi_monthly' ? 'twice a month' : cfg.payrollPeriodType}`}
         >
-          <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
             <dt className="text-neutral-500">Shift</dt>
             <dd><b className="text-neutral-700 dark:text-neutral-300">{cfg.requiredHoursPerShift}h</b></dd>
             <dt className="text-neutral-500">Overtime</dt>
@@ -222,7 +227,7 @@ export default async function PayrollPage({
 
       {/* ------------------------------------------------------------------ the preview */}
       {pv && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-medium">
               {formatBusinessDayLong(periodStart)} to {formatBusinessDayLong(periodEnd)}
@@ -307,7 +312,7 @@ export default async function PayrollPage({
           )}
 
           {pv.slips.length === 0 ? (
-            <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+            <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
               Nothing is payable in this period. No attendance or leave in these dates produced a payslip.
             </p>
           ) : (
@@ -382,38 +387,91 @@ export default async function PayrollPage({
             </Table>
           )}
 
-          {pv.slips.length > 0 && pv.unratedEmployments.length === 0 && (
-            <form
-              action={postPayRunAction}
-              className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-4 dark:border-neutral-800"
-            >
-              <input type="hidden" name="storeId" value={storeId} />
-              <input type="hidden" name="periodStart" value={periodStart} />
-              <input type="hidden" name="periodEnd" value={periodEnd} />
-              <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-                <span className={LABEL}>Pay from</span>
-                <Select name="moneyAccountId" className="w-full">
-                  {accounts.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <Input name="notes" placeholder="Notes (optional)" className="min-w-0 flex-1 basis-48" />
-              <Button type="submit" variant="primary">
-                Post {pv.slips.length} {pv.slips.length === 1 ? 'payslip' : 'payslips'}
-              </Button>
-            </form>
-          )}
+          {/* M4: the amount boxes are INSIDE the Post form whenever Post is offered, so what the manager typed is what posts (typing 0 and pressing Post without
+              "Update preview" posts 0, audited typed:true). Update preview is the same form sent as a GET (it only reads). When Post is not offered the boxes stand in their own GET form. */}
+          {(() => {
+            const postable = pv.slips.length > 0 && pv.unratedEmployments.length === 0;
+            const boxes =
+              pv.advanceBoxes.length > 0 ? (
+                <div className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800" data-advance-boxes>
+                  <h3 className="text-sm font-medium">Salary advances to take from this pay</h3>
+                  <p className="text-xs text-muted">
+                    Each box starts at the lower of what the person owes and 20% of their pay. Type any amount from 0 up to what they owe. What is in the box when you press Post is what is taken and saved with this run. A payslip never goes below zero: if the pay is smaller, less is taken and the rest stays owed.
+                  </p>
+                  <ul className="space-y-2">
+                    {pv.advanceBoxes.map((b) => (
+                      <li key={b.personId} className="flex flex-wrap items-end gap-4">
+                        <span className="min-w-0 flex-1 basis-40 text-sm">
+                          {b.personName}
+                          <span className="block text-xs text-muted">owes {peso(Number(b.owed))} · taking {peso(Number(b.taken))} now</span>
+                        </span>
+                        <label className="flex flex-col gap-2">
+                          <span className={LABEL}>Amount to take</span>
+                          <input
+                            name={`adv_${b.personId}`}
+                            inputMode="decimal"
+                            defaultValue={String(b.typed ?? b.suggested)}
+                            aria-label={`Advance to take from ${b.personName}`}
+                            className="w-full sm:min-w-32 sm:flex-1 rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
+                          />
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  <Button type="submit" variant="secondary" icon={null} formMethod="get" formAction="/payroll" formNoValidate>
+                    Update preview
+                  </Button>
+                </div>
+              ) : null;
+            const previewKeys = (
+              <>
+                <input type="hidden" name="store" value={storeId} />
+                <input type="hidden" name="start" value={periodStart} />
+                <input type="hidden" name="end" value={periodEnd} />
+              </>
+            );
+            if (!postable) {
+              return boxes ? (
+                <form method="get">
+                  {previewKeys}
+                  {boxes}
+                </form>
+              ) : null;
+            }
+            return (
+              <form action={postPayRunAction} className="space-y-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+                <input type="hidden" name="storeId" value={storeId} />
+                <input type="hidden" name="periodStart" value={periodStart} />
+                <input type="hidden" name="periodEnd" value={periodEnd} />
+                {previewKeys}
+                {boxes}
+                <div className="flex flex-wrap items-end gap-4">
+                  <label className="flex min-w-0 flex-1 basis-48 flex-col gap-2">
+                    <span className={LABEL}>Pay from</span>
+                    <Select name="moneyAccountId" className="w-full">
+                      {accounts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </label>
+                  <Input name="notes" placeholder="Notes (optional)" className="min-w-0 flex-1 basis-48" />
+                  <Button type="submit" variant="primary">
+                    Post {pv.slips.length} {pv.slips.length === 1 ? 'payslip' : 'payslips'}
+                  </Button>
+                </div>
+              </form>
+            );
+          })()}
         </section>
       )}
 
       {/* ------------------------------------------------------------------ history */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
             No pay run yet at this store. Posting a preview creates the first run.
           </p>
         ) : (
@@ -470,7 +528,7 @@ export default async function PayrollPage({
       </section>
 
       {/* ------------------------------------------------------------------ rates */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div className="flex items-center gap-1">
           <h2 className="text-sm font-medium">Pay rates</h2>
           <HelpTip label="Pay rates">

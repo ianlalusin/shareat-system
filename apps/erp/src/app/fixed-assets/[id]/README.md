@@ -18,7 +18,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `setAssetInServiceAction`, `updateTermsAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- Submitted forms invoke `saveAssetAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Loads screen/report data through `getAsset`, `listStores`.
 
 ## Verification

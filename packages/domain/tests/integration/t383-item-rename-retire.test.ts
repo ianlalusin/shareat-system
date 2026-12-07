@@ -39,7 +39,7 @@ const renameItem = (domain as unknown as {
 const setItemStatus = (domain as unknown as {
   setItemStatus: (tx: Tx | null, actor: Actor, input: { itemId: string; status: 'active' | 'inactive' }) => Promise<{ changed: boolean }>;
 }).setItemStatus;
-type Readout = { onHand: { storeName: string; quantity: string }[]; activePosMaps: number; activeRecipes: number };
+type Readout = { onHand: { storeName: string; quantity: string }[]; activeRecipes: number };
 const retireReadout = (tx: Tx, orgId: string, itemId: string): Promise<Readout> =>
   (itemsRepo as unknown as { retireReadout: (tx: Tx, orgId: string, itemId: string) => Promise<Readout> }).retireReadout(tx, orgId, itemId);
 
@@ -492,7 +492,7 @@ describe('S - setItemStatus (retire / restore)', () => {
 
 describe('S6 - itemsRepo.retireReadout', () => {
   it(
-    'S6: item with +5 at store A, +3 then -3 at store B (net zero), one active and one inactive POS map, an active recipe using it on two lines, an inactive recipe using it, and an active recipe that outputs it: onHand is only store A with "5.000", activePosMaps 1, activeRecipes 2 (DISTINCT: the two-line recipe counts once; the inactive one not). Another org\'s movement, map and recipe pointing at the same item are not counted. Killing mutants: drop HAVING <> 0 (store B appears); drop the map status filter (2); count(*) not DISTINCT (3); drop the recipe status filter (3); drop an org filter (red); drop the output leg (1). Red today: retireReadout is not a function',
+    'S6: item with +5 at store A, +3 then -3 at store B (net zero), one active and one inactive POS map, an active recipe using it on two lines, an inactive recipe using it, and an active recipe that outputs it: onHand is only store A with "5.000", activeRecipes 2 (T-685: the readout no longer counts POS maps) (DISTINCT: the two-line recipe counts once; the inactive one not). Another org\'s movement, map and recipe pointing at the same item are not counted. Killing mutants: drop HAVING <> 0 (store B appears); drop the map status filter (2); count(*) not DISTINCT (3); drop the recipe status filter (3); drop an org filter (red); drop the output leg (1). Red today: retireReadout is not a function',
     async () => {
       const f = await fixture('s6');
       const storeB = await addStore(f.orgId, 'Store Bravo');
@@ -526,7 +526,6 @@ describe('S6 - itemsRepo.retireReadout', () => {
 
       const out = await asOrg(f.orgId, (tx) => retireReadout(tx, f.orgId, id));
       expect(out.onHand).toEqual([{ storeName: 'Store s6', quantity: '5.000' }]);
-      expect(Number(out.activePosMaps)).toBe(1);
       expect(Number(out.activeRecipes)).toBe(2);
     },
     60_000,
@@ -539,7 +538,6 @@ describe('S6 - itemsRepo.retireReadout', () => {
       const id = await newNamed(f, 'Coke 1.5', 'CK15-001');
       const out = await asOrg(f.orgId, (tx) => retireReadout(tx, f.orgId, id));
       expect(out.onHand).toEqual([]);
-      expect(Number(out.activePosMaps)).toBe(0);
       expect(Number(out.activeRecipes)).toBe(0);
     },
     30_000,

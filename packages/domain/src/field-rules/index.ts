@@ -13,6 +13,7 @@ export * from './staff';
 export * from './attendance';
 export * from './prepaid';
 export * from './cash-requests';
+export * from './salary-advances';
 export * from './customers';
 export * from './expenses';
 export * from './trade';

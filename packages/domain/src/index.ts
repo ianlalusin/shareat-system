@@ -7,6 +7,8 @@ export * from './shared/constraint-refusals';
  *  action so the two cannot disagree about what a document allows. */
 export * from './shared/money-lines';
 export * from './shared/refusal'; // T-343 S5.0
+export * from './shared/field-refusal'; // T-689
+export * from './items/save-item'; // T-689
 export * from './shared/field-rules-assert'; // T-440 (server half; the client-safe rules are `@shareat/domain/field-rules`)
 export * from './ledger/post-entry';
 export * from './ledger/inter-store';
@@ -31,6 +33,7 @@ export * from './prepaid';
 export * from './scheduler';
 export * from './scheduler/lobby-nightly';
 export * from './payroll';
+export * from './salary-advance';
 export * from './remittance';
 export * from './till';
 export * from './files';
@@ -79,7 +82,6 @@ export * from './deliveries/documents';
 export * from './deliveries/inter-entity';
 export * from './stock/usage-records';
 export * from './stock/usage-tolerance';
-export * from './stock/usage-auto-post';
 export * from './stock/usage-check-report';
 export * from './stock/count-workflow';
 export * from './commissary/outcome';
@@ -106,8 +108,6 @@ export * from './production/unit-conversion';
 export * from './production/cook-usage-view';
 // T-177 — POS item mapping and the daily usage pull.
 export * from './pos/plan';
-export * from './pos/item-map';
-export * from './pos/usage-pull';
 export * from './pos/depletion-source';
 export { storeLowersStockToday, saleStockStatus, stockLoweringToday, type SaleStockStatus } from './pos/sale-usage';
 // T-524 — the POS v2 domain (stands, orders, kitchen, per-line discounts, pay with a server recompute).
@@ -137,6 +137,7 @@ export * from './wastage/orders';
 export * from './wastage/settlement-match';
 // T-222 — store creation and management.
 export * from './stores/service';
+export * from './stores/save-store'; // T-689 S2
 
 // T-215 — expense budgets: the envelope, its cap, and the reissue schedule. Nothing posts.
 export * from './budgets';

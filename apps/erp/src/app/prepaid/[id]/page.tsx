@@ -68,8 +68,8 @@ export default async function PrepaidItemPage({
   return (
     <Page view="detail" density="table">
       <div>
-        <Link href="/prepaid" className={NAV_LINK}>
-          ← Prepaid expenses
+        <Link data-screen-return href="/prepaid" className={NAV_LINK}>
+          Prepaid expenses
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{item.name}</h1>
         <PageDescription>

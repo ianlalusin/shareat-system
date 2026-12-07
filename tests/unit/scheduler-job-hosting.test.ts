@@ -122,7 +122,10 @@ const NAMED_PLATFORM_JOB: Record<string, string> = {
 // alongside DEF-299's own new unit pair — deleted per this file's own "no exemption outlives its
 // reason" test below, exactly as T-273's commit message said it would be: "that is the whole point
 // of the exemption being a confession rather than a setting."
-const EXEMPT_FROM_UNITS: Record<string, string> = {};
+const EXEMPT_FROM_UNITS: Record<string, string> = {
+  // T-685: the usage auto-post was retired with the v1 POS pull. Its script and its unit pair are deleted; the name stays in SCHEDULER_JOBS only because scheduler_runs_job_check lists it.
+  'usage-auto-post': 'RETIRED by T-685 (5 Dec 2026): the v1 POS usage pull is gone, so there is no draft to auto-post; script and unit pair deleted, the job name kept for the database check constraint.',
+};
 
 function unitBasenames(ext: 'service' | 'timer'): string[] {
   return readdirSync(OPS_DIR)
@@ -220,19 +223,10 @@ describe('T-273 — every scheduler job is hosted by a docs/ops/ unit pair, or a
   });
 });
 
-describe('T-401 S6 A1 - the usage auto-post is a registered, hosted job (red until built)', () => {
-  it('usage_auto_post is in SCHEDULER_JOBS (so it writes a scheduler_runs row). Mutant: left out of the registry', () => {
+describe('T-685 - the usage auto-post is retired: still named for the database, hosted nowhere', () => {
+  it('usage_auto_post stays in SCHEDULER_JOBS (scheduler_runs_job_check lists it) but has no unit pair and no script', () => {
     expect(SCHEDULER_JOBS as readonly string[]).toContain('usage_auto_post');
-  });
-
-  it('shareat-usage-auto-post.service runs `npm run usage-auto-post`; the .timer fires daily at 14:05 Asia/Manila (after the 14:00 deadline), persistent', () => {
-    const service = path.join(OPS_DIR, 'shareat-usage-auto-post.service');
-    const timer = path.join(OPS_DIR, 'shareat-usage-auto-post.timer');
-    expect(existsSync(service), 'shareat-usage-auto-post.service exists').toBe(true);
-    expect(existsSync(timer), 'shareat-usage-auto-post.timer exists').toBe(true);
-    expect(readFileSync(service, 'utf8')).toMatch(/^ExecStart=.*npm run usage-auto-post\s*$/m);
-    const t = readFileSync(timer, 'utf8');
-    expect(t, 'daily at 14:05 Manila').toMatch(/^OnCalendar=\*-\*-\* 14:05:00 Asia\/Manila\s*$/m);
-    expect(t).toMatch(/^Persistent=true\s*$/m);
+    expect(existsSync(path.join(OPS_DIR, 'shareat-usage-auto-post.service'))).toBe(false);
+    expect(existsSync(path.join(OPS_DIR, 'shareat-usage-auto-post.timer'))).toBe(false);
   });
 });

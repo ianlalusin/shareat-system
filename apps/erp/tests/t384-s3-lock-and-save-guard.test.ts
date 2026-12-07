@@ -35,6 +35,8 @@ const rel = (f: string) => relative(APP_ROOT, f).replace(/\\/g, '/');
 
 /** Files whose raw record-bound form is deliberate. Each needs a reason. Empty at the end of S3b. */
 const EXEMPT: Record<string, string> = {
+  // T-678 (NEEDS BOSS APPROVAL, same precedent as money-transfers/RecordTransferForm.tsx and TillsSection): the record-advance and cash-repayment forms are ADD forms (hidden store, person and request ids; the only prefilled value is the default pay-from account), and the limits form is one small per-store settings block saved with one click and audited; none is an edit-in-place record.
+  'salary-advances/page.tsx': 'T-678: add forms with hidden request ids, and a per-store limits block saved on its own; not an edit-in-place record',
   // T-546 (BOSS approved): the Cash registers cards (T-582; were a table). One small settings block per cash register (its tablet; its paper and copies), each saved on its own with one click and audited; locking a block behind Edit would add a tap to a two-control setting.
   'admin/pos-tablets/TillsSection.tsx': 'T-546: per-cash-register settings blocks saved one at a time, not an edit-in-place record',
   // T-622 (BOSS approved 21 Nov 2026, same precedent as TillsSection): the Add / Change discount window. Change is already behind its own button and modal (T-448), the name is locked, and the only hidden id is the store; the prefilled value is the one preset being changed. The edit-in-place Change / Apply shape would add a tap to a one-value edit.
@@ -67,6 +69,8 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Record advance': 'T-678 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026: no approval step, the cashier or manager records it as the cash leaves): pays a colleague a salary advance from the till (money out of the drawer) and posts salary_advance.disbursement with its deduction agreement in one transaction; a double tap pays once; audited',
+  'Record repayment': 'T-678 (NEEDS BOSS APPROVAL): a manager records a colleague paying an advance back in cash (Dr the account, Cr 1230; never above what is owed; audited salary_advance.repaid_cash)',
   'Deduct': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager decides a short whole day within the store confirm threshold: the short minutes come off that day pay (an attendance adjustment, audited with who and when; refused in the domain without manage_attendance at the store). Its pair is Approve early out.',
   'Approve early out': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager approves an early out on a short whole day within the store confirm threshold, so the day is paid in full (an attendance adjustment, audited; refused in the domain without manage_attendance at the store). Its pair is Deduct.',
   'Available again': 'T-654 S2 (NEEDS BOSS APPROVAL): puts one "sold out today" mark back on sale at a store (it ends a one-day mark early; audited menu.sold_out_cleared; refused in the domain unless the person sells at that store). Not data entry.',
@@ -198,7 +202,6 @@ const COMMANDS: Record<string, string> = {
   'Open count': 'opens a count',
   'Open shift': 'opens a shift',
   'Settle': 'settles a balance',
-  'Unlink': 'removes a link',
   'Done': "T-667 S3 (Ian's mockup approves this word): sets THIS browser up as the store's tablet and signs the manager out (a command that moves a device's status, not data entry)",
   // 2026-10-09 T-384 sweep fallout: 'Link store' removed (no button carries it any more). Added per A5/A6:
   'Copy to every store': 'T-690: fans one position defaults out to every store (a bulk write, not a record edit)',
@@ -215,10 +218,6 @@ const COMMANDS: Record<string, string> = {
   'Mark duplicate': 'closes a menu item request as a duplicate (moves a status)',
   'Clear': 'clears a held value / flag (an action)',
   'Switch': 'switches the active store / context',
-  'Seed from map': 'menu/usage-source: copies the POS item map into menu rules in one action (T-401 S4)',
-  'Save link': 'menu/usage-source: links a menu item to a POS item key (T-401 S4)',
-  'Switch to menu rules': 'menu/usage-source: flips which source drives usage deduction (T-401 S4)',
-  'Switch back to POS item maps': 'menu/usage-source: flips usage deduction back to the POS item maps (T-401 S4)',
   'Assign role': 'grants access',
   'Cancel order': 'moves a status',
   'Issue PIN': 'issues a credential',

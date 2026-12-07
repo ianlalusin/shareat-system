@@ -34,9 +34,8 @@
  * through as `VoidUsageInput.reason`, which lands on the reversal entries' memo.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { posMappingRepo, stockUsageRepo, type Tx } from '@shareat/db';
-import { toBusinessDate, type BusinessDate } from '@shareat/core/datetime';
-import { humanDate } from '../shared/refusal-leaf';
+import { stockUsageRepo, type Tx } from '@shareat/db';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { refuse } from '../shared/refusal';
 import { voidPullUsageRecord } from './void-pull-usage-record';
 import type { Money } from '@shareat/core/money';
@@ -333,17 +332,8 @@ export async function voidUsage(
   if (!record) return { ok: false, reason: `usage record ${input.recordId} does not exist` };
   await authorize(tx, actor, 'void_usage_record', { storeId: record.storeId });
 
-  // T-374 S7 (R10): a record a live POS pull made is voided WITH the pull, so the day can be pulled again.
-  // After `authorize`, so a person who may not void learns nothing about the pull. A record of an already-void
-  // pull is not linked to a live one, and fails the "not posted" check inside the core as before.
-  const livePull = await posMappingRepo.livePullForUsageRecord(tx, input.recordId);
-  if (livePull) {
-    return {
-      ok: false,
-      reason: `This usage came from the POS pull for ${humanDate(livePull.businessDate as BusinessDate)}. Void the pull instead, so the day can be pulled again.`,
-    };
-  }
-
+  // T-685: the v1 POS pull is gone, so no record is "made by a live pull" any more and none waits for a pull void. (R10's refusal is removed; a record an
+  // old pull made voids like any other posted record. The pull's own rows stay as history.)
   return voidPullUsageRecord(tx, {
     recordId: input.recordId,
     reason: input.reason,

@@ -19,6 +19,7 @@ import { parseQuantityInput } from '../shared/quantity-input';
 import { isPositiveQuantity, toThousandths, type Quantity } from '../stock/quantity';
 import { parseFourDecimalCost } from '../commissary/catalogue';
 import { gone, humanDate, refuse } from '../shared/refusal';
+import { atField } from '../shared/field-refusal';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { notActiveItemSentence } from './not-active';
 import { formatItemCode, itemCodeStem, parseItemCode } from './code';
@@ -437,18 +438,18 @@ export async function renameItem(
     const typed = input.code.trim();
     let code: string;
     if (input.adoptSuggestedCode === true) {
-      const stem = requireItemCodeStem(name);
-      code = parseItemCode(item.code)?.stem === stem ? item.code : await allocateItemCode(trx, actor.orgId, stem);
+      const stem = await atField('name', () => requireItemCodeStem(name));
+      code = parseItemCode(item.code)?.stem === stem ? item.code : await atField('code', () => allocateItemCode(trx, actor.orgId, stem));
     } else if (typed === '') {
       code = typed;
     } else if (typed.toUpperCase() === item.code.toUpperCase()) {
       code = item.code; // the item's own code typed in another case is unchanged (R9)
     } else {
-      code = await validateItemCodeOverride(trx, actor.orgId, typed);
+      code = await atField('code', () => validateItemCodeOverride(trx, actor.orgId, typed));
     }
     if (name === item.name && code === item.code) return { changed: false };
     // T-502 R5: a name an alias already holds is refused in words (items_name_alias_guard is the backstop).
-    if (name.toLowerCase() !== item.name.toLowerCase()) await assertNameNotAnAlias(trx, actor.orgId, name);
+    if (name.toLowerCase() !== item.name.toLowerCase()) await atField('name', () => assertNameNotAnAlias(trx, actor.orgId, name));
     await itemsRepo.updateItem(trx, actor.orgId, input.itemId, { name, code });
     await auditLogRepo.append(trx, actor.orgId, {
       actorPersonId: actor.personId,
@@ -484,12 +485,12 @@ export async function setItemStatus(
     }
     if (item.status === input.status) return { changed: false };
     if (input.status === 'inactive') {
-      // T-401 S5 (I27): a store that reads the menu rules still depletes this item; retiring it would break that store's usage.
+      // T-401 S5 (I27): a menu stock rule still depletes this item; retiring it would break that store's usage. (T-685: the menu rules are the only usage source.)
       const { activeMenuRules } = await itemsRepo.retireReadout(trx, actor.orgId, input.itemId);
       if (activeMenuRules > 0) {
         throw refuse(
-          `setItemStatus: item ${input.itemId} is named by ${activeMenuRules} menu depletion rule(s) at a store whose usage reads the menu rules.`,
-          'A store that reads its stock usage from the menu still uses this item. Switch that store back to the POS item maps, or change the menu rule, before retiring it.',
+          `setItemStatus: item ${input.itemId} is named by ${activeMenuRules} menu depletion rule(s).`,
+          'A menu stock rule still uses this item. Change the menu rule before retiring it.',
         );
       }
     }
@@ -1377,14 +1378,14 @@ export async function setItemExpenseCategory(
   if (input.expenseCategoryId === null) {
     if (item.isPurchasable) {
       const s = 'An item you buy needs an expense category. Pick another one instead of clearing it.';
-      throw refuse(`setItemExpenseCategory: item ${item.id} is purchasable`, s);
+      throw refuse(`setItemExpenseCategory: item ${item.id} is purchasable`, s, 'category');
     }
   } else {
-    await assertUsableExpenseCategory(tx, actor.orgId, input.expenseCategoryId);
+    await atField('category', () => assertUsableExpenseCategory(tx, actor.orgId, input.expenseCategoryId as string));
   }
   // T-502 section 11: category and sub-category are set together; the sub-category must belong to the category and is required when one is offered.
-  if (subcategoryId) await assertUsableSubcategory(tx, actor.orgId, subcategoryId, input.expenseCategoryId);
-  await requireSubcategoryWhenOffered(tx, actor.orgId, input.expenseCategoryId, subcategoryId);
+  if (subcategoryId) await atField('subcategory', () => assertUsableSubcategory(tx, actor.orgId, subcategoryId, input.expenseCategoryId));
+  await atField('subcategory', () => requireSubcategoryWhenOffered(tx, actor.orgId, input.expenseCategoryId, subcategoryId));
   await itemsRepo.updateItem(tx, actor.orgId, input.itemId, { expenseCategoryId: input.expenseCategoryId, expenseSubcategoryId: subcategoryId });
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,

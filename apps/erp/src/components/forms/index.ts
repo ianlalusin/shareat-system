@@ -53,3 +53,9 @@ export type {
   ApplyControl,
   ApplyAssignment,
 } from './EditableRecord';
+// T-689: a record's own list edited as chips inside its one form, and the mark a refused save puts on the control it names.
+export { ChipListField } from './ChipListField';
+export type { ChipListFieldProps } from './ChipListField';
+export { chipListReducer, initialChipList, chipText } from './chip-list';
+export type { Chip, ChipListState, ChipListEvent } from './chip-list';
+export { markErrorField, clearErrorMarks, ERROR_MARK_ATTR } from './error-mark';

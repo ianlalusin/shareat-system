@@ -74,8 +74,8 @@ export default async function CashRequestPage({
   return (
     <Page view="detail" density="table">
       <div>
-        <Link href="/cash-requests" className={NAV_LINK}>
-          ← Cash requests
+        <Link data-screen-return href="/cash-requests" className={NAV_LINK}>
+          Cash requests
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{req.purpose}</h1>
         <PageDescription>
@@ -89,11 +89,11 @@ export default async function CashRequestPage({
       <DetailLayout
         summary={
           /* ── The float ──────────────────────────────────────────────────────────────── */
-          <section className="space-y-3">
+          <section className="space-y-4">
             {/* ⚠️ `min-[1440px]:grid-cols-1`: `sm` is a VIEWPORT query, so without it these FIVE
                 tiles stay five-across inside a 320px rail — 58px each, the worst of the six.
                 T-240 §3.5. */}
-            <div className="grid gap-3 sm:grid-cols-5 min-[1440px]:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-5 min-[1440px]:grid-cols-1">
               <Figure label="Released" value={peso(req.float.released)} />
               <Figure label="Spent" value={peso(req.float.spent)} />
               <Figure label="Returned" value={peso(req.float.returned)} />
@@ -126,7 +126,7 @@ export default async function CashRequestPage({
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <CheckedForm rules={CASH_REQUEST_APPROVE_RULES} action={decideAction} className="space-y-3">
+            <CheckedForm rules={CASH_REQUEST_APPROVE_RULES} action={decideAction} className="space-y-4">
               <input type="hidden" name="requestId" value={req.id} />
               <input type="hidden" name="decision" value="approve" />
               <Field
@@ -137,7 +137,7 @@ export default async function CashRequestPage({
                 <input
                   {...nativeAttrs(CASH_REQUEST_APPROVE_RULES.amount)}
                   defaultValue={req.requestedAmount}
-                  className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                  className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                 />
               </Field>
               <Button type="submit" variant="primary">
@@ -145,7 +145,7 @@ export default async function CashRequestPage({
               </Button>
             </CheckedForm>
 
-            <CheckedForm rules={CASH_REQUEST_REFUSE_RULES} action={decideAction} className="space-y-3">
+            <CheckedForm rules={CASH_REQUEST_REFUSE_RULES} action={decideAction} className="space-y-4">
               <input type="hidden" name="requestId" value={req.id} />
               <input type="hidden" name="decision" value="reject" />
               <Field label="Refuse, because" hint="A refusal without a reason is not recorded." rule={CASH_REQUEST_REFUSE_RULES.reason}>
@@ -178,7 +178,7 @@ export default async function CashRequestPage({
                   <input
                     {...nativeAttrs(CASH_REQUEST_RELEASE_RULES.amount)}
                     defaultValue={req.approvedAmount ?? ''}
-                    className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                    className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                   />
                 </Field>
                 <Field label="From" hint="Balances shown are the current balances." rule={CASH_REQUEST_RELEASE_RULES.fromMoneyAccountId}>
@@ -229,7 +229,7 @@ export default async function CashRequestPage({
               <input type="hidden" name="settleId" value={crypto.randomUUID()} />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Returned" hint="Cash physically handed back. Leave blank if none." rule={CASH_REQUEST_SETTLE_RULES.returnedAmount}>
-                  <input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.returnedAmount)} className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink" />
+                  <input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.returnedAmount)} className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
                 </Field>
                 <Field label="Into" hint="Where the returned cash landed.">
                   <Select name="toMoneyAccountId" defaultValue="" className="w-full">
@@ -246,7 +246,7 @@ export default async function CashRequestPage({
                   hint="Money not accounted for. It is owed back by the holder, not written off."
                   rule={CASH_REQUEST_SETTLE_RULES.shortAmount}
                 >
-                  <input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.shortAmount)} className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink" />
+                  <input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.shortAmount)} className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
                 </Field>
                 <Field label="Short because" hint="Required if anything is short.">
                   <Input name="shortReason" className="w-full" />
@@ -267,7 +267,7 @@ export default async function CashRequestPage({
 
       {/* ── Withdraw ─────────────────────────────────────────────────────────────────── */}
       {canCancel && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Withdraw</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -275,7 +275,7 @@ export default async function CashRequestPage({
               cleared.
             </p>
           </div>
-          <form action={cancelAction} className="flex flex-wrap items-end gap-3">
+          <form action={cancelAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="requestId" value={req.id} />
             <Field label="Because" hint="Optional.">
               <Input name="reason" className="w-full" />
@@ -290,7 +290,7 @@ export default async function CashRequestPage({
       {/* ── What happened ────────────────────────────────────────────────────────────── */}
       <section className="space-y-2 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
         <h2 className="font-medium">Trail</h2>
-        <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-2">
           <Row label="Asked for" value={`${peso(req.requestedAmount)} on ${formatBusinessDayLong(req.requestedOn)}`} />
           <Row
             label="Decision"
@@ -326,7 +326,7 @@ export default async function CashRequestPage({
 
 function Figure({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
       <div className={`font-mono tabular-nums ${emphasis ? 'text-lg font-medium' : 'text-lg'}`}>
         {value}

@@ -11,12 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreMenuV2 } from '@shareat/domain';
 import { id, IT, MENU, minutesAgo, STORE, ticket, VAR } from './helpers/t529-fixtures';
 
-const ACT = vi.hoisted(() => ({ requestRefill: vi.fn(), confirmHeads: vi.fn() }));
+const ACT = vi.hoisted(() => ({ requestRefill: vi.fn(), confirmHeads: vi.fn(), requestChange: vi.fn(), changePackages: vi.fn() }));
 vi.mock('../src/app/pos/kitchen/actions', () => ({ serveLineAction: vi.fn(), serveAllAction: vi.fn(), cancelLineAction: vi.fn() }));
-vi.mock('../src/app/pos/refills/actions', () => ({ requestRefillAction: (...a: unknown[]) => ACT.requestRefill(...a), confirmHeadsAction: (...a: unknown[]) => ACT.confirmHeads(...a), addAddonsAction: vi.fn(), addonMenuAction: vi.fn() }));
+vi.mock('../src/app/pos/refills/actions', () => ({ requestRefillAction: (...a: unknown[]) => ACT.requestRefill(...a), confirmHeadsAction: (...a: unknown[]) => ACT.confirmHeads(...a), addAddonsAction: vi.fn(), addonMenuAction: vi.fn(), requestChangeAction: (...a: unknown[]) => ACT.requestChange(...a), changePackagesAction: (...a: unknown[]) => ACT.changePackages(...a) }));
 
 import { Kitchen } from '../src/app/pos/_kitchen/Kitchen';
-import { Refills, CHANGE_SOON } from '../src/app/pos/_refills/Refills';
+import { Refills } from '../src/app/pos/_refills/Refills';
 import { NO_FLAVOUR_ON_SALE } from '../src/app/pos/_refills/RefillSheet';
 import { refillMeats, splitRefills } from '../src/app/pos/_refills/meats';
 import { FLAVOURS_OFF_WARNING, flavoursOffEverywhere } from '../src/app/menu/stores/[storeId]/flavour-warning';
@@ -99,11 +99,15 @@ describe('the table cards (v1 steps 1-3)', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Ask the cashier to change it');
   });
 
-  it('Request change is the S3 button: for now it says "coming soon" and changes nothing', async () => {
+  it('Request change opens the v1 dialog (Guest Count / Package tabs, five reasons) and changes nothing until it is sent', async () => {
     await show(ctx());
     await click(by('Request change, Stand 3'));
-    expect(host.textContent).toContain(CHANGE_SOON);
+    expect(host.textContent).toContain('Request Change for Stand 3');
+    expect(host.textContent).not.toContain('coming soon');
+    expect([...host.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Guest Count', 'Package']);
+    expect([...host.querySelectorAll('[role="radiogroup"] [role="radio"]')].map((r) => r.textContent)).toEqual(['Guest Request', 'Guest Left', 'Additional Guest Arrived', 'Item Unavailable', 'Other']);
     expect(ACT.confirmHeads).not.toHaveBeenCalled();
+    expect(ACT.requestChange).not.toHaveBeenCalled();
   });
 
   it('no kitchen tickets, no queue and no Served button, even with tickets waiting and serve_pos_ticket held', async () => {

@@ -101,7 +101,7 @@ export default async function TerminalsPage({
         </label>
       </FilterRow>
 
-      <section className="space-y-3 rounded-lg border border-surface-border p-4">
+      <section className="space-y-4 rounded-lg border border-surface-border p-4">
         <h2 className="font-medium">Set up a new terminal</h2>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           The pairing token is shown <strong>once</strong>, right after setting up, and cannot be
@@ -111,7 +111,7 @@ export default async function TerminalsPage({
         <ProvisionForm storeId={storeId} action={provisionTerminalAction} />
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="font-medium">
           Terminals at this store <span className="text-sm font-normal text-neutral-500">({terminals.length})</span>
         </h2>
@@ -124,10 +124,10 @@ export default async function TerminalsPage({
             <table aria-label="Terminals" className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-surface-border bg-canvas text-left">
-                  <th className="px-3 py-2 font-medium">Label</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Last seen</th>
-                  <th className="px-3 py-2"></th>
+                  <th className="px-4 py-2 font-medium">Label</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Last seen</th>
+                  <th className="px-4 py-2"></th>
                 </tr>
               </thead>
               <tbody>
@@ -138,9 +138,9 @@ export default async function TerminalsPage({
                       key={t.id}
                       className="border-b border-surface-border align-top last:border-0"
                     >
-                      <td className="px-3 py-2 font-medium">{t.label}</td>
+                      <td className="px-4 py-2 font-medium">{t.label}</td>
                       <td
-                        className={`px-3 py-2 ${
+                        className={`px-4 py-2 ${
                           state.ready
                             ? 'text-success'
                             : 'text-warning-ink'
@@ -148,10 +148,10 @@ export default async function TerminalsPage({
                       >
                         {state.text}
                       </td>
-                      <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400">
+                      <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">
                         {fmt(t.lastSeenAt)}
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-4 py-2">
                         <div className="flex flex-col items-start gap-2">
                           <RepairButton terminalId={t.id} label={t.label} action={mintTerminalTokenAction} />
                           <CheckedForm rules={ATTENDANCE_TERMINAL_REVOKE_RULES} action={revokeTerminalAction} className="flex flex-wrap items-center gap-2">

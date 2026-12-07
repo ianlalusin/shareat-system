@@ -64,8 +64,8 @@ export default async function CookbookRecipePage({
           </>
         }
         actions={
-          <Link href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-            ← Cookbook
+          <Link data-screen-return href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            Cookbook
           </Link>
         }
       />

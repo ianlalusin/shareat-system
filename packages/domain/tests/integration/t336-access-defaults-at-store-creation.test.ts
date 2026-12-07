@@ -52,7 +52,7 @@ const INPUT = {
   pin: '135790',
 };
 
-const TOTAL_RULED = 44; // T-524 (BOSS, 6 Nov 2026): 38 + 3 (Cashier) + 1 (Kitchen Staff) + 2 (Server)
+const TOTAL_RULED = 45; // T-678: +1 Cashier (record_salary_advance). Before: // T-524 (BOSS, 6 Nov 2026): 38 + 3 (Cashier) + 1 (Kitchen Staff) + 2 (Server)
 
 const activeDefaultsByPosition = async (storeId: string) => {
   const rows = await sql<{ name: string; capability: string }[]>`

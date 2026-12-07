@@ -16,6 +16,7 @@ import { ASSET_CATEGORIES, fixedAssetsRepo, type AssetCategory } from '@shareat/
 import { compare, equals, money, ZERO, type Money } from '@shareat/core/money';
 import type { Tx } from '@shareat/db';
 import { gone, refuse } from '../shared/refusal';
+import { atField } from '../shared/field-refusal';
 import { parseDecimalInput } from '../shared/money-input';
 import { parseWholeNumberInput } from '../shared/whole-number-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -45,31 +46,28 @@ export async function updateAssetTerms(
 
   // T-374 S5 / DEF-584 — `Number('0x10')` was 16 and `Number('1e1')` was 10; the shared helper takes digits only.
   // A blank is refused too (a supplied terms form always carries a life).
-  const life = parseWholeNumberInput(input.usefulLifeMonths, 'updateAssetTerms: usefulLifeMonths', 'The useful life', 1, MAX_USEFUL_LIFE_MONTHS, ' of months');
+  const life = await atField('usefulLifeMonths', () => parseWholeNumberInput(input.usefulLifeMonths, 'updateAssetTerms: usefulLifeMonths', 'The useful life', 1, MAX_USEFUL_LIFE_MONTHS, ' of months'));
   // The interval and the category arrive as raw form text: refused by NAME, never printing what was typed, and
   // before the first read, so nothing is written (the cast at the repo call below is only safe after this).
   if (!(DEPRECIATION_INTERVALS as readonly string[]).includes(input.interval)) {
     throw refuse(
       'updateAssetTerms: the depreciation interval is not one of monthly, quarterly, semiannual or annually.',
       'Choose a depreciation interval from the list: monthly, quarterly, semi-annual or annually.',
+      'interval',
     );
   }
   if (!(ASSET_CATEGORIES as readonly string[]).includes(input.category)) {
-    throw refuse('updateAssetTerms: the asset category is not one of the allowed categories.', 'Choose an asset category from the list.');
+    throw refuse('updateAssetTerms: the asset category is not one of the allowed categories.', 'Choose an asset category from the list.', 'category');
   }
   // T-371 R6: `salvage_value` is nullable, so a blank box stores null - never a guessed '0'. The brand flows to the
   // writer unconverted (no `String(...)`), so the repo receives the parsed `Money`, not a bare string.
-  const salvage: Money | null = parseDecimalInput(
-    input.salvageValue,
-    '14,2',
-    'updateAssetTerms: the salvage value',
-    'The salvage value',
-    { blank: 'null' },
+  const salvage: Money | null = await atField('salvageValue', () =>
+    parseDecimalInput(input.salvageValue, '14,2', 'updateAssetTerms: the salvage value', 'The salvage value', { blank: 'null' }),
   );
 
   // Refused before any read: a negative salvage is a typo, not a term (and no read can change the answer).
   if (salvage !== null && compare(salvage, ZERO) < 0) {
-    throw refuse(`updateAssetTerms: salvage value ${salvage} is negative`, 'The salvage value cannot be negative.');
+    throw refuse(`updateAssetTerms: salvage value ${salvage} is negative`, 'The salvage value cannot be negative.', 'salvageValue');
   }
 
   const asset = await fixedAssetsRepo.getByIdForUpdate(tx, actor.orgId, assetId);
@@ -81,6 +79,7 @@ export async function updateAssetTerms(
     throw refuse(
       `updateAssetTerms: salvage value ${salvage} must be below cost ${asset.cost}, or the asset never depreciates.`,
       "The salvage value must be below the asset's cost, or it never depreciates.",
+      'salvageValue',
     );
   }
 
@@ -96,6 +95,7 @@ export async function updateAssetTerms(
       throw refuse(
         `updateAssetTerms: ${asset.name} has depreciation posted for ${first}\u2013${last}; its useful life, interval and salvage value can no longer change`,
         `${asset.name} has already been depreciated (${first} to ${last}), so its useful life, interval and salvage value can no longer be changed. Name, category and notes can still be edited.`,
+        life !== asset.usefulLifeMonths ? 'usefulLifeMonths' : input.interval !== asset.interval ? 'interval' : 'salvageValue',
       );
     }
   }

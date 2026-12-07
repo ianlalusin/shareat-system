@@ -191,7 +191,7 @@ export function DraftMemory({
   return (
     <div ref={root} data-draft-key={draftKey(personId, storeId, businessDate)} aria-live="polite">
       {restored ? (
-        <p className="flex flex-wrap items-center gap-3 rounded border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-900">
+        <p className="flex flex-wrap items-center gap-4 rounded border border-neutral-300 bg-neutral-50 px-2 py-2 text-xs dark:border-neutral-700 dark:bg-neutral-900">
           <span>Restored what you typed on {timeLabel(restored)} — not saved yet.</span>
           <button type="button" onClick={discard} className={`${ACTION_LINK} font-medium hover:no-underline`}>
             Discard

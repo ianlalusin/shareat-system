@@ -45,13 +45,13 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
   const canTemplate = held.has('manage_document_templates');
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Documents</h1>
         <PageDescription>
           Certificates, memos, notices, letters and contracts issued for staff. Each has a number, is kept, and can be printed again at any time.
         </PageDescription>
-        <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           {canIssue && (
             <a href="/documents/new" className={ACTION_LINK}>
               Issue a document

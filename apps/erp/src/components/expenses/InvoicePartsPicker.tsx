@@ -115,7 +115,7 @@ export function InvoicePartsPicker({
       )}
 
       {view && view.itemised && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Which part of this bill?</span>

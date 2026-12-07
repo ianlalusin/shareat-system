@@ -50,7 +50,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
   const employee = options.employments.find((e) => e.id === (draft?.employmentId ?? employmentId));
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Issue a document</h1>
         <PageDescription>Pick the template and who it is for. The wording is filled in from the records and you can change it before it is issued.</PageDescription>

@@ -62,8 +62,8 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             An expense, paid in cash or on credit, can only be recorded once its supplier invoice is
             verified here. Verifying <strong>is</strong> the approval.
           </>} actions={
-        <div className="flex items-center gap-3">
-          <Link href="/ap/suppliers" className={NAV_LINK}>Suppliers →</Link>
+        <div className="flex items-center gap-2">
+          <Link href="/ap/suppliers" className={NAV_LINK}>Suppliers</Link>
           {/* T-448: invoices are logged daily, so the form opens from the header instead of sitting under the list. */}
           <FormModal
             trigger="+ Log invoice"
@@ -71,7 +71,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             description="Pending until verified. No expense can be recorded against it before then."
             size="lg"
           >
-            <CheckedForm rules={SUPPLIER_INVOICE_LOG_RULES} action={recordInvoiceAction} className="space-y-3">
+            <CheckedForm rules={SUPPLIER_INVOICE_LOG_RULES} action={recordInvoiceAction} className="space-y-4">
               <FormSection title="Invoice document">
                 <FormGrid layout="fields">
                   <Field rule={SUPPLIER_INVOICE_LOG_RULES.storeId} label="Store">
@@ -165,17 +165,17 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
         <Link href="/ap/vat" className={NAV_LINK}>Monthly list by VAT type and official receipt</Link>
       </p>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium">Invoices</h2>
           {/* Plain GET links: each filter is a flag, so no typing is read from the URL. */}
           <span className="flex flex-wrap items-center gap-2">
             {onlySelfVerified || onlyPending ? (
-              <Link href="/ap" className={FILTER_CHIP}>Show all invoices →</Link>
+              <Link href="/ap" className={FILTER_CHIP}>Show all invoices</Link>
             ) : (
               <>
-                {pendingCount > 0 && <Link href="/ap?status=pending" className={FILTER_CHIP}>Not verified ({pendingCount}) →</Link>}
-                <Link href="/ap?selfVerified=1" className={FILTER_CHIP}>Self-verified only →</Link>
+                {pendingCount > 0 && <Link href="/ap?status=pending" className={FILTER_CHIP}>Not verified ({pendingCount})</Link>}
+                <Link href="/ap?selfVerified=1" className={FILTER_CHIP}>Self-verified only</Link>
               </>
             )}
           </span>
@@ -228,8 +228,8 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
                       {inv.invoiceNo ?? 'No number'}
                       {selfVerified && <span className="mt-1 block md:hidden"><Badge tone="warning" label="Self-verified" className={pill} /></span>}
                     </Td>
-                    <Td className="max-md:![grid-column:2] max-md:![grid-row:3] max-md:!mt-1.5 max-md:!max-w-none max-md:!text-left">
-                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <Td className="max-md:![grid-column:2] max-md:![grid-row:3] max-md:!mt-2 max-md:!max-w-none max-md:!text-left">
+                      <span className="inline-flex flex-wrap items-center gap-2">
                         {inv.status === 'voided' ? (
                           <Badge tone="closed" label="Voided" className={pill} />
                         ) : inv.status === 'pending' ? (

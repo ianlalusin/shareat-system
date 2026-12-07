@@ -104,7 +104,7 @@ export default async function FindingsPage({
         actions={
           // ⚠️ Linked, not orphaned. DEF-139 and DEF-181 were both screens reachable only by typing the URL — a link is part of shipping.
           <Link href="/findings/scorecard" className={NAV_LINK}>
-            Responsiveness scorecard →
+            Responsiveness scorecard
           </Link>
         }
       />
