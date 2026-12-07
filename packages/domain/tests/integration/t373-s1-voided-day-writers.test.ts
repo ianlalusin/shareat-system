@@ -6,7 +6,7 @@ import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
 /**
- * T-373 S1 (DEF-552) - nothing is recorded against a voided sales day.
+ * T-373 S1 (DEF-552) - nothing is recorded against a voided sales day. (T-685: the usage-pull legs T4, T5, T8, the T10 plan leg and T12 were removed with the v1 pull; the wastage legs stay.)
  * `docs/tasks/373-money-follow-ups.md` section S1, tests T1-T10 and T12 (T11, the picker, is
  * `apps/erp/tests/integration/t373-s1-pos-usage-picker.test.ts`).
  *
@@ -199,9 +199,6 @@ async function fixture(hint: string, opts: { instant?: boolean } = {}) {
   );
   const manager = actor(orgId, managerId);
   const admin = actor(orgId, adminId);
-  await asOrg(orgId, (tx) =>
-    D.upsertPosItemMap(tx, admin, { orgId, storeId, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: itemCoke, quantityPerSale: '1' }),
-  );
 
   // T-375 S5 (S5-lite): the USAGE legs run on a second store LINKED to POS, whose days are imported (usage reads the
   // stored sold items). The typed store above keeps the wastage, withdraw and race legs exactly as they were.
@@ -232,24 +229,12 @@ async function fixture(hint: string, opts: { instant?: boolean } = {}) {
       lines: [{ lineId: '1', itemId: itemCoke, itemKind: 'retail', receivedQuantity: quantity('50'), conversionFactor: '1', unitCost: '10.0000', locationId: kitchenL }],
     }),
   );
-  await asOrg(orgId, (tx) =>
-    D.upsertPosItemMap(tx, admin, { orgId, storeId: storeL, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: itemCoke, quantityPerSale: '1' }),
-  );
   const submitter = await mkSubmitter(sql, orgId, [storeId, storeL, storeId2]);
   return { orgId, storeId, storeL, kitchenL, storeId2, walkIn, foodpanda, managerId, nobodyId, kitchen, itemCoke, manager, submitter, nobody: actor(orgId, nobodyId) };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 /** A day IMPORTED on the linked store; its stored sold items (coke 4) are what the usage plan reads. */
-async function mkUsageDay(f: Fixture, date: string, opts: { verify?: boolean; orphan?: boolean } = {}): Promise<string> {
-  const soldItems = [{ key: 'coke', name: 'Coke', physicalQty: 4 }, ...(opts.orphan ? [{ key: 'mystery', name: 'Mystery', physicalQty: 1 }] : [])];
-  const { id } = await asOrg(f.orgId, (tx) =>
-    importTestDay(tx, f.manager, { storeId: f.storeL, businessDate: date, soldItems }),
-  );
-  if (opts.verify) await asOrg(f.orgId, (tx) => submitThenVerify(tx, f.manager, id, f.submitter));
-  return id;
-}
-
 async function mkDay(f: Fixture, date: string, opts: { verify?: boolean } = {}): Promise<string> {
   const { id } = await asOrg(f.orgId, (tx) =>
     D.createSalesDay(tx, f.manager, {
@@ -271,11 +256,6 @@ const wastage = (f: Fixture, salesDayId: string, extra: Record<string, unknown> 
   asOrg(f.orgId, wastageOp(f, who, salesDayId, extra));
 const instant = { disposition: 'absorbed' };
 
-const plan = (f: Fixture, salesDayId: string, who: Actor = f.manager) =>
-  asOrg(f.orgId, (tx) => D.buildPlan(tx, who, { orgId: f.orgId, storeId: f.storeL, salesDayId, locationId: f.kitchenL }));
-const finalize = (f: Fixture, pullId: string, keys: string[]) =>
-  asOrg(f.orgId, (tx) => D.finalizeSections(tx, f.manager, { pullId, sections: ['direct'], confirmedKeys: keys }));
-
 async function rejection(p: Promise<unknown>, what: string): Promise<{ message: string; userMessage?: string; err: unknown }> {
   try {
     await p;
@@ -288,11 +268,8 @@ async function rejection(p: Promise<unknown>, what: string): Promise<{ message: 
 
 const count = async (q: ReturnType<typeof sql>): Promise<number> => Number(((await q) as unknown as { n: string }[])[0]!.n);
 const wastageRows = (f: Fixture) => count(sql`select count(*)::text as n from order_wastages where org_id = ${f.orgId}`);
-const pullRows = (f: Fixture) => count(sql`select count(*)::text as n from pos_usage_pulls where org_id = ${f.orgId}`);
 const entryRows = (f: Fixture) => count(sql`select count(*)::text as n from journal_entries where org_id = ${f.orgId}`);
 const wastageEntryRows = (f: Fixture) => count(sql`select count(*)::text as n from journal_entries where org_id = ${f.orgId} and source_type = 'order_wastage'`);
-const usageRows = (f: Fixture) => count(sql`select count(*)::text as n from stock_usage_records where org_id = ${f.orgId}`);
-const moveRows = (f: Fixture) => count(sql`select count(*)::text as n from stock_movements where org_id = ${f.orgId}`);
 
 const voidedSentence = (date: string, doing: string) => `The sales day for ${humanDate(date as never)} has been voided, so ${doing} can't be recorded against it.`;
 
@@ -364,74 +341,6 @@ describe("T3 - another store's day", () => {
 });
 
 // -----------------------------------------------------------------------------------------------
-// T4 - buildPlan on a withdrawn day
-// -----------------------------------------------------------------------------------------------
-describe('T4 - buildPlan on a withdrawn day', () => {
-  it('returns { ok: false } with the voided sentence ("usage"); zero pulls', async () => {
-    const f = await fixture('t4');
-    const id = await mkUsageDay(f, D1);
-    await voidDay(f, id);
-    const out = await plan(f, id);
-    expect(out.ok).toBe(false);
-    if (out.ok) return;
-    expect(out.reason).toBe(voidedSentence(D1, 'usage'));
-    expect(out.reason).not.toMatch(UUID);
-    expect(await pullRows(f)).toBe(0);
-  });
-
-  it('control: an open day builds', async () => {
-    const f = await fixture('t4c');
-    const id = await mkUsageDay(f, D1);
-    const out = await plan(f, id);
-    expect(out.ok).toBe(true);
-    expect(await pullRows(f)).toBe(1);
-  });
-});
-
-// -----------------------------------------------------------------------------------------------
-// T5 - finalizeSections on a day voided after the plan was built (the money leg)
-// -----------------------------------------------------------------------------------------------
-describe('T5 - finalizeSections after the day is voided', () => {
-  it('refused with the sentence; no usage record, no movement, no entry, no section marked finalized', async () => {
-    const f = await fixture('t5');
-    const id = await mkUsageDay(f, D1, { verify: true });
-    const built = await plan(f, id);
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
-    await voidDay(f, id); // a verified void is not blocked by a planned pull
-
-    const usage = await usageRows(f);
-    const moves = await moveRows(f);
-    const entries = await entryRows(f);
-
-    const out = await finalize(f, built.pullId, built.lines.map((l) => l.key));
-    expect(out.ok).toBe(false);
-    if (out.ok) return;
-    expect(out.reason).toBe(voidedSentence(D1, 'usage'));
-    expect(await usageRows(f)).toBe(usage);
-    expect(await moveRows(f)).toBe(moves);
-    expect(await entryRows(f)).toBe(entries);
-    const [p] = await sql<{ d: Date | null; r: Date | null; o: Date | null }[]>`
-      select direct_finalized_at as d, recipe_finalized_at as r, orphan_finalized_at as o from pos_usage_pulls where id = ${built.pullId}`;
-    expect([p!.d, p!.r, p!.o]).toEqual([null, null, null]);
-  });
-
-  it('control: the same pull on a live day finalizes and DRAFTS usage (one draft record, no stock movement; T-401 S6)', async () => {
-    const f = await fixture('t5c');
-    const id = await mkUsageDay(f, D1, { verify: true });
-    const built = await plan(f, id);
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
-    const usage = await usageRows(f);
-    const moves = await moveRows(f);
-    const out = await finalize(f, built.pullId, built.lines.map((l) => l.key));
-    expect(out.ok).toBe(true);
-    expect(await usageRows(f)).toBe(usage + 1);
-    expect(await moveRows(f), 'the pull drafts, it moves no stock').toBe(moves);
-  });
-});
-
-// -----------------------------------------------------------------------------------------------
 // T6 - race, void first: wastage vs withdraw (the OUTCOME is the red assertion; the wait gates the harness)
 // -----------------------------------------------------------------------------------------------
 describe('T6 - A withdraws (uncommitted), B records wastage', () => {
@@ -478,30 +387,6 @@ describe('T7 - A records wastage (uncommitted), B withdraws the day', () => {
 });
 
 // -----------------------------------------------------------------------------------------------
-// T8 - race, buildPlan vs withdraw, void first
-// -----------------------------------------------------------------------------------------------
-describe('T8 - A withdraws (uncommitted), B builds a plan', () => {
-  it('B waits, then gets { ok: false } with the voided sentence ("usage"); no pull row', async () => {
-    const f = await fixture('t8');
-    const id = await mkUsageDay(f, D1);
-    const { aResult, bResult, bWaited } = await runConcurrencyLeg(
-      f.orgId,
-      (tx) => D.voidSalesDay(tx, f.manager, id, 'Typed wrong'),
-      (tx) => D.buildPlan(tx, f.manager, { orgId: f.orgId, storeId: f.storeL, salesDayId: id, locationId: f.kitchenL }),
-      ROW_LOCK,
-    );
-    expect(aResult.status).toBe('fulfilled');
-    expect(bWaited, 'harness gate: B must have waited behind the void').toBe(true);
-    expect(bResult.status, `buildPlan returns an Outcome, it does not throw: ${bResult.status === 'rejected' ? String((bResult.reason as Error).message) : ''}`).toBe('fulfilled');
-    const out = (bResult as { value: D.BuildPlanOutcome }).value;
-    expect(out.ok).toBe(false);
-    if (out.ok) return;
-    expect(out.reason).toBe(voidedSentence(D1, 'usage'));
-    expect(await pullRows(f)).toBe(0);
-  });
-});
-
-// -----------------------------------------------------------------------------------------------
 // T9 - two writers do not block each other (FOR SHARE, not FOR UPDATE)
 // -----------------------------------------------------------------------------------------------
 describe('T9 - two wastage writers on one day do not block', () => {
@@ -544,103 +429,4 @@ describe('T10 - the capability check comes first', () => {
     expect(r.userMessage ?? r.message).not.toContain('has been voided');
   });
 
-  it('buildPlan without record_stock_movement on a VOIDED day -> AuthorizationError', async () => {
-    const f = await fixture('t10b');
-    const id = await mkUsageDay(f, D1);
-    await voidDay(f, id);
-    const r = await rejection(plan(f, id, f.nobody), 'an unauthorised plan on a voided day');
-    expect(r.err).toBeInstanceOf(AuthorizationError);
-    expect(await pullRows(f)).toBe(0);
-  });
-});
-
-// -----------------------------------------------------------------------------------------------
-// T12 (R7) - one date, one live pull, across a void
-// -----------------------------------------------------------------------------------------------
-describe('T12 - the same date cannot be pulled twice across a void', () => {
-  // T-594 (DEF-877): `voidSalesDay` now refuses a verified day whose pull POSTED usage, so the legacy state these two tests need
-  // (a voided day that still carries posted usage - what production holds from before T-594; T-373 R7 is its backstop) is made
-  // by owner SQL, exactly as the void would have written it.
-  const legacyVoid = (f: Fixture, id: string) =>
-    sql`update sales_days set status = 'voided', voided_by = ${f.managerId}, voided_at = now(), void_reason = 'fixture: pre-T-594 void' where id = ${id}`;
-  const r7 = /^Stock usage for (.+) was already pulled against the voided day, so pulling it again would count it twice\.$/;
-
-  it('D1 verified + finalized pull, voided; replacement D2 same date -> { ok: false } with the R7 sentence; nothing new written', async () => {
-    const f = await fixture('t12');
-    const d1 = await mkUsageDay(f, D1, { verify: true });
-    const built = await plan(f, d1);
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
-    const fin = await finalize(f, built.pullId, built.lines.map((l) => l.key));
-    expect(fin.ok).toBe(true); // usage posted on D1
-    await legacyVoid(f, d1);
-    const d2 = await mkUsageDay(f, D1); // 0177 freed the date
-
-    const pulls = await pullRows(f);
-    const usage = await usageRows(f);
-    const moves = await moveRows(f);
-
-    const out = await plan(f, d2);
-    expect(out.ok).toBe(false);
-    if (out.ok) return;
-    const m = r7.exec(out.reason);
-    expect(m, `reason was: ${out.reason}`).not.toBeNull();
-    // The spec writes the date as "{d MMM YYYY}" in R7 but names no formatter; accept humanDate or d MMM YYYY.
-    expect([humanDate(D1 as never), '10 Feb 2026']).toContain(m![1]);
-    expect(out.reason).not.toMatch(UUID);
-    expect(await pullRows(f)).toBe(pulls);
-    expect(await usageRows(f)).toBe(usage);
-    expect(await moveRows(f)).toBe(moves);
-  });
-
-  it('(a) voided D1 with a merely PLANNED pull (nothing posted) does not block the replacement D2', async () => {
-    const f = await fixture('t12a');
-    const d1 = await mkUsageDay(f, D1, { verify: true });
-    const built = await plan(f, d1);
-    expect(built.ok).toBe(true);
-    await voidDay(f, d1);
-    const d2 = await mkUsageDay(f, D1);
-    const out = await plan(f, d2);
-    expect(out.ok, `reason: ${out.ok ? '' : out.reason}`).toBe(true);
-  });
-
-  it('(b) voided D1 with ONE section finalized (pull status still planned) refuses D2 with the R7 sentence', async () => {
-    const f = await fixture('t12b');
-    // T-377 S2: finalize now finishes a pull whose other open sections are all empty, so the day carries an unmapped item
-    // (an orphan line) to keep a non-empty section open and the pull genuinely `planned` after the direct section posts.
-    const d1 = await mkUsageDay(f, D1, { verify: true, orphan: true });
-    const built = await plan(f, d1);
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
-    expect((await finalize(f, built.pullId, built.lines.map((l) => l.key))).ok).toBe(true);
-    const [p] = await sql<{ status: string }[]>`select status from pos_usage_pulls where id = ${built.pullId}`;
-    expect(p!.status).toBe('planned');
-    await legacyVoid(f, d1);
-    const d2 = await mkUsageDay(f, D1);
-    const out = await plan(f, d2);
-    expect(out.ok).toBe(false);
-    if (out.ok) return;
-    expect(out.reason).toMatch(r7);
-  });
-
-  it('control: D1 withdrawn while it had NO pull -> a replacement D2 for the same date builds', async () => {
-    const f = await fixture('t12c1');
-    const d1 = await mkUsageDay(f, D1);
-    await voidDay(f, d1);
-    const d2 = await mkUsageDay(f, D1);
-    const out = await plan(f, d2);
-    expect(out.ok).toBe(true);
-  });
-
-  it('control: another date at the same store builds even though a voided day carries a pull', async () => {
-    const f = await fixture('t12c2');
-    const d1 = await mkUsageDay(f, D1, { verify: true });
-    const built = await plan(f, d1);
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
-    await voidDay(f, d1);
-    const other = await mkUsageDay(f, D2);
-    const out = await plan(f, other);
-    expect(out.ok).toBe(true);
-  });
 });

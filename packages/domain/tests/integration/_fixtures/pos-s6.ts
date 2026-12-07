@@ -113,10 +113,7 @@ export async function s6Fixture(sql: postgres.Sql, hint: string, o: { stock?: bo
       }),
     );
   }
-  await asOrgOn(orgId, async (tx) => {
-    await D.upsertPosItemMap(tx, base.admin, { orgId, storeId, posItemKey: 'A', posItemName: 'A', mode: 'direct', itemId: cheese, quantityPerSale: '1' });
-    await D.upsertPosItemMap(tx, base.admin, { orgId, storeId, posItemKey: 'B', posItemName: 'B', mode: 'direct', itemId: buns, quantityPerSale: '0.5', confirmShared: true });
-  });
+  // T-685: the v1 item maps this fixture used to write (for the usage pull) are gone with the pull.
   return { ...base, kitchen, cheese, buns };
 }
 export type S6F = Awaited<ReturnType<typeof s6Fixture>>;

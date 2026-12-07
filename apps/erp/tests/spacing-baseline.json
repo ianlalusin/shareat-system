@@ -17,7 +17,7 @@
       "hairline": 45
     },
     "menu": {
-      "off": 148,
+      "off": 139,
       "hairline": 72
     },
     "daily": {
@@ -29,8 +29,8 @@
       "hairline": 106
     },
     "inventory": {
-      "off": 238,
-      "hairline": 116
+      "off": 237,
+      "hairline": 115
     },
     "money": {
       "off": 198,

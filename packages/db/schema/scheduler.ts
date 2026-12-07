@@ -102,8 +102,8 @@ export const SCHEDULER_JOBS = [
    */
   'fiscal_period_seed',
   /**
-   * `usage_auto_post` - T-401 S6 audit ruling A1, DAILY 14:05 Manila. Posts the POS-pull usage drafts nobody posted by their deadline
-   * (`stock/usage-auto-post.ts`). A draft it cannot post is a failure line, so the run is `partial` and the script exits non-zero.
+   * `usage_auto_post` - RETIRED by T-685 (no writer, no script, no timer). The name stays in this list only because `scheduler_runs_job_check` names it and
+   * the old `scheduler_runs` rows must stay valid; a later task may drop it with the constraint.
    */
   'usage_auto_post',
   /**

@@ -349,6 +349,42 @@ describe('T-213 usageRecordMissing', () => {
   });
 });
 
+describe('T-685 M4 - usageRecordMissing after the POS v1 pull was retired', () => {
+  const verifiedDay = (f: Fixture) => sql`
+    insert into sales_days (org_id, store_id, business_date, status, total_sales, unli_sales, ala_carte_sales, created_by)
+    values (${f.orgId}, ${f.storeId}, '2026-01-01', 'verified', '100.00', '100.00', '0.00', ${f.staffId})`;
+  const saleMovement = async (f: Fixture, movedAt: string) => {
+    const [i] = await sql<{ id: string }[]>`insert into items (org_id, code, name, kind, base_unit, created_by) values (${f.orgId}, ${testItemCode()}, 'Pork', 'raw_material', 'kg', ${f.staffId}) returning id`;
+    await sql`
+      insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by)
+      values (${f.orgId}, ${f.storeId}, ${f.locationId}, ${i!.id}, '2025-12-01T00:00:00Z', 5, 'receipt', 'fixture', ${i!.id}, ${f.staffId})`;
+    await sql`
+      insert into stock_movements (org_id, store_id, location_id, item_id, moved_at, quantity, kind, source_type, source_id, created_by)
+      values (${f.orgId}, ${f.storeId}, ${f.locationId}, ${i!.id}, ${movedAt}, -0.1, 'usage', 'pos_sale_line', ${globalThis.crypto.randomUUID()}, ${f.staffId})`;
+  };
+
+  it('a store-day with a per-sale stock movement is NOT missing usage [kills: no per-sale skip]', async () => {
+    const f = await fixture('urm-sale');
+    await verifiedDay(f);
+    await saleMovement(f, '2026-01-01T04:00:00Z'); // 12:00 Manila, the 1st
+    expect(await asOrg(f.orgId, (tx) => findingsRepo.usageRecordMissing(tx, f.orgId))).toHaveLength(0);
+  });
+
+  it("a per-sale movement on ANOTHER day does not hide the day; an active v1 item map no longer hides it either [kills: day filter dropped; maps gate kept]", async () => {
+    const f = await fixture('urm-other-day');
+    await verifiedDay(f);
+    await saleMovement(f, '2026-01-02T04:00:00Z');
+    await sql`insert into pos_item_maps (org_id, store_id, pos_item_key, pos_item_name, mode, status, created_by) values (${f.orgId}, ${f.storeId}, 'k', 'k', 'no_stock', 'active', ${f.staffId})`;
+    const found = await asOrg(f.orgId, (tx) => findingsRepo.usageRecordMissing(tx, f.orgId));
+    expect(found.map((r) => r.kind)).toEqual(['usageRecordMissing']);
+  });
+
+  it('the two pull detectors are gone [kills: posUsagePullNotRun / posDaySoldItemsDrift kept]', () => {
+    expect((findingsRepo as Record<string, unknown>).posUsagePullNotRun).toBeUndefined();
+    expect((findingsRepo as Record<string, unknown>).posDaySoldItemsDrift).toBeUndefined();
+  });
+});
+
 // -------------------------------------------------------------------------------------
 describe('T-213 meatSlabStale', () => {
   async function slabLayer(f: Fixture, itemId: string, remaining: string, receivedAt: string): Promise<void> {

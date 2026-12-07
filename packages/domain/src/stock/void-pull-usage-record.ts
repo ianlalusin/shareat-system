@@ -1,6 +1,6 @@
 /**
- * T-374 S7 (DEF-578): the actor-less core of a usage-record void. ONLY `pos/usage-pull.ts` (voidPosUsagePull) and
- * `stock/usage-records.ts` (voidUsage) import this module (pinned by tests/unit/t374-s7-void-core-import-census.test.ts).
+ * T-374 S7 (DEF-578): the actor-less core of a usage-record void. ONLY `stock/usage-records.ts` (voidUsage) imports this module (T-685 removed the other
+ * caller, `voidPosUsagePull`, with the POS pull) (pinned by tests/unit/t374-s7-void-core-import-census.test.ts).
  * It is deliberately NOT re-exported from `@shareat/domain`'s barrel: it has no `authorize`, so it must not be
  * reachable from an app.
  */
@@ -12,10 +12,7 @@ import type { VoidUsageOutcome } from './usage-records';
 
 /**
  * T-374 S7 (R8, review): the body of a usage-record void, after the gate. EXPORTED and ACTOR-LESS on purpose.
- * `voidUsage` (the screen's function) authorizes, applies R10 (a pull-made record is not voided alone), then
- * calls this with today's date. `voidPosUsagePull` authorizes once on the pull's store and calls this per
- * record with the pull's chosen date. There is no flag on `voidUsage` that skips R10: the only way past it is
- * this function, which takes no actor and so cannot be wired to a form by accident.
+ * `voidUsage` (the screen's function) authorizes, then calls this with today's date. It takes no actor and so cannot be wired to a form by accident.
  */
 export async function voidPullUsageRecord(
   tx: Tx,

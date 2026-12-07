@@ -150,7 +150,7 @@ export async function usageVariancesFor(
 ): Promise<UsageVariance[]> {
   const planned = await stockUsageRepo.expectedFromPullForDay(tx, storeId, businessDate);
   const covered = new Set<string>(planned.keys());
-  for (const id of await menuRuleCoveredItemIds(tx, orgId, storeId)) covered.add(id);
+  for (const id of await menuRuleCoveredItemIds(tx, orgId, storeId, businessDate)) covered.add(id);
   const wanted = onlyItemIds ? new Set(onlyItemIds) : null;
   const ids = [...covered].filter((id) => !wanted || wanted.has(id));
   if (ids.length === 0) return [];

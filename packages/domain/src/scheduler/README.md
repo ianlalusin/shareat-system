@@ -1,6 +1,6 @@
 # Scheduler
 ## Overview
-The scheduled-job runners (T-140, the live half of DEF-044): month-end depreciation and amortisation, the attendance sweep, Firestore mirror publish and inbox relay, order-wastage backstop, finding observation, budget reissue, orphan-file sweep, fiscal-period seed and usage auto-post. Each runner is a thin loop over orgs that records itself in `scheduler_runs`, so "ran with nothing to do" is distinguishable from "never ran".
+The scheduled-job runners (T-140, the live half of DEF-044): month-end depreciation and amortisation, the attendance sweep, Firestore mirror publish and inbox relay, order-wastage backstop, finding observation, budget reissue, orphan-file sweep, and fiscal-period seed (T-685 retired the usage auto-post with the daily pull). Each runner is a thin loop over orgs that records itself in `scheduler_runs`, so "ran with nothing to do" is distinguishable from "never ran".
 
 ## Interface
 - `runJobForOrg(org, job, period, trigger, work, startedAt?)`: the single seam every job uses; never throws, returns a `JobOutcome`.

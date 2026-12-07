@@ -198,7 +198,6 @@ const COMMANDS: Record<string, string> = {
   'Open count': 'opens a count',
   'Open shift': 'opens a shift',
   'Settle': 'settles a balance',
-  'Unlink': 'removes a link',
   'Done': "T-667 S3 (Ian's mockup approves this word): sets THIS browser up as the store's tablet and signs the manager out (a command that moves a device's status, not data entry)",
   // 2026-10-09 T-384 sweep fallout: 'Link store' removed (no button carries it any more). Added per A5/A6:
   'Copy to every store': 'T-690: fans one position defaults out to every store (a bulk write, not a record edit)',
@@ -215,10 +214,6 @@ const COMMANDS: Record<string, string> = {
   'Mark duplicate': 'closes a menu item request as a duplicate (moves a status)',
   'Clear': 'clears a held value / flag (an action)',
   'Switch': 'switches the active store / context',
-  'Seed from map': 'menu/usage-source: copies the POS item map into menu rules in one action (T-401 S4)',
-  'Save link': 'menu/usage-source: links a menu item to a POS item key (T-401 S4)',
-  'Switch to menu rules': 'menu/usage-source: flips which source drives usage deduction (T-401 S4)',
-  'Switch back to POS item maps': 'menu/usage-source: flips usage deduction back to the POS item maps (T-401 S4)',
   'Assign role': 'grants access',
   'Cancel order': 'moves a status',
   'Issue PIN': 'issues a credential',

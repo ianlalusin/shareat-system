@@ -300,12 +300,6 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/menu/usage-source/page.tsx",
-    "tables": 0,
-    "sharedTables": 3,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/money-accounts/page.tsx",
     "tables": 0,
     "sharedTables": 1,

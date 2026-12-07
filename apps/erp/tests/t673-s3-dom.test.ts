@@ -190,11 +190,6 @@ describe('store notice on the menu page', () => {
     expect(text(host)).toContain('This store lowers stock at each sale');
     expect(host.querySelector('a')).toBeNull();
   });
-  it('setting On but the usage source is not the menu rules: says why and links to the usage-source switch [kills: wrong reason / link to the wrong page]', async () => {
-    const host = await mount(h(SaleStockNotice, { status: { orgFlagOn: true, lowers: false, whyNot: 'usage_source' }, storeId: S, storeName: 'Lipa' }));
-    expect(text(host)).toContain('does not come from the menu rules');
-    expect(host.querySelector('a')?.getAttribute('href')).toBe(`/menu/usage-source?store=${S}`);
-  });
   it('setting On but the new POS is not live: says so and links to the store page [kills: reasons swapped]', async () => {
     const host = await mount(h(SaleStockNotice, { status: { orgFlagOn: true, lowers: false, whyNot: 'pos_not_live' }, storeId: S, storeName: 'Lipa', canManageStores: true }));
     expect(text(host)).toContain('new POS is not live');

@@ -6,7 +6,7 @@
  * These helpers only read; every rule they surface lives in `packages/domain` and is enforced
  * there.
  */
-import { itemsRepo, posMappingRepo, stockLedgerRepo, stockUsageRepo } from '@shareat/db';
+import { itemsRepo, stockLedgerRepo, stockUsageRepo } from '@shareat/db';
 import { listCookUsageForDay, listStoreUsageQueue, listUsageVariances, storeLowersStockToday, type CookUsageLine, type UsageVariance } from '@shareat/domain';
 import { can, type Actor } from '@shareat/auth';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
@@ -64,10 +64,6 @@ export interface UsageRecordDetail {
   readonly record: NonNullable<Awaited<ReturnType<typeof stockUsageRepo.getUsageRecord>>>;
   readonly locationName: string;
   readonly lines: UsageLineView[];
-  /** T-374 S7 (R10): a live POS pull made this record, so it is voided with the pull, not here. */
-  readonly fromLivePull: boolean;
-  /** T-550: the live pull that made this record (the id the Void-pull action works from), or null. */
-  readonly livePullId: string | null;
 }
 
 export async function usageRecordDetail(orgId: string, id: string): Promise<UsageRecordDetail | null> {
@@ -94,8 +90,7 @@ export async function usageRecordDetail(orgId: string, id: string): Promise<Usag
       });
     }
 
-    const livePull = await posMappingRepo.livePullForUsageRecord(tx, id);
-    return { record, locationName: roomName, lines: lineViews, fromLivePull: !!livePull, livePullId: livePull?.pullId ?? null };
+    return { record, locationName: roomName, lines: lineViews };
   });
 }
 

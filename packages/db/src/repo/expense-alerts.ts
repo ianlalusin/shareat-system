@@ -14,7 +14,7 @@
  * ## Weeks
  * Monday to Sunday, in the store's business date. `expenses.business_date` is already a Manila business date, so
  * `date_trunc('week', business_date)` (ISO, Monday first) is the week, and "today" is `MANILA_TODAY` (never `current_date`).
- * `asOf` lets a test pin today, as `posUsagePullNotRun` does.
+ * `asOf` lets a test pin today.
  *
  * ## Money
  * Every amount is minted to `Money` and handled in scaled bigint (`@shareat/core/money`); a multiplier is a count of hundredths

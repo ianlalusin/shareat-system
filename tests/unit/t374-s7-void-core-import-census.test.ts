@@ -4,11 +4,10 @@ import path from 'node:path';
 
 /**
  * T-374 S7 (audit 3): `voidPullUsageRecord` has no `authorize` and no actor. It must stay reachable only from
- * `pos/usage-pull.ts` (voidPosUsagePull, which authorizes once on the pull's store) and `stock/usage-records.ts`
- * (voidUsage, which authorizes and applies R10), and never through the `@shareat/domain` barrel.
+ * `stock/usage-records.ts` (voidUsage, which authorizes; T-685 removed the other caller, `pos/usage-pull.ts`), and never through the `@shareat/domain` barrel.
  */
 const repoRoot = path.resolve(__dirname, '../..');
-const ALLOWED = new Set(['packages/domain/src/pos/usage-pull.ts', 'packages/domain/src/stock/usage-records.ts', 'packages/domain/src/stock/void-pull-usage-record.ts']);
+const ALLOWED = new Set(['packages/domain/src/stock/usage-records.ts', 'packages/domain/src/stock/void-pull-usage-record.ts']);
 
 function walk(dir: string): string[] {
   if (!existsSync(dir)) return [];
@@ -34,7 +33,7 @@ describe('voidPullUsageRecord import census', () => {
   it('scanned real files', () => {
     expect(files.length).toBeGreaterThan(100);
   });
-  it('only the three allowed modules mention it, and both importers are among them', () => {
+  it('only the two allowed modules mention it (the core and its one importer)', () => {
     expect(mentioning.sort()).toEqual([...ALLOWED].sort());
   });
   it('the domain barrel does not export it', () => {

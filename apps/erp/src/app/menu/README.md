@@ -16,7 +16,6 @@ Parent blueprint: [up one directory](../README.md).
 - [items](./items/README.md) — Route namespace `/menu/items`. Menu catalogue, store prices, item requests and POS depletion-source controls.
 - [prices](./prices/README.md) — Menu prices at `/menu/prices`. Menu catalogue, store prices, item requests and POS depletion-source controls.
 - [requests](./requests/README.md) — Item requests at `/menu/requests`. Menu catalogue, store prices, item requests and POS depletion-source controls.
-- [usage-source](./usage-source/README.md) — Usage source at `/menu/usage-source`. Menu catalogue, store prices, item requests and POS depletion-source controls.
 
 ## Invariants
 

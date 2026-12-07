@@ -505,13 +505,6 @@ const addRemittance = async (f: Fixture, date: string, status: 'posted' | 'rever
 describe('T11 (R3) — withdraw refused while a dependent hangs off the day; the day stays open', () => {
   const cases: { name: string; arrange: (f: Fixture, id: string) => Promise<unknown>; sentence: string; control: (f: Fixture, id: string) => Promise<unknown>; controlName: string }[] = [
     {
-      name: '(i) a live POS usage pull',
-      arrange: (f, id) => addPull(f, id, 'planned'),
-      sentence: 'This day has a POS usage pull. Void it first under Inventory › POS usage.', // T-374 S7: the void now exists
-      controlName: 'a VOID pull does not block',
-      control: (f, id) => addPull(f, id, 'void'),
-    },
-    {
       name: '(ii) an order_wastages row',
       arrange: (f, id) => addWastage(f, id),
       sentence: "Wastage is recorded against this day, so it can't be withdrawn. Edit its figures instead.", // T-375 S4 (V13): typed day, unlinked store
@@ -526,6 +519,16 @@ describe('T11 (R3) — withdraw refused while a dependent hangs off the day; the
       control: (f) => addRemittance(f, D1, 'reversed'),
     },
   ];
+
+  it('T-685 H1: an old planned (or finalized) POS usage pull does not block a withdraw: nothing can void a pull any more [kills: pull blocker kept]', async () => {
+    for (const status of ['planned', 'finalized']) {
+      const f = await fixture(`t11h1-${status}`);
+      const id = await mkDay(f, D1, '500.00');
+      await addPull(f, id, status);
+      await withdraw(f, f.manager, id, 'An old pull is not a dependent');
+      expect((await dayRow(id)).status).toBe('voided');
+    }
+  });
 
   cases.forEach((c, i) => {
     it(`${c.name} -> refused with its sentence, nothing written, day stays open; positive control: ${c.controlName}`, async () => {
