@@ -125,8 +125,6 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-659 S1 is the server side only (docs: shareat-coord/specs/659-face-clock-in.md); the enrolment screen (camera capture, challenge) arrives with S2. Remove this row when that screen calls it.',
   faceStatus:
     'UNWIRED — T-659 S1 is the server side only (docs: shareat-coord/specs/659-face-clock-in.md); the staff-page status line arrives with S2/S3. Remove this row when that screen calls it.',
-  publishFaceNotice:
-    'UNWIRED — T-659 S1 is the server side only (docs: shareat-coord/specs/659-face-clock-in.md); the admin notice editor on the settings screen arrives with S3. Remove this row when that screen calls it.',
   revokeFace:
     'UNWIRED — T-659 S1 is the server side only (docs: shareat-coord/specs/659-face-clock-in.md); the revoke button on the staff page arrives with S3. Remove this row when that screen calls it.',
   upsertPosStand:

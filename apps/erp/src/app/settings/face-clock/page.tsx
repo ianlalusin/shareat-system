@@ -1,8 +1,10 @@
 import { requirePageAccess } from '../../../lib/page-access';
-import { listStores, loadClockModes, loadTrial, percent, weekLabel } from './lib';
-import { setClockModeAction } from './actions';
+import { listStores, loadClockModes, loadFaceNotice, loadTrial, percent, weekLabel } from './lib';
+import { publishFaceNoticeAction, setClockModeAction } from './actions';
 import { Page } from '@/components/shell/Page';
-import { Badge, ConfirmDestructive, FlashBanner, NumTd, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, Field, FlashBanner, NumTd, Table, Td, Textarea, Th } from '@/components/ui';
+import { CheckedForm } from '@/components/forms';
+import { ATTENDANCE_FACE_NOTICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Face clock-in — Shareat System' };
@@ -13,7 +15,7 @@ interface SearchParams {
   error?: string;
 }
 
-// busiest-first: "How each store clocks in" first (the switch is the one thing done here); the trial results are read-only and come second. (T-683)
+// busiest-first: "How each store clocks in" first (the switch is the one thing done here); the privacy notice (edited rarely, by an administrator) second; the trial results are read-only and come last. (T-683)
 
 /**
  * `/settings/face-clock`. T-659 S3. Spec: C:/shareat/659-spec.md S3.3 and S3.4.
@@ -21,13 +23,16 @@ interface SearchParams {
  * Two small things, both for the people who run the trial: switch a store between the scanner and the camera (with a confirm), and read how the camera trial is going
  * (counts per store per week: how many clocked in with the camera, how many matched, how many a manager had to check, how many were overrides, how long it took).
  * The trial report is counts only: no name, no photo, no score. A store on the camera still accepts the scanner, so the fingerprint reader keeps working during the trial.
+ *
+ * T-659 S4: the PRIVACY NOTICE section. The text staff read before they agree to be enrolled, and its version number (each consent records the version). Publishing writes a new
+ * version and never edits an old one; the form is drawn only for the administrator capability (the action's domain call enforces it again).
  */
 export default async function FaceClockSettingsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/settings/face-clock');
   if (refusal) return refusal;
   const stores = (await listStores(actor.orgId)).map((s) => ({ id: s.id, name: s.name }));
-  const [modes, weeks] = await Promise.all([loadClockModes(actor, stores), loadTrial(actor, stores)]);
+  const [modes, weeks, { notice, canPublish }] = await Promise.all([loadClockModes(actor, stores), loadTrial(actor, stores), loadFaceNotice(actor)]);
 
   return (
     <Page
@@ -82,6 +87,35 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
               ))}
             </tbody>
           </Table>
+        )}
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold">Privacy notice</h2>
+        <p className="text-sm text-muted">
+          Staff read this before they agree to have their face enrolled. Publishing a new version does not delete earlier ones. Each staff member agrees to the version they read. People already
+          enrolled keep clocking in with the camera; anyone enrolled or re-enrolled after you publish reads the new version and agrees to it again with their own passcode.
+        </p>
+        {notice ? (
+          <div className="space-y-2 rounded-[20px] border border-surface-border p-4">
+            <p className="text-sm font-semibold">Current version: {notice.version}</p>
+            <p className="whitespace-pre-wrap text-sm">{notice.body}</p>
+          </div>
+        ) : (
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">No privacy notice has been published yet. Nobody can be enrolled until one is.</p>
+        )}
+        {canPublish ? (
+          <CheckedForm rules={ATTENDANCE_FACE_NOTICE_RULES} action={publishFaceNoticeAction} className="space-y-4">
+            <Field label="Notice text" rule={ATTENDANCE_FACE_NOTICE_RULES.body}>
+              <Textarea {...nativeAttrs(ATTENDANCE_FACE_NOTICE_RULES.body)} id="face-notice-body" rows={10} defaultValue={notice?.body ?? ''} className="w-full" />
+            </Field>
+            <Button type="submit" variant="primary">
+              Publish notice
+            </Button>
+            <p className="text-xs text-muted">This becomes version {(notice?.version ?? 0) + 1}. Earlier versions are kept.</p>
+          </CheckedForm>
+        ) : (
+          <p className="text-sm text-muted">Only an administrator can change the notice.</p>
         )}
       </section>
 

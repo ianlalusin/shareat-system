@@ -509,6 +509,7 @@ describe('M18 - faults say nothing: generic 500, kind-only log', () => {
       signedUrl: async () => 'x',
       get: async () => new Uint8Array(),
       remove: async () => undefined,
+      list: async () => [],
     };
     setStorageDriver(broken);
     const spies = (['error', 'warn', 'info', 'debug', 'fatal'] as const).map((l) => vi.spyOn(logger, l as 'error'));

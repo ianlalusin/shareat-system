@@ -20,6 +20,11 @@ export const ATTENDANCE_DISCARD_RULES = defineFieldRules('attendance.discardEven
   reason: { label: 'The reason', kind: 'text' },
 });
 
+/** T-659 S4: the privacy notice text staff read before they agree to a face enrolment. 1 to 8,000 characters (the table CHECK and `publishFaceNotice` say the same). */
+export const ATTENDANCE_FACE_NOTICE_RULES = defineFieldRules('attendance.publishFaceNotice', {
+  body: { label: 'The notice text', kind: 'text', max: 8000 },
+});
+
 /** Revoke a clock terminal: it needs a reason. */
 export const ATTENDANCE_TERMINAL_REVOKE_RULES = defineFieldRules('attendance.revokeTerminal', {
   reason: { label: 'The reason', kind: 'text' },

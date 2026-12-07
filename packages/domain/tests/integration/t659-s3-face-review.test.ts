@@ -146,13 +146,13 @@ const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => ({
   faceEmbedding: vec(FACE_MARIA, 7, 0.1),
   faceQuality: 0.9,
   challengeKind: 'blink',
-  challengeNonce: issueFaceChallengeNonce({ orgId: fx.orgId, terminalId: fx.terminal.id, kind: 'blink', issuedAtMs: at(14) - 3000 }),
+  challengeNonce: issueFaceChallengeNonce({ orgId: fx.orgId, terminalId: fx.terminal.id, personId: fx.mariaId, passcode: '246810', kind: 'blink', issuedAtMs: Date.now() - 3000 }),
   challengeStartedAt: at(14) - 2500,
   challengeCompletedAt: at(14),
   ...over,
 });
 const flaggedOf = (fx: Fx, over: Record<string, unknown> = {}) => faceEvent(fx, { faceEmbedding: vec(FACE_OTHER, 5, 0.1), ...over });
-const ingest = (fx: Fx, events: unknown[], storage = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage }));
+const ingest = (fx: Fx, events: unknown[], storage = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage, faceVia: 'online' }));
 const faceRowFor = async (clientPunchId: string) => {
   const [r] = await sql<{ id: string; punch_id: string; review_outcome: string | null; photo_file_id: string | null; purge_after: string }[]>`
     select f.id, f.punch_id, f.review_outcome, f.photo_file_id, f.purge_after::text from attendance_punch_faces f join attendance_punches p on p.id = f.punch_id where p.client_punch_id = ${clientPunchId}`;
@@ -214,7 +214,7 @@ describe('T-659 S3 - approve and reject', () => {
     // mutant: listForDay stops leaving out a rejected punch -> the rejected punch still counts
     const fx = await fixture('reject');
     const clockIn = flaggedOf(fx, { occurredAt: at(14), assertedIntent: 'in' });
-    const clockOut = faceEvent(fx, { occurredAt: at(22), assertedIntent: 'out', challengeNonce: issueFaceChallengeNonce({ orgId: fx.orgId, terminalId: fx.terminal.id, kind: 'blink', issuedAtMs: at(22) - 3000 }), challengeCompletedAt: at(22) });
+    const clockOut = faceEvent(fx, { occurredAt: at(22), assertedIntent: 'out', challengeNonce: issueFaceChallengeNonce({ orgId: fx.orgId, terminalId: fx.terminal.id, personId: fx.mariaId, passcode: '246810', kind: 'blink', issuedAtMs: Date.now() - 3000 }), challengeCompletedAt: at(22) });
     await ingest(fx, [clockIn, clockOut]);
     const dayBefore = (await sql<{ computed_minutes: number; status: string }[]>`select computed_minutes, status from attendance_days where employment_id = ${fx.empMaria} and shift_day = ${DAY}`)[0]!;
     expect(dayBefore.computed_minutes).toBeGreaterThan(0);
