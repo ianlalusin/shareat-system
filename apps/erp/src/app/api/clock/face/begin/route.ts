@@ -1,37 +1,25 @@
 import { AuthenticationError, CLOCK_PASSCODE_REFUSED } from '@shareat/auth';
 import { beginFaceClock, RefusalError } from '@shareat/domain';
-import { verifyTerminalIdToken } from '@shareat/sync-firestore';
+import { readTerminalCall, reply } from '../_terminal';
 
 export const dynamic = 'force-dynamic';
 
-const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-const reply = (status: number, body: Record<string, unknown>): Response => new Response(JSON.stringify(body), { status, headers });
-
 /**
- * T-659 S2 - "who is this", asked by the clock tablet in face mode BEFORE the camera opens (online only; offline the keypad accepts the code and the punch is
- * verified when it syncs). The tablet proves itself with its own Firebase ID token (`Authorization: Bearer ...`, the deviceId + storeId claims T-159 minted); a person's
- * token has no deviceId and is refused. Body: `{ passcode }` (six digits, never logged). The organisation is read from the terminal's own row (`resolveClockTerminal`), never from the request. Answers a photo-free greeting (first name), whether that person has an enrolled
- * face, and the one-step challenge with a signed nonce. A wrong passcode is the one throttled sentence and records nothing; 401 for a bad token or passcode, 403 when the
- * tablet or store is not set up for face clock-in. Never cached.
+ * T-659 S2 / S4 - "who is this", asked by the clock tablet in face mode BEFORE the camera opens (online only; offline the keypad accepts the code and the punch is sealed and queued).
+ * The tablet proves itself with its own Firebase ID token; the terminal row names the organisation, never the request. Body: `{ passcode }` (six digits, never logged).
+ * Answers a photo-free greeting (FIRST NAME ONLY: never the staff code, BOSS H1), the employment id (an opaque uuid the tablet roster already holds), whether that person has an
+ * enrolled face, and the one-step challenge with a nonce signed for THIS terminal, person and passcode. One request out of the tablet per-minute allowance (429 when spent).
+ * A wrong passcode is the one throttled sentence and records nothing; 401 for a bad token or passcode, 429 for a pause, 403 when the tablet or store is not set up. Never cached.
  */
 export async function POST(request: Request): Promise<Response> {
-  const bearer = /^Bearer\s+(.+)$/i.exec(request.headers.get('authorization') ?? '')?.[1] ?? '';
-  const terminal = await verifyTerminalIdToken(bearer);
-  if (!terminal) return reply(401, { ok: false, message: 'This tablet is not signed in. Pair it again.' });
-
-  let passcode = '';
+  const call = await readTerminalCall(request, 'begin');
+  if (!call.ok) return call.response;
+  const passcode = typeof call.body.passcode === 'string' ? call.body.passcode : '';
   try {
-    const body = (await request.json()) as { passcode?: unknown };
-    passcode = typeof body.passcode === 'string' ? body.passcode : '';
-  } catch {
-    return reply(400, { ok: false, message: 'That request could not be read.' });
-  }
-
-  try {
-    const result = await beginFaceClock({ terminalId: terminal.deviceId, storeId: terminal.storeId, passcode });
+    const result = await beginFaceClock({ terminalId: call.terminal.deviceId, storeId: call.terminal.storeId, passcode });
     return reply(200, { ok: true, ...result });
   } catch (err) {
-    if (err instanceof AuthenticationError) return reply(401, { ok: false, message: err.message || CLOCK_PASSCODE_REFUSED });
+    if (err instanceof AuthenticationError) return reply(err.throttled ? 429 : 401, { ok: false, message: err.message || CLOCK_PASSCODE_REFUSED });
     if (err instanceof RefusalError) return reply(403, { ok: false, message: err.message });
     throw err;
   }

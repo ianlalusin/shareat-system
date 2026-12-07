@@ -10,6 +10,7 @@ import {
   onSnapshot,
   query,
   setDoc,
+  Timestamp,
   where,
   type Firestore,
   type Unsubscribe,
@@ -277,9 +278,11 @@ export function writePunch(input: PunchInput): {
 }
 
 /**
- * T-659 S2 - a face punch as the inbox document. The tablet sends WHO (the passcode, never checked here: no hash lives on a device), WHAT it saw (the selfie's
- * embedding, computed on the device) and HOW it was checked (the challenge). It matches nothing: the server compares the embedding with the person's templates
- * (bible s5.3: templates never reach a device). The photo bytes are NOT in this document; they go to the private bucket first (`face/queue.ts`).
+ * T-659 S2 / S4 - a face punch as the inbox document an OFFLINE tablet parks. ⛔ It carries NO clear secret (BOSS H2): the passcode(s), the selfie embedding, the quality and the
+ * challenge facts are SEALED into `faceCipher` (`face/seal.ts`, RSA-OAEP + AES-GCM to the server public key, bound to clientPunchId + deviceId + occurredAt), and only the server can
+ * open them. What stays in the open is what the server needs to route and bind it: the identity, the intent, whether a photo was uploaded, and an expiry the Firestore TTL policy reads.
+ * The tablet matches nothing (bible s5.3). The photo bytes are NOT in this document; they go to the write-only intake folder first (`face/queue.ts`).
+ * ONLINE the tablet does not use this at all: it POSTs the punch to `/api/clock/face/punch` (`face/online.ts`) and nothing is parked.
  * `credentialKind` is the word 'face' and `credentialRef` a fixed placeholder, so the create rule's two required keys are met without a scannable secret.
  */
 export interface FacePunchEvent {
@@ -288,19 +291,16 @@ export interface FacePunchEvent {
   deviceId: string;
   storeId: string;
   assertedIntent: PunchIntent;
-  facePasscode: string;
-  faceEmbedding?: number[];
-  faceQuality?: number;
-  challengeKind?: string;
-  challengeNonce?: string;
-  challengeStartedAt?: number;
-  challengeCompletedAt?: number;
+  /** The sealed secrets. */
+  faceCipher: string;
   hasPhoto?: boolean;
-  overridePasscode?: string;
   workedAs?: WorkedAs;
 }
 
-/** The exact document for `/inbox/{clientPunchId}`. Pure; Firestore refuses `undefined`, so a missing optional is left out. */
+/** How long a parked face document may live before the Firestore TTL policy (and the server backstop sweep) deletes it, decided or not. The rules cap it at 30 days. */
+export const FACE_INBOX_TTL_DAYS = 14;
+
+/** The exact document for `/inbox/{clientPunchId}`. Pure; Firestore refuses `undefined`, so a missing optional is left out. `expireAt` is added by the writer (a Timestamp). */
 export function buildFaceEventDoc(e: FacePunchEvent): Record<string, unknown> {
   const doc: Record<string, unknown> = {
     clientPunchId: e.clientPunchId,
@@ -311,52 +311,21 @@ export function buildFaceEventDoc(e: FacePunchEvent): Record<string, unknown> {
     credentialRef: 'face',
     method: 'face',
     assertedIntent: e.assertedIntent,
-    facePasscode: e.facePasscode,
+    faceCipher: e.faceCipher,
   };
-  const optional: Record<string, unknown> = {
-    faceEmbedding: e.faceEmbedding,
-    faceQuality: e.faceQuality,
-    challengeKind: e.challengeKind,
-    challengeNonce: e.challengeNonce,
-    challengeStartedAt: e.challengeStartedAt,
-    challengeCompletedAt: e.challengeCompletedAt,
-    hasPhoto: e.hasPhoto,
-    overridePasscode: e.overridePasscode,
-    workedAs: e.workedAs,
-  };
+  const optional: Record<string, unknown> = { hasPhoto: e.hasPhoto, workedAs: e.workedAs };
   for (const [k, v] of Object.entries(optional)) if (v !== undefined) doc[k] = v;
   return doc;
 }
 
 /** Write a face punch into `/inbox` at its own id. Same contract as `writePunch`: never `await` the result before telling the person it worked (offline it never settles). */
-export function writeFacePunch(db: Firestore, e: FacePunchEvent): Promise<void> {
-  return setDoc(doc(db, 'inbox', e.clientPunchId), buildFaceEventDoc(e));
+export function writeFacePunch(db: Firestore, e: FacePunchEvent, now: number = Date.now()): Promise<void> {
+  return setDoc(doc(db, 'inbox', e.clientPunchId), { ...buildFaceEventDoc(e), expireAt: Timestamp.fromMillis(now + FACE_INBOX_TTL_DAYS * 86_400_000) });
 }
 
 /** A punch id minted on the device (the idempotency key), exported for the face queue, which needs it before the event exists. */
 export function mintClientPunchId(): string {
   return newClientPunchId();
-}
-
-/**
- * T-659 S2: which of THIS device's own face punches the server has decided, and what word it said. Fires once per document when `faceVerdict` appears. A device
- * only ever sees the word ('matched' | 'flagged' | 'no_face' | 'override'), never a score.
- */
-export function watchFaceVerdicts(
-  db: Firestore,
-  deviceId: string,
-  on: (clientPunchId: string, verdict: string) => void,
-): Unsubscribe {
-  const seen = new Set<string>();
-  return onSnapshot(query(collection(db, 'inbox'), where('deviceId', '==', deviceId)), (snap) => {
-    for (const d of snap.docs) {
-      const verdict = (d.data() as { faceVerdict?: unknown }).faceVerdict;
-      if (typeof verdict === 'string' && !seen.has(d.id)) {
-        seen.add(d.id);
-        on(d.id, verdict);
-      }
-    }
-  });
 }
 
 /**

@@ -5,29 +5,25 @@
  * The clock terminal in FACE mode: passcode keypad -> "who is this" (online) -> one random camera step -> automatic capture -> queued punch. T-659 S2.
  * Spec: C:/shareat/659-spec.md S2. Tablet-first: the keypad keys are 64 px, the sentence is read from arm's length, and there is no shutter button and no gallery.
  *
- * ⛔ Same rule as the rest of `/clock`: NOTHING here may import the server (`apps/erp/tests/clock-route-is-client-only.test.ts` walks this file too). The one online call is a
- * plain `fetch` to `/api/clock/face/begin` (`face/api.ts`); offline the keypad still works and the punch is queued.
+ * ⛔ Same rule as the rest of `/clock`: NOTHING here may import the server (`apps/erp/tests/clock-route-is-client-only.test.ts` walks this file too). The online calls are plain `fetch`es
+ * to this app's routes (`face/api.ts`, `face/online.ts`).
  *
- * The passcode is never checked on the device (no hash lives here). It rides with the punch and the SERVER verifies it; a wrong one records nothing. The face is the second
- * factor and only ever FLAGS a punch: the person is told "your manager will check this photo", never a score, and is never blocked.
+ * The passcode is never checked on the device (no hash lives here). T-659 S4 (BOSS H2): ONLINE the punch is POSTed to `/api/clock/face/punch` and the server verifies it directly; nothing is
+ * parked. OFFLINE the passcode(s) and the embedding are SEALED to the server public key and only the ciphertext is queued (IndexedDB) and filed (Firestore): there is never a clear
+ * passcode or face vector at rest on the tablet or in the inbox. A wrong passcode records nothing. The face is the second factor and only ever FLAGS a punch: the person is told "your
+ * manager will check this photo", never a score, and is never blocked. The manager-run ENROLMENT lives in `FaceEnrol.tsx` (online only).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ref as storageRef, uploadBytes } from 'firebase/storage';
 import { terminalFirebase, terminalStorage } from '../../lib/terminal/firebase';
-import {
-  mintClientPunchId,
-  mustChooseWorkedAs,
-  watchFaceVerdicts,
-  writeFacePunch,
-  type FacePunchEvent,
-  type MirroredRoster,
-  type PunchIntent,
-  type WorkedAs,
-} from '../../lib/terminal/lane';
+import { mintClientPunchId, mustChooseWorkedAs, writeFacePunch, type FacePunchEvent, type MirroredRoster, type PunchIntent, type WorkedAs } from '../../lib/terminal/lane';
 import { CHALLENGE_SENTENCE, ChallengeTracker, type ChallengeKind } from '../../lib/terminal/face/challenge';
 import { beginFaceClockRemote, localChallenge, type BeginAnswer } from '../../lib/terminal/face/api';
 import { loadFaceEngine, type FaceEngine } from '../../lib/terminal/face/engine';
 import { captureFaceJpeg } from '../../lib/terminal/face/photo';
+import { fetchSealKey, postFacePunch } from '../../lib/terminal/face/online';
+import { cacheSealKey, cachedSealKey, sealFaceSecrets, type FaceSecrets } from '../../lib/terminal/face/seal';
+import { FaceEnrol } from './FaceEnrol';
 import { UploadError, classifyUploadError, flushQueue, indexedDbQueueStore } from '../../lib/terminal/face/queue';
 import { Banner, Button } from '@/components/ui';
 
@@ -42,7 +38,7 @@ export const FACE_LINES = {
 } as const;
 
 // ── The keypad ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
-function Keypad({ title, hint, error, busy, onComplete, onCancel }: { title: string; hint: string; error: string | null; busy: boolean; onComplete: (code: string) => void; onCancel?: () => void }) {
+export function Keypad({ title, hint, error, busy, onComplete, onCancel }: { title: string; hint: string; error: string | null; busy: boolean; onComplete: (code: string) => void; onCancel?: () => void }) {
   const [digits, setDigits] = useState('');
   const press = (d: string) => {
     if (busy || digits.length >= 6) return;
@@ -93,7 +89,7 @@ function Keypad({ title, hint, error, busy, onComplete, onCancel }: { title: str
 }
 
 // ── The camera step ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-interface Captured {
+export interface Captured {
   embedding: number[] | null;
   quality: number;
   photo: Blob | null;
@@ -101,7 +97,7 @@ interface Captured {
   completedAt: number;
 }
 
-function CameraStep({
+export function CameraStep({
   kind,
   seconds,
   engine,
@@ -201,16 +197,17 @@ type Stage =
   | { s: 'asking'; name: string; passcode: string; answer: BeginAnswer | null }
   | { s: 'camera'; passcode: string; answer: BeginAnswer | null; intent: PunchIntent; workedAs?: WorkedAs; name: string | null }
   | { s: 'timeout'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs }
-  | { s: 'nocamera'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; why: 'camera' | 'not_enrolled' | 'engine' }
+  | { s: 'nocamera'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; why: 'camera' | 'not_enrolled' | 'engine' | 'sealed' }
   | { s: 'manager'; passcode: string; intent: PunchIntent; name: string | null; workedAs?: WorkedAs; error: string | null }
-  | { s: 'done'; name: string | null; at: string; punchId: string; line: 'saved' | 'override' };
+  | { s: 'enrol' }
+  | { s: 'done'; name: string | null; at: string; line: 'matched' | 'flagged' | 'override' | 'queued' };
 
 export interface FaceClockProps {
   deviceId: string;
   storeId: string;
   online: boolean;
   roster: MirroredRoster[];
-  /** Staff codes of people on shift right now (from the mirrored day feed): decides clock in or clock out, as the badge path does. */
+  /** Staff codes of people on shift right now (from the mirrored day feed): decides clock in or clock out, as the badge path does. The server names the person by employment id; the roster maps it to a code. */
   onShiftCodes: ReadonlySet<string>;
   getIdToken: () => Promise<string>;
   /** How many face punches wait on this device (photo not yet sent). */
@@ -220,10 +217,7 @@ export interface FaceClockProps {
 export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
-  const [flagNote, setFlagNote] = useState<string | null>(null);
   const engine = useRef<Promise<FaceEngine> | null>(null);
-  const issued = useRef(new Set<string>());
-  const lastVerdict = useRef<Map<string, string>>(new Map());
   const flushing = useRef(false);
 
   // Load the models once per page session, at mount, so the first person does not wait for them.
@@ -267,20 +261,18 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     };
   }, [flush]);
 
-  // The server's one-word answer about a punch THIS tablet filed (never a score).
+  // Keep the server public key (for sealing offline punches) fresh whenever the tablet is online. A public key is not a secret; it is only cached so a tablet that is offline right now can still seal.
   useEffect(() => {
-    return watchFaceVerdicts(terminalFirebase().db, deviceId, (id, verdict) => {
-      lastVerdict.current.set(id, verdict);
-      if (!issued.current.has(id)) return;
-      if (verdict === 'flagged' || verdict === 'no_face') setFlagNote(FACE_LINES.flagged);
-    });
-  }, [deviceId]);
-
-  useEffect(() => {
-    if (!flagNote) return;
-    const t = setTimeout(() => setFlagNote(null), 15_000);
-    return () => clearTimeout(t);
-  }, [flagNote]);
+    if (!online) return;
+    let live = true;
+    void (async () => {
+      const key = await fetchSealKey(await getIdToken());
+      if (live && key) cacheSealKey(key);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [online, getIdToken]);
 
   // The result screen clears itself, so the next person starts at the keypad.
   useEffect(() => {
@@ -289,9 +281,13 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     return () => clearTimeout(t);
   }, [stage]);
 
-  const rosterByCode = useCallback((code: string | null) => (code ? roster.find((r) => r.staffCode === code) : undefined), [roster]);
+  const rosterByEmployment = useCallback((employmentId: string | null) => (employmentId ? roster.find((r) => r.employmentId === employmentId) : undefined), [roster]);
 
-  /** Queue the punch (photo + event) and show the result. Never waits for the network. */
+  /**
+   * Record the punch and show the result. ONLINE: upload the photo to the write-only intake folder, then POST the punch (the server verifies the passcode and decides the verdict; nothing is
+   * parked, nothing secret is stored here). If the server cannot be reached, or the pad is paused, SEAL the secrets and queue only the ciphertext. A wrong passcode is told to the person
+   * and records nothing. Never waits on a network that is not there: offline goes straight to the sealed queue.
+   */
   const finish = useCallback(
     async (input: {
       passcode: string;
@@ -304,44 +300,67 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     }) => {
       const clientPunchId = mintClientPunchId();
       const c = input.captured;
-      const event: FacePunchEvent = {
-        clientPunchId,
-        occurredAt: c?.completedAt ?? Date.now(),
-        deviceId,
-        storeId,
-        assertedIntent: input.intent,
+      const occurredAt = c?.completedAt ?? Date.now();
+      const secrets: FaceSecrets = {
         facePasscode: input.passcode,
+        ...(input.overridePasscode ? { overridePasscode: input.overridePasscode } : {}),
         ...(c?.embedding ? { faceEmbedding: c.embedding, faceQuality: c.quality } : {}),
         ...(input.answer ? { challengeKind: input.answer.challenge.kind, challengeNonce: input.answer.challenge.nonce } : {}),
         ...(c ? { challengeStartedAt: c.startedAt, challengeCompletedAt: c.completedAt } : {}),
-        ...(c?.photo ? { hasPhoto: true } : {}),
-        ...(input.overridePasscode ? { overridePasscode: input.overridePasscode } : {}),
-        ...(input.workedAs ? { workedAs: input.workedAs } : {}),
       };
-      await indexedDbQueueStore.put({ clientPunchId, createdAt: event.occurredAt, photo: c?.photo ?? null, event });
-      issued.current.add(clientPunchId);
-      setStage({ s: 'done', name: input.name, at: clockText(event.occurredAt), punchId: clientPunchId, line: input.overridePasscode ? 'override' : 'saved' });
+      const plain = { clientPunchId, occurredAt, assertedIntent: input.intent, ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
+      const override = Boolean(input.overridePasscode);
+
+      if (online) {
+        let hasPhoto = false;
+        let photoNetworkFailed = false;
+        if (c?.photo) {
+          try {
+            await uploadBytes(storageRef(terminalStorage(), `punch-photos/${deviceId}/${clientPunchId}.jpg`), c.photo, { contentType: 'image/jpeg' });
+            hasPhoto = true;
+          } catch (err) {
+            // A rule refusal means the photo will never go (the punch still must); a network failure sends the whole punch down the sealed queue so the photo can follow it.
+            photoNetworkFailed = classifyUploadError(err, navigator.onLine) === 'network';
+          }
+        }
+        if (!photoNetworkFailed) {
+          const outcome = await postFacePunch(await getIdToken(), { ...plain, ...(hasPhoto ? { hasPhoto: true } : {}), ...secrets });
+          if (outcome.kind === 'recorded') {
+            const line = override ? 'override' : outcome.verdict === 'flagged' || outcome.verdict === 'no_face' ? 'flagged' : 'matched';
+            return setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line });
+          }
+          if (outcome.kind === 'wrong_passcode' || outcome.kind === 'rejected') return setStage({ s: 'keypad', error: outcome.message });
+          // 'paused' and 'offline' fall through to the sealed queue below.
+        }
+      }
+
+      // Sealed queue. No key, no sealing: the punch is NOT parked in the clear.
+      const faceCipher = await sealFaceSecrets({ clientPunchId, deviceId, occurredAt }, secrets, cachedSealKey());
+      if (!faceCipher) return setStage({ s: 'nocamera', passcode: '', intent: input.intent, name: input.name, why: 'sealed', ...(input.workedAs ? { workedAs: input.workedAs } : {}) });
+      const event: FacePunchEvent = { clientPunchId, occurredAt, deviceId, storeId, assertedIntent: input.intent, faceCipher, ...(c?.photo ? { hasPhoto: true } : {}), ...(input.workedAs ? { workedAs: input.workedAs } : {}) };
+      await indexedDbQueueStore.put({ clientPunchId, createdAt: occurredAt, photo: c?.photo ?? null, event });
+      setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line: 'queued' });
       void flush();
     },
-    [deviceId, storeId, flush],
+    [deviceId, storeId, online, getIdToken, flush],
   );
 
   async function submitPasscode(passcode: string) {
     setStage({ s: 'checking' });
     let answer: BeginAnswer | null = null;
     let name: string | null = null;
-    let code: string | null = null;
+    let employmentId: string | null = null;
     if (online) {
       const outcome = await beginFaceClockRemote(await getIdToken(), passcode);
       if (outcome.kind === 'refused') return setStage({ s: 'keypad', error: outcome.message });
       if (outcome.kind === 'ok') {
         answer = outcome.answer;
         name = outcome.answer.firstName;
-        code = outcome.answer.staffCode;
+        employmentId = outcome.answer.employmentId;
       }
     }
-    const intent: PunchIntent = code && onShiftCodes.has(code) ? 'out' : 'in';
-    const who = rosterByCode(code);
+    const who = rosterByEmployment(employmentId);
+    const intent: PunchIntent = who?.staffCode && onShiftCodes.has(who.staffCode) ? 'out' : 'in';
     if (answer && !answer.enrolled) return setStage({ s: 'nocamera', passcode, intent, name, why: 'not_enrolled' });
     if (who && mustChooseWorkedAs(intent, who)) return setStage({ s: 'asking', name: name ?? who.displayName, passcode, answer });
     openCamera(passcode, answer, intent, name);
@@ -350,7 +369,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   function openCamera(passcode: string, answer: BeginAnswer | null, intent: PunchIntent, name: string | null, workedAs?: WorkedAs) {
     if (engineState === 'failed') return setStage({ s: 'nocamera', passcode, intent, name, ...(workedAs ? { workedAs } : {}), why: 'engine' });
     // Offline (or no answer in time): the tablet picks the step itself; the server will mark that nonce as a terminal's.
-    const chosen = answer ?? { firstName: '', staffCode: null, enrolled: true, challenge: localChallenge(Math.random(), Date.now()) };
+    const chosen = answer ?? { firstName: '', employmentId: null, enrolled: true, challenge: localChallenge(Math.random(), Date.now()) };
     setStage({ s: 'camera', passcode, answer: chosen, intent, name, ...(workedAs ? { workedAs } : {}) });
   }
 
@@ -423,7 +442,9 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         ? 'Your face is not set up for the camera yet.'
         : n.why === 'engine'
           ? 'The camera check is not ready on this tablet.'
-          : 'The camera is not available.';
+          : n.why === 'sealed'
+            ? 'This tablet cannot save a clock-in without the network yet.'
+            : 'The camera is not available.';
     return (
       <div className="mx-auto w-full max-w-sm space-y-4 text-center">
         <p className="text-2xl font-semibold">{FACE_LINES.askManager}</p>
@@ -441,22 +462,25 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
     const m = stage;
     return <Keypad title="Manager code" hint="Your manager types their own six digits to clock you in." error={m.error} busy={false} onComplete={(c) => void submitManager(c)} onCancel={() => setStage({ s: 'keypad', error: null })} />;
   }
+  if (stage.s === 'enrol') {
+    return <FaceEnrol deviceId={deviceId} roster={roster} getIdToken={getIdToken} onExit={() => setStage({ s: 'keypad', error: null })} />;
+  }
   if (stage.s === 'done') {
     const d = stage;
-    const verdict = lastVerdict.current.get(d.punchId);
-    const flagged = verdict === 'flagged' || verdict === 'no_face';
     const line =
       d.line === 'override'
         ? FACE_LINES.override(d.name ?? 'thank you', d.at)
-        : flagged
+        : d.line === 'flagged'
           ? FACE_LINES.flagged
-          : d.name
-            ? FACE_LINES.matched(d.name, d.at)
-            : `Clocked in. ${d.at}`;
+          : d.line === 'queued'
+            ? `Clocked in. ${d.at}`
+            : d.name
+              ? FACE_LINES.matched(d.name, d.at)
+              : `Clocked in. ${d.at}`;
     return (
       <div className="space-y-2 text-center" aria-live="polite">
         <p className="text-3xl font-semibold leading-tight">{line}</p>
-        {d.name === null && <p className="text-sm text-neutral-600 dark:text-neutral-400">Saved on this tablet. It will be checked when it syncs.</p>}
+        {d.line === 'queued' && <p className="text-sm text-neutral-600 dark:text-neutral-400">Saved on this tablet. It will be checked when it syncs.</p>}
       </div>
     );
   }
@@ -466,25 +490,25 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       <Keypad title="Type your passcode" hint="Six digits, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} onComplete={(c) => void submitPasscode(c)} />
       {engineState === 'loading' && <p className="text-center text-xs text-neutral-500">Getting the camera check ready…</p>}
       {engineState === 'failed' && <Banner tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
-      {flagNote && <Banner tone="success">{flagNote}</Banner>}
+      <Button type="button" variant="secondary" disabled={!online} onClick={() => setStage({ s: 'enrol' })} className="min-h-12 w-full justify-center">
+        Manager: enrol or change a face
+      </Button>
+      {!online && <p className="text-center text-xs text-neutral-500">Enrolling a face needs the network.</p>}
       {process.env.NODE_ENV !== 'production' && (
         <div className="flex flex-wrap justify-center gap-2 border-t border-neutral-200 pt-2 dark:border-neutral-800">
           {/* DEVELOPMENT ONLY (like the page's Simulate offline): a fake camera has no face, so these let a browser check reach each result line. */}
-          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), punchId: 'dev-matched', line: 'saved' })}>
+          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'matched' })}>
             Dev: matched line
           </Button>
           <Button
             type="button"
             variant="secondary"
             className="text-xs"
-            onClick={() => {
-              lastVerdict.current.set('dev-flagged', 'flagged');
-              setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), punchId: 'dev-flagged', line: 'saved' });
-            }}
+            onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'flagged' })}
           >
             Dev: flagged line
           </Button>
-          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), punchId: 'dev-override', line: 'override' })}>
+          <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'done', name: 'Ana', at: clockText(Date.now()), line: 'override' })}>
             Dev: override line
           </Button>
           <Button type="button" variant="secondary" className="text-xs" onClick={() => setStage({ s: 'nocamera', passcode: '000000', intent: 'in', name: 'Ana', why: 'camera' })}>

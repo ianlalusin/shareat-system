@@ -13,15 +13,16 @@ export const FALLBACK_CHALLENGE_SECONDS = 8;
 
 export interface BeginAnswer {
   firstName: string;
-  staffCode: string | null;
+  /** The opaque employment id the roster mirror also carries (T-659 S4: never the staff code). Null when the server could not be asked (offline). */
+  employmentId: string | null;
   enrolled: boolean;
   challenge: { kind: ChallengeKind; nonce: string; seconds: number };
 }
 
 export type BeginOutcome =
   | { kind: 'ok'; answer: BeginAnswer }
-  /** The server answered and said no: the sentence to show. The passcode is wrong, paused, or the store is not set up. */
-  | { kind: 'refused'; message: string }
+  /** The server answered and said no: the sentence to show. The passcode is wrong, paused, or the store is not set up. `paused`: slow down (the person may still ask a manager). */
+  | { kind: 'refused'; message: string; paused?: boolean }
   /** No network, or no answer in time. */
   | { kind: 'offline' };
 
@@ -42,7 +43,7 @@ export async function beginFaceClockRemote(idToken: string, passcode: string, fe
     if (res.ok && body?.ok && body.challenge) return { kind: 'ok', answer: body as BeginAnswer };
     // A server fault (5xx) or an unreadable answer is not "wrong passcode": carry on offline-style rather than lock a person out of clocking in.
     if (res.status >= 500 || !body) return { kind: 'offline' };
-    return { kind: 'refused', message: body.message ?? 'That did not work. Try again.' };
+    return { kind: 'refused', message: body.message ?? 'That did not work. Try again.', ...(res.status === 429 ? { paused: true } : {}) };
   } catch {
     return { kind: 'offline' };
   } finally {
