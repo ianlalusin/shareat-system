@@ -132,7 +132,6 @@ unmappedStatuses
 updateMoneyAccount
 updateOwner
 upsertCategoryLife
-upsertPolicy
 validateFingerprintTemplates
 verifyFacePunch
 voidShift

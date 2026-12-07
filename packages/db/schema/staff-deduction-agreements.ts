@@ -29,6 +29,7 @@ export const DEDUCTION_SOURCE_TYPES = [
   'trade_discrepancy',
   'order_wastage',
   'owner_pay_recovery',
+  'salary_advance',
 ] as const;
 export type DeductionSourceType = (typeof DEDUCTION_SOURCE_TYPES)[number];
 
@@ -68,7 +69,7 @@ export const staffDeductionAgreements = pgTable(
     unique('staff_deduction_agreements_org_id_id_unique').on(t.orgId, t.id),
     uniqueIndex('staff_deduction_agreements_active_charge_key').on(t.orgId, t.sourceEntryId).where(sql`${t.status} = 'active'`),
     index('staff_deduction_agreements_org_person_idx').on(t.orgId, t.personId),
-    check('staff_deduction_agreements_source_type_check', sql`${t.sourceType} in ('cash_request_shortage', 'tillcountshortage', 'remittance_variance', 'trade_discrepancy', 'order_wastage', 'owner_pay_recovery')`),
+    check('staff_deduction_agreements_source_type_check', sql`${t.sourceType} in ('cash_request_shortage', 'tillcountshortage', 'remittance_variance', 'trade_discrepancy', 'order_wastage', 'owner_pay_recovery', 'salary_advance')`),
     check('staff_deduction_agreements_status_check', sql`${t.status} in ('active', 'completed', 'cancelled')`),
     check('staff_deduction_agreements_amount_positive_check', sql`${t.amount} > 0`),
     check('staff_deduction_agreements_per_payroll_limit_positive_check', sql`${t.perPayrollLimit} > 0`),

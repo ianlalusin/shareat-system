@@ -1870,6 +1870,13 @@
       "when": 1812857507084,
       "tag": "0310_t676_many_cashier_tablets",
       "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1812943907084,
+      "tag": "0311_t678_salary_advance",
+      "breakpoints": true
     }
   ]
 }

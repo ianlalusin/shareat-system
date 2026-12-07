@@ -146,6 +146,10 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // /budgets only sets and removes caps (`manage_expense_budgets`). A spender still sees what is left on /expenses/new, which stays open.
   '/budgets': 'manage_expense_budgets',
   '/cash-requests': ['create_expense', 'approve_expense'],
+  // T-678: salary advances. Record (`record_salary_advance`), list/void/repay (`approve_expense`), the store's limits (`manage_store_settings`): any ONE opens the screen; the domain gates each write again.
+  '/salary-advances': ['record_salary_advance', 'approve_expense', 'manage_store_settings'],
+  // T-678 L8 (R6): every staff member may read their OWN advance history; the page reads only the signed-in person. The longer `null` key wins over the prefix above.
+  '/salary-advances/mine': null,
   // T-511 S4: uploading a Grab / Foodpanda statement. `ingestSettlementFile` checks the same word at the store the file belongs to. The longer prefix wins over /channel-settlements (record_ar_collection, T-617).
   '/channel-settlements/upload': 'upload_settlement_files',
   // T-511 S5b: reading, rejecting and reopening the staged days. The list and detail are scoped per store inside the domain by the same word `rejectDay` checks (recording a channel settlement); the longer prefix wins over /channel-settlements (T-617).

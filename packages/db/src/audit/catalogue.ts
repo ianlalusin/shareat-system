@@ -184,6 +184,14 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-519 S1: a signed staff deduction agreement recorded or cancelled (dotted: new). Payloads carry amounts and ids, never the employee's explanation.
   def('staff_deduction_agreement.recorded', 'money', 'high', 'store', 'staff_deduction_agreements', 'T-519'),
   def('staff_deduction_agreement.cancelled', 'money', 'high', 'store', 'staff_deduction_agreements', 'T-519'),
+  // T-678: salary advance (dotted: new). Payloads carry ids, amounts and the typed reasons; no employee explanation.
+  def('salary_advance.recorded', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.override', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.voided', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance.repaid_cash', 'money', 'high', 'store', 'salary_advances', 'T-678'),
+  def('salary_advance_policy.set', 'settings', 'normal', 'store', 'salary_advance_policies', 'T-678'),
+  def('payroll.advance_amount_set', 'money', 'high', 'store', 'payroll_advance_deductions', 'T-678'),
+  def('position_default.backfilled', 'settings', 'high', 'org', 'position_capability_defaults', 'T-678', { actor: 'system', reserved: true }),
   // T-508 S2a: kitchen stations and the item-to-station routes (dotted: new). Payloads are station settings and item/station ids, no personal data.
   def('kitchen_station.created', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),
   def('kitchen_station.renamed', 'settings', 'high', 'store', 'kitchen_stations', 'T-508'),

@@ -161,6 +161,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /reports/pos-reconciliation | apps/erp/src/app/reports/pos-reconciliation/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #286 | good: "Not comparable" panel is readable at both widths; labels are plain enough. |
 | /reports/sales-rollup | apps/erp/src/app/reports/sales-rollup/page.tsx | 2026-11-15 | minor | G1 | T-589 B3b, #286 | good: Clear empty state and filters; stacks cleanly on phone. |
 | /reports/store-comparison | apps/erp/src/app/reports/store-comparison/page.tsx | 2026-11-15 | fix | G1 | T-589 B3b, #289, #286, T-589 B5, #296 | needs fixing: Phone: each card shows one store, and its name and opened date run into the figure. |
+| /salary-advances | apps/erp/src/app/salary-advances/page.tsx | 2026-12-05 | minor | - | T-678 | not yet reviewed: new page (record form, store list, person history, store limits). |
 | /reports/trial-balance | apps/erp/src/app/reports/trial-balance/page.tsx | 2026-11-15 | fix | G1 | #277, T-589 B3b, #286 | good: Clear empty state and filters; stacks cleanly on phone. |
 | /sales-days | apps/erp/src/app/sales-days/page.tsx | 2026-11-15 | minor | G3 | T-589 B3a, T-589 B3d, #288, #283, T-589 B8, #301 | good: Warnings, filters and list are clear; phone list cards are readable. |
 | /sales-days/[id] | apps/erp/src/app/sales-days/[id]/page.tsx | 2026-11-15 | minor | G3 | T-589 B3a, T-589 B3d, #289, #288, #283, T-589 B4b, #294 | good: Submit and withdraw actions are visible; layout is clean at both widths. |
@@ -208,3 +209,4 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /menu/flavours | apps/erp/src/app/menu/flavours/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /tablet-setup | apps/erp/src/app/tablet-setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /dev/kit | apps/erp/src/app/dev/kit/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /salary-advances/mine | apps/erp/src/app/salary-advances/mine/page.tsx | - | not reviewed | - | - | new page, not reviewed |

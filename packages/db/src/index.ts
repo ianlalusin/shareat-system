@@ -150,6 +150,7 @@ export * as advisoryLocksRepo from './repo/advisory-locks';
 export * as payrollRepo from './repo/payroll';
 // T-519 S1 - staff deduction agreements.
 export * as deductionAgreementsRepo from './repo/deduction-agreements';
+export * as salaryAdvancesRepo from './repo/salary-advances';
 export type { AgreementRow } from './repo/deduction-agreements';
 // T-436 - leave and absence tracking (migration 0205).
 export * as leaveRepo from './repo/leave';
