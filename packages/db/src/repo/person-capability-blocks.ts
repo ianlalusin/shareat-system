@@ -26,11 +26,19 @@ export interface ActiveBlockRow {
  * first call reads every active block of that person (a handful of rows, one indexed query) and the rest answer from memory. The memo lives on the transaction object (a WeakMap, so it dies with it)
  * and is dropped by `insertBlock` / `liftBlock`, the only writers, so a block written or lifted in this transaction is seen by the next check in it. A rejected read is not kept.
  */
-const blocksMemo = new WeakMap<object, Map<string, Promise<ReadonlyArray<{ capability: string; storeId: string | null }>>>>();
+const blocksMemo = new WeakMap<object, { generation: number; byPerson: Map<string, Promise<ReadonlyArray<{ capability: string; storeId: string | null }>>> }>();
+
+/**
+ * T-688 audit L6: the memo is per transaction OBJECT, but `authorize()` also runs inside savepoint children (`tx.transaction()`), which are different objects: a block written or lifted in a child (or
+ * the root) used to leave the OTHER object's memo stale. Every write now bumps this counter, and a memo made under an older number is thrown away on its next read, whichever transaction holds it
+ * (over-invalidating is safe: it costs one re-read). A child that later rolls back also just causes one re-read.
+ */
+let writeGeneration = 0;
 
 function activePairsFor(tx: Tx, personId: string) {
-  let perPerson = blocksMemo.get(tx);
-  if (!perPerson) blocksMemo.set(tx, (perPerson = new Map()));
+  let entry = blocksMemo.get(tx);
+  if (!entry || entry.generation !== writeGeneration) blocksMemo.set(tx, (entry = { generation: writeGeneration, byPerson: new Map() }));
+  const perPerson = entry.byPerson;
   let pending = perPerson.get(personId);
   if (!pending) {
     pending = tx
@@ -49,6 +57,11 @@ function activePairsFor(tx: Tx, personId: string) {
 export async function hasActiveBlock(tx: Tx, personId: string, capability: string, storeId: string | null): Promise<boolean> {
   const pairs = await activePairsFor(tx, personId);
   return pairs.some((b) => b.capability === capability && b.storeId === storeId);
+}
+
+/** T-688 audit M4: is there an active block for this capability at ANY store (or org-wide)? For the founder's super-admin-authority equivalence, which has no single store. Memoised per transaction. */
+export async function hasAnyActiveBlock(tx: Tx, personId: string, capability: string): Promise<boolean> {
+  return (await activePairsFor(tx, personId)).some((b) => b.capability === capability);
 }
 
 /** Every active block for the person (all stores), oldest first, with who set it. For the person's access screen and for `heldCapabilities`. */
@@ -74,13 +87,14 @@ export async function activeBlocksForPerson(tx: Tx, personId: string): Promise<A
 export async function blockById(
   tx: Tx,
   blockId: string,
-): Promise<{ id: string; personId: string; capability: string; storeId: string | null; liftedAt: Date | null } | undefined> {
+): Promise<{ id: string; personId: string; capability: string; storeId: string | null; blockedBy: string; liftedAt: Date | null } | undefined> {
   const [row] = await tx
     .select({
       id: personCapabilityBlocks.id,
       personId: personCapabilityBlocks.personId,
       capability: personCapabilityBlocks.capability,
       storeId: personCapabilityBlocks.storeId,
+      blockedBy: personCapabilityBlocks.blockedBy,
       liftedAt: personCapabilityBlocks.liftedAt,
     })
     .from(personCapabilityBlocks)
@@ -89,11 +103,21 @@ export async function blockById(
   return row;
 }
 
+/**
+ * T-688 audit L5: a block's `store_id` must follow the capability's scope - a STORE-scoped capability is blocked AT a store (store_id set), an ORG-scoped one org-wide (store_id NULL). `authorize()` looks the
+ * pair up by exactly that shape, so a mismatched row would silently never match (a "block" that blocks nothing) or, worse, look like a block in the UI. The scope lives in `@shareat/auth` (this package cannot
+ * import it), so EVERY writer states it and this repo refuses the mismatch before the insert; `insertBlock` is the only writer of the table (a guard test scans for a second one, ETL included).
+ */
+export class BlockShapeError extends Error {}
+
 /** Insert an active block. Returns `wrote: false` when one is already active for the same (person, capability, store) - the partial unique index decides, never a read-then-write race. */
 export async function insertBlock(
   tx: Tx,
-  input: { orgId: string; personId: string; capability: string; storeId: string | null; reason: string; blockedBy: string },
+  input: { orgId: string; personId: string; capability: string; scope: 'store' | 'org'; storeId: string | null; reason: string; blockedBy: string },
 ): Promise<{ wrote: boolean; id: string | null }> {
+  if ((input.scope === 'store') !== (input.storeId !== null)) {
+    throw new BlockShapeError(`insertBlock: '${input.capability}' is ${input.scope}-scoped, so its block ${input.scope === 'store' ? 'needs a store' : 'takes no store'}`);
+  }
   const rows = await tx
     .insert(personCapabilityBlocks)
     .values({
@@ -106,6 +130,7 @@ export async function insertBlock(
     })
     .onConflictDoNothing()
     .returning({ id: personCapabilityBlocks.id });
+  writeGeneration += 1;
   blocksMemo.delete(tx);
   return { wrote: rows.length > 0, id: rows[0]?.id ?? null };
 }
@@ -117,6 +142,7 @@ export async function liftBlock(tx: Tx, blockId: string, liftedBy: string, liftR
     .set({ liftedAt: sql`now()`, liftedBy, liftReason })
     .where(and(eq(personCapabilityBlocks.id, blockId), isNull(personCapabilityBlocks.liftedAt)))
     .returning({ id: personCapabilityBlocks.id });
+  writeGeneration += 1;
   blocksMemo.delete(tx);
   return rows.length > 0;
 }

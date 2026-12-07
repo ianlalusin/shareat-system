@@ -1,5 +1,5 @@
 -- 0313 - T-688: block ONE permission for ONE person (wins over their position / role / grants). Spec: C:\shareat\688-spec.md; hand-authored per ADR-012 s5.
--- Journal idx 315 (0311-0314 are reserved: T-678, T-679, T-681 S3, T-659 S3): "when" = 0310's 1812857507084 + 5 * 86400000 = 1813289507084 (the grid).
+-- Journal idx 313 (0311 = T-678, 0312 = T-681 S3): "when" = 0312's 1813030307084 + 86400000 = 1813116707084 (the grid).
 --
 -- WHY. Ian, 5 Dec 2026: "say i gave permission a to all cashier then later i decided staff a shall not have it i can untick to staff 1 but every other staff is unaffected".
 -- Position defaults materialise a person_grants row per holder, and authorize() is "matrix OR any grant": unticking on one profile cannot remove it and reconcilePositionGrants would re-grant it. No deny existed.

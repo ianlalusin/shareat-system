@@ -165,6 +165,20 @@ export async function canAt(tx: Tx, personId: string, capability: Capability, st
   return (await decide(tx, { personId, orgId }, capability, { storeId })) === null;
 }
 
+/**
+ * T-688 audit H1/M2 - is `personId` BLOCKED from `capability` (at `storeId` for a store-scoped one, org-wide for an org-scoped one)? The block half of `decide()` as a yes/no, for the places that
+ * decide "may this person do X" WITHOUT going through `decide()`: a manager-PIN approval (an admin's role used to be enough on its own) and a READ page that shows an admin every store. A
+ * `super_admin` role is never blocked and a platform-scoped capability has no block, exactly as `decide()` has it. A store-scoped capability with no store answers false (nothing to look up).
+ */
+export async function isBlockedFor(tx: Tx, orgId: string, personId: string, capability: Capability, storeId?: string | null): Promise<boolean> {
+  const scope = CAPABILITY_SCOPE[capability];
+  if (scope === 'platform') return false;
+  if (scope === 'store' && !storeId) return false;
+  const role = (await accessRepo.activeRoleForPerson(tx, personId, orgId))?.role;
+  if (role === 'super_admin') return false;
+  return personCapabilityBlocksRepo.hasActiveBlock(tx, personId, capability, scope === 'store' ? (storeId ?? null) : null);
+}
+
 /** A refusal is built lazily, so its savepointed message lookups only run when someone is actually refused. */
 type Refusal = () => Promise<AuthorizationError>;
 

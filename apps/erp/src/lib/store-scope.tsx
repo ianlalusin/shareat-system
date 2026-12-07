@@ -11,7 +11,7 @@ import type { Actor } from '@shareat/auth';
 import { schema } from '@shareat/db';
 import { withOrgPrincipal } from '../app/expenses/lib';
 import type { StoreOption } from '../app/reports/lib';
-import { canReadAtStore, isOrgWideRole } from './can-read-at-store';
+import { blockedAtStore, canReadAtStore, isOrgWideRole } from './can-read-at-store';
 import { heldStoreIdsOrAll, heldStoresFor } from './held-stores';
 import { requirePageAccess, StoreNotAvailable } from './page-access';
 import { capabilitiesForRoute } from './route-capability';
@@ -32,7 +32,11 @@ export async function storePageScope(route: string, requested: string | undefine
       .from(schema.stores)
       .where(eq(schema.stores.orgId, actor.orgId))
       .orderBy(asc(schema.stores.name));
-    const held = (await isOrgWideRole(tx, actor)) ? all : await heldStoresFor(tx, actor, capabilities, { includeRetired: true });
+    // T-688 audit M2: an org-wide role sees every store EXCEPT one where a per-person block removes every word of this route.
+    const held: StoreOption[] = [];
+    if (await isOrgWideRole(tx, actor)) {
+      for (const st of all) if (!(await blockedAtStore(tx, actor, st.id, capabilities))) held.push(st);
+    } else held.push(...(await heldStoresFor(tx, actor, capabilities, { includeRetired: true })));
     return { stores: held.map(({ id, name, code }) => ({ id, name, code })), activeIds: new Set(all.filter((r) => r.isActive).map((r) => r.id)) };
   });
   // The default is an open store, never a closed one that sorts first by name.

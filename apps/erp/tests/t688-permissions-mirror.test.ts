@@ -125,3 +125,40 @@ describe('R7 - one shared source, no second list (source guard)', () => {
     expect(read('src/app/admin/access-defaults/lib.ts')).not.toMatch(/OFFERABLE_TO_POSITIONS\.filter/);
   });
 });
+
+// T-688 audit L8 - the same two real components, rendered WITH a block: the profile row says so and offers Unblock, and the grid draws "1 person blocked" under that default.
+import { blockedCellKey } from '../src/app/admin/access-defaults/lib';
+
+describe('L8 - a block shows on both screens (rendered, not assumed)', () => {
+  const cap = groups.flatMap((g) => g.areas.flatMap((a) => a.capabilities))[0]!.capability;
+  it('the profile marks the blocked permission and offers Unblock', () => {
+    const html = renderToStaticMarkup(
+      createElement(PermissionsSection, {
+        personId: 'p1',
+        role: 'staff',
+        stores: [{ id: 's1', name: 'Lipa', inScope: true }],
+        storeId: 's1',
+        grants: [],
+        blocks: [{ id: 'b1', capability: cap, storeId: 's1', reason: 'Handled the till badly', blockedByName: 'Ann Admin', blockedAt: new Date('2026-12-05T00:00:00Z') }],
+        isSelf: false,
+      }),
+    );
+    expect(html).toMatch(/Blocked for this person/);
+    expect(html).toMatch(/Handled the till badly/);
+    expect(html).toMatch(/Unblock/);
+    expect(profileHtml).not.toMatch(/Blocked for this person/);
+  });
+  it('the Access defaults grid draws "1 person blocked" under the default that has a block', () => {
+    const html = renderToStaticMarkup(
+      createElement(DesktopGrid, {
+        storeId: 's1',
+        positions: [{ id: 'pos-1', name: 'Cashier', isCanonical: true, holderCount: 1 }],
+        groups,
+        activeDefaults: new Map([['pos-1', new Set([cap])]]),
+        overlapCounts: new Map(),
+        blockedPeople: new Map([[blockedCellKey('pos-1', cap), [{ personId: 'p1', displayName: 'Cora Cashier' }]]]),
+      }),
+    );
+    expect(html).toMatch(/1 person blocked/);
+  });
+});

@@ -16,10 +16,19 @@
  *
  * Every write goes through the caller's transaction, with its `audit_log` row (`capability.blocked` / `capability.unblocked`, before/after) - no change without its row.
  */
-import { accessRepo, auditLogRepo, goneSentence, personCapabilityBlocksRepo, personsRepo, refuse, type Tx } from '@shareat/db';
+import { accessRepo, auditLogRepo, goneSentence, personCapabilityBlocksRepo, personsRepo, posV2Repo, refuse, type Tx } from '@shareat/db';
 import { CAPABILITIES, CAPABILITY_SCOPE, type Capability } from './capabilities';
 import { authorize, AuthorizationError, type Actor } from './authorize';
-import { holdsSuperAdminAuthority } from './roles';
+import { holdsSuperAdminAuthority, roleRankOf } from './roles';
+
+/**
+ * T-688 audit M3 - a block or a lift changes what a POS tablet may show, so the store's polling counter moves and the tablet refreshes at its next poll (the same counter every other POS change bumps).
+ * A store block touches that store; an org-wide block touches every store the person works at. A store with no POS switch row has no tablet and nothing to refresh.
+ */
+async function bumpTabletsFor(tx: Tx, orgId: string, personId: string, storeId: string | null): Promise<void> {
+  const stores = storeId ? [storeId] : await accessRepo.storeIdsForPerson(tx, personId);
+  for (const id of stores) if (await posV2Repo.getPosStore(tx, orgId, id)) await posV2Repo.bumpStateVersion(tx, orgId, id);
+}
 
 /** The shortest reason that says anything. Mirrors the table's CHECK (`char_length(btrim(reason)) >= 8`). */
 export const BLOCK_REASON_MIN_LENGTH = 8;
@@ -104,6 +113,7 @@ export async function blockCapabilityAsActor(tx: Tx, actor: Actor, input: BlockC
     orgId: actor.orgId,
     personId: input.personId,
     capability: input.capability,
+    scope: scope === 'store' ? 'store' : 'org',
     storeId,
     reason,
     blockedBy: actor.personId,
@@ -118,6 +128,7 @@ export async function blockCapabilityAsActor(tx: Tx, actor: Actor, input: BlockC
     after: { blocked: true, capability: input.capability, atStoreId: storeId, reason },
     source: 'web',
   });
+  await bumpTabletsFor(tx, actor.orgId, input.personId, storeId);
   return { wrote: true };
 }
 
@@ -130,11 +141,22 @@ export async function unblockCapabilityAsActor(tx: Tx, actor: Actor, input: Unbl
   }
   if (actor.personId === block.personId) throw selfRefusal('unblockCapabilityAsActor');
   const reason = input.reason.trim();
-  if (reason === '') {
-    throw refuse('unblockCapabilityAsActor: a reason is required.', 'Say why you are turning it back on.');
+  // T-688 audit L7: the same bar as setting one (8 characters), so the trail says why.
+  if (reason.length < BLOCK_REASON_MIN_LENGTH) {
+    throw refuse('unblockCapabilityAsActor: the reason is too short.', `Say why you are turning it back on, in at least ${BLOCK_REASON_MIN_LENGTH} characters.`);
   }
   await assertMayChangeBlocksOn(tx, actor, block.personId, 'unblockCapabilityAsActor');
   if (block.liftedAt !== null) return { wrote: false };
+  // T-688 audit L7: a block can be lifted only by someone of at least the rank of whoever set it (an admin's block on a manager is not undone by a lower role that holds the grant word).
+  const actorRole = (await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role;
+  const setterRole = (await accessRepo.activeRoleForPerson(tx, block.blockedBy, actor.orgId))?.role;
+  if ((await roleRankOf(tx, actor, actorRole)) < (await roleRankOf(tx, { personId: block.blockedBy, orgId: actor.orgId }, setterRole))) {
+    throw new AuthorizationError(
+      'unblockCapabilityAsActor: the block was set by a more senior role',
+      'grant_capability',
+      'This block was set by someone more senior than you. Ask them, or a Super admin, to turn it back on.',
+    );
+  }
 
   const lifted = await personCapabilityBlocksRepo.liftBlock(tx, block.id, actor.personId, reason);
   if (!lifted) return { wrote: false };
@@ -147,5 +169,6 @@ export async function unblockCapabilityAsActor(tx: Tx, actor: Actor, input: Unbl
     after: { blocked: false, capability: block.capability, atStoreId: block.storeId, reason },
     source: 'web',
   });
+  await bumpTabletsFor(tx, actor.orgId, block.personId, block.storeId);
   return { wrote: true };
 }
