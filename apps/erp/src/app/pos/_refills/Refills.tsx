@@ -16,6 +16,7 @@ import { useMenuMeta } from '../_kitchen/use-menu-meta';
 import { confirmHeadsAction } from '../refills/actions';
 import { refillAccess } from './access';
 import { addonAccess } from './addons';
+import { ChangeSheet } from './ChangeSheet';
 import { CountSheet } from './CountSheet';
 import { PhoneAddons } from './PhoneAddons';
 import { RefillSheet } from './RefillSheet';
@@ -24,13 +25,12 @@ import type { HeadsSource } from './heads';
 
 const CLOCK_MS = 15_000;
 const NO_CONNECTION = 'That did not send. Check the internet and try again.';
-export const CHANGE_SOON = 'Changing guests or package is coming soon. For now ask the cashier.';
 // Plain literals: the touch-target census reads them.
 const ACT = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-3 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const COUNT_CARD = 'min-h-16 w-full rounded-2xl border border-danger bg-danger-soft p-3 text-left text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-70';
 
 type Open = { sessionId: string; kind: 'count' | 'refill' | 'addon' | 'change' } | null;
-type Row = RefillTable & { counted: number | null };
+type Row = RefillTable & { counted: number | null; billed: number };
 
 export function Refills() {
   const pos = usePos();
@@ -42,8 +42,8 @@ export function Refills() {
   const [now, setNow] = useState(0);
   const rawTables = (pos?.refillTables ?? null) as (RefillTableSource & HeadsSource)[] | null;
   const rows: Row[] = useMemo(() => {
-    const heads = new Map((rawTables ?? []).map((r) => [r.sessionId, r.headsServer]));
-    return refillTables(rawTables ?? []).map((t) => ({ ...t, counted: heads.get(t.sessionId) ?? null }));
+    const heads = new Map((rawTables ?? []).map((r) => [r.sessionId, r]));
+    return refillTables(rawTables ?? []).map((t) => ({ ...t, counted: heads.get(t.sessionId)?.headsServer ?? null, billed: Math.max(heads.get(t.sessionId)?.headsCashier ?? 0, heads.get(t.sessionId)?.headsServer ?? 0) }));
   }, [rawTables]);
 
   useEffect(() => {
@@ -79,6 +79,7 @@ export function Refills() {
   };
   const meatsOf = (t: RefillTable) => [...new Map((t.packageVariantIds ?? [t.packageVariantId]).flatMap((v) => meta?.refillCatalog[v] ?? []).reverse().map((m) => [m.itemId, m])).values()].reverse(); // the FIRST package that lists a meat sets its flavours
   const show = (t: Row, kind: NonNullable<Open>['kind']) => (setSent(null), setCountProblem(null), setOpen({ sessionId: t.sessionId, kind }));
+  const pendingOf = (sessionId: string): Set<string> => new Set(((pos.changeRequests ?? []) as { sessionId: string; kind: string }[]).filter((c) => c.sessionId === sessionId).map((c) => c.kind));
   const shortOf = (t: RefillTable) => standShortLabel({ number: t.standNumber, name: t.standName }) ?? String(t.standNumber);
 
   const panel = (t: Row) => {
@@ -86,7 +87,7 @@ export function Refills() {
     if (open.kind === 'count') return <CountSheet label={t.label} busy={busy} problem={countProblem} onVerify={(n) => void verify(t.sessionId, n)} onClose={() => setOpen(null)} />;
     if (open.kind === 'refill') return <RefillSheet key={t.sessionId} table={t} meats={meatsOf(t)} now={now} onClose={() => setOpen(null)} onSent={setSent} />;
     if (open.kind === 'addon' && storeId) return <PhoneAddons key={t.sessionId} storeId={storeId} sessionId={t.sessionId} label={t.label} onClose={() => setOpen(null)} onSent={(text) => (setSent(text), setOpen(null))} />;
-    if (open.kind === 'change') return <Banner tone="info">{CHANGE_SOON}</Banner>;
+    if (open.kind === 'change' && storeId) return <ChangeSheet key={t.sessionId} storeId={storeId} sessionId={t.sessionId} label={t.label} currentHeads={Math.max(1, t.billed)} currentPackage={t.packageName ?? null} pendingKinds={pendingOf(t.sessionId)} onClose={() => setOpen(null)} onSent={(text) => (setSent(text), setOpen(null))} />;
     return null;
   };
 

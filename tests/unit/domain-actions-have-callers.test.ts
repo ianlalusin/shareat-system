@@ -370,6 +370,12 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-525: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll, each read only for a person who holds its capability; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
   listRefillableTables:
     'INTERNAL — T-529: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll (`refillTables`), only for a person who holds request_pos_refill or confirm_pos_heads; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
+  listPendingChangeRequests:
+    "INTERNAL — T-681 S3: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll (`changeRequests`: the cashier's full list for a person who holds record_sale, a bare {sessionId, kind} badge for one who only asks for refills); the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.",
+  listPendingChangeKinds:
+    "INTERNAL — T-681 audit M5: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll (`changeRequests`) for a person who holds request_pos_refill but not record_sale: a bare {sessionId, kind} badge per waiting request, no names or values; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.",
+  swapPackage:
+    "INTERNAL — T-681 S4: `decideChange` (packages/domain/src/pos/change-requests.ts) calls it when a cashier approves a package change, inside the same transaction as the request's decision; the screen is the cashier's Approve button (decideChangeAction in apps/erp/src/app/pos/refills/actions.ts), so this is not a screen action of its own.",
   listRefillQueue:
     'INTERNAL — T-525: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll, each read only for a person who holds its capability; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
   listPosQuarantine:

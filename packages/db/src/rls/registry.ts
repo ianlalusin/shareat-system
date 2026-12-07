@@ -1372,6 +1372,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-523 R4: a seated party or take-out order at an org’s own store; one franchisee must not see another’s floor.',
   },
+  pos_change_requests: {
+    scope: 'org_column',
+    reason: "T-681 S3: a server's request to change an org's own table (guest count or package) and the cashier's decision; org-scoped through the session's store.",
+  },
   table_session_lines: {
     scope: 'org_column',
     reason: 'T-523 R5: what an org’s own table session ordered, with kitchen state; org-scoped through the session’s store.',
