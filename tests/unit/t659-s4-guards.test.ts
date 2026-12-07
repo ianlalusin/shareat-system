@@ -79,7 +79,9 @@ describe('H2: what the tablet writes to Firestore and IndexedDB holds no clear s
     const faceCipher = await sealFaceSecrets(BINDING, SECRETS, publicKeySpki);
     expect(faceCipher).not.toBeNull();
     const event = { clientPunchId: BINDING.clientPunchId, occurredAt: BINDING.occurredAt, deviceId: BINDING.deviceId, storeId: 'store-1', assertedIntent: 'in' as const, faceCipher: faceCipher!, hasPhoto: true };
-    const written = JSON.stringify(buildFaceEventDoc(event)); // what setDoc is given (plus expireAt)
+    // An event that (against its type) still CARRIES the clear fields: the builder must not copy them onto the document.
+    const dirty = { ...event, facePasscode: PASSCODE, overridePasscode: MANAGER_PASSCODE, faceEmbedding: EMBEDDING, challengeNonce: 'v2.x' } as unknown as typeof event;
+    const written = JSON.stringify(buildFaceEventDoc(dirty)); // what setDoc is given (plus expireAt)
     const queued = JSON.stringify({ clientPunchId: event.clientPunchId, createdAt: 1, photo: null, event }); // what IndexedDB is given
     for (const bytes of [written, queued]) {
       expect(bytes).not.toContain(PASSCODE);
