@@ -110,7 +110,8 @@ export async function chargeAttempt(
   const actorId = 'actor' in b ? b.actor : null;
   const auto = autoReopen(opts);
   // T-464: a per-Employee-ID bucket never trips the daily stop (Infinity is never reached by a count) and has its own tier-1 numbers.
-  const budget = 'staffCode' in b ? Number.MAX_SAFE_INTEGER : (opts.dailyMissBudget ?? DAILY_MISS_BUDGET);
+  // T-659 S4 (H1): a caller may give a per-code bucket its own daily cap (the clock terminal); every other per-code bucket still has none.
+  const budget = 'staffCode' in b ? (opts.dailyMissBudget ?? Number.MAX_SAFE_INTEGER) : (opts.dailyMissBudget ?? DAILY_MISS_BUDGET);
   const tier1 =
     'staffCode' in b
       ? { threshold: STAFF_CODE_MISS_THRESHOLD, windowSecs: STAFF_CODE_MISS_WINDOW_SECONDS, cooldownSecs: STAFF_CODE_LOCK_COOLDOWN_SECONDS }
@@ -213,6 +214,20 @@ export async function chargeAttempt(
 }
 
 /**
+ * T-659 S4: is this bucket paused or stopped RIGHT NOW? A read, no charge, no lock. The clock door asks before charging, so a refused attempt (a paused tablet, a deferred event the
+ * relay retries every minute) never spends the STORE's sign-in budget on top of the pause that already refused it.
+ */
+export async function peekThrottle(tx: Tx, orgId: string, bucket: Bucket, opts: ReopenOpts = {}): Promise<{ paused: boolean; stopped: boolean }> {
+  const auto = autoReopen(opts);
+  const rows = (await tx.execute(sql`
+    select (locked_until is not null and locked_until > now()) as paused,
+           (stopped_at is not null and (${auto}::int is null or stopped_at + make_interval(mins => ${auto}::int) > now())) as stopped
+      from pin_attempt_throttle where ${bucketFilter('pin_attempt_throttle', orgId, bucket)}
+  `)) as unknown as Array<{ paused: boolean; stopped: boolean }>;
+  return { paused: rows[0]?.paused ?? false, stopped: rows[0]?.stopped ?? false };
+}
+
+/**
  * A correct PIN refunds ONLY its own charge (R3, R14): its miss row, and the lockout row its
  * charge wrote if any. Then tier 1 is cleared as before. Never touches another attempt's rows or
  * stopped_at.
@@ -222,12 +237,27 @@ export async function refundOnSuccess(
   orgId: string,
   bucket: Bucket,
   charge: { missId: string; lockoutId: string | null },
+  /**
+   * T-659 S4 (H1): `keepCounter` refunds the attempt's own rows but does NOT clear tier 1. For the clock terminal's bucket, where a correct passcode must never wipe the misses
+   * somebody else made: the counter only gives back this one charge (and the window decays by itself), so a legitimate clock-in between two guesses cannot reset a guesser.
+   */
+  opts: { keepCounter?: boolean } = {},
 ): Promise<void> {
   const ids = charge.lockoutId ? [charge.missId, charge.lockoutId] : [charge.missId];
   await tx.execute(sql`
     delete from sign_in_attempts a
      where ${bucketFilter('a', orgId, bucket)} and a.id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})
   `);
+  if (opts.keepCounter) {
+    // Give back only this charge's own +1, and only while it is still inside the window it was counted in.
+    // If THIS charge is the one that tripped the pause (a lockout row was written for it), a correct passcode lifts that pause: it was not a miss.
+    await tx.execute(sql`
+      update pin_attempt_throttle set fail_count = greatest(fail_count - 1, 0),
+             locked_until = case when ${charge.lockoutId !== null} then null else locked_until end, updated_at = now()
+       where ${bucketFilter('pin_attempt_throttle', orgId, bucket)} and fail_count > 0
+    `);
+    return;
+  }
   await clearOnSuccess(tx, orgId, bucket);
 }
 

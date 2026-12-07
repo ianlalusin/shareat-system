@@ -40,6 +40,12 @@ export async function findLiveOrg(tx: Tx, id: string, storeId: string): Promise<
   return row;
 }
 
+/** T-659 S4 (M8): every terminal id of an org, revoked ones too (a revoked tablet can still have left objects in its intake folder). */
+export async function listIdsForOrg(tx: Tx, orgId: string): Promise<string[]> {
+  const rows = await tx.select({ id: clockTerminals.id }).from(clockTerminals).where(eq(clockTerminals.orgId, orgId));
+  return rows.map((r) => r.id);
+}
+
 export async function getTerminal(tx: Tx, id: string): Promise<ClockTerminalRow | undefined> {
   const [row] = await tx.select().from(clockTerminals).where(eq(clockTerminals.id, id)).limit(1);
   return row as ClockTerminalRow | undefined;

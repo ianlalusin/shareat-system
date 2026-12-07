@@ -96,6 +96,6 @@ export { signPosLineApproval, posLineApprovalMatches } from './credentials';
 export type { PosLineApprovalClaim } from './credentials';
 // T-659 S2: the clock tablet's face-mode passcode door and the server-issued challenge token.
 export { resolveClockTerminal } from './sessions';
-export { verifyClockPasscode, clockBucketKey, CLOCK_PASSCODE_REFUSED, CLOCK_PASSCODE_PAUSED } from './clock-passcode';
+export { verifyClockPasscode, clockBucketKey, CLOCK_PASSCODE_REFUSED, CLOCK_PASSCODE_PAUSED, CLOCK_TERMINAL_DAILY_MISS_CAP, CLOCK_TERMINAL_STOP_MINUTES } from './clock-passcode';
 export type { ClockPasscodeInput } from './clock-passcode';
-export { issueFaceChallengeNonce, readFaceChallengeNonce } from './credentials';
+export { issueFaceChallengeNonce, readFaceChallengeNonce, type FaceNonceSubject } from './credentials';

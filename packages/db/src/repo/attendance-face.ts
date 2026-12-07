@@ -11,6 +11,7 @@ import type { Decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import {
   attendanceFaceConsents,
+  attendanceFaceNonces,
   attendanceFaceNotices,
   attendanceFaceTemplates,
   attendancePunchFaces,
@@ -358,4 +359,59 @@ export async function trialWeeks(tx: Tx, input: { orgId: string; storeId: string
     group by x.week_start
     order by x.week_start desc`)) as unknown as FaceTrialWeekRow[];
   return rows.map((r) => ({ ...r, medianSeconds: r.medianSeconds === null ? null : Math.round(r.medianSeconds * 10) / 10 }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-659 S4 - nonces, consent at ingest, retention recompute, enrolment status.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Claim a server-issued challenge nonce, once. One INSERT against the unique index (org_id, nonce_digest): true = first claim, false = the nonce was already used (a replay).
+ * Only the SHA-256 digest is stored.
+ */
+export async function claimNonce(tx: Tx, input: { orgId: string; terminalId: string; nonceDigest: string }): Promise<boolean> {
+  const rows = await tx
+    .insert(attendanceFaceNonces)
+    .values(input)
+    .onConflictDoNothing({ target: [attendanceFaceNonces.orgId, attendanceFaceNonces.nonceDigest] })
+    .returning({ id: attendanceFaceNonces.id });
+  return rows.length === 1;
+}
+
+/** Delete nonce claims older than `days` (a nonce past the freshness window can never verify, so its claim is dead weight). Returns how many. */
+export async function purgeNonces(tx: Tx, orgId: string, days: number): Promise<number> {
+  const rows = (await tx.execute(sql`
+    delete from attendance_face_nonces where org_id = ${orgId}::uuid and claimed_at < now() - make_interval(days => ${days}::int) returning id`)) as unknown as unknown[];
+  return rows.length;
+}
+
+/** Does this person hold a LIVE (not revoked) consent, for any notice version? The ingestor's gate: no consent, no embedding and no photo are kept (BOSS M7). */
+export async function hasLiveConsent(tx: Tx, orgId: string, personId: string): Promise<boolean> {
+  const [row] = await tx
+    .select({ id: attendanceFaceConsents.id })
+    .from(attendanceFaceConsents)
+    .where(and(eq(attendanceFaceConsents.orgId, orgId), eq(attendanceFaceConsents.personId, personId), isNull(attendanceFaceConsents.revokedAt)))
+    .limit(1);
+  return Boolean(row);
+}
+
+/** Bring `purge_after` forward when the retention rule has SHORTENED: a row may never outlive (its creation day + the current retention). Returns how many rows moved. Never pushes a date later. */
+export async function recomputePurgeAfter(tx: Tx, orgId: string, retentionDays: number): Promise<number> {
+  // Measured from the punch's own shift day, exactly as the row's purge_after was first set (`facePurgeAfter`), so an offline punch synced days late is not given extra days.
+  const rows = (await tx.execute(sql`
+    update attendance_punch_faces f set purge_after = p.shift_day + ${retentionDays}::int
+      from attendance_punches p
+     where p.id = f.punch_id and f.org_id = ${orgId}::uuid and f.purge_after > p.shift_day + ${retentionDays}::int
+    returning f.id`)) as unknown as unknown[];
+  return rows.length;
+}
+
+/** For the tablet's enrolment screen: per open employment of a store, whether a live enrolment exists and whether the person has a live consent. Names are NOT here (the tablet's roster mirror has them). */
+export async function enrolmentStatusForStore(tx: Tx, input: { orgId: string; storeId: string }): Promise<{ employmentId: string; enrolled: boolean; consented: boolean }[]> {
+  return (await tx.execute(sql`
+    select e.id as "employmentId",
+           exists (select 1 from attendance_face_templates t where t.org_id = e.org_id and t.person_id = e.person_id and t.revoked_at is null and t.source = 'enrolment') as enrolled,
+           exists (select 1 from attendance_face_consents c where c.org_id = e.org_id and c.person_id = e.person_id and c.revoked_at is null) as consented
+      from employments e
+     where e.org_id = ${input.orgId}::uuid and e.store_id = ${input.storeId}::uuid and e.ended_on is null`)) as unknown as { employmentId: string; enrolled: boolean; consented: boolean }[];
 }

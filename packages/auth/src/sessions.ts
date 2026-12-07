@@ -128,7 +128,7 @@ export async function runChargedPinLookup<T>(
   tx: Tx | null,
   input: { orgId: string; bucket: pinAttemptsRepo.Bucket; deviceId?: string },
   lookup: (lookupTx: Tx) => Promise<T>,
-  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null } = {},
+  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean } = {},
 ): Promise<T> {
   const chargeInput = { orgId: input.orgId, bucket: input.bucket, deviceId: input.deviceId ?? null };
   if (tx) {
@@ -142,7 +142,7 @@ export async function runChargedPinLookup<T>(
       await notePauseStarted(tx, charge, input);
       throw err;
     }
-    await pinAttemptsRepo.refundOnSuccess(tx, input.orgId, input.bucket, charge);
+    await pinAttemptsRepo.refundOnSuccess(tx, input.orgId, input.bucket, charge, { keepCounter: opts.keepCounterOnSuccess === true });
     return result;
   }
 
@@ -166,7 +166,7 @@ export async function runChargedPinLookup<T>(
     notePauseStarted(null, charge, input);
     throw err;
   }
-  await withOrgPrincipal(input.orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, input.orgId, input.bucket, charge));
+  await withOrgPrincipal(input.orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, input.orgId, input.bucket, charge, { keepCounter: opts.keepCounterOnSuccess === true }));
   return result;
 }
 
@@ -259,12 +259,12 @@ function refuseIfCharged(
   bucket: pinAttemptsRepo.Bucket,
 ): asserts charge is Extract<typeof charge, { refused: null }> {
   if (charge.refused === 'stopped') {
-    throw new AuthenticationError('actor' in bucket ? APPROVAL_PIN_CAPPED : STOPPED_MESSAGE);
+    throw new AuthenticationError('actor' in bucket ? APPROVAL_PIN_CAPPED : STOPPED_MESSAGE, { throttled: true });
   }
   if (charge.refused === 'locked') {
     // T-464: a paused Employee ID says so in its own sentence; it holds whether or not the code belongs to anyone.
-    if ('staffCode' in bucket) throw new AuthenticationError(STAFF_CODE_PAUSED);
-    throw new AuthenticationError(cooldownMessage(charge.until!)); // 'locked' always carries locked_until
+    if ('staffCode' in bucket) throw new AuthenticationError(STAFF_CODE_PAUSED, { throttled: true });
+    throw new AuthenticationError(cooldownMessage(charge.until!), { throttled: true }); // 'locked' always carries locked_until
   }
 }
 
