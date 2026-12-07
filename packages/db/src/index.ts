@@ -129,6 +129,7 @@ export * as journalRepo from './repo/journal';
 export * as etlRepo from './repo/etl';
 export * as reportsRepo from './repo/reports';
 export * as accessRepo from './repo/access';
+export * as personCapabilityBlocksRepo from './repo/person-capability-blocks';
 export * as expensesRepo from './repo/expenses';
 export * as salesDaysRepo from './repo/sales-days';
 export * as storeChannelSettlementRepo from './repo/store-channel-settlement';

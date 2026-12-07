@@ -1870,6 +1870,13 @@
       "when": 1812857507084,
       "tag": "0310_t676_many_cashier_tablets",
       "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1813289507084,
+      "tag": "0315_t688_person_capability_blocks",
+      "breakpoints": true
     }
   ]
 }

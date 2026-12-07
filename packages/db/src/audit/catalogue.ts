@@ -452,6 +452,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('attendance.face_notice_published', 'settings', 'normal', 'org', 'attendance_face_notices', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
+  // T-688: one permission taken away from ONE person (at one store, or org-wide), and given back. entity_id = the person; after = capability + store + reason.
+  def('capability.blocked', 'security', 'high', 'org', 'persons', 'T-688', ADMIN),
+  def('capability.unblocked', 'security', 'high', 'org', 'persons', 'T-688', ADMIN),
   def('manager.elevated', 'security', 'critical', 'org', 'persons', 'T-402', { ...ADMIN, actor: 'either' }),
   def('security.authorize_denied', 'security', 'normal', 'org', 'persons', 'T-402', ADMIN),
   def('security.authorize_denied_summary', 'security', 'normal', 'org', 'persons', 'T-402', { ...ADMIN_RES, actor: 'system' }),

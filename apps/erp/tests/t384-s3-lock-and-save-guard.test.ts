@@ -67,6 +67,9 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Turn off for this person': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): blocks one permission for one person at one store, which wins over their position and role; changes access, audited capability.blocked; grant_capability only, never self, an admin needs a super admin',
+  'Unblock': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): lifts that block and gives the permission back to the one person, with a reason; changes access, audited capability.unblocked',
+  'Tick for this person': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): gives one permission to the one person from their access screen (the same grant as the picker, one capability at a time); changes access, audited capability.granted',
   'Deduct': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager decides a short whole day within the store confirm threshold: the short minutes come off that day pay (an attendance adjustment, audited with who and when; refused in the domain without manage_attendance at the store). Its pair is Approve early out.',
   'Approve early out': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager approves an early out on a short whole day within the store confirm threshold, so the day is paid in full (an attendance adjustment, audited; refused in the domain without manage_attendance at the store). Its pair is Deduct.',
   'Available again': 'T-654 S2 (NEEDS BOSS APPROVAL): puts one "sold out today" mark back on sale at a store (it ends a one-day mark early; audited menu.sold_out_cleared; refused in the domain unless the person sells at that store). Not data entry.',

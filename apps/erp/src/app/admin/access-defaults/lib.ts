@@ -21,6 +21,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 import {
   accessRepo,
   employmentRepo,
+  personCapabilityBlocksRepo,
   schema,
   type PositionRow,
   type Tx,
@@ -47,69 +48,9 @@ export type { StoreOption };
 // -----------------------------------------------------------------------------------------
 // Pure decisions — no database. T1.
 // -----------------------------------------------------------------------------------------
-
-/** T-283's `GrantPicker` shape, reused rather than reinvented (RULES §3). */
-export const SCOPE_ORDER = ['store', 'org', 'platform'] as const;
-
-export const SCOPE_NOTE: Record<(typeof SCOPE_ORDER)[number], string> = {
-  store: 'Works only at the stores the person is assigned to.',
-  org: 'Works across the whole organization, in every store.',
-  platform: 'Works across organizations. Super admin only.',
-};
-
-export interface GridCapability {
-  readonly capability: Capability;
-  /** `CAPABILITY_MATRIX[capability].staff` — every staff member already holds this through the
-   *  role matrix. Rendered TICKED and DISABLED (§C6: "shown, not hidden"), never omitted. */
-  readonly inherited: boolean;
-}
-
-export interface GridAreaGroup {
-  readonly area: CapabilityArea;
-  readonly label: string;
-  readonly capabilities: readonly GridCapability[];
-}
-
-export interface GridScopeGroup {
-  readonly scope: (typeof SCOPE_ORDER)[number];
-  readonly note: string;
-  readonly areas: readonly GridAreaGroup[];
-}
-
-/**
- * §T1.1/§T1.2 — the grid offers exactly the capabilities outside the three excluded sets
- * (T-289 §C10), grouped by `CAPABILITY_SCOPE` in `store` → `org` → `platform` order (T-283's
- * `GrantPicker` shape), THEN by `CAPABILITY_AREA` in `CAPABILITY_AREAS` order (T-337 — "group the
- * access like sales, inventory, customer, attendance etc., keep the store and org scope
- * groupings"). `capabilities` lives on the AREA group only, never flat on the scope group too —
- * one representation, so a reader cannot render from the stale one (T-337 §2).
- * ⚠️ **T-318 (2026-09-16):** the ~21 capabilities `staff` used to hold automatically are INCLUDED
- * here same as ever — this derivation never excluded them — but they no longer render `inherited`:
- * `CAPABILITY_MATRIX[c].staff` is false for all 96 now, so every one is a live, position-granted
- * TOGGLE like the other 75. `inherited` stays derived below rather than deleted (D2's ruling) — it
- * is correct logic that is currently vacuous, and the only thing standing between this screen and
- * a silent lie if a `staff` cell is ever set back to `true`.
- *
- * ⚠️ The `platform` group always ends up with zero areas on this screen (both platform-scoped
- * capabilities are already inside `SUPER_ADMIN_ONLY_CAPABILITIES`, so neither is offerable) —
- * `SCOPE_ORDER`'s three keys stay in the returned array regardless, so their order stays stable
- * and testable; the page skips rendering a scope with no areas. Same reasoning empties `franchise`
- * out of every scope's `areas` (T-337 §1: its two members are platform-scoped AND
- * super-admin-only).
- */
-export function gridCapabilityGroups(): GridScopeGroup[] {
-  return SCOPE_ORDER.map((scope) => {
-    const offerableInScope = OFFERABLE_TO_POSITIONS.filter((c) => CAPABILITY_SCOPE[c] === scope);
-    const areas: GridAreaGroup[] = CAPABILITY_AREAS.map((area) => ({
-      area,
-      label: CAPABILITY_AREA_LABEL[area],
-      capabilities: offerableInScope
-        .filter((c) => CAPABILITY_AREA[c] === area)
-        .map((c) => ({ capability: c, inherited: CAPABILITY_MATRIX[c].staff })),
-    })).filter((a) => a.capabilities.length > 0);
-    return { scope, note: SCOPE_NOTE[scope], areas };
-  });
-}
+export { SCOPE_ORDER, SCOPE_NOTE, gridCapabilityGroups } from '../capability-list';
+export type { GridCapability, GridAreaGroup, GridScopeGroup } from '../capability-list';
+import type { GridCapability } from '../capability-list';
 
 /**
  * T-337 §3 — "on" = the cell renders `On` or `On (role)`: active in `activeSet`, OR `inherited`
@@ -376,6 +317,14 @@ export interface GridData {
   /** T-318 D3 — see `computeOverlapCounts`'s own comment for exactly what this does and does not
    *  cover. Looked up as `overlapCounts.get(positionId)?.get(capability) ?? 0`. */
   readonly overlapCounts: OverlapCountsByPosition;
+  /** T-688 R5 - the people blocked from a capability their position gives them, keyed `positionId|capability`. Empty when nobody is. */
+  readonly blockedPeople: BlockedPeopleByCell;
+}
+
+/** T-688 R5 - `blockedPeople.get(blockedCellKey(positionId, capability))`. */
+export type BlockedPeopleByCell = ReadonlyMap<string, ReadonlyArray<{ personId: string; displayName: string }>>;
+export function blockedCellKey(positionId: string, capability: string): string {
+  return `${positionId}|${capability}`;
 }
 
 /** Everything the grid needs for one store, in one transaction: positions (ordered, §C5), each
@@ -383,11 +332,12 @@ export interface GridData {
  *  the multi-position overlap disclosure (T-318 D3). */
 export async function gridDataForStore(actor: Actor, storeId: string): Promise<GridData> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
-    const [rawPositions, holderCounts, activeDefaults, employmentPositionLinks] = await Promise.all([
+    const [rawPositions, holderCounts, activeDefaults, employmentPositionLinks, blockedPeople] = await Promise.all([
       employmentRepo.listPositions(tx, actor.orgId, storeId),
       holderCountsForStore(tx, storeId),
       activeDefaultsMapForStore(tx, storeId),
       employmentPositionsForStore(tx, storeId),
+      personCapabilityBlocksRepo.blockedPeopleForStore(tx, storeId),
     ]);
     const overlapCounts = computeOverlapCounts(employmentPositionLinks, activeDefaults);
     const positions = sortPositions(rawPositions).map((p) => ({
@@ -396,7 +346,7 @@ export async function gridDataForStore(actor: Actor, storeId: string): Promise<G
       isCanonical: p.isCanonical,
       holderCount: holderCounts.get(p.id) ?? 0,
     }));
-    return { positions, activeDefaults, overlapCounts };
+    return { positions, activeDefaults, overlapCounts, blockedPeople };
   });
 }
 
