@@ -82,7 +82,8 @@ describe('G7 - a wrapped required label keeps its asterisk beside the last word'
     const html = renderToStaticMarkup(
       createElement(Field, { label: 'Allowed difference (type 0.10 for 10%)', rule: SETTINGS_ORG_TOLERANCE_RULES.tolerance }, createElement(Input, { name: 'tolerance' })),
     );
-    expect(html).toMatch(/<span>Allowed difference \(type 0\.10 for 10%\)<span[^>]*>\*<\/span><\/span>/);
+    // T-691: the label is one inline-flow block, so the asterisk follows the last word (and the (?) follows that).
+    expect(html).toMatch(/erp-field-label block[^>]*>Allowed difference \(type 0\.10 for 10%\)<span[^>]*>\*<\/span>/);
   });
 });
 

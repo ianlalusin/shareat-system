@@ -1,0 +1,52 @@
+{
+  "areas": {
+    "customer": {
+      "violations": 0,
+      "hygiene": 0
+    },
+    "kit": {
+      "violations": 1,
+      "hygiene": 0
+    },
+    "reports": {
+      "violations": 12,
+      "hygiene": 3
+    },
+    "pos": {
+      "violations": 1,
+      "hygiene": 0
+    },
+    "menu": {
+      "violations": 14,
+      "hygiene": 4
+    },
+    "daily": {
+      "violations": 74,
+      "hygiene": 5
+    },
+    "people": {
+      "violations": 40,
+      "hygiene": 19
+    },
+    "inventory": {
+      "violations": 69,
+      "hygiene": 13
+    },
+    "money": {
+      "violations": 102,
+      "hygiene": 13
+    },
+    "trade": {
+      "violations": 32,
+      "hygiene": 7
+    },
+    "setup": {
+      "violations": 64,
+      "hygiene": 16
+    },
+    "shared": {
+      "violations": 19,
+      "hygiene": 6
+    }
+  }
+}

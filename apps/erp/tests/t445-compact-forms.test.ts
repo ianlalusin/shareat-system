@@ -27,15 +27,17 @@ describe('T-445 approved compact controls', () => {
     expect(css).toContain('min-height: 32px');
     expect(css).toContain('[data-erp-control="single"]:not([type="file"]):not([type="checkbox"]):not([type="radio"])');
   });
-  it('defaults entry forms to shared compact fields and preserves an explicit grid', () => {
-    const props = { layout: 'fields' } as unknown as Parameters<typeof forms.FormGrid>[0];
-    expect(renderToStaticMarkup(createElement(forms.FormGrid, props, 'x'))).toContain('erp-form-fields');
-    expect(renderToStaticMarkup(createElement(forms.FormGrid, {}, 'x'))).toContain('erp-form-fields');
-    expect(renderToStaticMarkup(createElement(forms.FormGrid, { layout: 'grid' }, 'x'))).toContain('repeat(auto-fit,minmax(min(100%,14rem),1fr))');
+  // T-691: the flex-wrap 'fields' default and the auto-fit 'grid' mode are replaced by the one aligned track grid; the props stay as aliases.
+  it('defaults every form to the one aligned track grid, whatever the legacy layout says', () => {
+    for (const layout of ['fields', 'grid', 'pairs', undefined]) {
+      const html = renderToStaticMarkup(createElement(forms.FormGrid, { layout } as never, 'x'));
+      expect(html).toContain('erp-form-tracks');
+      expect(html).not.toContain('erp-form-fields');
+    }
   });
-  it('keeps wide spans and deliberate grid column overrides in a grid', () => {
-    expect(renderToStaticMarkup(createElement(forms.FormGrid, {}, createElement(forms.Field, { label: 'Reason', span: 'wide' }, 'Text')))).toContain('repeat(auto-fit');
-    expect(renderToStaticMarkup(createElement(forms.FormGrid, { className: 'md:grid-cols-3' }, 'Text'))).toContain('repeat(auto-fit');
+  it('keeps wide spans as M and a deliberate track className on the grid element', () => {
+    expect(renderToStaticMarkup(createElement(forms.FormGrid, {}, createElement(forms.Field, { label: 'Reason', span: 'wide' }, 'Text')))).toContain('erp-fs-M');
+    expect(renderToStaticMarkup(createElement(forms.FormGrid, { className: 'md:grid-cols-3' }, 'Text'))).toContain('erp-form-tracks md:grid-cols-3');
   });
   it('infers short units, date and money widths while preserving explicit full and span widths', () => {
     const render = (props: Parameters<typeof forms.Field>[0], control: Record<string, string>) => renderToStaticMarkup(createElement(forms.Field, props, createElement(Input, control)));

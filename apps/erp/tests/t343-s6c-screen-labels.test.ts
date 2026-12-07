@@ -357,7 +357,7 @@ describe('I1 — items list: meat_slab / meat_sliced show their label; the kind 
     const optionValues = [...selectBlock!.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]!);
     // T-446: concise placeholder, still blank and required: a kind is never silently chosen.
     expect(optionValues).toEqual(['', ...ITEM_KINDS]);
-    const identityStart = html.indexOf('<div class="erp-form-fields erp-item-identity">');
+    const identityStart = html.indexOf('<div class="erp-form-tracks erp-item-identity">');
     expect(identityStart).toBeGreaterThanOrEqual(0);
     // FieldCheck adds per-field div wrappers; match the complete identity container, including those descendants.
     let depth = 0;
