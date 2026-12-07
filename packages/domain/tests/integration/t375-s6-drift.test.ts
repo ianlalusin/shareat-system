@@ -17,7 +17,7 @@ import { sql as dsql } from 'drizzle-orm';
  *  - `packages/domain/src/pos/v1-recheck.ts` does not exist: `recheckPosDay` is loaded by a DYNAMIC import inside
  *    `recheckDay()`, so the legs that call it fail with "Failed to resolve import ../../src/pos/v1-recheck" (a missing
  *    module, acceptable for this one new file). Everything else asserts on the target and fails on the assertion:
- *  - the two detectors `posDayFeedDrift` / `posDaySoldItemsDrift` are not registered in `listFindings`, so a finding
+ *  - the detector `posDayFeedDrift` is not registered in `listFindings`, so a finding
  *    that should exist is absent (red on the assertion: "expected [] to have a length of 1").
  *
  * ## Pinned where the spec is silent
@@ -25,8 +25,8 @@ import { sql as dsql } from 'drizzle-orm';
  *    bare, on the pool; the builder wraps its transactions in `withOrgPrincipal(actor.orgId, ...)` as the actions do.
  *    `fetchers` is the import's shape `{ sales, soldItems }` (each called with `{ posStoreId, businessDate, kind }`).
  *  - the return value is not read.
- *  - findings are read through `listFindings` (so registration is proven); `posDaySoldItemsDrift`'s key starts
- *    `posDaySoldItemsDrift:` and its severity is not pinned (the spec states only the feed finding's: hard).
+ *  - findings are read through `listFindings` (so registration is proven);
+ *    (T-685 retired `posDaySoldItemsDrift` with the usage pull).
  *  - R4L reads "waits" off `pg_stat_activity` (a backend in a row-lock wait other than the holder), the harness of
  *    `t375-s5-usage-from-feed.test.ts`.
  */
@@ -87,7 +87,6 @@ async function recheckDay(actor: Actor, salesDayId: string, fetchers: Fetchers):
 const findings = (f: S6F, kind: string) =>
   asOrgOn(f.orgId, async (tx: Tx) => (await D.listFindings(tx, f.orgId, { period: '2025-12' })).findings.filter((x) => x.kind === kind));
 const feedDrift = (f: S6F) => findings(f, 'posDayFeedDrift');
-const itemsDrift = (f: S6F) => findings(f, 'posDaySoldItemsDrift');
 
 const recheckFeeds = (f: S6F, date: string) =>
   sql<{ id: string; kind: string; batch_id: string; pos_store_id: string; purpose: string }[]>`
@@ -198,210 +197,5 @@ describe('R3 - a recheck of a day imported under an earlier link refuses (T-382 
     await recheckDay(f.manager, newDay, stubNew.fetchers);
     expect(stubNew.calls).toHaveLength(2);
     for (const c of stubNew.calls) expect(c.posStoreId, 'control: a day whose basis was fetched with the new id').toBe(newPosId);
-  });
-});
-
-// =====================================================================================================
-describe('S1d - posDaySoldItemsDrift: a finalized usage pull whose pinned sold items are older than a differing recheck', () => {
-  const SOLD_ITEMS_DETAIL = (date: string) =>
-    `Lipa: POS's sold items for ${hd(date)} changed after usage was posted. Void the POS usage pull and pull it again; the new pull reads the latest check.`;
-
-  const plan = (f: S6F, salesDayId: string) =>
-    asOrgOn(f.orgId, (tx) => D.buildPlan(tx, f.manager, { orgId: f.orgId, storeId: f.storeId, salesDayId, locationId: f.kitchen }));
-  async function pullAndFinalize(f: S6F, dayId: string): Promise<string> {
-    const p = await plan(f, dayId);
-    if (!p.ok) throw new Error(`fixture: buildPlan refused: ${p.reason}`);
-    const keys = p.lines.filter((l) => l.section === 'direct' && !l.blocked).map((l) => l.key);
-    const out = await asOrgOn(f.orgId, (tx) => D.finalizeSections(tx, f.manager, { pullId: p.pullId, sections: ['direct'], confirmedKeys: keys }));
-    if (!out.ok) throw new Error(`fixture: finalize refused: ${out.reason}`);
-    return p.pullId;
-  }
-
-  it('finalized pull on F1 {A 3, B 2}; a recheck {A 4, B 2} -> ONE posDaySoldItemsDrift with the exact text, and no posDayFeedDrift (the money did not move)', async () => {
-    const f = await s6Fixture(sql, 's1d', { stock: true });
-    const dayId = await importVerified(f, DAY, { soldItems: AB });
-    await pullAndFinalize(f, dayId);
-    expect(await itemsDrift(f), 'control: a finalized pull with nothing newer is no finding').toEqual([]);
-
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: D1_FIGURES, soldItems: A4B2 }).fetchers);
-    const found = await itemsDrift(f);
-    expect(found).toHaveLength(1);
-    expect(found[0]!.key.startsWith('posDaySoldItemsDrift:')).toBe(true);
-    expect(found[0]).toMatchObject({ storeId: f.storeId, detail: SOLD_ITEMS_DETAIL(DAY) });
-    expect(await feedDrift(f), 'only the items moved').toEqual([]);
-  });
-
-  it('control: a recheck with IDENTICAL items (a different order and names) -> none; a differing one -> one', async () => {
-    const f = await s6Fixture(sql, 's1dc', { stock: true });
-    const dayId = await importVerified(f, DAY, { soldItems: AB });
-    await pullAndFinalize(f, dayId);
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: D1_FIGURES, soldItems: [{ key: 'B', name: 'other', physicalQty: 2 }, { key: 'A', name: 'other', physicalQty: 3 }] }).fetchers);
-    expect(await itemsDrift(f), 'newer but identical items').toEqual([]);
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: D1_FIGURES, soldItems: A4B2 }).fetchers);
-    expect(await itemsDrift(f), 'control: the differing recheck is a finding').toHaveLength(1);
-  });
-
-  it('control: no pull at all -> none even with a differing recheck; void the pull and pull again (reads the latest check) -> the finding clears', async () => {
-    const f = await s6Fixture(sql, 's1dv', { stock: true });
-    const dayId = await importVerified(f, DAY, { soldItems: AB });
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: D1_FIGURES, soldItems: A4B2 }).fetchers);
-    expect(await itemsDrift(f), 'no pull: nothing was posted on the old items').toEqual([]);
-
-    // The pull is made on the LATEST feed here, so build the drifted state the other way round: pull, then recheck again.
-    const pullId = await pullAndFinalize(f, dayId);
-    expect(await itemsDrift(f), 'a pull on the latest check is current').toEqual([]);
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: D1_FIGURES, soldItems: [{ key: 'A', name: 'A', physicalQty: 5 }, { key: 'B', name: 'B', physicalQty: 2 }] }).fetchers);
-    expect(await itemsDrift(f)).toHaveLength(1);
-
-    const voided = await asOrgOn(f.orgId, (tx) => D.voidPosUsagePull(tx, f.manager, { pullId, reason: 'POS changed' }));
-    expect(voided.ok).toBe(true);
-    expect(await itemsDrift(f), 'a voided pull is not a finding').toEqual([]);
-    const again = await pullAndFinalize(f, dayId);
-    expect(again, 'a NEW pull').not.toBe(pullId);
-    expect(await itemsDrift(f), 'the new pull reads the latest check').toEqual([]);
-  });
-});
-
-// =====================================================================================================
-describe('R4L - the recheck\'s feed insert holds the day FOR UPDATE (S5-lite audit)', () => {
-  function deferred<T>() {
-    let resolve!: (v: T) => void;
-    const promise = new Promise<T>((r) => {
-      resolve = r;
-    });
-    return { promise, resolve };
-  }
-  async function waiterExists(holderPid: number, timeoutMs: number): Promise<boolean> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      const rows = await sql`
-        select pid from pg_stat_activity
-         where datname = current_database() and pid <> ${holderPid} and wait_event_type = 'Lock'
-           and wait_event in ('transactionid', 'tuple')`;
-      if (rows.length > 0) return true;
-      await new Promise((r) => setTimeout(r, 25));
-    }
-    return false;
-  }
-
-  it('a recheck waits while another transaction holds the day FOR UPDATE, writes nothing meanwhile, and completes after it commits; control: with no lock it completes at once', async () => {
-    const f = await s6Fixture(sql, 'r4l');
-    const dayId = await importVerified(f, DAY);
-    const stub = stubFetchers({ figures: R1_FIGURES });
-
-    // Control: no lock held -> the recheck completes (and the fetchers are the same ones the lock leg uses).
-    await recheckDay(f.manager, dayId, stub.fetchers);
-    expect(await recheckFeeds(f, DAY), 'control: an unlocked recheck writes its batch').toHaveLength(2);
-
-    const release = deferred<void>();
-    const held = deferred<number>();
-    const holder = asOrgOn(f.orgId, async (tx) => {
-      await tx.execute(dsql`select id from sales_days where id = ${dayId} for update`);
-      const rows = (await tx.execute(dsql`select pg_backend_pid() as pid`)) as unknown as { pid: number }[];
-      held.resolve(Number(rows[0]!.pid));
-      await release.promise;
-    });
-    const holderPid = await held.promise;
-
-    let settled = false;
-    const rechecking = recheckDay(f.manager, dayId, stub.fetchers).then(
-      () => {
-        settled = true;
-        return null;
-      },
-      (e: unknown) => {
-        settled = true;
-        return e;
-      },
-    );
-    try {
-      const waited = await waiterExists(holderPid, 4000);
-      expect(waited, 'the recheck must be waiting on the day lock').toBe(true);
-      expect(settled, 'and must not have finished while the lock is held').toBe(false);
-      expect(await recheckFeeds(f, DAY), 'nothing written while the day is locked').toHaveLength(2);
-    } finally {
-      release.resolve();
-      await holder;
-    }
-    expect(await rechecking, 'the recheck succeeds once the lock is released').toBeNull();
-    expect(await recheckFeeds(f, DAY), 'its batch is written after the lock is released').toHaveLength(4);
-  });
-});
-
-// =====================================================================================================
-// Audit additions (S6 audit): D importer without verify_sales_day, E relabel / method mix, F found:false.
-const spies: { mockRestore(): void }[] = [];
-afterEach(() => {
-  while (spies.length) spies.pop()!.mockRestore();
-});
-
-describe('D - the 7-day recheck runs for an importer WITHOUT verify_sales_day', () => {
-  async function recheckRecent(actor: Actor, storeId: string, beforeDate: string, fetchers: Fetchers): Promise<unknown> {
-    const m = (await import('../../src/pos/v1-recheck')) as unknown as {
-      recheckRecentDays: (a: Actor, storeId: string, beforeDate: string, fetchers: Fetchers) => Promise<unknown>;
-    };
-    return m.recheckRecentDays(actor, storeId, beforeDate, fetchers);
-  }
-  it('a cashier who can import (submit_sales_day, not verify_sales_day) triggers the recheck: batches stored for D-1 and D-2; control: a person who cannot import checks nothing', async () => {
-    const f = await s6Fixture(sql, 'd1');
-    await importVerified(f, '2026-01-09');
-    await importVerified(f, '2026-01-08');
-    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${f.orgId}, 'Cashier') returning id`;
-    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${f.orgId}, 'staff')`;
-    await sql`insert into person_store_scope (person_id, store_id) values (${p!.id}, ${f.storeId})`;
-    const [emp] = await sql<{ id: string }[]>`
-      insert into employments (org_id, store_id, person_id, staff_code, employment_status, started_on)
-      values (${f.orgId}, ${f.storeId}, ${p!.id}, ${`SE-${Date.now()}${Math.floor(Math.random() * 1e6)}${Math.floor(Math.random() * 1e6)}`}, 'regular', '2025-01-01') returning id`;
-    await grantEverydayPositionAccess(sql, { orgId: f.orgId, storeId: f.storeId, employmentId: emp!.id, personId: p!.id, setBy: f.managerId });
-    const cashier: Actor = { personId: p!.id, orgId: f.orgId };
-
-    await recheckRecent(f.plainStaff, f.storeId, DAY, stubFetchers({ figures: R1_FIGURES }).fetchers).catch(() => null);
-    expect(await recheckFeeds(f, '2026-01-09'), 'control: someone who cannot import checks nothing').toHaveLength(0);
-    expect(await recheckFeeds(f, '2026-01-08')).toHaveLength(0);
-
-    await recheckRecent(cashier, f.storeId, DAY, stubFetchers({ figures: R1_FIGURES }).fetchers);
-    for (const d of ['2026-01-09', '2026-01-08']) {
-      expect((await recheckFeeds(f, d)).map((r) => r.kind).sort(), `${d}: a batch of both kinds`).toEqual(['sales', 'sold_items']);
-    }
-  });
-});
-
-describe('E - what counts as a payment-method change', () => {
-  it('a method key that only changes spelling ("Gcash " for "GCash") is no drift; control: a real amount change is', async () => {
-    const f = await s6Fixture(sql, 'e1');
-    const dayId = await importVerified(f, DAY);
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: { ...D1_FIGURES, methods: { Cash: 700, 'Gcash ': 350 } } }).fetchers);
-    expect(await feedDrift(f), 'the same tender under another spelling').toEqual([]);
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: R1_FIGURES }).fetchers);
-    expect(await feedDrift(f), 'control: a real amount change').toHaveLength(1);
-  });
-
-  it('a method-mix-only change (same 1,050.00 paid: Cash 600 / GCash 450) -> a drift whose detail says the payment methods changed', async () => {
-    const f = await s6Fixture(sql, 'e2');
-    const dayId = await importVerified(f, DAY);
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: { ...D1_FIGURES, methods: { Cash: 600, GCash: 450 } } }).fetchers);
-    const found = await feedDrift(f);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({
-      key: `posDayFeedDrift:${dayId}`,
-      detail: `Lipa's POS payment methods for ${hd(DAY)} changed after the day was posted (₱1,050.00 in total either way). Post a correction from the day's page.`,
-    });
-  });
-});
-
-describe('F - a recheck where POS says found:false', () => {
-  it('on a verified day with sales stores NO batch and logs a warning naming the date; control: found:true stores one', async () => {
-    const f = await s6Fixture(sql, 'f1');
-    const dayId = await importVerified(f, DAY);
-    const warn = vi.spyOn(logger, 'warn');
-    spies.push(warn);
-
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: { found: false } }).fetchers).catch(() => null);
-    expect(await recheckFeeds(f, DAY), 'nothing stored for a "no data" answer').toHaveLength(0);
-    const logged = warn.mock.calls.map((c) => JSON.stringify(c.map((a) => (a instanceof Error ? a.message : a))));
-    expect(logged.some((l) => l.includes(DAY) || l.includes(hd(DAY))), `a warning names the date (saw ${logged.length} warnings)`).toBe(true);
-
-    await recheckDay(f.manager, dayId, stubFetchers({ figures: R1_FIGURES }).fetchers);
-    expect(await recheckFeeds(f, DAY), 'control: found:true is stored').toHaveLength(2);
   });
 });

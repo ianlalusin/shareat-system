@@ -485,12 +485,12 @@ export async function setItemStatus(
     }
     if (item.status === input.status) return { changed: false };
     if (input.status === 'inactive') {
-      // T-401 S5 (I27): a store that reads the menu rules still depletes this item; retiring it would break that store's usage.
+      // T-401 S5 (I27): a menu stock rule still depletes this item; retiring it would break that store's usage. (T-685: the menu rules are the only usage source.)
       const { activeMenuRules } = await itemsRepo.retireReadout(trx, actor.orgId, input.itemId);
       if (activeMenuRules > 0) {
         throw refuse(
-          `setItemStatus: item ${input.itemId} is named by ${activeMenuRules} menu depletion rule(s) at a store whose usage reads the menu rules.`,
-          'A store that reads its stock usage from the menu still uses this item. Switch that store back to the POS item maps, or change the menu rule, before retiring it.',
+          `setItemStatus: item ${input.itemId} is named by ${activeMenuRules} menu depletion rule(s).`,
+          'A menu stock rule still uses this item. Change the menu rule before retiring it.',
         );
       }
     }

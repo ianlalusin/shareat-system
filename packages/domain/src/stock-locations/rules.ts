@@ -52,32 +52,6 @@ export function resolveReceivingLocation(locations: readonly LocationLike[]): st
 }
 
 /**
- * May stock be CONSUMED from this room?
- *
- * Called by every usage, wastage and production writer in Waves 1–3 (T-164, T-168, T-176), each of
- * which carries its own test proving the refusal fires — a guard wired at four of five call sites
- * is v1's AP tile all over again.
- */
-export function assertUsageSource(location: LocationLike): RuleResult {
-  if (!isActive(location)) {
-    return { ok: false, reason: `location ${location.id} is inactive and cannot be a usage source` };
-  }
-  if (location.purpose === 'receiving') {
-    return {
-      ok: false,
-      reason: `location ${location.id} is the Receiving parking spot, not a place stock is used`,
-    };
-  }
-  if (location.role !== 'operating') {
-    return {
-      ok: false,
-      reason: `location ${location.id} is a storage room; only an operating room may be a usage source`,
-    };
-  }
-  return { ok: true };
-}
-
-/**
  * ⭐ **An unknown role becomes `storage`, and the direction is the decision.**
  *
  * v1: *"a mis-migrated location can't silently drain stock."* Under-permitting surfaces as a

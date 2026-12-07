@@ -133,7 +133,6 @@ export const CRUMB_PAGES: readonly string[] = [
   '/menu/refill-rules',
   '/menu/requests',
   '/menu/stores/[storeId]',
-  '/menu/usage-source',
   '/money-accounts',
   '/money-transfers',
   '/opening-balances',

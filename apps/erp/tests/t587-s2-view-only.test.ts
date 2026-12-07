@@ -63,7 +63,6 @@ const WRITE: Record<string, { caps: string[]; files: string[] }> = {
   '/settings/ai-hub': { caps: ['manage_ai_hub'], files: [`${D}/ai/shared.ts`] }, // T-640: the route key IS the write word, so the pill can never show
   '/payroll/rates': { caps: ['manage_payroll_rates'], files: [`${D}/payroll/rates.ts`] },
   '/settings/usage-tolerance': { caps: ['set_menu_depletion'], files: [`${D}/stock/usage-tolerance.ts`] },
-  '/menu/usage-source': { caps: ['switch_usage_source', 'manage_pos_map'], files: [`${D}/pos/depletion-source.ts`] },
   '/admin/stores': { caps: ['manage_stores'], files: [`${D}/stores/service.ts`] },
   '/admin/users': { caps: ['manage_users'], files: [`${A}/admin/users/actions.ts`] },
   '/admin/access-defaults': { caps: ['grant_capability'], files: [`${D}/people/position-defaults.ts`] },
@@ -101,13 +100,13 @@ beforeEach(() => {
 });
 
 describe('T-587 S2 - the View only pill, one test per row', () => {
-  it('there is one entry per hub row (24 rows, 23 distinct routes), so no row is left untested', () => {
+  it('there is one entry per hub row (23 rows, 22 distinct routes), so no row is left untested', () => {
     const src = read(`${A}/settings/page.tsx`);
     const hubHrefs = [...src.matchAll(/<SettingsRow\s+href="([^"]+)"/g)].map((m) => m[1]);
     expect([...new Set(hubHrefs)].sort()).toEqual([...HREFS].sort());
     // T-640: 22 -> 23 (+/settings/ai-hub). T-655: 23 -> 23 rows (POS tablet approvals out, "Tables, discounts and charges" in); that new row shares /admin/stores with "Stores", so 22 distinct routes.
-    expect(hubHrefs.length).toBe(24); // T-654: 23 -> 24 (+/settings/social)
-    expect(HREFS.length).toBe(23); // T-654: 22 -> 23 (+/settings/social)
+    expect(hubHrefs.length).toBe(23); // T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
+    expect(HREFS.length).toBe(22); // T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
   });
 
   it.each(HREFS)('%s: without its write capability the row is View only (hidden when the route needs that same word); with it, no pill', async (href) => {
@@ -127,7 +126,7 @@ describe('T-587 S2 - the View only pill, one test per row', () => {
   it('exactly these rows can show the pill today; any other row never does [kills: a route key moved without the hub noticing]', () => {
     expect(HREFS.filter(canBeViewOnly).sort()).toEqual(
       // T-603: /expenses/recurring is read-gated by its own write word now, so it can no longer be "view only".
-      ['/attendance/terminals', '/menu/usage-source', '/settings/expense-categories', '/settings/organization'].sort(),
+      ['/attendance/terminals', '/settings/expense-categories', '/settings/organization'].sort(),
     );
   });
 

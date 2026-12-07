@@ -93,7 +93,6 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/inventory/deliveries/inbound/[shipmentId]/page.tsx', // T-398 S5: shipment line items, no per-row record page
   'app/liabilities/[id]/page.tsx',
   'app/loans/[id]/page.tsx',
-  'app/menu/usage-source/page.tsx',
   'app/money-accounts/page.tsx',
   'app/money-transfers/page.tsx',
   'app/payroll/page.tsx',

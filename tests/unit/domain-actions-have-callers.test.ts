@@ -201,17 +201,7 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — `createSalesDay` (`sales-days/create.ts:87`) and `editSalesDay` (`sales-days/edit.ts:45`) call it (T-375 S3, R13) ' +
     'to refuse typed figures on a store linked to POS. A gate inside those two, not a human boundary of its own.',
 
-  // ---- T-550 — the POS usage pull and POS item mapping pages are retired (row 452); the domain and the data stay ----
-  buildPlan:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  finalizeSections:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  upsertPosItemMap:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  requestMap:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
-  decideMapRequest:
-    'UNWIRED — T-550: page retired (row 452); domain kept until the cutover decision.',
+  // ---- T-550 / T-685: buildPlan, finalizeSections, upsertPosItemMap, requestMap and decideMapRequest were exempted here; T-685 deleted them with the v1 pull and item map ----
   getStoreChannelSettlementConfig:
     'UNWIRED — T-592 R4=A (Ian, 17 Nov 2026): the settlement wiring left the sales-channels page; nothing reads it, DB data and domain kept until a real reader (the wastage email) is built.',
   saveStoreChannelSettlement:

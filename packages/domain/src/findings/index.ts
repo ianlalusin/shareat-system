@@ -276,14 +276,10 @@ export async function listFindings(
     // ⭐ T-178 — the tell that the 15-day order-wastage backstop is not running: a wastage a
     // scheduled run should have closed and did not.
     ...(await findingsRepo.orderWastageOpenPastBackstop(tx, orgId)),
-    // ⭐ T-177 §2 — the one Phase 3 failure inventoryControlDoesNotMatchValuation cannot catch: a
-    // verified sales day with no finalized POS usage pull.
-    ...(await findingsRepo.posUsagePullNotRun(tx, orgId)),
     // T-213 — OIL wave 2, the operational detectors Phases 2-5 made computable.
     ...(await findingsRepo.salesDayUnposted(tx, orgId)),
-    // T-375 S6 (R10) — POS changed a day after it was posted / after usage was pulled from it.
+    // T-375 S6 (R10) — POS changed a day after it was posted.
     ...(await findingsRepo.posDayFeedDrift(tx, orgId)),
-    ...(await findingsRepo.posDaySoldItemsDrift(tx, orgId)),
     ...(await findingsRepo.expenseCategoryUnpostable(tx, orgId)),
     ...(await findingsRepo.expenseInvoiceVoidedAfterLink(tx, orgId)),
     ...(await findingsRepo.receiptPriceSpike(tx, orgId)),
@@ -291,8 +287,7 @@ export async function listFindings(
     // Extends cashRequestFloatAgeing above — reads the 1230 account directly, not just the
     // cash_requests document, so a salary advance or a till-shortage charge ages too.
     ...(await findingsRepo.advanceUnliquidated(tx, orgId)),
-    // The exact complement of posUsagePullNotRun above: a store with no active POS mapping at
-    // all, so that detector's own gate never looks at it.
+    // A verified day with no usage recorded and no per-sale stock movement (T-685).
     ...(await findingsRepo.usageRecordMissing(tx, orgId)),
     ...(await findingsRepo.meatSlabStale(tx, orgId)),
     // ⭐ T-218 / DEF-176 — the receiving-dispute twin of orderWastageOpenPastBackstop above. The

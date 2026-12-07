@@ -41,7 +41,6 @@ import type { Actor } from '@shareat/auth';
 import {
   acceptOrder,
   addBranchOrderLine,
-  buildPlan,
   commitCount,
   createCustomer,
   createDeliveryDocument,
@@ -53,7 +52,6 @@ import {
   declareSupplierItem,
   dispatchBranchOrder,
   dispatchTradeOrder,
-  finalizeSections,
   fulfilLine,
   markReady,
   openCountSession,
@@ -76,14 +74,11 @@ import {
   transferNow,
   upsertMap,
   upsertOffering,
-  upsertPosItemMap,
   validateInvoiceLines,
 } from '@shareat/domain';
 import type { LocationLike } from '../../src/stock-locations/rules';
-import { importTestDay, linkTestStore, seedTestTenders } from './_fixtures/pos-day';
 import { testItemCode } from './_fixtures/item-code';
 import { ensureSlicerPerson } from './_fixtures/t635-slicer';
-import type { PosV1SoldItemInput } from '../../../db/src/pos-v1/fixtures';
 
 // `listUsableItems` does not exist at HEAD (T-383 S2b). Read off the namespace so L1 fails on its BEHAVIOUR (TypeError at call
 // time), not the whole file at import.
@@ -338,101 +333,6 @@ describe('C1-C4 - a retired item with stock can still be used, wasted, moved and
     expect(committed.ok, committed.ok ? '' : committed.reason).toBe(true);
     expect(await onHand(item, w.kitchenA)).toBe('0.000');
     expect(await movementCount(item, 'out')).toBe(1);
-  });
-});
-
-// =================================================================================================================
-// C5-C6: the POS usage pull against a retired item (direct map and recipe map).
-// =================================================================================================================
-const ZERO_FIGURES = { paidTotal: 0, receiptCount: 0, packageOnly: 0, discounts: 0, charges: 0, methods: {} };
-const sold = (key: string, qty: number): PosV1SoldItemInput[] => [{ key, name: key, physicalQty: qty }];
-
-/** Store A linked to POS, with the tenders D1's methods resolve to (the pos-usage-pull.test.ts fixture, S5-lite). */
-async function linkPos(w: World): Promise<void> {
-  const [ch] = await sql<{ id: string }[]>`
-    insert into sales_channels (org_id, store_id, name, is_remitted_daily) values (${w.orgId}, ${w.A}, 'Walk-in', true) returning id`;
-  const [gcash] = await sql<{ id: string }[]>`
-    insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian)
-    values (${w.orgId}, ${w.A}, 'GCash - A', 'ewallet', '1140', 'cashier') returning id`;
-  await linkTestStore(sql, { orgId: w.orgId, storeId: w.A, channelId: ch!.id, createdBy: w.mgr.personId });
-  await seedTestTenders(sql, { orgId: w.orgId, storeId: w.A, walletAccountId: gcash!.id });
-}
-async function salesDay(w: World, businessDate: string, soldItems: PosV1SoldItemInput[]): Promise<string> {
-  const { id } = await asOrg(w.orgId, (tx) =>
-    importTestDay(tx, w.mgr, { storeId: w.A, businessDate, soldItems, ...(soldItems.length === 0 ? { figures: ZERO_FIGURES } : {}) }),
-  );
-  return id;
-}
-/** Plan a day and finalise the given section; returns the finalise outcome's first section. */
-async function pull(w: World, dayId: string, section: 'direct' | 'recipe') {
-  const plan = await asOrg(w.orgId, (tx) => buildPlan(tx, w.mgr, { orgId: w.orgId, storeId: w.A, salesDayId: dayId, locationId: w.kitchenA }));
-  expect(plan.ok, plan.ok ? '' : plan.reason).toBe(true);
-  if (!plan.ok) throw new Error('plan failed');
-  const result = await asOrg(w.orgId, (tx) =>
-    finalizeSections(tx, w.mgr, { pullId: plan.pullId, sections: [section], confirmedKeys: plan.lines.map((l) => l.key) }),
-  );
-  expect(result.ok, result.ok ? '' : result.reason).toBe(true);
-  if (!result.ok) throw new Error('finalize failed');
-  return { plan, outcome: result.sections[0]! };
-}
-
-/** T-401 S6: the pull only DRAFTS. The day's usage draft, and the manager's post of it (what actually moves stock). */
-async function postTheDayDraft(w: World, itemId: string): Promise<{ lineQty: string | null }> {
-  const rows = await sql<{ id: string; q: string }[]>`
-    select r.id, l.quantity::text as q from stock_usage_records r join stock_usage_lines l on l.record_id = r.id
-     where r.org_id = ${w.orgId} and r.kind = 'usage' and r.status = 'draft' and l.item_id = ${itemId}`;
-  expect(rows, 'the pull drafted the retired item').toHaveLength(1);
-  const posted = await asOrg(w.orgId, (tx) => postUsage(tx, w.mgr, { recordId: rows[0]!.id }));
-  expect(posted.ok, posted.ok ? '' : posted.reason).toBe(true);
-  return { lineQty: rows[0]!.q };
-}
-
-describe('C5-C6 - POS usage pull still depletes a retired item (direct map, recipe map)', () => {
-  it('C5 direct map: 11 sold -> the pull drafts 11 of the retired item (stock still 50), nothing blocked; the manager post of the draft depletes it (50 -> 39). Mutant: buildPlan/finalizeSections skip or block a line whose item is not active -> red', async () => {
-    const w = await world('c5');
-    await linkPos(w);
-    const item = await mkItem(w, 'C5 Coke');
-    await stockIn(w, w.A, w.kitchenA, item, '50', '10.0000');
-    const mapped = await asOrg(w.orgId, (tx) =>
-      upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '1' }),
-    );
-    expect(mapped.ok, mapped.ok ? '' : mapped.reason).toBe(true); // made while ACTIVE: X9 would refuse it once retired
-    await retire(w, item);
-    const day = await salesDay(w, '2026-08-20', sold('coke', 11));
-
-    const { plan, outcome } = await pull(w, day, 'direct');
-    expect(plan.lines.find((l) => l.posItemKey === 'coke')?.itemId).toBe(item);
-    expect(outcome).toMatchObject({ ok: true, postedLineCount: 0, held: [], finalized: true });
-    expect(await onHand(item, w.kitchenA), 'the pull moved nothing').toBe('50.000');
-    expect(await movementCount(item, 'out')).toBe(0);
-    expect((await postTheDayDraft(w, item)).lineQty).toBe('11.000');
-    expect(await onHand(item, w.kitchenA)).toBe('39.000');
-    expect(await movementCount(item, 'out')).toBe(1);
-  });
-
-  it('C6 recipe map: a recipe whose ingredient is retired is still drafted (4 sold x 0.5 = 2, stock still 10) and the manager post depletes it (10 down to 8). Mutant: recipe explosion drops a retired ingredient -> red', async () => {
-    const w = await world('c6');
-    await linkPos(w);
-    const ingredient = await mkItem(w, 'C6 Cheese');
-    const output = await mkItem(w, 'C6 Box');
-    await stockIn(w, w.A, w.kitchenA, ingredient, '10', '50.0000');
-    const [recipe] = await sql<{ id: string }[]>`
-      insert into production_recipes (org_id, name, output_item_id, output_quantity, created_by)
-      values (${w.orgId}, ${uid('Box')}, ${output}, 1, ${w.su.personId}) returning id`;
-    await sql`insert into production_recipe_lines (recipe_id, item_id, quantity, unit) values (${recipe!.id}, ${ingredient}, 0.5, 'kg')`;
-    const mapped = await asOrg(w.orgId, (tx) =>
-      upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'box', posItemName: 'Box', mode: 'recipe', recipeId: recipe!.id }),
-    );
-    expect(mapped.ok, mapped.ok ? '' : mapped.reason).toBe(true);
-    await retire(w, ingredient);
-    const day = await salesDay(w, '2026-08-20', sold('box', 4));
-
-    const { plan, outcome } = await pull(w, day, 'recipe');
-    expect(plan.lines.find((l) => l.itemId === ingredient), 'the retired ingredient must be in the plan').toBeDefined();
-    expect(outcome).toMatchObject({ ok: true, postedLineCount: 0, held: [], finalized: true });
-    expect(await onHand(ingredient, w.kitchenA), 'the pull moved nothing').toBe('10.000');
-    expect((await postTheDayDraft(w, ingredient)).lineQty).toBe('2.000');
-    expect(await onHand(ingredient, w.kitchenA)).toBe('8.000');
   });
 });
 
@@ -716,102 +616,6 @@ describe('X1-X13 - ORDER / RECEIVE / PRICE / MAP / NEW RECIPE refuse a retired i
     expect(await count('item_pricing', w.orgId)).toBe(before);
     const active = await mkItem(w, 'X8 Active');
     expect(await sentenceOf(() => asOrg(w.orgId, (tx) => setItemPricing(tx, w.adm, { itemId: active, pricingMode: 'fixed', fixedAmount: '350' }))), 'control').toBeNull();
-  });
-
-  describe('X9 POS map (direct mode)', () => {
-    it('a NEW direct map to a retired item is refused with the outcome reason, no map written. RED on HEAD (it admits it). Mutant: drop the new check -> red', async () => {
-      const w = await world('x9a');
-      const item = await mkItem(w, 'X9 Coke');
-      await retire(w, item);
-      const before = await count('pos_item_maps', w.orgId);
-      const r = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '1' }),
-      );
-      expect(r.ok, RED_ACCEPTS).toBe(false);
-      expect(r.ok ? null : r.reason).toBe(notActive('inactive', 'mapped to a POS item'));
-      expect(await count('pos_item_maps', w.orgId)).toBe(before);
-      const active = await mkItem(w, 'X9 Active');
-      const okMap = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'tea', posItemName: 'Tea', mode: 'direct', itemId: active, quantityPerSale: '1' }),
-      );
-      expect(okMap.ok, 'control: an active item maps').toBe(true);
-    });
-
-    it('CONTROL (green on HEAD): editing the quantity of an EXISTING direct map that already points at the now-retired item still saves, by editMapId and by key. Mutant: X9 without the same-item exception -> red', async () => {
-      const w = await world('x9b');
-      const item = await mkItem(w, 'X9 Existing');
-      const made = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '1' }),
-      );
-      expect(made.ok).toBe(true);
-      if (!made.ok) return;
-      await retire(w, item);
-
-      const byId = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '2', editMapId: made.mapId }),
-      );
-      expect(byId.ok, byId.ok ? '' : byId.reason).toBe(true);
-      // By key (no editMapId) the existing sharing gate (`findOtherActiveDirectMapByItem`) sees the map as "another" map on this
-      // item and asks for confirmShared; that is today's behaviour and is unrelated to retiring, so the leg confirms it.
-      const byKey = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '3', confirmShared: true }),
-      );
-      expect(byKey.ok, byKey.ok ? '' : byKey.reason).toBe(true);
-      expect((await sql<{ q: string }[]>`select quantity_per_sale::text q from pos_item_maps where id = ${made.mapId}`)[0]!.q).toBe('3.000000');
-    });
-
-    it('an edit that CHANGES the POS item key while pointing at a retired item is refused (the exception is the same map, same key). RED until the builder fix. Mutant: the exception ignores the key -> red', async () => {
-      const w = await world('x9d');
-      const item = await mkItem(w, 'X9 Rekey');
-      const made = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '1' }),
-      );
-      expect(made.ok).toBe(true);
-      if (!made.ok) return;
-      await retire(w, item);
-      const r = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'pepsi', posItemName: 'Pepsi', mode: 'direct', itemId: item, quantityPerSale: '1', editMapId: made.mapId, confirmShared: true }),
-      );
-      expect(r.ok, RED_ACCEPTS).toBe(false);
-      expect(r.ok ? null : r.reason).toBe(notActive('inactive', 'mapped to a POS item'));
-      expect((await sql<{ k: string }[]>`select pos_item_key k from pos_item_maps where id = ${made.mapId}`)[0]!.k).toBe('coke');
-    });
-
-    it('editing an ENDED (inactive) map that points at a retired item is refused: only a live map keeps the exception. RED until the builder fix. Mutant: the exception accepts an ended map -> red', async () => {
-      const w = await world('x9e');
-      const item = await mkItem(w, 'X9 Ended');
-      const made = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '1' }),
-      );
-      expect(made.ok).toBe(true);
-      if (!made.ok) return;
-      await sql`update pos_item_maps set status = 'inactive' where id = ${made.mapId}`;
-      expect((await sql<{ s: string }[]>`select status s from pos_item_maps where id = ${made.mapId}`)[0]!.s, 'fixture: the map is ended').toBe('inactive');
-      await retire(w, item);
-      const r = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: item, quantityPerSale: '2', editMapId: made.mapId }),
-      );
-      expect(r.ok, RED_ACCEPTS).toBe(false);
-      expect(r.ok ? null : r.reason).toBe(notActive('inactive', 'mapped to a POS item'));
-    });
-
-    it('re-pointing an existing map at a DIFFERENT retired item is refused (the exception is for the SAME item only). RED on HEAD (it admits it). Mutant: the exception widened to any retired item -> red', async () => {
-      const w = await world('x9c');
-      const current = await mkItem(w, 'X9 Current');
-      const other = await mkItem(w, 'X9 Other');
-      const made = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: current, quantityPerSale: '1' }),
-      );
-      expect(made.ok).toBe(true);
-      if (!made.ok) return;
-      await retire(w, other);
-      const r = await asOrg(w.orgId, (tx) =>
-        upsertPosItemMap(tx, w.adm, { orgId: w.orgId, storeId: w.A, posItemKey: 'coke', posItemName: 'Coke', mode: 'direct', itemId: other, quantityPerSale: '1', editMapId: made.mapId }),
-      );
-      expect(r.ok, RED_ACCEPTS).toBe(false);
-      expect(r.ok ? null : r.reason).toBe(notActive('inactive', 'mapped to a POS item'));
-      expect((await sql<{ item_id: string }[]>`select item_id from pos_item_maps where id = ${made.mapId}`)[0]!.item_id).toBe(current);
-    });
   });
 
   describe('X10 new recipe', () => {

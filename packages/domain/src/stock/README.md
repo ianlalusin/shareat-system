@@ -15,7 +15,7 @@ Inventory quantity, FIFO cost and the ledger postings that follow stock events (
 - `usage-records.ts` (document): `cogsCategoryForItemKind`, `saveUsageDraft`, `addUsageLine`, `removeUsageLine`, `deleteUsageDraft`, `postUsage`, `voidUsage`, plus `UsageDraftLine`, `SaveUsageDraftInput`, `DraftOutcome`, `LineOutcome`, `VoidableOutcome`, `VoidUsageOutcome`, `PostOutcome`.
 - `usage-post-core.ts`: `postLoadedUsageRecord`. `void-pull-usage-record.ts`: `voidPullUsageRecord`. Both are actor-less and deliberately NOT in the domain barrel.
 - `usage-tolerance.ts`: `isWithinUsageTolerance`, `setOrgUsageTolerance`, `setItemUsageTolerance`, `UsageVariance`, `usageVariancesFor`, `listUsageVariances`, `listStoreUsageQueue`, `ToleranceGate`, `snapshotVariancesFor`, `checkUsageTolerance`, `writeToleranceVerified`.
-- `usage-auto-post.ts`: `AutoPostedRecord`, `AutoPostResult`, `autoPostDueUsageDrafts`. `usage-check-report.ts`: `usageCloseRefusal`, `UsageCheckScorecardRow`, `usageCheckScorecard`, `unpostedUsageDraftCount`.
+- `usage-check-report.ts`: `usageCloseRefusal`, `UsageCheckScorecardRow`, `usageCheckScorecard`, `unpostedUsageDraftCount`.
 - `supplier-returns.ts`: `ReturnLineInput`, `RecordReturnInput`, `RecordReturnOutcome`, `recordReturn`, `VoidReturnOutcome`, `voidReturn`, `returnableQuantity`, `supplierCreditBalance`, `supplierCreditBalances`, `RefundCreditInput`, `RefundCreditOutcome`, `refundSupplierCredit`.
 - `period-guard.ts`: `closedStockPeriodSentence`, `closedStockPeriodSentenceToday`. `wastage-reasons.ts`: `WASTAGE_REASONS`, `WastageReason`, `WASTAGE_REASON_LABEL`, `wastageReasonLabel`, `isWastageReason`, `RESERVED_USAGE_CATEGORIES`, `isReservedUsageCategory`.
 
@@ -34,7 +34,7 @@ Inventory quantity, FIFO cost and the ledger postings that follow stock events (
 ## Side Effects
 - Writes `stock_movements`, FIFO layers and consumptions, count sessions, transfer and usage-record rows through `@shareat/db` repos.
 - Posts journal entries via `postEntry` and reverses via `reverseEntry` (`consumption-posting`, `receipt-posting`, `invoice-link`, `usage`, `supplier-returns`).
-- Appends audit rows (`auditLogRepo`) in `usage-tolerance` and `usage-auto-post` (system actor).
+- Appends audit rows (`auditLogRepo`) in `usage-tolerance`. (T-685 retired `usage-auto-post`; `void-pull-usage-record` stays only to void a usage record an old pull made.)
 - Reads the clock with `new Date()` in `transfers`, `supplier-returns`, `count-workflow`; `autoPostDueUsageDrafts` takes `now` as a parameter.
 - `quantity`, `layers`, `transfer-rules`, `wastage-reasons`, `isWithinUsageTolerance`: None (pure functions).
 
