@@ -175,14 +175,14 @@ describe('G1/G2 - the change-unit form is drawn only for who may use it', () => 
       const html = await detailHtmlAs(f.superAdmin, id);
       expect(html).toMatch(/<select\b[^>]*name="baseUnit"/);
       // 2026-10-09, T-384 sweep fallout (A0): "Change unit" is now the EditableRecord's Edit button for the unit.
-      expect(html).toMatch(/aria-label="Edit [^"]* unit"[^>]*><svg/); // T-448: icon button, words in aria-label + data-tip
+      expect(html).toMatch(/aria-label="Edit Item [^"]*"[^>]*><svg/); // T-689 S1: the item's ONE Edit button (the unit is a field of its form)
       expect(decode(html)).not.toContain(NOT_SUPER_ADMIN);
     },
     60_000,
   );
 });
 
-describe('G3/G4 - changeItemUnitAction names the real reason', () => {
+describe('G3/G4 - saveItemAction names the real reason', () => {
   it(
     'G3: an admin (no approve_item) -> the error is exactly the super-admin sentence, unit unchanged. Killing mutant: drop the AuthorizationError mapping (generic approve_item sentence). Red today: generic sentence',
     async () => {
@@ -190,7 +190,7 @@ describe('G3/G4 - changeItemUnitAction names the real reason', () => {
       expect(await holdsApproveItem(f, f.admin), 'admin must lack approve_item').toBe(false);
       const id = await insertItem(f, 'kg');
       ACTOR_HOLDER.actor = f.admin;
-      const to = await redirectOf(() => actions.changeItemUnitAction(form({ itemId: id, baseUnit: 'pcs' })));
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, baseUnit: 'pcs' })));
       expect(param(to, 'error')).toBe(NOT_SUPER_ADMIN);
       expect(await unitOf(id)).toBe('kg');
     },
@@ -204,7 +204,7 @@ describe('G3/G4 - changeItemUnitAction names the real reason', () => {
       const id = await insertItem(f, 'kg');
       await giveHistory(f, id);
       ACTOR_HOLDER.actor = f.superAdmin;
-      const to = await redirectOf(() => actions.changeItemUnitAction(form({ itemId: id, baseUnit: 'pcs' })));
+      const to = await redirectOf(() => actions.saveItemAction(form({ itemId: id, baseUnit: 'pcs' })));
       expect(param(to, 'error')).toBe(LOCKED_SENTENCE);
       expect(param(to, 'error')).not.toBe(NOT_SUPER_ADMIN);
       expect(await unitOf(id)).toBe('kg');

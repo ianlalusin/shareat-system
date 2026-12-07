@@ -43,8 +43,8 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
   return (
     <Page density="table">
       <div>
-        <Link href="/ap" className={NAV_LINK}>
-          ← Accounts payable
+        <Link data-screen-return href="/ap" className={NAV_LINK}>
+          Accounts payable
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">Invoices by VAT type and official receipt</h1>
         <PageDescription>
@@ -53,7 +53,7 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
         </PageDescription>
       </div>
 
-      <form method="get" className="flex flex-wrap items-end gap-3">
+      <form method="get" className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
           Store
           <Select name="store" defaultValue={storeId} className="w-full">
@@ -80,19 +80,19 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
               <table aria-label="VAT summary" className="w-full min-w-[600px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th className="px-3 py-2 font-medium">VAT type</th>
-                    <th className="px-3 py-2 font-medium">Official receipt</th>
-                    <th className="px-3 py-2 font-medium">Not an official receipt</th>
+                    <th className="px-4 py-2 font-medium">VAT type</th>
+                    <th className="px-4 py-2 font-medium">Official receipt</th>
+                    <th className="px-4 py-2 font-medium">Not an official receipt</th>
                   </tr>
                 </thead>
                 <tbody>
                   {TYPES.map((t) => (
                     <tr key={t.label} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-3 py-2">{t.label}</td>
+                      <td className="px-4 py-2">{t.label}</td>
                       {[true, false].map((or) => {
                         const c = cell(t.key, or);
                         return (
-                          <td key={String(or)} className="px-3 py-2 font-mono text-xs tabular-nums">
+                          <td key={String(or)} className="px-4 py-2 font-mono text-xs tabular-nums">
                             {c ? (
                               <>
                                 {c.count} {c.count === 1 ? 'invoice' : 'invoices'} · total {peso(c.total)}
@@ -118,29 +118,29 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
                 <table aria-label="Invoices" className="w-full min-w-[720px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                      <th className="px-3 py-2 font-medium">Date</th>
-                      <th className="px-3 py-2 font-medium">Supplier</th>
-                      <th className="px-3 py-2 font-medium">Invoice no.</th>
-                      <th className="px-3 py-2 text-right font-medium">Total</th>
-                      <th className="px-3 py-2 text-right font-medium">VAT</th>
-                      <th className="px-3 py-2 font-medium">VAT type</th>
-                      <th className="px-3 py-2 font-medium">Official receipt</th>
+                      <th className="px-4 py-2 font-medium">Date</th>
+                      <th className="px-4 py-2 font-medium">Supplier</th>
+                      <th className="px-4 py-2 font-medium">Invoice no.</th>
+                      <th className="px-4 py-2 text-right font-medium">Total</th>
+                      <th className="px-4 py-2 text-right font-medium">VAT</th>
+                      <th className="px-4 py-2 font-medium">VAT type</th>
+                      <th className="px-4 py-2 font-medium">Official receipt</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.invoices.map((i) => (
                       <LinkRow key={i.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                        <td className="px-3 py-2">{formatBusinessDayLong(i.invoiceDate)}</td>
-                        <td className="px-3 py-2">{i.supplierName}</td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-2">{formatBusinessDayLong(i.invoiceDate)}</td>
+                        <td className="px-4 py-2">{i.supplierName}</td>
+                        <td className="px-4 py-2">
                           <RowLink href={`/ap/invoices/${i.id}`}>
                             {i.invoiceNo ?? i.id.slice(0, 8)}
                           </RowLink>
                         </td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(i.totalAmount)}</td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">{i.vatAmount != null ? peso(i.vatAmount) : '—'}</td>
-                        <td className="px-3 py-2">{TYPE_LABEL.get(i.vatType)}</td>
-                        <td className="px-3 py-2">{i.isOfficialReceipt ? 'Yes' : 'No'}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(i.totalAmount)}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{i.vatAmount != null ? peso(i.vatAmount) : '—'}</td>
+                        <td className="px-4 py-2">{TYPE_LABEL.get(i.vatType)}</td>
+                        <td className="px-4 py-2">{i.isOfficialReceipt ? 'Yes' : 'No'}</td>
                       </LinkRow>
                     ))}
                   </tbody>

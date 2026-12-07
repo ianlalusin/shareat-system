@@ -93,7 +93,7 @@ describe('T-338 - store page, manager readiness', () => {
       expect(html).toContain('A manager is assigned');
       expect(html).toContain('No manager assigned to this store');
       expect(
-        /<a[^>]*href="\/admin\/users"[^>]*>\s*Assign a manager in Users and roles →\s*<\/a>/.test(html),
+        /<a[^>]*href="\/admin\/users"[^>]*>\s*Assign a manager in Users and roles\s*<\/a>/.test(html),
         'remedy link to /admin/users',
       ).toBe(true);
       expect(html).not.toMatch(/still stops? this store working/); // T-587 S4: 1 thing now reads "stops"

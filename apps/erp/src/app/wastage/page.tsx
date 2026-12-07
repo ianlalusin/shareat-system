@@ -95,7 +95,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             Orders that were refunded or remade. This records the money lost, not stock. Wasted stock is recorded under Inventory.
           </>} actions={
         <FormModal trigger="+ Record wastage" title="Record a wastage" size="lg">
-        <CheckedForm rules={WASTAGE_RECORD_RULES} action={recordOrderWastageAction} className="space-y-3 text-sm">
+        <CheckedForm rules={WASTAGE_RECORD_RULES} action={recordOrderWastageAction} className="space-y-4 text-sm">
           <input type="hidden" name="storeId" value={storeId} />
           <FormGrid>
             {/* ⭐ T-230 — a SELECT of configured channels, not free text with a datalist hint.
@@ -142,7 +142,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
                 </span>
               }
             >
-              <select name="disposition" defaultValue="" className="mt-1 block w-full min-h-11 rounded-[10px] border border-field-border bg-field px-3 py-2 text-sm text-ink">
+              <select name="disposition" defaultValue="" className="mt-1 block w-full min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink">
                 <option value="">(reviewed channel — leave blank)</option>
                 <option value="platform_paid">Platform paid — posts nothing</option>
                 <option value="absorbed">Store absorbs — booked as wastage</option>
@@ -208,7 +208,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             A posted channel settlement exists for the same store, channel and date as these open wastages.
             Review each one before deciding. Nothing here is posted on its own.
           </p>
-          <ul className="mt-3 space-y-1">
+          <ul className="mt-4 space-y-1">
             {matches.map((m) => (
               <li key={`${m.wastageId}:${m.settlementId}`}>
                 <Link href={`/wastage/${m.wastageId}`} className="underline underline-offset-4">
@@ -229,25 +229,25 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
           <table aria-label="Open wastage" className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Opened</th>
-                <th className="px-3 py-2 font-medium">Channel</th>
-                <th className="px-3 py-2 font-medium">Order ref</th>
-                <th className="px-3 py-2 text-right font-medium">Amount</th>
-                <th className="px-3 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">Opened</th>
+                <th className="px-4 py-2 font-medium">Channel</th>
+                <th className="px-4 py-2 font-medium">Order ref</th>
+                <th className="px-4 py-2 text-right font-medium">Amount</th>
+                <th className="px-4 py-2 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
               {open.map((w) => (
                 <LinkRow key={w.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-2 tabular-nums">
+                  <td className="px-4 py-2 tabular-nums">
                     <RowLink href={`/wastage/${w.id}`}>
                       {formatBusinessDayLong(toBusinessDate(w.openedAt))}
                     </RowLink>
                   </td>
-                  <td className="px-3 py-2">{w.channel}</td>
-                  <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400">{w.orderRef ?? '—'}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
-                  <td className="px-3 py-2"><Badge status={w.status} /></td>
+                  <td className="px-4 py-2">{w.channel}</td>
+                  <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">{w.orderRef ?? '—'}</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
+                  <td className="px-4 py-2"><Badge status={w.status} /></td>
                 </LinkRow>
               ))}
             </tbody>
@@ -262,23 +262,23 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             <table aria-label="Recent history" className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Opened</th>
-                  <th className="px-3 py-2 font-medium">Channel</th>
-                  <th className="px-3 py-2 text-right font-medium">Amount</th>
-                  <th className="px-3 py-2 font-medium">Disposition</th>
+                  <th className="px-4 py-2 font-medium">Opened</th>
+                  <th className="px-4 py-2 font-medium">Channel</th>
+                  <th className="px-4 py-2 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2 font-medium">Disposition</th>
                 </tr>
               </thead>
               <tbody>
                 {resolvedHistory.map((w) => (
                   <LinkRow key={w.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2 tabular-nums">
+                    <td className="px-4 py-2 tabular-nums">
                       <RowLink href={`/wastage/${w.id}`}>
                         {formatBusinessDayLong(toBusinessDate(w.openedAt))}
                       </RowLink>
                     </td>
-                    <td className="px-3 py-2">{w.channel}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
-                    <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400">
+                    <td className="px-4 py-2">{w.channel}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
+                    <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">
                       {w.disposition ? orderWastageDispositionLabel(w.disposition) : ''}
                       {w.autoCharged ? ' (charged after 15 days)' : ''}
                     </td>

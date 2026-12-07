@@ -15,38 +15,34 @@
  */
 import {
   approveItemRequest,
-  changeItemBaseUnit,
   clearStoreSellability,
   createItem,
   dismissDuplicatePair,
   mergeItems,
   normaliseItemName,
   openItemRequestSentence,
-  renameItem,
   rejectItemRequest,
   requestItem,
-  addItemAlias,
-  removeItemAlias,
-  setItemExpenseCategory,
   setItemPricing,
   computeBranchPrice,
   setItemStatus,
-  setItemVariantOf,
   setStoreSellability,
   suggestItemCode,
   undoDuplicateDismissal,
-  updateItem,
+  saveItem,
+  fieldOfRefusal,
   assertFieldRules,
   type ItemCodeSuggestion,
+  type SaveItemInput,
 } from '@shareat/domain';
-import { ITEMS_PRICING_RULES, ITEMS_REJECT_RULES, ITEMS_RENAME_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-rules';
+import { ITEMS_PRICING_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-rules';
 import { AuthorizationError, can } from '@shareat/auth';
 import { itemsRepo, type BaseUnit, type ItemKind } from '@shareat/db';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { ITEM_ALIAS, ITEM_CATEGORY, ITEM_FLAGS, ITEM_PRICING, ITEM_RENAME, ITEM_STORE_SELLABILITY, ITEM_UNIT, ITEM_VARIANT } from './typed-forms';
+import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_PRICING, ITEM_STORE_SELLABILITY } from './typed-forms';
 import { errorMessage as sharedErrorMessage, resolveConstraintName } from '@/lib/constraint-messages';
 import { isPresentable } from '../../lib/error-shape';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
@@ -164,25 +160,88 @@ export async function createItemAction(formData: FormData): Promise<void> {
   return await redirectWithFlash('/items', {}, { ok: 'Item added.' });
 }
 
+/** What a person without the right is told, per control (the rule owner's own generic gate sentence names the wrong verb). */
+const GATE_SENTENCES: Record<string, string> = {
+  name: "Only a super-admin can rename, retire or restore an item.",
+  code: "Only a super-admin can rename, retire or restore an item.",
+  aliases: 'Only an admin can add or remove other names on an item.',
+  category: "Only an admin can change an item's expense category.",
+  subcategory: "Only an admin can change an item's expense category.",
+  variant: 'Only a super-admin can group items as variations.',
+  unit: "Only a super-admin can change an item's unit.",
+};
+
 /**
- * ⭐ DEF-130. The ORGANISATION's answer for an existing item. `manage_items` — a manager or admin,
- * not the super-admin bar that creating the identity itself carries.
+ * ⭐ T-689 S1. The ONE save of the item record (the "Edit item" form): flags, name and code, other names, expense category,
+ * variation and unit, all-or-nothing in one transaction. `saveItem` owns no rule; it calls the existing rule owners for the fields
+ * that changed. A field the form did not carry (a group the person may not change) is simply absent here and is not looked at; a
+ * field posted CHANGED without the right is refused, and nothing is saved.
+ *
+ * A refusal returns to the page with the typed values, the sentence, and `field` (the control to mark and focus).
  */
-export async function updateItemFlagsAction(formData: FormData): Promise<void> {
+export async function saveItemAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   const itemId = str(formData, 'itemId');
-  try {
-    await withOrgPrincipal(actor.orgId, (tx) =>
-      updateItem(tx, actor, itemId, {
-        isPurchasable: flag(formData, 'isPurchasable'),
-        sellableRetail: flag(formData, 'sellableRetail'),
-        sellableWholesale: flag(formData, 'sellableWholesale'),
-      }),
-    );
-  } catch (err) {
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_FLAGS, itemId, { actorId: actor.personId }) });
+  const has = (k: string) => formData.has(k);
+  const input: SaveItemInput = { itemId };
+  if (has('flagsSent')) {
+    input.flags = { isPurchasable: flag(formData, 'isPurchasable'), sellableRetail: flag(formData, 'sellableRetail'), sellableWholesale: flag(formData, 'sellableWholesale') };
   }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: 'Saved. Every store follows this unless it has its own answer below.' });
+  if (has('name')) {
+    input.name = str(formData, 'name');
+    input.code = str(formData, 'code');
+    input.adoptSuggestedCode = flag(formData, 'adoptSuggestedCode');
+  }
+  if (has('aliasSent')) {
+    input.aliasKeepIds = formData.getAll('aliasKeep').filter((v): v is string => typeof v === 'string');
+    const draft = str(formData, 'aliasDraft');
+    input.aliasAdd = [...formData.getAll('aliasAdd').filter((v): v is string => typeof v === 'string'), ...(draft ? [draft] : [])].filter((a) => a.trim() !== '');
+  }
+  if (has('expenseCategoryId')) {
+    input.expenseCategoryId = str(formData, 'expenseCategoryId') || null;
+    input.expenseSubcategoryId = str(formData, 'expenseSubcategoryId') || null;
+  }
+  if (has('parentId')) input.parentId = str(formData, 'parentId') || null;
+  if (has('baseUnit')) input.baseUnit = str(formData, 'baseUnit') as BaseUnit;
+  // M1: the values the form was OPENED with (hidden `o_*`). The save judges what the person changed against these, never against the row as it is now.
+  const op = (k: string) => (has('o_' + k) ? str(formData, 'o_' + k) : undefined);
+  const opened: NonNullable<SaveItemInput['opened']> = {};
+  if (has('o_isPurchasable')) opened.flags = { isPurchasable: op('isPurchasable') === '1', sellableRetail: op('sellableRetail') === '1', sellableWholesale: op('sellableWholesale') === '1' };
+  if (has('o_name')) opened.name = op('name') ?? '';
+  if (has('o_code')) opened.code = op('code') ?? '';
+  if (has('o_aliasIds')) opened.aliasIds = (op('aliasIds') ?? '').split(',').filter(Boolean);
+  if (has('o_expenseCategoryId')) opened.expenseCategoryId = op('expenseCategoryId') || null;
+  if (has('o_expenseSubcategoryId')) opened.expenseSubcategoryId = op('expenseSubcategoryId') || null;
+  if (has('o_parentId')) opened.parentId = op('parentId') || null;
+  if (has('o_baseUnit')) opened.baseUnit = op('baseUnit') as BaseUnit;
+  if (Object.keys(opened).length > 0) input.opened = opened;
+
+  let message = '';
+  try {
+    const { changed } = await withOrgPrincipal(actor.orgId, (tx) => saveItem(tx, actor, input));
+    message = changed.length === 0 ? 'Nothing to change.' : `Saved: ${changed.join(', ')}.`;
+  } catch (err) {
+    const { field, error } = fieldOfRefusal(err);
+    const sentence =
+      error instanceof AuthorizationError && field && GATE_SENTENCES[field]
+        ? GATE_SENTENCES[field]
+        : errorMessage(error)
+            .replace('ask a super-admin to rename the existing item first.', 'rename the existing item on its page first.')
+            .replace("ask a super-admin to change the existing item's code first.", "change the existing item's code on its page first.");
+    // The chip list's mirrored inputs are hidden, so the browser's `__changed` never names them: keep them whenever the list was on the form.
+    const raw = formData.get('__changed');
+    if (has('aliasSent') && typeof raw === 'string') formData.set('__changed', [raw, 'aliasKeep', 'aliasAdd'].filter(Boolean).join(','));
+    return await redirectWithFlash(
+      `/items/${itemId}`,
+      {},
+      {
+        error: sentence,
+        ...(field && field in ITEM_EDIT_FIELD_IDS ? { field: ITEM_EDIT_FIELD_IDS[field as keyof typeof ITEM_EDIT_FIELD_IDS] } : {}),
+        typed: keepTyping(formData, ITEM_EDIT, itemId, { actorId: actor.personId }),
+      },
+    );
+  }
+  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message });
 }
 
 /**
@@ -238,56 +297,6 @@ export async function clearStoreSellabilityAction(formData: FormData): Promise<v
     message = cleared ? 'Override cleared — this store follows the organisation again.' : 'This store had no override to clear.';
   } catch (err) {
     return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err) });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message });
-}
-
-/** ⛔ T-378 R4. Super-admin only (`approve_item`), and only while the item has no history (the database decides). */
-export async function changeItemUnitAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  const baseUnit = str(formData, 'baseUnit') as BaseUnit;
-  let message = '';
-  try {
-    const { changed } = await withOrgPrincipal(actor.orgId, (tx) =>
-      changeItemBaseUnit(tx, actor, { itemId, baseUnit }),
-    );
-    message = changed ? `Unit changed to ${baseUnit}.` : `The unit is already ${baseUnit}.`;
-  } catch (err) {
-    // T-378 S4-R2 (DEF-600): the generic approve_item sentence names the wrong verb; say the real reason.
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: "Only a super-admin can change an item's unit.", typed: keepTyping(formData, ITEM_UNIT, itemId, { actorId: actor.personId }) });
-    }
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_UNIT, itemId, { actorId: actor.personId }) });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message });
-}
-
-/** ⛔ T-383 R1. Super-admin only (`approve_item`). A blank goes to the database as blank, so its CHECK speaks. */
-export async function renameItemAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  let message = '';
-  try {
-    const { changed } = await withOrgPrincipal(actor.orgId, async (tx) => {
-      // T-440 S9 (iii): the field check stays here, and runs only for a caller `renameItem`'s first authorize()
-      // ('approve_item') would let in; anyone else is refused by that gate before any field sentence.
-      if (await can(tx, actor, 'approve_item', {})) assertFieldRules(ITEMS_RENAME_RULES, formData);
-      return renameItem(tx, actor, {
-        itemId,
-        name: str(formData, 'name'),
-        code: str(formData, 'code'),
-        // T-386 R8 (q4): the code stays unless this tick is on.
-        adoptSuggestedCode: flag(formData, 'adoptSuggestedCode'),
-      });
-    });
-    message = changed ? 'Renamed.' : 'Nothing to change.';
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: 'Only a super-admin can rename, retire or restore an item.', typed: keepTyping(formData, ITEM_RENAME, itemId, { actorId: actor.personId }) });
-    }
-    // The rename form is on the item's own page, so here (and only here) the way out is the page itself.
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err).replace('ask a super-admin to rename the existing item first.', 'rename the existing item on its page first.').replace("ask a super-admin to change the existing item's code first.", "change the existing item's code on its page first."), typed: keepTyping(formData, ITEM_RENAME, itemId, { actorId: actor.personId }) });
   }
   return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message });
 }
@@ -385,74 +394,6 @@ export async function rejectItemRequestAction(formData: FormData): Promise<void>
     return await redirectWithFlash('/items', {}, { error: errorMessage(err) });
   }
   return await redirectWithFlash('/items', {}, { ok: 'Rejected, with your reason recorded for the requester.' });
-}
-
-/** T-502 S1. Admin (`approve_item_request`): give an item another name people type for it. */
-export async function addItemAliasAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  try {
-    await withOrgPrincipal(actor.orgId, (tx) => addItemAlias(tx, actor, { itemId, alias: str(formData, 'alias') }));
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: 'Only an admin can add other names to an item.', typed: keepTyping(formData, ITEM_ALIAS, itemId, { actorId: actor.personId }) }, { anchor: 'aliases' });
-    }
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_ALIAS, itemId, { actorId: actor.personId }) }, { anchor: 'aliases' });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: 'Other name added. The item picker now finds it by that name too.' }, { anchor: 'aliases' });
-}
-
-/** T-502 S1. Admin (`approve_item_request`): take an other-name off an item. */
-export async function removeItemAliasAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  let message = '';
-  try {
-    const { removed } = await withOrgPrincipal(actor.orgId, (tx) => removeItemAlias(tx, actor, { aliasId: str(formData, 'aliasId') }));
-    message = removed ? 'Other name removed.' : 'That other name was already gone.';
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: 'Only an admin can remove other names from an item.' }, { anchor: 'aliases' });
-    }
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err) }, { anchor: 'aliases' });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message }, { anchor: 'aliases' });
-}
-
-/** T-502 S1/S2. Admin (`approve_item_request`): set or change the expense category an item is bought under. */
-export async function setItemExpenseCategoryAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  const expenseCategoryId = str(formData, 'expenseCategoryId') || null;
-  let message = '';
-  try {
-    const { changed } = await withOrgPrincipal(actor.orgId, (tx) => setItemExpenseCategory(tx, actor, { itemId, expenseCategoryId, expenseSubcategoryId: str(formData, 'expenseSubcategoryId') || null }));
-    message = changed ? 'Expense category saved.' : 'No change.';
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: "Only an admin can change an item's expense category.", typed: keepTyping(formData, ITEM_CATEGORY, itemId, { actorId: actor.personId }) }, { anchor: 'category' });
-    }
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_CATEGORY, itemId, { actorId: actor.personId }) }, { anchor: 'category' });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message }, { anchor: 'category' });
-}
-
-/** ⛔ T-443 R1. Super-admin only (`approve_item`): make this item a variation of another, or detach it (blank parent). */
-export async function setItemVariantOfAction(formData: FormData): Promise<void> {
-  const actor = await requireActor();
-  const itemId = str(formData, 'itemId');
-  const parentId = str(formData, 'parentId') || null;
-  let message = '';
-  try {
-    const { changed } = await withOrgPrincipal(actor.orgId, (tx) => setItemVariantOf(tx, actor, { itemId, parentId }));
-    message = !changed ? 'No change.' : parentId ? 'Saved. This item is now a variation.' : 'Detached. This item is top-level again.';
-  } catch (err) {
-    if (err instanceof AuthorizationError) {
-      return await redirectWithFlash(`/items/${itemId}`, {}, { error: 'Only a super-admin can group items as variations.', typed: keepTyping(formData, ITEM_VARIANT, itemId, { actorId: actor.personId }) }, { anchor: 'variation' });
-    }
-    return await redirectWithFlash(`/items/${itemId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, ITEM_VARIANT, itemId, { actorId: actor.personId }) }, { anchor: 'variation' });
-  }
-  return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message }, { anchor: 'variation' });
 }
 
 /** ⛔ T-443 R2. Super-admin only (`approve_item`): "these two are different items - stop asking". */

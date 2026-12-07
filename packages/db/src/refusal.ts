@@ -31,11 +31,14 @@ export class RefusalError extends Error {
    *  Set here and nowhere else: a database or driver error never has it. */
   readonly [REFUSAL_BRAND] = true;
   readonly userMessage: string;
+  /** T-689 L5: the control this refusal is about, named by the RULE OWNER that threw it (never guessed from the words). Absent = not about one control. */
+  field?: string;
 
-  constructor(message: string, userMessage: string) {
+  constructor(message: string, userMessage: string, field?: string) {
     super(message);
     this.name = 'RefusalError';
     this.userMessage = userMessage;
+    if (field !== undefined) this.field = field;
   }
 }
 
@@ -55,8 +58,8 @@ function sanitise(sentence: string): string {
  * names — sanitised, never thrown on for ordinary free text. Constructing `RefusalError` directly
  * is test-only; production code calls `refuse`/`gone`/`recordGone` (R1.5).
  */
-export function refuse(raw: string, sentence: string): RefusalError {
-  return new RefusalError(raw, sanitise(sentence));
+export function refuse(raw: string, sentence: string, field?: string): RefusalError {
+  return new RefusalError(raw, sanitise(sentence), field);
 }
 
 /**

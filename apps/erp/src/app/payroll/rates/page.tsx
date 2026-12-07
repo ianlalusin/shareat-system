@@ -47,7 +47,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
   const [view, stores, employerView] = await Promise.all([ratesView(actor.orgId), listStores(actor.orgId), employersView(actor.orgId)]);
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">Payroll / Rates</p>
         <h1 className="text-2xl font-semibold">Payroll rates</h1>
@@ -61,8 +61,8 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
 
       {/* T-448: the three cards share a row when they fit; each add form is a modal opened from its header. */}
       <CardGrid min="lg">
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex items-center justify-between gap-3">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Contributions (SSS, PhilHealth, Pag-IBIG)</h2>
           <FormModal trigger="+ Add row" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a contribution row" title="Add a contribution row" size="lg">
             <StatutoryRateForm />
@@ -73,7 +73,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
         ) : (
           <ul className="space-y-2 text-sm">
             {view.rates.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
+              <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-neutral-200 pt-2 dark:border-neutral-800">
                 <span className="font-medium">{AGENCY_NAME[r.agency]}</span>
                 <span className="font-mono text-xs">from {formatBusinessDayLong(r.effectiveFrom)}</span>
                 <span className="flex basis-full flex-col font-mono text-xs">
@@ -108,8 +108,8 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
 
       </section>
 
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex items-center justify-between gap-3">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Withholding tax tables</h2>
           <FormModal trigger="+ Add table" triggerIcon={null} triggerVariant="secondary" triggerLabel="Add a withholding table" title="Add a withholding table" size="md">
             <CheckedForm rules={PAYROLL_BRACKET_SET_RULES} action={addWithholdingBracketSetAction}>
@@ -127,7 +127,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                 <Field label="Rows" hint="One per line: over, base tax, rate (e.g. 10417, 0, 0.15)" span="full" rule={PAYROLL_BRACKET_SET_RULES.rows}>
                   <textarea {...nativeAttrs(PAYROLL_BRACKET_SET_RULES.rows)}
                     rows={7}
-                    className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-3 py-2 font-mono text-sm dark:border-neutral-700 dark:bg-neutral-950"
+                    className="mt-1 w-full rounded-md border border-neutral-300 bg-white px-4 py-2 font-mono text-sm dark:border-neutral-700 dark:bg-neutral-950"
                   />
                 </Field>
                 <Field label="Where it comes from" width="long" rule={PAYROLL_BRACKET_SET_RULES.sourceRef}>
@@ -180,8 +180,8 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
         )}
       </section>
 
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex items-center justify-between gap-3">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
             <h2 className="text-sm font-medium">Minimum wage by store</h2>
             <HelpTip label="Minimum wage by store">
@@ -256,7 +256,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
       </section>
       </CardGrid>
 
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="flex items-center gap-1">
           <h2 className="text-sm font-medium">Employer numbers</h2>
           <HelpTip label="Employer numbers">
@@ -277,7 +277,7 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     {row ? `due day ${row.dueDay}` : 'no due day yet'}
                   </div>
                 </div>
-                <form action={saveStatutoryEmployerAction} className="flex flex-wrap items-end gap-3">
+                <form action={saveStatutoryEmployerAction} className="flex flex-wrap items-end gap-4">
                   <input type="hidden" name="agency" value={a.value} />
                   {a.value !== 'bir' && (
                     <Field label="Employer number" width="name">

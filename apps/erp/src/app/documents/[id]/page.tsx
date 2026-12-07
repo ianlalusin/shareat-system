@@ -60,7 +60,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
   const open = !doc.voided;
 
   return (
-    <Page view="detail" sectioned density="table" className="space-y-6">
+    <Page view="detail" sectioned density="table" className="space-y-4">
       <div>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           <a href="/documents" className={ACTION_LINK}>
@@ -68,7 +68,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           </a>{' '}
           / {doc.number}
         </p>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <h1 className="text-2xl font-semibold">{doc.number}</h1>
           {doc.voided && <Badge tone="danger" label="VOID" />}
         </div>
@@ -79,7 +79,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
           Issued {formatBusinessDateTime(doc.issuedAt)} by {doc.issuedByName}
           {doc.voided && doc.voidedAt ? ` · Voided ${formatBusinessDateTime(doc.voidedAt)} by ${doc.voidedByName ?? 'someone'}: ${doc.voidReason ?? ''}` : ''}
         </p>
-        <p className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <a href={`/documents/${doc.id}/print`} target="_blank" rel="noopener" className={ACTION_LINK}>
             Print or save as PDF
           </a>
@@ -93,7 +93,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       </article>
 
       {doc.signatureSlots.length > 0 && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           <h2 className="text-lg font-semibold">Signatures on version {current.versionNo}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             {doc.signatureSlots.map((slot) => (
@@ -104,7 +104,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       )}
 
       {open && canIssue && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-lg font-semibold">Change this document</h2>
           <p className="text-sm text-muted">
             Saving makes version {current.versionNo + 1} of {doc.number}. Every signature is needed again; version {current.versionNo} and its signatures stay in the history.
@@ -128,10 +128,10 @@ export default async function DocumentPage({ params, searchParams }: { params: P
       )}
 
       {open && canIssue && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-lg font-semibold">Void this document</h2>
           <p className="text-sm text-muted">Use this when it was issued by mistake. It stays in the register marked void, and its print says VOID. It cannot be changed or signed afterwards.</p>
-          <CheckedForm rules={DOCUMENT_REASON_RULES} action={voidDocumentAction} className="space-y-3 text-sm">
+          <CheckedForm rules={DOCUMENT_REASON_RULES} action={voidDocumentAction} className="space-y-4 text-sm">
             <input type="hidden" name="documentId" value={doc.id} />
             <Field label="Why is it void?" span="full" hint="At most 500 characters." rule={DOCUMENT_REASON_RULES.reason}>
               <Textarea {...nativeAttrs(DOCUMENT_REASON_RULES.reason)} rows={2} defaultValue="" className="w-full" />
@@ -141,11 +141,11 @@ export default async function DocumentPage({ params, searchParams }: { params: P
         </section>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">History</h2>
         <ul className="space-y-4 text-sm">
           {versions.map((v) => (
-            <li key={v.id} className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+            <li key={v.id} className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
               <p className="font-medium">
                 Version {v.versionNo} {v.versionNo === current.versionNo && <Badge tone="info" label="Current" />}
               </p>
@@ -158,7 +158,7 @@ export default async function DocumentPage({ params, searchParams }: { params: P
                   ? 'Not signed'
                   : `Signed: ${v.signatures.map((s) => `${SLOT_WORDS[s.slot]} ${s.personName} (${formatBusinessDateTime(s.signedAt, { dateStyle: 'medium' })})`).join(', ')}`}
               </p>
-              <p className="mt-1 flex flex-wrap gap-x-6 gap-y-1">
+              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
                 <a href={`/documents/${doc.id}/print?v=${v.versionNo}`} target="_blank" rel="noopener" className={ACTION_LINK}>
                   Print version {v.versionNo}
                 </a>
@@ -193,7 +193,7 @@ function SignatureCard({ slot, documentId, version, open, waitingFor }: { slot: 
       ) : !open ? (
         <p className="text-muted">Not signed.</p>
       ) : (
-        <CheckedForm rules={DOCUMENT_SIGN_RULES} action={signDocumentAction} className="space-y-3">
+        <CheckedForm rules={DOCUMENT_SIGN_RULES} action={signDocumentAction} className="space-y-4">
           <input type="hidden" name="documentId" value={documentId} />
           <input type="hidden" name="slot" value={slot} />
           <input type="hidden" name="versionNo" value={String(version.versionNo)} />

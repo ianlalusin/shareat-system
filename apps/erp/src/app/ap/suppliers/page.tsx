@@ -60,11 +60,11 @@ export default async function SuppliersPage({
             Every supplier, across all stores. Each supplier appears once, so one change, one
             reconciliation and one payment cover every store it supplies.
           </>} actions={
-        <div className="flex items-center gap-3">
-          <Link href="/ap" className={NAV_LINK}>← Payables</Link>
+        <div className="flex items-center gap-2">
+          <Link data-screen-return href="/ap" className={NAV_LINK}>Payables</Link>
           {/* T-448: suppliers change rarely, so adding one is a header action, not a form on the invoices page. */}
           <FormModal trigger="+ Add supplier" title="Add a supplier" size="md">
-            <CheckedForm rules={SUPPLIER_ADD_RULES} action={createSupplierAction} className="space-y-3">
+            <CheckedForm rules={SUPPLIER_ADD_RULES} action={createSupplierAction} className="space-y-4">
               <FormSection title="Supplier details">
                 <FormGrid layout="fields">
                   <Field width="name" label="Name" rule={SUPPLIER_ADD_RULES.name}>
@@ -101,7 +101,7 @@ export default async function SuppliersPage({
 
       <FlashBanner flash={sp} />
 
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-col gap-1 erp-field-long">
           <span className={LABEL}>Search</span>
           <Input name="q" defaultValue={q} placeholder="Name, TIN, contact, bank…" className="w-full" />
@@ -120,7 +120,7 @@ export default async function SuppliersPage({
       </p>
 
       {rows.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
           {q ? `Nothing matches “${q}”.` : 'No suppliers yet.'}
         </p>
       ) : (
@@ -128,19 +128,19 @@ export default async function SuppliersPage({
           <table aria-label="Suppliers" className="w-full min-w-[58rem] text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-neutral-500">
-                <th className="py-2 pr-3 font-medium">Supplier</th>
-                <th className="py-2 pr-3 font-medium">TIN</th>
-                <th className="py-2 pr-3 font-medium">VAT</th>
-                <th className="py-2 pr-3 font-medium">Official receipt</th>
-                <th className="py-2 pr-3 font-medium">Terms</th>
-                <th className="py-2 pr-3 font-medium">Bank</th>
-                <th className="py-2 pr-3 text-right font-medium">Payable</th>
+                <th className="py-2 pr-2 font-medium">Supplier</th>
+                <th className="py-2 pr-2 font-medium">TIN</th>
+                <th className="py-2 pr-2 font-medium">VAT</th>
+                <th className="py-2 pr-2 font-medium">Official receipt</th>
+                <th className="py-2 pr-2 font-medium">Terms</th>
+                <th className="py-2 pr-2 font-medium">Bank</th>
+                <th className="py-2 pr-2 text-right font-medium">Payable</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((s) => (
                 <LinkRow key={s.id} className="border-t border-neutral-200 dark:border-neutral-800">
-                  <td className="py-2 pr-3">
+                  <td className="py-2 pr-2">
                     <RowLink href={`/ap/suppliers/${s.id}`} className="font-medium">
                       {s.name}
                     </RowLink>
@@ -154,25 +154,25 @@ export default async function SuppliersPage({
                       )}
                     </div>
                   </td>
-                  <td className="py-2 pr-3 font-mono text-xs">{s.tin ?? '—'}</td>
-                  <td className="py-2 pr-3 text-xs">
+                  <td className="py-2 pr-2 font-mono text-xs">{s.tin ?? '—'}</td>
+                  <td className="py-2 pr-2 text-xs">
                     {s.vatStatus ? (VAT_STATUS_LABEL[s.vatStatus] ?? s.vatStatus) : '—'}
                   </td>
-                  <td className="py-2 pr-3 text-xs">
+                  <td className="py-2 pr-2 text-xs">
                     {/* ⭐ The one ported field that does work: it defaults the document type. */}
                     {s.issuesOfficialReceipt ? 'Official receipt' : 'No OR'}
                   </td>
-                  <td className="py-2 pr-3 text-xs">
+                  <td className="py-2 pr-2 text-xs">
                     {/* T-362 / DEF-495 — === null, never truthiness: 0 days is credit (R1). */}
                     {s.creditTermsDays === null ? 'Cash on delivery' : `${s.creditTermsDays} days`}
                   </td>
-                  <td className="py-2 pr-3 font-mono text-xs">
+                  <td className="py-2 pr-2 font-mono text-xs">
                     {/* ⚠️ Masked on a list, whole on the detail page. */}
                     {s.bankAccountNumber
                       ? `${s.bankName ?? ''} ${maskAccountNumber(s.bankAccountNumber)}`.trim()
                       : '—'}
                   </td>
-                  <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                  <td className="py-2 pr-2 text-right font-mono tabular-nums">
                     {peso(s.controlBalance)}
                   </td>
                 </LinkRow>

@@ -61,8 +61,8 @@ export default async function StatutoryPaymentPage({
     <Page view="detail" sectioned density="table">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Link href="/payroll/statutory-payments" className={NAV_LINK}>
-            ← All government payments
+          <Link data-screen-return href="/payroll/statutory-payments" className={NAV_LINK}>
+            All government payments
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">
             {agencyLabel(payment.agency)} payment, {payment.referenceNo}
@@ -82,7 +82,7 @@ export default async function StatutoryPaymentPage({
         </Banner>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Fact label="Agency">{agencyLabel(payment.agency)}</Fact>
           <Fact label="Receipt number">{payment.referenceNo}</Fact>
@@ -99,7 +99,7 @@ export default async function StatutoryPaymentPage({
         </dl>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">What it paid, store by store</h2>
         <Table card={{ title: 'Store', keys: ['Amount'] }}>
           <thead>
@@ -121,13 +121,13 @@ export default async function StatutoryPaymentPage({
       </section>
 
       {!voided && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">Void this payment</h2>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             Use this if the payment was recorded by mistake. Its ledger entry is reversed and the month is owed again. A voided payment cannot be
             brought back; record a new one instead.
           </p>
-          <form action={voidStatutoryPaymentAction} className="flex flex-wrap items-end gap-3">
+          <form action={voidStatutoryPaymentAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="paymentId" value={payment.id} />
             <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
               <span className={LABEL}>Why is it being voided?</span>

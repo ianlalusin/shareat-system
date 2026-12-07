@@ -54,6 +54,7 @@ import { describeStoreReversal, executeReversals, planInServiceReversal, require
 // ⭐ The LEAF module, not `../organizations` — `organizations/index.ts` imports `createStore` from
 // this file, so importing its barrel back would close an import cycle. See `identifiers.ts`.
 import { normaliseBranchCode } from '../organizations/identifiers';
+import { atField } from '../shared/field-refusal';
 // ⛔ The pure rule is CALLED, never re-implemented here — see `setStoreStockModel`.
 import { singleRoomViolation, type StockModel } from '../stock-locations/rules';
 import { seedAttendanceConfig } from '../attendance/config';
@@ -280,7 +281,7 @@ export async function updateStoreDetails(
   const normalised =
     patch.tinBranchCode === undefined
       ? patch
-      : { ...patch, tinBranchCode: normaliseBranchCode(patch.tinBranchCode) };
+      : { ...patch, tinBranchCode: await atField('tinBranchCode', () => normaliseBranchCode(patch.tinBranchCode as string | null)) };
   await storesRepo.updateStore(tx, actor.orgId, storeId, normalised);
 }
 
@@ -648,7 +649,7 @@ export async function storeReadiness(
         : 'A store with no rooms holds no stock at all.',
       remedy: {
         href: `${READINESS_REMEDY_ROUTE.room}?store=${store.id}`,
-        label: 'Add a stock room →',
+        label: 'Add a stock room',
       },
     },
     {
@@ -678,7 +679,7 @@ export async function storeReadiness(
           'Without one, there is nowhere for a day of sales to go. Add one under Settings › Sales channels.',
       remedy: {
         href: `${READINESS_REMEDY_ROUTE.salesChannel}?store=${store.id}`,
-        label: 'Add a sales channel →',
+        label: 'Add a sales channel',
       },
     },
     {
@@ -703,7 +704,7 @@ export async function storeReadiness(
           'No one can sign in at this store yet. Hire someone here, or give an existing person access to this store, and make sure they hold a PIN. Issue one from Staff.',
       // ⚠️ No `?store=` — `/staff` takes no store param today; adding one is a behaviour change and
       // is out of scope for T-243.
-      remedy: { href: READINESS_REMEDY_ROUTE.signIn, label: 'Issue a PIN from Staff →' },
+      remedy: { href: READINESS_REMEDY_ROUTE.signIn, label: 'Issue a PIN from Staff' },
     },
     {
       // T-338 (Ian, 2026-09-24): manager is a role an admin assigns, never a seeded position, so a
@@ -718,7 +719,7 @@ export async function storeReadiness(
         managers.length > 0
           ? `Managed by ${managers.join(', ').replace(/\.?$/, '.')}`
           : 'No manager assigned to this store. Give a person the manager role and this store in their scope, under Users and roles.',
-      remedy: { href: READINESS_REMEDY_ROUTE.manager, label: 'Assign a manager in Users and roles →' },
+      remedy: { href: READINESS_REMEDY_ROUTE.manager, label: 'Assign a manager in Users and roles' },
     },
     {
       // ⭐ T-346 S1 (DEF-428). Manual, and deliberately NON-blocking (R2.2): a store not open yet is

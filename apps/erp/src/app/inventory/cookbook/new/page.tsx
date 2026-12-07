@@ -25,8 +25,8 @@ export default async function NewCookbookRecipePage({ searchParams }: { searchPa
         title="New cookbook recipe"
         description="A way of cooking a dish we do not stock. Every quantity is in the item's own unit (kg for a kg item). Nothing is made into stock from it."
         actions={
-          <Link href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-            ← Cookbook
+          <Link data-screen-return href={COOKBOOK_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+            Cookbook
           </Link>
         }
       />

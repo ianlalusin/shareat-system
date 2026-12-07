@@ -11,7 +11,7 @@ import { sendReplyAction } from './actions';
 
 export function ReplyForm({ conversationId, draft, blockedReason }: { conversationId: string; draft: string; blockedReason: string | null }) {
   return (
-    <CheckedForm rules={SOCIAL_REPLY_RULES} action={sendReplyAction} quietSummary className="space-y-3">
+    <CheckedForm rules={SOCIAL_REPLY_RULES} action={sendReplyAction} quietSummary className="space-y-4">
       {/* `conversation`, not `conversationId`: the box is filled from the AI draft, which is a suggestion and not an edit of a stored record (G7 outlaws raw edit-in-place forms) */}
       <input type="hidden" name="conversation" value={conversationId} />
       <Field label={draft === '' ? 'Your reply' : 'Drafted reply (edit it, then send)'} rule={SOCIAL_REPLY_RULES.body}>

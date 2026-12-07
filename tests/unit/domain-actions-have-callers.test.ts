@@ -95,6 +95,28 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-678: `voidSalaryAdvance` (packages/domain/src/salary-advance) calls it in the same transaction as the reversal; the screen /salary-advances calls `voidSalaryAdvance`, so this is not a screen action of its own.',
   saveRunAdvanceAmounts:
     'INTERNAL — T-678: `postPayRun` (packages/domain/src/payroll) calls it right after it inserts the run; the screen /payroll calls `postPayRun`, so this is not a screen action of its own.',
+  addItemAlias:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  changeItemBaseUnit:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  removeItemAlias:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  renameItem:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemExpenseCategory:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemVariantOf:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateItem:
+    'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setAssetInService:
+    'INTERNAL — T-689 S2: saveAsset (packages/domain/src/fixed-assets/save-asset.ts), the one save behind the Edit asset button (saveAssetAction in apps/erp/src/app/fixed-assets/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateAssetTerms:
+    'INTERNAL — T-689 S2: saveAsset (packages/domain/src/fixed-assets/save-asset.ts), the one save behind the Edit asset button (saveAssetAction in apps/erp/src/app/fixed-assets/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setStoreStockModel:
+    'INTERNAL — T-689 S2: saveStore (packages/domain/src/stores/save-store.ts), the one save behind the Edit store button (saveStoreAction in apps/erp/src/app/admin/stores/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  updateStoreDetails:
+    'INTERNAL — T-689 S2: saveStore (packages/domain/src/stores/save-store.ts), the one save behind the Edit store button (saveStoreAction in apps/erp/src/app/admin/stores/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
   lowerStockForSale:
     'INTERNAL — T-673 S1: completeSale (the POS sale, reached by the tablet inbox) is its only caller, in the same transaction as the sale, after record_sale was authorized there; it is deliberately not exported from the domain barrel, so no screen can call it.',
   acknowledgeFaceNotice:

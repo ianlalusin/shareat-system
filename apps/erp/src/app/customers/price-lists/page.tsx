@@ -31,8 +31,8 @@ export default async function PriceListsPage({
     <Page density="table">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1 basis-[16rem]">
-          <Link href="/customers" className={NAV_LINK}>
-            ← Customers
+          <Link data-screen-return href="/customers" className={NAV_LINK}>
+            Customers
           </Link>
           <h1 className="mt-2 text-2xl font-semibold">Price lists</h1>
           <PageDescription>

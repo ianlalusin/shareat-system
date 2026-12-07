@@ -90,11 +90,11 @@ export default async function CredentialsPage({
   return (
     <Page density="table">
       <div>
-        <Link
+        <Link data-screen-return
           href={`/staff/${employmentId}`}
           className={`${ACTION_LINK} text-neutral-500 underline-offset-4 hover:no-underline`}
         >
-          ← Back to employment
+          Back to employment
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">
           Credentials{personName ? ` — ${personName}` : ''}

@@ -83,7 +83,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
         }
         actions={
         <FormModal trigger="+ Add record" title="Add a record" size="lg">
-        <CheckedForm rules={STATUTORY_DISCOUNT_RECORD_RULES} action={recordStatutoryDiscountAction} className="space-y-3">
+        <CheckedForm rules={STATUTORY_DISCOUNT_RECORD_RULES} action={recordStatutoryDiscountAction} className="space-y-4">
           <input type="hidden" name="from" value={carry.from} />
           <input type="hidden" name="to" value={carry.to} />
           <>
@@ -195,7 +195,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       {/* ⛔ The honest caveat, and it is the important one on this screen. There is no paper
           logbook to copy from (bible row 164) — so a missing record cannot be recovered later, and
           a reader who assumes this register is complete will assume wrong. */}
-      <div className="rounded border border-neutral-300 bg-neutral-50 p-3 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
+      <div className="rounded border border-neutral-300 bg-neutral-50 p-4 text-sm text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">
         <strong>Enter a record while the customer is still at the counter.</strong> The till does not
         capture the holder&apos;s name or ID number and no paper logbook is kept, so a sale that
         was not written down here cannot be reconstructed. The POS will capture this itself after
@@ -205,7 +205,7 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       <FlashBanner flash={sp} />
 
       {/* ── Filters ──────────────────────────────────────────────────────────────────── */}
-      <form method="GET" className="flex flex-wrap items-end gap-3 rounded border border-neutral-200 p-4 dark:border-neutral-800">
+      <form method="GET" className="flex flex-wrap items-end gap-4 rounded border border-neutral-200 p-4 dark:border-neutral-800">
         <label className="flex flex-col gap-1 text-sm">
           <span className="font-medium">Store</span>
           <Select name="store" defaultValue={storeId ?? ''}>
@@ -231,14 +231,14 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       </form>
 
       {/* ── Summary ──────────────────────────────────────────────────────────────────── */}
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {[
           { k: 'Records', v: String(summary.count), sub: `${summary.seniorCount} senior · ${summary.pwdCount} PWD` },
           { k: 'Gross', v: peso(summary.grossAmount) },
           { k: 'Discount granted', v: peso(summary.discountAmount) },
           { k: 'Net', v: peso(summary.netAmount) },
         ].map((c) => (
-          <div key={c.k} className="rounded border border-neutral-200 p-3 dark:border-neutral-800">
+          <div key={c.k} className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
             <dt className="text-xs uppercase tracking-wide text-neutral-500">{c.k}</dt>
             <dd className="mt-1 text-lg font-semibold tabular-nums">{c.v}</dd>
             {c.sub && <dd className="text-xs text-neutral-500">{c.sub}</dd>}
@@ -247,10 +247,10 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       </dl>
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-lg font-semibold">Records</h2>
         {rows.length === 0 ? (
-          <p className="rounded border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+          <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
             No records for this range. Every senior or PWD discount given in this period should have
             one row here.
           </p>

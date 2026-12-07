@@ -7,6 +7,8 @@ export * from './shared/constraint-refusals';
  *  action so the two cannot disagree about what a document allows. */
 export * from './shared/money-lines';
 export * from './shared/refusal'; // T-343 S5.0
+export * from './shared/field-refusal'; // T-689
+export * from './items/save-item'; // T-689
 export * from './shared/field-rules-assert'; // T-440 (server half; the client-safe rules are `@shareat/domain/field-rules`)
 export * from './ledger/post-entry';
 export * from './ledger/inter-store';
@@ -138,6 +140,7 @@ export * from './wastage/orders';
 export * from './wastage/settlement-match';
 // T-222 — store creation and management.
 export * from './stores/service';
+export * from './stores/save-store'; // T-689 S2
 
 // T-215 — expense budgets: the envelope, its cap, and the reissue schedule. Nothing posts.
 export * from './budgets';

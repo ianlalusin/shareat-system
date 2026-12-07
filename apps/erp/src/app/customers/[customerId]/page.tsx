@@ -168,11 +168,11 @@ export default async function CustomerDetailPage({
     <Page view="detail" sectioned density="table">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link
+          <Link data-screen-return
             href="/customers"
             className="text-sm text-neutral-500 underline hover:no-underline dark:text-neutral-400"
           >
-            ← Customers
+            Customers
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">{customer.name}</h1>
           <p className={`text-xs ${TREATMENT_TONE[customer.treatment] ?? ''}`}>

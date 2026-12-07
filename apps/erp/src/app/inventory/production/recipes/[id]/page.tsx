@@ -64,8 +64,8 @@ export default async function RecipePage({
       <PageHeader title={recipe.name} description={<>
             {`Makes ${fmtQty(recipe.outputQuantity)} ${recipe.outputUnit} of ${recipe.outputName}`} <Badge status={recipe.status} />
           </>} actions={
-        <Link href={RECIPES_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
-          ← Recipes
+        <Link data-screen-return href={RECIPES_PATH} className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
+          Recipes
         </Link>
       } />
 

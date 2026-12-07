@@ -40,8 +40,8 @@ export function UploadForm() {
   }
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
+    <div className="space-y-4">
+      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-4">
         <CsvFileInput name="files" label="Grab CSV files and Foodpanda zips" accept=".csv,.zip,text/csv,application/zip" multiple />
         <Button type="submit" variant="primary" disabled={pending}>
           Upload the files
@@ -50,14 +50,14 @@ export function UploadForm() {
       </form>
       {report && !report.ok ? <Banner tone="error">{report.error}</Banner> : null}
       {report && report.ok ? (
-        <ul className="space-y-3" aria-label="Result of each file">
+        <ul className="space-y-2" aria-label="Result of each file">
           {report.lines.map((l, i) => (
             <li key={`${l.name}-${i}`} className="space-y-1">
               <Banner tone={l.ok ? 'success' : 'error'}>
                 <strong>{l.name}</strong>: {l.message}
               </Banner>
               {l.warnings.map((w) => (
-                <p key={w} className="pl-3 text-sm">
+                <p key={w} className="pl-4 text-sm">
                   {w}
                 </p>
               ))}

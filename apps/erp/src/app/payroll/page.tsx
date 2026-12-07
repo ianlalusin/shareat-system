@@ -179,7 +179,7 @@ export default async function PayrollPage({
           action={null}
           meta={`Shift ${cfg.requiredHoursPerShift}h · overtime ${cfg.overtimeMode === 'fixed' ? `${peso(Number(cfg.overtimeFixedHourly ?? 0))} / hour, flat` : `×${cfg.overtimeMultiplier}`} · ${cfg.payrollPeriodType === 'semi_monthly' ? 'twice a month' : cfg.payrollPeriodType}`}
         >
-          <dl className="grid gap-x-5 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
+          <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]">
             <dt className="text-neutral-500">Shift</dt>
             <dd><b className="text-neutral-700 dark:text-neutral-300">{cfg.requiredHoursPerShift}h</b></dd>
             <dt className="text-neutral-500">Overtime</dt>
@@ -227,7 +227,7 @@ export default async function PayrollPage({
 
       {/* ------------------------------------------------------------------ the preview */}
       {pv && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-medium">
               {formatBusinessDayLong(periodStart)} to {formatBusinessDayLong(periodEnd)}
@@ -312,7 +312,7 @@ export default async function PayrollPage({
           )}
 
           {pv.slips.length === 0 ? (
-            <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+            <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
               Nothing is payable in this period. No attendance or leave in these dates produced a payslip.
             </p>
           ) : (
@@ -468,10 +468,10 @@ export default async function PayrollPage({
       )}
 
       {/* ------------------------------------------------------------------ history */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">Runs</h2>
         {runs.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
             No pay run yet at this store. Posting a preview creates the first run.
           </p>
         ) : (
@@ -528,7 +528,7 @@ export default async function PayrollPage({
       </section>
 
       {/* ------------------------------------------------------------------ rates */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div className="flex items-center gap-1">
           <h2 className="text-sm font-medium">Pay rates</h2>
           <HelpTip label="Pay rates">

@@ -19,7 +19,7 @@ function Items({ items }: { items: PreflightItem[] }) {
           <div>{i.sentence}</div>
           {i.href && (
             <Link href={i.href} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">
-              Fix this →
+              Fix this
             </Link>
           )}
         </li>
@@ -49,8 +49,8 @@ export default async function PosPreflightPage({ params }: { params: Promise<{ i
   return (
     <Page view="detail" sectioned density="table">
       <div>
-        <Link href={`/admin/stores/${id}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">
-          ← {store.code} — {store.name}
+        <Link data-screen-return href={`/admin/stores/${id}`} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">
+          {store.code} — {store.name}
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">POS pre-flight</h1>
         <PageDescription>What this store still needs before it is switched on for the new POS.</PageDescription>
@@ -94,7 +94,7 @@ export default async function PosPreflightPage({ params }: { params: Promise<{ i
                   <div>{c.sentence}</div>
                   {c.href && (
                     <Link href={c.href} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">
-                      Fix this →
+                      Fix this
                     </Link>
                   )}
                 </div>

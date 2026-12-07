@@ -35,7 +35,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const rows = await withOrgPrincipal(actor.orgId, (tx) => listInbox(tx, actor, { status }));
 
   return (
-    <Page density="table" className="space-y-6" title="Inbox" description="Messages from customers on Facebook Messenger. An AI draft is suggested when it can be; nothing is sent until you press Send. Facebook lets us reply only within 24 hours of the customer's last message.">
+    <Page density="table" className="space-y-4" title="Inbox" description="Messages from customers on Facebook Messenger. An AI draft is suggested when it can be; nothing is sent until you press Send. Facebook lets us reply only within 24 hours of the customer's last message.">
       <FlashBanner flash={sp} />
       <InboxLive />
       <nav className="flex flex-wrap gap-2 text-sm" aria-label="Show conversations">
@@ -46,8 +46,8 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
             aria-current={key === status ? 'page' : undefined}
             className={
               key === status
-                ? 'inline-flex min-h-11 items-center rounded-md border border-neutral-900 px-3 py-1 font-medium dark:border-neutral-100'
-                : 'inline-flex min-h-11 items-center rounded-md border border-transparent px-3 py-1 text-neutral-600 hover:border-neutral-300 dark:text-neutral-400'
+                ? 'inline-flex min-h-11 items-center rounded-md border border-neutral-900 px-4 py-1 font-medium dark:border-neutral-100'
+                : 'inline-flex min-h-11 items-center rounded-md border border-transparent px-4 py-1 text-neutral-600 hover:border-neutral-300 dark:text-neutral-400'
             }
           >
             {label}
@@ -60,7 +60,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link href={`/inbox/${r.id}`} className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 p-3 hover:bg-surface-muted">
+              <Link href={`/inbox/${r.id}`} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-surface-muted">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{customerLabel(r.displayName, r.externalUserId)}</span>
                   <span className="block truncate text-sm text-muted">

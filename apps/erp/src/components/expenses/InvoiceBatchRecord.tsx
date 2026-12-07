@@ -162,17 +162,17 @@ export function InvoiceBatchRecord({
         <table className="w-full text-left">
           <thead>
             <tr className="text-xs text-neutral-500 dark:text-neutral-400">
-              <th className="py-1 pr-3 font-medium">Include</th>
-              <th className="py-1 pr-3 font-medium">Part of the bill</th>
-              <th className="py-1 pr-3 font-medium">Items</th>
-              <th className="py-1 pr-3 text-right font-medium">Left</th>
+              <th className="py-1 pr-4 font-medium">Include</th>
+              <th className="py-1 pr-4 font-medium">Part of the bill</th>
+              <th className="py-1 pr-4 font-medium">Items</th>
+              <th className="py-1 pr-4 text-right font-medium">Left</th>
               <th className="py-1 font-medium">Category</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((p, i) => (
               <tr key={p.key} className="border-t border-neutral-200 align-top dark:border-neutral-800">
-                <td className="py-2 pr-3">
+                <td className="py-2 pr-4">
                   <input type="hidden" name={`partKey_${i}`} value={p.key} />
                   <input
                     type="checkbox"
@@ -182,9 +182,9 @@ export function InvoiceBatchRecord({
                     aria-label={`Include ${p.label}`}
                   />
                 </td>
-                <td className="py-2 pr-3 font-medium">{p.label}</td>
-                <td className="py-2 pr-3 text-neutral-600 dark:text-neutral-400">{[...new Set(p.itemNames)].join(', ') || '—'}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{peso(p.left)}</td>
+                <td className="py-2 pr-4 font-medium">{p.label}</td>
+                <td className="py-2 pr-4 text-neutral-600 dark:text-neutral-400">{[...new Set(p.itemNames)].join(', ') || '—'}</td>
+                <td className="py-2 pr-4 text-right tabular-nums">{peso(p.left)}</td>
                 <td className="py-2">
                   {p.kind === 'category' ? (
                     <span className="text-neutral-500 dark:text-neutral-400">from the items</span>

@@ -6,14 +6,23 @@
  */
 import { defineTypedForm } from '@/lib/keep-typing';
 
-/** Depreciation terms. The record is the asset id. */
-export const ASSET_TERMS_EDIT = defineTypedForm({
-  form: 'asset.terms',
-  fields: ['name', 'category', 'usefulLifeMonths', 'interval', 'salvageValue', 'notes'],
+/**
+ * T-689 S2: the one "Edit asset" form (depreciation terms + when it goes into service). The record is the asset id. Only the
+ * plain-error and confirm branches keep typing; never assetId, filterStore or confirmedPlan.
+ */
+export const ASSET_EDIT = defineTypedForm({
+  form: 'asset.edit',
+  fields: ['name', 'category', 'usefulLifeMonths', 'interval', 'salvageValue', 'notes', 'mode', 'inServiceOn', 'reason'],
 });
 
-/** In-service date. The record is the asset id. Only the plain-error branch keeps typing; the confirm checkpoint keeps its T-380 keep keys. */
-export const ASSET_IN_SERVICE_EDIT = defineTypedForm({
-  form: 'asset.inService',
-  fields: ['mode', 'inServiceOn', 'reason'],
-});
+/** The id of the control a refusal marks and focuses, per field `saveAsset` can name. Must match `^[a-z0-9-]{1,40}$`. */
+export const ASSET_EDIT_FIELD_IDS = {
+  name: 'asset-name',
+  category: 'asset-category',
+  usefulLifeMonths: 'asset-life',
+  interval: 'asset-interval',
+  salvageValue: 'asset-salvage',
+  inServiceMode: 'asset-in-service-mode',
+  inServiceOn: 'asset-in-service-on',
+  reason: 'asset-reason',
+} as const;

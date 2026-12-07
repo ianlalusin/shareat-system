@@ -159,8 +159,8 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
         }
       />
       <LinkRowBar>
-        <Link href={`/inventory?store=${storeId}`} className={NAV_LINK}>
-          ← Stock on hand
+        <Link data-screen-return href={`/inventory?store=${storeId}`} className={NAV_LINK}>
+          Stock on hand
         </Link>
         <Link href={`/inventory/production/slicer-pay?store=${storeId}`} className={NAV_LINK}>
           Slicer pay
