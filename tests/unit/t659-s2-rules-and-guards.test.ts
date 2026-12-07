@@ -50,23 +50,32 @@ describe('storage.rules: a terminal can CREATE its own punch photo and nothing c
   });
 });
 
-describe('firestore.rules: the face fields exist only on a face punch', () => {
+describe('firestore.rules: the face fields exist only on a face punch, and a face punch holds ONLY ciphertext (S4)', () => {
   const rules = read('firebase', 'firestore.rules');
-  const FACE_KEYS = ['facePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt', 'hasPhoto', 'overridePasscode'];
+  const FACE_KEYS = ['faceCipher', 'hasPhoto', 'expireAt'];
+  const CLEAR_KEYS = ['facePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt', 'overridePasscode'];
 
   it('every face key is allowed by hasOnly, and a non-face punch carrying any of them is refused', () => {
-    // mutant: the `: !hasAny([...])` arm is dropped -> a card punch can smuggle a passcode or an embedding
+    // mutant: the `: !hasAny([...])` arm is dropped -> a card punch can smuggle a sealed blob or an expiry
     const hasOnly = rules.match(/hasOnly\(\s*\[([\s\S]*?)\]\)/)![1]!;
     for (const k of FACE_KEYS) expect(hasOnly, k).toContain(`'${k}'`);
     expect(rules).toMatch(/request\.resource\.data\.method == 'face'/);
-    // the else-arm of the ternary IS the refusal: nothing (no `true ||`) sits between the colon and the hasAny
     expect(rules).toMatch(/\)\s*\)\s*:\s*!request\.resource\.data\.keys\(\)\.hasAny\(\[/);
     for (const k of FACE_KEYS) expect(rules.split('hasAny(')[1]!.split('])')[0], k).toContain(`'${k}'`);
   });
 
-  it('a face punch must name a six-character passcode, and its embedding is a list of at most 1024', () => {
-    expect(rules).toMatch(/facePasscode\.size\(\) == 6/);
-    expect(rules).toMatch(/faceEmbedding\.size\(\) <= 1024/);
+  it('H2: NO clear passcode, override passcode, embedding or challenge fact is an allowed key (they live only inside faceCipher)', () => {
+    // mutant: facePasscode (or faceEmbedding ...) is put back into hasOnly -> a clear secret can sit in a Firestore document again
+    const hasOnly = rules.match(/hasOnly\(\s*\[([\s\S]*?)\]\)/)![1]!.replace(/\/\/.*$/gm, '');
+    for (const k of CLEAR_KEYS) expect(hasOnly, k).not.toContain(`'${k}'`);
+  });
+
+  it('a face punch must carry a bounded sealed blob and an expireAt no more than 30 days out (the TTL policy reads it)', () => {
+    // mutant: the expireAt clause is dropped -> a face document never expires
+    expect(rules).toMatch(/faceCipher is string/);
+    expect(rules).toMatch(/faceCipher\.size\(\) <= 100000/);
+    expect(rules).toMatch(/expireAt is timestamp/);
+    expect(rules).toMatch(/expireAt <= request\.time \+ duration\.value\(30, 'd'\)/);
   });
 
   it('the device still cannot write a verdict: faceVerdict is not an allowed client key', () => {
@@ -80,13 +89,13 @@ describe('the secrets on a face event never stay anywhere', () => {
   const faceClock = read('packages', 'domain', 'src', 'attendance', 'face-clock.ts');
   const ingestor = read('packages', 'domain', 'src', 'sync', 'ingestor.ts');
 
-  it('the Firestore inbox driver deletes the passcodes and the embedding the moment an event is decided', () => {
-    // mutant: markProcessed stops scrubbing -> six-digit passcodes and biometric vectors stay in Firestore for good
-    for (const f of ['facePasscode', 'overridePasscode', 'faceEmbedding']) expect(driver).toMatch(new RegExp(`${f}: FieldValue\\.delete\\(\\)`));
+  it('the Firestore inbox driver deletes the sealed blob (and any legacy clear field) the moment an event is decided', () => {
+    // mutant: markProcessed stops scrubbing -> ciphertext of a biometric stays in Firestore for good
+    for (const f of ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceCipher']) expect(driver).toMatch(new RegExp(`${f}: FieldValue\\.delete\\(\\)`));
   });
 
-  it('the scrub list and the redaction list are the same three fields', () => {
-    expect(faceClock).toMatch(/FACE_SECRET_FIELDS = \['facePasscode', 'overridePasscode', 'faceEmbedding'\]/);
+  it('the scrub list and the redaction list are the same four fields', () => {
+    expect(faceClock).toMatch(/FACE_SECRET_FIELDS = \['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceCipher'\]/);
   });
 
   it('the ingestor redacts the raw event before ANY quarantine write, in both places', () => {
@@ -111,30 +120,36 @@ describe('the secrets on a face event never stay anywhere', () => {
   });
 });
 
-describe('the passcode door', () => {
+describe('the passcode door (S4: the store bucket first, then the tablet)', () => {
   const door = read('packages', 'auth', 'src', 'clock-passcode.ts');
-  it('charges a per-TERMINAL bucket, never the store\'s own sign-in bucket', () => {
-    // mutant: bucket: { store: input.storeId } -> typos at the clock would spend the branch's PIN sign-in budget
+  it('charges the STORE bucket first and the per-TERMINAL bucket inside it', () => {
+    // mutant: the outer store charge is removed -> a stolen tablet token guesses the six-digit space at its own (per-tablet) pace
+    expect(door).toMatch(/runChargedPinLookup\(tx, \{ orgId, bucket: \{ store: input\.storeId \} \}, \(\) =>/);
     expect(door).toMatch(/bucket: \{ store: input\.storeId, staffCode: clockBucketKey\(input\.terminalId\) \}/);
-    expect(door).not.toMatch(/bucket: \{ store: input\.storeId \}/);
+    expect(door.indexOf('bucket: { store: input.storeId } }')).toBeLessThan(door.indexOf('clockBucketKey(input.terminalId) }'));
   });
-  it('has no daily stop and passes no deviceId (the miss log\'s device column is a person)', () => {
-    expect(door).toMatch(/stopAutoReopenMinutes: null/);
+  it('the tablet bucket has a daily cap, auto-lifts after a day, and a success never clears its misses; no deviceId is passed', () => {
+    // mutant: keepCounterOnSuccess is dropped -> one legitimate clock-in resets a guesser
+    expect(door).toMatch(/dailyMissBudget: CLOCK_TERMINAL_DAILY_MISS_CAP/);
+    expect(door).toMatch(/stopAutoReopenMinutes: CLOCK_TERMINAL_STOP_MINUTES/);
+    expect(door).toMatch(/keepCounterOnSuccess: true/);
     expect(stripLineComments(door)).not.toMatch(/deviceId/);
   });
 });
 
 describe('the "who is this" route', () => {
   const route = read('apps', 'erp', 'src', 'app', 'api', 'clock', 'face', 'begin', 'route.ts');
-  it('proves the tablet from its own token BEFORE it reads the body, and never logs the passcode', () => {
-    // mutant: the token check moves after request.json() / a logger call names passcode
-    expect(route.indexOf('verifyTerminalIdToken(bearer)')).toBeGreaterThan(0);
-    expect(route.indexOf('verifyTerminalIdToken(bearer)')).toBeLessThan(route.indexOf('request.json()'));
-    expect(stripLineComments(route)).not.toMatch(/logger|console\./);
+  const shared = read('apps', 'erp', 'src', 'app', 'api', 'clock', 'face', '_terminal.ts');
+  it('proves the tablet from its own token BEFORE it reads the body, spends one request, and never logs a passcode', () => {
+    // mutant: the token check moves after the body is read / a logger call names passcode
+    expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeGreaterThan(0);
+    expect(shared.indexOf('verifyTerminalIdToken(bearer)')).toBeLessThan(shared.indexOf('request.text()'));
+    expect(shared.indexOf('.allow(terminal.deviceId)')).toBeGreaterThan(shared.indexOf('verifyTerminalIdToken(bearer)'));
+    expect(stripLineComments(route + shared)).not.toMatch(/logger|console\./);
   });
   it('is never cached', () => {
     expect(route).toMatch(/dynamic = 'force-dynamic'/);
-    expect(route).toMatch(/'cache-control': 'no-store'/);
+    expect(shared).toMatch(/'cache-control': 'no-store'/);
   });
 });
 

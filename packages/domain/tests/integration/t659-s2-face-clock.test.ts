@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { toBusinessDate } from '@shareat/core/datetime';
+import jpegJs from 'jpeg-js';
+import { generateSealKeyPair, sealSecrets } from '@shareat/core/face-seal';
 
 /**
  * T-659 S2 - the clock tablet's face path on the server: "who is this", the face punch the ingestor records, the photo, the override. Spec: C:\shareat\659-spec.md.
@@ -73,7 +75,8 @@ const cap = (v: number[], quality = 0.9): FaceCapture => ({ embedding: v, qualit
 const threeOf = (seed: number) => [cap(vec(seed, 1, 0.1)), cap(vec(seed, 2, 0.1)), cap(vec(seed, 3, 0.1))];
 const FACE_MARIA = 11;
 const FACE_ANA = 77;
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
+// T-659 S4: the ingestor DECODES the photo now, so the fixture is a real (small) JPEG.
+const JPEG = new Uint8Array(jpegJs.encode({ data: Buffer.alloc(32 * 32 * 4, 150), width: 32, height: 32 }, 80).data);
 
 const DAY = toShiftDay(new Date(Date.now() - 24 * 3_600_000));
 const DAY_START = shiftDayRange(DAY).start.getTime();
@@ -126,6 +129,8 @@ type Fx = Awaited<ReturnType<typeof fixture>>;
 /** A face punch as the tablet files it. */
 const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => {
   const kind = 'blink';
+  const passcode = typeof over.facePasscode === 'string' ? over.facePasscode : '246810';
+  const personId = passcode === '135791' ? fx.anaId : fx.mariaId;
   return {
     clientPunchId: uid('cp'),
     occurredAt: at(14),
@@ -139,13 +144,34 @@ const faceEvent = (fx: Fx, over: Record<string, unknown> = {}) => {
     faceEmbedding: vec(FACE_MARIA, 7, 0.1),
     faceQuality: 0.9,
     challengeKind: kind,
-    challengeNonce: issueFaceChallengeNonce({ orgId: fx.orgId, terminalId: fx.terminal.id, kind, issuedAtMs: at(14) - 3000 }),
+    challengeNonce: issueFaceChallengeNonce({ orgId: fx.orgId, terminalId: fx.terminal.id, personId, passcode, kind, issuedAtMs: Date.now() - 3000 }),
     challengeStartedAt: at(14) - 3000,
     challengeCompletedAt: at(14),
     ...over,
   };
 };
-const ingest = (fx: Fx, events: unknown[], storage = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage }));
+/** The ONLINE route's way in (S4): the secrets are in the request, the server clock saw the nonce come back. */
+const ingest = (fx: Fx, events: unknown[], storage = inMemoryDriver()) => asOrg(fx.orgId, (tx) => ingestEvents(tx, events, { storage, faceVia: 'online' }));
+/** The OFFLINE relay's way in (S4): the tablet sealed the secrets; the document in Firestore holds ciphertext only. */
+let sealKeys: { privateKeyPkcs8: string; publicKeySpki: string } | null = null;
+const sealKey = async () => (sealKeys ??= await generateSealKeyPair());
+const SEALED_KEYS = ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt'];
+async function seal(e: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const secrets: Record<string, unknown> = {};
+  const doc: Record<string, unknown> = { ...e };
+  for (const k of SEALED_KEYS) if (doc[k] !== undefined) {
+    secrets[k] = doc[k];
+    delete doc[k];
+  }
+  const k = await sealKey();
+  doc.faceCipher = await sealSecrets(k.publicKeySpki, { clientPunchId: String(e.clientPunchId), deviceId: String(e.deviceId), occurredAt: Number(e.occurredAt) }, secrets);
+  return doc;
+}
+const relay = async (fx: Fx, events: Record<string, unknown>[], storage = inMemoryDriver()) => {
+  const k = await sealKey();
+  const docs = await Promise.all(events.map(seal));
+  return asOrg(fx.orgId, (tx) => ingestEvents(tx, docs, { storage, faceVia: 'relay', faceSealPrivateKey: k.privateKeyPkcs8 }));
+};
 const punchesOf = (orgId: string) => sql<{ id: string; client_punch_id: string; method: string; person_id: string }[]>`select id, client_punch_id, method, person_id from attendance_punches where org_id = ${orgId}`;
 const facesOf = (orgId: string) =>
   sql<{ verdict: string; person_id: string; nonce_source: string | null; reviewed_by: string | null; review_outcome: string | null; photo_file_id: string | null; has_embedding: boolean; best_score: string | null }[]>`
@@ -153,12 +179,19 @@ const facesOf = (orgId: string) =>
 const quarantineOf = (orgId: string) => sql<{ reason_code: string; raw_event: Record<string, unknown> }[]>`select reason_code, raw_event from inbox_quarantine where org_id = ${orgId}`;
 
 describe('T-659 S2 - a face punch on the server', () => {
-  it('a WRONG passcode records nothing, and is quarantined without the passcode or the face data', async () => {
+  it('a WRONG passcode records nothing: online it is refused to the person (nothing parked); offline it is quarantined without the passcode or the face data', async () => {
     // mutant: the face path records the punch before (or without) checking the passcode -> a punch row appears
     const fx = await fixture('wrongpin');
     await fx.enrol(fx.empMaria, '246810', FACE_MARIA);
-    const e = faceEvent(fx, { facePasscode: '000001' });
-    const r = await ingest(fx, [e]);
+    const online = faceEvent(fx, { facePasscode: '000001' });
+    const r1 = await ingest(fx, [online]);
+    expect(r1.ingested).toBe(0);
+    expect(r1.quarantined).toBe(0);
+    expect(Object.keys(r1.refused)).toEqual([online.clientPunchId]);
+    expect(await punchesOf(fx.orgId)).toHaveLength(0);
+    expect(await quarantineOf(fx.orgId)).toHaveLength(0);
+    const e = faceEvent(fx, { facePasscode: '000003' });
+    const r = await relay(fx, [e]);
     expect(r.quarantined).toBe(1);
     expect(r.ingested).toBe(0);
     expect(await punchesOf(fx.orgId)).toHaveLength(0);
@@ -166,10 +199,9 @@ describe('T-659 S2 - a face punch on the server', () => {
     const q = await quarantineOf(fx.orgId);
     expect(q).toHaveLength(1);
     expect(q[0]!.reason_code).toBe('unknown_credential');
-    // mutant: the quarantine stores the raw event -> the six digits (and the embedding) sit in the table
-    expect(JSON.stringify(q[0]!.raw_event)).not.toContain('000001');
-    expect(q[0]!.raw_event).not.toHaveProperty('faceEmbedding');
-    expect(q[0]!.raw_event).not.toHaveProperty('facePasscode');
+    // mutant: the quarantine stores the raw event -> the six digits (and the embedding, and the sealed blob) sit in the table
+    expect(JSON.stringify(q[0]!.raw_event)).not.toContain('000003');
+    for (const k of ['faceEmbedding', 'facePasscode', 'faceCipher']) expect(q[0]!.raw_event).not.toHaveProperty(k);
   });
 
   it('the right passcode and the same face is MATCHED; the verdict word is reported back, never a score', async () => {
@@ -222,15 +254,16 @@ describe('T-659 S2 - a face punch on the server', () => {
     expect((await facesOf(fx.orgId))[0]!.person_id).toBe(fx.anaId);
   });
 
-  it('an OFFLINE punch made hours ago is matched at sync on its own shift day, and flagged late if it fails', async () => {
-    // mutant: the ingestor uses "now" for the punch day / the match is skipped for old events
+  it('an OFFLINE punch made hours ago is recorded on its own shift day, and NEVER matched (S4: no server-seen challenge): it is held for a manager', async () => {
+    // mutant: the relay path earns 'matched' -> a replayed or forged offline payload passes as a verified face
     const fx = await fixture('offline');
     await fx.enrol(fx.empMaria, '246810', FACE_MARIA);
     const good = faceEvent(fx, { occurredAt: at(9) });
     const bad = faceEvent(fx, { occurredAt: at(10), faceEmbedding: vec(FACE_ANA, 5, 0.1) });
-    const r = await ingest(fx, [good, bad]);
-    expect(r.faceVerdicts[good.clientPunchId]).toBe('matched');
-    expect(r.faceVerdicts[bad.clientPunchId]).toBe('flagged');
+    const r = await relay(fx, [good, bad]);
+    expect(r.ingested).toBe(2);
+    expect(r.faceVerdicts[good.clientPunchId as string]).toBe('flagged');
+    expect(r.faceVerdicts[bad.clientPunchId as string]).toBe('flagged');
     const rows = await sql<{ shift_day: string }[]>`select shift_day::text from attendance_punches where org_id = ${fx.orgId}`;
     expect(rows.every((x) => x.shift_day === DAY)).toBe(true);
   });
@@ -357,7 +390,7 @@ describe('T-659 S2 - the manager override', () => {
     const fx = await fixture('override-cap');
     const e = faceEvent(fx, { faceEmbedding: undefined, overridePasscode: '998877' });
     const r = await ingest(fx, [e]);
-    expect(r.quarantined).toBe(1);
+    expect(Object.keys(r.refused)).toEqual([e.clientPunchId]);
     expect(await punchesOf(fx.orgId)).toHaveLength(0);
   });
 
@@ -368,23 +401,25 @@ describe('T-659 S2 - the manager override', () => {
     // mutant: the self-approval check is removed -> this punch is recorded, because the manager passes the capability check
     const self = faceEvent(fx, { facePasscode: '112233', faceEmbedding: undefined, overridePasscode: '112233', occurredAt: at(10) });
     const r = await ingest(fx, [wrong, self]);
-    expect(r.quarantined).toBe(2);
+    expect(Object.keys(r.refused)).toHaveLength(2);
     expect(await punchesOf(fx.orgId)).toHaveLength(0);
   });
 });
 
 describe('T-659 S2 - "who is this" (the online step) and the passcode throttle', () => {
-  it('answers the first name, the staff code and a signed one-step challenge; never a photo or a score', async () => {
+  it('answers the first name, the employment id (NEVER the staff code) and a signed one-step challenge; never a photo or a score', async () => {
     const fx = await fixture('begin');
     await fx.enrol(fx.empMaria, '246810', FACE_MARIA);
     const res = await beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: '246810' });
     expect(res.firstName).toBe('Maria');
     expect(res.enrolled).toBe(true);
-    expect(res.staffCode).toMatch(/\S/);
+    expect(res.employmentId).toBe(fx.empMaria);
     expect(['blink', 'turn_left', 'turn_right', 'smile']).toContain(res.challenge.kind);
     expect(res.challenge.seconds).toBe(8); // the registry default, read through the rules door
-    expect(res.challenge.nonce.startsWith('v1.')).toBe(true);
-    expect(Object.keys(res).sort()).toEqual(['challenge', 'enrolled', 'firstName', 'staffCode']);
+    expect(res.challenge.nonce.startsWith('v2.')).toBe(true);
+    // mutant: staffCode is put back in the answer
+    expect(Object.keys(res).sort()).toEqual(['challenge', 'employmentId', 'enrolled', 'firstName']);
+    expect(JSON.stringify(res)).not.toMatch(/staff/i);
   });
 
   it('says enrolled = false for someone with no enrolled face', async () => {
@@ -401,17 +436,19 @@ describe('T-659 S2 - "who is this" (the online step) and the passcode throttle',
     expect(res.challenge.seconds).toBe(12);
   });
 
-  it('a wrong passcode is one flat sentence; five wrong in a row pause THIS tablet only, and a right one is refused while paused', async () => {
-    // mutant: the throttle is not charged by the face door / it charges the store's sign-in bucket
+  it('a wrong passcode is one flat sentence; five wrong in a row pause THIS tablet, and a right one is refused (as a THROTTLE) while paused', async () => {
+    // mutant: the throttle is not charged by the face door
     const fx = await fixture('throttle');
     const wrong = (p: string) => beginFaceClock({ terminalId: fx.terminal.id, storeId: fx.storeId, passcode: p });
     await expect(wrong('000001')).rejects.toThrow(CLOCK_PASSCODE_REFUSED);
     for (const p of ['000002', '000003', '000004']) await expect(wrong(p)).rejects.toBeInstanceOf(AuthenticationError);
     await expect(wrong('000005')).rejects.toBeInstanceOf(AuthenticationError); // the 5th miss starts the pause
     await expect(wrong('246810')).rejects.toThrow(CLOCK_PASSCODE_PAUSED);
-    // the STORE's own sign-in bucket (no staff code) was never charged by any of it
-    const storeBucket = await sql`select 1 from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`;
-    expect(storeBucket).toHaveLength(0);
+    await expect(wrong('246810')).rejects.toMatchObject({ throttled: true });
+    // S4 (H1): BOTH buckets are charged: the store's own sign-in bucket (no staff code) and this tablet's
+    const storeBucket = await sql<{ fail_count: number }[]>`select fail_count from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is null`;
+    expect(storeBucket).toHaveLength(1);
+    expect(storeBucket[0]!.fail_count).toBe(5);
     const tabletBucket = await sql<{ staff_code: string }[]>`select staff_code from pin_attempt_throttle where store_id = ${fx.storeId} and staff_code is not null`;
     expect(tabletBucket.map((b) => b.staff_code)).toEqual([`CLOCK-${fx.terminal.id}`.toUpperCase()]);
   });

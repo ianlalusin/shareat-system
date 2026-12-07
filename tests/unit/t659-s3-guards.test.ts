@@ -84,9 +84,12 @@ describe('retention rides the armed nightly job', () => {
     expect(stripComments(review)).not.toMatch(/(?<![\w.])90(?![\w.])/);
   });
 
-  it('rows are deleted before the storage objects, which are removed after the commit and reported when they fail', () => {
+  it('S4 (M5): the storage OBJECT is removed FIRST; a row whose object could not be removed is kept (the pending delete) and reported', () => {
+    // mutant: the old order (rows first, objects after the commit) -> a failed removal strands a biometric with no row left to say it is due
     const purge = review.slice(review.indexOf('export async function purgeFacePhotos'), review.indexOf('// The clock-mode switch'));
-    expect(purge.indexOf('deletePunchFace(tx')).toBeLessThan(purge.indexOf('storage.remove(path)'));
+    expect(purge.indexOf('storage.remove(r.storagePath)')).toBeGreaterThan(0);
+    expect(purge.indexOf('storage.remove(r.storagePath)')).toBeLessThan(purge.indexOf('deletePunchFace(tx'));
+    expect(purge).toMatch(/stuck\.add\(r\.id\)/);
     expect(purge).toMatch(/result\.failed\.push/);
   });
 });

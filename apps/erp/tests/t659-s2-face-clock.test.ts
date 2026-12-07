@@ -174,7 +174,7 @@ describe('the photo', () => {
 });
 
 describe('the offline queue', () => {
-  const ev = (id: string): FacePunchEvent => ({ clientPunchId: id, occurredAt: 1, deviceId: 'd', storeId: 's', assertedIntent: 'in', facePasscode: '123456', hasPhoto: true });
+  const ev = (id: string): FacePunchEvent => ({ clientPunchId: id, occurredAt: 1, deviceId: 'd', storeId: 's', assertedIntent: 'in', faceCipher: '{"v":1}', hasPhoto: true });
   function harness(items: QueuedFacePunch[]) {
     const left = [...items];
     const log: string[] = [];
@@ -264,7 +264,7 @@ describe('the offline queue', () => {
 });
 
 describe('the event document the tablet files', () => {
-  const base: FacePunchEvent = { clientPunchId: 'cp-1', occurredAt: 5, deviceId: 'dev', storeId: 'store', assertedIntent: 'in', facePasscode: '123456' };
+  const base: FacePunchEvent = { clientPunchId: 'cp-1', occurredAt: 5, deviceId: 'dev', storeId: 'store', assertedIntent: 'in', faceCipher: '{"v":1}' };
   const rules = readFileSync(join(ROOT, 'firebase', 'firestore.rules'), 'utf8');
   const hasOnly = rules.match(/hasOnly\(\s*\[([\s\S]*?)\]\)/)![1]!.match(/'([A-Za-z]+)'/g)!.map((s) => s.replace(/'/g, ''));
 
@@ -276,31 +276,27 @@ describe('the event document the tablet files', () => {
     expect(JSON.stringify(d)).not.toMatch(/blob|base64|data:image/i);
   });
 
-  it('every key it can carry is one the Firestore create rule allows (a key the rule refuses loses the punch)', () => {
+  it('every key it can carry (plus the expiry the writer adds) is one the Firestore create rule allows (a key the rule refuses loses the punch)', () => {
     // mutant: a new field added to the event but not to hasOnly([...])
-    const full = buildFaceEventDoc({
-      ...base,
-      faceEmbedding: [0.1],
-      faceQuality: 0.9,
-      challengeKind: 'blink',
-      challengeNonce: 'n',
-      challengeStartedAt: 1,
-      challengeCompletedAt: 2,
-      hasPhoto: true,
-      overridePasscode: '654321',
-      workedAs: 'slicer',
-    });
+    const full = { ...buildFaceEventDoc({ ...base, hasPhoto: true, workedAs: 'slicer' }), expireAt: 'ts' };
     for (const k of Object.keys(full)) expect(hasOnly, k).toContain(k);
+  });
+
+  it('H2: the document holds NO clear passcode, embedding, quality or challenge fact: only the sealed blob', () => {
+    // mutant: buildFaceEventDoc copies facePasscode / faceEmbedding back onto the document
+    const d = buildFaceEventDoc({ ...base, hasPhoto: true });
+    for (const k of ['facePasscode', 'overridePasscode', 'faceEmbedding', 'faceQuality', 'challengeKind', 'challengeNonce', 'challengeStartedAt', 'challengeCompletedAt']) expect(d, k).not.toHaveProperty(k);
+    expect(d.faceCipher).toBe('{"v":1}');
   });
 
   it('leaves an unset optional field OUT (Firestore refuses undefined)', () => {
     const d = buildFaceEventDoc(base);
-    expect(Object.keys(d).sort()).toEqual(['assertedIntent', 'clientPunchId', 'credentialKind', 'credentialRef', 'deviceId', 'facePasscode', 'method', 'occurredAt', 'storeId']);
+    expect(Object.keys(d).sort()).toEqual(['assertedIntent', 'clientPunchId', 'credentialKind', 'credentialRef', 'deviceId', 'faceCipher', 'method', 'occurredAt', 'storeId']);
   });
 });
 
 describe('"who is this"', () => {
-  const answer = { ok: true, firstName: 'Ana', staffCode: 'SE-007', enrolled: true, challenge: { kind: 'blink', nonce: 'v1.x', seconds: 8 } };
+  const answer = { ok: true, firstName: 'Ana', employmentId: 'emp-1', enrolled: true, challenge: { kind: 'blink', nonce: 'v1.x', seconds: 8 } };
   const fetcher = (status: number, body: unknown) => (async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
 
   it('ok, refused (a wrong passcode says so and is NOT carried on), and offline (no network / a server fault carries on)', async () => {
