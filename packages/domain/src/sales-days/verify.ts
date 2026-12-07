@@ -310,14 +310,6 @@ async function runVoid(
   const verified = day.status === 'verified';
   if (!verified && !trimmed) throw needReason();
   const blockers = await salesDaysRepo.withdrawBlockers(tx, actor.orgId, day);
-  if (verified ? blockers.postedUsagePull : blockers.usagePull) {
-    throw refuse(
-      `voidSalesDay: sales day ${salesDayId} has a ${verified ? 'posted' : 'live'} POS usage pull`,
-      verified
-        ? 'Stock usage was pulled from POS for this day. Void that usage first under Inventory › Usage & wastage.'
-        : 'This day has a POS usage pull. Void it first under Inventory › POS usage.',
-    );
-  }
   if (blockers.wastage) {
     throw refuse(
       `voidSalesDay: sales day ${salesDayId} has order wastage recorded against it`,

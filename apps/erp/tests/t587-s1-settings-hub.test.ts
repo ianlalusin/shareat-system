@@ -55,7 +55,6 @@ const ROWS: Row[] = [
   { section: 'Company', label: 'Inbox pages', href: '/settings/social' }, // T-654
   { section: 'Company', label: 'Payroll rates', href: '/payroll/rates' },
   { section: 'Company', label: 'Usage tolerance', href: '/settings/usage-tolerance' },
-  { section: 'Company', label: 'Usage source', href: '/menu/usage-source' },
   { section: 'Company', label: 'Stores', href: '/admin/stores' },
   { section: 'People and access', label: 'Users and roles', href: '/admin/users' },
   { section: 'People and access', label: 'Position access defaults', href: '/admin/access-defaults' },

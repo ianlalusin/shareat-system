@@ -87,6 +87,8 @@ export const CANONICAL_POSITION_DEFAULTS: Readonly<
     'submit_sales_day',
     'record_statutory_discount',
     'record_till_count',
+    // T-678 (Ian, 4 Dec 2026; backfilled for existing stores by migration 0311's B0311 block): a cashier may hand a colleague a salary advance from the till.
+    'record_salary_advance',
     'create_expense',
     'edit_own_expense',
     'record_order_wastage',

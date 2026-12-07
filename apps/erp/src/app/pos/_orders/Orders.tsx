@@ -26,6 +26,7 @@ import { newDeviceId } from './ids';
 import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
+import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
@@ -294,6 +295,7 @@ export function Orders() {
       <OutageBanner />
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
+      {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
       {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} /> : null}
       <div hidden={dialog !== null}>
         <OrdersView

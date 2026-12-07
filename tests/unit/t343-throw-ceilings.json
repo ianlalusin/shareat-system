@@ -1,5 +1,6 @@
 {
   "packages/domain/src/franchise": 0,
+  "packages/domain/src/salary-advance": 0,
   "packages/domain/src/store-channel-settlement": 0,
   "packages/domain/src/documents": 0,
   "packages/db/src/audit": 0,
@@ -36,7 +37,7 @@
   "packages/domain/src/owners": 24,
   "packages/domain/src/payroll": 34,
   "packages/domain/src/people": 0,
-  "packages/domain/src/pos": 1,
+  "packages/domain/src/pos": 0,
   "packages/domain/src/pos-soak": 0,
   "packages/domain/src/prepaid": 15,
   "packages/domain/src/production": 7,

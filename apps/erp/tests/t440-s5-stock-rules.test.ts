@@ -67,7 +67,6 @@ const LIFE = 'The remaining life has to be a whole number of months, from 1 to 6
 
 const ROWS: Record<string, Row> = {
   // ---- inventory
-  'inventory.voidPosUsagePull.reason': req('Say why this pull is being voided.'),
   'inventory.openCountSession.countedOn': date('The count date'),
   'inventory.recordCount.itemId': req('Choose the item that was counted.'),
   'inventory.recordCount.locationId': req('Choose the room it was counted in.'),

@@ -6,7 +6,7 @@
  * The tablet does NOT use these: it sends `refill.requested` through the outbox. A domain refusal comes back as a RESULT, never a thrown error.
  */
 import { can } from '@shareat/auth';
-import { addLines, confirmHeads, correctHeads, loadStoreMenu, requestRefill, unlockHeads } from '@shareat/domain';
+import { addLines, confirmHeads, correctHeads, decideChange, listChangePackages, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -100,6 +100,60 @@ export async function addonMenuAction(input: { storeId: string }): Promise<{ ok:
     const menu = await withOrgPrincipal(actor.orgId, async (tx) => ((await can(tx, actor, 'request_pos_refill', at)) || (await can(tx, actor, 'record_sale', at)) ? (await loadStoreMenu(tx, actor.orgId, store.storeId, undefined, { showWithdrawnStore: true })).menu : null));
     if (!menu) return { ok: false, error: 'You do not have access to this store.' };
     return { ok: true, menu: JSON.parse(JSON.stringify(menu)) as unknown };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/**
+ * T-681 S3+S4 - a server asks the cashier to change a table's guest count or package (v1's Request Change). Online only. The domain judges `request_pos_refill`, the reason, one pending per kind per table,
+ * and audits it. Nothing about the table changes until a cashier approves.
+ */
+export async function requestChangeAction(input: { storeId: string; sessionId: string; kind: 'heads' | 'package'; heads?: number; variantId?: string; reasonKey: string; reasonNote?: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => requestChange(tx, actor, { storeId: store.storeId, sessionId: input.sessionId, kind: input.kind, ...(input.heads !== undefined ? { heads: input.heads } : {}), ...(input.variantId ? { variantId: input.variantId } : {}), reasonKey: input.reasonKey, ...(input.reasonNote ? { reasonNote: input.reasonNote } : {}) }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-681 S3+S4 - the cashier approves or rejects a pending change request. Online only. The domain judges `record_sale`, applies the change in one transaction (a failure leaves the request pending) and audits it. */
+export async function decideChangeAction(input: { storeId: string; requestId: string; decision: 'approve' | 'reject' }): Promise<WriteResult> {
+  const actor = await requireActor('/pos');
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => decideChange(tx, actor, { storeId: store.storeId, requestId: input.requestId, decision: input.decision }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-681 audit H1 - what approving would do, read before the cashier confirms: a refusal sentence, or the plain lines of what would be dropped. Writes nothing. */
+export async function previewChangeAction(input: { storeId: string; requestId: string }): Promise<{ ok: true; blocked: string | null; notes: string[] } | { ok: false; error: string }> {
+  const actor = await requireActor('/pos');
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => previewChange(tx, actor, { storeId: store.storeId, requestId: input.requestId }));
+    return { ok: true, blocked: r.blocked, notes: r.notes };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-681 S4 - the packages on sale at this store right now, for the Package tab of Request change. */
+export async function changePackagesAction(input: { storeId: string }): Promise<{ ok: true; packages: { variantId: string; name: string; amount: string | null; bundleHeads: number | null }[] } | { ok: false; error: string }> {
+  const actor = await requireActor(ROUTE);
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    return { ok: true, packages: await withOrgPrincipal(actor.orgId, (tx) => listChangePackages(tx, actor, { storeId: store.storeId })) };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
   }

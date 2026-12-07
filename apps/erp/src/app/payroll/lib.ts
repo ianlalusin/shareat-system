@@ -25,7 +25,7 @@ export { derivePeriods, payoutDateFor } from '@shareat/domain';
 export async function preview(
   orgId: string,
   actor: { orgId: string; personId: string },
-  input: { storeId: string; periodStart: string; periodEnd: string },
+  input: { storeId: string; periodStart: string; periodEnd: string; advanceAmounts?: Record<string, string> },
 ): Promise<{ preview: PayRunPreview | null; error: string | null }> {
   try {
     const p = await withOrgPrincipal(orgId, (tx) => previewPayRun(tx, actor, input));

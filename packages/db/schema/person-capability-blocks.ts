@@ -1,5 +1,5 @@
 /**
- * T-688 (migration 0315, C:\shareat\688-spec.md) - "untick one permission for one person". Ian, 5 Dec 2026: give a permission to every cashier, later decide
+ * T-688 (migration 0313, C:\shareat\688-spec.md) - "untick one permission for one person". Ian, 5 Dec 2026: give a permission to every cashier, later decide
  * one cashier must not have it, and untick it for that person alone, every other cashier unaffected.
  *
  * One ACTIVE row says: this person may NOT use this capability - at this store for a store-scoped capability (`store_id` set), everywhere for an org-scoped one (`store_id` NULL) -
@@ -7,7 +7,7 @@
  * It is a row about a PERSON, exactly like a person_grants row: a position never enters the check path, and reconcilePositionGrants neither reads nor writes this table
  * (a job change cannot undo a block). Lifting a block sets `lifted_*`; the row stays, so "who could not do this in March" stays answerable. Append-and-lift, never deleted.
  *
- * NOTE: hand-added in migration 0315 - ENABLE + FORCE ROW LEVEL SECURITY and the org-isolation policy; the same-org composite FKs; the reason / lift CHECKs; the partial UNIQUE INDEX on
+ * NOTE: hand-added in migration 0313 - ENABLE + FORCE ROW LEVEL SECURITY and the org-isolation policy; the same-org composite FKs; the reason / lift CHECKs; the partial UNIQUE INDEX on
  * (person, capability, COALESCE(store, nil uuid)) WHERE lifted_at IS NULL (an expression index drizzle cannot say: one active block per person, capability and store); the column-level
  * UPDATE grant (lifted_*). No DELETE is granted.
  */
@@ -45,7 +45,7 @@ export const personCapabilityBlocks = pgTable(
     unique('person_capability_blocks_org_id_unique').on(t.orgId, t.id),
     index('person_capability_blocks_person_idx').on(t.personId),
     index('person_capability_blocks_store_idx').on(t.storeId),
-    // NOTE: person_capability_blocks_active_unique UNIQUE (person_id, capability, COALESCE(store_id, nil uuid)) WHERE lifted_at IS NULL, hand-added in migration 0315.
+    // NOTE: person_capability_blocks_active_unique UNIQUE (person_id, capability, COALESCE(store_id, nil uuid)) WHERE lifted_at IS NULL, hand-added in migration 0313.
     check('person_capability_blocks_reason_check', sql`char_length(btrim(${t.reason})) >= 8`),
     // All three lift columns together or none; a lift reason is never blank (null-blind trap avoided: explicit IS NOT NULL terms).
     check(

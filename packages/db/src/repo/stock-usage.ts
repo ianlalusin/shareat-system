@@ -508,92 +508,12 @@ export async function systemAuthorId(tx: Tx, orgId: string, source: AuditLogSour
   return row!.id;
 }
 
-export async function updateUsageLineQuantity(tx: Tx, lineId: string, quantity: Quantity, expectedQty?: Quantity | null): Promise<void> {
-  await tx
-    .update(stockUsageLines)
-    .set(expectedQty === undefined ? { quantity } : { quantity, expectedQty })
-    .where(eq(stockUsageLines.id, lineId));
-}
-
-/** T-401 S6 A4: rewrite only the snapshot of a line (staff's quantity stays). */
-export async function updateUsageLineExpected(tx: Tx, lineId: string, expectedQty: Quantity): Promise<void> {
-  await tx.update(stockUsageLines).set({ expectedQty }).where(eq(stockUsageLines.id, lineId));
-}
-
-/**
- * T-401 S6 A5: how much of each item the store's OTHER usage records of that day already hold, posted or draft, any room, never void or
- * wastage. `exceptRecordIds` are left out (the pull's own drafts).
- */
-export async function usageHeldByOthers(
-  tx: Tx,
-  storeId: string,
-  usedOn: string,
-  itemIds: readonly string[],
-  exceptRecordIds: readonly string[],
-): Promise<Map<string, string>> {
-  if (itemIds.length === 0) return new Map();
-  const rows = await tx
-    .select({ itemId: stockUsageLines.itemId, total: sql<string>`sum(${stockUsageLines.quantity})::text` })
-    .from(stockUsageLines)
-    .innerJoin(stockUsageRecords, eq(stockUsageRecords.id, stockUsageLines.recordId))
-    .where(
-      and(
-        eq(stockUsageRecords.storeId, storeId),
-        eq(stockUsageRecords.usedOn, usedOn),
-        eq(stockUsageRecords.kind, 'usage'),
-        inArray(stockUsageRecords.status, ['draft', 'posted']),
-        inArray(stockUsageLines.itemId, [...itemIds]),
-        exceptRecordIds.length > 0 ? notInArray(stockUsageRecords.id, [...exceptRecordIds]) : sql`true`,
-      ),
-    )
-    .groupBy(stockUsageLines.itemId);
-  return new Map(rows.map((r) => [r.itemId, r.total]));
-}
-
-/** T-401 S6 A7: mark a draft kept after its pull was voided. */
-export async function markPullVoided(tx: Tx, recordId: string): Promise<void> {
-  await tx.update(stockUsageRecords).set({ pullVoided: true }).where(eq(stockUsageRecords.id, recordId));
-}
-
-/** The auto-post rewrites a draft before posting it: a line whose posted quantity would be zero is dropped. */
-export async function deleteUsageLines(tx: Tx, lineIds: readonly string[]): Promise<void> {
-  if (lineIds.length === 0) return;
-  await tx.delete(stockUsageLines).where(inArray(stockUsageLines.id, [...lineIds]));
-}
-
 export interface DueUsageDraftRow {
   readonly id: string;
   readonly orgId: string;
   readonly storeId: string;
   readonly locationId: string;
   readonly usedOn: string;
-}
-
-/**
- * The pull-made usage drafts whose deadline has passed: 14:00 Manila the day AFTER the business date. "Pull-made" = at least one
- * line of a non-void pull points at the record. A manual draft (nothing the pull covers) is never listed.
- */
-export async function listDuePullUsageDrafts(tx: Tx, now: Date): Promise<DueUsageDraftRow[]> {
-  return tx
-    .select({ id: stockUsageRecords.id, orgId: stockUsageRecords.orgId, storeId: stockUsageRecords.storeId, locationId: stockUsageRecords.locationId, usedOn: stockUsageRecords.usedOn })
-    .from(stockUsageRecords)
-    .where(
-      and(
-        eq(stockUsageRecords.kind, 'usage'),
-        eq(stockUsageRecords.status, 'draft'),
-        // A10: the LATER of 14:00 Manila the day after the business date and four hours after the draft was made.
-        sql`greatest(((${stockUsageRecords.usedOn} + 1)::timestamp + interval '14 hours') at time zone 'Asia/Manila', ${stockUsageRecords.createdAt} + interval '4 hours') <= ${now.toISOString()}::timestamptz`,
-        sql`exists (select 1 from pos_usage_pull_lines pl join pos_usage_pulls p on p.id = pl.pull_id
-                     where pl.usage_record_id = ${stockUsageRecords.id} and p.status <> 'void')`,
-      ),
-    )
-    .orderBy(asc(stockUsageRecords.usedOn), asc(stockUsageRecords.id));
-}
-
-/** Locks one record row and returns its status (another run may have posted it since the list was read). */
-export async function lockUsageStatus(tx: Tx, id: string): Promise<UsageStatus | undefined> {
-  const [row] = await tx.select({ status: stockUsageRecords.status }).from(stockUsageRecords).where(eq(stockUsageRecords.id, id)).for('update');
-  return row?.status;
 }
 
 /** Usage drafts (any author) of one store dated one day, for the day-close warning. */

@@ -10,7 +10,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { readReceiptLookupDays } from '../business-rules/pos-rules';
 import { add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { authorize, can, type Actor } from '@shareat/auth';
-import { advisoryLocksRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, posChangeRequestRepo, posV1Repo, posV2Repo, statutoryDiscountsRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { parseMoneyInput } from '../shared/money-input';
@@ -87,6 +87,7 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   await posV2Repo.removeSessionCharges(tx, actor.orgId, input.storeId, charges.map((c) => c.id), actor.personId, at);
   await posV2Repo.markLinesCancelled(tx, actor.orgId, input.storeId, queued);
   await posV2Repo.markSessionVoided(tx, actor.orgId, input.storeId, session.id, { voidedBy: approverId, voidedAtDevice: at, voidReason: reason!, voidedOffline: offline });
+  await posChangeRequestRepo.closePendingOfSession(tx, actor.orgId, input.storeId, session.id, actor.personId); // T-681 audit L6: no request dangles on a voided table
   await audit(tx, actor, 'pos.session_voided', {
     storeId: input.storeId, entityId: session.id, pairingId, at,
     before: { status: 'open', linesCancelled: queued.length, discountsRemoved: discounts.length, chargesRemoved: charges.length },
@@ -373,6 +374,8 @@ export async function completeSale(tx: Tx, actor: Actor, input: CompleteSaleInpu
     rows.map((r, i) => ({ orgId: actor.orgId, receiptId, tenderId: r.tenderId, amount: r.amount, changeGiven: i === changeRow ? change : money('0'), referenceNo: r.referenceNo, toCheck: r.toCheck })),
   );
   await posV2Repo.markSessionPaid(tx, actor.orgId, storeId, sessionId);
+  // T-681 audit L6: a change request still waiting for this table can no longer be decided; it closes with the sale, in this transaction.
+  await posChangeRequestRepo.closePendingOfSession(tx, actor.orgId, storeId, sessionId, actor.personId);
   // T-671 S4 (v1: paying a table clears its tickets): whatever of this table is still on the kitchen board is marked served now, so no ticket for a paid table is left to cook. Online and inbox replay both come through here.
   await serveLeftoverLines(tx, actor, { storeId, pairingId, sessionId, at: issuedAt });
   // T-628: the deposit event, written in the sale's own transaction (consume-once: the partial uniques refuse a second one, a race included), then the reservation closes when nothing is left held.

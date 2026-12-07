@@ -266,19 +266,12 @@ describe('the actions (thin adapters over the domain)', () => {
     expect(await linesOf(w.stew)).toEqual(before);
   });
 
-  it('retireRecipeAction: refused while a POS item uses the recipe (names it), succeeds after; restoreRecipeAction brings it back; a manager is refused', async () => {
+  it('retireRecipeAction: a manager is refused; an admin retires; restoreRecipeAction brings it back (T-685: the POS-map refusal leg left with the v1 maps; the menu-rule refusal is covered by t413-s1 invariant 8)', async () => {
     const w = await world('act-r');
-    await sql`insert into pos_item_maps (org_id, store_id, pos_item_key, pos_item_name, mode, recipe_id, status, created_by) values (${w.c.orgId}, ${w.c.storeA}, 'stew-box', 'Stew Box', 'recipe', ${w.stew}, 'active', ${w.c.admin.personId})`;
-    const blocked = await run(ACTIONS, 'retireRecipeAction', w.c.admin, fd({ recipeId: w.stew, confirmName: 'Stew' }));
-    expectSentenceError(blocked.flash.error, 'retire with a map');
-    expect(blocked.flash.error).toContain('Stew Box');
-    expect((await recipeRow(w.stew))!.status).toBe('active');
-
     const mgr = await run(ACTIONS, 'retireRecipeAction', w.c.manager, fd({ recipeId: w.stew }));
     expectSentenceError(mgr.flash.error, 'manager retire');
     expect((await recipeRow(w.stew))!.status).toBe('active');
 
-    await sql`update pos_item_maps set status = 'inactive' where recipe_id = ${w.stew}`;
     const ok = await run(ACTIONS, 'retireRecipeAction', w.c.admin, fd({ recipeId: w.stew, confirmName: 'Stew' }));
     expect(ok.flash.error, `unexpected error: ${ok.flash.error}`).toBeUndefined();
     expect((await recipeRow(w.stew))!.status).toBe('inactive');

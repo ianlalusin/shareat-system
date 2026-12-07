@@ -1,5 +1,5 @@
 /**
- * The only place SQL is written for `person_capability_blocks` (T-688, migration 0315). One ACTIVE row = this person may not use this capability (at this store for a store-scoped
+ * The only place SQL is written for `person_capability_blocks` (T-688, migration 0313). One ACTIVE row = this person may not use this capability (at this store for a store-scoped
  * capability; store_id NULL for an org-scoped one). Append-and-lift: a lift sets lifted_*, the row stays. The rules (who may block whom, self-block, reasons) live in `@shareat/auth`'s
  * `blockCapabilityAsActor` / `unblockCapabilityAsActor`; this file only reads and writes rows.
  */

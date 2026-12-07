@@ -1390,21 +1390,23 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'keep',
     reason:
       'A standing "this POS item means this stock item" decision — configuration, the same class ' +
-      'as production_recipes. Nobody wants to re-map a menu on 1 January.',
+      'as production_recipes. Nobody wants to re-map a menu on 1 January.' +
+      ' Retired by T-685 (5 Dec 2026): no writer, no screen; the table stays untouched until a later task, once the owner agrees, drops it.',
   },
   pos_map_requests: {
     class: 'keep',
-    reason: 'The provenance of a mapping decision, same class as item_requests — kept with the map it produced.',
+    reason: 'The provenance of a mapping decision, same class as item_requests — kept with the map it produced. Retired by T-685 (5 Dec 2026): no writer, no screen; the table stays untouched until a later task, once the owner agrees, drops it.',
   },
   pos_usage_pulls: {
     class: 'purge',
     reason:
       'Operational — one real reconciliation event per (store, sales day), the same class as ' +
-      'stock_usage_records. No pilot pull survives the cutover.',
+      'stock_usage_records. No pilot pull survives the cutover.' +
+      ' Retired by T-685 (5 Dec 2026): no writer, no screen; the table stays untouched until a later task, once the owner agrees, drops it.',
   },
   pos_usage_pull_lines: {
     class: 'purge',
-    reason: 'The detail of a pull, hanging off it by CASCADE. Same class as its parent.',
+    reason: 'The detail of a pull, hanging off it by CASCADE. Same class as its parent. Retired by T-685 (5 Dec 2026): no writer, no screen; the table stays untouched until a later task, once the owner agrees, drops it.',
   },
 
   // ---- T-386: item codes (migration 0189) -----------------------------------------------------
@@ -1614,11 +1616,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
   },
   menu_pos_v1_links: {
     class: 'keep',
-    reason: 'Standing configuration (which v1 POS item is which variant), the same class as pos_item_maps.',
+    reason: 'Standing configuration (which v1 POS item is which variant), the same class as pos_item_maps. Read only since T-685: no link can be made.',
   },
   menu_usage_source_switches: {
     class: 'keep',
-    reason: 'Configuration history: which source each store reads, kept so the cut-over is traceable.',
+    reason: 'Configuration history: which source each store reads, kept so the cut-over is traceable. Retired by T-685 (5 Dec 2026): no writer, no screen; the table stays untouched until a later task, once the owner agrees, drops it. The usage source is now always the menu rules; no code reads this table.',
   },
   // ---- T-511 S2a: the settlement upload staging tables (migration 0228). Purge, same reasoning as channel_settlements: they describe uploads and
   // decisions over channel receivables the cutover opening balance replaces, and the day lines point at channel_settlements (purged) and sales channels.
@@ -1649,6 +1651,18 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
   staff_deduction_recoveries: {
     class: 'purge',
     reason: 'T-519: child of staff_deduction_agreements and of the pilot payroll journal entries (both purged); purges before them (PURGE_ORDER_HINT).',
+  },
+  salary_advances: {
+    class: 'purge',
+    reason: 'T-678: an advance points at its pilot journal entries (journal_entries RESTRICT), which are purged, and names a person owing against purged books. v2 opens on a zero 1230. Purged BEFORE the agreements and the journal.',
+  },
+  salary_advance_policies: {
+    class: 'keep',
+    reason: 'T-678: a store’s salary-advance limits are standing configuration, kept like the other store settings.',
+  },
+  payroll_advance_deductions: {
+    class: 'purge',
+    reason: 'T-678: the amount typed for one person on one pay run; points at pilot pay_runs (purged), so it purges with them and before them (children first).',
   },
   kitchen_routes: {
     class: 'keep',
@@ -1681,6 +1695,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason:
       'Floor records of the pilot (T-523 R4): row 436: v1 receives Lipa’s December day totals through T-531’s bridge, so no booked figure lives only here (pre-2027 POS data is test data, row 379). Purged with its lines and receipts (one TRUNCATE).',
+  },
+  pos_change_requests: {
+    class: 'purge',
+    reason:
+      "T-681 S3: change requests of pilot sessions. Born in v2 (v1 kept 'pending' on the session document), so nothing to migrate; purged with the sessions they hang off (row 436: v1 receives Lipa's December day totals through T-531's bridge).",
   },
   table_session_lines: {
     class: 'purge',

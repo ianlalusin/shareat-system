@@ -1888,49 +1888,6 @@ export async function openShiftsStale(tx: Tx, orgId: string): Promise<DetectedFi
 }
 
 /**
- * T-177 Sec2 - the one Phase 3 failure the exit gate cannot catch. A sale that never decrements
- * stock leaves cost never reaching COGS, so the inventory-control-equals-valuation gate stays
- * green on BOTH sides being equally wrong - inventoryControlDoesNotMatchValuation above cannot
- * see this. This detector asks a different question: for a store that has opted into POS-driven
- * consumption (it has at least one active pos_item_map), did a VERIFIED sales day get a
- * FINALIZED pull?
- *
- * Bounded to the last 14 days (read-cost discipline) - an older gap is still real but is no
- * longer this detector's job to nag about forever; it becomes a standing data-quality fact for
- * the daily review to log once, not a permanent hard finding.
- */
-export async function posUsagePullNotRun(tx: Tx, orgId: string, asOf?: string): Promise<DetectedFinding[]> {
-  // `asOf` (a Manila business date) lets a test pin "today"; production passes nothing and the database clock is used.
-  const today = asOf ? sql`${asOf}::date` : MANILA_TODAY;
-  const rows = (await tx.execute(sql`
-    select d.store_id::text as store_id, s.name as store_name,
-           count(*)::int as n, min(d.business_date)::text as oldest
-      from sales_days d
-      join stores s on s.id = d.store_id
-     where d.org_id = ${orgId}
-       and d.status = 'verified'
-       and d.business_date >= (${today} - 14)
-       and exists (select 1 from pos_item_maps m where m.store_id = d.store_id and m.status = 'active')
-       and not exists (
-         select 1 from pos_usage_pulls p where p.sales_day_id = d.id and p.status = 'finalized'
-       )
-     group by d.store_id, s.name
-  `)) as unknown as { store_id: string; store_name: string; n: number; oldest: string }[];
-
-  return rows.map((r) => ({
-    kind: 'posUsagePullNotRun',
-    key: `posUsagePullNotRun:${r.store_id}`,
-    storeId: r.store_id,
-    severity: 'hard' as const,
-    detail:
-      `${r.store_name} has ${r.n} verified sales day${r.n === 1 ? '' : 's'} with no finalized POS ` +
-      `usage pull, the oldest from ${r.oldest}. Stock that was sold but never consumed here means ` +
-      'its cost never reached COGS, so gross margin looks better than it is until the next ' +
-      'physical count explains the gap as shrinkage.',
-  }));
-}
-
-/**
  * Same words as the domain's `humanDate` ("Jan 10, 2027"): a repo may not import the domain (ADR-004), so this applies
  * the very formatter `humanDate` wraps (`@shareat/core/datetime`'s `formatBusinessDateTime`, `dateStyle: 'medium'`
  * over the date's own Manila midnight) - one formatter, not a copy. Money is `peso` above (`@shareat/core/money`).
@@ -1955,23 +1912,6 @@ export async function posDayFeedDrift(tx: Tx, orgId: string): Promise<DetectedFi
         `(${peso(money(r.paidNow))} in total either way). Post a correction from the day's page.`
       : `${r.storeName}'s POS figures for ${humanDay(r.businessDate)} changed after the day was posted: ` +
         `${peso(money(r.paidThen))} paid then, ${peso(money(r.paidNow))} now. Post a correction from the day's page.`,
-  }));
-}
-
-/**
- * T-375 S6 (R10, S5L-R): a usage pull with ANY finalized section whose pinned sold items are older than a newer
- * `sold_items` feed that differs in the items projection. Fixed by voiding the pull and pulling again, never by a correction.
- */
-export async function posDaySoldItemsDrift(tx: Tx, orgId: string): Promise<DetectedFinding[]> {
-  const rows = await posV1Repo.soldItemsDrift(tx, orgId);
-  return rows.map((r) => ({
-    kind: 'posDaySoldItemsDrift',
-    key: `posDaySoldItemsDrift:${r.pullId}`,
-    storeId: r.storeId,
-    severity: 'hard' as const,
-    detail:
-      `${r.storeName}: POS's sold items for ${humanDay(r.businessDate)} changed after usage was posted. ` +
-      'Void the POS usage pull and pull it again; the new pull reads the latest check.',
   }));
 }
 
@@ -2235,9 +2175,10 @@ export async function advanceUnliquidated(tx: Tx, orgId: string, thresholdDays =
 /**
  * ⚠️ **Corrected from the phase-6 plan's department-aware framing.** `departments` carries no
  * store roster and no store↔department linking table, so "which departments does this store
- * have" cannot be derived. This instead covers `posUsagePullNotRun`'s exact complement: a store
- * with NO active `pos_item_maps` — so that detector's own gate never looks at it — that verified a
- * sales day and recorded not one single usage entry of any kind.
+ * have" cannot be derived. This instead asks: a store that verified a sales day and recorded not
+ * one single usage entry of any kind. T-685: the POS v1 item-mapping gate is gone (no store runs
+ * ERP v2 with POS v1); a store-day that has per-sale stock movements (the POS v2 sale lowered stock
+ * itself, T-673) is NOT missing usage and is skipped.
  */
 export async function usageRecordMissing(tx: Tx, orgId: string): Promise<DetectedFinding[]> {
   const rows = (await tx.execute(sql`
@@ -2247,7 +2188,11 @@ export async function usageRecordMissing(tx: Tx, orgId: string): Promise<Detecte
       join stores s on s.id = d.store_id
      where d.org_id = ${orgId}
        and d.status = 'verified'
-       and not exists (select 1 from pos_item_maps m where m.store_id = d.store_id and m.status = 'active')
+       and not exists (
+         select 1 from stock_movements sm
+          where sm.org_id = d.org_id and sm.store_id = d.store_id and sm.source_type = 'pos_sale_line'
+            and (sm.moved_at at time zone 'Asia/Manila')::date = d.business_date
+       )
        and not exists (
          select 1 from stock_usage_records u
           where u.store_id = d.store_id and u.kind = 'usage' and u.used_on = d.business_date

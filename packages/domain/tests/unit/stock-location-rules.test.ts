@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertUsageSource,
   defaultsToClear,
   normaliseRole,
   resolveReceivingLocation,
@@ -56,31 +55,6 @@ describe('resolveReceivingLocation — where an undecided line parks', () => {
   it('returns null only when there is genuinely nowhere to put it', () => {
     expect(resolveReceivingLocation([])).toBeNull();
     expect(resolveReceivingLocation([loc({ id: 'X', status: 'inactive' })])).toBeNull();
-  });
-});
-
-describe('assertUsageSource — a storage room can never drain stock', () => {
-  it('⛔ refuses a storage room', () => {
-    const result = assertUsageSource(loc({ id: 'STK', role: 'storage' }));
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.reason).toContain('storage');
-  });
-
-  it('allows an operating room', () => {
-    expect(assertUsageSource(loc({ id: 'KIT', role: 'operating' })).ok).toBe(true);
-  });
-
-  it('⛔ refuses an inactive room even when its role is operating', () => {
-    // A retired kitchen is not a usage source. The role says what it WAS for; the status says
-    // whether it is still in play, and both have to hold.
-    expect(assertUsageSource(loc({ id: 'KIT', role: 'operating', status: 'inactive' })).ok).toBe(
-      false,
-    );
-  });
-
-  it('⛔ refuses the Receiving room, which is a parking spot and not a kitchen', () => {
-    expect(assertUsageSource(loc({ id: 'RCV', purpose: 'receiving' })).ok).toBe(false);
   });
 });
 

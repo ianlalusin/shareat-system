@@ -34,7 +34,6 @@ export const DESTRUCTIVE_TARGETS = {
   ar_collection: { table: 'ar_collections', store: sql`t.store_id` },
   recurring_expense: { table: 'recurring_expenses', store: sql`t.store_id` },
   fixed_asset: { table: 'fixed_assets', store: sql`t.store_id` },
-  pos_usage_pull: { table: 'pos_usage_pulls', store: sql`t.store_id` },
   production_record: { table: 'production_records', store: sql`t.store_id` },
   supplier_return: { table: 'supplier_returns', store: sql`t.store_id` },
   stock_transfer: { table: 'stock_transfers', store: sql`t.store_id` },

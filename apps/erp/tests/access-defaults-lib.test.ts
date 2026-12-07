@@ -120,8 +120,8 @@ describe('L1 — gridCapabilityGroups: area order, exactly-91-once, and the 76/1
     const rendered = groups.flatMap((g) => g.areas.flatMap((a) => a.capabilities.map((c) => c.capability)));
     // T-512 (T-511 S5c, 6 Nov 2026): 110 -> 111 (manage_business_rules, org, offerable to a position), re-measured.
     // T-524: 111 -> 114 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads, store), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
-    expect(rendered.length).toBe(120); // T-654: +manage_social_channels (org), +reply_social_messages (store), both offerable to a position; T-641: +use_ask_erp (org, books, offerable to a position); T-524: +3 store; T-511 S2a: +3 store; T-193 S3: +remit_statutory (org); T-464: +pair_pos_tablet; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document; T-190: +manage_payroll_rates (org) // T-584: +3 (manage_document_templates org; issue_documents, view_documents store).
-    expect(new Set(rendered).size, 'no capability appears twice').toBe(120);
+    expect(rendered.length).toBe(121); // T-678: +record_salary_advance (store). T-654: +manage_social_channels (org), +reply_social_messages (store), both offerable to a position; T-641: +use_ask_erp (org, books, offerable to a position); T-524: +3 store; T-511 S2a: +3 store; T-193 S3: +remit_statutory (org); T-464: +pair_pos_tablet; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document; T-190: +manage_payroll_rates (org) // T-584: +3 (manage_document_templates org; issue_documents, view_documents store).
+    expect(new Set(rendered).size, 'no capability appears twice').toBe(121);
     expect(rendered).not.toContain('add_menu_item');
   });
 
@@ -131,7 +131,7 @@ describe('L1 — gridCapabilityGroups: area order, exactly-91-once, and the 76/1
     const countFor = (scope: (typeof SCOPE_ORDER)[number]) =>
       groups.find((g) => g.scope === scope)!.areas.reduce((n, a) => n + a.capabilities.length, 0);
     // T-524: store 88 -> 91 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
-    expect(countFor('store')).toBe(94); // T-654: +reply_social_messages; T-524: +3; T-511 S2a: +3; T-464: +pair_pos_tablet; T-402 S1b: +view_activity_log; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document
+    expect(countFor('store')).toBe(95); // T-678: +record_salary_advance; T-654: +reply_social_messages; T-524: +3; T-511 S2a: +3; T-464: +pair_pos_tablet; T-402 S1b: +view_activity_log; T-424: +approve_pos_correction; T-434: +view_staff_signature; T-436: +view_leave_document
     // T-512 (6 Nov 2026): org 22 -> 23 (manage_business_rules), re-measured.
     expect(countFor('org')).toBe(26); // T-654: +manage_social_channels; T-641: +use_ask_erp; T-193 S3: +remit_statutory; T-402 S1b: +view_activity_log_restricted; T-190: +manage_payroll_rates
   });
