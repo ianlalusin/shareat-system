@@ -184,3 +184,4 @@ export * from './franchise';
 export * from './ai-hub';
 export * from './social';
 export * from './menu-sold-out';
+export * from './person-capability-blocks';

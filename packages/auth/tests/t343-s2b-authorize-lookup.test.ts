@@ -38,6 +38,8 @@ vi.mock('@shareat/db', () => ({
   },
   organizationsRepo: { identityOf: (...args: unknown[]) => identityOf(...args) },
   storesRepo: { getById: (...args: unknown[]) => getById(...args) },
+  // T-688: authorize() now reads the person's blocks once, after the role; nobody is blocked in this fixture.
+  personCapabilityBlocksRepo: { hasActiveBlock: async () => false, activeBlocksForPerson: async () => [] },
 }));
 
 vi.mock('@shareat/core/logger', () => ({

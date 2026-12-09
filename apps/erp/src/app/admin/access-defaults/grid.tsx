@@ -2,7 +2,9 @@ import { retireStorePositionAction, toggleDefaultAction } from './actions';
 import {
   areaOnCount,
   overlapDisclosure,
+  blockedCellKey,
   type ActiveDefaultsByPosition,
+  type BlockedPeopleByCell,
   type GridAreaGroup,
   type GridPosition,
   type GridScopeGroup,
@@ -10,6 +12,30 @@ import {
 } from './lib';
 import { capabilityTitle, type Capability } from '@shareat/auth';
 import { ConfirmDestructive } from '@/components/ui';
+
+/**
+ * T-688 R5 - "1 person blocked" under a default that has people blocked from it. One person: the words are the link to that person's Permissions. Several: the count opens the list.
+ * 24px+ tap targets (`min-h-6`), the touch floor this screen's other small controls clear.
+ */
+function BlockedNote({ people }: { people: ReadonlyArray<{ personId: string; displayName: string }> | undefined }) {
+  if (!people || people.length === 0) return null;
+  const link = (p: { personId: string; displayName: string }, text: string) => (
+    <a key={p.personId} href={`/admin/users/${p.personId}#permissions`} className="inline-flex min-h-6 items-center text-xs font-medium text-warning-ink underline underline-offset-2">
+      {text}
+    </a>
+  );
+  if (people.length === 1) return <p className="mt-2">{link(people[0]!, '1 person blocked')}</p>;
+  return (
+    <details className="mt-2">
+      <summary className="inline-flex min-h-6 cursor-pointer items-center text-xs font-medium text-warning-ink">{people.length} people blocked</summary>
+      <ul>
+        {people.map((p) => (
+          <li key={p.personId}>{link(p, p.displayName)}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 // -------------------------------------------------------------------------------------------
 // One immediate toggle per cell. Safe to render twice (desktop + mobile) — see actions.ts.
@@ -124,6 +150,7 @@ export function DesktopGrid({
   groups,
   activeDefaults,
   overlapCounts,
+  blockedPeople,
   openCapability,
 }: {
   storeId: string;
@@ -131,6 +158,7 @@ export function DesktopGrid({
   groups: readonly GridScopeGroup[];
   activeDefaults: ActiveDefaultsByPosition;
   overlapCounts: OverlapCountsByPosition;
+  blockedPeople?: BlockedPeopleByCell;
   /** Amendment A1 — reopen the area a toggle's redirect landed on. Undefined/no match ⇒ every
    *  area stays closed, byte-identical to before this prop existed (contract point 4). */
   openCapability?: Capability;
@@ -228,6 +256,7 @@ export function DesktopGrid({
                                 {disclosure && (
                                   <p className="mt-1 text-xs font-medium text-warning-ink">{disclosure}</p>
                                 )}
+                                {active && <BlockedNote people={blockedPeople?.get(blockedCellKey(p.id, cell.capability))} />}
                               </td>
                             );
                           })}
@@ -258,6 +287,7 @@ export function MobileSections({
   groups,
   activeDefaults,
   overlapCounts,
+  blockedPeople,
   openCapability,
   openPositionId,
 }: {
@@ -266,6 +296,7 @@ export function MobileSections({
   groups: readonly GridScopeGroup[];
   activeDefaults: ActiveDefaultsByPosition;
   overlapCounts: OverlapCountsByPosition;
+  blockedPeople?: BlockedPeopleByCell;
   /** Amendment A1 — same reopen contract as `DesktopGrid.openCapability`, but scoped to the one
    *  position section named by `openPositionId`: other positions' copies of that same area stay
    *  closed. Undefined/no match ⇒ falls back to today's default (first position open). */
@@ -337,6 +368,7 @@ export function MobileSections({
                                     {disclosure && (
                                       <p className="mt-2 text-xs font-medium text-warning-ink">{disclosure}</p>
                                     )}
+                                    {active && <BlockedNote people={blockedPeople?.get(blockedCellKey(p.id, cell.capability))} />}
                                   </div>
                                 );
                               })}

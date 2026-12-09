@@ -62,3 +62,13 @@ export const ADMIN_UNLINK_RULES = defineFieldRules('admin.unlinkCredential', {
 export const ADMIN_LINK_FIREBASE_RULES = defineFieldRules('admin.linkFirebase', {
   uid: { label: 'The Firebase uid', kind: 'text' },
 });
+
+/** T-688: turn ONE permission off for ONE person. The reason (8 to 200 characters) goes into the activity log and shows on their screen. */
+export const ADMIN_BLOCK_CAPABILITY_RULES = defineFieldRules('admin.blockCapability', {
+  reason: { label: 'The reason', kind: 'text', min: 8, max: 200 },
+});
+
+/** T-688: turn it back on. A reason is mandatory, the same as every other change to someone's access. */
+export const ADMIN_UNBLOCK_CAPABILITY_RULES = defineFieldRules('admin.unblockCapability', {
+  reason: { label: 'The reason', kind: 'text', max: 200 },
+});

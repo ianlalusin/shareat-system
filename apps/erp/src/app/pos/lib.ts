@@ -1,7 +1,7 @@
 /**
  * T-526 - the two server-side questions the /pos pages and layout ask. Reads only; the write gates stay in the domain (`authorize()`).
  */
-import { heldCapabilities, resolvePosTablet, type Actor, type Capability, type PosTabletIdentity } from '@shareat/auth';
+import { heldCapabilities, isBlockedFor, resolvePosTablet, type Actor, type Capability, type PosTabletIdentity } from '@shareat/auth';
 import { personsRepo, posV2Repo, type Tx } from '@shareat/db';
 // ⛔ From the CHOKEPOINT, not from `@shareat/db` (T-261 B6): the org-principalled transaction.
 import { withOrgPrincipal } from '../expenses/lib';
@@ -51,6 +51,8 @@ export async function storeRefused(actor: Actor, requested: string | undefined, 
   }));
   const { storeId, refused } = effectiveStore(pairing, requested);
   if (refused) return true;
+  // T-688 audit M2: a per-person block at THIS store closes the page, paired tablet or not (an admin or a paired tablet otherwise never reaches the `stores` check above).
+  if (storeId && (await withOrgPrincipal(actor.orgId, (tx) => isBlockedFor(tx, actor.orgId, actor.personId, capability, storeId)))) return true;
   // Paired: the pairing's store is the store; a lost grant there shows as the state poll's 403 banner. No `?storeId`: nothing to check.
   return !pairing && !!storeId && !stores.some((st) => st.id === storeId);
 }
@@ -59,7 +61,8 @@ export async function storeRefused(actor: Actor, requested: string | undefined, 
  * T-526b - where a person who may NOT open Orders (no `record_sale`) goes instead of seeing the refusal: their first POS tab, Kitchen before Refills
  * (the same order as the sign-in landing). Null when they hold neither, so the refusal still shows. Reads only; each target page still gates itself.
  */
-export async function firstOtherPosTab(actor: Actor): Promise<'/pos/kitchen' | '/pos/refills' | null> {
-  const held = await withOrgPrincipal(actor.orgId, (tx) => heldCapabilities(tx, actor));
+export async function firstOtherPosTab(actor: Actor, atStoreId?: string): Promise<'/pos/kitchen' | '/pos/refills' | null> {
+  // T-688 audit M2: the store the person is working at, so a store-blocked tab is not offered as the landing.
+  const held = await withOrgPrincipal(actor.orgId, (tx) => heldCapabilities(tx, actor, atStoreId));
   return held.has('serve_pos_ticket') ? '/pos/kitchen' : held.has('request_pos_refill') ? '/pos/refills' : null;
 }
