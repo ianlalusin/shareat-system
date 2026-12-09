@@ -276,6 +276,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/licensees/sales/views.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/loans/[id]/page.tsx",
     "tables": 1,
     "sharedTables": 0,
