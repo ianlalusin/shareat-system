@@ -7,8 +7,9 @@ import { Input } from '../src/components/ui/Input';
 const read = (path: string) => readFileSync(path, 'utf8');
 describe('T-452 compact card field groups', () => {
   it('offers the shared paired layout without a nested form', () => {
+    // T-691: 'pairs' is an alias of the one track grid (a record card narrower than 40rem is one track, wider is 3-4).
     const html = renderToStaticMarkup(createElement(FormGrid, { layout: 'pairs' } as never, 'fields'));
-    expect(html).toContain('erp-form-pairs-grid'); expect(html).not.toContain('<form');
+    expect(html).toContain('erp-form-tracks'); expect(html).not.toContain('<form');
   });
   // T-448 merge: the hint is now a (?) HelpTip beside the label (before the control), so a neighbouring control lines up on the control row.
   it('puts help in the label row and keeps the short label separate', () => {

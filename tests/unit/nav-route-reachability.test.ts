@@ -177,6 +177,7 @@ const UNLINKED_BY_DESIGN: Record<string, string> = {
   '/pos/reservations': 'full-screen POS, reached from tablet sign-in or the ERP button; never a sidebar link',
   '/pos/till': 'full-screen POS, reached from tablet sign-in or the ERP button; never a sidebar link',
   '/dev/kit': 'T-674 S0: the development-only UI kit page (404 in production); linked from nowhere on purpose, opened by typing the address.',
+  '/dev/form-grid': 'T-691 S1: the development-only form-layout fixture the browser layout test opens (404 in production); linked from nowhere on purpose.',
   '/sign-in':
     'Reached by redirect when there is no session. `nav.tsx` renders nothing without one, so a ' +
     'nav entry pointing here could never be shown to anybody who needed it.',

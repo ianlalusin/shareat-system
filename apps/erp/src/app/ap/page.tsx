@@ -6,7 +6,7 @@ import { recordInvoiceAction } from './actions';
 import { apStoreIds, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
+import { Badge, Button, Field, FieldGroup, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
 import { CheckedForm, RuleCheck } from '@/components/forms';
 import { buildSupplierFacts } from '@shareat/domain/business-rules';
 import { InvoiceNumberCheck } from './InvoiceNumberCheck';
@@ -72,85 +72,95 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
             size="lg"
           >
             <CheckedForm rules={SUPPLIER_INVOICE_LOG_RULES} action={recordInvoiceAction} className="space-y-4">
-              <FormSection title="Invoice document">
-                <FormGrid layout="fields">
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.storeId} label="Store">
-                    <Select {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.storeId)} defaultValue="" className="w-full">
-                      <option value="" disabled>Choose…</option>
-                      {stores.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </Select>
-                  </Field>
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.supplierId} label="Supplier">
-                    <Select {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.supplierId)} defaultValue="" className="w-full">
+              {/* T-691: one FormGrid, four sections on shared column lines. Busiest first: who, the number, the dates; amounts; tax; the photo last. */}
+              <FormGrid>
+                <FormSection title="Invoice document">
+                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.supplierId} label="Supplier" size="M">
+                    <Select {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.supplierId)} defaultValue="">
                       <option value="" disabled>Choose…</option>
                       {suppliers.map((s) => (
                         <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </Select>
                   </Field>
-                  <Field width="code" label="Invoice no." hint="Optional.">
-                    <Input name="invoiceNo" className="w-full" />
+                  <FieldGroup>
+                    <Field rule={SUPPLIER_INVOICE_LOG_RULES.storeId} label="Store" size="S">
+                      <Select {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.storeId)} defaultValue="">
+                        <option value="" disabled>Choose…</option>
+                        {stores.map((s) => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field size="S" label="Invoice no." hint="Optional.">
+                      <Input name="invoiceNo" />
+                    </Field>
+                  </FieldGroup>
+                  <FieldGroup>
+                    <Field rule={SUPPLIER_INVOICE_LOG_RULES.invoiceDate} size="S" label="Invoice date">
+                      <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.invoiceDate)} type="date" defaultValue={today()} />
+                    </Field>
+                    <Field rule={SUPPLIER_INVOICE_LOG_RULES.dueDate} size="S" label="Due date" hint="Leave blank to use the supplier's terms.">
+                      <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.dueDate)} type="date" />
+                    </Field>
+                  </FieldGroup>
+                  <RuleCheck id="ap.invoice.supplierActive" facts={supplierFacts} />
+                  <InvoiceNumberCheck supplierNames={supplierNames}>
+                    <RuleCheck id="ap.invoice.duplicateNumber" />
+                  </InvoiceNumberCheck>
+                  <RuleCheck id="ap.invoice.dueNotBeforeInvoice" />
+                </FormSection>
+                <FormSection title="Amounts">
+                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.totalAmount} size="S" label="Total amount">
+                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.totalAmount)} placeholder="0.00" />
                   </Field>
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.totalAmount} width="short" label="Total amount">
-                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.totalAmount)} placeholder="0.00" className="w-full" />
+                  <FieldGroup>
+                    <Field rule={SUPPLIER_INVOICE_LOG_RULES.deliveryFee} size="S" label="Delivery fee" hint="Optional. Part of the total above, added to the items' cost; not a line.">
+                      <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.deliveryFee)} placeholder="0.00" />
+                    </Field>
+                    <Field rule={SUPPLIER_INVOICE_LOG_RULES.otherFees} size="S" label="Other fees" hint="Optional. Part of the total above, added to the items' cost; not a line.">
+                      <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.otherFees)} placeholder="0.00" />
+                    </Field>
+                  </FieldGroup>
+                  <RuleCheck id="ap.invoice.feesNotOverTotal" />
+                </FormSection>
+                <FormSection title="Tax details">
+                  <FieldGroup>
+                    <Field size="S" label="Official receipt?">
+                      <Select name="isOfficialReceipt" defaultValue="">
+                        <option value="">Supplier&apos;s usual</option>
+                        <option value="yes">Yes</option>
+                        <option value="no">No</option>
+                      </Select>
+                    </Field>
+                    <Field size="S" label="VAT type">
+                      <Select name="vatType" defaultValue="supplier_default">
+                        <option value="supplier_default">Supplier&apos;s usual</option>
+                        <option value="vatable">Vatable</option>
+                        <option value="zero_rated">Zero-rated</option>
+                        <option value="exempt">Exempt</option>
+                        <option value="non_vat">Non-VAT</option>
+                      </Select>
+                    </Field>
+                  </FieldGroup>
+                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.vatAmount} size="S" label="VAT amount (as printed)" hint="Type the VAT shown on the paper. Only for a vatable bill.">
+                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.vatAmount)} placeholder="0.00" />
                   </Field>
-                </FormGrid>
-                <RuleCheck id="ap.invoice.supplierActive" facts={supplierFacts} />
-                <InvoiceNumberCheck supplierNames={supplierNames}>
-                  <RuleCheck id="ap.invoice.duplicateNumber" />
-                </InvoiceNumberCheck>
-                <FormGrid layout="fields">
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.deliveryFee} width="short" label="Delivery fee" hint="Optional. Part of the total above, added to the items' cost; not a line.">
-                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.deliveryFee)} placeholder="0.00" className="w-full" />
+                  <RuleCheck id="ap.invoice.vat" facts={supplierFacts} />
+                </FormSection>
+                <FormSection title="Receipt evidence">
+                  <Field
+                    size="L"
+                    label="Photo of the receipt"
+                    hint="Required before it can be verified. Upload the actual photo — a link or a typed reference is not evidence."
+                  >
+                    {/* T-441: one upload control. The photo is shrunk (T-296), sent on pick with real progress, and claimed when the invoice is saved. */}
+                    <div className="erp-photo-strip">
+                      <PhotoUpload name="receiptPhoto" purpose="receipt_photo" label="Receipt photo" storeField="storeId" />
+                    </div>
                   </Field>
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.otherFees} width="short" label="Other fees" hint="Optional. Part of the total above, added to the items' cost; not a line.">
-                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.otherFees)} placeholder="0.00" className="w-full" />
-                  </Field>
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.invoiceDate} width="date" label="Invoice date">
-                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.invoiceDate)} type="date" defaultValue={today()} className="w-full" />
-                  </Field>
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.dueDate} width="date" label="Due date" hint="Leave blank to use the supplier's terms.">
-                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.dueDate)} type="date" className="w-full" />
-                  </Field>
-                </FormGrid>
-                <RuleCheck id="ap.invoice.dueNotBeforeInvoice" />
-                <RuleCheck id="ap.invoice.feesNotOverTotal" />
-              </FormSection>
-              <FormSection title="Tax details">
-                <FormGrid layout="fields">
-                  <Field label="Official receipt?">
-                    <Select name="isOfficialReceipt" defaultValue="" className="w-full">
-                      <option value="">Supplier&apos;s usual</option>
-                      <option value="yes">Yes</option>
-                      <option value="no">No</option>
-                    </Select>
-                  </Field>
-                  <Field label="VAT type">
-                    <Select name="vatType" defaultValue="supplier_default" className="w-full">
-                      <option value="supplier_default">Supplier&apos;s usual</option>
-                      <option value="vatable">Vatable</option>
-                      <option value="zero_rated">Zero-rated</option>
-                      <option value="exempt">Exempt</option>
-                      <option value="non_vat">Non-VAT</option>
-                    </Select>
-                  </Field>
-                  <Field rule={SUPPLIER_INVOICE_LOG_RULES.vatAmount} width="short" label="VAT amount (as printed)" hint="Type the VAT shown on the paper. Only for a vatable bill.">
-                    <Input {...nativeAttrs(SUPPLIER_INVOICE_LOG_RULES.vatAmount)} placeholder="0.00" className="w-full" />
-                  </Field>
-                </FormGrid>
-                <RuleCheck id="ap.invoice.vat" facts={supplierFacts} />
-              </FormSection>
-              <FormSection title="Receipt evidence">
-                <Field
-                  label="Photo of the receipt"
-                  hint="Required before it can be verified. Upload the actual photo — a link or a typed reference is not evidence."
-                >
-                  {/* T-441: one upload control. The photo is shrunk (T-296), sent on pick with real progress, and claimed when the invoice is saved. */}
-                  <PhotoUpload name="receiptPhoto" purpose="receipt_photo" label="Receipt photo" storeField="storeId" />
-                </Field>
-              </FormSection>
+                </FormSection>
+              </FormGrid>
               <DialogActions>
                 <Button type="submit" variant="primary">Log invoice</Button>
               </DialogActions>
