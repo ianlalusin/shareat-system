@@ -19,7 +19,7 @@ import {
   type FieldRule,
 } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Textarea } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Textarea, Field, FormGrid } from '@/components/ui';
 import { typedFor } from '@/lib/keep-typing';
 import { ASSET_EDIT, ASSET_EDIT_FIELD_IDS } from '../typed-forms';
 import { NAV_LINK } from '@/components/action-link';
@@ -138,11 +138,11 @@ export default async function AssetDetailPage({
                     Changing the life or interval affects periods not yet posted. Entries already posted are history and are not rewritten.
                   </p>
                 </div>
-                <Field label="Name" rule={ASSET_TERMS_RULES.name}>
+                <FormGrid>
+                <Field label="Name" size="M" rule={ASSET_TERMS_RULES.name}>
                   <Input {...nativeAttrs(ASSET_TERMS_RULES.name)} id={ASSET_EDIT_FIELD_IDS.name} defaultValue={asset.name} className="w-full" />
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Category">
+                  <Field label="Category" size="S">
                     <Select id={ASSET_EDIT_FIELD_IDS.category} name="category" defaultValue={asset.category} className="w-full">
                       {ASSET_CATEGORIES.map((c) => (
                         <option key={c} value={c}>
@@ -151,7 +151,7 @@ export default async function AssetDetailPage({
                       ))}
                     </Select>
                   </Field>
-                  <Field label="Useful life (months)" rule={ASSET_TERMS_RULES.usefulLifeMonths}>
+                  <Field label="Useful life (months)" size="S" rule={ASSET_TERMS_RULES.usefulLifeMonths}>
                     <input
                       {...nativeAttrs(ASSET_TERMS_RULES.usefulLifeMonths)}
                       id={ASSET_EDIT_FIELD_IDS.usefulLifeMonths}
@@ -159,7 +159,7 @@ export default async function AssetDetailPage({
                       className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
                     />
                   </Field>
-                  <Field label="Interval">
+                  <Field label="Interval" size="S">
                     <Select id={ASSET_EDIT_FIELD_IDS.interval} name="interval" defaultValue={asset.interval} className="w-full">
                       {(['monthly', 'quarterly', 'semiannual', 'annually'] as const).map((i) => (
                         <option key={i} value={i}>
@@ -168,13 +168,13 @@ export default async function AssetDetailPage({
                       ))}
                     </Select>
                   </Field>
-                  <Field label="Salvage value" rule={ASSET_TERMS_RULES.salvageValue}>
+                  <Field label="Salvage value" size="S" rule={ASSET_TERMS_RULES.salvageValue}>
                     <Input {...nativeAttrs(ASSET_TERMS_RULES.salvageValue)} id={ASSET_EDIT_FIELD_IDS.salvageValue} defaultValue={asset.salvageValue ?? ''} className="w-full" />
                   </Field>
-                </div>
-                <Field label="Notes">
+                <Field label="Notes" size="L">
                   <Textarea name="notes" rows={2} defaultValue={asset.notes ?? ''} className="w-full" />
                 </Field>
+                </FormGrid>
               </section>
 
               <section aria-labelledby="edit-in-service" className="space-y-4">
@@ -185,21 +185,21 @@ export default async function AssetDetailPage({
                   </p>
                 </div>
                 {/* A select, not radios: a native radio's box is unresolvable-by-construction for the touch-target sweep (Ian's ruling 6.1, T-262). */}
-                <Field label="Goes into service">
+                <FormGrid>
+                <Field label="Goes into service" size="M">
                   <Select id={ASSET_EDIT_FIELD_IDS.inServiceMode} name="mode" defaultValue={asset.inServiceSource ?? 'acquired'} className="w-full">
                     <option value="acquired">On the acquisition date ({asset.acquiredOn ? formatBusinessDayLong(asset.acquiredOn) : '—'})</option>
                     <option value="store_opening">When the store opens</option>
                     <option value="set">On a date I choose</option>
                   </Select>
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Date you set" hint="Used only when you choose a date above" rule={ASSET_EDIT_SERVICE_RULES.inServiceOn}>
+                  <Field label="Date you set" size="S" hint="Used only when you choose a date above" rule={ASSET_EDIT_SERVICE_RULES.inServiceOn}>
                     <Input type="date" {...nativeAttrs(ASSET_EDIT_SERVICE_RULES.inServiceOn)} id={ASSET_EDIT_FIELD_IDS.inServiceOn} defaultValue={asset.inServiceOn ?? ''} className="w-full" />
                   </Field>
-                  <Field label="Reason" hint="Needed only if you change the start" rule={ASSET_EDIT_SERVICE_RULES.reason}>
+                  <Field label="Reason" size="L" hint="Needed only if you change the start" rule={ASSET_EDIT_SERVICE_RULES.reason}>
                     <Input {...nativeAttrs(ASSET_EDIT_SERVICE_RULES.reason)} id={ASSET_EDIT_FIELD_IDS.reason} defaultValue="" className="w-full" />
                   </Field>
-                </div>
+                </FormGrid>
               </section>
             </div>
           </EditableRecord>
@@ -347,8 +347,8 @@ export default async function AssetDetailPage({
               <CheckedForm rules={ASSET_DISPOSE_RULES} action={disposeAssetAction} className="space-y-3">
                 <input type="hidden" name="assetId" value={asset.id} />
                 <input type="hidden" name="filterStore" value={sp.store ?? ''} />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Disposed on" rule={ASSET_DISPOSE_RULES.disposedOn}>
+                <FormGrid>
+                  <Field label="Disposed on" size="S" rule={ASSET_DISPOSE_RULES.disposedOn}>
                     <Input
                       type="date"
                       {...nativeAttrs(ASSET_DISPOSE_RULES.disposedOn)}
@@ -356,10 +356,10 @@ export default async function AssetDetailPage({
                       className="w-full"
                     />
                   </Field>
-                  <Field label="Reason" hint="Required, so there is a record of why" rule={ASSET_DISPOSE_RULES.reason}>
+                  <Field label="Reason" size="M" hint="Required, so there is a record of why" rule={ASSET_DISPOSE_RULES.reason}>
                     <Input {...nativeAttrs(ASSET_DISPOSE_RULES.reason)} placeholder="Compressor failed" className="w-full" />
                   </Field>
-                </div>
+                </FormGrid>
                 <ConfirmDestructive
                   tier="admin-pin"
                   label="Dispose this asset"
@@ -372,24 +372,6 @@ export default async function AssetDetailPage({
       </div>
       </DetailLayout>
     </Page>
-  );
-}
-
-function Field({ label, hint, rule, children }: { label: string; hint?: string; rule?: FieldRule; children: React.ReactNode }) {
-  const body = (
-    <>      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-neutral-500 dark:text-neutral-400">{hint}</span>}
-    
-    </>
-  );
-  // T-440: a ruled field keeps its label and puts the live helper line OUTSIDE it (never part of the accessible name).
-  if (!rule) return <label className="flex flex-col gap-1">{body}</label>;
-  return (
-    <div>
-      <label className="flex flex-col gap-1">{body}</label>
-      <FieldCheck rule={rule} />
-    </div>
   );
 }
 

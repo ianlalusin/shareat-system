@@ -15,7 +15,7 @@ import {
 } from '@/components/reports/SalesRollupTable';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Input, Select } from '@/components/ui';
+import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 
 export const metadata = { title: 'Sales Rollup — Shareat System' };
 
@@ -79,39 +79,35 @@ export default async function SalesRollupPage({
         </PageDescription>
       </div>
 
-      <form
-        method="GET"
-        action="/reports/sales-rollup"
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId ?? ''}>
-            <option value="">All stores</option>
-            {storeRows.map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">From</span>
-          <Input type="date" name="from" defaultValue={fromDate} />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">To</span>
-          <Input type="date" name="to" defaultValue={toDate} />
-        </label>
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Group by</span>
-          <Select name="groupBy" defaultValue={groupBy}>
-            <option value="day">Day</option>
-            <option value="month">Month</option>
-            <option value="store">Store</option>
-          </Select>
-        </label>
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
+      <form method="GET" action="/reports/sales-rollup" className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
+        <FormGrid>
+          <Field label="Store" size="M">
+            <Select name="store" defaultValue={storeId ?? ''} className="w-full">
+              <option value="">All stores</option>
+              {storeRows.map((s) => (
+                <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="From" size="S">
+            <Input type="date" name="from" defaultValue={fromDate} className="w-full" />
+          </Field>
+          <Field label="To" size="S">
+            <Input type="date" name="to" defaultValue={toDate} className="w-full" />
+          </Field>
+          <Field label="Group by" size="S">
+            <Select name="groupBy" defaultValue={groupBy} className="w-full">
+              <option value="day">Day</option>
+              <option value="month">Month</option>
+              <option value="store">Store</option>
+            </Select>
+          </Field>
+        </FormGrid>
+        <DialogActions>
+          <Button type="submit" variant="primary">
+            Apply
+          </Button>
+        </DialogActions>
       </form>
 
       <div className="flex items-center justify-between gap-4">

@@ -11,7 +11,7 @@
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useMemo, useState } from 'react';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
-import { Banner, Dialog } from '@/components/ui';
+import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
 import { enqueue } from '@/lib/pos-device';
 import { printLines } from '@/lib/pos-print/adapter';
 import { formatDepositSlip } from '@/lib/pos-print';
@@ -254,15 +254,29 @@ export function Reservations() {
 
       <Dialog open={sheet?.kind === 'new'} onClose={close} title="New reservation" description="Hold a table for a customer." size="md">
         <div className="flex flex-col gap-3">
-          <input className={FIELD} aria-label="Customer name" placeholder="Customer name" value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} />
-          <input className={FIELD} aria-label="Phone number" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.slice(0, 30))} />
-          <input className={FIELD} aria-label="Party size" placeholder="Guests" value={party} onChange={(e) => setParty(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-          <input className={FIELD} aria-label="Date and time" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
-          <input className={FIELD} aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} />
+          <FormGrid>
+            <Field label="Customer name" size="M">
+              <input className={FIELD} aria-label="Customer name" placeholder="Customer name" value={name} onChange={(e) => setName(e.target.value.slice(0, 60))} />
+            </Field>
+            <Field label="Guests" size="S">
+              <input className={FIELD} aria-label="Party size" placeholder="Guests" value={party} onChange={(e) => setParty(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+            </Field>
+            <Field label="Phone (optional)" size="S">
+              <input className={FIELD} aria-label="Phone number" placeholder="Phone (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value.slice(0, 30))} />
+            </Field>
+            <Field label="Date and time" size="M">
+              <input className={FIELD} aria-label="Date and time" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+            </Field>
+            <Field label="Note (optional)" size="L">
+              <input className={FIELD} aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value.slice(0, 200))} />
+            </Field>
+          </FormGrid>
           {problem ? <Banner tone="error">{problem}</Banner> : null}
-          <button type="button" className={PRIMARY} disabled={busy} onClick={saveNew}>
-            Book table
-          </button>
+          <DialogActions>
+            <button type="button" className={PRIMARY} disabled={busy} onClick={saveNew}>
+              Book table
+            </button>
+          </DialogActions>
         </div>
       </Dialog>
 
@@ -279,9 +293,11 @@ export function Reservations() {
             <input className={FIELD} aria-label="Deposit amount" placeholder="Amount (pesos)" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, '').slice(0, 15))} />
             {tender?.kind === 'wallet' ? <input className={FIELD} aria-label="Reference number" placeholder="Reference number" value={reference} onChange={(e) => setReference(e.target.value.slice(0, 40))} /> : null}
             {problem ? <Banner tone="error">{problem}</Banner> : null}
-            <button type="button" className={PRIMARY} disabled={busy} onClick={() => saveDeposit(sheet.r)}>
-              Take deposit
-            </button>
+            <DialogActions>
+              <button type="button" className={PRIMARY} disabled={busy} onClick={() => saveDeposit(sheet.r)}>
+                Take deposit
+              </button>
+            </DialogActions>
           </div>
         ) : null}
       </Dialog>
@@ -333,9 +349,11 @@ export function Reservations() {
             {!isManager ? <input className={FIELD} aria-label="Manager PIN" placeholder="Manager PIN" type="password" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} /> : null}
             {!pos.online ? <Banner tone="warning">{SENTENCES.manager}</Banner> : null}
             {problem ? <Banner tone="error">{problem}</Banner> : null}
-            <button type="button" className={PRIMARY} disabled={busy || !pos.online} onClick={() => saveSettle(sheet.r)}>
-              {heldCents(sheet.r) > 0n ? 'Settle and close' : 'Close reservation'}
-            </button>
+            <DialogActions>
+              <button type="button" className={PRIMARY} disabled={busy || !pos.online} onClick={() => saveSettle(sheet.r)}>
+                {heldCents(sheet.r) > 0n ? 'Settle and close' : 'Close reservation'}
+              </button>
+            </DialogActions>
           </div>
         ) : null}
       </Dialog>

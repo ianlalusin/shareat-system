@@ -225,7 +225,7 @@ export default async function CountSessionPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Save
               </Button>
             </DialogActions>

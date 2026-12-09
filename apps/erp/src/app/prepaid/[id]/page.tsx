@@ -15,7 +15,7 @@ import { CATEGORY_LABEL, STATUS_LABEL, getDetail, peso, thisPeriod } from '../li
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, FormModal, DialogActions } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   PREPAID_MONTH_REVERSE_RULES,
@@ -248,8 +248,8 @@ export default async function PrepaidItemPage({
           >
           <CheckedForm rules={PREPAID_WRITE_OFF_RULES} action={writeOffAction} className="space-y-4">
             <input type="hidden" name="prepaidItemId" value={item.id} />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Date" rule={PREPAID_WRITE_OFF_RULES.writtenOffOn}>
+            <FormGrid>
+              <Field label="Date" size="S" rule={PREPAID_WRITE_OFF_RULES.writtenOffOn}>
                 <Input
                   type="date"
                   {...nativeAttrs(PREPAID_WRITE_OFF_RULES.writtenOffOn)}
@@ -257,10 +257,11 @@ export default async function PrepaidItemPage({
                   className="w-full"
                 />
               </Field>
-              <Field label="Reason" rule={PREPAID_WRITE_OFF_RULES.reason}>
+              <Field label="Reason" size="M" rule={PREPAID_WRITE_OFF_RULES.reason}>
                 <Input {...nativeAttrs(PREPAID_WRITE_OFF_RULES.reason)} defaultValue={sp.reason ?? ''} className="w-full" />
               </Field>
               <Field
+                size="S"
                 label="Refunded"
                 hint={`Leave blank if nothing came back. At most ${peso(item.remaining)}`}
                 rule={PREPAID_WRITE_OFF_RULES.refundAmount}
@@ -271,7 +272,7 @@ export default async function PrepaidItemPage({
                   className="w-full"
                 />
               </Field>
-              <Field label="Refund landed in" hint="Pick the cash or e-wallet account the refund went into.">
+              <Field label="Refund landed in" size="M" hint="Pick the cash or e-wallet account the refund went into.">
                 <Select name="refundAccountCode" defaultValue={sp.refundAccountCode ?? ''} className="w-full">
                   <option value="">Choose an account</option>
                   {savedRefundCode !== '' && !(MONEY_ACCOUNT_CODES as readonly string[]).includes(savedRefundCode) && (
@@ -284,7 +285,7 @@ export default async function PrepaidItemPage({
                   ))}
                 </Select>
               </Field>
-            </div>
+            </FormGrid>
             {/* ⚠️ The trap worth naming on the page: booking the whole remainder as expense AND
                 the refund as income double-counts the cancellation — and the entry still balances,
                 so nothing would catch it. */}
@@ -344,8 +345,9 @@ function Field({
   label,
   hint,
   rule,
-  className,
+  className: classNameProp,
   tone,
+  size,
   children,
 }: {
   label: React.ReactNode;
@@ -353,8 +355,11 @@ function Field({
   rule?: FieldRule;
   className?: string;
   tone?: 'warning';
+  /** T-691: S / M / L tracks when the field sits in a FormGrid. */
+  size?: 'S' | 'M' | 'L';
   children: React.ReactNode;
 }) {
+  const className = [size ? `erp-fs-${size} min-w-0` : '', classNameProp ?? ''].filter(Boolean).join(' ') || undefined;
   const body = (
     <>
       <span className={`text-xs font-medium ${tone === 'warning' ? 'text-warning-ink' : 'text-neutral-600 dark:text-neutral-400'}`}>{label}</span>

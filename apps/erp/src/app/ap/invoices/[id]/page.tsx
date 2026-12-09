@@ -615,7 +615,7 @@ return (
               </>
             )}
             <DialogActions>
-              <SubmitButton variant="secondary" pendingLabel="Saving…">
+              <SubmitButton variant="primary" pendingLabel="Saving…">
                 Record expense
               </SubmitButton>
             </DialogActions>

@@ -11,7 +11,7 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select , FormSection, type FieldProps, DialogActions } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'SC/PWD register — Shareat System' };
@@ -86,96 +86,56 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
         <CheckedForm rules={STATUTORY_DISCOUNT_RECORD_RULES} action={recordStatutoryDiscountAction} className="space-y-4">
           <input type="hidden" name="from" value={carry.from} />
           <input type="hidden" name="to" value={carry.to} />
-          <>
+          <FormGrid>
             <FormSection title="Sale document">
-              <FormGrid layout="fields">
-                <div className="min-w-0">
-                  <Field label="Store" rule={STATUTORY_DISCOUNT_RECORD_RULES.storeId} className="flex flex-col gap-1 text-sm">
-
-                    <Select {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.storeId)}   defaultValue={storeId ?? ''}>
-                      <option value="" disabled>Choose a store</option>
-                      {stores.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </Select>
-                  </Field>
-                </div>
-                <div className="min-w-0 erp-field-date">
-                  <Field label="Date of sale" rule={STATUTORY_DISCOUNT_RECORD_RULES.businessDate} className="flex flex-col gap-1 text-sm">
-
-                    <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.businessDate)} type="date"   defaultValue={to} />
-                  </Field>
-                </div>
-                <div className="min-w-0 erp-field-code">
-                  <Field label="Invoice / OR number" rule={STATUTORY_DISCOUNT_RECORD_RULES.invoiceNumber} className="flex flex-col gap-1 text-sm">
-
-                    <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.invoiceNumber)}   />
-                  </Field>
-                </div>
-              </FormGrid>
+              <Field label="Store" size="M" rule={STATUTORY_DISCOUNT_RECORD_RULES.storeId}>
+                <Select {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.storeId)} defaultValue={storeId ?? ''}>
+                  <option value="" disabled>Choose a store</option>
+                  {stores.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </Select>
+              </Field>
+              <Field size="S" label="Date of sale" rule={STATUTORY_DISCOUNT_RECORD_RULES.businessDate}>
+                <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.businessDate)} type="date" defaultValue={to} />
+              </Field>
+              <Field size="S" label="Invoice / OR number" rule={STATUTORY_DISCOUNT_RECORD_RULES.invoiceNumber}>
+                <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.invoiceNumber)} />
+              </Field>
             </FormSection>
             <FormSection title="Beneficiary">
-              <FormGrid layout="fields">
-                <div className="min-w-0">
-                  <Field label="Discount kind" rule={STATUTORY_DISCOUNT_RECORD_RULES.kind} className="flex flex-col gap-1 text-sm">
-
-                    <Select {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.kind)}   defaultValue="senior">
-                      <option value="senior">Senior citizen (OSCA ID)</option>
-                      <option value="pwd">PWD (PWD ID)</option>
-                    </Select>
-                    <span className="text-xs text-neutral-500">One only — a PWD who is also a senior claims one 20%, not both.</span>
-                  </Field>
-                </div>
-                <div className="min-w-0 erp-field-name">
-                  <Field label="Holder&apos;s name" rule={STATUTORY_DISCOUNT_RECORD_RULES.holderName} className="flex flex-col gap-1 text-sm">
-
-                    <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.holderName)}   />
-                  </Field>
-                </div>
-                <div className="min-w-0 erp-field-code">
-                  <Field label="ID number" rule={STATUTORY_DISCOUNT_RECORD_RULES.idNumber} className="flex flex-col gap-1 text-sm">
-
-                    <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.idNumber)}   />
-                  </Field>
-                </div>
-              </FormGrid>
+              <Field label="Discount kind" size="S" hint="One only: a PWD who is also a senior claims one 20%, not both." rule={STATUTORY_DISCOUNT_RECORD_RULES.kind}>
+                <Select {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.kind)} defaultValue="senior">
+                  <option value="senior">Senior citizen (OSCA ID)</option>
+                  <option value="pwd">PWD (PWD ID)</option>
+                </Select>
+              </Field>
+              <Field size="M" label="Holder&apos;s name" rule={STATUTORY_DISCOUNT_RECORD_RULES.holderName}>
+                <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.holderName)} />
+              </Field>
+              <Field size="S" label="ID number" rule={STATUTORY_DISCOUNT_RECORD_RULES.idNumber}>
+                <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.idNumber)} />
+              </Field>
             </FormSection>
             <FormSection title="Amounts">
-              <FormGrid layout="fields">
-                <div className="min-w-0">
-                  <Field label="Gross amount" rule={STATUTORY_DISCOUNT_RECORD_RULES.grossAmount} className="flex flex-col gap-1 text-sm">
-
-                    <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.grossAmount)}    placeholder="0.00" className="tabular-nums" />
-                  </Field>
-                </div>
-                <div className="min-w-0">
-                  <Field label="Discount granted" rule={STATUTORY_DISCOUNT_RECORD_RULES.discountAmount} className="flex flex-col gap-1 text-sm">
-
-                    <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.discountAmount)}    placeholder="0.00" className="tabular-nums" />
-                  </Field>
-                </div>
-              </FormGrid>
+              <Field label="Gross amount" size="S" rule={STATUTORY_DISCOUNT_RECORD_RULES.grossAmount}>
+                <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.grossAmount)} placeholder="0.00" className="tabular-nums" />
+              </Field>
+              <Field label="Discount granted" size="S" rule={STATUTORY_DISCOUNT_RECORD_RULES.discountAmount}>
+                <Input {...nativeAttrs(STATUTORY_DISCOUNT_RECORD_RULES.discountAmount)} placeholder="0.00" className="tabular-nums" />
+              </Field>
             </FormSection>
             <FormSection title="Sign-off and notes">
-              <FormGrid layout="fields">
-                <div className="min-w-0">
-                  <label className="flex flex-col gap-1 text-sm">
-                    <span className="font-medium">Signatory <span className="font-normal text-neutral-500">(optional)</span></span>
-                    <Input name="signatory" />
-                    <span className="text-xs text-neutral-500">Not required by the regulations — kept if your store&apos;s logbook has the column.</span>
-                  </label>
-                </div>
-                <div className="min-w-0 erp-field-long">
-                  <label className="flex flex-col gap-1 text-sm col-span-full">
-                    <span className="font-medium">Notes <span className="font-normal text-neutral-500">(optional)</span></span>
-                    <Input name="notes" />
-                  </label>
-                </div>
-              </FormGrid>
+              <Field label="Signatory" size="M" hint="Optional. Not required by the regulations: kept if your store's logbook has the column.">
+                <Input name="signatory" />
+              </Field>
+              <Field label="Notes" size="L" hint="Optional.">
+                <Input name="notes" />
+              </Field>
             </FormSection>
-          </>
+          </FormGrid>
           <DialogActions>
-            <SubmitButton pendingLabel="Saving…" className="w-full sm:w-auto">Save</SubmitButton>
+            <SubmitButton pendingLabel="Saving…">Save</SubmitButton>
           </DialogActions>
         </CheckedForm>
         </FormModal>
@@ -205,29 +165,33 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
       <FlashBanner flash={sp} />
 
       {/* ── Filters ──────────────────────────────────────────────────────────────────── */}
-      <form method="GET" className="flex flex-wrap items-end gap-4 rounded border border-neutral-200 p-4 dark:border-neutral-800">
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">Store</span>
-          <Select name="store" defaultValue={storeId ?? ''}>
+      <form method="GET" className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
+        <FormGrid>
+        <Field label="Store" size="M">
+          <Select name="store" defaultValue={storeId ?? ''} className="w-full">
             <option value="">All stores</option>
             {stores.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </Select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">From</span>
-          <Input type="date" name="from" defaultValue={from} />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="font-medium">To</span>
-          <Input type="date" name="to" defaultValue={to} />
-        </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" name="showVoided" value="1" defaultChecked={includeVoided} className="h-5 w-5" />
-          <span>Show voided</span>
-        </label>
-        <Button type="submit">Apply</Button>
+        </Field>
+        <Field label="From" size="S">
+          <Input type="date" name="from" defaultValue={from} className="w-full" />
+        </Field>
+        <Field label="To" size="S">
+          <Input type="date" name="to" defaultValue={to} className="w-full" />
+        </Field>
+        <div className="erp-form-field erp-fs-S min-w-0">
+          <span className="erp-field-label block text-sm font-medium leading-5 text-ink">Voided records</span>
+          <label className="erp-field-control mt-1 flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" name="showVoided" value="1" defaultChecked={includeVoided} className="h-5 w-5" />
+            <span>Show voided</span>
+          </label>
+        </div>
+        </FormGrid>
+        <DialogActions>
+          <Button type="submit" variant="primary">Apply</Button>
+        </DialogActions>
       </form>
 
       {/* ── Summary ──────────────────────────────────────────────────────────────────── */}
@@ -317,9 +281,3 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
   );
 }
 
-function Field({ width, label, hint, rule, children }: FieldProps) {
-  const body = <><span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">{label}</span>{children}{hint && <span className="text-xs text-neutral-500 dark:text-neutral-500">{hint}</span>}</>;
-  const sizing = width ? ` erp-field-${width}` : '';
-  if (!rule) return <label className={`flex min-w-0 flex-col gap-1${sizing}`}>{body}</label>;
-  return <div className={`min-w-0${sizing}`}><label className="flex min-w-0 flex-col gap-1">{body}</label><FieldCheck rule={rule} /></div>;
-}

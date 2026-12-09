@@ -23,7 +23,7 @@ import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { monthName } from '@/lib/format';
-import { Button, ConfirmDestructive, Field, FlashBanner, FormModal, Input, Select, DialogActions } from '@/components/ui';
+import { Button, ConfirmDestructive, Field, FlashBanner, FormGrid, FormModal, Input, Select, DialogActions } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import {
   OWNERS_CLOSE_MONTH_RULES,
@@ -216,7 +216,7 @@ export default async function OwnerPage({
                 <Input type="date" {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions>
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Record contribution
                 </Button>
               </DialogActions>
@@ -241,8 +241,8 @@ export default async function OwnerPage({
             <CheckedForm rules={OWNERS_CLOSE_MONTH_RULES} action={closeMonthAction} className="space-y-4">
               <input type="hidden" name="ownerId" value={owner.id} />
               <input type="hidden" name="month" value={owner.closableMonth} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Month">
+              <FormGrid>
+                <Field label="Month" size="S">
                   <Input
                     disabled
                     value={owner.closableMonth.slice(0, 7)}
@@ -250,6 +250,7 @@ export default async function OwnerPage({
                   />
                 </Field>
                 <Field
+                  size="S"
                   label="Agreed amount"
                   hint={`The books say ${peso(owner.closableAmount)}. Leave it as is to agree.`}
                   rule={OWNERS_CLOSE_MONTH_RULES.acknowledgedAmount}
@@ -260,13 +261,13 @@ export default async function OwnerPage({
                     className="w-full"
                   />
                 </Field>
-                <Field label="Difference because" hint="Required only if your figure differs.">
-                  <Input name="adjustmentReason" className="w-full" />
-                </Field>
-                <Field label="On" rule={OWNERS_CLOSE_MONTH_RULES.on}>
+                <Field label="On" size="S" rule={OWNERS_CLOSE_MONTH_RULES.on}>
                   <Input type="date" {...nativeAttrs(OWNERS_CLOSE_MONTH_RULES.on)} defaultValue={today()} className="w-full" />
                 </Field>
-              </div>
+                <Field label="Difference because" size="L" hint="Required only if your figure differs.">
+                  <Input name="adjustmentReason" className="w-full" />
+                </Field>
+              </FormGrid>
               <DialogActions>
                 <ConfirmDestructive
                   tier="confirm"

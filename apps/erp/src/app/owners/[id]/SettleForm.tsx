@@ -78,7 +78,7 @@ export function SettleForm({
         </Field>
       </div>
       <DialogActions>
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="primary">
           Settle
         </Button>
       </DialogActions>
