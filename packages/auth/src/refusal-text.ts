@@ -126,3 +126,8 @@ export function jobIsElsewhere(capability: Capability, here: { name: string; cod
 
   return `You can't ${CAPABILITY_LABEL[capability]} at ${H} — ${middle}. Ask an admin if you need to do it here too.`;
 }
+
+/** T-688 — an administrator took THIS permission away from THIS person (their position or role may still allow it for everyone else). */
+export function blockedForPerson(capability: Capability): string {
+  return `An administrator turned off ${CAPABILITY_LABEL[capability]} for you. Ask them if you need it back.`;
+}

@@ -10,7 +10,7 @@
  * never a store's sign-in budget, never the manager's own. Committed on its own so it survives the throw.
  *
  * Authority is computed IN FULL on every path (no short-circuit), so what a refusal costs does not say why it refused. Allowed iff:
- *   the PIN is right AND its owner may sign in to the org AND is not a terminal AND (is an active admin OR holds
+ *   the PIN is right AND its owner may sign in to the org AND is not a terminal AND ((is an active admin NOT blocked from it at `erpStoreId` (T-688)) OR holds
  *   `approve_pos_correction` AT `erpStoreId`).
  * EVERY failure reads POS_APPROVAL_REFUSED - one sentence, so the message is not an oracle for "right PIN, wrong person".
  * A capped cashier reads the T-416 cap for EVERY attempt; its sentence says an administrator can clear it on their staff page.
@@ -18,7 +18,7 @@
 import type { Tx } from '@shareat/db';
 import { sessionsRepo, accessRepo, pinAttemptsRepo, franchiseRepo } from '@shareat/db';
 import type { Actor } from './authorize';
-import { can } from './authorize';
+import { can, isBlockedFor } from './authorize';
 import { AuthenticationError } from './errors';
 import { isValidPinFormat, pinLookupHash, verifyPin } from './credentials';
 import { APPROVAL_PIN_CAPPED, DUMMY_SCRYPT_HASH, runChargedPinLookup } from './sessions';
@@ -61,9 +61,11 @@ export async function verifyPosManagerApproval(tx: Tx | null, input: PosApproval
         const owner: Actor = { personId: credential.personId, orgId };
         const isAdmin = await accessRepo.personIsActiveAdmin(lookupTx, orgId, credential.personId);
         const holdsCapability = await can(lookupTx, owner, 'approve_pos_correction', { storeId: erpStoreId });
+        // T-688 audit H1: an admin's role is not enough on its own - an admin blocked from approving at THIS store is refused too (`can()` above already honours the block for the capability path).
+        const adminBlocked = await isBlockedFor(lookupTx, orgId, credential.personId, 'approve_pos_correction', erpStoreId);
         const maySignIn = await accessRepo.personMaySignInToOrg(lookupTx, credential.personId, orgId);
         const ownerIsTerminal = await accessRepo.personIsTerminal(lookupTx, orgId, credential.personId);
-        if (!(verified && maySignIn && !ownerIsTerminal && (isAdmin || holdsCapability))) {
+        if (!(verified && maySignIn && !ownerIsTerminal && ((isAdmin && !adminBlocked) || holdsCapability))) {
           throw new AuthenticationError(POS_APPROVAL_REFUSED);
         }
         // T-398 S6c: break-glass log, only after every check passed, in this lookup transaction; the PIN OWNER is the person logged.

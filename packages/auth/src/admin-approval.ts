@@ -13,13 +13,14 @@
  *   fallback  = adminless AND the owner holds the action's capability (row 196: an org with no administrator is run by its
  *               elevated manager, whose PIN then counts).
  * Allowed iff the PIN is right AND the owner may sign in to the org (`personMaySignInToOrg`) AND is not a terminal AND
- * (isAdmin OR fallback). EVERY failure reads ADMIN_PIN_REFUSED, one sentence, so the message
+
+ * ((isAdmin AND not blocked from `capability` at the record's store, T-688) OR fallback). EVERY failure reads ADMIN_PIN_REFUSED, one sentence, so the message
  * is not an oracle for "right PIN, wrong person".
  */
 import type { Tx } from '@shareat/db';
 import { sessionsRepo, accessRepo, pinAttemptsRepo, franchiseRepo } from '@shareat/db';
 import type { Actor } from './authorize';
-import { can } from './authorize';
+import { can, isBlockedFor } from './authorize';
 import type { Capability } from './capabilities';
 import { AuthenticationError } from './errors';
 import { isValidPinFormat, pinLookupHash, verifyPin } from './credentials';
@@ -56,10 +57,12 @@ export async function verifyAdminApproval(tx: Tx | null, input: AdminApprovalInp
       const isAdmin = await accessRepo.personIsActiveAdmin(lookupTx, actor.orgId, credential.personId);
       const adminless = !(await accessRepo.hasActiveAdmin(lookupTx, actor.orgId));
       const fallback = adminless && (await can(lookupTx, owner, capability, storeId ? { storeId } : {}));
+      // T-688 audit H1: an admin blocked from THIS capability (at the record's store) cannot approve it by PIN either; the adminless fallback's `can()` already honours the block.
+      const adminBlocked = await isBlockedFor(lookupTx, actor.orgId, credential.personId, capability, storeId);
       // Audit M3 / M4: the PIN's owner must still be allowed to sign in to the org (T-407) and must not be a terminal.
       const maySignIn = await accessRepo.personMaySignInToOrg(lookupTx, credential.personId, actor.orgId);
       const isTerminal = await accessRepo.personIsTerminal(lookupTx, actor.orgId, credential.personId);
-      if (!(verified && maySignIn && !isTerminal && (isAdmin || fallback))) throw new AuthenticationError(ADMIN_PIN_REFUSED);
+      if (!(verified && maySignIn && !isTerminal && ((isAdmin && !adminBlocked) || fallback))) throw new AuthenticationError(ADMIN_PIN_REFUSED);
       // T-398 S6c: break-glass log. Only after every check passed, in this lookup transaction; the PIN OWNER is the person logged (a no-op for anyone who is not a franchisor person).
       await franchiseRepo.logBreakGlassApprovalAsApprover(lookupTx, credential.personId, capability, storeId);
       return { approverPersonId: credential.personId };

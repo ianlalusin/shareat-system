@@ -75,7 +75,7 @@ export default async function AccessDefaultsPage({
   const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]!.id;
   const otherStores = stores.filter((s) => s.id !== storeId);
 
-  const { positions, activeDefaults, overlapCounts } = await gridDataForStore(actor, storeId);
+  const { positions, activeDefaults, overlapCounts, blockedPeople } = await gridDataForStore(actor, storeId);
   const nonEmptyGroups = CAPABILITY_GROUPS.filter((g) => g.areas.length > 0);
   const canonicalPositions = positions.filter((p) => p.isCanonical);
   const { openCapability, openPositionId } = parseOpenParams(
@@ -122,6 +122,7 @@ export default async function AccessDefaultsPage({
             groups={nonEmptyGroups}
             activeDefaults={activeDefaults}
             overlapCounts={overlapCounts}
+            blockedPeople={blockedPeople}
             openCapability={openCapability}
           />
           <MobileSections
@@ -130,6 +131,7 @@ export default async function AccessDefaultsPage({
             groups={nonEmptyGroups}
             activeDefaults={activeDefaults}
             overlapCounts={overlapCounts}
+            blockedPeople={blockedPeople}
             openCapability={openCapability}
             openPositionId={openPositionId}
           />

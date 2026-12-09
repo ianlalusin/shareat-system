@@ -7,7 +7,7 @@
 import { can, type Actor, type Capability } from '@shareat/auth';
 import { schema, type Tx } from '@shareat/db';
 import { eq } from 'drizzle-orm';
-import { isOrgWideRole } from './can-read-at-store';
+import { blockedAtStore, isOrgWideRole } from './can-read-at-store';
 import { scopedStores, type StoreOption } from '../app/reports/lib';
 
 export async function heldStoresFor(
@@ -37,7 +37,13 @@ export async function heldStoresFor(
  * the actor has a scope row, the same rule `can()` applies on a detail page.
  */
 export async function heldStoreIdsOrAll(tx: Tx, actor: Actor, capabilities: readonly Capability[]): Promise<readonly string[] | undefined> {
-  if (await isOrgWideRole(tx, actor)) return undefined;
+  if (await isOrgWideRole(tx, actor)) {
+    // T-688 audit M2: still every store UNLESS a per-person block removes some (then the explicit list, so a blocked admin's list omits that store).
+    const everyStore = await tx.select({ id: schema.stores.id }).from(schema.stores).where(eq(schema.stores.orgId, actor.orgId));
+    const open: string[] = [];
+    for (const st of everyStore) if (!(await blockedAtStore(tx, actor, st.id, capabilities))) open.push(st.id);
+    return open.length === everyStore.length ? undefined : open;
+  }
   const held = await heldStoresFor(tx, actor, capabilities, { includeRetired: true });
   const total = await tx.select({ id: schema.stores.id }).from(schema.stores).where(eq(schema.stores.orgId, actor.orgId));
   return held.length >= total.length ? undefined : held.map((s) => s.id);

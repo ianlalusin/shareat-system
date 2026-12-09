@@ -40,15 +40,24 @@
  *    justifies the capability; this axis still separately requires the person to hold scope
  *    there — the two are never the same check.
  *
+ * ⭐ **T-688 — a per-person BLOCK, read between the status check and the matrix/grant OR.** An active
+ * `person_capability_blocks` row for (this person, this capability, THIS store - or org-wide for an
+ * org-scoped capability) DENIES even when the matrix or any grant allows it. It is a row about the PERSON,
+ * exactly like a grant: positions still never enter this check path (`reconcilePositionGrants` neither reads
+ * nor writes blocks, so a job change cannot undo one). `super_admin` is never blocked - this check is skipped
+ * for that role, so a stray row can never lock the owner out; WHO may block whom is enforced where blocks are
+ * written (`blockCapabilityAsActor`), not here. One indexed lookup; a platform-scoped capability has no block.
+ *
  * `close_period` carries one further, capability-specific condition on top of these three
  * — see the dedicated comment at that branch below.
  */
-import { accessRepo, organizationsRepo, storesRepo, type Tx } from '@shareat/db';
+import { accessRepo, organizationsRepo, personCapabilityBlocksRepo, storesRepo, type Tx } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantsConfer, type Capability, type Role } from './capabilities';
 import { AuthorizationError } from './errors';
 import { enqueueAuthorizeDenied } from './security-events';
 import {
+  blockedForPerson,
   closePeriodNeedsWholeOrg,
   jobIsElsewhere,
   accountNotActive,
@@ -156,6 +165,20 @@ export async function canAt(tx: Tx, personId: string, capability: Capability, st
   return (await decide(tx, { personId, orgId }, capability, { storeId })) === null;
 }
 
+/**
+ * T-688 audit H1/M2 - is `personId` BLOCKED from `capability` (at `storeId` for a store-scoped one, org-wide for an org-scoped one)? The block half of `decide()` as a yes/no, for the places that
+ * decide "may this person do X" WITHOUT going through `decide()`: a manager-PIN approval (an admin's role used to be enough on its own) and a READ page that shows an admin every store. A
+ * `super_admin` role is never blocked and a platform-scoped capability has no block, exactly as `decide()` has it. A store-scoped capability with no store answers false (nothing to look up).
+ */
+export async function isBlockedFor(tx: Tx, orgId: string, personId: string, capability: Capability, storeId?: string | null): Promise<boolean> {
+  const scope = CAPABILITY_SCOPE[capability];
+  if (scope === 'platform') return false;
+  if (scope === 'store' && !storeId) return false;
+  const role = (await accessRepo.activeRoleForPerson(tx, personId, orgId))?.role;
+  if (role === 'super_admin') return false;
+  return personCapabilityBlocksRepo.hasActiveBlock(tx, personId, capability, scope === 'store' ? (storeId ?? null) : null);
+}
+
 /** A refusal is built lazily, so its savepointed message lookups only run when someone is actually refused. */
 type Refusal = () => Promise<AuthorizationError>;
 
@@ -208,6 +231,19 @@ async function decide(tx: Tx, actor: Actor, capability: Capability, ctx: Authori
       new AuthorizationError(`authorize: person ${actor.personId} account status is '${String(status)}', not 'active'`, capability, accountNotActive(status));
   }
   const role = activeRole.role as Role;
+
+  // --- T-688: a per-person BLOCK wins over the role matrix and every grant (see this file's header) -------
+  // A store-scoped capability with no storeId skips the lookup: axis 2 below refuses it for the missing store, unchanged.
+  if (role !== 'super_admin' && scope !== 'platform' && (scope === 'org' || ctx.storeId !== undefined)) {
+    if (await personCapabilityBlocksRepo.hasActiveBlock(tx, actor.personId, capability, scope === 'store' ? (ctx.storeId ?? null) : null)) {
+      return async () =>
+        new AuthorizationError(
+          `authorize: '${capability}' is blocked for person ${actor.personId}${scope === 'store' ? ` at store ${ctx.storeId}` : ''}`,
+          capability,
+          blockedForPerson(capability),
+        );
+    }
+  }
 
   // --- Axis 3a/3b: capability from the matrix, OR an explicit override grant -------------
   // T-341 / DEF-414 — a store-scoped capability's grant check is narrowed to THIS store (a
@@ -333,7 +369,7 @@ async function decide(tx: Tx, actor: Actor, capability: Capability, ctx: Authori
  * that drifts — the defect class this repo has filed repeatedly. Keeping it adjacent means any
  * change to one is visible in review of the other.
  */
-export async function heldCapabilities(tx: Tx, actor: Actor): Promise<ReadonlySet<Capability>> {
+export async function heldCapabilities(tx: Tx, actor: Actor, atStoreId?: string): Promise<ReadonlySet<Capability>> {
   const activeRole = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
   // ⛔ No active role is NOT a fallback to the least-privileged role — same posture as
   //    `authorize()` above. An unconfigured person holds nothing.
@@ -346,6 +382,15 @@ export async function heldCapabilities(tx: Tx, actor: Actor): Promise<ReadonlySe
   const held = new Set<Capability>();
   for (const capability of Object.keys(CAPABILITY_MATRIX) as Capability[]) {
     if (CAPABILITY_MATRIX[capability][role] || (granted.has(capability) && grantsConfer(capability))) held.add(capability);
+  }
+  // ⭐ T-688 (R6) - a blocked person loses the capability here too, so a menu or a POS tab disappears on the next load, the same decision `authorize()` makes. An ORG-wide block always
+  // removes it; a store block removes it only when the caller names that store (`atStoreId`, a POS tablet's own store) - with none, the page stays openable and the action is still refused
+  // at its own store (the permissive direction this function is documented to take). super_admin is never blocked.
+  if (role !== 'super_admin') {
+    for (const b of await personCapabilityBlocksRepo.activeBlocksForPerson(tx, actor.personId)) {
+      const capability = b.capability as Capability;
+      if (b.storeId === null ? CAPABILITY_SCOPE[capability] === 'org' : atStoreId !== undefined && b.storeId === atStoreId) held.delete(capability);
+    }
   }
   return held;
 }
