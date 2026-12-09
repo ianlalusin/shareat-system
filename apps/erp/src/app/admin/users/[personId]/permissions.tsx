@@ -9,7 +9,7 @@
 import { capabilityTitle, type Capability, type Role } from '@shareat/auth';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { ADMIN_BLOCK_CAPABILITY_RULES, ADMIN_UNBLOCK_CAPABILITY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Button, Field, Input } from '@/components/ui';
+import { Badge, Button, Field, FormGrid, Input } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { gridCapabilityGroups } from '../../capability-list';
 import { blockCapabilityAction, setCapabilityGrantAction, unblockCapabilityAction } from '../actions';
@@ -134,13 +134,15 @@ function Control({
   if (!canChange) return null;
   if (state.kind === 'blocked') {
     return (
-      <CheckedForm rules={ADMIN_UNBLOCK_CAPABILITY_RULES} action={unblockCapabilityAction} className="flex flex-wrap items-end gap-2">
+      <CheckedForm rules={ADMIN_UNBLOCK_CAPABILITY_RULES} action={unblockCapabilityAction} className="space-y-2">
         <input type="hidden" name="personId" value={personId} />
         <input type="hidden" name="blockId" value={state.block.id} />
         {storeId && <input type="hidden" name="storeId" value={storeId} />}
-        <Field label="Reason to unblock" rule={ADMIN_UNBLOCK_CAPABILITY_RULES.reason} className="flex-1">
-          <Input {...nativeAttrs(ADMIN_UNBLOCK_CAPABILITY_RULES.reason)} placeholder="Reason to unblock" className="w-full" />
-        </Field>
+        <FormGrid>
+          <Field label="Reason to unblock" size="L" rule={ADMIN_UNBLOCK_CAPABILITY_RULES.reason}>
+            <Input {...nativeAttrs(ADMIN_UNBLOCK_CAPABILITY_RULES.reason)} placeholder="Reason to unblock" className="w-full" />
+          </Field>
+        </FormGrid>
         <Button type="submit" variant="secondary">
           Unblock
         </Button>
@@ -164,13 +166,15 @@ function Control({
   return (
     <details>
       <summary className="inline-flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-2">Untick for this person</summary>
-      <CheckedForm rules={ADMIN_BLOCK_CAPABILITY_RULES} action={blockCapabilityAction} className="mt-2 flex flex-wrap items-end gap-2">
+      <CheckedForm rules={ADMIN_BLOCK_CAPABILITY_RULES} action={blockCapabilityAction} className="mt-2 space-y-2">
         <input type="hidden" name="personId" value={personId} />
         <input type="hidden" name="capability" value={capability} />
         {storeScoped && storeId && <input type="hidden" name="storeId" value={storeId} />}
-        <Field label="Reason to turn it off" rule={ADMIN_BLOCK_CAPABILITY_RULES.reason} className="flex-1">
-          <Input {...nativeAttrs(ADMIN_BLOCK_CAPABILITY_RULES.reason)} placeholder="Reason to turn it off" className="w-full" />
-        </Field>
+        <FormGrid>
+          <Field label="Reason to turn it off" size="L" rule={ADMIN_BLOCK_CAPABILITY_RULES.reason}>
+            <Input {...nativeAttrs(ADMIN_BLOCK_CAPABILITY_RULES.reason)} placeholder="Reason to turn it off" className="w-full" />
+          </Field>
+        </FormGrid>
         <Button type="submit" variant="primary">
           Turn off for this person
         </Button>
