@@ -10,10 +10,10 @@ import {
   peso,
   today,
 } from './lib';
-import { CheckedForm, FieldCheck } from '@/components/forms';
-import { CASH_REQUEST_CREATE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
+import { CheckedForm } from '@/components/forms';
+import { CASH_REQUEST_CREATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, FlashBanner, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions } from '@/components/ui';
+import { Badge, Button, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Cash requests — Shareat System' };
@@ -60,8 +60,8 @@ export default async function CashRequestsPage({
         <FormModal trigger="+ Ask for cash" title="Ask for cash" size="md"
           description="This records the ask only. No money moves until it is approved and handed over.">
           <CheckedForm rules={CASH_REQUEST_CREATE_RULES} action={createRequestAction} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Store" rule={CASH_REQUEST_CREATE_RULES.storeId}>
+            <FormGrid>
+              <Field label="Store" size="S" rule={CASH_REQUEST_CREATE_RULES.storeId}>
                 <Select id="store" {...nativeAttrs(CASH_REQUEST_CREATE_RULES.storeId)} defaultValue="" invalid={sp.field === 'store'} className="w-full">
                   <option value="" disabled>
                     Choose…
@@ -74,6 +74,7 @@ export default async function CashRequestsPage({
                 </Select>
               </Field>
               <Field
+                size="M"
                 label="Who holds the money"
                 hint="The person the money is charged to. Any shortage is charged to them by name."
                 rule={CASH_REQUEST_CREATE_RULES.requestedFor}
@@ -89,27 +90,27 @@ export default async function CashRequestsPage({
                   ))}
                 </Select>
               </Field>
-              <Field label="What it is for" rule={CASH_REQUEST_CREATE_RULES.purpose}>
+              <Field label="What it is for" size="M" rule={CASH_REQUEST_CREATE_RULES.purpose}>
                 <Input
                   {...nativeAttrs(CASH_REQUEST_CREATE_RULES.purpose)}
                   placeholder="Market run, permit fee…"
                   className="w-full"
                 />
               </Field>
-              <Field label="Amount" rule={CASH_REQUEST_CREATE_RULES.amount}>
+              <Field label="Amount" size="S" rule={CASH_REQUEST_CREATE_RULES.amount}>
                 {/* raw <input>: t343-s5-5v-number-boxes.test.ts scans the source for this tag */}
                 <input
                   {...nativeAttrs(CASH_REQUEST_CREATE_RULES.amount)}
                   className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                 />
               </Field>
-              <Field label="Date" rule={CASH_REQUEST_CREATE_RULES.on}>
+              <Field label="Date" size="S" rule={CASH_REQUEST_CREATE_RULES.on}>
                 <Input {...nativeAttrs(CASH_REQUEST_CREATE_RULES.on)} type="date" defaultValue={today()} className="w-full" />
               </Field>
-              <Field label="Notes" hint="Optional.">
+              <Field label="Notes" size="M" hint="Optional.">
                 <Input name="notes" className="w-full" />
               </Field>
-            </div>
+            </FormGrid>
             <DialogActions>
               <Button type="submit" variant="primary">
                 Submit request
@@ -211,20 +212,3 @@ export default async function CashRequestsPage({
   );
 }
 
-function Field({ label, hint, rule, children }: { label: string; hint?: string; rule?: FieldRule; children: React.ReactNode }) {
-  const body = (
-    <>      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-neutral-500 dark:text-neutral-500">{hint}</span>}
-    
-    </>
-  );
-  // T-440: a ruled field keeps its label and puts the live helper line OUTSIDE it (never part of the accessible name).
-  if (!rule) return <label className="flex flex-col gap-1">{body}</label>;
-  return (
-    <div>
-      <label className="flex flex-col gap-1">{body}</label>
-      <FieldCheck rule={rule} />
-    </div>
-  );
-}

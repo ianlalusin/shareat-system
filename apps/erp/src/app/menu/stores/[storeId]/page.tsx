@@ -235,7 +235,7 @@ function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayp
             {hidden}
             <p className="text-sm">Guests and cashiers can no longer order it here, on the counter or online. Every sale already made is kept. You can switch it on again later.</p>
             <DialogActions>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Switch off
               </Button>
             </DialogActions>

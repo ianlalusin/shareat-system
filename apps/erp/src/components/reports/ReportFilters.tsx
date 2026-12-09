@@ -11,7 +11,7 @@
  * Component page with the new searchParams. No client JavaScript, no "use client",
  * nothing to hydrate — this is presentation, matching this file's Scope note.
  */
-import { Button, Field, FormGrid, Input, Select } from '@/components/ui';
+import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -83,12 +83,12 @@ export function ReportFilters({
             <option value="exclude">Excluded</option>
           </Select>
         </Field>
-        <div style={{ flex: 'none' }}>
-          <Button type="submit" variant="primary">
-            Apply
-          </Button>
-        </div>
       </FormGrid>
+      <DialogActions>
+        <Button type="submit" variant="primary">
+          Apply
+        </Button>
+      </DialogActions>
     </form>
   );
 }

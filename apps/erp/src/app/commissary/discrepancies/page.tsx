@@ -9,7 +9,7 @@ import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { ACTION_LINK } from '@/components/action-link';
-import { Banner, Button, Field, FlashBanner, Input, Select } from '@/components/ui';
+import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -161,10 +161,11 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                     <input type="hidden" name="id" value={row.id} />
                     <input type="hidden" name="storeId" value={storeId} />
                     <input type="hidden" name="resolvedOn" value={today} />
-                    <div className="flex flex-wrap items-center gap-2">
+                    <FormGrid>
                       {row.direction === 'over' ? (
                         // ⭐ T-372 S6b: an over-receipt is never a loss or a charge — the goods were never on either
                         // store's books. The domain refuses those too; this only decides what is OFFERED.
+                        <Field label="What to do" size="M">
                         <select
                           name="disposition"
                           defaultValue="extra_dispatch"
@@ -174,8 +175,10 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                           <option value="return">{discrepancyDispositionLabel('return')} — note required</option>
                           <option value="audit">Audit only — posts nothing</option>
                         </select>
+                        </Field>
                       ) : (
                         <>
+                          <Field label="What to do" size="M">
                           <select
                             name="disposition"
                             defaultValue="loss"
@@ -186,6 +189,8 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                             <option value="audit">Audit only — posts nothing</option>
                             <option value="late_receipt">Late receipt — the rest turned up</option>
                           </select>
+                          </Field>
+                          <Field label="Person, for a charge" size="M">
                           <select
                             name="chargePersonId"
                             defaultValue=""
@@ -198,37 +203,41 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                               </option>
                             ))}
                           </select>
+                          </Field>
                         </>
                       )}
-                    </div>
-                    <Input
-                      name="note"
-                      placeholder="What happened?"
-                      className="w-full"
-                    />
-                    <Button type="submit" variant="secondary">
-                      Decide
-                    </Button>
+                      <Field label="What happened?" size="L">
+                        <Input name="note" placeholder="What happened?" className="w-full" />
+                      </Field>
+                    </FormGrid>
+                    <DialogActions>
+                      <Button type="submit" variant="primary">
+                        Decide
+                      </Button>
+                    </DialogActions>
                   </form>
 
                   <CheckedForm rules={COMMISSARY_DEFER_RULES} action={deferDiscrepancyAction} className="space-y-2 text-sm">
                     <input type="hidden" name="id" value={row.id} />
                     <input type="hidden" name="storeId" value={storeId} />
-                    <Field
-                      label={
-                        <span className="text-neutral-600 dark:text-neutral-400">
-                          Or decide later — <strong>once</strong>
-                        </span>
-                      }
-                      rule={COMMISSARY_DEFER_RULES.deferredTo}
-                    >
-                      <Input
-                        type="date"
-                        {...nativeAttrs(COMMISSARY_DEFER_RULES.deferredTo)}
-                        defaultValue={today}
-                        className="mt-1 block"
-                      />
-                    </Field>
+                    <FormGrid>
+                      <Field
+                        size="M"
+                        label={
+                          <span className="text-neutral-600 dark:text-neutral-400">
+                            Or decide later — <strong>once</strong>
+                          </span>
+                        }
+                        rule={COMMISSARY_DEFER_RULES.deferredTo}
+                      >
+                        <Input
+                          type="date"
+                          {...nativeAttrs(COMMISSARY_DEFER_RULES.deferredTo)}
+                          defaultValue={today}
+                          className="mt-1 block"
+                        />
+                      </Field>
+                    </FormGrid>
                     {/* ⚠️ v1's rule, and the whole reason defer is safe to offer: a dispute cannot
                         be pushed down the road indefinitely. The database refuses the second one. */}
                     <p className="text-xs text-neutral-500">
@@ -270,13 +279,15 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                   <input type="hidden" name="storeId" value={storeId} />
                   <input type="hidden" name="resolvedOn" value={today} />
                   <input type="hidden" name="disposition" value="return" />
-                  <Field label="Note" rule={COMMISSARY_RETURN_RULES.note}>
-                    <Input
-                      {...nativeAttrs(COMMISSARY_RETURN_RULES.note)}
-                      placeholder="Who carried it back and when, or that you recounted"
-                      className="w-full"
-                    />
-                  </Field>
+                  <FormGrid>
+                    <Field size="L" label="Note" rule={COMMISSARY_RETURN_RULES.note}>
+                      <Input
+                        {...nativeAttrs(COMMISSARY_RETURN_RULES.note)}
+                        placeholder="Who carried it back and when, or that you recounted"
+                        className="w-full"
+                      />
+                    </Field>
+                  </FormGrid>
                   <Button type="submit" variant="secondary">
                     Return
                   </Button>

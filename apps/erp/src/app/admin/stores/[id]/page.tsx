@@ -141,28 +141,26 @@ export default async function StoreDetailPage({
               <section aria-labelledby="edit-store-details" className="space-y-4">
                 <h2 id="edit-store-details" className="text-sm font-medium">About this store</h2>
                 <FormGrid className="text-sm">
-                  <Field label={<span className="text-neutral-600 dark:text-neutral-400">Name</span>} rule={ADMIN_STORE_DETAILS_RULES.name}>
-                    <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.name)} id={STORE_EDIT_FIELD_IDS.name} defaultValue={store.name} className="mt-1 w-full" />
+                  <Field size="M" label={<span className="text-neutral-600 dark:text-neutral-400">Name</span>} rule={ADMIN_STORE_DETAILS_RULES.name}>
+                    <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.name)} id={STORE_EDIT_FIELD_IDS.name} defaultValue={store.name} className="w-full" />
                   </Field>
-                  <Field label={<span className="text-neutral-600 dark:text-neutral-400">Timezone</span>}>
-                    <Input id={STORE_EDIT_FIELD_IDS.timezone} name="timezone" defaultValue={store.timezone} className="mt-1 w-full" />
+                  <Field size="S" label={<span className="text-neutral-600 dark:text-neutral-400">Timezone</span>}>
+                    <Input id={STORE_EDIT_FIELD_IDS.timezone} name="timezone" defaultValue={store.timezone} className="w-full" />
                   </Field>
                   {/* T-229 slice 4 / DEF-208 - what a document printed for THIS BRANCH carries. The registered name, the TIN and the tax type belong to the organisation and are set once, on /settings/organization. */}
-                  <Field span="full" label={<span className="text-neutral-600 dark:text-neutral-400">Trading address</span>}>
-                    <Textarea id={STORE_EDIT_FIELD_IDS.address} name="address" defaultValue={store.address ?? ''} rows={2} className="mt-1 w-full" />
+                  <Field size="L" label={<span className="text-neutral-600 dark:text-neutral-400">Trading address</span>}>
+                    <Textarea id={STORE_EDIT_FIELD_IDS.address} name="address" defaultValue={store.address ?? ''} rows={2} className="w-full" />
                   </Field>
-                  <Field label={<span className="text-neutral-600 dark:text-neutral-400">Contact number</span>}>
-                    <Input id={STORE_EDIT_FIELD_IDS.contactNumber} name="contactNumber" defaultValue={store.contactNumber ?? ''} className="mt-1 w-full" />
+                  <Field size="S" label={<span className="text-neutral-600 dark:text-neutral-400">Contact number</span>}>
+                    <Input id={STORE_EDIT_FIELD_IDS.contactNumber} name="contactNumber" defaultValue={store.contactNumber ?? ''} className="w-full" />
                   </Field>
                   <Field
-                    label={
-                      <span className="text-neutral-600 dark:text-neutral-400">
-                        TIN branch code <span className="text-neutral-500 dark:text-neutral-400">— digits, e.g. 00001</span>
-                      </span>
-                    }
+                    size="S"
+                    label={<span className="text-neutral-600 dark:text-neutral-400">TIN branch code</span>}
+                    hint="Digits, for example 00001."
                     rule={ADMIN_STORE_DETAILS_RULES.tinBranchCode}
                   >
-                    <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.tinBranchCode)} id={STORE_EDIT_FIELD_IDS.tinBranchCode} defaultValue={store.tinBranchCode ?? ''} className="mt-1 w-full tabular-nums" />
+                    <Input {...nativeAttrs(ADMIN_STORE_DETAILS_RULES.tinBranchCode)} id={STORE_EDIT_FIELD_IDS.tinBranchCode} defaultValue={store.tinBranchCode ?? ''} className="w-full tabular-nums" />
                   </Field>
                 </FormGrid>
                 <p className="text-xs text-neutral-500">
@@ -360,7 +358,7 @@ export default async function StoreDetailPage({
                       hint="Leave blank if it has not opened. The first day this store trades."
                       rule={ADMIN_STORE_OPENING_DATE_RULES.openingDate}
                     >
-                      <Input type="date" {...nativeAttrs(ADMIN_STORE_OPENING_DATE_RULES.openingDate)} defaultValue={sp.openingDate ?? store.openingDate ?? ''} className="mt-1 w-full" />
+                      <Input type="date" {...nativeAttrs(ADMIN_STORE_OPENING_DATE_RULES.openingDate)} defaultValue={sp.openingDate ?? store.openingDate ?? ''} className="w-full" />
                     </Field>
                   </FormGrid>
                 </EditableRecord> 
@@ -376,7 +374,7 @@ export default async function StoreDetailPage({
                       hint="Leave blank if it has not opened. The first day this store trades."
                       rule={ADMIN_STORE_OPENING_DATE_RULES.openingDate}
                     >
-                      <Input type="date" {...nativeAttrs(ADMIN_STORE_OPENING_DATE_RULES.openingDate)} defaultValue={sp.openingDate ?? store.openingDate ?? ''} className="mt-1 w-full" />
+                      <Input type="date" {...nativeAttrs(ADMIN_STORE_OPENING_DATE_RULES.openingDate)} defaultValue={sp.openingDate ?? store.openingDate ?? ''} className="w-full" />
                     </Field>
                   </FormGrid>
                     <Button type="submit" variant="secondary">

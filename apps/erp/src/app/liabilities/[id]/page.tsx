@@ -137,7 +137,7 @@ export default async function LiabilityPage({
                 <Input type="date" {...nativeAttrs(LIABILITY_CHARGE_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions>
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Charge
                 </Button>
               </DialogActions>

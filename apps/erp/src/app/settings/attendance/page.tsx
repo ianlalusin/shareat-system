@@ -409,7 +409,7 @@ export default async function AttendanceSettingsPage({
             </FormGrid>
             <Checkbox name="needsProof" label="Needs a certificate" />
             <DialogActions>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Add kind
               </Button>
             </DialogActions>

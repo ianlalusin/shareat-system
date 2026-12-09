@@ -81,7 +81,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Save
                 </Button>
               </DialogActions>
