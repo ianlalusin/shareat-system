@@ -5,6 +5,7 @@
  */
 import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
+import { refuse } from '../refusal';
 import { personCapabilityBlocks } from '../../schema/person-capability-blocks';
 import { personGrants } from '../../schema/access';
 import { positionCapabilityDefaults } from '../../schema/position-capability-defaults';
@@ -108,15 +109,13 @@ export async function blockById(
  * pair up by exactly that shape, so a mismatched row would silently never match (a "block" that blocks nothing) or, worse, look like a block in the UI. The scope lives in `@shareat/auth` (this package cannot
  * import it), so EVERY writer states it and this repo refuses the mismatch before the insert; `insertBlock` is the only writer of the table (a guard test scans for a second one, ETL included).
  */
-export class BlockShapeError extends Error {}
-
 /** Insert an active block. Returns `wrote: false` when one is already active for the same (person, capability, store) - the partial unique index decides, never a read-then-write race. */
 export async function insertBlock(
   tx: Tx,
   input: { orgId: string; personId: string; capability: string; scope: 'store' | 'org'; storeId: string | null; reason: string; blockedBy: string },
 ): Promise<{ wrote: boolean; id: string | null }> {
   if ((input.scope === 'store') !== (input.storeId !== null)) {
-    throw new BlockShapeError(`insertBlock: '${input.capability}' is ${input.scope}-scoped, so its block ${input.scope === 'store' ? 'needs a store' : 'takes no store'}`);
+    throw refuse(`insertBlock: '${input.capability}' is ${input.scope}-scoped, so its block ${input.scope === 'store' ? 'needs a store' : 'takes no store'}`, 'That permission cannot be turned off that way: a store permission is turned off at a store, an organisation-wide one for the whole organisation.');
   }
   const rows = await tx
     .insert(personCapabilityBlocks)
