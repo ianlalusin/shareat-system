@@ -68,10 +68,18 @@ export interface TileCtx {
   stores: readonly StoreRef[];
   /** The domain's own `can()`, memoised for this request. Org-scoped words pass no store. */
   can(capability: Capability, storeId?: string): Promise<boolean>;
-  /** The stores (narrowed to the picked store when there is one) where the person holds ANY of `needs`. Empty: nothing to read. */
+  /** The stores (narrowed to the picked store when there is one) where the person holds ANY of `needs`. Empty: nothing to read. Each WORD is decided once per request. */
   storesFor(needs: readonly Capability[]): Promise<StoreRef[]>;
+  /** The stores where the person holds EVERY one of `needs` (a row that needs one word to see and another to open its link). */
+  storesForAll(needs: readonly Capability[]): Promise<StoreRef[]>;
   /** Run `fn` once per request per key: tiles that share a read (the sales rollup) share the promise, never a second query. */
   once<T>(key: string, fn: () => Promise<T>): Promise<T>;
+}
+
+export interface TileLink {
+  href: string;
+  /** Every word that must be held at a store to show this link. At least one of them must open `href` (guard test). */
+  needs: readonly Capability[];
 }
 
 export interface Tile<D = unknown> {
@@ -84,6 +92,8 @@ export interface Tile<D = unknown> {
   band: BandId;
   /** Only the `ops` band has two columns. */
   slot?: 'left' | 'right';
+  /** Links the tile shows beyond `href` (rows, buttons). Each is declared so the guard test checks it opens for someone holding the row's words (`needs` = ALL of them). */
+  links?: readonly TileLink[];
   /** The tile's title, used by the "Could not load" card and the page's aria. */
   title: string;
   /** Null: the person may not see it (or has nothing it applies to). Runs no query for a person without a word in `needs`. */
@@ -101,19 +111,37 @@ export function visibleTiles(held: ReadonlySet<string>, tiles: readonly AnyTile[
 export type TileOutcome = { tile: AnyTile; data: unknown; failed: false } | { tile: AnyTile; data: null; failed: true };
 
 /**
- * Loads every tile in list order. Each loader runs in its own SAVEPOINT, so a throwing tile cannot poison the transaction: it comes back `failed`
- * ("Could not load") and the rest still render. A tile that returns null is simply absent.
+ * Loads every tile. The loaders run CONCURRENTLY (`Promise.all`, one SAVEPOINT each, so a throwing tile is `failed` ("Could not load") and the rest still render); the output keeps LIST order,
+ * and a tile that returns null is simply absent.
+ *
+ * ⚠️ One transaction is one connection, so a failing statement puts the whole transaction in the aborted state until a ROLLBACK TO, and sibling savepoints share a name. A loader that failed
+ * while others were in flight may therefore have been collateral damage, not the culprit: every failed tile is run ONCE MORE, alone and in order, and only a second failure is reported.
+ * (The loaders are read-only, so a re-run cannot double anything.)
  */
 export async function loadTiles(base: Omit<TileCtx, 'tx'> & { tx: Tx }, tiles: readonly AnyTile[]): Promise<TileOutcome[]> {
+  const run = (t: AnyTile) => base.tx.transaction(async (sp) => (t as unknown as Tile<unknown>).load({ ...base, tx: sp as unknown as Tx }));
+  const first = await Promise.all(
+    tiles.map(async (t): Promise<{ ok: true; data: unknown } | { ok: false; err: unknown }> => {
+      try {
+        return { ok: true, data: await run(t) };
+      } catch (err) {
+        return { ok: false, err };
+      }
+    }),
+  );
   const out: TileOutcome[] = [];
-  for (const t of tiles) {
-    try {
-      const data = await base.tx.transaction(async (sp) => (t as unknown as Tile<unknown>).load({ ...base, tx: sp as unknown as Tx }));
-      if (data !== null) out.push({ tile: t, data, failed: false });
-    } catch (err) {
-      console.error(`dashboard tile ${t.id} failed`, err);
-      out.push({ tile: t, data: null, failed: true });
+  for (const [i, t] of tiles.entries()) {
+    let r = first[i]!;
+    if (!r.ok) {
+      try {
+        r = { ok: true, data: await run(t) };
+      } catch (err) {
+        console.error(`dashboard tile ${t.id} failed`, err);
+        out.push({ tile: t, data: null, failed: true });
+        continue;
+      }
     }
+    if (r.ok && r.data !== null) out.push({ tile: t, data: r.data, failed: false });
   }
   return out;
 }
@@ -125,6 +153,20 @@ export function makeCtx(input: {
   const decide = input.can ?? can;
   const canMemo = new Map<string, Promise<boolean>>();
   const onceMemo = new Map<string, Promise<unknown>>();
+  const pool = () => (input.fin ? input.fin.stores : input.stores);
+  const wordMemo = new Map<string, Promise<StoreRef[]>>();
+  const storesOfWord = (c: Capability): Promise<StoreRef[]> => {
+    let p = wordMemo.get(c);
+    if (!p) {
+      p = (async () => {
+        const ok: StoreRef[] = [];
+        for (const s of pool()) if (await self.can(c, s.id)) ok.push(s);
+        return ok;
+      })();
+      wordMemo.set(c, p);
+    }
+    return p;
+  };
   const self: TileCtx = {
     tx: input.tx,
     actor: input.actor,
@@ -141,17 +183,15 @@ export function makeCtx(input: {
       return p;
     },
     async storesFor(needs) {
-      const pool = input.fin ? input.fin.stores : input.stores;
-      const ok: StoreRef[] = [];
-      for (const s of pool) {
-        for (const c of needs) {
-          if (await self.can(c, s.id)) {
-            ok.push(s);
-            break;
-          }
-        }
-      }
-      return ok;
+      // Each word is decided ONCE per request (`storesOfWord`); a union is just those lists in pool order.
+      const lists = await Promise.all(needs.map((c) => storesOfWord(c)));
+      const ok = new Set(lists.flat().map((s) => s.id));
+      return pool().filter((s) => ok.has(s.id));
+    },
+    async storesForAll(needs) {
+      if (needs.length === 0) return [];
+      const lists = await Promise.all(needs.map((c) => storesOfWord(c)));
+      return pool().filter((s) => lists.every((l) => l.some((x) => x.id === s.id)));
     },
     once(key, fn) {
       let p = onceMemo.get(key);
@@ -169,13 +209,24 @@ const words = (href: string): readonly Capability[] => capabilitiesForRoute(href
 const peso = (n: string | number) => `₱${fmtNum(n)}`;
 const FIN: readonly Capability[] = ['view_financial_reports'];
 
-/** The financial tiles' gate: the `reportScope` result AND the domain's `can()` at every store it covers (rule 1). Null when either is missing. */
+/**
+ * The financial tiles' gate: the `reportScope` result AND the domain's `can()` at every store it covers (rule 1). Null when either is missing.
+ *
+ * "All stores" with the word held at only SOME of them (a T-688 block, or a position at one store) NARROWS instead of hiding the money tiles. The reports each read ONE store (or the whole
+ * org), none sums a subset, so the narrowed view is exactly one store: the only one when there is one, else the first of the stores where the word is held. The tiles then say which
+ * store they show (`storeLabelOf`), so the number is never mistaken for the whole org.
+ */
 async function finGate(ctx: TileCtx): Promise<NonNullable<TileCtx['fin']> | null> {
-  const fin = ctx.fin;
-  if (!fin) return null;
-  const ok = await ctx.storesFor(FIN);
-  if (fin.stores.length === 0 ? !(await ctx.can('view_financial_reports')) : fin.stores.some((s) => !ok.some((o) => o.id === s.id))) return null;
-  return fin;
+  return ctx.once('finGate', async () => {
+    const fin = ctx.fin;
+    if (!fin) return null;
+    const ok = await ctx.storesFor(FIN);
+    if (fin.stores.length === 0) return (await ctx.can('view_financial_reports')) ? fin : null;
+    if (fin.storeId !== null) return ok.some((o) => o.id === fin.storeId) ? fin : null;
+    if (ok.length === fin.stores.length) return fin;
+    const first = ok[0];
+    return first ? { ...fin, storeId: first.id, stores: [first] } : null;
+  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -250,7 +301,7 @@ const salesTile = tile<SalesData>({
     points.forEach((p, i) => {
       if (p.current > 0 && (peakIdx < 0 || p.current > points[peakIdx]!.current)) peakIdx = i;
     });
-    const lede = peakIdx >= 0 && days > 1 ? `Busiest day was ${shortDay(nowDays[peakIdx]!, true)} at ₱${fmtNum(points[peakIdx]!.current)}.` : undefined;
+    const lede = peakIdx >= 0 && days !== 1 ? `Busiest day was ${shortDay(nowDays[peakIdx]!, true)} at ₱${fmtNum(points[peakIdx]!.current)}.` : undefined;
     const hidden = new Set(salesNow.unreconciledDays ?? []);
     const dayBlocks = new Map<string, NonNullable<typeof salesNow.channelDays>[number]['channels']>();
     for (const d of salesNow.channelDays ?? []) dayBlocks.set(d.day, d.channels);
@@ -395,7 +446,7 @@ const channelsTile = tile<ChannelsData>({
 // ---- right now ----
 interface RightNowData { onShift: number; onTheRoad: number; receivedNote: string }
 const rightNowTile = tile<RightNowData>({
-  id: 'rightnow', title: 'Right now', needs: FIN, scope: 'store', href: '/commissary/orders', band: 'ops', slot: 'right',
+  id: 'rightnow', title: 'Right now', needs: FIN, scope: 'store', href: null, band: 'ops', slot: 'right',
   async load(ctx) {
     const fin = await finGate(ctx);
     if (!fin) return null;
@@ -475,13 +526,11 @@ const waitDisputes = tile<{ count: number; hint: string }>({
       ({ count, oldestAgeDays: oldest } = d);
       overdue = d.buckets.overdue;
     } else {
-      // Never `storeId: null` for somebody who does not hold every store: one query per store they hold.
-      for (const s of stores) {
-        const d = await commissaryKpisRepo.openDisputes(ctx.tx, { orgId, storeId: s.id });
-        count += d.count;
-        oldest = Math.max(oldest, d.oldestAgeDays ?? 0);
-        overdue += d.buckets.overdue;
-      }
+      // Never `storeId: null` for somebody who does not hold every store: ONE query over exactly the stores they hold.
+      const d = await commissaryKpisRepo.openDisputes(ctx.tx, { orgId, storeIds: stores.map((s) => s.id) });
+      count = d.count;
+      oldest = d.oldestAgeDays ?? 0;
+      overdue = d.buckets.overdue;
     }
     return { count, hint: count > 0 ? `oldest ${oldest}d` + (overdue > 0 ? `, ${overdue} past 15 days` : '') : 'none open' };
   },
@@ -592,8 +641,26 @@ const usageTile = tile<{ rows: UsageRows; rangeText: string }>({
 // ---------------------------------------------------------------------------------------------------------------------
 // 2. Own items (scope 'self': every active person with an employment). The person is `ctx.actor.personId`; no person or store parameter exists.
 
+interface OwnDay { shiftDay: string; status: string; firstInAt: Date | null; computedMinutes: number; lateMinutes: number; shortMinutes: number }
+/** One row per DAY: a person with two employments has two attendance rows for a day; the tile shows the day once, summed. */
+export function foldOwnDays(rows: ReadonlyArray<OwnDay>): OwnDay[] {
+  const byDay = new Map<string, OwnDay>();
+  for (const r of rows) {
+    const d = byDay.get(r.shiftDay);
+    if (!d) {
+      byDay.set(r.shiftDay, { shiftDay: r.shiftDay, status: r.status, firstInAt: r.firstInAt, computedMinutes: r.computedMinutes, lateMinutes: r.lateMinutes, shortMinutes: r.shortMinutes });
+      continue;
+    }
+    d.computedMinutes += r.computedMinutes;
+    d.lateMinutes += r.lateMinutes;
+    d.shortMinutes += r.shortMinutes;
+    if (r.status === 'open') d.status = 'open';
+    if (r.firstInAt && (!d.firstInAt || r.firstInAt < d.firstInAt)) d.firstInAt = r.firstInAt;
+  }
+  return [...byDay.values()].sort((a, b) => a.shiftDay.localeCompare(b.shiftDay));
+}
 const OWN_DAYS = (ctx: TileCtx, from: string, to: string) =>
-  ctx.once(`own-days:${from}:${to}`, () => attendanceDaysRepo.listForPerson(ctx.tx, ctx.actor.orgId, ctx.actor.personId, from, to));
+  ctx.once(`own-days:${from}:${to}`, async () => foldOwnDays(await attendanceDaysRepo.listForPerson(ctx.tx, ctx.actor.orgId, ctx.actor.personId, from, to)));
 const hasEmployment = (ctx: TileCtx) =>
   ctx.once('own-employment', async () => (await leaveRepo.openEmploymentsOfPerson(ctx.tx, ctx.actor.orgId, ctx.actor.personId)).length > 0);
 const clockTime = (d: Date) => formatBusinessDateTime(d, { hour: 'numeric', minute: '2-digit' });
@@ -719,9 +786,11 @@ const cashDay = tile<{ line: string }>({
     const stores = await ctx.storesFor(['submit_sales_day']);
     if (stores.length === 0) return null;
     const rows = await todaysDays(ctx, stores.map((s) => s.id));
-    const by = (st: string) => rows.filter((r) => r.status === st).length;
+    const open = rows.filter((r) => r.status === 'open').length;
+    const submitted = rows.filter((r) => r.status === 'submitted').length;
+    const done = rows.filter((r) => r.status === 'verified').length;
     if (rows.length === 0) return { line: 'Not started' };
-    const parts = [by('open') ? `${by('open')} open` : '', by('submitted') ? `${by('submitted')} waiting for verification` : '', by('verified') ? `${by('verified')} verified` : ''].filter(Boolean);
+    const parts = [open ? `${open} open` : '', submitted ? `${submitted} waiting for verification` : '', done ? `${done} verified` : ''].filter(Boolean);
     return { line: parts.join(' · ') || 'Not started' };
   },
   Render: ({ data: d }) => <TileCard id="cash-day" kicker="Today's sales day" value={d.line} href={SALES_DAYS_HREF} action="Open sales day" />,
@@ -732,17 +801,12 @@ const cashTill = tile<{ open: number; owed: number; stores: number }>({
   async load(ctx) {
     const stores = await ctx.storesFor(['record_till_count']);
     if (stores.length === 0) return null;
-    const { orgId } = ctx.actor;
-    let open = 0;
+    // Two queries however many stores: the open shifts, then every counted (moment, account) of those shifts. `nextMomentFor` reads only those two fields.
+    const shifts = await tillShiftsRepo.openShiftsForStores(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id));
+    const counted = await tillShiftsRepo.countMomentsOfShifts(ctx.tx, shifts.map((sh) => sh.id));
     let owed = 0;
-    for (const s of stores) {
-      const shift = await tillShiftsRepo.openShiftFor(ctx.tx, orgId, s.id);
-      if (!shift) continue;
-      open += 1;
-      const [counts, accounts] = await Promise.all([tillShiftsRepo.countsFor(ctx.tx, shift.id), tillShiftsRepo.countableAccounts(ctx.tx, orgId, s.id)]);
-      if (nextMomentFor(counts, accounts) !== null) owed += 1;
-    }
-    return { open, owed, stores: stores.length };
+    for (const sh of shifts) if (nextMomentFor(counted.filter((c) => c.shiftId === sh.id) as never, []) !== null) owed += 1;
+    return { open: shifts.length, owed, stores: stores.length };
   },
   Render: ({ data: d }) => (
     <TileCard
@@ -753,13 +817,24 @@ const cashTill = tile<{ open: number; owed: number; stores: number }>({
   ),
 });
 
+/**
+ * One read for `cash-tables` and `floor-tables`: the open sessions of exactly the stores where the person holds the word of ONE of those two tiles (never a store they only hold some other
+ * word at), narrowed to a tile's own stores in memory.
+ */
+const openSessions = (ctx: TileCtx) =>
+  ctx.once('open-sessions', async () => {
+    const [sale, heads] = await Promise.all([ctx.storesFor(['record_sale']), ctx.storesForAll(['request_pos_refill', 'confirm_pos_heads'])]);
+    const ids = [...new Set([...sale, ...heads].map((x) => x.id))];
+    return posV2Repo.listOpenSessionsOfStores(ctx.tx, ctx.actor.orgId, ids);
+  });
+
 const cashTables = tile<{ count: number; oldestMinutes: number | null }>({
   id: 'cash-tables', title: 'Open tables', needs: ['record_sale'], scope: 'store', href: '/pos', band: 'store',
   async load(ctx) {
     const stores = await ctx.storesFor(['record_sale']);
     if (stores.length === 0) return null;
-    const lists = await Promise.all(stores.map((s) => posV2Repo.listOpenSessions(ctx.tx, ctx.actor.orgId, s.id)));
-    const sessions = lists.flat();
+    const ids = new Set(stores.map((s) => s.id));
+    const sessions = (await openSessions(ctx)).filter((x) => ids.has(x.storeId));
     const oldest = sessions.reduce<Date | null>((o, s) => (o === null || s.openedAt < o ? s.openedAt : o), null);
     return { count: sessions.length, oldestMinutes: oldest ? Math.max(0, Math.round((Date.now() - oldest.getTime()) / 60_000)) : null };
   },
@@ -772,17 +847,19 @@ const cashTables = tile<{ count: number; oldestMinutes: number | null }>({
   ),
 });
 
+// Bible row 173: this number is the Receipts page's own window (since the store's last Z) and its own sum (total + store charges), for ONE cashier. That page has no "mine" filter, so the tile
+// links nowhere and says what window it counts; a link to the unfiltered list would show a bigger number than the tile.
 const cashMine = tile<{ count: number; total: string }>({
-  id: 'cash-mine', title: 'My receipts today', needs: ['record_sale'], scope: 'store', href: '/pos/receipts', band: 'store',
+  id: 'cash-mine', title: 'My receipts since the last close', needs: ['record_sale'], scope: 'store', href: null, band: 'store',
   async load(ctx) {
     const stores = await ctx.storesFor(['record_sale']);
     if (stores.length === 0) return null;
     // Own cashier only: the session's person, never a parameter.
-    return posV2Repo.receiptTotalsOfCashier(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id), ctx.actor.personId, ctx.today);
+    return posV2Repo.receiptTotalsOfCashierSinceClose(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id), ctx.actor.personId);
   },
   Render({ data: d }) {
-    if (d.count === 0) return <NothingWaiting id="cash-mine" kicker="My receipts today" line="No receipts from you yet today" />;
-    return <TileCard id="cash-mine" kicker="My receipts today" value={peso(d.total)} line={`${d.count} ${d.count === 1 ? 'receipt' : 'receipts'}`} href="/pos/receipts" action="Open receipts" />;
+    if (d.count === 0) return <NothingWaiting id="cash-mine" kicker="My receipts since the last close" line="No receipts from you since the last close" />;
+    return <TileCard id="cash-mine" kicker="My receipts since the last close" value={peso(d.total)} line={`${d.count} ${d.count === 1 ? 'receipt' : 'receipts'}`} />;
   },
 });
 
@@ -793,12 +870,8 @@ const cashReceive = tile<{ onTheWay: number }>({
   async load(ctx) {
     const stores = await ctx.storesFor(['confirm_receipt']);
     if (stores.length === 0) return null;
-    let onTheWay = 0;
-    for (const s of stores) {
-      const rows = await commissaryKpisRepo.inFlightOrders(ctx.tx, { orgId: ctx.actor.orgId, storeId: s.id });
-      onTheWay += rows.filter((r) => r.stage === 'dispatched').reduce((n, r) => n + r.orderCount, 0);
-    }
-    return { onTheWay };
+    const rows = await commissaryKpisRepo.inFlightOrders(ctx.tx, { orgId: ctx.actor.orgId, storeIds: stores.map((s) => s.id) });
+    return { onTheWay: rows.filter((r) => r.stage === 'dispatched').reduce((n, r) => n + r.orderCount, 0) };
   },
   Render({ data: d }) {
     if (d.onTheWay === 0) return <NothingWaiting id="cash-receive" kicker="Goods on the way" line="Nothing on the way" />;
@@ -815,30 +888,37 @@ const REVIEW_DAYS = 14;
 const reviewFrom = (today: string) => addDays(parseBusinessDate(today), -(REVIEW_DAYS - 1));
 
 interface WaitingRow { label: string; count: number; href: string }
+/**
+ * The approvals rows, declared once: the loader reads them and the guard test checks every `href` against the row's words. A row shows only for a person who holds ALL of its `gate` words at a
+ * store and counts only those stores. The corrections row also needs `record_sale`: `approve_pos_correction` opens only /pos-reservations, and a manager decides a correction on the POS, so
+ * the link (/pos) must be one the person can open.
+ */
+export const WAITING_ROWS = [
+  { id: 'leave', label: 'Leave to decide', gate: ['manage_attendance'], href: '/attendance/leave' },
+  { id: 'attendance', label: 'Attendance days to review', gate: ['manage_attendance'], href: ATTENDANCE_HREF },
+  { id: 'cash', label: 'Cash requests to approve', gate: ['approve_expense'], href: FLOATS_HREF },
+  { id: 'sales', label: 'Sales days to verify', gate: ['verify_sales_day'], href: SALES_DAYS_HREF },
+  { id: 'corrections', label: 'POS corrections to decide', gate: ['approve_pos_correction', 'record_sale'], href: '/pos' },
+] as const satisfies ReadonlyArray<{ id: string; label: string; gate: readonly Capability[]; href: string }>;
+
 const mgrWaiting = tile<{ rows: WaitingRow[] }>({
   id: 'mgr-waiting', title: 'Waiting for your decision', needs: ['manage_attendance', 'approve_expense', 'verify_sales_day', 'approve_pos_correction'], scope: 'store', href: null, band: 'mgr',
+  links: WAITING_ROWS.map((r) => ({ href: r.href, needs: r.gate })),
   async load(ctx) {
     const { orgId } = ctx.actor;
     const rows: WaitingRow[] = [];
-    // Each row appears only for a person who holds ITS word at a store, and counts only those stores (the loader is the gate, rule 1).
-    const att = await ctx.storesFor(['manage_attendance']);
-    if (att.length > 0) {
-      const ids = att.map((s) => s.id);
-      rows.push({ label: 'Leave to decide', count: await leaveRepo.countPendingAtStores(ctx.tx, orgId, ids), href: '/attendance/leave' });
-      rows.push({ label: 'Attendance days to review', count: await attendanceDaysRepo.reviewQueueCount(ctx.tx, orgId, ids, reviewFrom(ctx.today), ctx.today), href: ATTENDANCE_HREF });
-    }
-    const exp = await ctx.storesFor(['approve_expense']);
-    if (exp.length > 0) rows.push({ label: 'Cash requests to approve', count: await cashRequestsRepo.countAwaitingDecision(ctx.tx, orgId, exp.map((s) => s.id)), href: FLOATS_HREF });
-    const ver = await ctx.storesFor(['verify_sales_day']);
-    if (ver.length > 0) {
-      const days = await salesDaysRepo.listSalesDays(ctx.tx, { orgId, storeIds: ver.map((s) => s.id), status: 'submitted' });
-      rows.push({ label: 'Sales days to verify', count: days.length, href: SALES_DAYS_HREF });
-    }
-    const cor = await ctx.storesFor(['approve_pos_correction']);
-    if (cor.length > 0) {
-      let n = 0;
-      for (const s of cor) n += (await posChangeRequestRepo.listPendingOfStore(ctx.tx, orgId, s.id)).length;
-      rows.push({ label: 'POS corrections to decide', count: n, href: '/pos' });
+    // Each row appears only for a person who holds ITS words at a store, and counts only those stores (the loader is the gate, rule 1).
+    for (const row of WAITING_ROWS) {
+      const at = await ctx.storesForAll(row.gate);
+      if (at.length === 0) continue;
+      const ids = at.map((x) => x.id);
+      let count = 0;
+      if (row.id === 'leave') count = await leaveRepo.countPendingAtStores(ctx.tx, orgId, ids);
+      else if (row.id === 'attendance') count = await attendanceDaysRepo.reviewQueueCount(ctx.tx, orgId, ids, reviewFrom(ctx.today), ctx.today);
+      else if (row.id === 'cash') count = await cashRequestsRepo.countAwaitingDecision(ctx.tx, orgId, ids);
+      else if (row.id === 'sales') count = await salesDaysRepo.countSubmittedAtStores(ctx.tx, orgId, ids);
+      else count = await posChangeRequestRepo.countPendingOfStores(ctx.tx, orgId, ids);
+      rows.push({ label: row.label, count, href: row.href });
     }
     return rows.length > 0 ? { rows } : null;
   },
@@ -891,12 +971,8 @@ const mgrRemit = tile<{ days: number }>({
   async load(ctx) {
     const stores = await ctx.storesFor(['accept_remittance']);
     if (stores.length === 0) return null;
-    let days = 0;
-    for (const s of stores) {
-      const rows = await remittanceRepo.endDayReports(ctx.tx, ctx.actor.orgId, { storeId: s.id, upTo: ctx.today });
-      days += rows.filter((r) => r.remittable && Number(r.owed) > 0).length;
-    }
-    return { days };
+    const rows = await remittanceRepo.endDayReportsForStores(ctx.tx, ctx.actor.orgId, { storeIds: stores.map((s) => s.id), upTo: ctx.today });
+    return { days: rows.filter((r) => r.remittable && compare(money(r.owed), ZERO) === 1).length };
   },
   Render({ data: d }) {
     if (d.days === 0) return <NothingWaiting id="mgr-remit" kicker="Remittance to accept" line="No cash waiting to be handed over" />;
@@ -912,9 +988,7 @@ const floorKitchen = tile<{ queued: number }>({
   async load(ctx) {
     const stores = await ctx.storesFor(['serve_pos_ticket']);
     if (stores.length === 0) return null;
-    let queued = 0;
-    for (const s of stores) queued += (await posV2Repo.listQueuedLines(ctx.tx, ctx.actor.orgId, s.id)).length;
-    return { queued };
+    return { queued: await posV2Repo.countQueuedLinesOfStores(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id)) };
   },
   Render: ({ data: d }) => (
     <TileCard id="floor-kitchen" kicker="Kitchen queue" value={String(d.queued)} line={d.queued === 0 ? 'Nothing queued' : d.queued === 1 ? 'line waiting to be made' : 'lines waiting to be made'} href="/pos/kitchen" action="Open kitchen" />
@@ -926,29 +1000,23 @@ const floorRefills = tile<{ open: number }>({
   async load(ctx) {
     const stores = await ctx.storesFor(['request_pos_refill']);
     if (stores.length === 0) return null;
-    let open = 0;
-    for (const s of stores) open += (await posV2Repo.listQueuedLines(ctx.tx, ctx.actor.orgId, s.id, { refillsOnly: true })).length;
-    return { open };
+    return { open: await posV2Repo.countQueuedLinesOfStores(ctx.tx, ctx.actor.orgId, stores.map((s) => s.id), { refillsOnly: true }) };
   },
   Render: ({ data: d }) => (
     <TileCard id="floor-refills" kicker="Refill requests" value={String(d.open)} line={d.open === 0 ? 'No refill is waiting' : 'refills waiting'} href="/pos/refills" action="Open refills" />
   ),
 });
 
-// The Refills tab is where heads are confirmed. `confirm_pos_heads` opens no route of its own, so the tile NEEDS the word that opens /pos/refills (`request_pos_refill`)
-// and the loader narrows to the stores where the person ALSO holds `confirm_pos_heads` (stricter than `needs`, never looser).
+// The Refills tab is where heads are confirmed, and the loader's REAL need is `confirm_pos_heads` (it counts the tables that word acts on). That word opens no route of its own, so the link
+// (/pos/refills) needs `request_pos_refill`: the loader therefore reads only the stores where the person holds BOTH, which is also why `needs` lists both (visible when either is
+// held, loaded only for the stores where both are). Named guard exemption: `confirm_pos_heads` is not a route word.
 const floorTables = tile<{ needHeads: number }>({
-  id: 'floor-tables', title: 'Tables needing a head count', needs: ['request_pos_refill'], scope: 'store', href: '/pos/refills', band: 'floor',
+  id: 'floor-tables', title: 'Tables needing a head count', needs: ['request_pos_refill', 'confirm_pos_heads'], scope: 'store', href: '/pos/refills', band: 'floor',
   async load(ctx) {
-    const stores = (await ctx.storesFor(['request_pos_refill']));
-    const both: StoreRef[] = [];
-    for (const st of stores) if (await ctx.can('confirm_pos_heads', st.id)) both.push(st);
+    const both = await ctx.storesForAll(['request_pos_refill', 'confirm_pos_heads']);
     if (both.length === 0) return null;
-    let needHeads = 0;
-    for (const s of both) {
-      const open = await posV2Repo.listOpenSessions(ctx.tx, ctx.actor.orgId, s.id);
-      needHeads += open.filter((o) => o.mode !== 'take_out' && o.headsServer === null).length;
-    }
+    const ids = new Set(both.map((x) => x.id));
+    const needHeads = (await openSessions(ctx)).filter((o) => ids.has(o.storeId) && o.mode !== 'take_out' && o.headsServer === null).length;
     return { needHeads };
   },
   Render: ({ data: d }) => (
@@ -958,6 +1026,7 @@ const floorTables = tile<{ needHeads: number }>({
 
 const floorLog = tile<{ wastage: boolean; usage: boolean }>({
   id: 'floor-log', title: 'Log stock', needs: ['record_wastage', 'record_stock_movement'], scope: 'store', href: null, band: 'floor',
+  links: [{ href: '/inventory', needs: ['record_wastage'] }, { href: '/inventory/usage', needs: ['record_stock_movement'] }],
   async load(ctx) {
     const [wastage, usage] = [(await ctx.storesFor(['record_wastage'])).length > 0, (await ctx.storesFor(['record_stock_movement'])).length > 0];
     return wastage || usage ? { wastage, usage } : null;

@@ -32,7 +32,7 @@ const appRoot = resolve(here, '..', 'src', 'app');
 
 /** The pages whose first `<table>` T-543 named, with the label each now carries. */
 const NAMED: ReadonlyArray<{ readonly file: string; readonly label: string }> = [
-  { file: 'page.tsx', label: 'POS usage drafts' },
+  { file: 'dashboard/tiles.tsx', label: 'POS usage drafts' },
   { file: 'admin/access-defaults/grid.tsx', label: 'Position access defaults' },
   { file: 'admin/prerequisite-refusals/page.tsx', label: 'Prerequisite walls' },
   { file: 'admin/stores/page.tsx', label: 'Stores' },

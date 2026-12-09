@@ -26,18 +26,7 @@ describe('T-692 guard - the list itself', () => {
   it('an empty `needs` is allowed only for an own-items tile', () => {
     for (const t of TILES) if (t.needs.length === 0) expect(t.scope, t.id).toBe('self');
   });
-  it('needs ⊆ the words that open the tile\'s link (a tile never shows a link that refuses)', () => {
-    // Named exemption (spec rule 2): the ORIGINAL money tiles keep their old gate, `view_financial_reports`, so the page does not move for the people who
-    // see it today (Ian, 6 Dec); each destination refuses for itself. Every OTHER tile must pass. (Assets/Books, DEF-1012, are hidden by the loader instead.)
-    const isOldGate = (t: AnyTile) => t.needs.length === 1 && t.needs[0] === 'view_financial_reports';
-    const bad: string[] = [];
-    for (const t of TILES) {
-      if (!t.href || t.needs.length === 0 || isOldGate(t)) continue;
-      const open = capabilitiesForRoute(t.href.split('?')[0]!);
-      for (const c of t.needs) if (!open.includes(c)) bad.push(`${t.id}: "${c}" does not open ${t.href}`);
-    }
-    expect(bad).toEqual([]);
-  });
+  // `needs ⊆ the words that open the link`, with its ONE named exemption, lives in t692f-tiles-audit.test.ts (no blanket pass for the money gate).
 });
 
 describe('T-692 - who sees which tile (a pure function of the words held)', () => {

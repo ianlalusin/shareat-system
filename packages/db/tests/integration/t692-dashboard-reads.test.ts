@@ -17,7 +17,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { toBusinessDate } from '@shareat/core/datetime';
-import { closeDb, attendanceDaysRepo, cashRequestsRepo, leaveRepo, posV2Repo, transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { closeDb, attendanceDaysRepo, cashRequestsRepo, commissaryKpisRepo, leaveRepo, posChangeRequestRepo, posV2Repo, remittanceRepo, salesDaysRepo, tillShiftsRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
@@ -132,8 +132,22 @@ describe('T-692 - the other new reads run, and an empty list is zero, never "all
       expect(await cashRequestsRepo.countAwaitingDecision(tx, o.orgId, [a])).toBe(0);
       expect(await cashRequestsRepo.countAwaitingDecision(tx, o.orgId, [])).toBe(0);
       expect(await cashRequestsRepo.openOfCreator(tx, o.orgId, p!.id)).toEqual([]);
-      expect(await posV2Repo.receiptTotalsOfCashier(tx, o.orgId, [a], p!.id, day)).toEqual({ count: 0, total: '0.00' });
-      expect(await posV2Repo.receiptTotalsOfCashier(tx, o.orgId, [], p!.id, day)).toEqual({ count: 0, total: '0.00' });
+      expect(await posV2Repo.receiptTotalsOfCashierSinceClose(tx, o.orgId, [a], p!.id)).toEqual({ count: 0, total: '0.00' });
+      expect(await posV2Repo.receiptTotalsOfCashierSinceClose(tx, o.orgId, [], p!.id)).toEqual({ count: 0, total: '0.00' });
+      expect(await posV2Repo.listOpenSessionsOfStores(tx, o.orgId, [a])).toEqual([]);
+      expect(await posV2Repo.countQueuedLinesOfStores(tx, o.orgId, [a])).toBe(0);
+      expect(await posV2Repo.countQueuedLinesOfStores(tx, o.orgId, [])).toBe(0);
+      expect(await posChangeRequestRepo.countPendingOfStores(tx, o.orgId, [a])).toBe(0);
+      expect(await posChangeRequestRepo.countPendingOfStores(tx, o.orgId, [])).toBe(0);
+      expect(await salesDaysRepo.countSubmittedAtStores(tx, o.orgId, [a])).toBe(0);
+      expect(await salesDaysRepo.countSubmittedAtStores(tx, o.orgId, [])).toBe(0);
+      expect(await tillShiftsRepo.openShiftsForStores(tx, o.orgId, [a])).toEqual([]);
+      expect(await tillShiftsRepo.openShiftsForStores(tx, o.orgId, [])).toEqual([]);
+      expect(await tillShiftsRepo.countMomentsOfShifts(tx, [])).toEqual([]);
+      expect(await remittanceRepo.endDayReportsForStores(tx, o.orgId, { storeIds: [a], upTo: day })).toEqual([]);
+      expect(await remittanceRepo.endDayReportsForStores(tx, o.orgId, { storeIds: [], upTo: day })).toEqual([]);
+      expect((await commissaryKpisRepo.openDisputes(tx, { orgId: o.orgId, storeIds: [] })).count).toBe(0);
+      expect(await commissaryKpisRepo.inFlightOrders(tx, { orgId: o.orgId, storeIds: [] })).toEqual([]);
       expect(await attendanceDaysRepo.reviewQueueCount(tx, o.orgId, [a], day, day)).toBe(0);
     });
   });
