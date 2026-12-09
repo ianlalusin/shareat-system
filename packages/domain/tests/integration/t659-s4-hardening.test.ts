@@ -582,7 +582,7 @@ describe('T-659 S4 L9 - a punch photo cannot go through the generic upload path'
   it('uploadFile refuses the punch_photo purpose even for an administrator, and canUploadFile says no', async () => {
     // mutant: the L9 guard is removed -> a person can create a face photo with no punch, no consent and no retention date
     const fx = await fixture('l9');
-    await expect(asOrg(fx.orgId, (tx) => uploadFile(tx, fx.admin, { purpose: 'punch_photo', storeId: fx.storeId, contentType: 'image/jpeg', bytes: JPEG, originalName: 'x.jpg' } as never))).rejects.toThrow(/cannot be uploaded here/);
+    await expect(asOrg(fx.orgId, (tx) => uploadFile(tx, fx.admin, { purpose: 'punch_photo', storeId: fx.storeId, contentType: 'image/jpeg', bytes: JPEG, originalName: 'x.jpg' } as never))).rejects.toMatchObject({ userMessage: expect.stringMatching(/cannot be uploaded here/) });
     expect(await asOrg(fx.orgId, (tx) => canUploadFile(tx, fx.admin, 'punch_photo', fx.storeId))).toBe(false);
   });
 });

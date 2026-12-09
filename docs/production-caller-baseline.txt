@@ -1,7 +1,6 @@
 GET
 POST
 __setPhase5AvailableForTests
-acknowledgeFaceNotice
 acknowledgementHistory
 activateTerminal
 addUsageLine
@@ -23,7 +22,6 @@ confirmTradeOrder
 convertSpecimen
 countedVariances
 currentBusinessDate
-currentFaceNotice
 customerCreditBalance
 customerReturnableQuantity
 datesInWeek
@@ -34,7 +32,6 @@ editPostedProductionAction
 elevateManager
 endShift
 enhancePhoneTables
-enrolFace
 expectedAccumulated
 faceStatus
 findCurrentDocument
@@ -80,7 +77,6 @@ posV1SoldItemsBody
 positionsBySupplier
 previewDrawingClose
 proxy
-publishFaceNotice
 purgeComplete
 realSourceTypesForSpecName
 recentRuns
@@ -98,7 +94,6 @@ retireMenuItem
 retireMenuVariant
 returnableQuantity
 reverseOwnerEntry
-revokeFace
 revokeRoleById
 revokeTabletAction
 rlsScopeOf
