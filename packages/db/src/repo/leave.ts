@@ -797,3 +797,14 @@ export async function openEmploymentsOfPerson(tx: Tx, orgId: string, personId: s
       order by e.started_on, e.id`),
   );
 }
+
+/** ⭐ T-692 `mgr-waiting`: leave requests still `pending` at these stores (the manager's leave list). An empty list is 0. */
+export async function countPendingAtStores(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<number> {
+  if (storeIds.length === 0) return 0;
+  const rows = rowsOf<{ n: number }>(
+    await tx.execute(sql`
+      select count(*)::int as n from leave_requests
+      where org_id = ${orgId} and status = 'pending' and store_id in (${sql.join(storeIds.map((s) => sql`${s}`), sql`, `)})`),
+  );
+  return Number(rows[0]?.n ?? 0);
+}

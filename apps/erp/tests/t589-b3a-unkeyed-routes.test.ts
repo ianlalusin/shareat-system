@@ -37,8 +37,10 @@ vi.mock('@shareat/db', async (orig) => {
 });
 vi.mock('../src/app/expenses/lib', async (orig) => {
   const actual = await orig<typeof import('../src/app/expenses/lib')>();
+  // T-692: a tile loads in a savepoint (`transaction`); a login with no employment reads an empty employment list, so every own-items tile stands down.
+  const tx: Record<string, unknown> = { select: () => chain, execute: async () => [], transaction: async (fn: (t: unknown) => unknown) => fn(tx) };
   const chain = { from: () => chain, where: () => chain, limit: async () => [{ name: 'Shareat', code: 'SHR' }], orderBy: async () => [] };
-  return { ...actual, withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => Promise<unknown>) => fn({ select: () => chain })) };
+  return { ...actual, withOrgPrincipal: vi.fn(async (_org: string, fn: (tx: unknown) => Promise<unknown>) => fn(tx)) };
 });
 
 import { capabilityForRoute } from '../src/lib/route-capability';

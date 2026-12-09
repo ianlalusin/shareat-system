@@ -19,14 +19,22 @@ vi.mock('next/navigation', () => ({
 }));
 
 const STORE_A = { id: 'store-a', name: 'Alpha Branch', code: 'ALP' };
-const TX = { __tx: true };
+// A tile loads inside a savepoint (`tx.transaction`), so the fake transaction runs the callback on itself.
+const TX: Record<string, unknown> = { __tx: true, transaction: async (fn: (tx: unknown) => unknown) => fn(TX) };
 const reportScopeMock = vi.fn();
 // T-589 B3a: the page probes the financial word before `reportScope`; this suite is about the dashboard a holder sees.
 vi.mock('../src/lib/session', () => ({ requireSession: vi.fn(async () => ({ actor: { orgId: 'org-1', personId: 'p-1' } })) }));
-vi.mock('@/lib/page-access', () => ({ holdsAny: vi.fn(async () => true) }));
+// T-692: the page asks the held set, then the domain's `can()` inside each tile.
+const HELD = new Set(['view_financial_reports', 'view_trial_balance']);
+vi.mock('@/lib/page-access', () => ({ holdsAny: vi.fn(async () => true), heldFor: vi.fn(async () => HELD) }));
+vi.mock('@shareat/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@shareat/auth')>()),
+  can: vi.fn(async (_tx: unknown, _actor: unknown, cap: string) => HELD.has(cap)),
+}));
 vi.mock('../src/app/reports/lib', () => ({
   reportScope: (...args: unknown[]) => reportScopeMock(...args),
   runReport: async (_orgId: string, fn: (tx: unknown) => unknown) => fn(TX),
+  scopedStores: async () => ({ stores: [STORE_A], coversWholeOrg: true }),
 }));
 vi.mock('../src/app/findings/lib', async () => ({
   lastCompletedPeriod: () => '2026-09',
@@ -109,6 +117,8 @@ vi.mock('@shareat/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@shareat/db')>();
   return {
     ...actual,
+    // T-692: the own-items tiles stand down for a login with no employment.
+    leaveRepo: { ...(actual as { leaveRepo?: object }).leaveRepo, openEmploymentsOfPerson: async () => [] },
     cashRequestsRepo: { ...(actual as { cashRequestsRepo?: object }).cashRequestsRepo, openFloats: async () => [] },
     commissaryKpisRepo: {
       ...(actual as { commissaryKpisRepo?: object }).commissaryKpisRepo,

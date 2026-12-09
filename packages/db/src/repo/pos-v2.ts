@@ -2202,3 +2202,21 @@ export async function listReceiptLineDiscounts(tx: Tx, orgId: string, receiptLin
     .where(and(eq(posSalesReceiptLineDiscounts.orgId, orgId), inArray(posSalesReceiptLineDiscounts.receiptLineId, [...receiptLineIds])))
     .orderBy(asc(posSalesReceiptLineDiscounts.receiptLineId), asc(posSalesReceiptLineDiscounts.id));
 }
+
+// ---- T-692: the dashboard's own-receipts read ------------------------------------------------------------------------------
+
+/**
+ * ⭐ T-692 `cash-mine`: the receipts THIS cashier issued at these stores on the business date `day`: a count and a total. Own = `cashier_id`; the caller passes
+ * the session's person id. Receipts voided with their table are not receipts (the session guard refuses them), so none is filtered out.
+ */
+export async function receiptTotalsOfCashier(tx: Tx, orgId: string, storeIds: readonly string[], cashierId: string, day: string): Promise<{ count: number; total: string }> {
+  if (storeIds.length === 0) return { count: 0, total: '0.00' };
+  const rows = (await tx.execute(sql`
+    select count(*)::int as n, coalesce(sum(total), 0)::numeric(14,2)::text as total
+    from pos_sales_receipts
+    where org_id = ${orgId} and cashier_id = ${cashierId}
+      and store_id in (${sql.join(storeIds.map((s) => sql`${s}`), sql`, `)})
+      and (issued_at_device at time zone 'Asia/Manila')::date = ${day}
+  `)) as unknown as Array<{ n: number; total: string }>;
+  return { count: Number(rows[0]?.n ?? 0), total: rows[0]?.total ?? '0.00' };
+}
