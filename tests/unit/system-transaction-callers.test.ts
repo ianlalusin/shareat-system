@@ -34,6 +34,9 @@ const REQUIRED_CALLERS = [
   'apps/erp/src/app/setup/actions.ts',
   // T-398 S7b: onboarding runs before any org context exists.
   'packages/domain/src/organizations/onboard-franchise.ts',
+  // T-694 (Ian, 10 Dec 2026: "yes make a setup screen for franchises and licensees"): the same onboarding, now behind a signed-in SUPER ADMIN's screen instead of a terminal. A new company has no principal
+  // yet, so it must run as the owner; the function re-checks the super-admin capabilities against the licensor company first. A named ruling, not a precedent: flagged in the T-693/T-694 report.
+  'packages/domain/src/organizations/partner-setup.ts',
   // T-267, Ian's ruling of 2026-09-12 (bible §13 row 195): the bootstrap question
   // "has this system been set up at all?" goes through the same door bootstrap's WRITE
   // already uses. Not a fifth caller admitted by analogy — a named ruling, recorded.
