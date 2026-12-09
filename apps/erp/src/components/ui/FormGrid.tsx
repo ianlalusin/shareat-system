@@ -116,7 +116,7 @@ function inferredWidth(children: ReactNode): FieldProps['width'] {
 }
 
 export function Field({ label, hint, span, width, size, tiny, className, rule, children }: FieldProps) {
-  const resolvedWidth = width ?? (span ? undefined : inferredWidth(children));
+  const resolvedWidth = width ?? (span || size ? undefined : inferredWidth(children));
   const resolvedSize: FieldSize = size ?? (span === 'full' ? 'L' : span === 'wide' ? 'M' : resolvedWidth ? SIZE_OF_WIDTH[resolvedWidth] : 'S');
   const outer = `erp-form-field erp-fs-${resolvedSize} min-w-0${resolvedWidth ? ` erp-field-${resolvedWidth}` : ''}${className ? ` ${className}` : ''}`;
   const inner = (

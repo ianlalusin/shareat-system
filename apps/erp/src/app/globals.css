@@ -679,6 +679,23 @@ html { scrollbar-gutter: stable; }
   .erp-dialog-body [data-dialog-actions] { padding-bottom: calc(1rem + max(0.5rem, env(safe-area-inset-bottom))); }
 }
 
+/* T-691 S3, ACTION ROW (Ian, 7 Dec 2026). Every dialog's button row: primary rightmost, secondary to its left, a destructive action
+   set apart on the far left; never more than 3 in a row. DialogActions marks each button `data-act` and the band `data-n` (count)
+   and `data-fit` (short = every label <= 10 characters). Phone: full width. 1 = fills the row, 2 = 1:1, 3 = 1:1:1 when short, else the
+   primary has a row of its own on top. Round icon buttons keep their 2.75rem circle. */
+[data-dialog-actions] > [data-act="danger"] { order: 0; margin-right: auto; }
+[data-dialog-actions] > [data-act="secondary"] { order: 1; }
+[data-dialog-actions] > [data-act="primary"] { order: 2; }
+@media (max-width: 639px) {
+  [data-confirm-actions] > button { flex: 1 1 0; min-width: 0; justify-content: center; }
+  :is([data-dialog-actions], .erp-dialog-footer, [data-edit-footer], [data-save-bar]) { flex-wrap: wrap; }
+  :is([data-dialog-actions], .erp-dialog-footer, [data-edit-footer], [data-save-bar]) > :is(button, a):not(.erp-icon-btn) { flex: 1 1 0; min-width: 0; justify-content: center; white-space: normal; }
+  [data-dialog-actions] > [data-act="danger"] { margin-right: 0; }
+  [data-dialog-actions][data-n="1"] > :is(button, a) { flex-basis: 100%; }
+  [data-dialog-actions][data-fit="long"][data-n="3"] > [data-act="primary"],
+  [data-dialog-actions][data-n="4"] > [data-act="primary"] { flex: 1 1 100%; order: -1; }
+}
+
 /* T-672 S3: the ⋯ sheet. A small bottom sheet sized to its content: rounded top corners, 60vh at most, only the body scrolls, the backdrop dims the page.
    Declared after the phone full-height rule above, so it wins at every width. */
 .erp-dialog[data-size="sheet"] {
