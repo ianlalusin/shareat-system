@@ -332,7 +332,7 @@ describe('L6 - nobody below an admin can use any licence function', () => {
 
 /** Rows that a dry run, a re-run and a refusal must not move. */
 async function footprint() {
-  const [g] = await sql<Record<string, number>[]>`
+  const [g] = await sql<{ orgs: number; persons: number; stores: number; roles: number; employments: number; customers: number; agreements: number; rates: number; audits: number; identities: number }[]>`
     select (select count(*) from organizations)::int orgs, (select count(*) from persons)::int persons, (select count(*) from stores)::int stores,
            (select count(*) from person_roles)::int roles, (select count(*) from employments)::int employments, (select count(*) from customers)::int customers,
            (select count(*) from licence_agreements)::int agreements, (select count(*) from licence_rates)::int rates, (select count(*) from audit_log)::int audits,
