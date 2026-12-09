@@ -19,7 +19,7 @@ export interface SetupOutcome {
   readonly intent?: 'plan' | 'confirm';
   readonly status?: 'dry-run' | 'created' | 'resumed' | 'already-set-up';
   readonly orgCode?: string;
-  readonly steps?: readonly { key: string; label: string; state: 'done' | 'todo' }[];
+  readonly steps?: readonly { key: string; label: string; state: 'done' | 'todo' | 'added' }[];
 }
 
 function str(fd: FormData, key: string): string {

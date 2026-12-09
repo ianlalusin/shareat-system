@@ -143,7 +143,7 @@ export function SetupForm({ nextMonthStart }: { nextMonthStart: string }) {
           <ul className="space-y-2 text-sm">
             {outcome.steps?.map((s) => (
               <li key={s.key}>
-                <strong>{s.state === 'done' ? (outcome.intent === 'confirm' ? 'Done' : 'Already there') : 'Will be added'}:</strong> {s.label}
+                <strong>{s.state === 'done' ? 'Already there' : s.state === 'added' ? 'Added' : 'Will be added'}:</strong> {s.label}
               </li>
             ))}
           </ul>

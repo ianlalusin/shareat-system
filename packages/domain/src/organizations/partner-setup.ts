@@ -72,7 +72,8 @@ export interface PartnerSetupInput {
 export interface PartnerStep {
   readonly key: string;
   readonly label: string;
-  readonly state: 'done' | 'todo';
+  /** `done` = already there; `todo` = a dry run says it would be added; `added` = this run added it. */
+  readonly state: 'done' | 'todo' | 'added';
 }
 
 export interface PartnerSetupResult {
@@ -416,7 +417,7 @@ async function runFranchise(input: PartnerSetupInput, dryRun: boolean): Promise<
   return {
     status: state.kind === 'new' ? 'created' : 'resumed',
     orgCode: result.orgCode,
-    steps: [...(resumed?.steps ?? []), ...asSteps(result.plan, true)],
+    steps: [...(resumed?.steps ?? []), ...asSteps(result.plan, false)],
     ...(result.orgId ? { orgId: result.orgId } : {}),
   };
 }
@@ -424,5 +425,8 @@ async function runFranchise(input: PartnerSetupInput, dryRun: boolean): Promise<
 /** Plan (dryRun) or do the setup of a partner company. Re-run safe; resumes a half-set-up company. Super admin only, checked here against the licensor company. */
 export async function setUpPartnerCompany(input: PartnerSetupInput, options: { dryRun: boolean }): Promise<PartnerSetupResult> {
   checkInput(input);
-  return input.kind === 'licensee' ? runLicensee(input, options.dryRun) : runFranchise(input, options.dryRun);
+  const result = input.kind === 'licensee' ? await runLicensee(input, options.dryRun) : await runFranchise(input, options.dryRun);
+  // A real run reports what it did: a step that was to do is now added.
+  if (options.dryRun) return result;
+  return { ...result, steps: result.steps.map((s) => (s.state === 'todo' ? { ...s, state: 'added' as const } : s)) };
 }

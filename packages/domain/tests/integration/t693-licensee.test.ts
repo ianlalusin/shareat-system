@@ -375,8 +375,9 @@ describe('S1..S6 - the setup screen (T-694): dry run, confirm, re-run, resume, n
     expect(inside[0]!.n).toBe(0);
     const [audit] = await sql<{ action: string; after: { steps: string[] } }[]>`select action, after from audit_log where org_id = ${l.orgId} and action = 'onboard.licensee' order by recorded_at desc limit 1`;
     expect(audit!.after.steps).toContain('agreement:todo');
-    // The result page lists what was created.
+    // The result page lists what was created, and says it was ADDED (not still "to do").
     expect(r.steps.map((s) => s.key)).toEqual(['company', 'admin', 'store', 'staff', 'customer', 'agreement', 'rate']);
+    expect(r.steps.every((s) => s.state === 'added')).toBe(true);
   });
 
   it('S3 a re-run on a complete company says "already set up" and writes nothing (dry run and confirm)', async () => {
@@ -408,6 +409,7 @@ describe('S1..S6 - the setup screen (T-694): dry run, confirm, re-run, resume, n
     expect(await footprint()).toEqual(before); // the dry run of a half-set-up company writes nothing either
     const r = await setUpPartnerCompany(input2, { dryRun: false });
     expect(r.status).toBe('resumed');
+    expect(Object.fromEntries(r.steps.map((s) => [s.key, s.state]))).toEqual({ company: 'done', admin: 'done', store: 'done', staff: 'added', customer: 'done', agreement: 'added', rate: 'added' });
     const after = await footprint();
     expect(after.orgs).toBe(before.orgs); // never a second company
     expect(after.stores).toBe(before.stores);

@@ -83,7 +83,7 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
             header: 'Status',
             phoneRight: true,
             filter: 'values',
-            cell: (r) => (r.status === 'voided' ? <Badge tone="closed" label="Voided" /> : <Badge tone="info" label="Draft" />),
+            cell: (r) => (r.status === 'voided' ? <Badge key="voided" tone="closed" label="Voided" /> : <Badge key="draft" tone="info" label="Draft" />),
             filterValue: (r) => (r.status === 'voided' ? 'Voided' : 'Draft'),
           },
           {
