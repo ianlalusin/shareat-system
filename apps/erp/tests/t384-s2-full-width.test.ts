@@ -303,14 +303,18 @@ describe('T-384 S2a G5 - positive controls (literal fixtures)', () => {
 // ---------------------------------------------------------------- G6
 describe('T-384 S2a G6 - FormGrid and Field', () => {
   const load = async () => await import('../src/components/ui/FormGrid');
-  it('explicit grid layout retains the container-adaptive auto-fit template with min(100%,14rem)', async () => {
+  // T-691: the three assertions below were the T-384/T-445 flex-wrap and auto-fit contract. A form is now one aligned track grid (S/M/L);
+  // the same props are aliases, so each test keeps its intent: Field stays a label with hint, span=full still takes the row, span=wide
+  // is a container-width rule (never a viewport breakpoint) and FormGrid is still the inline-size container.
+  it('every layout is the one track grid inside an inline-size container', async () => {
     const { FormGrid } = await load();
-    const html = renderToStaticMarkup(createElement(FormGrid as never, { layout: 'grid' }, 'x'));
-    expect(html).toContain('grid');
-    expect(html).toContain('gap-4');
-    expect(html).toContain('repeat(auto-fit,minmax(min(100%,14rem),1fr))');
+    for (const layout of ['grid', 'fields', 'pairs', undefined]) {
+      const html = renderToStaticMarkup(createElement(FormGrid as never, { layout }, 'x'));
+      expect(html).toContain('erp-form-grid');
+      expect(html).toContain('erp-form-tracks');
+    }
   });
-  it('Field: label with min-w-0, text and hint; span=full -> col-span-full', async () => {
+  it('Field: label with min-w-0, text and hint; span=full -> size L (the whole row)', async () => {
     const { Field } = await load();
     const F = Field as never;
     const base = renderToStaticMarkup(createElement(F, { label: 'Name', hint: 'As printed' }, createElement('input')));
@@ -319,17 +323,17 @@ describe('T-384 S2a G6 - FormGrid and Field', () => {
     expect(base).toContain('Name');
     expect(base).toContain('As printed');
     expect(base).not.toContain('col-span');
-    expect(renderToStaticMarkup(createElement(F, { label: 'R', span: 'full' }, createElement('textarea')))).toContain('col-span-full');
+    expect(renderToStaticMarkup(createElement(F, { label: 'R', span: 'full' }, createElement('textarea')))).toContain('erp-fs-L');
   });
-  it('Field span=wide is EXACTLY a 29rem container-query span; FormGrid is the container', async () => {
+  it('Field span=wide is size M (two tracks from 40rem of the form width, in globals.css); FormGrid is the container', async () => {
     const { FormGrid, Field } = await load();
     const wide = renderToStaticMarkup(createElement(Field as never, { label: 'R', span: 'wide' }, createElement('input')));
-    const grid = renderToStaticMarkup(createElement(FormGrid as never, null, createElement(Field as never, { label: 'Reason', span: 'wide' }, 'Text')));
-    expect(wide, 'wide must not use a viewport breakpoint span').not.toMatch(/(?:sm|md|lg|xl|2xl):[^\s"]*col-span/);
-    expect(wide, 'wide must be a conditional container span, never unconditional').toContain('[@container_(min-width:29rem)]:col-span-2');
-    expect(wide, 'wide must not carry an unconditional or other-width span').not.toMatch(/(?:^|[\s"])col-span-2/);
-    expect(wide).not.toMatch(/min-width:(?!29rem)/);
-    expect(grid, 'FormGrid must be the size container').toContain('[container-type:inline-size]');
+    renderToStaticMarkup(createElement(FormGrid as never, null, createElement(Field as never, { label: 'Reason', span: 'wide' }, 'Text')));
+    expect(wide, 'wide must not use a viewport breakpoint span').not.toMatch(/(?:sm|md|lg|xl|2xl):[^s"]*col-span/);
+    expect(wide).toContain('erp-fs-M');
+    const css = readFileSync('apps/erp/src/app/globals.css', 'utf8');
+    expect(css).toMatch(/@container \(min-width: 40rem\) \{[^@]*\.erp-form-tracks \.erp-fs-M \{ grid-column: span 2; \}/);
+    expect(css).toContain('.erp-form-grid { container-type: inline-size;');
   });
   it('FormGrid is never where inline-size containment collapses it (flex row without flex-1/w-full, inline, w-fit, table cell)', () => {
     const offenders: string[] = [];

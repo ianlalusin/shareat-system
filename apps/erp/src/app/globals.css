@@ -485,6 +485,81 @@
 }
 .erp-form-section > legend { margin-bottom: 0.5rem; padding: 0; }
 .erp-form-section + .erp-form-section { border-top: 1px solid var(--surface-border); padding-top: 1rem; }
+/* T-691 (Ian, 6 Dec 2026): one form is ONE grid of equal tracks. The outer .erp-form-grid is the inline-size container (capped at 72rem on a
+   page); .erp-form-tracks is the grid: 1 track under 40rem of its own width, 3 from 40rem, 4 from 56rem. A field spans whole tracks
+   (S 1, M 2, L the row), a section shares the column lines (subgrid), and each field is a 3-row subgrid (label / control / message) so a
+   label that wraps to two lines keeps every control in its row on one line. Sizes are rem; nothing here is a viewport query.
+   The older flex / pairs / auto-fit rules above stay for the hand-written .erp-form-fields users until the last T-691 slice deletes them. */
+.erp-form-grid { container-type: inline-size; max-width: 72rem; min-width: 0; }
+.erp-form-tracks {
+  --erp-cols: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--erp-cols), minmax(0, 1fr));
+  column-gap: 1rem;
+  row-gap: 0;
+  align-items: start;
+  min-width: 0;
+  margin-bottom: -1rem;
+}
+@container (min-width: 40rem) {
+  .erp-form-tracks { --erp-cols: 3; }
+  .erp-form-tracks[data-cols="2"] { --erp-cols: 2; }
+  .erp-form-tracks .erp-fs-M { grid-column: span 2; }
+}
+@container (min-width: 56rem) {
+  .erp-form-tracks { --erp-cols: 4; }
+  .erp-form-tracks[data-cols="3"] { --erp-cols: 3; }
+  .erp-form-tracks[data-cols="2"] { --erp-cols: 2; }
+}
+@container (max-width: 39.999rem) {
+  .erp-form-tracks > [class*="col-span-"]:not(.col-span-full) { grid-column: auto; }
+}
+.erp-form-tracks .erp-fs-L { grid-column: 1 / -1; }
+/* The section's own box goes away (display: contents) so its fields are items of the form grid and share its column lines; the legend
+   spans the row and carries the 1px separator. Subgrid cannot be used on a fieldset: its content box is anonymous. */
+.erp-form-tracks > .erp-form-section { display: contents; }
+.erp-form-tracks > .erp-form-section > legend { grid-column: 1 / -1; margin-bottom: 0.5rem; padding: 0; }
+.erp-form-tracks > .erp-form-section + .erp-form-section > legend { border-top: 1px solid var(--surface-border); padding-top: 1rem; }
+/* A live rule line (RuleCheck) belongs to the whole row, never to one track. */
+.erp-form-tracks [data-rule-check] { grid-column: 1 / -1; }
+/* A page that wraps its own Field (a local label + control) still says width="code" etc.: the same S / M / L, so no source edit is needed.
+   (Those local wrappers are not subgrids yet, so their rows align by top, not by label height, until they move to the shared Field.) */
+.erp-form-tracks :is(.erp-field-short, .erp-field-code, .erp-field-date, .erp-field-name, .erp-field-long) { max-width: none; }
+.erp-form-tracks :is(.erp-field-long, .erp-field-full) { grid-column: 1 / -1; }
+@container (min-width: 40rem) {
+  .erp-form-tracks .erp-field-name { grid-column: span 2; }
+}
+.erp-form-tracks .erp-form-field {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  min-width: 0;
+  max-width: none;
+}
+/* Every item of the grid (a shared Field, a page's own Field, a table) leaves 1rem below it; a live rule line leaves 0.5rem when it speaks. */
+.erp-form-tracks > :not(.erp-form-section, .erp-field-group, [data-rule-check], legend),
+.erp-form-tracks > .erp-form-section > :not(.erp-field-group, [data-rule-check], legend),
+.erp-form-tracks .erp-field-group > * { margin-bottom: 1rem; }
+.erp-form-tracks [data-rule-check]:not(:empty) { margin-bottom: 0.5rem; }
+.erp-form-tracks .erp-form-field > label { display: contents; }
+.erp-form-tracks .erp-form-field .erp-field-label { grid-row: 1; }
+.erp-form-tracks .erp-form-field .erp-field-control { grid-row: 2; max-inline-size: none; }
+.erp-form-tracks .erp-form-field > p { grid-row: 3; margin-top: 0; }
+.erp-form-tracks .erp-field-control > :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) { width: 100%; max-width: 100%; }
+/* A phone group: 2 (or 3 tiny) related fields share one row, but ONLY while each still gets its floor (8rem for two, 5.5rem for three, with the
+   1rem gaps): 17rem and 18.5rem of form width. Narrower (a larger root font, a split pane) or from 40rem up the group is display: contents, so its
+   fields are ordinary grid items, one per row on a phone. */
+.erp-field-group { display: contents; }
+@container (min-width: 17rem) and (max-width: 39.999rem) {
+  .erp-field-group[data-n="2"] { display: grid; grid-column: 1 / -1; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; min-width: 0; }
+}
+@container (min-width: 18.5rem) and (max-width: 39.999rem) {
+  .erp-field-group[data-n="3"] { display: grid; grid-column: 1 / -1; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 1rem; min-width: 0; }
+}
+/* The receipt photo (PhotoUpload, unchanged) as one strip: the tile at the first column line, its words and actions to its right. */
+.erp-photo-strip > div { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1rem; row-gap: 0.5rem; align-content: start; align-items: start; }
+.erp-photo-strip > div > :first-child { grid-row: 1 / span 4; }
+.erp-photo-strip > div > :not(:first-child) { grid-column: 2; margin-top: 0; max-width: none; }
 .erp-item-form { container-type: inline-size; }
 .erp-item-identity {
   display: grid;

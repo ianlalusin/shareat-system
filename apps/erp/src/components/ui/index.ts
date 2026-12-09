@@ -6,8 +6,8 @@ export { Input } from './Input';
 export type { InputProps } from './Input';
 export { Card } from './Card';
 export type { CardProps } from './Card';
-export { FormGrid, Field, FormSection, CardGrid } from './FormGrid';
-export type { FormGridProps, FieldProps } from './FormGrid';
+export { FormGrid, Field, FieldGroup, FormSection, CardGrid } from './FormGrid';
+export type { FormGridProps, FieldProps, FieldSize } from './FormGrid';
 // T-387 S3: the missing kit.
 export { Badge } from './Badge';
 export type { BadgeProps } from './Badge';
