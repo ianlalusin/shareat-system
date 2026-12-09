@@ -40,6 +40,7 @@
     "toc": "tsx scripts/gen-toc.ts",
     "census:write": "node scripts/census-write.mjs",
     "spacing:baseline": "node scripts/spacing-census.mjs --write",
+    "form-grid:baseline": "node scripts/form-grid-census.mjs --write",
     "month-end": "tsx scripts/month-end.ts",
     "dev:seed": "tsx scripts/dev-seed.ts",
     "face-seal-key": "tsx scripts/face-seal-key.ts",

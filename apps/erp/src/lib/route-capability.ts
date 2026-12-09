@@ -75,6 +75,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/admin/access-defaults': 'grant_capability',
   // T-674 S0: the development-only UI kit page (it 404s in production); an administrator can open it in development.
   '/dev/kit': 'manage_stores',
+  // T-691 S1: the development-only form-layout fixture the real-browser layout tests open (404s in production).
+  '/dev/form-grid': 'manage_stores',
 
   // --- Configuration that changes how money is classified for everyone ------------------------
   '/settings': 'manage_store_settings',
