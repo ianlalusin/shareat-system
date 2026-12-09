@@ -297,7 +297,7 @@ describe('W1 - a store switches the master options on (T-629)', () => {
     const wallet = switchOnForm(card, await optionIdOf(f.orgId, 'QRPH'))!;
     expect(wallet).toMatch(/<select\b[^>]*\bname="moneyAccountId"/);
     expect(wallet, 'the placeholder is the selected, disabled option').toMatch(/<option value="" disabled="" selected="">Choose the account it pays into/);
-    expect(wallet, 'an add dialog ends in Save (L4)').toMatch(/<button[^>]*type="submit"[^>]*aria-label="Save"/);
+    expect(wallet, 'an add dialog ends in Save (L4)').toMatch(/<button[^>]*type="submit"[^>]*(?:aria-label="Save"[^>]*>|>(?:\s*<[^>]+>)*\s*Save\s*(?:<[^>]+>\s*)*<\/button>)/); // T-589 B4a / T-691: a primary Save carries its word, a secondary one is an icon named by aria-label
     const cash = switchOnForm(card, await optionIdOf(f.orgId, 'Cash'))!;
     expect(cash).not.toMatch(/name="moneyAccountId"/);
     expect(cash).toMatch(/name="posV1Alias"/);
