@@ -83,6 +83,8 @@ vi.mock('@shareat/db', async (importOriginal) => {
       // to 'admin', so this is the only DB lookup authorize()'s success path needs here.
       activeRoleForPerson: vi.fn(async () => ({ role: 'admin', accountStatus: 'active' })),
     },
+    // T-688: authorize() now also reads the person's blocks (one lookup, after the role); nobody is blocked in this fixture.
+    personCapabilityBlocksRepo: { ...actual.personCapabilityBlocksRepo, hasActiveBlock: vi.fn(async () => false) },
     // T-412: revoking a grant asks for its title to be retyped; the server loads the grant's name (stubbed here: 'void_expense').
     destructiveTargetsRepo: { targetOf: vi.fn(async () => ({ storeId: null, name: 'void_expense', status: null })) },
   };

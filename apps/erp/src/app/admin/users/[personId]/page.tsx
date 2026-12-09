@@ -35,6 +35,7 @@ import {
 } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
+import { PermissionsSection } from './permissions';
 
 export const metadata = { title: 'User access — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -66,7 +67,7 @@ export default async function UserAccessPage({
   searchParams,
 }: {
   params: Promise<{ personId: string }>;
-  searchParams: Promise<{ error?: string; ok?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; store?: string }>;
 }) {
   const { personId } = await params;
   const sp = await withFlash(searchParams);
@@ -77,6 +78,10 @@ export default async function UserAccessPage({
   if (!detail) notFound();
 
   const { person, stores, grants, credentials, openJobs, pinResetPending } = detail;
+  const blocks = detail.blocks ?? [];
+  // T-688: the store the Permissions list is judged at - the `?store=` link if it names one of this org's stores, else the first store this person works at, else the first store.
+  const permissionStoreId =
+    (typeof sp.store === 'string' && stores.some((s) => s.id === sp.store) ? sp.store : undefined) ?? stores.find((s) => s.inScope)?.id ?? stores[0]?.id ?? null;
   // T-416: is this person's administrator-PIN approval bucket capped right now (auto-lift applied)?
   // Informational banner only: if the status read fails the page still renders, just without the banner.
   const approvalCap = await withOrgPrincipal(actor.orgId, (tx) => pinAttemptsRepo.statusForActor(tx, actor.orgId, personId)).catch((err: unknown): { capped: boolean; cappedAt: Date | null } => {
@@ -360,6 +365,9 @@ export default async function UserAccessPage({
           </p>
         </section>
       </div>
+
+      {/* T-688 R7: every permission, the same list as Access defaults, with this person's state and the matching control. */}
+      <PermissionsSection personId={personId} role={person.role} stores={stores} storeId={permissionStoreId} grants={activeGrants} blocks={blocks} isSelf={isSelf} />
 
       {/* Bottom, full width: what they can do on top of the role. */}
       <section className={SECTION}>

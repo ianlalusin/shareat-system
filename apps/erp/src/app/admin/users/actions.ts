@@ -18,19 +18,23 @@ import { accessRepo } from '@shareat/db';
 import { assertFieldRules } from '@shareat/domain';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
+  ADMIN_BLOCK_CAPABILITY_RULES,
   ADMIN_GRANT_REVOKE_RULES,
   ADMIN_LINK_FIREBASE_RULES,
+  ADMIN_UNBLOCK_CAPABILITY_RULES,
   ADMIN_UNLINK_RULES,
 } from '@shareat/domain/field-rules';
 import {
   assignRoleAsActor,
   authorize,
+  blockCapabilityAsActor,
   can,
   CAPABILITY_SCOPE,
   capabilityTitle,
   grantCapabilityAsActor,
   linkFirebaseCredential,
   resetApprovalPinCap,
+  unblockCapabilityAsActor,
   unlinkCredential,
   type Capability,
   type Role,
@@ -354,4 +358,51 @@ export async function resetApprovalPinCapAction(formData: FormData): Promise<voi
     {},
     { ok: cleared ? 'Cleared. They can approve with an administrator PIN again.' : 'Nothing to clear: they are not capped.' },
   );
+}
+
+/**
+ * T-688 - "Untick for this person". Turns ONE permission off for ONE person at ONE store (org-wide for an org-scoped permission); everyone else with the same position or role keeps it.
+ * Everything that decides whether this is allowed - the grant_capability gate, self-block, who may block an admin, the reason - is inside `blockCapabilityAsActor`; this only reports the outcome.
+ */
+export async function blockCapabilityAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  const capability = str(formData, 'capability') as Capability;
+  const storeId = str(formData, 'storeId');
+  const back = `/admin/users/${personId}`;
+  const nav = storeId ? { store: storeId } : {};
+  let ok = '';
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      await authorize(tx, actor, 'grant_capability', {});
+      assertFieldRules(ADMIN_BLOCK_CAPABILITY_RULES, formData);
+      const result = await blockCapabilityAsActor(tx, actor, { personId, capability, storeId: storeId || null, reason: str(formData, 'reason') });
+      ok = result.wrote ? `${capabilityTitle(capability)} is now turned off for this person.` : `${capabilityTitle(capability)} was already turned off for this person.`;
+    });
+  } catch (err) {
+    return await redirectWithFlash(back, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(back, nav, { ok });
+}
+
+/** T-688 - "Unblock": gives the permission back to that one person, with a reason. Lifting a block restores access with no re-grant, because the position row never went away. */
+export async function unblockCapabilityAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  const blockId = str(formData, 'blockId');
+  const storeId = str(formData, 'storeId');
+  const back = `/admin/users/${personId}`;
+  const nav = storeId ? { store: storeId } : {};
+  let ok = '';
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      await authorize(tx, actor, 'grant_capability', {});
+      assertFieldRules(ADMIN_UNBLOCK_CAPABILITY_RULES, formData);
+      const result = await unblockCapabilityAsActor(tx, actor, { blockId, reason: str(formData, 'reason') });
+      ok = result.wrote ? 'Turned back on for this person.' : 'That was already turned back on.';
+    });
+  } catch (err) {
+    return await redirectWithFlash(back, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(back, nav, { ok });
 }

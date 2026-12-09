@@ -9,13 +9,14 @@
 import {
   accessRepo,
   employmentRepo,
+  personCapabilityBlocksRepo,
   personsRepo,
   positionDefaultsRepo,
   sessionsRepo,
   type GrantRow,
   type PersonWithAccessRow,
 } from '@shareat/db';
-import { CAPABILITIES, CAPABILITY_MATRIX, grantsConfer, type Capability, type Role } from '@shareat/auth';
+import { CAPABILITIES, CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantsConfer, type Capability, type Role } from '@shareat/auth';
 import { listStores, withOrgPrincipal, type StoreOption } from '../../expenses/lib';
 
 export { listStores, withOrgPrincipal };
@@ -60,6 +61,18 @@ export interface UserDetail {
   credentials: SignInCredential[];
   /** The person's open staff records (id and store), so the screen can link to them. */
   openJobs: { id: string; storeId: string }[];
+  /** T-688: the permissions an administrator turned off for this person (active blocks only; a lifted one stays on the table, not on this screen). */
+  blocks: PersonBlockView[];
+}
+
+/** T-688: one active block, as the screen needs it. */
+export interface PersonBlockView {
+  id: string;
+  capability: string;
+  storeId: string | null;
+  reason: string;
+  blockedByName: string;
+  blockedAt: Date;
 }
 
 /** One way in, as the screen needs it. ⛔ No `secretHash` and no `lookupHash` — the row carries
@@ -81,12 +94,13 @@ export async function userDetail(orgId: string, personId: string): Promise<UserD
     const person = rows.find((r) => r.id === personId);
     if (!person) return null;
 
-    const [scopedIds, grants, credentials, openJobs, pinResetPending] = await Promise.all([
+    const [scopedIds, grants, credentials, openJobs, pinResetPending, blocks] = await Promise.all([
       accessRepo.storeIdsForPerson(tx, personId),
       accessRepo.grantsForPerson(tx, personId),
       sessionsRepo.listLiveForPerson(tx, personId),
       employmentRepo.listOpenForPerson(tx, personId),
       sessionsRepo.pinResetPendingForPerson(tx, personId),
+      personCapabilityBlocksRepo.activeBlocksForPerson(tx, personId),
     ]);
     const held = new Set(scopedIds);
 
@@ -109,6 +123,7 @@ export async function userDetail(orgId: string, personId: string): Promise<UserD
       stores: stores.map((s) => ({ ...s, inScope: held.has(s.id) })),
       grants: grantsWithSource.sort((a, b) => a.grantName.localeCompare(b.grantName)),
       openJobs: openJobs.map((j) => ({ id: j.id, storeId: j.storeId })),
+      blocks: blocks.map((b) => ({ id: b.id, capability: b.capability, storeId: b.storeId, reason: b.reason, blockedByName: b.blockedByName, blockedAt: b.blockedAt })),
       credentials: credentials.map((c) => ({
         id: c.id,
         kind: c.kind,
@@ -283,4 +298,58 @@ export function requireRevokeReason(raw: string): string {
     throw new Error('Revoking a grant needs a reason — a revoked grant nobody can explain is not an audit trail.');
   }
   return reason;
+}
+
+/**
+ * ⭐ T-688 R7 - what ONE permission is, for ONE person, at ONE store. The person's access screen lists the same permissions as the global Access defaults grid (`capability-list.ts`) and
+ * shows each row's state with this. Pure: takes the rows the page already has; no query. The order of the checks is the order of the sentence an administrator reads:
+ * blocked wins over everything (it is what `authorize()` does), then the role, then a hand-given grant, then a position, then off.
+ *
+ * `storeId` is the store being looked at; null when the person has none (an org-scoped permission ignores it). A store-scoped grant counts only at its own store; a person-level one everywhere.
+ */
+export type PermissionState =
+  | { kind: 'blocked'; block: PersonBlockView }
+  | { kind: 'role' }
+  | { kind: 'hand'; also: PositionDefaultSource[] }
+  | { kind: 'position'; via: PositionDefaultSource[] }
+  | { kind: 'off'; grantable: boolean };
+
+export function permissionStateFor(args: {
+  capability: Capability;
+  role: Role | null;
+  storeId: string | null;
+  /** Active grant rows only (revokedAt null). */
+  grants: readonly GrantWithSource[];
+  blocks: readonly PersonBlockView[];
+}): PermissionState {
+  const { capability, role, storeId, grants, blocks } = args;
+  const scope = CAPABILITY_SCOPE[capability];
+  const block = blocks.find((b) => b.capability === capability && (scope === 'store' ? b.storeId !== null && b.storeId === storeId : b.storeId === null));
+  if (block) return { kind: 'blocked', block };
+  if (role && CAPABILITY_MATRIX[capability][role]) return { kind: 'role' };
+  if (grantsConfer(capability)) {
+    const here = grants.filter(
+      (g) => g.grantName === capability && g.revokedAt === null && (scope !== 'store' || g.storeId === null || g.storeId === storeId),
+    );
+    const position = here.filter((g) => g.grantSource === 'position' && g.positionSource !== null).map((g) => g.positionSource as PositionDefaultSource);
+    if (here.some((g) => g.grantSource !== 'position')) return { kind: 'hand', also: position };
+    if (here.length > 0) return { kind: 'position', via: position };
+  }
+  return { kind: 'off', grantable: grantsConfer(capability) };
+}
+
+/** T-688 R7 - the sentence that goes beside each row. Plain words; the position and store come from the default that justifies the row. */
+export function permissionStateLine(state: PermissionState, formatDate: (d: Date) => string): string {
+  switch (state.kind) {
+    case 'blocked':
+      return `Blocked for this person - by ${state.block.blockedByName}, ${formatDate(state.block.blockedAt)}, ${state.block.reason}`;
+    case 'role':
+      return 'On from role';
+    case 'hand':
+      return state.also.length > 0 ? `On, given to this person (also ${state.also.map((p) => `via ${p.positionName} at ${p.storeName}`).join(', ')})` : 'On, given to this person';
+    case 'position':
+      return state.via.length > 0 ? `On ${state.via.map((p) => `via ${p.positionName} at ${p.storeName}`).join(', ')}` : 'On via a position';
+    case 'off':
+      return state.grantable ? 'Off' : 'Off - comes only with the Admin role';
+  }
 }

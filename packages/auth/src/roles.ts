@@ -24,7 +24,7 @@
  * SQL is written. This file only decides WHAT to write (the elevated set, the revoke-then-
  * insert sequence for a role change) and calls the repo to write it.
  */
-import { accessRepo, auditLogRepo, goneSentence, authzDenialCountsRepo, personsRepo, refuse, sessionsRepo, type Tx } from '@shareat/db';
+import { accessRepo, auditLogRepo, goneSentence, authzDenialCountsRepo, personCapabilityBlocksRepo, personsRepo, refuse, sessionsRepo, type Tx } from '@shareat/db';
 import {
   CAPABILITIES,
   CAPABILITY_SCOPE,
@@ -257,6 +257,9 @@ export async function holdsSuperAdminAuthority(
 
   for (const capability of SUPER_ADMIN_ONLY_CAPABILITIES) {
     if (!(await accessRepo.personHasActiveGrant(tx, actor.personId, capability, undefined, true))) return false;
+    // ⭐ T-688 audit M4: this is the `authorize()` equivalence (matrix OR grant), so it honours the same per-person block: an owner blocked from one super-admin-only capability (at any store) no longer
+    // holds the whole authority. A `super_admin` ROLE returned above and is never blockable; this branch is the founder who holds admin + the grants.
+    if (await personCapabilityBlocksRepo.hasAnyActiveBlock(tx, actor.personId, capability)) return false;
   }
   return true;
 }
@@ -367,6 +370,11 @@ export function isStoreManagerOrAbove(role: string | undefined | null): boolean 
  * refusing. The -1 is here so that if the capability layer ever admits a bare grant-holder with no
  * role, the answer is "may not unmake anybody" rather than an unranked `undefined` comparison.
  */
+/** T-688 audit L7: the same ladder, for the unblock rule (a block is lifted by someone of at least its setter's rank). A role string that is not one of ours ranks below all of it. */
+export async function roleRankOf(tx: Tx, actor: Actor, role: string | undefined): Promise<number> {
+  return actorRank(tx, actor, role !== undefined && role in ROLE_RANK ? (role as Role) : undefined);
+}
+
 async function actorRank(tx: Tx, actor: Actor, actorRole: Role | undefined): Promise<number> {
   if (await holdsSuperAdminAuthority(tx, actor, actorRole)) return ROLE_RANK.super_admin;
   return actorRole === undefined ? -1 : ROLE_RANK[actorRole];

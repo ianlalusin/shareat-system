@@ -37,6 +37,7 @@ const REFUSAL_TEXT_FUNCTIONS = [
   'storeRequired',
   'closePeriodNeedsWholeOrg',
   'accountNotActive', // T-612: a pending / suspended / ended account
+  'blockedForPerson', // T-688: an administrator took this one permission away from this one person
 ];
 
 describe('T5 — authorize.ts throws zero raw Errors; every AuthorizationError carries a refusal-text call', () => {
