@@ -150,6 +150,6 @@ describe('T-598 S8 / DEF-271 - every sign-out control says who is signed in', ()
     const shell = readFileSync(resolve(shellDir, 'AppShell.tsx'), 'utf8');
     expect(shell).toMatch(/personsRepo\.getPersonById/);
     expect(shell).toMatch(/<Sidebar allowedHrefs=\{allowedHrefs\} signedInAs=\{signedInAs\} \/>/);
-    expect(shell).toMatch(/<TopBar signedInAs=\{signedInAs\} showAppSwitch=\{backToPos\} \/>/);
+    expect(shell).toMatch(/<TopBar signedInAs=\{signedInAs\} showAppSwitch=\{backToPos\} freezeHeader=\{freezeHeader\} \/>/);
   });
 });

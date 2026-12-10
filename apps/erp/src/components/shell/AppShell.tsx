@@ -26,6 +26,7 @@ import { GROUPS } from '../nav';
 import { commissaryNavAllowed, navHrefAllowed } from '../../lib/route-capability';
 import { KIOSK_HEADER } from './kiosk';
 import { SIDEBAR_COOKIE_NAME, parseSidebarState } from './sidebar-state';
+import { FREEZE_HEADER_COOKIE, parseFreezeHeader } from './freeze-header';
 import { Sidebar, SidebarProvider } from './Sidebar';
 import { TopBar } from './TopBar';
 // T-630: the breadcrumb on every page, mounted here once so no page can opt out by forgetting it.
@@ -43,6 +44,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
   const cookieStore = await cookies();
   const initialState = parseSidebarState(cookieStore.get(SIDEBAR_COOKIE_NAME)?.value);
+  const freezeHeader = parseFreezeHeader(cookieStore.get(FREEZE_HEADER_COOKIE)?.value);
 
   /**
    * ⭐ **T-288 — Ian, 2026-09-12: *"do both hide the menu and gate the reads."***
@@ -85,7 +87,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-dvh">
         <Sidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar signedInAs={signedInAs} showAppSwitch={backToPos} />
+          <TopBar signedInAs={signedInAs} showAppSwitch={backToPos} freezeHeader={freezeHeader} />
           <main id="erp-main" tabIndex={-1} className={`erp-workspace min-w-0 flex-1${askErp ? ` ${ASK_ERP_CLEARANCE}` : ""}`}><PhoneTableCards><Suspense fallback={null}><ScreenState scope={`${session.actor.orgId}:${session.actor.personId}`} /></Suspense><Breadcrumbs held={[...held]} />{children}</PhoneTableCards></main>
         </div>
       </div>

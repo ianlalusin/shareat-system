@@ -1043,3 +1043,10 @@ html { scrollbar-gutter: stable; }
     padding-block: 0.5rem;
   }
 }
+
+/* UX batch §9: freeze table headers (default ON; the top-bar switch sets html[data-freeze-header]). overflow-x: clip (not auto) so the wrapper is no scroll box
+   and a header can pin to the page; below md tables are phone cards (no visible header), so this is md and up only. */
+@media (min-width: 768px) {
+  html:not([data-freeze-header='off']) [data-table-wrap] { overflow-x: clip; }
+  html:not([data-freeze-header='off']) [data-table-wrap] > table > thead > tr > th { position: sticky; top: 3.5rem; z-index: 10; }
+}
