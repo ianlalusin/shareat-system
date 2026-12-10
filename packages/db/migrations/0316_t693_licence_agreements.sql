@@ -1,4 +1,4 @@
--- 0315 - T-693: a LICENSEE company (ShareAt Davao): a separate company that uses our system and pays a percentage of its GROSS sales. Spec: C:\shareat\693-spec.md (Ian, 10 Dec 2026).
+-- 0316 - T-693: a LICENSEE company (ShareAt Davao): a separate company that uses our system and pays a percentage of its GROSS sales. Spec: C:\shareat\693-spec.md (Ian, 10 Dec 2026).
 -- Hand-authored per ADR-012 s5. Journal idx 315; `when` = 0312's (1813030307084) + 3 x 86400000 = 1813289507084. 0313 (T-688) is on main; 0314 is reserved for other unmerged work and is NOT on main when
 -- this was written. This file touches nothing 0314 can touch EXCEPT the log_break_glass_approval capability list (re-copied from 0311 plus 'manage_licensee_agreements'): if 0314 re-creates that
 -- function, merge the two lists in ONE file before this lands.

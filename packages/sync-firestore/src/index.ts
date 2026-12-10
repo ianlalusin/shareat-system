@@ -203,13 +203,54 @@ export function createFirestoreInboxDriver(): InboxDriver {
   return {
     async readUnprocessed({ limit }) {
       const snap = await db().collection('inbox').where('processedAt', '==', null).limit(limit).get();
-      return snap.docs.map((d) => ({ docId: d.id, data: d.data() }));
+      // T-659 S4 fix pass: `receivedAt` is the document's own server CREATE time (a tablet cannot write that key: the rules allow a fixed key list), the clock for the 24 h deferral cap.
+      return snap.docs.map((d) => ({ docId: d.id, data: { ...d.data(), receivedAt: d.createTime?.toMillis() ?? null } }));
     },
-    async markProcessed({ docId, punchId }) {
+    async markProcessed({ docId, punchId, faceVerdict }) {
       await db().collection('inbox').doc(docId).update({
         processedAt: FieldValue.serverTimestamp(),
         ...(punchId ? { punchId } : {}),
+        // T-659 S2: the verdict WORD of a new face punch (never a score), so the tablet that filed it can say the right sentence.
+        ...(faceVerdict ? { faceVerdict } : {}),
+        // T-659 S2: a face punch carries the staff passcode, a manager's passcode (an override) and the selfie's embedding on the document. They are needed
+        // only until the server has read them: scrub them the moment the event is decided, so they never sit in Firestore for good. Deleting a field that
+        // is not there is a no-op, so every other event is unaffected.
+        facePasscode: FieldValue.delete(),
+        overridePasscode: FieldValue.delete(),
+        faceEmbedding: FieldValue.delete(),
+        // T-659 S4: the sealed blob goes the same way (it is useless once read, and ciphertext of a biometric has no business lingering).
+        faceCipher: FieldValue.delete(),
       });
     },
+    async scrubExpired({ limit }) {
+      // T-659 S4 (M3): the backstop under the Firestore TTL policy on `expireAt`. A face punch document that is still here past its expiry (never resolved: an unknown terminal, a
+      // sealed blob the server could not open, a pause that outlived it) is deleted outright, decided or not. Single-field range query: served by the automatic index.
+      const snap = await db().collection('inbox').where('expireAt', '<', new Date()).limit(limit).get();
+      await Promise.all(snap.docs.map((d) => d.ref.delete()));
+      return snap.size;
+    },
   };
+}
+
+// -------------------------------------------------------------------------------------
+// T-659 S2 - who is this tablet? (the face clock's "who is this" route)
+// -------------------------------------------------------------------------------------
+
+/**
+ * Verifies a clock terminal's Firebase ID token and returns the two claims T-159 minted into it. Public-key work on the sync project (the one terminals sign in
+ * to), NOT the identity project `verifyFirebaseIdToken` serves. Returns null for any token that does not verify or lacks either claim: a person's token has no
+ * `deviceId`, so it can never pass for a terminal. The caller still re-checks the terminal row in Postgres (revoked, store).
+ */
+export async function verifyTerminalIdToken(idToken: string): Promise<{ deviceId: string; storeId: string } | null> {
+  if (!idToken) return null;
+  try {
+    const decoded = await getAuth(app()).verifyIdToken(idToken, true);
+    const deviceId = decoded.deviceId;
+    const storeId = decoded.storeId;
+    if (typeof deviceId !== 'string' || !deviceId || typeof storeId !== 'string' || !storeId) return null;
+    return { deviceId, storeId };
+  } catch {
+    // The reason is never echoed to the caller (a flat refusal); the route logs nothing about the token.
+    return null;
+  }
 }

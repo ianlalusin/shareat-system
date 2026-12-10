@@ -504,6 +504,12 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'One row per pilot face punch, with its selfie reference and embedding. Purged with attendance_punches, which it hangs from (children first); the retention purge (S3) deletes these rows after 90 days anyway. The selfie objects go with the other pilot stored_files.',
   },
 
+  attendance_face_nonces: {
+    class: 'purge',
+    reason:
+      'Single-use ledger of server-issued face challenge nonces (T-659 S4): a digest and a time, nothing about a person. Useless after a few days and deleted nightly; nothing to carry over.',
+  },
+
   // ---- T-182: the Lane B quarantine (Phase 4, lane B) -----------------------------------
   inbox_quarantine: {
     class: 'purge',

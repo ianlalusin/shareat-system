@@ -180,7 +180,7 @@ describe('T-659 S1 - enrolment', () => {
     const fx = await fixture('enrol-bad');
     await consent(fx);
     const run = (caps: FaceCapture[]) => asOrg(fx.orgId, (tx) => enrolFace(tx, fx.manager, { employmentId: fx.emp, captures: caps }));
-    await expect(run(threeOf(FACE_A).slice(0, 2))).rejects.toMatchObject({ userMessage: expect.stringMatching(/needs 3 captures/) });
+    await expect(run(threeOf(FACE_A).slice(0, 2))).rejects.toMatchObject({ userMessage: expect.stringMatching(/needs 3 to 5 captures/) });
     await expect(run([...threeOf(FACE_A).slice(0, 2), cap(new Array(EMBEDDING_DIM).fill(0))])).rejects.toMatchObject({ userMessage: expect.stringMatching(/could not be read/) });
     await expect(run([...threeOf(FACE_A).slice(0, 2), cap(vec(FACE_A).slice(0, 10))])).rejects.toMatchObject({ userMessage: expect.stringMatching(/could not be read/) });
     await expect(run([...threeOf(FACE_A).slice(0, 2), cap(vec(777))])).rejects.toMatchObject({ userMessage: expect.stringMatching(/same person/) });
@@ -290,7 +290,7 @@ describe('T-659 S1 - the 1:1 match', () => {
     expect(score).toBeLessThan(0.98);
     await setRule(fx, 'attendance.face_match_threshold', '99');
     expect((await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie }))).verdict).toBe('flagged');
-    await setRule(fx, 'attendance.face_match_threshold', '30');
+    await setRule(fx, 'attendance.face_match_threshold', '50');
     expect((await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie }))).verdict).toBe('matched');
   });
 
@@ -352,7 +352,7 @@ describe('T-659 S1 - auto templates (rolling)', () => {
     const verdict = await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie }));
     const score = verdict.bestScore as number;
     // threshold just under the score: it matches, but by less than the 10-point margin
-    await setRule(fx, 'attendance.face_match_threshold', String(Math.max(30, Math.floor(score * 100) - 2)));
+    await setRule(fx, 'attendance.face_match_threshold', String(Math.max(50, Math.floor(score * 100) - 2)));
     const v1 = await asOrg(fx.orgId, (tx) => verifyFacePunch(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie }));
     expect(v1.verdict).toBe('matched');
     expect(await asOrg(fx.orgId, (tx) => rollAutoTemplate(tx, { orgId: fx.orgId, personId: fx.workerId, embedding: selfie, quality: 0.99, verdict: v1 }))).toBe(false);

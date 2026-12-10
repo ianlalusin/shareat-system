@@ -19,7 +19,7 @@ function str(fd: FormData, key: string): string {
   return typeof v === 'string' ? v.trim() : '';
 }
 
-/** The licence functions' own sentences (migration 0315). Anything else with the same code is not shown raw. */
+/** The licence functions' own sentences (migration 0316). Anything else with the same code is not shown raw. */
 const OWN_SENTENCES: readonly RegExp[] = [
   /^Looking at a licensee needs a signed-in (organisation|person)\.$/,
   /^The signed-in person is not an active person of this organisation\.$/,

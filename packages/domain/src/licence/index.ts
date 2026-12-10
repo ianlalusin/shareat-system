@@ -1,5 +1,5 @@
 /**
- * T-693 - a LICENSEE company (ShareAt Davao): a separate company that uses our system and pays a percentage of its GROSS sales. C:\shareat\693-spec.md; migration 0315.
+ * T-693 - a LICENSEE company (ShareAt Davao): a separate company that uses our system and pays a percentage of its GROSS sales. C:\shareat\693-spec.md; migration 0316.
  *
  * ## What this module does
  *  - The RATE: set a percentage (2 decimals) from the first of a month; every change is a new dated row and an audit row with before and after. The rate screen is gated by

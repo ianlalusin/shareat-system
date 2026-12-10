@@ -248,7 +248,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
             <Input {...nativeAttrs(COMMISSARY_OFFERING_RULES.manualCost)} placeholder="tier 3 of the price fallback" className="w-full" />
           </Field>
           <DialogActions className="w-full">
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="primary">
               Save
             </Button>
           </DialogActions>
@@ -382,7 +382,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
               </label>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Save
                 </Button>
               </DialogActions>

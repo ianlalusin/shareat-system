@@ -173,7 +173,7 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Save
                   </Button>
                 </DialogActions>

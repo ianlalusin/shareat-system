@@ -207,7 +207,8 @@ async function buildDocument(tx: Tx, row: OutboxRow): Promise<MirrorDocument | n
       select id, required_hours_per_shift as "requiredHoursPerShift", half_day_hours as "halfDayHours",
              allowed_shift_start_hours as "allowedShiftStartHours", anchor_window_minutes as "anchorWindowMinutes",
              break_enabled as "breakEnabled", credential_nfc as "credentialNfc",
-             credential_fingerprint as "credentialFingerprint", credential_face as "credentialFace"
+             credential_fingerprint as "credentialFingerprint", credential_face as "credentialFace",
+             clock_mode as "clockMode"
       from store_attendance_config
       where store_id = ${row.storeId}::uuid and superseded_at is null`)) as unknown as Record<string, unknown>[];
 

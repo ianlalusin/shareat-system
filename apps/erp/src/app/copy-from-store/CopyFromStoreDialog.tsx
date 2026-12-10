@@ -7,7 +7,7 @@
  * the gate and the PIN check are all the server's.
  */
 import { useState, useTransition } from 'react';
-import { Banner, Button, Checkbox, ConfirmDestructive, Field, FormGrid, FormModal, Select } from '@/components/ui';
+import { Banner, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Select } from '@/components/ui';
 import { copyFromStoreAction, previewCopyAction, type CopyKindName, type CopyPreviewResult } from './actions';
 import type { CopyStoreChoice } from './lib';
 
@@ -53,8 +53,8 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
           replace it.
         </p>
         <FormGrid>
-          <Field label="Copy from">
-            <Select name="sourceStoreId" value={source} onChange={(e) => changed(() => setSource(e.target.value))} className="mt-1 w-full">
+          <Field size="M" label="Copy from">
+            <Select name="sourceStoreId" value={source} onChange={(e) => changed(() => setSource(e.target.value))} className="w-full">
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.code})
@@ -84,10 +84,6 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
           onChange={(e) => changed(() => setReplace(e.target.checked))}
           label={`Replace what a store already has (${w.noun} that differ)`}
         />
-        <Button type="button" variant="secondary" icon={null} disabled={pending || picked.length === 0} onClick={runPreview}>
-          {pending ? 'Checking...' : 'Preview'}
-        </Button>
-
         {preview && (
           <div className="space-y-3">
             {preview.map((p) =>
@@ -119,18 +115,22 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
                 </Banner>
               ),
             )}
-            {writes ? (
-              <ConfirmDestructive
-                tier="admin-pin"
-                label="Copy to stores"
-                quiet
-                consequence={`This changes ${w.noun} at the stores you ticked, as listed above.${w.note} Nothing is removed. An administrator confirms with their own PIN.`}
-              />
-            ) : (
-              <p className="text-muted">There is nothing to copy with these choices.</p>
-            )}
+            {writes ? null : <p className="text-muted">There is nothing to copy with these choices.</p>}
           </div>
         )}
+        <DialogActions>
+          <Button type="button" variant={writes ? 'secondary' : 'primary'} icon={null} disabled={pending || picked.length === 0} onClick={runPreview}>
+            {pending ? 'Checking...' : 'Preview'}
+          </Button>
+          {writes ? (
+            <ConfirmDestructive
+              tier="admin-pin"
+              label="Copy to stores"
+              quiet
+              consequence={`This changes ${w.noun} at the stores you ticked, as listed above.${w.note} Nothing is removed. An administrator confirms with their own PIN.`}
+            />
+          ) : null}
+        </DialogActions>
       </form>
     </FormModal>
   );

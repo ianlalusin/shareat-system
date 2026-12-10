@@ -19,6 +19,7 @@
  * enrolment is that the captures are the same face as each other, by the same threshold, so two people's faces or a garbage frame cannot be enrolled as one person.
  */
 import { decimal } from '@shareat/core/money';
+import { ENROLMENT_CAPTURES_MAX, ENROLMENT_MIN_QUALITY } from './face-quality';
 import { toBusinessDate, addDays, parseBusinessDate } from '@shareat/core/datetime';
 import { AuthorizationError, authorize, verifySignerPin, type Actor } from '@shareat/auth';
 import { attendanceFaceRepo, auditLogRepo, employmentRepo, type Tx } from '@shareat/db';
@@ -32,7 +33,7 @@ import { EMBEDDING_DIM, cosineSimilarity, isValidEmbedding, scoreText } from './
 const _dimsAgree: typeof EMBEDDING_DIM extends typeof FACE_EMBEDDING_DIM ? true : never = true;
 void _dimsAgree;
 
-/** Enrolment takes this many captures (spec S1.3). */
+/** Enrolment takes at least this many captures (spec S1.3), and at most `ENROLMENT_CAPTURES_MAX` (S4: "3-5 captures"). */
 export const ENROLMENT_CAPTURES = 3;
 /** At most this many LIVE enrolment templates per person (spec S1.1). */
 export const MAX_ENROLMENT_TEMPLATES = 5;
@@ -69,8 +70,16 @@ export async function facePurgeAfter(tx: Tx, orgId: string, punchDate: string): 
 // ---------------------------------------------------------------------------------------------------------------------
 export type FaceVerdictResult =
   | { verdict: 'matched'; bestScore: number; matchedTemplateId: string; threshold: number }
-  | { verdict: 'flagged'; bestScore: number | null; matchedTemplateId: string | null; threshold: number; reason: 'below_threshold' | 'no_templates' | 'bad_embedding' }
+  | { verdict: 'flagged'; bestScore: number | null; matchedTemplateId: string | null; threshold: number; reason: 'below_threshold' | 'no_templates' | 'bad_embedding' | 'no_consent' | 'no_server_challenge' }
   | { verdict: 'no_face'; bestScore: null; matchedTemplateId: null; threshold: number; reason: 'no_embedding' };
+
+/** T-659 S2: a manager typed their own passcode instead of a face (camera down, or the person objects to it). No score, no template. */
+export interface FaceOverrideVerdict {
+  verdict: 'override';
+  bestScore: null;
+  matchedTemplateId: null;
+  reason: 'manager_override';
+}
 
 /**
  * 1:1 match of a selfie's embedding against the active templates (enrolment + auto) of the person the passcode named. Never throws on a low score.
@@ -226,6 +235,15 @@ export async function acknowledgeFaceNotice(tx: Tx, actor: Actor, input: { emplo
     storeId: employment.storeId,
     recordedBy: actor.personId,
   });
+  await auditLogRepo.append(tx, employment.orgId, {
+    actorPersonId: employment.personId,
+    action: 'face.consent_given',
+    storeId: employment.storeId,
+    entityId: employment.personId,
+    before: null,
+    after: { noticeId: notice.id, noticeVersion: notice.version },
+    source: 'web',
+  });
   return { consentId: row.id, noticeVersion: notice.version };
 }
 
@@ -239,12 +257,14 @@ export async function acknowledgeFaceNotice(tx: Tx, actor: Actor, input: { emplo
  */
 export async function enrolFace(tx: Tx, actor: Actor, input: { employmentId: string; captures: readonly FaceCapture[] }): Promise<FaceEnrolmentSummary> {
   const employment = await openEmployment(tx, actor, input.employmentId);
-  if (input.captures.length !== ENROLMENT_CAPTURES) {
-    throw refuse('face enrolment: capture count', `A face enrolment needs ${ENROLMENT_CAPTURES} captures.`);
+  if (input.captures.length < ENROLMENT_CAPTURES || input.captures.length > ENROLMENT_CAPTURES_MAX) {
+    throw refuse('face enrolment: capture count', `A face enrolment needs ${ENROLMENT_CAPTURES} to ${ENROLMENT_CAPTURES_MAX} captures.`);
   }
   for (const c of input.captures) {
     if (!isValidEmbedding(c.embedding)) throw refuse('face enrolment: bad embedding', 'One of the captures could not be read. Take the pictures again.');
     if (!(typeof c.quality === 'number' && c.quality >= 0 && c.quality <= 1)) throw refuse('face enrolment: bad quality', 'One of the captures has no quality score. Take the pictures again.');
+    // S4: the quality check. A frame the detector was not sure about is not a template to match every morning for years.
+    if (c.quality < ENROLMENT_MIN_QUALITY) throw refuse('face enrolment: low quality', 'One of the pictures was not clear enough. Move into better light, face the camera, and take them again.');
   }
   const notice = await attendanceFaceRepo.latestNotice(tx, employment.orgId);
   const consent = notice ? await attendanceFaceRepo.findConsent(tx, employment.orgId, employment.personId, notice.id) : undefined;
@@ -343,6 +363,8 @@ export interface PunchFaceFacts {
   nonceSource?: FaceNonceSource | null;
   challengeStartedAt?: Date | null;
   challengeCompletedAt?: Date | null;
+  /** T-659 S2: set for a manager override (verdict 'override'): who approved it. The row is born reviewed 'approved' by them. */
+  overrideApproverId?: string | null;
 }
 
 /**
@@ -353,11 +375,11 @@ export interface PunchFaceFacts {
  */
 export async function recordPunchFace(
   tx: Tx,
-  input: { orgId: string; storeId: string; personId: string; punchId: string; punchDate: string; embedding: number[] | null; verdict: FaceVerdictResult; facts?: PunchFaceFacts },
+  input: { orgId: string; storeId: string; personId: string; punchId: string; punchDate: string; embedding: number[] | null; verdict: FaceVerdictResult | FaceOverrideVerdict; facts?: PunchFaceFacts },
 ): Promise<{ id: string }> {
   const purgeAfter = await facePurgeAfter(tx, input.orgId, input.punchDate);
   const v = input.verdict;
-  return attendanceFaceRepo.insertPunchFace(tx, {
+  const row = await attendanceFaceRepo.insertPunchFace(tx, {
     orgId: input.orgId,
     storeId: input.storeId,
     personId: input.personId,
@@ -367,6 +389,20 @@ export async function recordPunchFace(
     matchedTemplateId: v.matchedTemplateId,
     verdict: v.verdict,
     purgeAfter,
-    ...(input.facts ?? {}),
+    ...(({ overrideApproverId: _approver, ...rest }) => rest)(input.facts ?? {}),
+    ...(input.facts?.overrideApproverId ? { reviewedBy: input.facts.overrideApproverId, reviewedAt: new Date(), reviewOutcome: 'approved' as const } : {}),
   });
+  if (input.facts?.overrideApproverId) {
+    // An override is BORN approved: the manager's passcode is the approval. Audit it here (no photo path, no vector).
+    await auditLogRepo.append(tx, input.orgId, {
+      actorPersonId: input.facts.overrideApproverId,
+      action: 'face.override_approved',
+      storeId: input.storeId,
+      entityId: row.id,
+      before: null,
+      after: { punchId: input.punchId, personId: input.personId },
+      source: 'ingestor',
+    });
+  }
+  return row;
 }

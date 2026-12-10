@@ -72,18 +72,18 @@ describe('the setup screen\'s staff box', () => {
   });
 });
 
-describe('migration 0315', () => {
+describe('migration 0316', () => {
   it('sits at journal idx 315 with when = 0312 + 3 days, and the migration is hand-authored (header names ADR-012)', () => {
     const journal = JSON.parse(read('packages/db/migrations/meta/_journal.json')) as { entries: { idx: number; when: number; tag: string }[] };
     const e312 = journal.entries.find((e) => e.tag.startsWith('0312_'))!;
-    const e315 = journal.entries.find((e) => e.tag === '0315_t693_licence_agreements');
+    const e315 = journal.entries.find((e) => e.tag === '0316_t693_licence_agreements');
     expect(e315).toBeDefined();
     expect(e315!.idx).toBe(315);
     expect(e315!.when).toBe(e312.when + 3 * 86_400_000);
-    expect(read('packages/db/migrations/0315_t693_licence_agreements.sql')).toMatch(/Hand-authored per ADR-012/);
+    expect(read('packages/db/migrations/0316_t693_licence_agreements.sql')).toMatch(/Hand-authored per ADR-012/);
   });
   it('gives the application role no INSERT on the agreement table and no DELETE on any of the three', () => {
-    const sql = read('packages/db/migrations/0315_t693_licence_agreements.sql');
+    const sql = read('packages/db/migrations/0316_t693_licence_agreements.sql');
     expect(sql).toMatch(/REVOKE ALL ON "licence_agreements", "licence_rates", "licence_fee_invoices" FROM "shareat_app"/);
     expect(sql).not.toMatch(/GRANT[^;]*INSERT[^;]*"licence_agreements"/);
     expect(sql).not.toMatch(/GRANT[^;]*DELETE/);

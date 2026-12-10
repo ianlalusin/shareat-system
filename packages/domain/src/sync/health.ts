@@ -290,6 +290,11 @@ const REASON_COPY: Record<QuarantineReason, { sentence: string; retryable: boole
       'change. Show the raw event, then discard.',
     retryable: false,
   },
+  face_deferred_too_long: {
+    sentence:
+      'This face punch waited more than 24 hours for the server (a paused passcode pad, or no key to open it). Fix that, then Retry, or discard the event.',
+    retryable: true,
+  },
   internal_error: {
     sentence:
       'Something failed on our side while reading this event. Retry; if it sticks, show the raw ' +

@@ -1,4 +1,4 @@
-import { Button, Input, Select } from '@/components/ui';
+import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -29,66 +29,42 @@ export function BalanceSheetFilters({
   includeYearClose: boolean;
 }) {
   return (
-    <form
-      method="GET"
-      action={basePath}
-      className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm"
-    >
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">Organization</span>
-        <Select
-          name="org"
-          defaultValue={currentOrgId}
-        >
-          {orgs.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">Store</span>
-        <Select
-          name="store"
-          defaultValue={currentStoreId ?? ''}
-        >
-          <option value="">All stores</option>
-          {stores.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
-        </Select>
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">As of</span>
-        <Input
-          type="date"
-          name="asOf"
-          defaultValue={asOfDate}
-        />
-      </label>
-
-      <label className="flex flex-col gap-1">
-        <span className="text-xs font-medium text-neutral-500">Year-close entry</span>
-        <Select
-          name="yearClose"
-          defaultValue={includeYearClose ? 'include' : 'exclude'}
-        >
-          <option value="include">Included</option>
-          <option value="exclude">Excluded</option>
-        </Select>
-        <span className="text-xs text-neutral-500 dark:text-neutral-400">
-          Included by default, because a balance sheet shows balances as of one date.
-        </span>
-      </label>
-
-      <Button type="submit" variant="primary">
-        Apply
-      </Button>
+    <form method="GET" action={basePath} className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm">
+      <FormGrid>
+        <Field label="Organization" size="M">
+          <Select name="org" defaultValue={currentOrgId} className="w-full">
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Store" size="M">
+          <Select name="store" defaultValue={currentStoreId ?? ''} className="w-full">
+            <option value="">All stores</option>
+            {stores.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="As of" size="S">
+          <Input type="date" name="asOf" defaultValue={asOfDate} className="w-full" />
+        </Field>
+        <Field label="Year-close entry" size="S" hint="Included by default, because a balance sheet shows balances as of one date.">
+          <Select name="yearClose" defaultValue={includeYearClose ? 'include' : 'exclude'} className="w-full">
+            <option value="include">Included</option>
+            <option value="exclude">Excluded</option>
+          </Select>
+        </Field>
+      </FormGrid>
+      <DialogActions>
+        <Button type="submit" variant="primary">
+          Apply
+        </Button>
+      </DialogActions>
     </form>
   );
 }

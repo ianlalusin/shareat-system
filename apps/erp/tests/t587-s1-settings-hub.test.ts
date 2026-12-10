@@ -45,6 +45,7 @@ const ROWS: Row[] = [
   { section: 'This store', label: 'Kitchen stations', href: '/menu?tab=kitchen', also: 'Kitchen setup' },
   { section: 'This store', label: 'Sales channels (walk-in, Grab, Foodpanda)', href: '/settings/sales-channels' },
   { section: 'This store', label: 'Wastage Monitor', href: '/settings/wastage-monitor' },
+  { section: 'This store', label: 'Face clock-in', href: '/settings/face-clock', also: 'Camera clock-in, Face trial' }, // T-659 S3
   { section: 'This store', label: 'Attendance &amp; payroll', href: '/settings/attendance' },
   { section: 'This store', label: 'Spending limits', href: '/budgets', also: 'Budgets, Expense budgets' },
   { section: 'This store', label: 'Recurring bills', href: '/expenses/recurring' },

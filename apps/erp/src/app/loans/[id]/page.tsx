@@ -254,7 +254,7 @@ export default async function LoanPage({
                 <Input type="date" {...nativeAttrs(LOAN_DRAW_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions className="sm:col-span-3">
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Record the draw
                 </Button>
               </DialogActions>

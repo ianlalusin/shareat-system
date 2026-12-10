@@ -7,15 +7,18 @@ import {
   hoursFirstFacts,
   defaultRange,
   loadLeaveGrid,
+  loadFaceReview,
   loadQueue,
   loadRoster,
 } from './lib';
+import { FaceReviewSection } from './FaceReviewSection';
 import type { QueuedDay, ReviewDayRow } from './lib';
 import type { LeaveRow } from '@shareat/domain';
 import { NAV_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Button, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Attendance review — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -24,6 +27,8 @@ interface SearchParams {
   store?: string;
   from?: string;
   to?: string;
+  ok?: string;
+  error?: string;
 }
 
 /*
@@ -51,7 +56,7 @@ export default async function AttendanceReviewPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const sp = await searchParams;
+  const sp = await withFlash(searchParams);
   // T-617: the route gate (manage_attendance), then only the stores where it is held; a store outside that list is one sentence, never a fallback.
   const scope = await storePageScope('/attendance', sp.store);
   if ('refusal' in scope) return scope.refusal;
@@ -70,10 +75,11 @@ export default async function AttendanceReviewPage({
   const from = sp.from || fallback.from;
   const to = sp.to || fallback.to;
 
-  const [queued, roster, leave] = await Promise.all([
+  const [queued, roster, leave, faceReview] = await Promise.all([
     loadQueue(actor.orgId, actor, { storeId, from, to }),
     loadRoster(actor.orgId, actor, { storeId, from, to }),
     loadLeaveGrid(actor.orgId, actor, { storeId, from, to }),
+    loadFaceReview(actor.orgId, actor, { storeId }),
   ]);
 
   return (
@@ -85,6 +91,8 @@ export default async function AttendanceReviewPage({
           to the original punches and never replaces them.
         </PageDescription>
       </div>
+
+      <FlashBanner flash={sp} />
 
       {fallback.noPolicy && !sp.from && !sp.to && (
         <Banner tone="warning">
@@ -138,6 +146,8 @@ export default async function AttendanceReviewPage({
           </ul>
         )}
       </section>
+
+      <FaceReviewSection items={faceReview} storeId={storeId} />
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold">

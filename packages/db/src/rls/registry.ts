@@ -837,16 +837,16 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'dual_org_counterparty',
     counterpartyColumn: 'licensee_org_id',
     reason:
-      'T-693 (0315): a licensee company pays the licensor a percentage of its gross sales. org_id = the licensor (who alone writes; the app role may only move billing_day and ended_on); ' +
+      'T-693 (0316): a licensee company pays the licensor a percentage of its gross sales. org_id = the licensor (who alone writes; the app role may only move billing_day and ended_on); ' +
       'licensee_org_id may READ its own agreement. Created by the owner path (the setup screen). A third organisation sees nothing.',
   },
   licence_rates: {
     scope: 'org_column',
-    reason: 'T-693 (0315): the percentage a licensee pays, one row per change, licensor side only. Append-only by grant (SELECT + INSERT); the licensee never reads the rate history.',
+    reason: 'T-693 (0316): the percentage a licensee pays, one row per change, licensor side only. Append-only by grant (SELECT + INSERT); the licensee never reads the rate history.',
   },
   licence_fee_invoices: {
     scope: 'org_column',
-    reason: 'T-693 (0315): the licensor monthly fee drafts, in the licensor books only. The licensee has no policy here: what it owes is not its table.',
+    reason: 'T-693 (0316): the licensor monthly fee drafts, in the licensor books only. The licensee has no policy here: what it owes is not its table.',
   },
   trade_order_lines: {
     scope: 'org_column',
@@ -1101,6 +1101,11 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
   attendance_punch_faces: {
     scope: 'org_column',
     reason: 'One face punch: the selfie reference, the embedding, the score and the verdict. Biometric and attendance data about a named person; per-org.',
+  },
+
+  attendance_face_nonces: {
+    scope: 'org_column',
+    reason: 'The single-use ledger of face challenge nonces (T-659 S4): per-org, a digest and a time, server-only.',
   },
 
   // ---- T-182: the Lane B quarantine (Phase 4, lane B) -----------------------------------

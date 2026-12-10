@@ -1,5 +1,5 @@
 /**
- * T-693 (migration 0315) - a licensee company: the agreement, the dated rate, the monthly fee draft, and the two SECURITY DEFINER readers. The only place this SQL is written.
+ * T-693 (migration 0316) - a licensee company: the agreement, the dated rate, the monthly fee draft, and the two SECURITY DEFINER readers. The only place this SQL is written.
  *
  * The licensor (Ian's company) reads the licensee's sales ONLY through `licence_sales_daily` and `licence_fee_days`: they check who is asking and the agreement, and return a fixed, narrow
  * set of columns (no cost, staff, stock or payment detail). Run them in a transaction that carries `app.org_id` AND `app.person_id` (`withActorPrincipal`).

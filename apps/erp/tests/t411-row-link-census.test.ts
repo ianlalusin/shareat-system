@@ -81,7 +81,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'components/expenses/InvoiceBatchRecord.tsx', // T-502 s12: the batch's tick table is a form (one row per part of the bill), no row destination
   // Editing grids / rows are forms (20)
   'app/trade/orders/[id]/print/page.tsx', // T-433 S2: the printable delivery receipt, a print page with no row destination
-  'app/page.tsx', // T-401 S6: the usage check scorecard on the dashboard, one row per store, no row destination
+  'app/dashboard/tiles.tsx', // T-401 S6 / T-692: the dashboard tiles (usage check scorecard, one row per store; own-week list), no row destination
   'app/admin/access-defaults/grid.tsx',
   'app/admin/pos-tablets/ChargeOptionsSection.tsx', // T-634: the brand's charge list; each row's own Change and Retire controls, no row destination
   'app/admin/pos-tablets/ChargesSection.tsx', // T-634: the store's on/off switch per charge, no row destination
@@ -120,6 +120,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/payroll/statutory-payments/[id]/page.tsx', // T-193 S5: the payment's own lines, no row destination
   'app/payroll/thirteenth-month/page.tsx',
   'app/sales-days/[id]/page.tsx',
+  'app/settings/face-clock/page.tsx', // T-659 S3: a clock-mode switch per store and a read-only weekly trial table; no row opens a record
   'app/settings/pos-link/page.tsx',
   'app/till/page.tsx',
   'app/pos-reservations/page.tsx', // T-628: a read-only list of reservations and held deposits; the POS tablet owns them, there is no detail page

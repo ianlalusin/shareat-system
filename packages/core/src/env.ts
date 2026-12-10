@@ -126,6 +126,13 @@ const serverSchema = z.object({
    */
   AI_KEYS_MASTER_KEY: blankAsAbsent(),
 
+  /**
+   * T-659 S4 (H2). The PRIVATE half of the key an offline clock tablet seals a face punch's secrets to (RSA-OAEP, PKCS#8, base64; `packages/core/src/face-seal.ts`). Server-only,
+   * never in git, never on a device. OPTIONAL on purpose: while it is absent the tablets cannot park a punch offline (the online route is unaffected) and a sealed event waits,
+   * unprocessed, until it is set. Make one with `npm run face-seal-key`. ⛔ Never log it, never echo it.
+   */
+  FACE_SEAL_PRIVATE_KEY: blankAsAbsent(),
+
   /** Signs shared-terminal session tokens (bible §7.1). Never defaulted. */
   SESSION_SECRET: requiredSecret(32),
 

@@ -1,5 +1,5 @@
 /**
- * T-693 (migration 0315) - a LICENSEE company: a separate company (ShareAt Davao) that uses our system and pays us a percentage of its gross sales.
+ * T-693 (migration 0316) - a LICENSEE company: a separate company (ShareAt Davao) that uses our system and pays us a percentage of its gross sales.
  * C:\shareat\693-spec.md. Not a branch (own books, staff, stock, menu) and not a franchise (no commissary, nobody of ours inside it, no break-glass).
  *
  * `licence_agreements`: one row per licensee (UNIQUE licensee_org_id). `org_id` = the LICENSOR (Ian's company, who alone writes); `licensee_org_id` may only READ the row.
@@ -9,7 +9,7 @@
  * `licence_fee_invoices`: the monthly fee as a DRAFT. No ledger line is written here: posting it is deliberately not built (no posting pattern in POSTING-PATTERNS.md covers a
  *   licence fee; BOSS adds the pattern first). statuses: draft | voided.
  *
- * NOTE: hand-added in migration 0315 - the UNIQUE keys, the CHECKs, the policies, the grants (column-level UPDATE) and the SECURITY DEFINER readers
+ * NOTE: hand-added in migration 0316 - the UNIQUE keys, the CHECKs, the policies, the grants (column-level UPDATE) and the SECURITY DEFINER readers
  * licence_agreement_check / licence_sales_daily / licence_fee_days.
  */
 import { sql } from 'drizzle-orm';
@@ -45,7 +45,7 @@ export const licenceAgreements = pgTable(
   (t) => [
     check('licence_agreements_differs_check', sql`${t.licenseeOrgId} <> ${t.orgId}`),
     check('licence_agreements_billing_day_check', sql`${t.billingDay} between 1 and 28`),
-    // NOTE: UNIQUE (licensee_org_id), UNIQUE (org_id, id) - hand-added in migration 0315, no Drizzle mirror here.
+    // NOTE: UNIQUE (licensee_org_id), UNIQUE (org_id, id) - hand-added in migration 0316, no Drizzle mirror here.
     foreignKey({ columns: [t.orgId, t.customerId], foreignColumns: [customers.orgId, customers.id], name: 'licence_agreements_customer_same_org_fk' }).onDelete('restrict'),
   ],
 );

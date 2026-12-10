@@ -65,34 +65,32 @@ export default async function SuppliersPage({
           {/* T-448: suppliers change rarely, so adding one is a header action, not a form on the invoices page. */}
           <FormModal trigger="+ Add supplier" title="Add a supplier" size="md">
             <CheckedForm rules={SUPPLIER_ADD_RULES} action={createSupplierAction} className="space-y-4">
-              <FormSection title="Supplier details">
-                <FormGrid layout="fields">
-                  <Field width="name" label="Name" rule={SUPPLIER_ADD_RULES.name}>
+              <FormGrid>
+                <FormSection title="Supplier details">
+                  <Field size="M" label="Name" rule={SUPPLIER_ADD_RULES.name}>
                     <Input {...nativeAttrs(SUPPLIER_ADD_RULES.name)} placeholder="ABC Meat Supply" className="w-full" />
                   </Field>
-                  <Field width="long" label="Address" hint="Optional.">
-                    <Input name="address" className="w-full" />
-                  </Field>
-                  <Field width="code" label="Contact no." hint="Optional.">
+                  <Field size="S" label="Contact no." hint="Optional.">
                     <Input name="contactNo" className="w-full" />
                   </Field>
-                </FormGrid>
-              </FormSection>
-              <FormSection title="Payment terms">
-                <FormGrid layout="fields">
-                  <Field label="Payment terms">
+                  <Field size="L" label="Address" hint="Optional.">
+                    <Input name="address" className="w-full" />
+                  </Field>
+                </FormSection>
+                <FormSection title="Payment terms">
+                  <Field size="M" label="Payment terms">
                     <Select name="termsMode" defaultValue="cod" className="w-full">
                       <option value="cod">Cash on delivery (no credit)</option>
                       <option value="credit">On credit (AP)</option>
                     </Select>
                   </Field>
-                  <Field width="short" label="Days to pay" hint="Only for On credit. 0 to 365." rule={SUPPLIER_ADD_RULES.creditTermsDays}>
+                  <Field size="S" label="Days to pay" hint="Only for On credit. 0 to 365." rule={SUPPLIER_ADD_RULES.creditTermsDays}>
                     <Input {...nativeAttrs(SUPPLIER_ADD_RULES.creditTermsDays)} className="w-full" />
                   </Field>
-                </FormGrid>
-              </FormSection>
+                </FormSection>
+              </FormGrid>
               <DialogActions>
-                <SubmitButton variant="secondary">Save</SubmitButton>
+                <SubmitButton variant="primary">Save</SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>

@@ -15,7 +15,7 @@
 import type { Tx } from '@shareat/db';
 // `transaction` remains for endShift / credential supersede — NOT auth-door work: both take a
 // person already resolved, and no caller passes null, so the fallback is unreached today.
-import { sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
+import { clockTerminalsRepo, sessionsRepo, pinAttemptsRepo, accessRepo, employmentRepo, posTabletPairingsRepo, posV1Repo, posV2Repo, auditLogRepo, authzDenialCountsRepo, authTransaction, refuse, transaction, withOrgPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { Actor } from './authorize';
@@ -128,7 +128,7 @@ export async function runChargedPinLookup<T>(
   tx: Tx | null,
   input: { orgId: string; bucket: pinAttemptsRepo.Bucket; deviceId?: string },
   lookup: (lookupTx: Tx) => Promise<T>,
-  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null } = {},
+  opts: { dailyMissBudget?: number; stopAutoReopenMinutes?: number | null; keepCounterOnSuccess?: boolean } = {},
 ): Promise<T> {
   const chargeInput = { orgId: input.orgId, bucket: input.bucket, deviceId: input.deviceId ?? null };
   if (tx) {
@@ -142,7 +142,7 @@ export async function runChargedPinLookup<T>(
       await notePauseStarted(tx, charge, input);
       throw err;
     }
-    await pinAttemptsRepo.refundOnSuccess(tx, input.orgId, input.bucket, charge);
+    await pinAttemptsRepo.refundOnSuccess(tx, input.orgId, input.bucket, charge, { keepCounter: opts.keepCounterOnSuccess === true });
     return result;
   }
 
@@ -166,7 +166,7 @@ export async function runChargedPinLookup<T>(
     notePauseStarted(null, charge, input);
     throw err;
   }
-  await withOrgPrincipal(input.orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, input.orgId, input.bucket, charge));
+  await withOrgPrincipal(input.orgId, (ptx) => pinAttemptsRepo.refundOnSuccess(ptx, input.orgId, input.bucket, charge, { keepCounter: opts.keepCounterOnSuccess === true }));
   return result;
 }
 
@@ -259,12 +259,12 @@ function refuseIfCharged(
   bucket: pinAttemptsRepo.Bucket,
 ): asserts charge is Extract<typeof charge, { refused: null }> {
   if (charge.refused === 'stopped') {
-    throw new AuthenticationError('actor' in bucket ? APPROVAL_PIN_CAPPED : STOPPED_MESSAGE);
+    throw new AuthenticationError('actor' in bucket ? APPROVAL_PIN_CAPPED : STOPPED_MESSAGE, { throttled: true });
   }
   if (charge.refused === 'locked') {
     // T-464: a paused Employee ID says so in its own sentence; it holds whether or not the code belongs to anyone.
-    if ('staffCode' in bucket) throw new AuthenticationError(STAFF_CODE_PAUSED);
-    throw new AuthenticationError(cooldownMessage(charge.until!)); // 'locked' always carries locked_until
+    if ('staffCode' in bucket) throw new AuthenticationError(STAFF_CODE_PAUSED, { throttled: true });
+    throw new AuthenticationError(cooldownMessage(charge.until!), { throttled: true }); // 'locked' always carries locked_until
   }
 }
 
@@ -563,6 +563,18 @@ export async function resolvePosTablet(tx: Tx | null, token: string | null | und
     const p = await posTabletPairingsRepo.findLiveByTokenHash(trx, posTabletTokenHash(token));
     return p ? { pairingId: p.id, orgId: p.orgId, storeId: p.storeId, label: p.label } : null;
   };
+  if (tx) return run(tx);
+  return authTransaction(run);
+}
+
+/**
+ * T-659 S2 - a clock tablet's org, before the org is known. The face clock's "who is this" route has verified the tablet's Firebase token (deviceId + storeId claims) and needs
+ * the organisation to open its principal; taking it from the request would be a client-supplied org, which the build refuses. ONE read of `clock_terminals` by id and store, live
+ * rows only (a revoked terminal, an unknown id or another store's id reads as null). Reads and writes nothing else. The auth door's closed list gains this lookup (reported to BOSS:
+ * the alternative is an `orgId` claim minted into every terminal token, which the terminals already in the field do not carry).
+ */
+export async function resolveClockTerminal(tx: Tx | null, input: { deviceId: string; storeId: string }): Promise<{ orgId: string } | null> {
+  const run = async (trx: Tx): Promise<{ orgId: string } | null> => (await clockTerminalsRepo.findLiveOrg(trx, input.deviceId, input.storeId)) ?? null;
   if (tx) return run(tx);
   return authTransaction(run);
 }

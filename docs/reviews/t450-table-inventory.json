@@ -144,6 +144,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/dashboard/tiles.tsx",
+    "tables": 1,
+    "sharedTables": 0,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/documents/page.tsx",
     "tables": 0,
     "sharedTables": 1,
@@ -342,12 +348,6 @@
     "headerless": 0
   },
   {
-    "file": "apps/erp/src/app/page.tsx",
-    "tables": 1,
-    "sharedTables": 0,
-    "headerless": 0
-  },
-  {
     "file": "apps/erp/src/app/payroll/page.tsx",
     "tables": 0,
     "sharedTables": 2,
@@ -430,6 +430,12 @@
     "tables": 1,
     "sharedTables": 0,
     "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/settings/face-clock/page.tsx",
+    "headerless": 0,
+    "sharedTables": 2,
+    "tables": 0
   },
   {
     "file": "apps/erp/src/app/settings/pos-link/page.tsx",

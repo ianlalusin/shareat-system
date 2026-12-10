@@ -30,6 +30,11 @@ export interface StorageDriver {
   signedUrl(path: string, expiresInSeconds: number): Promise<string>;
   get(path: string): Promise<Uint8Array>;
   remove(path: string): Promise<void>;
+  /**
+   * T-659 S4 (M8): the objects under a path PREFIX, oldest first, at most `limit`. Only the face intake sweep calls it (to cap how many objects one tablet may leave in the
+   * write-only intake folder). Never used to serve a file: it returns paths and times, not bytes or links.
+   */
+  list(prefix: string, limit: number): Promise<{ path: string; createdAt: Date }[]>;
 }
 
 /**
@@ -40,13 +45,26 @@ export interface StorageDriver {
  * `resolveStorageDriver` refuses to fall back to it when `FIREBASE_STORAGE_BUCKET` is set, because
  * silently writing a receipt to local disk on a server is worse than failing.
  */
-export function inMemoryDriver(): StorageDriver & { readonly files: Map<string, Uint8Array> } {
+export function inMemoryDriver(): StorageDriver & { readonly files: Map<string, Uint8Array>; setCreatedAt(path: string, at: Date): void } {
   const files = new Map<string, Uint8Array>();
+  const times = new Map<string, Date>();
   return {
     name: 'in-memory',
     files,
+    /** Test hook: pretend an object was written at `at` (the sweep reads age). */
+    setCreatedAt(path: string, at: Date) {
+      times.set(path, at);
+    },
     async put({ path, bytes }) {
       files.set(path, bytes);
+      times.set(path, new Date());
+    },
+    async list(prefix, limit) {
+      return [...files.keys()]
+        .filter((p) => p.startsWith(prefix))
+        .map((p) => ({ path: p, createdAt: times.get(p) ?? new Date(0) }))
+        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+        .slice(0, limit);
     },
     async signedUrl(path, expiresInSeconds) {
       if (!files.has(path)) throw new Error(`storage: ${path} does not exist`);
@@ -61,6 +79,7 @@ export function inMemoryDriver(): StorageDriver & { readonly files: Map<string, 
     },
     async remove(path) {
       files.delete(path);
+      times.delete(path);
     },
   };
 }

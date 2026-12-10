@@ -87,6 +87,7 @@ export interface NoFkReference {
 /** Every *_id / *_by column with no foreign key. A new one with no entry here fails the census (leg C6). */
 export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'attendance_credentials.card_id', kind: 'external-key', reason: 'physical card number printed on a badge; not a row reference' },
+  { column: 'attendance_face_nonces.terminal_id', kind: 'snapshot', reason: 'T-659 S4: the terminal a face challenge nonce was issued to, as bound into the signed nonce; a short-lived single-use ledger row (purged after its window) that must never block, or be cascaded by, a terminal change' },
   { column: 'attendance_punches.client_punch_id', kind: 'idempotency-key', reason: 'client-generated idempotency key from the offline clock terminal' },
   { column: 'attendance_punches.device_id', kind: 'external-key', reason: 'device identifier string reported by the terminal; not a row reference' },
   { column: 'audit_log.device_id', kind: 'external-key', reason: 'T-402: the device that recorded an offline event (POS v2 tablet); no device table exists until POS v2 P1; validated against the attested terminal at upload, not by FK' },

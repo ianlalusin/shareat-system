@@ -117,6 +117,11 @@ export async function listForDay(
           select 1 from attendance_punches c
           where c.supersedes_punch_id = ${attendancePunches.id}
         )`,
+        // T-659 S3: a face punch a reviewer REJECTED does not count, exactly as a superseded one does not (the day is then recomputed by adjudicateDay).
+        sql`not exists (
+          select 1 from attendance_punch_faces f
+          where f.punch_id = ${attendancePunches.id} and f.review_outcome = 'rejected'
+        )`,
       ),
     )
     .orderBy(asc(attendancePunches.occurredAt), asc(attendancePunches.id));

@@ -76,6 +76,16 @@ export interface CommissaryKpiFilter {
   orgId: string;
   /** Omit or pass null for "every store". */
   storeId?: string | null;
+  /** T-692: several stores in ONE query (a person who holds some stores, not all). Ignored when `storeId` is set; an empty list reads nothing. */
+  storeIds?: readonly string[];
+}
+
+/** `and <alias>.store_id = X` / `in (...)` / nothing: the one scope clause every KPI shares. */
+function storeScope(alias: string, filter: CommissaryKpiFilter) {
+  const col = sql.raw(`${alias}.store_id`);
+  if (filter.storeId) return sql`and ${col} = ${filter.storeId}`;
+  if (filter.storeIds) return filter.storeIds.length ? sql`and ${col} in (${sql.join(filter.storeIds.map((id) => sql`${id}`), sql`, `)})` : sql`and false`;
+  return sql``;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -141,7 +151,7 @@ export async function inFlightOrders(
       where o.org_id = ${filter.orgId}
         and o.status in ('confirmed', 'dispatched')
         ${INTERNAL_ONLY}
-        ${filter.storeId ? sql`and o.store_id = ${filter.storeId}` : sql``}
+        ${storeScope('o', filter)}
     ) s
     group by s.stage, s.stage_rank
     order by s.stage_rank
@@ -224,7 +234,7 @@ export async function openDisputes(
   ex: Executor,
   filter: CommissaryKpiFilter,
 ): Promise<OpenDisputeSummary> {
-  const scope = filter.storeId ? sql`and d.store_id = ${filter.storeId}` : sql``;
+  const scope = storeScope('d', filter);
   const age = sql`(${MANILA_TODAY} - ${manilaDateOf('d.created_at')})`;
 
   // Aggregate over the WHOLE set. ⛔ Never over the capped rows below.
@@ -359,7 +369,7 @@ export async function receivedInRange(
         ${INTERNAL_ONLY}
         and ${manilaDateOf('o.received_at')} >= ${filter.fromDate}
         and ${manilaDateOf('o.received_at')} <= ${filter.toDate}
-        ${filter.storeId ? sql`and o.store_id = ${filter.storeId}` : sql``}
+        ${storeScope('o', filter)}
     ),
     ln as (
       select
