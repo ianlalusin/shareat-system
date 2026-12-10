@@ -25,6 +25,8 @@ describe('storage.rules: a terminal can CREATE its own punch photo and nothing c
   it('create needs a signed-in terminal whose OWN deviceId is the path segment, a JPEG, a size cap, and a plain file name', () => {
     // mutant: the deviceId == terminalId line is dropped -> any terminal (or any signed-in person) writes into another tablet's folder
     expect(block).toMatch(/allow create:/);
+    // mutant: `resource == null` is dropped -> a terminal overwrites (replaces) an existing punch photo
+    expect(block).toMatch(/allow create:\s*if resource == null\b/);
     expect(block).toMatch(/'deviceId' in request\.auth\.token/);
     expect(block).toMatch(/request\.auth\.token\.deviceId == terminalId/);
     expect(block).toMatch(/request\.resource\.contentType == 'image\/jpeg'/);

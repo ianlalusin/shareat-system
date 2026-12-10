@@ -6,14 +6,15 @@ rules_version = '2';
 // Nothing else has business here, so nothing else is allowed.
 //
 // T-659 S2: ONE exception, and it is write-only. A provisioned clock terminal may CREATE the selfie of its own face punch under
-// `punch-photos/{its own deviceId}/{file}.jpg` (INTAKE): a JPEG of at most 150 KB (the tablet aims at 100 KB), and never replace or delete one.
+// `punch-photos/{its own deviceId}/{file}.jpg` (INTAKE): a JPEG of at most 150 KB (the tablet aims at 100 KB), and never replace or delete one (`resource == null`: create applies only to a NEW object, so an existing photo cannot be overwritten).
 // No device can READ any object here, its own included (no `read`, no `get`, no `list`): the photo is personal data and is opened only by
 // the server, for a reviewer, with the view audited. The ingestor derives the path itself, never trusting one the event names, then MOVES the object to
 // `orgs/{org}/punch-photos/...`, which no rule matches at all.
 service firebase.storage {
   match /b/{bucket}/o {
     match /punch-photos/{terminalId}/{fileName} {
-      allow create: if request.auth != null
+      allow create: if resource == null
+                    && request.auth != null
                     && 'deviceId' in request.auth.token
                     && request.auth.token.deviceId == terminalId
                     && request.resource.contentType == 'image/jpeg'

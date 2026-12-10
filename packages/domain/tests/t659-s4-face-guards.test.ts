@@ -105,7 +105,11 @@ describe('H2 / M6 / M7: the ingestor and the clock path keep their promises in s
   });
   it('a throttle pause defers; only a definite wrong code quarantines (and online it is told, not parked)', () => {
     expect(faceClock).toMatch(/err\.throttled\) return \{ ok: false, retry: true/);
-    expect(ingestor).toMatch(/if \(pass\.retry\) return \{ kind: 'deferred'/);
+    // a throttle pause goes to deferFace, which returns a 'deferred' outcome (the 24h cap aside) and never quarantines a fresh event ...
+    expect(ingestor).toMatch(/if \(pass\.retry\) return deferFace\(/);
+    expect(ingestor).toMatch(/return \{ kind: 'deferred', clientPunchId, detail \};\s*\}/);
+    // ... while only a definite wrong code (no retry flag) reaches the quarantine, after the retry and online branches
+    expect(ingestor).toMatch(/if \(pass\.retry\) return deferFace\([^\n]*\s+if \(faceVia === 'online'\)[^\n]*\s+return quarantineAnd\(tx, raw, clientPunchId, 'unknown_credential'/);
     expect(ingestor).toMatch(/if \(faceVia === 'online'\) return \{ kind: 'refused'/);
   });
   it('consent is checked at ingest and, without it, no embedding and no photo are kept', () => {
