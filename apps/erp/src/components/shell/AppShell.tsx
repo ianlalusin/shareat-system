@@ -26,6 +26,8 @@ import { GROUPS } from '../nav';
 import { commissaryNavAllowed, navHrefAllowed } from '../../lib/route-capability';
 import { KIOSK_HEADER } from './kiosk';
 import { SIDEBAR_COOKIE_NAME, parseSidebarState } from './sidebar-state';
+import { ACTIVE_STORE_COOKIE } from '../../lib/active-store';
+import { scopedStores } from '../../app/reports/lib';
 import { FREEZE_HEADER_COOKIE, parseFreezeHeader } from './freeze-header';
 import { Sidebar, SidebarProvider } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -63,16 +65,20 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
    */
   // ⛔ Principalled — see `page-access.tsx`'s note. T-231.
   // DEF-803: the commissary usage rides the same transaction - one more cheap query, not one per link.
-  const [held, { usage, signedInAs, backToPos }] = await Promise.all([
+  const [held, { usage, signedInAs, backToPos, headerStores }] = await Promise.all([
     heldFor(session.actor.orgId, session.actor.personId), // T-602 S3: shared with the page's own gate for this request
     withOrgPrincipal(session.actor.orgId, async (tx) => ({
       usage: await commissaryCatalogueRepo.commissaryUsage(tx, session.actor.orgId),
+      // §6b: the stores for the header picker (presentation only; every page and the domain check scope again).
+      headerStores: (await scopedStores(tx, session.actor)).stores.map(({ id, name }) => ({ id, name })),
       // DEF-271: the sign-out controls name the person, so a shared back-office PC shows who it is about to end.
       signedInAs: (await personsRepo.getPersonById(tx, session.actor.orgId, session.actor.personId))?.displayName ?? null,
       // POS-FIX: the way back to /pos from any ERP page.
       backToPos: await showBackToPos(tx, session.actor, (await heldFor(session.actor.orgId, session.actor.personId)) as ReadonlySet<string>),
     })),
   ]);
+  const rememberedStore = cookieStore.get(ACTIVE_STORE_COOKIE)?.value;
+  const headerStoreId = headerStores.find((s) => s.id === rememberedStore)?.id ?? headerStores[0]?.id ?? '';
   // T-652: the Ask ERP tab floats over the page, so while it renders the workspace keeps bottom room and the last control on every page can scroll clear of it.
   const askErp = (held as ReadonlySet<string>).has('use_ask_erp');
   const allowedHrefs = GROUPS.flatMap((g) => g.links.map((l) => l.href)).filter(
@@ -87,7 +93,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-dvh">
         <Sidebar allowedHrefs={allowedHrefs} signedInAs={signedInAs} />
         <div className="flex min-w-0 flex-1 flex-col">
-          <TopBar signedInAs={signedInAs} showAppSwitch={backToPos} freezeHeader={freezeHeader} />
+          <TopBar signedInAs={signedInAs} showAppSwitch={backToPos} freezeHeader={freezeHeader} stores={headerStores} storeId={headerStoreId} />
           <main id="erp-main" tabIndex={-1} className={`erp-workspace min-w-0 flex-1${askErp ? ` ${ASK_ERP_CLEARANCE}` : ""}`}><PhoneTableCards><Suspense fallback={null}><ScreenState scope={`${session.actor.orgId}:${session.actor.personId}`} /></Suspense><Breadcrumbs held={[...held]} />{children}</PhoneTableCards></main>
         </div>
       </div>

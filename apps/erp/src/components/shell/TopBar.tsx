@@ -28,12 +28,14 @@ import { MenuButton, SignOutForm } from './Sidebar';
 import { signOutLabel } from './sign-out-label';
 import { AppSwitch } from './AppSwitch';
 import { FreezeHeaderToggle } from './FreezeHeaderToggle';
+import { HeaderStorePicker } from './HeaderStorePicker';
 
-export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on' }: { signedInAs: string | null; showAppSwitch?: boolean; freezeHeader?: 'on' | 'off' }) {
+export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on', stores = [], storeId = '' }: { signedInAs: string | null; showAppSwitch?: boolean; freezeHeader?: 'on' | 'off'; stores?: { id: string; name: string }[]; storeId?: string }) {
   return (
     <>
     {/* Ian 3 Dec 2026: the POS/ERP switch lives in the top bar, not the sidebar. Desktop: a slim right-aligned bar, only when the person can use the POS. */}
     <div className="sticky top-0 z-30 hidden items-center justify-end gap-4 border-b border-neutral-200 bg-surface px-4 py-1 dark:border-neutral-800 md:flex">
+      {stores.length > 1 ? <HeaderStorePicker stores={stores} initialId={storeId} /> : null}
       <FreezeHeaderToggle initial={freezeHeader} />
       {showAppSwitch ? <AppSwitch current="erp" /> : null}
     </div>
