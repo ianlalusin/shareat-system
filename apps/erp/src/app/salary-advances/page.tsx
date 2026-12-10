@@ -12,6 +12,7 @@ import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { advanceStoresFor, payFromAccounts, peso, withOrgPrincipal } from './lib';
+import { OverrideReasonField } from './OverrideReasonField';
 import { recordAdvanceAction, repayAdvanceAction, savePolicyAction, voidAdvanceAction } from './actions';
 
 export const metadata = { title: 'Salary advances - Shareat System' };
@@ -147,11 +148,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
                 ))}
               </Select>
             </Field>
-            {store.isManager && (
-              <Field label="Why go past a limit (only if needed)" width="name" hint="Only a manager can go past the store's limits. Write why. It is saved and shown to the owner.">
-                <Input name="overrideReason" placeholder="Leave empty unless the store has a limit you need to pass" className="w-full" />
-              </Field>
-            )}
+            {store.isManager && <OverrideReasonField maxPerAdvance={policy?.maxPerAdvance ? String(policy.maxPerAdvance) : null} allowedWeekdays={policy?.allowedWeekdays ?? null} hadError={Boolean(sp.error)} />}
           </FormGrid>
           <p className="text-xs text-muted">
             {limitWords.length > 0 ? `Store limits: ${limitWords.join('; ')}.` : 'No limit set for this store.'} You cannot record an advance for yourself.
