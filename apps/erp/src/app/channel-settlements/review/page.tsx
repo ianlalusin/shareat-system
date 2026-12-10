@@ -104,7 +104,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
 
       {dayParam && !data.detail ? <Banner tone="warning">That day was not found, or it belongs to a store you cannot review. Pick a day from the list.</Banner> : null}
       {data.detail ? (
-        <DayModal backHref={listHref} title={`${data.detail.storeName}, ${shortDate(data.detail.salesDate)}`}>
+        <DayModal backHref={listHref} title={`${data.detail.storeName}, ${platformWord(data.detail.platform)}, ${shortDate(data.detail.salesDate)}`}>
           <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} />
         </DayModal>
       ) : null}

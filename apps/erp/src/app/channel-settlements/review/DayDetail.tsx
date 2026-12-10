@@ -191,20 +191,10 @@ export function DayDetail({
 
   return (
     <section className="space-y-4 rounded-[20px] border border-surface-border p-4 md:p-4" aria-label="Day detail">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <h2 className="text-lg font-semibold">
-            {detail.storeName}, {platformWord(detail.platform)}, {shortDate(detail.salesDate)}
-          </h2>
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <Badge tone={state.tone} label={state.label} />
-            {detail.changedSinceBooked ? <Badge tone="warning" label="Changed since it was booked" /> : null}
-          </span>
-        </div>
-        <a href={backHref} className={ACTION_LINK}>
-          Back to the list
-        </a>
-      </div>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <Badge tone={state.tone} label={state.label} />
+        {detail.changedSinceBooked ? <Badge tone="warning" label="Changed since it was booked" /> : null}
+      </span>
       {detail.reviewState === 'rejected' && detail.decisionReason ? <p className="text-sm">Rejected because: {detail.decisionReason}</p> : null}
 
       <div className="space-y-2">
