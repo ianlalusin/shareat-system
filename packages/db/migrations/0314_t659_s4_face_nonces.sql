@@ -1,5 +1,5 @@
--- 0313 - T-659 S4: the single-use ledger of server-issued face challenge nonces (BOSS ruling H2, 6 Dec 2026).
--- Spec: C:\shareat\659-spec.md ("BOSS rulings, 6 Dec ... fix pass S4"); hand-authored per ADR-012 s5. Journal idx 313: 0312's 1813030307084 + 86400000 = 1813116707084.
+-- 0314 - T-659 S4: the single-use ledger of server-issued face challenge nonces (BOSS ruling H2, 6 Dec 2026).
+-- Spec: C:\shareat\659-spec.md ("BOSS rulings, 6 Dec ... fix pass S4"); hand-authored per ADR-012 s5. Journal idx 314: 0313's 1813116707084 + 86400000 = 1813203107084.
 --
 -- WHY. A face punch may be 'matched' only when it carries a nonce this server issued (signed over terminal, person and passcode), still fresh, and CLAIMED FOR THE FIRST TIME. Claiming is
 -- one INSERT against the unique index below: a replayed payload hits the index and the punch is flagged for a manager instead. Only a SHA-256 digest of the nonce is stored (the nonce is a bearer

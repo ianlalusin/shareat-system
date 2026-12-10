@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ref as storageRef, uploadBytes } from 'firebase/storage';
 import { terminalFirebase, terminalStorage } from '../../lib/terminal/firebase';
+import { PHOTO_CAPTURE_OFF_LINE } from '../../lib/terminal/face/photo-bucket';
 import { mintClientPunchId, mustChooseWorkedAs, writeFacePunch, type FacePunchEvent, type MirroredRoster, type PunchIntent, type WorkedAs } from '../../lib/terminal/lane';
 import { CHALLENGE_SENTENCE, ChallengeTracker, type ChallengeKind } from '../../lib/terminal/face/challenge';
 import { beginFaceClockRemote, localChallenge, type BeginAnswer } from '../../lib/terminal/face/api';
@@ -212,9 +213,11 @@ export interface FaceClockProps {
   getIdToken: () => Promise<string>;
   /** How many face punches wait on this device (photo not yet sent). */
   onQueueSize?: (n: number) => void;
+  /** The private bucket for selfies, named by the SERVER (never NEXT_PUBLIC_*). `null`: face capture is off on this page, and the punch goes by PIN only. */
+  photoBucket: string | null;
 }
 
-export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize }: FaceClockProps) {
+export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, getIdToken, onQueueSize, photoBucket }: FaceClockProps) {
   const [stage, setStage] = useState<Stage>({ s: 'keypad', error: null });
   const [engineState, setEngineState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const engine = useRef<Promise<FaceEngine> | null>(null);
@@ -234,8 +237,9 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         store: indexedDbQueueStore,
         online: () => navigator.onLine,
         uploadPhoto: async (id, blob) => {
+          if (!photoBucket) throw new UploadError('permanent', 'photo capture is off');
           try {
-            await uploadBytes(storageRef(terminalStorage(), `punch-photos/${deviceId}/${id}.jpg`), blob, { contentType: 'image/jpeg' });
+            await uploadBytes(storageRef(terminalStorage(photoBucket), `punch-photos/${deviceId}/${id}.jpg`), blob, { contentType: 'image/jpeg' });
           } catch (err) {
             throw new UploadError(classifyUploadError(err, navigator.onLine), String(err));
           }
@@ -248,7 +252,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       flushing.current = false;
       onQueueSize?.((await indexedDbQueueStore.list()).length);
     }
-  }, [deviceId, onQueueSize]);
+  }, [deviceId, onQueueSize, photoBucket]);
 
   useEffect(() => {
     void flush();
@@ -299,7 +303,8 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       overridePasscode?: string;
     }) => {
       const clientPunchId = mintClientPunchId();
-      const c = input.captured;
+      // No private bucket: face capture is off, so the selfie and the face vector are dropped here and the punch goes by passcode only.
+      const c = photoBucket || !input.captured ? input.captured : { ...input.captured, photo: null, embedding: null, quality: 0 };
       const occurredAt = c?.completedAt ?? Date.now();
       const secrets: FaceSecrets = {
         facePasscode: input.passcode,
@@ -316,7 +321,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
         let photoNetworkFailed = false;
         if (c?.photo) {
           try {
-            await uploadBytes(storageRef(terminalStorage(), `punch-photos/${deviceId}/${clientPunchId}.jpg`), c.photo, { contentType: 'image/jpeg' });
+            await uploadBytes(storageRef(terminalStorage(photoBucket!), `punch-photos/${deviceId}/${clientPunchId}.jpg`), c.photo, { contentType: 'image/jpeg' });
             hasPhoto = true;
           } catch (err) {
             // A rule refusal means the photo will never go (the punch still must); a network failure sends the whole punch down the sealed queue so the photo can follow it.
@@ -342,7 +347,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
       setStage({ s: 'done', name: input.name, at: clockText(occurredAt), line: 'queued' });
       void flush();
     },
-    [deviceId, storeId, online, getIdToken, flush],
+    [deviceId, storeId, online, getIdToken, flush, photoBucket],
   );
 
   async function submitPasscode(passcode: string) {
@@ -488,6 +493,7 @@ export function FaceClock({ deviceId, storeId, online, roster, onShiftCodes, get
   return (
     <div className="w-full space-y-4">
       <Keypad title="Type your passcode" hint="Six digits, then look at the camera." error={stage.s === 'keypad' ? stage.error : null} busy={false} onComplete={(c) => void submitPasscode(c)} />
+      {!photoBucket && <p className="text-center text-sm text-neutral-600 dark:text-neutral-400">{PHOTO_CAPTURE_OFF_LINE}</p>}
       {engineState === 'loading' && <p className="text-center text-xs text-neutral-500">Getting the camera check ready…</p>}
       {engineState === 'failed' && <Banner tone="warning">The camera check could not start on this tablet. Ask your manager to clock you in.</Banner>}
       <Button type="button" variant="secondary" disabled={!online} onClick={() => setStage({ s: 'enrol' })} className="min-h-12 w-full justify-center">

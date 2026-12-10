@@ -53,8 +53,9 @@ const METHOD_CREDENTIAL: Record<PunchMethod, CredentialKind | null> = {
   face: null,
   manual: null,
 };
+import { FACE_DEFER_MAX_MS, FACE_INBOX_TTL_DAYS } from '@shareat/core/face-constants';
 import { recordPunch } from '../attendance/punches';
-import { faceEventErrors, openFaceEvent, recordFacePunchOutcome, redactFaceEvent, resolveFacePasscodes, type FaceVia } from '../attendance/face-clock';
+import { faceEventErrors, openFaceEvent, recordFacePunchOutcome, type PhotoLedger, redactFaceEvent, resolveFacePasscodes, type FaceVia } from '../attendance/face-clock';
 import type { StorageDriver } from '../files/driver';
 import { toShiftDay } from '../attendance/shift-day';
 import { adjudicateDay } from '../attendance/adjudicate';
@@ -169,6 +170,8 @@ const FUTURE_TOLERANCE_MS = 5 * 60_000;
 /** T-659 S2: what the face path needs from outside the database (the photo bucket). Tests pass an in-memory driver; the relay passes nothing and gets the house driver. */
 export interface IngestDeps {
   storage?: StorageDriver;
+  /** T-659 S4 fix pass: see `PhotoLedger`. The caller that owns the transaction creates one, passes it here, then calls `commit()` after the commit or `abandon()` if it failed. */
+  photoLedger?: PhotoLedger;
   /** How a face event arrived. Default 'relay' (the Firestore inbox); the online route passes 'online'. Only 'online' can earn a 'matched' verdict. */
   faceVia?: FaceVia;
   /** Tests: the server's private seal key (default: the environment's). */
@@ -210,6 +213,7 @@ export async function ingestEvents(
     // `ingestEvents` THREW instead of quarantining. One tablet sending `employmentId: "y"` would
     // have taken a whole store's day of punches down with it — exactly the failure this ingestor
     // exists to prevent, hiding inside the code meant to prevent it.
+    const photoMark = deps.photoLedger?.mark() ?? 0;
     try {
       const outcome = await tx.transaction((inner) => ingestOne(inner as Tx, raw, deps));
       if (outcome.kind === 'ingested') {
@@ -244,6 +248,8 @@ export async function ingestEvents(
       // usable again and the write below actually happens — which is the whole point. Without it
       // this insert is itself refused with "current transaction is aborted", and the evidence is
       // lost along with the rest of the batch.
+      // The savepoint rolled back: a photo copied to its canonical path inside it has no row behind it. Remove the copy; the intake object stays.
+      await deps.photoLedger?.abandonFrom(photoMark);
       const event = raw as Partial<InboxEvent>;
       await quarantine(tx, {
         // T-659 S2: a face event is stored without its passcodes and embedding.
@@ -311,7 +317,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   const faceVia: FaceVia = deps.faceVia ?? 'relay';
   if (event?.method === 'face') {
     const opened = await openFaceEvent(rawIn as Record<string, unknown>, faceVia, deps.faceSealPrivateKey === undefined ? {} : { privateKey: deps.faceSealPrivateKey });
-    if (opened.kind === 'defer') return { kind: 'deferred', clientPunchId, detail: opened.detail };
+    if (opened.kind === 'defer') return deferFace(tx, rawIn, raw, clientPunchId, opened.detail);
     if (opened.kind === 'bad') return quarantineAnd(tx, raw, clientPunchId, 'malformed', opened.detail);
     event = opened.event as Partial<InboxEvent>;
   }
@@ -376,7 +382,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
     });
     if (!pass.ok) {
       // M6: a throttle pause is "slow down", not "wrong": the document stays and is read again after the cooldown. ONLINE the person is simply told; nothing is parked.
-      if (pass.retry) return { kind: 'deferred', clientPunchId, detail: pass.detail };
+      if (pass.retry) return deferFace(tx, rawIn, raw, clientPunchId, pass.detail, terminal.storeId, terminal.id);
       if (faceVia === 'online') return { kind: 'refused', clientPunchId, detail: pass.detail };
       return quarantineAnd(tx, raw, clientPunchId, 'unknown_credential', pass.detail, terminal.storeId, terminal.id);
     }
@@ -467,7 +473,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
         via: faceVia,
         ...(deps.nowMs !== undefined ? { nowMs: deps.nowMs } : {}),
       },
-      deps.storage ? { storage: deps.storage } : {},
+      { ...(deps.storage ? { storage: deps.storage } : {}), ...(deps.photoLedger ? { photoLedger: deps.photoLedger } : {}) },
     );
     faceVerdict = outcome.verdict;
   }
@@ -563,6 +569,33 @@ function methodEnabled(method: PunchMethod, config: { credentialNfc: boolean; cr
   if (method === 'face') return config.credentialFace;
   // `nfc` and `qr` are both the CARD, which is one operational thing with one switch.
   return config.credentialNfc;
+}
+
+/**
+ * T-659 S4 fix pass: when the face event reached the inbox, for the deferral cap. The relay stamps `receivedAt` (the Firestore create time); failing that, `expireAt` is the tablet's write time plus the TTL.
+ * Null when it is missing (the event then simply stays deferred; the expiry backstop still removes it).
+ */
+function faceReceivedAtMs(rawIn: unknown): number | null {
+  const d = rawIn as { expireAt?: unknown; receivedAt?: unknown } | null;
+  // The relay's own read stamps the document's server create time here (a tablet cannot write this key); it is the true arrival time, even for a punch queued offline for days.
+  if (typeof d?.receivedAt === 'number' && Number.isFinite(d.receivedAt)) return d.receivedAt;
+  const e = d?.expireAt as { toMillis?: () => number } | Date | number | null | undefined;
+  let expireMs: number | null = null;
+  if (e instanceof Date) expireMs = e.getTime();
+  else if (typeof e === 'number') expireMs = e;
+  else if (e && typeof e.toMillis === 'function') expireMs = e.toMillis();
+  if (expireMs !== null && Number.isFinite(expireMs)) return expireMs - FACE_INBOX_TTL_DAYS * 86_400_000;
+  // No `occurredAt` fallback: the device clock is the tablet's, and an offline punch is legitimately old when it arrives. No write time, no cap (the expiry backstop still applies).
+  return null;
+}
+
+/** A face event may be deferred for at most 24 hours; after that it is quarantined (reason 'face_deferred_too_long') so a manager sees it, and the relay stops re-reading it. */
+async function deferFace(tx: Tx, rawIn: unknown, raw: unknown, clientPunchId: string, detail: string, storeId?: string, deviceId?: string): Promise<Outcome> {
+  const receivedAt = faceReceivedAtMs(rawIn);
+  if (receivedAt !== null && Date.now() - receivedAt > FACE_DEFER_MAX_MS) {
+    return quarantineAnd(tx, raw, clientPunchId, 'face_deferred_too_long', `Deferred for more than 24 hours (${detail}).`.slice(0, 500), storeId, deviceId);
+  }
+  return { kind: 'deferred', clientPunchId, detail };
 }
 
 async function quarantineAnd(

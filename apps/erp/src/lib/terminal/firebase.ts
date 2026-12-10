@@ -119,9 +119,12 @@ export function terminalFirebase(): { app: FirebaseApp; db: Firestore; auth: Aut
  * `orgs/{org}/punch-photos/{its own deviceId}/`, no device can read anything). Same app as the rest, so the same sign-in covers it. An offline upload gives up after
  * 20 s instead of the SDK's ten-minute default: the photo then waits in the terminal's own queue (`face/queue.ts`) and is retried when the network is back.
  */
-export function terminalStorage(): FirebaseStorage {
+export function terminalStorage(bucket: string): FirebaseStorage {
   const { app } = terminalFirebase();
-  const storage = getStorage(app);
+  // ⚠️ An EXCEPTION to the "server-only" note on `FIREBASE_STORAGE_BUCKET` in `packages/core/src/env.ts`: the terminal must WRITE here, so the server hands it the name
+  // (as the page's `photoBucket` prop). `firebase/storage.rules` allow create-only and deny every read, so naming the bucket advertises nothing (ruled by BOSS, 10 Dec).
+  // Never read it from NEXT_PUBLIC_*: `getStorage(app)` would fall back to the public, world-readable default bucket.
+  const storage = getStorage(app, `gs://${bucket}`);
   storage.maxUploadRetryTime = 20_000;
   storage.maxOperationRetryTime = 20_000;
   return storage;

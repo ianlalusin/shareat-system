@@ -297,8 +297,8 @@ export interface FacePunchEvent {
   workedAs?: WorkedAs;
 }
 
-/** How long a parked face document may live before the Firestore TTL policy (and the server backstop sweep) deletes it, decided or not. The rules cap it at 30 days. */
-export const FACE_INBOX_TTL_DAYS = 14;
+export { FACE_INBOX_TTL_DAYS } from '@shareat/core/face-constants';
+import { FACE_INBOX_TTL_DAYS } from '@shareat/core/face-constants';
 
 /** The exact document for `/inbox/{clientPunchId}`. Pure; Firestore refuses `undefined`, so a missing optional is left out. `expireAt` is added by the writer (a Timestamp). */
 export function buildFaceEventDoc(e: FacePunchEvent): Record<string, unknown> {

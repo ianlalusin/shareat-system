@@ -35,6 +35,7 @@ import {
 } from '../../lib/terminal/lane';
 import { Badge, Banner, Button, Textarea } from '@/components/ui';
 import { FaceClock } from './FaceClock';
+import { usePhotoBucket } from './PhotoBucketContext';
 
 /**
  * ⛔ **Per-PERSON, and 30 seconds — copied from v1 with its reason, not just its number.**
@@ -62,6 +63,7 @@ interface Claims {
 }
 
 export default function ClockTerminalPage() {
+  const photoBucket = usePhotoBucket();
   const [user, setUser] = useState<User | null>(null);
   const [claims, setClaims] = useState<Claims | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
@@ -405,6 +407,7 @@ export default function ClockTerminalPage() {
             onShiftCodes={onShiftCodes}
             getIdToken={() => user.getIdToken()}
             onQueueSize={setFaceQueued}
+            photoBucket={photoBucket}
           />
         </div>
       )}

@@ -470,6 +470,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('attendance.punch_photo_viewed', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659', ADMIN),
   def('attendance.punch_photo_view_refused', 'security', 'high', 'store', 'attendance_punch_faces', 'T-659', ADMIN),
   def('attendance.face_photos_purged', 'data', 'normal', 'org', 'attendance_punch_faces', 'T-659', { actor: 'system', viewers: 'admin' }),
+  // T-659 S4 fix pass (BOSS-ruled names): the person acknowledged the face notice with their own passcode (entity = the person; after = noticeId + noticeVersion); a manager's override
+  // passcode approved a camera clock-in at the moment it was recorded (entity = the face row; actor = the approving manager). Ids and a version only: no photo path, no vector.
+  def('face.consent_given', 'security', 'normal', 'store', 'persons', 'T-659'),
+  def('face.override_approved', 'security', 'normal', 'store', 'attendance_punch_faces', 'T-659'),
   def('attendance.clock_mode_changed', 'settings', 'high', 'store', 'store_attendance_config', 'T-659'),
   def('role.assigned', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),
   def('capability.granted', 'security', 'high', 'org', 'persons', 'T-402', ADMIN),

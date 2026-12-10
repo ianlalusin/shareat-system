@@ -423,10 +423,13 @@ describe('T-659 S3 - the trial report', () => {
   it('counts per store per week: punches, matched, needing a check, overrides, median seconds; counts only', async () => {
     // mutant: an override is counted as matched / the median reads the wrong clock
     const fx = await fixture('trial');
+    // S4 fix pass: the server nonce is a v2 nonce, so the trial reads the gap from its issue time (3 s before the capture) and NOT the camera-step gap (9 s here).
+    const done = Date.now();
+    const timing = { challengeStartedAt: done - 9000, challengeCompletedAt: done };
     const events = [
-      faceEvent(fx, { occurredAt: at(9) }),
-      faceEvent(fx, { occurredAt: at(10) }),
-      flaggedOf(fx, { occurredAt: at(11) }),
+      faceEvent(fx, { occurredAt: at(9), ...timing }),
+      faceEvent(fx, { occurredAt: at(10), ...timing }),
+      flaggedOf(fx, { occurredAt: at(11), ...timing }),
       faceEvent(fx, { faceEmbedding: undefined, overridePasscode: '112233', occurredAt: at(12) }),
     ];
     await ingest(fx, events);
@@ -434,8 +437,8 @@ describe('T-659 S3 - the trial report', () => {
     const rows = await asOrg(fx.orgId, (tx) => faceTrialReport(tx, fx.admin, { stores }));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ storeName: 'Lipa', punches: 4, matched: 2, flagged: 1, overrides: 1 });
-    // S4: the fixture's nonce is signed but was never issued through the server ledger, so the punch is not nonce_source = 'server' and the camera-step gap (2500 ms) is the median
-    expect(rows[0]!.medianSeconds).toBeCloseTo(2.5, 1);
+    expect(rows[0]!.medianSeconds).toBeGreaterThan(2.5);
+    expect(rows[0]!.medianSeconds).toBeLessThan(4);
     expect(JSON.stringify(rows)).not.toMatch(/Maria|score|embedding|personId/i);
   });
 

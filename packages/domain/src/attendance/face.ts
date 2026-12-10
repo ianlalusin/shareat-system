@@ -235,6 +235,15 @@ export async function acknowledgeFaceNotice(tx: Tx, actor: Actor, input: { emplo
     storeId: employment.storeId,
     recordedBy: actor.personId,
   });
+  await auditLogRepo.append(tx, employment.orgId, {
+    actorPersonId: employment.personId,
+    action: 'face.consent_given',
+    storeId: employment.storeId,
+    entityId: employment.personId,
+    before: null,
+    after: { noticeId: notice.id, noticeVersion: notice.version },
+    source: 'web',
+  });
   return { consentId: row.id, noticeVersion: notice.version };
 }
 
@@ -370,7 +379,7 @@ export async function recordPunchFace(
 ): Promise<{ id: string }> {
   const purgeAfter = await facePurgeAfter(tx, input.orgId, input.punchDate);
   const v = input.verdict;
-  return attendanceFaceRepo.insertPunchFace(tx, {
+  const row = await attendanceFaceRepo.insertPunchFace(tx, {
     orgId: input.orgId,
     storeId: input.storeId,
     personId: input.personId,
@@ -383,4 +392,17 @@ export async function recordPunchFace(
     ...(({ overrideApproverId: _approver, ...rest }) => rest)(input.facts ?? {}),
     ...(input.facts?.overrideApproverId ? { reviewedBy: input.facts.overrideApproverId, reviewedAt: new Date(), reviewOutcome: 'approved' as const } : {}),
   });
+  if (input.facts?.overrideApproverId) {
+    // An override is BORN approved: the manager's passcode is the approval. Audit it here (no photo path, no vector).
+    await auditLogRepo.append(tx, input.orgId, {
+      actorPersonId: input.facts.overrideApproverId,
+      action: 'face.override_approved',
+      storeId: input.storeId,
+      entityId: row.id,
+      before: null,
+      after: { punchId: input.punchId, personId: input.personId },
+      source: 'ingestor',
+    });
+  }
+  return row;
 }

@@ -203,7 +203,8 @@ export function createFirestoreInboxDriver(): InboxDriver {
   return {
     async readUnprocessed({ limit }) {
       const snap = await db().collection('inbox').where('processedAt', '==', null).limit(limit).get();
-      return snap.docs.map((d) => ({ docId: d.id, data: d.data() }));
+      // T-659 S4 fix pass: `receivedAt` is the document's own server CREATE time (a tablet cannot write that key: the rules allow a fixed key list), the clock for the 24 h deferral cap.
+      return snap.docs.map((d) => ({ docId: d.id, data: { ...d.data(), receivedAt: d.createTime?.toMillis() ?? null } }));
     },
     async markProcessed({ docId, punchId, faceVerdict }) {
       await db().collection('inbox').doc(docId).update({

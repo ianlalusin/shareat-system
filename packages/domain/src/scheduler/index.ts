@@ -46,7 +46,8 @@ import { classifyHoles } from '../fiscal-periods';
 import { money, toBusinessDate } from '@shareat/core';
 import { sql } from 'drizzle-orm';
 import { sweepStore } from '../attendance/sweep';
-import { drainOutbox, ingestEvents, type InboxDriver, type MirrorDriver } from '../sync';
+import { createPhotoLedger } from '../attendance/face-clock';
+import { drainOutbox, ingestEvents, type IngestReport, type InboxDriver, type MirrorDriver } from '../sync';
 import { recordFindingObservations } from '../findings';
 import { hasGap, raiseShortageDiscrepancies, reconcileInterEntity } from '../trade/inter-entity-reconcile';
 import { budgetsRepo, expensesRepo } from '@shareat/db';
@@ -553,20 +554,47 @@ async function runInboxRelayJobs(
     return Promise.all(orgs.map((org) => failedInboxRun(org, period, trigger, message)));
   }
 
-  // §3 step 3: a storeId matching no known store is left un-stamped and excluded from EVERY
-  // group — it is simply never pushed anywhere below, so it is retried next run by construction.
-  const byOrg = new Map<string, InboxDoc[]>();
-  for (const doc of events) {
-    const storeId = eventStoreId(doc);
-    const orgId = storeId ? orgByStore.get(storeId) : undefined;
-    if (!orgId) continue;
-    if (!byOrg.has(orgId)) byOrg.set(orgId, []);
-    byOrg.get(orgId)!.push(doc);
-  }
-
   const outcomes: JobOutcome[] = [];
-  for (const org of orgs) {
-    outcomes.push(await runInboxRelayForOrg(org, period, trigger, driver, byOrg.get(org.id) ?? []));
+  // T-659 S4 fix pass: the read window is `limit` unordered documents. When a FULL window was drained and something in it was DECIDED (stamped: a stale deferred face event is now
+  // quarantined, so it counts), read again, up to MAX_RELAY_PASSES rounds in all, so a pile of stale deferred documents cannot keep a normal punch out of this run. A later round opens a run row
+  // only for an org that has documents in it.
+  for (let round = 0; round < MAX_RELAY_PASSES; round++) {
+    if (round > 0) {
+      // A later window may hold stores the first one did not: resolve those too.
+      const unknown = [...new Set(events.map(eventStoreId).filter((s): s is string => s !== undefined && !orgByStore.has(s)))];
+      if (unknown.length) {
+        try {
+          const more = await systemTransaction((tx) => storesRepo.orgIdsForStoreIds(tx, unknown));
+          for (const [k, v] of more) orgByStore.set(k, v);
+        } catch {
+          break;
+        }
+      }
+    }
+    // §3 step 3: a storeId matching no known store is left un-stamped and excluded from EVERY
+    // group — it is simply never pushed anywhere below, so it is retried next run by construction.
+    const byOrg = new Map<string, InboxDoc[]>();
+    for (const doc of events) {
+      const storeId = eventStoreId(doc);
+      const orgId = storeId ? orgByStore.get(storeId) : undefined;
+      if (!orgId) continue;
+      if (!byOrg.has(orgId)) byOrg.set(orgId, []);
+      byOrg.get(orgId)!.push(doc);
+    }
+
+    const counter = { stamped: 0 };
+    for (const org of orgs) {
+      const docs = byOrg.get(org.id) ?? [];
+      if (round > 0 && docs.length === 0) continue;
+      outcomes.push(await runInboxRelayForOrg(org, period, trigger, driver, docs, counter));
+    }
+
+    if (events.length < limit || counter.stamped === 0) break;
+    try {
+      events = await driver.readUnprocessed({ limit });
+    } catch {
+      break;
+    }
   }
   return outcomes;
 }
@@ -584,37 +612,62 @@ async function failedInboxRun(
   return runJobForOrg(org, 'inbox_relay', period, trigger, () => Promise.reject(new Error(message)));
 }
 
+/** T-659 S4 fix pass: how many times one org's relay run may re-read a full unprocessed window. */
+const MAX_RELAY_PASSES = 5;
+
+/** One ingest + stamp over a batch of one org's inbox documents. `stamped` is how many were decided (and so will not be read again). */
+async function relayPass(
+  org: { id: string },
+  driver: InboxDriver,
+  events: InboxDoc[],
+): Promise<{ report: IngestReport; stamped: number }> {
+  const photoLedger = createPhotoLedger();
+  let report: IngestReport;
+  try {
+    report = await withOrgPrincipal(org.id, (tx) => ingestEvents(tx, events.map((e) => e.data), { photoLedger }));
+  } catch (err) {
+    await photoLedger.abandon();
+    throw err;
+  }
+  await photoLedger.commit();
+  let stamped = 0;
+  // §3 step 5: EVERY event handed to `ingestEvents` gets exactly one outcome — ingested,
+  // already-processed, quarantined, or discarded (T-182 invariant 4) — so every one of them is
+  // "decided" and is stamped here. Only the unresolved-org group above (never reaching this
+  // function at all) is left un-stamped. A discarded event is stamped too: a manager already
+  // made that call in Postgres, and re-reading it forever on every future run would let a
+  // devices's redelivery loop crowd a busy inbox's `limit` out on its own — nothing about
+  // Firestore's `processedAt` flag is what would let that decision be reversed later; that
+  // lives on `inbox_quarantine.resolved_at`/`resolution` in Postgres, untouched by this stamp.
+  //
+  // ⭐ A `markProcessed` write failure below is caught by the same guard as an `ingestEvents`
+  // failure outright — safe to let fail this org's run: whatever `ingestEvents` decided already
+  // committed in Postgres, and every one of those outcomes is idempotent on replay.
+  for (const doc of events) {
+    const clientPunchId = eventClientPunchId(doc);
+    // T-659 S4 (M6): a face event deferred (a throttle pause, or no key yet to open it) is NOT decided: it stays unprocessed and is read again on the next run.
+    if (clientPunchId && report.deferred[clientPunchId] !== undefined) continue;
+    const punchId = (clientPunchId && report.processed[clientPunchId]) || null;
+    // T-659 S4 (H2): the only thing written back about a face punch is the word "recorded". The verdict never goes into a Firestore document.
+    const faceRecorded = punchId !== null && (doc.data as { method?: unknown } | null)?.method === 'face';
+    await driver.markProcessed({ docId: doc.docId, punchId, ...(faceRecorded ? { faceVerdict: 'recorded' as const } : {}) });
+    stamped++;
+  }
+
+  return { report, stamped };
+}
+
 async function runInboxRelayForOrg(
   org: { id: string; name: string },
   period: string,
   trigger: 'cron' | 'manual',
   driver: InboxDriver,
   events: InboxDoc[],
+  counter: { stamped: number },
 ): Promise<JobOutcome> {
   return runJobForOrg(org, 'inbox_relay', period, trigger, async () => {
-    const report = await withOrgPrincipal(org.id, (tx) => ingestEvents(tx, events.map((e) => e.data)));
-
-    // §3 step 5: EVERY event handed to `ingestEvents` gets exactly one outcome — ingested,
-    // already-processed, quarantined, or discarded (T-182 invariant 4) — so every one of them is
-    // "decided" and is stamped here. Only the unresolved-org group above (never reaching this
-    // function at all) is left un-stamped. A discarded event is stamped too: a manager already
-    // made that call in Postgres, and re-reading it forever on every future run would let a
-    // devices's redelivery loop crowd a busy inbox's `limit` out on its own — nothing about
-    // Firestore's `processedAt` flag is what would let that decision be reversed later; that
-    // lives on `inbox_quarantine.resolved_at`/`resolution` in Postgres, untouched by this stamp.
-    //
-    // ⭐ A `markProcessed` write failure below is caught by the same guard as an `ingestEvents`
-    // failure outright — safe to let fail this org's run: whatever `ingestEvents` decided already
-    // committed in Postgres, and every one of those outcomes is idempotent on replay.
-    for (const doc of events) {
-      const clientPunchId = eventClientPunchId(doc);
-      // T-659 S4 (M6): a face event deferred (a throttle pause, or no key yet to open it) is NOT decided: it stays unprocessed and is read again on the next run.
-      if (clientPunchId && report.deferred[clientPunchId] !== undefined) continue;
-      const punchId = (clientPunchId && report.processed[clientPunchId]) || null;
-      // T-659 S4 (H2): the only thing written back about a face punch is the word "recorded". The verdict never goes into a Firestore document.
-      const faceRecorded = punchId !== null && (doc.data as { method?: unknown } | null)?.method === 'face';
-      await driver.markProcessed({ docId: doc.docId, punchId, ...(faceRecorded ? { faceVerdict: 'recorded' as const } : {}) });
-    }
+    const { report, stamped } = await relayPass(org, driver, events);
+    counter.stamped += stamped;
 
     // ⚠️ Same shape as `mirror_publish` above: `finishRun` derives `failed_count` from
     // `failures.length`, so this needs exactly `report.quarantined` entries. Unlike the mirror

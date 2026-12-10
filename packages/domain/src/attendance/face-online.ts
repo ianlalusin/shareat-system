@@ -11,7 +11,7 @@
 import { CLOCK_PASSCODE_PAUSED, CLOCK_PASSCODE_REFUSED, resolveClockTerminal } from '@shareat/auth';
 import { withOrgPrincipal } from '@shareat/db';
 import { ingestEvents, type FaceVerdictWord, type IngestDeps } from '../sync/ingestor';
-import { FACE_SEALED_KEYS } from './face-clock';
+import { createPhotoLedger, FACE_SEALED_KEYS } from './face-clock';
 
 export type OnlineFacePunchResult =
   /** Recorded. `verdict` is the word the TABLET that is standing there is told (matched / flagged / no_face / override); `null` for a re-delivery of a punch already recorded. */
@@ -32,7 +32,15 @@ export async function recordOnlineFacePunch(
   for (const k of BODY_KEYS) if (input.body[k] !== undefined) event[k] = input.body[k];
   const id = typeof event.clientPunchId === 'string' ? event.clientPunchId : '';
 
-  const report = await withOrgPrincipal(found.orgId, (tx) => ingestEvents(tx, [event], { faceVia: 'online', ...deps }));
+  const photoLedger = createPhotoLedger();
+  let report: Awaited<ReturnType<typeof ingestEvents>>;
+  try {
+    report = await withOrgPrincipal(found.orgId, (tx) => ingestEvents(tx, [event], { faceVia: 'online', photoLedger, ...deps }));
+  } catch (err) {
+    await photoLedger.abandon();
+    throw err;
+  }
+  await photoLedger.commit();
   if (report.ingested === 1) return { ok: true, verdict: report.faceVerdicts[id] ?? null };
   if (report.alreadyProcessed === 1) return { ok: true, verdict: null };
   const refused = report.refused[id];

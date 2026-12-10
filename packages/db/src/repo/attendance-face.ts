@@ -347,7 +347,7 @@ export async function trialWeeks(tx: Tx, input: { orgId: string; storeId: string
       select date_trunc('week', p.occurred_at at time zone 'Asia/Manila')::date as week_start, f.verdict,
              case
                when f.verdict = 'override' then null
-               when f.nonce_source = 'server' and f.challenge_completed_at is not null and f.challenge_nonce ~ '^v1\\.[a-z_]+\\.[0-9]+\\.'
+               when f.nonce_source = 'server' and f.challenge_completed_at is not null and f.challenge_nonce ~ '^v2\\.[a-z_]+\\.[0-9]+\\.'
                  then least(120, greatest(0, extract(epoch from f.challenge_completed_at) - split_part(f.challenge_nonce, '.', 3)::numeric / 1000))
                when f.challenge_completed_at is not null and f.challenge_started_at is not null
                  then least(120, greatest(0, extract(epoch from (f.challenge_completed_at - f.challenge_started_at))))

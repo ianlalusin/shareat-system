@@ -321,7 +321,48 @@ export const faceNonceDigest = (nonce: string): string => createHash('sha256').u
  *  4. SERVER NONCE (H2): a would-be 'matched' needs a nonce this server signed for this terminal + person + passcode, fresh, claimed for the first time, and the punch must have arrived
  *     ONLINE. Anything else -> 'flagged' ('no_server_challenge'). A nonce that verifies is claimed even when the punch is held, so a replay can never claim it later.
  */
-export async function recordFacePunchOutcome(tx: Tx, input: FacePunchRecordInput, deps: { storage?: StorageDriver } = {}): Promise<FacePunchRecordResult> {
+/**
+ * T-659 S4 fix pass (M-rollback): the punch photo is COPIED to its canonical path inside the transaction, but the intake object is only deleted AFTER the transaction commits. The caller (the
+ * relay, the online route) owns the ledger: `commit()` once its transaction has committed (intake copies go), `abandon()` if it failed (the canonical copies go, best effort, intake stays so
+ * the next attempt finds the photo). A savepoint that rolls back inside `ingestEvents` abandons just its own entries. Logs name the clientPunchId and a reason only, never a path.
+ */
+export interface PhotoLedger {
+  /** Position to hand back to `abandonFrom` if the work since rolls back. */
+  mark(): number;
+  record(entry: { storage: StorageDriver; canonical: string; intake: string; clientPunchId: string }): void;
+  /** Delete the canonical copies recorded since `mark`; the intake objects stay. */
+  abandonFrom(mark: number): Promise<void>;
+  /** The transaction committed: delete the intake copies. */
+  commit(): Promise<void>;
+  /** The transaction failed: delete every canonical copy still recorded. */
+  abandon(): Promise<void>;
+}
+
+export function createPhotoLedger(): PhotoLedger {
+  let entries: { storage: StorageDriver; canonical: string; intake: string; clientPunchId: string }[] = [];
+  return {
+    mark: () => entries.length,
+    record: (e) => {
+      entries.push(e);
+    },
+    async abandonFrom(mark) {
+      const dropped = entries.splice(mark);
+      for (const e of dropped) {
+        await e.storage.remove(e.canonical).catch((err) => logger.warn({ clientPunchId: e.clientPunchId, why: 'canonical_cleanup_failed', err: String(err).slice(0, 80) }, 'face punch: could not remove the orphan photo copy'));
+      }
+    },
+    async commit() {
+      const done = entries;
+      entries = [];
+      for (const e of done) await e.storage.remove(e.intake).catch(() => undefined);
+    },
+    async abandon() {
+      await this.abandonFrom(0);
+    },
+  };
+}
+
+export async function recordFacePunchOutcome(tx: Tx, input: FacePunchRecordInput, deps: { storage?: StorageDriver; photoLedger?: PhotoLedger } = {}): Promise<FacePunchRecordResult> {
   const e = input.event;
   const storage = deps.storage ?? resolveStorageDriver();
   const nowMs = input.nowMs ?? Date.now();
@@ -389,7 +430,7 @@ export async function recordFacePunchOutcome(tx: Tx, input: FacePunchRecordInput
       // M7: no consent, no picture kept. Take the intake object away so it does not wait for the lifecycle rule.
       await storage.remove(punchPhotoIntakePath(input.terminalId, input.clientPunchId)).catch(() => undefined);
     } else {
-      photo = await attachPhoto(tx, input, punchFaceId, storage);
+      photo = await attachPhoto(tx, input, punchFaceId, storage, deps.photoLedger);
     }
   }
 
@@ -400,7 +441,7 @@ export async function recordFacePunchOutcome(tx: Tx, input: FacePunchRecordInput
   return { verdict: verdict.verdict, nonceSource, photo, autoTemplateAdded, heldBecause };
 }
 
-async function attachPhoto(tx: Tx, input: FacePunchRecordInput, punchFaceId: string, storage: StorageDriver): Promise<'stored' | 'none' | 'rejected'> {
+async function attachPhoto(tx: Tx, input: FacePunchRecordInput, punchFaceId: string, storage: StorageDriver, ledger?: PhotoLedger): Promise<'stored' | 'none' | 'rejected'> {
   const path = punchPhotoPath(input.orgId, input.terminalId, input.clientPunchId);
   const intake = punchPhotoIntakePath(input.terminalId, input.clientPunchId);
   let bytes: Uint8Array;
@@ -426,7 +467,9 @@ async function attachPhoto(tx: Tx, input: FacePunchRecordInput, punchFaceId: str
     return 'rejected';
   }
   // Move it: copy to the canonical path (server-only), and after the rows are written take the intake copy away.
+  // Inside the transaction only COPY. With a ledger the intake object is deleted after the commit; without one (a caller that has not adopted it) the old immediate delete remains.
   if (fromIntake) await storage.put({ path, bytes, contentType: 'image/jpeg' });
+  if (fromIntake && ledger) ledger.record({ storage, canonical: path, intake, clientPunchId: input.clientPunchId });
   const { id } = await filesRepo.insertFile(tx, {
     id: randomUUID(),
     orgId: input.orgId,
@@ -440,7 +483,7 @@ async function attachPhoto(tx: Tx, input: FacePunchRecordInput, punchFaceId: str
   });
   await filesRepo.linkFile(tx, input.orgId, id, punchFaceId);
   await attendanceFaceRepo.setPunchFacePhoto(tx, input.orgId, punchFaceId, id);
-  if (fromIntake) await storage.remove(intake).catch(() => undefined);
+  if (fromIntake && !ledger) await storage.remove(intake).catch(() => undefined);
   return 'stored';
 }
 
