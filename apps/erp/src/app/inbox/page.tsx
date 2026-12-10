@@ -60,7 +60,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         <ul className="divide-y divide-surface-border rounded-xl border border-surface-border">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link href={`/inbox/${r.id}`} className="flex min-h-11 items-center gap-x-3 px-3 py-1.5 hover:bg-surface-muted">
+              <Link href={`/inbox/${r.id}`} className="flex min-h-11 items-center gap-x-2 px-2 py-2 hover:bg-surface-muted">
                 <span className="min-w-0 flex-1 truncate text-sm">
                   <span className="font-semibold">{customerLabel(r.displayName, r.externalUserId)}</span>
                   <span className="text-muted">

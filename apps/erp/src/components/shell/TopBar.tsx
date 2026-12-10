@@ -34,7 +34,7 @@ export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on',
   return (
     <>
     {/* Ian 3 Dec 2026: the POS/ERP switch lives in the top bar, not the sidebar. Desktop: a slim right-aligned bar, only when the person can use the POS. */}
-    <div className="sticky top-0 z-30 hidden items-center justify-end gap-4 border-b border-neutral-200 bg-surface px-4 py-1 dark:border-neutral-800 md:flex">
+    <div className="sticky top-0 z-30 hidden items-center justify-end gap-4 border-b border-neutral-200 bg-surface px-4 py-2 dark:border-neutral-800 md:flex">
       {stores.length > 1 ? <HeaderStorePicker stores={stores} initialId={storeId} /> : null}
       <FreezeHeaderToggle initial={freezeHeader} />
       {showAppSwitch ? <AppSwitch current="erp" /> : null}
@@ -59,7 +59,7 @@ export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on',
     </header>
     {/* §6b: the same picker on the phone, in its own row under the header (44px select), same cookie. */}
     {stores.length > 1 ? (
-      <div className="border-b border-neutral-200 bg-surface px-3 py-1 dark:border-neutral-800 md:hidden">
+      <div className="border-b border-neutral-200 bg-surface px-2 py-2 dark:border-neutral-800 md:hidden">
         <HeaderStorePicker stores={stores} initialId={storeId} />
       </div>
     ) : null}

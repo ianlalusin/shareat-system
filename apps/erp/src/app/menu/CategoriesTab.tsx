@@ -63,7 +63,7 @@ export function CategoriesTab({
         const inCategory = rows.filter((i) => i.categoryId === c.id);
         const holds = holdsCount.get(c.id) ?? 0;
         return (
-          <section key={c.id} aria-label={c.name} className="space-y-1.5 rounded-[14px] border border-surface-border px-3 py-2">
+          <section key={c.id} aria-label={c.name} className="space-y-2 rounded-[14px] border border-surface-border px-2 py-2">
             <div className="flex flex-wrap items-center gap-3">
               <h2 className="text-base font-semibold">{c.name}</h2>
               {c.status === 'retired' && <Badge status="retired" />}
@@ -101,7 +101,7 @@ export function CategoriesTab({
             ) : (
               <ul className="divide-y divide-surface-border">
                 {inCategory.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center gap-3 py-0 text-sm">
+                  <li key={i.id} className="flex flex-wrap items-center gap-2 py-0 text-sm">
                     <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
                       {i.name}
                     </Link>

@@ -53,7 +53,7 @@ function controls(data: OnePageData, f: FlavourRow): RowControl[] {
 export function FlavoursTab({ data, rows, hasAny }: { data: OnePageData; rows: FlavourRow[]; hasAny: boolean }) {
   if (data.flavourGroupId === null) {
     return (
-      <section className="space-y-1.5 rounded-[14px] border border-surface-border px-3 py-2">
+      <section className="space-y-2 rounded-[14px] border border-surface-border px-2 py-2">
         <h2 className="text-base font-semibold">Start your flavour list</h2>
         <p className="text-sm">You have no flavour list yet. Start one, add your flavours, then switch each one on at the stores that offer it.</p>
         {data.canManage ? <StartFlavourList /> : <p className="text-sm text-muted">Only a menu manager can start it.</p>}

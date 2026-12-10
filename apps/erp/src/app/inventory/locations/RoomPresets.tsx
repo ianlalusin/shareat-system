@@ -33,20 +33,20 @@ export function RoomPresets() {
   return (
     <details className="rounded-[20px] border border-surface-border bg-surface">
       <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Stockroom layout ideas ({PRESETS.length})</summary>
-      <div className="space-y-3 px-4 pb-4">
+      <div className="space-y-2 px-4 pb-4">
         <p className="text-xs text-muted">Pick a starting layout. It is shown here for this visit only; it is not saved.</p>
         <ul className="grid grid-cols-2 gap-2 md:grid-cols-5">
           {PRESETS.map((p) => (
             <li key={p.id}>
               <button type="button" aria-pressed={pick === p.id} onClick={() => setPick(p.id)} className={`w-full min-h-11 rounded-[14px] border p-2 text-left text-sm ${pick === p.id ? 'border-ink bg-canvas' : 'border-surface-border'}`}>
                 <Plan p={p} />
-                <span className="mt-1 block font-medium">{p.name}</span>
+                <span className="mt-2 block font-medium">{p.name}</span>
               </button>
             </li>
           ))}
         </ul>
         {chosen && (
-          <div className="flex flex-wrap items-start gap-4 rounded-[14px] bg-canvas p-3">
+          <div className="flex flex-wrap items-start gap-4 rounded-[14px] bg-canvas p-2">
             <Plan p={chosen} big />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold">{chosen.name}: starting layout</p>

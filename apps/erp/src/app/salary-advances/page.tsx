@@ -203,7 +203,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
 
       {store.canPolicy && policy && (
         <section className={CARD} data-advance-policy>
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-medium">Limits for this store</h2>
             {/* One Edit for the whole card: the three limits are saved together or not at all. */}
             <FormModal trigger="Edit limits" title="Limits for this store" size="md">
@@ -237,17 +237,17 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
               ['Most for one advance', policy.maxPerAdvance ? formatMoney(policy.maxPerAdvance) : null],
               ['Most a person may owe', policy.maxOwed ? formatMoney(policy.maxOwed) : null],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-[10px] bg-canvas px-3 py-2">
+              <div key={label} className="rounded-[10px] bg-canvas px-2 py-2">
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className={value ? 'font-semibold tabular-nums' : 'text-sm text-muted'}>{value ?? 'No limit'}</dd>
               </div>
             ))}
-            <div className="rounded-[10px] bg-canvas px-3 py-2">
+            <div className="rounded-[10px] bg-canvas px-2 py-2">
               <dt className="text-xs text-muted">Days allowed</dt>
-              <dd className="mt-1 flex flex-wrap gap-1" aria-label={dayOn.some(Boolean) ? DAYS.filter((_, i) => dayOn[i]).join(', ') : 'Any day'}>
+              <dd className="mt-2 flex flex-wrap gap-2" aria-label={dayOn.some(Boolean) ? DAYS.filter((_, i) => dayOn[i]).join(', ') : 'Any day'}>
                 {dayOn.some(Boolean) ? (
                   DAYS.map((d, i) => (
-                    <span key={d} aria-hidden="true" className={`rounded-md px-1.5 py-0.5 text-xs font-medium ${dayOn[i] ? 'bg-ink text-canvas' : 'border border-surface-border text-muted'}`}>
+                    <span key={d} aria-hidden="true" className={`rounded-md px-2 py-0 text-xs font-medium ${dayOn[i] ? 'bg-ink text-canvas' : 'border border-surface-border text-muted'}`}>
                       {d.slice(0, 3)}
                     </span>
                   ))

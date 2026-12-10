@@ -542,7 +542,7 @@ export default async function SalesDayDetailPage({
           </div>
         </CheckedForm>
       )}
-      {/* Ian 10 Dec: action at the bottom so the day is read before posting (exception to busiest-first, T-683). */}
+      {/* busiest-first: exempt (Ian 10 Dec: action at the bottom so the day is read before posting) */}
       <section className="grid gap-4 md:grid-cols-2">
         {day.status === 'open' && (
           <form action={submitSalesDayAction} className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">

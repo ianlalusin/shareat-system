@@ -217,7 +217,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
               ))}
             </tbody>
           </Table>
-          {bookedDays.length > bookedShown.length ? <p className="px-4 pb-3 text-xs text-muted">Showing the latest {bookedShown.length} of {bookedDays.length}. Pick a month above to narrow it.</p> : null}
+          {bookedDays.length > bookedShown.length ? <p className="px-4 pb-2 text-xs text-muted">Showing the latest {bookedShown.length} of {bookedDays.length}. Pick a month above to narrow it.</p> : null}
         </details>
       ) : null}
 
