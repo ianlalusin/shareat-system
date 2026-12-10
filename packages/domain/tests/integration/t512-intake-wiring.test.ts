@@ -338,7 +338,7 @@ describe('T-512 listReviewDays - reading the rule book adds at most ONE query to
       return { queries, days: rows.days.length };
     });
 
-  it('30 days and 90 days (3 stores, loans, a rule row in place) both stay within 37 queries and do not grow with the days [kills: a rule lookup per day]', async () => {
+  it('30 days and 90 days (3 stores, loans, a rule row in place) both stay within 38 queries and do not grow with the days [kills: a rule lookup per day]', async () => {
     const w = await world3(sql, 't512-count');
     await stageThreeStoresQuick(w);
     await mkLoan(sql, w, { storeId: w.storeA, name: 'Grab loan 1', startDate: '2026-05-11', principal: '200000.00', repayment: '591.24' });
@@ -352,8 +352,8 @@ describe('T-512 listReviewDays - reading the rule book adds at most ONE query to
     await cloneGrabDays(w, '2026-08-01', 20);
     const big = await listWith(w, w.admin);
     expect(big.days).toBeGreaterThan(small.days * 2);
-    expect(small.queries, `30 days: ${small.queries}`).toBeLessThanOrEqual(37);
-    expect(big.queries, `90 days: ${big.queries}`).toBeLessThanOrEqual(37);
+    expect(small.queries, `30 days: ${small.queries}`).toBeLessThanOrEqual(38); // 37 -> 38 (T-688: authorize() reads the person's blocks once per person per transaction, +1 query, 6 Dec 2026, re-measured: 37 before)
+    expect(big.queries, `90 days: ${big.queries}`).toBeLessThanOrEqual(38);
     expect(big.queries, `small ${small.queries}, big ${big.queries}`).toBeLessThanOrEqual(small.queries);
   });
 

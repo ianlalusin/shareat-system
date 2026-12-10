@@ -22,7 +22,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { matchesQuery, readQ } from '@/lib/search';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions } from '@/components/ui';
+import { Button, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
 
 export const metadata = { title: 'Customers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -187,12 +187,13 @@ export default async function CustomersPage({
           }
         >
         <CheckedForm rules={CUSTOMER_ADD_RULES} action={createCustomerAction} className="space-y-4">
-          <FormSection title="Customer identity">
-            <FormGrid layout="fields">
+          <FormGrid>
+<FormSection title="Customer identity">
               <Field rule={CUSTOMER_ADD_RULES.name} width="name" label="Name">
                 <Input {...nativeAttrs(CUSTOMER_ADD_RULES.name)}   placeholder="Resto Bulacan" className="w-full" />
               </Field>
               <Field
+                size="M"
                 label="Counterparty"
                 hint="Leave as “External” for an ordinary wholesale buyer. A customer has at most one."
               >
@@ -220,11 +221,9 @@ export default async function CustomersPage({
                   )}
                 </Select>
               </Field>
-            </FormGrid>
-          </FormSection>
+            </FormSection>
           <FormSection title="Pricing defaults">
-            <FormGrid layout="fields">
-              <Field width="code"
+              <Field size="S"
                 label="Group"
                 hint="Reporting and defaults only — it never decides how a sale is treated."
               >
@@ -236,7 +235,7 @@ export default async function CustomersPage({
                   ))}
                 </Select>
               </Field>
-              <Field label="Price list" hint={`Optional. An outside customer with no list ${defaultList ? `uses the default list (${defaultList.name})` : 'has its rate typed on each order'}; one of our own branches is charged the branch price.`}>
+              <Field size="M" label="Price list" hint={`Optional. An outside customer with no list ${defaultList ? `uses the default list (${defaultList.name})` : 'has its rate typed on each order'}; one of our own branches is charged the branch price.`}>
                 <Select name="priceListId" defaultValue="" className="w-full">
                   <option value="">—</option>
                   {priceLists.map((l) => (
@@ -246,11 +245,9 @@ export default async function CustomersPage({
                   ))}
                 </Select>
               </Field>
-            </FormGrid>
-          </FormSection>
+            </FormSection>
           <FormSection title="Payment terms">
-            <FormGrid layout="fields">
-              <Field label="Payment terms" hint="Shown on the register. It never changes the credit limit.">
+              <Field size="M" label="Payment terms" hint="Shown on the register. It never changes the credit limit.">
                 <Select name="termsMode" defaultValue="cod" className="w-full">
                   <option value="cod">No terms stated</option>
                   <option value="credit">On credit</option>
@@ -259,18 +256,16 @@ export default async function CustomersPage({
               <Field width="short" label="Days to pay" hint="Only for On credit. 0 to 365." rule={CUSTOMER_ADD_RULES.creditTermsDays}>
                 <Input {...nativeAttrs(CUSTOMER_ADD_RULES.creditTermsDays)} className="w-full" />
               </Field>
-            </FormGrid>
-          </FormSection>
+            </FormSection>
           <FormSection title="Contact details">
-            <FormGrid layout="fields">
               <Field width="code" label="Contact" hint="Optional.">
                 <Input name="contactNo" className="w-full" />
               </Field>
               <Field width="long" label="Address" hint="Optional.">
                 <Input name="address" className="w-full" />
               </Field>
-            </FormGrid>
-          </FormSection>
+            </FormSection>
+</FormGrid>
           <DialogActions>
             <Button type="submit" variant="primary">
               Save
@@ -283,9 +278,3 @@ export default async function CustomersPage({
   );
 }
 
-function Field({ width, label, hint, rule, children }: FieldProps) {
-  const body = <><span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">{label}</span>{children}{hint && <span className="text-xs text-neutral-500 dark:text-neutral-500">{hint}</span>}</>;
-  const sizing = width ? ` erp-field-${width}` : '';
-  if (!rule) return <label className={`flex min-w-0 flex-col gap-1${sizing}`}>{body}</label>;
-  return <div className={`min-w-0${sizing}`}><label className="flex min-w-0 flex-col gap-1">{body}</label><FieldCheck rule={rule} /></div>;
-}

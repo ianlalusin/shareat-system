@@ -29,7 +29,7 @@ import {
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, FlashBanner, FormModal, Input, Select, DialogActions } from '@/components/ui';
+import { Button, FlashBanner, FormModal, Input, Select, DialogActions, Field, FormGrid } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -173,15 +173,15 @@ export default async function CashRequestPage({
           <FormModal trigger="Hand over cash" title="Hand the cash over" size="md">
             <CheckedForm rules={CASH_REQUEST_RELEASE_RULES} action={releaseAction} className="space-y-4">
               <input type="hidden" name="requestId" value={req.id} />
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Field label="Amount" rule={CASH_REQUEST_RELEASE_RULES.amount}>
+              <FormGrid>
+                <Field label="Amount" size="S" rule={CASH_REQUEST_RELEASE_RULES.amount}>
                   <input
                     {...nativeAttrs(CASH_REQUEST_RELEASE_RULES.amount)}
                     defaultValue={req.approvedAmount ?? ''}
                     className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                   />
                 </Field>
-                <Field label="From" hint="Balances shown are the current balances." rule={CASH_REQUEST_RELEASE_RULES.fromMoneyAccountId}>
+                <Field label="From" size="M" hint="Balances shown are the current balances." rule={CASH_REQUEST_RELEASE_RULES.fromMoneyAccountId}>
                   <Select {...nativeAttrs(CASH_REQUEST_RELEASE_RULES.fromMoneyAccountId)} defaultValue="" className="w-full">
                     <option value="" disabled>
                       Choose…
@@ -193,10 +193,10 @@ export default async function CashRequestPage({
                     ))}
                   </Select>
                 </Field>
-                <Field label="On" rule={CASH_REQUEST_RELEASE_RULES.on}>
+                <Field label="On" size="S" rule={CASH_REQUEST_RELEASE_RULES.on}>
                   <Input {...nativeAttrs(CASH_REQUEST_RELEASE_RULES.on)} type="date" defaultValue={today()} className="w-full" />
                 </Field>
-              </div>
+              </FormGrid>
               <DialogActions>
                 <Button type="submit" variant="primary">
                   Release
@@ -227,11 +227,11 @@ export default async function CashRequestPage({
               <input type="hidden" name="requestId" value={req.id} />
               {/* DEF-885: minted per render, so a double click is a replay of ONE settlement and a second identical return is not. */}
               <input type="hidden" name="settleId" value={crypto.randomUUID()} />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Returned" hint="Cash physically handed back. Leave blank if none." rule={CASH_REQUEST_SETTLE_RULES.returnedAmount}>
+              <FormGrid>
+                <Field label="Returned" size="S" hint="Cash physically handed back. Leave blank if none." rule={CASH_REQUEST_SETTLE_RULES.returnedAmount}>
                   <input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.returnedAmount)} className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
                 </Field>
-                <Field label="Into" hint="Where the returned cash landed.">
+                <Field label="Into" size="M" hint="Where the returned cash landed.">
                   <Select name="toMoneyAccountId" defaultValue="" className="w-full">
                     <option value="">—</option>
                     {accounts.map((a) => (
@@ -242,19 +242,20 @@ export default async function CashRequestPage({
                   </Select>
                 </Field>
                 <Field
+                  size="S"
                   label="Short"
                   hint="Money not accounted for. It is owed back by the holder, not written off."
                   rule={CASH_REQUEST_SETTLE_RULES.shortAmount}
                 >
                   <input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.shortAmount)} className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />
                 </Field>
-                <Field label="Short because" hint="Required if anything is short.">
+                <Field label="Short because" size="M" hint="Required if anything is short.">
                   <Input name="shortReason" className="w-full" />
                 </Field>
-                <Field label="On" rule={CASH_REQUEST_SETTLE_RULES.on}>
+                <Field label="On" size="S" rule={CASH_REQUEST_SETTLE_RULES.on}>
                   <Input {...nativeAttrs(CASH_REQUEST_SETTLE_RULES.on)} type="date" defaultValue={today()} className="w-full" />
                 </Field>
-              </div>
+              </FormGrid>
               <DialogActions>
                 <Button type="submit" variant="primary">
                   Record
@@ -331,24 +332,6 @@ function Figure({ label, value, emphasis }: { label: string; value: string; emph
       <div className={`font-mono tabular-nums ${emphasis ? 'text-lg font-medium' : 'text-lg'}`}>
         {value}
       </div>
-    </div>
-  );
-}
-
-function Field({ label, hint, rule, children }: { label: string; hint?: string; rule?: FieldRule; children: React.ReactNode }) {
-  const body = (
-    <>      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-neutral-500 dark:text-neutral-500">{hint}</span>}
-    
-    </>
-  );
-  // T-440: a ruled field keeps its label and puts the live helper line OUTSIDE it (never part of the accessible name).
-  if (!rule) return <label className="flex flex-col gap-1">{body}</label>;
-  return (
-    <div>
-      <label className="flex flex-col gap-1">{body}</label>
-      <FieldCheck rule={rule} />
     </div>
   );
 }

@@ -1136,3 +1136,13 @@ export async function replacePlatformChannelRows(tx: Tx, salesDayId: string, row
     .map((r) => ({ salesDayId, channelId: r.channelId, amount: r.amount, noSales: r.noSales }));
   if (values.length > 0) await tx.insert(salesDayChannels).values(values);
 }
+
+/** T-692: how many days at these stores wait for verification (status 'submitted'): a real count, not the length of a capped list. */
+export async function countSubmittedAtStores(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<number> {
+  if (storeIds.length === 0) return 0;
+  const rows = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(salesDays)
+    .where(and(eq(salesDays.orgId, orgId), inArray(salesDays.storeId, [...storeIds]), eq(salesDays.status, 'submitted')));
+  return Number(rows[0]?.n ?? 0);
+}

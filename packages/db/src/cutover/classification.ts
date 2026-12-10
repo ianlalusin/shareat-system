@@ -255,6 +255,11 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       'T-640. The log of every model call (who, feature, tokens, cost, the prompt hash). Pilot activity: the spend it counts is this month and this day only, and a purge only resets the usage report. It holds no prompt text and no key.',
   },
+  person_capability_blocks: {
+    class: 'keep',
+    reason:
+      'T-688. A permission an administrator took away from one person (and why). Access configuration, the same reasoning as person_grants: purging it would silently give the permission back to staff it was deliberately taken from on day one.',
+  },
   menu_sold_out: {
     class: 'purge',
     reason: 'T-654 S2. "Sold out today" marks: one row per store, item (or size) and business day, set by staff on the POS. Pilot activity: a mark only means something on its own business date, so a purge loses nothing that matters on 2 January.',

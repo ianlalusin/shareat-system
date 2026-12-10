@@ -142,7 +142,7 @@ export default async function OpeningPage({
           </FormGrid>
           <Input type="text" name="memo" placeholder="What this is (optional)" className="w-full" />
           <DialogActions>
-            <Button type="submit" variant="secondary" className="w-full sm:w-auto">
+            <Button type="submit" variant="primary" className="w-full sm:w-auto">
               Save
             </Button>
           </DialogActions>

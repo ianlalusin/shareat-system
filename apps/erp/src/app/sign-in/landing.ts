@@ -5,19 +5,19 @@
  * put a staff member without the grant on a refusal page. An explicit safe `next` still wins; otherwise a person
  * who may submit a sales day at ANY store they can see lands on `/sales-days`, and everyone else on `STAFF_HOME`.
  *
- * ⚠️ `/` is NOT a safe fallback: it is gated by `view_financial_reports` (manager and up). `/cash-requests` is a
- * top-level page that needs only a session. The question goes through `can()`, the same decision `authorize` makes,
- * so position grants count.
+ * T-692 (Ian, 6 Dec) SUPERSEDES the above for the default: with no usable `next` and no paired tablet, EVERYONE lands on `/`, the tile
+ * dashboard (a person with no tile sees the plain welcome). `/sales-days` and `/cash-requests` are one tap away from their tiles.
  */
 import { can, type Actor } from '@shareat/auth';
 import { actorForToken } from '../../lib/session';
-import { scopedStores } from '../reports/lib';
 import { withOrgPrincipal } from '../expenses/lib';
 import { capabilitiesForRoute } from '@/lib/route-capability';
 import { safeNext } from './lib';
 
 export const SALES_DAYS_HOME = '/sales-days';
 export const STAFF_HOME = '/cash-requests';
+/** T-692: where a sign-in lands when `next` says nothing usable and the tablet is not paired. */
+export const DASHBOARD_HOME = '/';
 
 /** The `next` the visitor asked for, if it is a safe in-app path; otherwise null (never the default). */
 export function explicitNext(raw: string): string | null {
@@ -73,14 +73,8 @@ export async function landingForActor(actor: Actor, raw: string, opts?: LandingO
     const pos = await posLanding(actor, opts.tabletStoreId);
     if (pos) return pos;
   }
-  const allowed = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const { stores } = await scopedStores(tx, actor);
-    for (const s of stores) {
-      if (await can(tx, actor, 'submit_sales_day', { storeId: s.id })) return true;
-    }
-    return false;
-  });
-  return allowed ? SALES_DAYS_HOME : STAFF_HOME;
+  // T-692 (Ian, 6 Dec): everyone lands on the dashboard, which shows each person the tiles their role holds (a person with none sees the plain welcome).
+  return DASHBOARD_HOME;
 }
 
 /** For the actions: the session cookie is not readable in the same request, so resolve the fresh token. */

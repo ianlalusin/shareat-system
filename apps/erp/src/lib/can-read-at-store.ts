@@ -8,7 +8,7 @@
  *
  * Its own file, not `page-access.tsx`: tests that stub `page-access` to skip the route gate must not also stub away the store check.
  */
-import { can, isAdministrative, type Actor, type Capability } from '@shareat/auth';
+import { can, isAdministrative, isBlockedFor, type Actor, type Capability } from '@shareat/auth';
 import { accessRepo, type Tx } from '@shareat/db';
 
 /**
@@ -20,8 +20,18 @@ export async function isOrgWideRole(tx: Tx, actor: Actor): Promise<boolean> {
   return isAdministrative((await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId))?.role);
 }
 
+/**
+ * T-688 audit M2 - an org-wide role is not store-filtered on a read, BUT a per-person block still wins: true when EVERY word that opens the route is blocked for this person at `storeId`
+ * (so one unblocked word keeps the store readable, the same "any of" rule the readers use). `super_admin` is never blocked (`isBlockedFor`), so an owner still sees everything.
+ */
+export async function blockedAtStore(tx: Tx, actor: Actor, storeId: string, capabilities: readonly Capability[]): Promise<boolean> {
+  if (capabilities.length === 0) return false;
+  for (const capability of capabilities) if (!(await isBlockedFor(tx, actor.orgId, actor.personId, capability, storeId))) return false;
+  return true;
+}
+
 export async function canReadAtStore(tx: Tx, actor: Actor, storeId: string, capabilities: readonly Capability[]): Promise<boolean> {
-  if (await isOrgWideRole(tx, actor)) return true;
+  if (await isOrgWideRole(tx, actor)) return !(await blockedAtStore(tx, actor, storeId, capabilities));
   for (const capability of capabilities) if (await can(tx, actor, capability, { storeId })) return true;
   return false;
 }

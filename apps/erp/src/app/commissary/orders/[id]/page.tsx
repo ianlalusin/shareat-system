@@ -271,7 +271,7 @@ export default async function BranchOrderPage({
               <Input {...nativeAttrs(COMMISSARY_ORDER_LINE_RULES.quantity)} placeholder="0.000" className="tabular-nums" />
             </Field>
             <DialogActions className="col-span-full">
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Save
               </Button>
             </DialogActions>
@@ -359,7 +359,7 @@ export default async function BranchOrderPage({
               <Input name="note" />
             </label>
             <DialogActions className="col-span-full">
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Propose
               </Button>
             </DialogActions>

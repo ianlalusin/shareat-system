@@ -372,3 +372,70 @@ export async function countOpenToday(
     );
   return Number(row?.n ?? 0);
 }
+
+// ---- T-692: the dashboard's own-days and on-shift reads -----------------------------------------------------------------
+
+export interface OwnDayRow {
+  shiftDay: string;
+  status: string;
+  computedMinutes: number;
+  lateMinutes: number;
+  shortMinutes: number;
+  /** The first punch-in of the day (an instant), or null when the day has none. */
+  firstInAt: Date | null;
+}
+
+/**
+ * ⭐ T-692 `me-clock` / `me-week`: ONE person's own days, newest first. The person id is the caller's own (the dashboard passes the session's
+ * `personId`; there is no store or person parameter a tile could widen). `from`/`to` are inclusive business dates.
+ */
+export async function listForPerson(tx: Tx, orgId: string, personId: string, from: string, to: string): Promise<OwnDayRow[]> {
+  const rows = (await tx.execute(sql`
+    select d.shift_day::text as "shiftDay", d.status, d.computed_minutes as "computedMinutes", d.late_minutes as "lateMinutes",
+           d.short_minutes as "shortMinutes", p.occurred_at as "firstInAt"
+    from attendance_days d
+    left join attendance_punches p on p.id = d.first_in_punch_id
+    where d.org_id = ${orgId} and d.person_id = ${personId} and d.shift_day between ${from} and ${to}
+    order by d.shift_day desc
+  `)) as unknown as Array<Record<string, unknown>>;
+  return rows.map((r) => ({
+    shiftDay: String(r.shiftDay),
+    status: String(r.status),
+    computedMinutes: Number(r.computedMinutes ?? 0),
+    lateMinutes: Number(r.lateMinutes ?? 0),
+    shortMinutes: Number(r.shortMinutes ?? 0),
+    firstInAt: r.firstInAt ? new Date(r.firstInAt as string | Date) : null,
+  }));
+}
+
+export interface OnShiftRow {
+  personName: string;
+  storeId: string;
+  firstInAt: Date | null;
+}
+
+/** ⭐ T-692 `mgr-shift`: who is clocked in right now (an `open` day for today's shift day) at these stores, with names. `countOpenToday` stays the count the owner sees. */
+export async function onShiftNow(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<OnShiftRow[]> {
+  if (storeIds.length === 0) return [];
+  const rows = (await tx.execute(sql`
+    select pe.display_name as "personName", d.store_id::text as "storeId", p.occurred_at as "firstInAt"
+    from attendance_days d
+    join persons pe on pe.id = d.person_id
+    left join attendance_punches p on p.id = d.first_in_punch_id
+    where d.org_id = ${orgId} and d.store_id in (${sql.join(storeIds.map((s) => sql`${s}`), sql`, `)})
+      and d.status = 'open' and d.shift_day = ${toBusinessDate()}
+    order by pe.display_name
+  `)) as unknown as Array<Record<string, unknown>>;
+  return rows.map((r) => ({
+    personName: String(r.personName),
+    storeId: String(r.storeId),
+    firstInAt: r.firstInAt ? new Date(r.firstInAt as string | Date) : null,
+  }));
+}
+
+/** T-692 `mgr-waiting`: how many days the review queue holds across these stores for a range: the SAME `reviewQueue` the attendance review page reads. */
+export async function reviewQueueCount(tx: Tx, orgId: string, storeIds: readonly string[], from: string, to: string): Promise<number> {
+  let n = 0;
+  for (const storeId of storeIds) n += (await reviewQueue(tx, { orgId, storeId, from, to })).length;
+  return n;
+}

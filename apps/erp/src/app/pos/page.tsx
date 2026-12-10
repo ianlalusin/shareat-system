@@ -13,7 +13,7 @@ export default async function PosOrdersPage({ searchParams }: { searchParams: Pr
   const { storeId } = await searchParams;
   if (refusal) {
     // T-526b: a kitchen or refill person who lands here is sent to their own tab, not shown the Orders refusal.
-    const other = await firstOtherPosTab(actor);
+    const other = await firstOtherPosTab(actor, storeId);
     const query = storeId ? `?storeId=${encodeURIComponent(storeId)}` : '';
     if (other) redirect(`${other}${query}`);
     return refusal;

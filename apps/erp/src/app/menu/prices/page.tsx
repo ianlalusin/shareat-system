@@ -384,7 +384,7 @@ function PriceForm({
           </p>
         )}
         <DialogActions>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Save
           </Button>
         </DialogActions>

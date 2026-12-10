@@ -391,6 +391,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-640. The log of an organisation's model calls: who asked, what it cost, the prompt hash. Org-scoped: another organisation reading it would learn who uses AI for what and how much it spends.",
   },
+  person_capability_blocks: {
+    scope: 'org_column',
+    reason: "T-688. One person's blocked permissions: who an administrator took a permission away from, where, and why. Org-scoped: another organisation must never read or lift them.",
+  },
   menu_sold_out: {
     scope: 'org_column',
     reason: "T-654 S2. An organisation's per-store, per-day sold-out marks on its menu. Org-scoped: one organisation must never read or set another's.",

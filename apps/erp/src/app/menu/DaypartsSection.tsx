@@ -89,7 +89,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
                       <input type="hidden" name="daypartId" value={d.id} />
                       <DaypartFields d={d} />
                       <DialogActions>
-                        <Button type="submit" variant="secondary">
+                        <Button type="submit" variant="primary">
                           Save
                         </Button>
                       </DialogActions>
@@ -124,7 +124,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
             {back}
             <DaypartFields />
             <DialogActions>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Save
               </Button>
             </DialogActions>

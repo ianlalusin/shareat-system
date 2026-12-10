@@ -86,12 +86,13 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
           />
         </label>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready}>
-          {label}
-        </Button>
+      {/* T-691 S3, ACTION ROW: the way out sits on the left, the confirming button rightmost; on a phone they are 1:1 across the panel. */}
+      <div data-confirm-actions className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" icon={null} onClick={() => setOpen(false)}>
           Cancel
+        </Button>
+        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready}>
+          {label}
         </Button>
       </div>
     </div>

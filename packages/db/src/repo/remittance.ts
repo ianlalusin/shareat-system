@@ -141,6 +141,73 @@ export async function endDayReports(
   }));
 }
 
+/**
+ * ⭐ T-692: `endDayReports` for SEVERAL stores in ONE query (the dashboard's remittance tile held one call per store). Same three CTEs, same custody exclusion, same verified-only rule,
+ * each grouped by store as well as by date; a test pins that every store's rows equal what `endDayReports` returns for it alone. Oldest date first within a store.
+ */
+export async function endDayReportsForStores(
+  tx: Tx,
+  orgId: string,
+  input: { storeIds: readonly string[]; upTo: string },
+): Promise<Array<EndDayReport & { storeId: string }>> {
+  if (input.storeIds.length === 0) return [];
+  const stores = sql.join(input.storeIds.map((s) => sql`${s}`), sql`, `);
+  const rows = await tx.execute(sql`
+    with cashier_movement as (
+      select jl.store_id::text                            as store_id,
+             je.entry_date::text                          as business_date,
+             coalesce(sum(jl.debit - jl.credit), 0)::text as movement
+      from journal_lines jl
+      join journal_entries je on je.id = jl.entry_id
+      join accounts a        on a.id = jl.account_id
+      left join money_accounts ma
+        on ma.id::text = jl.party_id and jl.party_type = 'money_account'
+      left join (values ('1110','cashier'), ('1120','staff'), ('1130','office'))
+        as ca(code, custodian) on ca.code = a.code
+      where je.org_id = ${orgId}
+        and je.status <> 'draft'
+        and jl.store_id in (${stores})
+        and a.code ~ '^11[0-9]{2}$'
+        and coalesce(ma.custodian, ca.custodian) = 'cashier'
+        and ${notCustodySourceType}
+        and je.entry_date <= ${input.upTo}
+      group by jl.store_id, je.entry_date
+    ),
+    settled as (
+      select r.store_id::text as store_id, ra.business_date::text as business_date,
+             coalesce(sum(ra.amount), 0)::text as allocated
+      from remittance_allocations ra
+      join remittances r on r.id = ra.remittance_id
+      where r.org_id = ${orgId} and r.store_id in (${stores}) and r.status = 'posted'
+      group by r.store_id, ra.business_date
+    )
+    select m.store_id, m.business_date,
+           m.movement,
+           coalesce(s.allocated, '0')                          as allocated,
+           (m.movement::numeric - coalesce(s.allocated, '0')::numeric)::text as owed,
+           sd.id::text                                         as sales_day_id,
+           sd.status                                           as sales_day_status,
+           (sd.status = 'verified')                            as remittable
+    from cashier_movement m
+    left join settled s   on s.store_id = m.store_id and s.business_date = m.business_date
+    left join sales_days sd
+      on sd.org_id = ${orgId} and sd.store_id::text = m.store_id
+     and sd.business_date::text = m.business_date and sd.status <> 'voided'
+    where m.movement::numeric <> 0 or coalesce(s.allocated, '0')::numeric <> 0
+    order by m.store_id asc, m.business_date asc
+  `);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
+    storeId: String(r.store_id ?? r.storeId),
+    businessDate: String(r.business_date ?? r.businessDate),
+    movement: String(r.movement),
+    allocated: String(r.allocated),
+    owed: String(r.owed),
+    salesDayId: (r.sales_day_id ?? r.salesDayId ?? null) as string | null,
+    salesDayStatus: (r.sales_day_status ?? r.salesDayStatus ?? null) as string | null,
+    remittable: Boolean(r.remittable),
+  }));
+}
+
 // -------------------------------------------------------------------------------------
 // T-316 S2 — the till floor position
 // -------------------------------------------------------------------------------------

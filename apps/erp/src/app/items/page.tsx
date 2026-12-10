@@ -207,7 +207,7 @@ export default async function ItemsPage({
               )}
               <DialogActions>
                 <Button type="submit" variant="primary">Request item</Button>
-                <Button type="submit" variant="secondary" formAction={createItemAction}>
+                <Button type="submit" variant="primary" formAction={createItemAction}>
                   Add directly (super-admin)
                 </Button>
               </DialogActions>

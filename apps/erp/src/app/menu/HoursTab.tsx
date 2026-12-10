@@ -31,7 +31,7 @@ function EditHours({ storeId, d }: { storeId: string; d: HourRow }) {
         <input type="hidden" name="daypartId" value={d.id} />
         <DaypartFields d={{ ...d, status: 'active' }} />
         <DialogActions>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Save
           </Button>
         </DialogActions>
@@ -58,7 +58,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                 <Hidden storeId={data.storeId} />
                 <DaypartFields />
                 <DialogActions>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Save
                   </Button>
                 </DialogActions>

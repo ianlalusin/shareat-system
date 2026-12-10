@@ -215,7 +215,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="secondary">
+                  <Button type="submit" variant="primary">
                     Save
                   </Button>
                 </DialogActions>
@@ -300,7 +300,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                     </details>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="primary">
                       Save
                     </Button>
                   </DialogActions>
@@ -546,7 +546,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Save
               </Button>
             </DialogActions>
@@ -664,7 +664,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                     </Field>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="secondary">
+                    <Button type="submit" variant="primary">
                       Save
                     </Button>
                   </DialogActions>

@@ -127,3 +127,16 @@ export async function currentPackageNames(tx: Tx, orgId: string, storeId: string
   for (const r of rows) if (!out.has(r.sessionId)) out.set(r.sessionId, r.name);
   return out;
 }
+
+/** T-692: how many requests wait across SEVERAL stores, in one query: the same set `listPendingOfStore` lists (pending, on a table still open), counted. */
+export async function countPendingOfStores(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<number> {
+  if (storeIds.length === 0) return 0;
+  const rows = (await tx.execute(sql`
+    select count(*)::int as n
+    from pos_change_requests r
+    join table_sessions s on s.id = r.session_id and s.store_id = r.store_id
+    where r.org_id = ${orgId} and r.status = 'pending' and s.status = 'open'
+      and r.store_id in (${sql.join(storeIds.map((id) => sql`${id}`), sql`, `)})
+  `)) as unknown as Array<{ n: number }>;
+  return Number(rows[0]?.n ?? 0);
+}

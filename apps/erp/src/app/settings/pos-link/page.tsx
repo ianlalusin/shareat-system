@@ -284,7 +284,7 @@ function StoreCard({
             </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="secondary">
+              <Button type="submit" variant="primary">
                 Save
               </Button>
             </DialogActions>
@@ -401,7 +401,7 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="secondary">
+                <Button type="submit" variant="primary">
                   Save
                 </Button>
               </DialogActions>
@@ -739,7 +739,7 @@ function SwitchOnForm({
       <form action={switchOnPaymentOptionAction} autoComplete="off" className="space-y-3">
         {fields}
         <DialogActions>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="primary">
             Save
           </Button>
         </DialogActions>

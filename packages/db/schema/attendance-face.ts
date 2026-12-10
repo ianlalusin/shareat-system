@@ -161,11 +161,11 @@ export const attendancePunchFaces = pgTable(
 );
 
 /**
- * T-659 S4 (migration 0313, BOSS ruling H2) - the SINGLE-USE ledger of server-issued face challenge nonces. A face punch is 'matched' only when its nonce was signed by this
+ * T-659 S4 (migration 0314, BOSS ruling H2) - the SINGLE-USE ledger of server-issued face challenge nonces. A face punch is 'matched' only when its nonce was signed by this
  * server for this terminal, person and passcode (credentials.ts), was fresh, AND is claimed here for the first time: the claim is one INSERT against the UNIQUE index
  * (org_id, nonce_digest), so a replayed payload cannot claim it a second time. Only a SHA-256 digest of the nonce is kept (the nonce itself is a bearer token); nothing about
  * the face. Rows are useless after a few days (a nonce older than the freshness window never verifies) and are deleted by the nightly purge. Server-only; no publisher reads it.
- * NOTE: ENABLE + FORCE ROW LEVEL SECURITY, the org-isolation policy and the DELETE grant (the purge) are hand-added in migration 0313.
+ * NOTE: ENABLE + FORCE ROW LEVEL SECURITY, the org-isolation policy and the DELETE grant (the purge) are hand-added in migration 0314.
  */
 export const attendanceFaceNonces = pgTable(
   'attendance_face_nonces',
