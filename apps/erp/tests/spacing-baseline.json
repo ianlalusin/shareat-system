@@ -10,39 +10,39 @@
     },
     "reports": {
       "off": 232,
-      "hairline": 57
+      "hairline": 49
     },
     "pos": {
       "off": 191,
       "hairline": 45
     },
     "menu": {
-      "off": 139,
-      "hairline": 72
+      "off": 138,
+      "hairline": 70
     },
     "daily": {
       "off": 0,
-      "hairline": 152
+      "hairline": 146
     },
     "people": {
       "off": 0,
-      "hairline": 105
+      "hairline": 77
     },
     "inventory": {
       "off": 237,
       "hairline": 115
     },
     "money": {
-      "off": 198,
-      "hairline": 81
+      "off": 197,
+      "hairline": 77
     },
     "trade": {
       "off": 125,
-      "hairline": 35
+      "hairline": 33
     },
     "setup": {
       "off": 224,
-      "hairline": 146
+      "hairline": 132
     },
     "shared": {
       "off": 0,

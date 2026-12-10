@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { Button, Checkbox, Dialog, Input, Select } from '@/components/ui';
+import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { savePackageSetupAction } from './package-actions';
 import { clampLimits, customersWillSee, hiddenLine, NO_FLAVOURS_HINT, PAIR_WORDS, willSeeLines, type HiddenRefill, type SetupProblem } from './setup-helpers';
@@ -197,9 +197,9 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
           {canPrice && !pkg.mayFlip && <p className="text-xs text-warning-ink">{PAIR_WORDS}</p>}
           {bundle && !bundleValid && <p className="text-xs text-muted">A bundle needs a price, the number of guests it covers (1 or more), and a price for each extra guest as a number.</p>}
           {!pkg.on && <p className="text-xs text-muted">This package is off here. Changing a price and saving switches it on.</p>}
-          <div className="grid gap-2 sm:grid-cols-2">
+          <FormGrid>
             {slots.map((d, i) => (
-              <div key={d.daypartId ?? 'all'} className="space-y-1">
+              <div key={d.daypartId ?? 'all'} className={`erp-form-field min-w-0 space-y-1 ${bundle ? 'erp-fs-L' : 'erp-fs-S'}`}>
                 {/* T-682: one price = the menu-hour name in a FIXED slot left of the box, so boxes share a left and right edge whatever the label says. */}
                 <label className={bundle ? 'block text-xs text-muted' : 'flex items-center gap-2 text-xs text-muted'}>
                   {bundle ? `${d.name}: bundle price` : <span className="w-16 shrink-0 truncate" data-testid="edit-price-label-slot">{d.name}</span>}
@@ -227,14 +227,13 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
                 )}
               </div>
             ))}
-          </div>
+          </FormGrid>
           <p className="text-xs text-muted">One price for each menu hour this store uses. Change hours on the Hours tab.</p>
         </fieldset>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block text-sm font-semibold">
-            Kitchen station
-            <Select id="pkg-station" value={station} disabled={!canKitchen} onChange={(e) => setStation(e.target.value)} invalid={station === ''} className="mt-1 w-full">
+        <FormGrid>
+          <Field label="Kitchen station" size="M">
+            <Select id="pkg-station" value={station} disabled={!canKitchen} onChange={(e) => setStation(e.target.value)} invalid={station === ''} className="w-full">
               {station === '' && <option value="">Pick a station</option>}
               {stations.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -242,13 +241,11 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
                 </option>
               ))}
             </Select>
-          </label>
-          <label className="block text-sm font-semibold">
-            Sort order
-            <Input inputMode="numeric" value={sort} disabled={!canManage} onChange={(e) => setSort(e.target.value)} className="mt-1 w-full" />
-            <span className="block text-xs font-normal text-muted">Lower shows first on the tablet, at every store.</span>
-          </label>
-        </div>
+          </Field>
+          <Field label="Sort order" size="S" hint="Lower shows first on the tablet, at every store.">
+            <Input inputMode="numeric" value={sort} disabled={!canManage} onChange={(e) => setSort(e.target.value)} className="w-full" />
+          </Field>
+        </FormGrid>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <fieldset id="pkg-refills" tabIndex={-1} className="rounded-[12px] border border-surface-border p-3">

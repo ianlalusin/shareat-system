@@ -117,7 +117,7 @@ export function SettleBetweenStoresForm({
       </Field>
 
       <DialogActions>
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="primary">
           Settle
         </Button>
       </DialogActions>

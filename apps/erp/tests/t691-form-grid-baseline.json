@@ -9,7 +9,7 @@
       "hygiene": 0
     },
     "reports": {
-      "violations": 12,
+      "violations": 10,
       "hygiene": 3
     },
     "pos": {
@@ -21,28 +21,28 @@
       "hygiene": 4
     },
     "daily": {
-      "violations": 74,
-      "hygiene": 5
+      "violations": 54,
+      "hygiene": 3
     },
     "people": {
-      "violations": 40,
-      "hygiene": 19
+      "violations": 39,
+      "hygiene": 12
     },
     "inventory": {
-      "violations": 69,
+      "violations": 68,
       "hygiene": 13
     },
     "money": {
-      "violations": 102,
-      "hygiene": 13
+      "violations": 78,
+      "hygiene": 10
     },
     "trade": {
       "violations": 32,
-      "hygiene": 7
+      "hygiene": 3
     },
     "setup": {
       "violations": 64,
-      "hygiene": 16
+      "hygiene": 13
     },
     "shared": {
       "violations": 19,

@@ -22,7 +22,7 @@ import {
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, Button, FlashBanner, FormGrid, FormModal, Input } from '@/components/ui';
+import { Banner, Button, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
@@ -333,10 +333,11 @@ function TemplateForm({
       >
         <div className="space-y-4">
         <FormGrid>
-          <Field label="Name" hint="What people call it, for example “Lipa store rent”." rule={RECURRING_TEMPLATE_RULES.name}>
+          <Field size="M" label="Name" hint="What people call it, for example “Lipa store rent”." rule={RECURRING_TEMPLATE_RULES.name}>
             <Input {...nativeAttrs(RECURRING_TEMPLATE_RULES.name)} defaultValue={defaults?.name ?? ''} className="w-full" />
           </Field>
           <Field
+            size="M"
             label="Supplier"
             hint="Who the bill comes from. The job records an invoice against them on the due date, so a template without one cannot draft."
             rule={RECURRING_TEMPLATE_RULES.supplierId}
@@ -352,7 +353,7 @@ function TemplateForm({
               ))}
             </select>
           </Field>
-          <Field label="Category" rule={RECURRING_TEMPLATE_RULES.categoryId}>
+          <Field size="M" label="Category" rule={RECURRING_TEMPLATE_RULES.categoryId}>
             <select {...nativeAttrs(RECURRING_TEMPLATE_RULES.categoryId)} defaultValue={defaults?.categoryId ?? ''} className={`${INPUT} w-full`}>
               <option value="" disabled>
                 Choose…
@@ -365,10 +366,8 @@ function TemplateForm({
               ))}
             </select>
           </Field>
-        </FormGrid>
-
-        <FormGrid>
-          <Field label="Default amount" rule={RECURRING_TEMPLATE_RULES.defaultAmount}>
+        
+          <Field size="S" label="Default amount" rule={RECURRING_TEMPLATE_RULES.defaultAmount}>
             <Input
               {...nativeAttrs(RECURRING_TEMPLATE_RULES.defaultAmount)}
               defaultValue={defaults?.defaultAmount ?? ''}
@@ -376,7 +375,7 @@ function TemplateForm({
               className="w-full text-right"
             />
           </Field>
-          <Field label="How often">
+          <Field size="S" label="How often">
             <select name="interval" defaultValue={defaults?.interval ?? 'monthly'} className={`${INPUT} w-full`}>
               {RECURRING_INTERVALS.map((i) => (
                 <option key={i} value={i}>
@@ -386,6 +385,7 @@ function TemplateForm({
             </select>
           </Field>
           <Field
+            size="S"
             label="On which day"
             hint="The day of the month, 1 to 31. In a shorter month the bill falls on its last day. For weekly or fortnightly bills, use 0 for Sunday up to 6 for Saturday."
             rule={RECURRING_TEMPLATE_RULES.anchorDay}
@@ -396,9 +396,7 @@ function TemplateForm({
               className="w-full text-right"
             />
           </Field>
-        </FormGrid>
-
-        <Field label="Paid from" hint="Optional — whatever this produces can name a different account.">
+        <Field size="M" label="Paid from" hint="Optional — whatever this produces can name a different account.">
           <select
             name="defaultMoneyAccountId"
             defaultValue={defaults?.defaultMoneyAccountId ?? ''}
@@ -416,7 +414,7 @@ function TemplateForm({
         {/* ⛔ v1's `payment-routing.ts` exists because a scheduled payment could drift onto the till:
             "a recurring/scheduled payment must never silently draw from the cashier till." Here it
             cannot drift — it can only be chosen, on purpose, with this box. */}
-        <label className="flex items-start gap-2 text-sm">
+        <label className="erp-fs-L flex items-start gap-2 text-sm">
           <input type="checkbox" name="tillIsDeliberate" defaultChecked={defaults?.tillIsDeliberate ?? false} className="mt-1" />
           <span>
             Yes, really pay this from the <strong>cashier till</strong>
@@ -427,8 +425,8 @@ function TemplateForm({
             </span>
           </span>
         </label>
+        </FormGrid>
         </div>
-
       </EditableRecord>
     );
   }
@@ -437,10 +435,11 @@ function TemplateForm({
       <input type="hidden" name="storeId" value={storeId} />
         <div className="space-y-4">
         <FormGrid>
-          <Field label="Name" hint="What people call it, for example “Lipa store rent”." rule={RECURRING_TEMPLATE_RULES.name}>
+          <Field size="M" label="Name" hint="What people call it, for example “Lipa store rent”." rule={RECURRING_TEMPLATE_RULES.name}>
             <Input {...nativeAttrs(RECURRING_TEMPLATE_RULES.name)} defaultValue="" className="w-full" />
           </Field>
           <Field
+            size="M"
             label="Supplier"
             hint="Who the bill comes from. The job records an invoice against them on the due date, so a template without one cannot draft."
             rule={RECURRING_TEMPLATE_RULES.supplierId}
@@ -456,7 +455,7 @@ function TemplateForm({
               ))}
             </select>
           </Field>
-          <Field label="Category" rule={RECURRING_TEMPLATE_RULES.categoryId}>
+          <Field size="M" label="Category" rule={RECURRING_TEMPLATE_RULES.categoryId}>
             <select {...nativeAttrs(RECURRING_TEMPLATE_RULES.categoryId)} defaultValue="" className={`${INPUT} w-full`}>
               <option value="" disabled>
                 Choose…
@@ -469,17 +468,15 @@ function TemplateForm({
               ))}
             </select>
           </Field>
-        </FormGrid>
-
-        <FormGrid>
-          <Field label="Default amount" rule={RECURRING_TEMPLATE_RULES.defaultAmount}>
+        
+          <Field size="S" label="Default amount" rule={RECURRING_TEMPLATE_RULES.defaultAmount}>
             <Input
               {...nativeAttrs(RECURRING_TEMPLATE_RULES.defaultAmount)}
                   placeholder="0.00"
               className="w-full text-right"
             />
           </Field>
-          <Field label="How often">
+          <Field size="S" label="How often">
             <select name="interval" defaultValue="monthly" className={`${INPUT} w-full`}>
               {RECURRING_INTERVALS.map((i) => (
                 <option key={i} value={i}>
@@ -489,6 +486,7 @@ function TemplateForm({
             </select>
           </Field>
           <Field
+            size="S"
             label="On which day"
             hint="The day of the month, 1 to 31. In a shorter month the bill falls on its last day. For weekly or fortnightly bills, use 0 for Sunday up to 6 for Saturday."
             rule={RECURRING_TEMPLATE_RULES.anchorDay}
@@ -499,9 +497,8 @@ function TemplateForm({
               className="w-full text-right"
             />
           </Field>
-        </FormGrid>
-
         <Field
+          size="S"
           label="Starts from"
           hint="The first period this bill applies to. A past date creates catch-up drafts, one for each due date since then. None of them is paid. A future date waits until it comes."
           rule={RECURRING_TEMPLATE_RULES.startsOn}
@@ -509,7 +506,7 @@ function TemplateForm({
           <Input {...nativeAttrs(RECURRING_TEMPLATE_RULES.startsOn)} type="date" defaultValue={today()} className="w-full" />
         </Field>
 
-        <Field label="Paid from" hint="Optional — whatever this produces can name a different account.">
+        <Field size="M" label="Paid from" hint="Optional — whatever this produces can name a different account.">
           <select
             name="defaultMoneyAccountId"
             defaultValue=""
@@ -527,7 +524,7 @@ function TemplateForm({
         {/* ⛔ v1's `payment-routing.ts` exists because a scheduled payment could drift onto the till:
             "a recurring/scheduled payment must never silently draw from the cashier till." Here it
             cannot drift — it can only be chosen, on purpose, with this box. */}
-        <label className="flex items-start gap-2 text-sm">
+        <label className="erp-fs-L flex items-start gap-2 text-sm">
           <input type="checkbox" name="tillIsDeliberate" className="mt-1" />
           <span>
             Yes, really pay this from the <strong>cashier till</strong>
@@ -538,29 +535,15 @@ function TemplateForm({
             </span>
           </span>
         </label>
+        </FormGrid>
         </div>
 
-      <Button type="submit" variant={templateId ? 'secondary' : 'primary'}>
-        {submitLabel}
-      </Button>
+      <DialogActions>
+        <Button type="submit" variant="primary">
+          {submitLabel}
+        </Button>
+      </DialogActions>
     </CheckedForm>
   );
 }
 
-function Field({ label, hint, rule, children }: { label: string; hint?: string; rule?: FieldRule; children: React.ReactNode }) {
-  const body = (
-    <>      <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">{label}</span>
-      {children}
-      {hint && <span className="text-xs text-neutral-500 dark:text-neutral-500">{hint}</span>}
-
-    </>
-  );
-  // T-440: a ruled field keeps its label and puts the live helper line OUTSIDE it (never part of the accessible name).
-  if (!rule) return <label className="flex flex-col gap-1">{body}</label>;
-  return (
-    <div>
-      <label className="flex flex-col gap-1">{body}</label>
-      <FieldCheck rule={rule} />
-    </div>
-  );
-}
