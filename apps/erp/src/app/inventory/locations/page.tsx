@@ -10,6 +10,7 @@ import {
   updateLocationAction,
 } from './actions';
 import { locationsPageData } from './lib';
+import { RoomPresets } from './RoomPresets';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_LOCATION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -142,6 +143,8 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
           {STOCK_MODEL_EXPLANATION[stockModel]}
         </p>
       </section>
+
+      <RoomPresets />
 
       {locations.length === 0 ? (
         <section className="rounded-lg border border-warning bg-warning-soft p-4">
