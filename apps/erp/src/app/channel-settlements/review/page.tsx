@@ -9,6 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { listActiveLoans, withOrgPrincipal, type LoanOption } from '../lib';
 import { ChargeList, DayDetail, FilterFields, type DayDetailAccess } from './DayDetail';
+import { DayModal } from './DayModal';
 import { reopenDayAction } from './actions';
 import { listMissingFileDays, listReviewStores } from './lib';
 import { attentionWords, differenceShort, isNonZero, listLoanWord, listStateWord, pageNumber, pageSlice, paidWord, parseAck, platformWord, reviewHref, shortDate, type ReviewFilterValues } from './words';
@@ -102,7 +103,11 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       <FlashBanner flash={sp} />
 
       {dayParam && !data.detail ? <Banner tone="warning">That day was not found, or it belongs to a store you cannot review. Pick a day from the list.</Banner> : null}
-      {data.detail ? <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} /> : null}
+      {data.detail ? (
+        <DayModal backHref={listHref} title={`${data.detail.storeName}, ${shortDate(data.detail.salesDate)}`}>
+          <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} />
+        </DayModal>
+      ) : null}
 
       <form method="get" className="flex flex-wrap items-end gap-4" aria-label="Filter the days">
         <Field label="Store">
