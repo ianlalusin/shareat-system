@@ -13,7 +13,7 @@ import { SETTLEMENT_DAY_REJECT_RULES, SETTLEMENT_DIFFERENCE_RULES, nativeAttrs }
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Field, FormModal, Input, Select, Textarea } from '@/components/ui';
+import { Badge, Banner, Field, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import type { LoanOption } from '../lib';
 import { approveDayAction, bookChargeAction, overrideLoanAllocationAction, rejectDayAction, reopenDayAction } from './actions';
@@ -98,42 +98,72 @@ function LineItems({ items }: { readonly items: readonly { readonly title: strin
  * "Book this charge" form; `lineId` (the open day, when there is one) brings the person back to it.
  */
 export function ChargeList({ charges, filters, lineId }: { readonly charges: readonly PeriodChargeView[]; readonly filters: ReviewFilterValues; readonly lineId?: string }) {
+  // Batch §1a/§1f: one table, a row per charge with its own Book button. Booked charges fold away so the ones still to do stay in view.
+  const todo = charges.filter((c) => c.state !== 'booked');
+  const booked = charges.filter((c) => c.state === 'booked');
   return (
-    <ul className="space-y-2">
-      {charges.map((c) => {
-        const st = chargeStateWord(c.state);
-        return (
-          <li key={c.otherLineId} className="space-y-1 rounded-[20px] border border-surface-border px-4 py-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <span className="min-w-0 font-medium">
-                {noteText(c.description) || 'Charge'}
-                {c.invoiceNumber ? `, invoice ${c.invoiceNumber}` : ''}
-                {c.chargeDate ? `, ${shortDate(c.chargeDate)}` : ''}
-              </span>
-              <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">{c.total === null ? 'Total not known' : peso(c.total)}</span>
-            </div>
-            <p className="text-sm tabular-nums">
-              {peso(c.net)} before VAT{c.vat === null ? '' : `, ${peso(c.vat)} VAT`}
-            </p>
-            <p>
-              <Badge tone={st.tone} label={st.label} />
-            </p>
-            {c.why ? <p className="text-sm">{c.why}</p> : null}
-            {c.dateNote ? <p className="text-sm">{c.dateNote}</p> : null}
-            {c.canBook ? (
-              <form action={bookChargeAction} className="pt-1">
-                <input type="hidden" name="otherLineId" value={c.otherLineId} />
-                {lineId ? <input type="hidden" name="lineId" value={lineId} /> : null}
-                <FilterFields filters={filters} />
-                <SubmitButton variant="secondary" pendingLabel="Booking…">
-                  Book this charge
-                </SubmitButton>
-              </form>
-            ) : null}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-2">
+      {todo.length > 0 ? <ChargeTable charges={todo} filters={filters} lineId={lineId} label="Charges to book" /> : <p className="text-sm">Every charge here is booked.</p>}
+      {booked.length > 0 ? (
+        <details className="rounded-[20px] border border-surface-border">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Booked charges ({booked.length})</summary>
+          <ChargeTable charges={booked} filters={filters} lineId={lineId} label="Booked charges" />
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function ChargeTable({ charges, filters, lineId, label }: { readonly charges: readonly PeriodChargeView[]; readonly filters: ReviewFilterValues; readonly lineId: string | undefined; readonly label: string }) {
+  return (
+    <Table label={label} dense card={{ title: 'Charge', keys: ['Total', 'State'] }}>
+      <thead>
+        <tr>
+          <Th>Charge</Th>
+          <Th numeric>Net</Th>
+          <Th numeric>VAT</Th>
+          <Th numeric>Total</Th>
+          <Th>State</Th>
+          <Th>Why</Th>
+          <Th aria-label="Actions" />
+        </tr>
+      </thead>
+      <tbody>
+        {charges.map((c) => {
+          const st = chargeStateWord(c.state);
+          const sub = [c.invoiceNumber ? `invoice ${c.invoiceNumber}` : '', c.chargeDate ? shortDate(c.chargeDate) : ''].filter(Boolean).join(' · ');
+          return (
+            <tr key={c.otherLineId}>
+              <Td>
+                <span className="font-medium">{noteText(c.description) || 'Charge'}</span>
+                {sub ? <span className="block text-xs text-muted">{sub}</span> : null}
+              </Td>
+              <NumTd className="whitespace-nowrap">{peso(c.net)}</NumTd>
+              <NumTd className="whitespace-nowrap">{c.vat === null ? 'None' : peso(c.vat)}</NumTd>
+              <NumTd className="whitespace-nowrap font-semibold">{c.total === null ? 'Not known' : peso(c.total)}</NumTd>
+              <Td>
+                <Badge tone={st.tone} label={st.label} className="whitespace-nowrap" />
+              </Td>
+              <Td className="text-sm">
+                {[c.why, c.dateNote].filter(Boolean).join(' ')}
+              </Td>
+              <Td>
+                {c.canBook ? (
+                  <form action={bookChargeAction}>
+                    <input type="hidden" name="otherLineId" value={c.otherLineId} />
+                    {lineId ? <input type="hidden" name="lineId" value={lineId} /> : null}
+                    <FilterFields filters={filters} />
+                    <SubmitButton variant="secondary" pendingLabel="Booking…">
+                      Book this charge
+                    </SubmitButton>
+                  </form>
+                ) : null}
+              </Td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </Table>
   );
 }
 

@@ -58,14 +58,14 @@ export function CategoriesTab({
 
   if (categories.length === 0) return <p className="text-sm text-muted">There are no categories yet.</p>;
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {categories.map((c) => {
         const inCategory = rows.filter((i) => i.categoryId === c.id);
         const holds = holdsCount.get(c.id) ?? 0;
         return (
-          <section key={c.id} aria-label={c.name} className="space-y-3 rounded-[14px] border border-surface-border p-4">
+          <section key={c.id} aria-label={c.name} className="space-y-1.5 rounded-[14px] border border-surface-border px-3 py-2">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-semibold">{c.name}</h2>
+              <h2 className="text-base font-semibold">{c.name}</h2>
               {c.status === 'retired' && <Badge status="retired" />}
               {c.status === 'active' && holds > 0 && <span className="text-sm text-muted">{`Holds ${holds} active ${holds === 1 ? 'item' : 'items'}`}</span>}
               {canManage && c.status === 'active' && (
@@ -101,7 +101,7 @@ export function CategoriesTab({
             ) : (
               <ul className="divide-y divide-surface-border">
                 {inCategory.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+                  <li key={i.id} className="flex flex-wrap items-center gap-3 py-0 text-sm">
                     <Link href={`/menu/items/${i.id}`} className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">
                       {i.name}
                     </Link>
