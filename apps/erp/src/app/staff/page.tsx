@@ -120,20 +120,18 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     <Page density="table" className="space-y-8">
       <PageHeader title="Staff and positions" description={<>
             Who is on the roster at this store, which position they hold, and where they are in the day.
-          </>} actions={
-        <>
-          {/* Search sits in the title row (Ian, batch §6a); the store and view ride along as hidden fields. */}
-          {view !== 'positions' && (
-            <FilterRow submitLabel="Search">
+          </>} search={view !== 'positions' ? (
+            /* Search sits in the title row (Ian, batch §6a): input and button on ONE line; the store and view ride along as hidden fields. */
+            <form method="get" className="flex items-center gap-2">
               <input type="hidden" name="view" value={view} />
               <input type="hidden" name="store" value={storeId} />
               <SearchBox q={q} placeholder="Name, code, position…" inline />
-            </FilterRow>
-          )}
-          <Link href={`/staff/hire?store=${storeId}`} className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
-            Hire
-          </Link>
-        </>
+              <Button type="submit" icon={null}>Search</Button>
+            </form>
+          ) : undefined} actions={
+        <Link href={`/staff/hire?store=${storeId}`} className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
+          Hire
+        </Link>
       } />
 
       <FlashBanner flash={sp} />
