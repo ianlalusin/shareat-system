@@ -127,6 +127,7 @@ const ROWS: Record<string, Row> = {
   },
   'attendance.discardEvent.reason': { ok: 'Duplicate tap', bad: [['  ', REQ('The reason')]] },
   'attendance.revokeTerminal.reason': { ok: 'Device lost', bad: [['  ', REQ('The reason')]] },
+  'attendance.publishFaceNotice.body': { ok: 'We use your face to confirm clock-ins.', bad: [['  ', REQ('The notice text')]] },
   'attendance.requestLeave.from': { ok: DATE, bad: [['soon', REAL('The first day')]] },
   'attendance.requestLeave.to': { ok: DATE, bad: [['soon', REAL('The last day')]] },
   'attendance.requestLeave.birthDate': { ok: '2026-03-04', bad: [['soon', REAL('The date of the birth')]] },

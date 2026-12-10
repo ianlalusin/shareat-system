@@ -216,7 +216,7 @@ describe('G -- registrations: RLS registry kind, cutover classification, census,
     expect(e, 'RED today: the session_id declaration is missing').toBeDefined();
     expect(String(e!.kind)).toBe('snapshot');
     expect(e!.reason.length).toBeGreaterThan(20);
-    expect(NO_FK_REFERENCES.length, 'NO_FK_PIN 31 -> 33 (T-557 0249) -> 36 (T-534 S1 0265: +3 request_id idempotency keys) -> 39 (T-654 S1 0296: +3 Meta external ids) -> 40 (T-676 0310: +sessions.superseded_by_session_id) -> 41 (T-678 0311: +salary_advances.request_id)').toBe(41);
+    expect(NO_FK_REFERENCES.length, 'NO_FK_PIN 31 -> 33 (T-557 0249) -> 36 (T-534 S1 0265: +3 request_id idempotency keys) -> 39 (T-654 S1 0296: +3 Meta external ids) -> 40 (T-676 0310: +sessions.superseded_by_session_id) -> 41 (T-678 0311: +salary_advances.request_id) -> 42 (T-659 S4 0314: +attendance_face_nonces.terminal_id)').toBe(42);
   });
 
   it.each(TABLES)('G2 %s is classified in CUTOVER_CLASSIFICATION as keep, with a reason (QO-7: configuration / append-only history PG is owed)', (t) => {

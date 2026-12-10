@@ -6,6 +6,7 @@
  * ⛔ Nothing is decided here. `setClockMode` authorizes `manage_store_settings` at the store, refuses an unknown mode or a store already in that mode, writes the new policy
  * version through `supersedeConfig` and audits `attendance.clock_mode_changed`. A switch is only ever made on this screen (Ian: Lipa is switched on a screen, never by a migration).
  */
+import { can } from '@shareat/auth';
 import { assertFieldRules, publishFaceNotice, setClockMode } from '@shareat/domain';
 import { ATTENDANCE_FACE_NOTICE_RULES } from '@shareat/domain/field-rules';
 import type { ClockMode } from '@shareat/db/schema';
@@ -26,7 +27,10 @@ function str(fd: FormData, key: string): string {
 export async function publishFaceNoticeAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   try {
-    assertFieldRules(ATTENDANCE_FACE_NOTICE_RULES, formData);
+    // T-440 S9: the field check is judged only once the actor holds the gate (publishFaceNotice authorizes the same capability and stays the authority).
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      if (await can(tx, actor, 'manage_business_rules', {})) assertFieldRules(ATTENDANCE_FACE_NOTICE_RULES, formData);
+    });
   } catch (err) {
     return await redirectWithFlash('/settings/face-clock', {}, { error: errorMessage(err) });
   }

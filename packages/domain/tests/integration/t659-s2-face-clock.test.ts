@@ -365,7 +365,7 @@ describe('T-659 S2 - a face punch on the server', () => {
     await sql.begin(async (t) => {
       await t`alter table store_attendance_config disable trigger store_attendance_config_immutable`;
       await t`update store_attendance_config set credential_face = false where store_id = ${fx.storeId}`;
-      await t`alter table store_attendance_config enable trigger store_attendance_config_immutable`;
+      await t`alter table store_attendance_config enable always trigger store_attendance_config_immutable`;
     });
     const r = await ingest(fx, [faceEvent(fx)]);
     expect(r.byReason.method_disabled).toBe(1);

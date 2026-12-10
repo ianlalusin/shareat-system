@@ -57,7 +57,7 @@ function Row({ item, storeId }: { item: FaceReviewItem; storeId: string }) {
               </form>
             )}
             {item.outcome !== 'rejected' && (
-              <form action={rejectFacePunchAction} className="flex flex-wrap items-end gap-2">
+              <form action={rejectFacePunchAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <input type="hidden" name="punchFaceId" value={item.id} />
                 <input type="hidden" name="storeId" value={storeId} />
                 <label className="flex flex-col gap-2 text-xs uppercase tracking-wide text-neutral-500">

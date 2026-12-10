@@ -126,7 +126,8 @@ describe('the passcode door (S4: the store bucket first, then the tablet)', () =
     // mutant: the outer store charge is removed -> a stolen tablet token guesses the six-digit space at its own (per-tablet) pace
     expect(door).toMatch(/runChargedPinLookup\(tx, \{ orgId, bucket: \{ store: input\.storeId \} \}, \(\) =>/);
     expect(door).toMatch(/bucket: \{ store: input\.storeId, staffCode: clockBucketKey\(input\.terminalId\) \}/);
-    expect(door.indexOf('bucket: { store: input.storeId } }')).toBeLessThan(door.indexOf('clockBucketKey(input.terminalId) }'));
+    // (the pre-charge peek also names the terminal bucket, so the order is judged on the CHARGE calls, not the first mention)
+    expect(door.indexOf('bucket: { store: input.storeId } }')).toBeLessThan(door.indexOf('bucket: { store: input.storeId, staffCode: clockBucketKey(input.terminalId) } }'));
   });
   it('the tablet bucket has a daily cap, auto-lifts after a day, and a success never clears its misses; no deviceId is passed', () => {
     // mutant: keepCounterOnSuccess is dropped -> one legitimate clock-in resets a guesser

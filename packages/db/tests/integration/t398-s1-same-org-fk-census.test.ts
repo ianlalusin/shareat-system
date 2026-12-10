@@ -79,7 +79,8 @@ const ORG_LESS_PIN: readonly string[] = ['etl_quarantine', 'etl_reconciliation',
 // T-654 S1 (0296): +3 Meta external ids (social_channels.external_page_id, social_conversations.external_user_id, social_messages.external_message_id, kind external-key). 36 -> 39.
 // T-676 (0310): +sessions.superseded_by_session_id (snapshot). 39 -> 40.
 // T-678 (0311): +salary_advances.request_id (idempotency-key). 40 -> 41.
-const NO_FK_PIN = { count: 41, sha256: 'f66ed644fab980c7d1c088b005f1e01e1bad23d9413bb37757bafe568aba3ce2' } as const;
+// T-659 S4 (0314): +attendance_face_nonces.terminal_id (snapshot). 41 -> 42.
+const NO_FK_PIN = { count: 42, sha256: 'e3fb33aad6b9c34b49a2a422e963fdacb3051894de74925e117a8eb8b1b17e3b' } as const;
 // T-523 (0238): +pos_events.payload (snapshot). 10 -> 11.
 // T-584 (0259): +issued_document_versions.letterhead (snapshot). 11 -> 12.
 // T-511 S8b (0260): +settlement_uploads.prior_items (snapshot). 12 -> 13.

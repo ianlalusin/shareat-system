@@ -292,6 +292,8 @@ describe('T-659 S3 - the photo of a manager own clock-in', () => {
     // mutant: the own-photo refusal is removed (Maria in the other test has no capability, so only a manager's own photo proves this line)
     const fx = await fixture('view-own');
     const storage = inMemoryDriver();
+    // S4 M7: no consent, no photo kept - the manager must have agreed to the notice for the picture of their own clock-in to be stored at all
+    await asOrg(fx.orgId, (tx) => acknowledgeFaceNotice(tx, fx.admin, { employmentId: fx.empManager, passcode: '112233' }));
     const e = flaggedOf(fx, { facePasscode: '112233', hasPhoto: true });
     await storage.put({ path: punchPhotoIntakePath(fx.terminal.id, e.clientPunchId), bytes: JPEG, contentType: 'image/jpeg' });
     await ingest(fx, [e], storage);
@@ -355,7 +357,7 @@ describe('T-659 S3 - retention', () => {
     void row;
   });
 
-  it('a failed object removal is reported, never silent, and the rows are already gone', async () => {
+  it('a failed object removal is reported, never silent, and the row STAYS for the next run (S4 M5: the object goes first)', async () => {
     const fx = await fixture('purge-fail');
     const storage = inMemoryDriver();
     const e = flaggedOf(fx, { hasPhoto: true });
@@ -365,9 +367,10 @@ describe('T-659 S3 - retention', () => {
     await sql`update attendance_punch_faces set purge_after = ${addDays(parseBusinessDate(toBusinessDate()), -1)}::date where id = ${row.id}`;
     const broken = { ...storage, remove: async () => { throw new Error('bucket unreachable'); } };
     const res = await purgeFacePhotos(fx.orgId, { storage: broken });
-    expect(res.rows).toBe(1);
+    expect(res.rows).toBe(0);
     expect(res.failed).toHaveLength(1);
     expect(res.failed[0]!.error).toMatch(/bucket unreachable/);
+    expect((await faceRowFor(e.clientPunchId)).id).toBe(row.id);
   });
 });
 
@@ -431,8 +434,8 @@ describe('T-659 S3 - the trial report', () => {
     const rows = await asOrg(fx.orgId, (tx) => faceTrialReport(tx, fx.admin, { stores }));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ storeName: 'Lipa', punches: 4, matched: 2, flagged: 1, overrides: 1 });
-    // the server-issued nonce was made 3000 ms before capture: the median is 3 seconds
-    expect(rows[0]!.medianSeconds).toBeCloseTo(3, 0);
+    // S4: the fixture's nonce is signed but was never issued through the server ledger, so the punch is not nonce_source = 'server' and the camera-step gap (2500 ms) is the median
+    expect(rows[0]!.medianSeconds).toBeCloseTo(2.5, 1);
     expect(JSON.stringify(rows)).not.toMatch(/Maria|score|embedding|personId/i);
   });
 

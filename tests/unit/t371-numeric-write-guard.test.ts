@@ -39,7 +39,7 @@ import {
 } from './lib/numeric-write-census';
 
 /** Raw-SQL writers, by function name. A new one fails closed. */
-const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'refreshOrderTotal', 'upsertItemPricing']);
+const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing']);
 
 /**
  * A dev-only seed that is OUT of G1's production scope, by `file::function`. The exemption holds only while the file still refuses to run against
