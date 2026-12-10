@@ -57,6 +57,8 @@ export const QUARANTINE_REASONS = [
   'store_mismatch',
   'future_timestamp',
   'internal_error',
+  // T-659 S4: a face event deferred for more than 24 hours (migration 0315).
+  'face_deferred_too_long',
 ] as const;
 export type QuarantineReason = (typeof QUARANTINE_REASONS)[number];
 
@@ -108,7 +110,7 @@ export const inboxQuarantine = pgTable(
     index('inbox_quarantine_open_idx').on(t.storeId, t.resolvedAt, t.firstSeenAt),
     index('inbox_quarantine_reason_idx').on(t.reasonCode),
 
-    check('inbox_quarantine_reason_check', sql`${t.reasonCode} in ('malformed','unknown_device','revoked_device','unknown_credential','method_disabled','store_mismatch','future_timestamp','internal_error')`),
+    check('inbox_quarantine_reason_check', sql`${t.reasonCode} in ('malformed','unknown_device','revoked_device','unknown_credential','method_disabled','store_mismatch','future_timestamp','internal_error','face_deferred_too_long')`),
     check('inbox_quarantine_resolution_check', sql`${t.resolution} is null or ${t.resolution} in ('ingested','discarded')`),
     check('inbox_quarantine_resolved_pair_check', sql`(${t.resolvedAt} is null) = (${t.resolution} is null)`),
     /**

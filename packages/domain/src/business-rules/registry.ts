@@ -278,7 +278,7 @@ export const RULE_REGISTRY = {
     help: 'When staff clock in with the camera, the selfie is compared with that person’s own enrolled face and given a similarity. At or above this percent the clock-in is accepted as matched. Below it the clock-in is still recorded, and marked for a manager to check. A higher number flags more clock-ins; a lower number lets more through unchecked. ⚠ The starting value of 60 is a PLACEHOLDER, not a measured operating point: it is a cosine similarity on the server’s own face embedding (not the Human library’s similarity() score) and must be calibrated on real captures at Lipa in the S2 trial before anyone relies on it.',
     unit: 'percent',
     default: '60',
-    min: '30',
+    min: '50',
     max: '99',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'attendance',

@@ -34,6 +34,8 @@ import {
   type WorkedAs,
 } from '../../lib/terminal/lane';
 import { Badge, Banner, Button, Textarea } from '@/components/ui';
+import { FaceClock } from './FaceClock';
+import { usePhotoBucket } from './PhotoBucketContext';
 
 /**
  * ⛔ **Per-PERSON, and 30 seconds — copied from v1 with its reason, not just its number.**
@@ -61,6 +63,7 @@ interface Claims {
 }
 
 export default function ClockTerminalPage() {
+  const photoBucket = usePhotoBucket();
   const [user, setUser] = useState<User | null>(null);
   const [claims, setClaims] = useState<Claims | null>(null);
   const [pairError, setPairError] = useState<string | null>(null);
@@ -88,6 +91,8 @@ export default function ClockTerminalPage() {
   const [pending, setPending] = useState<{ pending: number; fromCache: boolean } | null>(null);
   const [online, setOnline] = useState(true);
   const scanBox = useRef<HTMLInputElement>(null);
+  /** T-659 S2: face punches waiting on this device (their photo is not yet in the bucket). */
+  const [faceQueued, setFaceQueued] = useState(0);
 
   // ── Identity ────────────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -175,6 +180,10 @@ export default function ClockTerminalPage() {
   const onShift = dayFeed.filter((d) => d.status === 'open');
 
   /** Today's punches, newest first — the evidence that stops the anxious double-tap. */
+  /** T-659 S2: the store's clock mode, from the mirrored config. 'face' = keypad + camera; anything else (or no config yet) = the badge box exactly as before. */
+  const faceMode = config?.clockMode === 'face';
+  const onShiftCodes = new Set(onShift.map((d) => d.staffCode).filter((c): c is string => Boolean(c)));
+
   const todayFeed = [...dayFeed].sort((a, b) => (b.anchorMinute ?? 0) - (a.anchorMinute ?? 0));
 
     // ── Pairing ─────────────────────────────────────────────────────────────────────────
@@ -374,6 +383,7 @@ export default function ClockTerminalPage() {
             : `${pending.pending} punch${pending.pending === 1 ? '' : 'es'} waiting to sync${
                 pending.fromCache ? ' (counted on this device)' : ''
               }.`}
+        {faceQueued > 0 && ` ${faceQueued} camera clock-in${faceQueued === 1 ? '' : 's'} waiting to send from this tablet.`}
         {durable === false && ' · ⚠️ This browser would not promise to keep offline data.'}
       </p>
 
@@ -387,7 +397,22 @@ export default function ClockTerminalPage() {
 
       {/* ⭐ THE FOCAL POINT. Either the scan prompt or the confirmation — never both, never a
           layout shift between them, because the panel keeps one height. */}
-      <div className="flex min-h-[9.5rem] items-center justify-center rounded-xl border border-neutral-300 p-4 dark:border-neutral-700">
+      {faceMode && (
+        <div className="flex items-center justify-center rounded-xl border border-neutral-300 p-4 dark:border-neutral-700">
+          <FaceClock
+            deviceId={claims.deviceId}
+            storeId={claims.storeId}
+            online={online}
+            roster={roster}
+            onShiftCodes={onShiftCodes}
+            getIdToken={() => user.getIdToken()}
+            onQueueSize={setFaceQueued}
+            photoBucket={photoBucket}
+          />
+        </div>
+      )}
+
+      <div className={`flex items-center justify-center rounded-xl border border-neutral-300 p-4 dark:border-neutral-700 ${faceMode ? 'min-h-[5rem]' : 'min-h-[9.5rem]'}`}>
         {confirmed ? (
           <div className="text-center">
             <p className="text-3xl font-semibold leading-tight">{confirmed.name}</p>
@@ -417,9 +442,9 @@ export default function ClockTerminalPage() {
               ref={scanBox}
               value={scan}
               onChange={(e) => setScan(e.target.value)}
-              autoFocus
+              autoFocus={!faceMode}
               aria-label="Scan or tap your badge"
-              placeholder="Scan or tap your badge"
+              placeholder={faceMode ? 'Or scan your badge or fingerprint here' : 'Scan or tap your badge'}
               className="w-full rounded-[10px] border border-field-border bg-field p-4 text-center text-lg text-ink"
             />
             <Button type="submit" variant="primary" className="min-h-[3rem] w-full justify-center text-base">

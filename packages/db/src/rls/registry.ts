@@ -1088,6 +1088,11 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     reason: 'One face punch: the selfie reference, the embedding, the score and the verdict. Biometric and attendance data about a named person; per-org.',
   },
 
+  attendance_face_nonces: {
+    scope: 'org_column',
+    reason: 'The single-use ledger of face challenge nonces (T-659 S4): per-org, a digest and a time, server-only.',
+  },
+
   // ---- T-182: the Lane B quarantine (Phase 4, lane B) -----------------------------------
   inbox_quarantine: {
     scope: 'org_column',

@@ -63,9 +63,12 @@ describe('templates never reach the publisher, the mirror or a device (bible s5.
     const hits = files.filter((f) => FORBIDDEN.test(readFileSync(f, 'utf8')));
     expect(hits).toEqual([]);
   });
-  it('the credential publisher does not select the face tables or clock_mode into a device document', () => {
+  it('the credential publisher does not select the face tables into a device document; clock_mode (a word, not a biometric) goes only in the store config document (T-659 S2)', () => {
     const publisher = read('sync', 'publisher.ts');
-    expect(publisher).not.toMatch(/embedding|face_template|punch_face|clock_mode/);
+    expect(publisher).not.toMatch(/embedding|face_template|punch_face/);
+    // the one place a device may learn the mode: the attendance_config document, once
+    expect(publisher.match(/clock_mode/g)).toHaveLength(1);
+    expect(/entity === 'attendance_config'[\s\S]*clock_mode as "clockMode"[\s\S]*from store_attendance_config/.test(publisher)).toBe(true);
   });
   it('only face.ts (the match) calls the one read that returns vectors', () => {
     const users = walk(SRC).filter((f) => /listLiveForMatch/.test(readFileSync(f, 'utf8')));
@@ -75,8 +78,8 @@ describe('templates never reach the publisher, the mirror or a device (bible s5.
 
 describe('no literal where a rule belongs (Ian, 5 Nov)', () => {
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/ .*$/gm, '');
-  it('face.ts and face-math.ts hold no 0.5-style threshold, no 90, no 60 and no 0.6', () => {
-    for (const f of ['face.ts', 'face-math.ts']) {
+  it('face.ts, face-math.ts and face-clock.ts hold no 0.5-style threshold, no 90, no 60 and no 0.6', () => {
+    for (const f of ['face.ts', 'face-math.ts', 'face-clock.ts']) {
       const code = strip(read('attendance', f));
       expect(code, f).not.toMatch(/(?<![\w.])(0\.[3-9]\d*|90|60)(?![\w.])/);
     }

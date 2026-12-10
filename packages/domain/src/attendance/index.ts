@@ -27,3 +27,11 @@ export * from './today-state';
 // T-659 S1 - face clock-in, the server side (notice, consent, enrolment, 1:1 match). face-math is the DB-free leaf.
 export * from './face-math';
 export * from './face';
+export * from './face-clock';
+// T-659 S4 - the online punch, the per-terminal request limit, the tablet's manager-run enrolment, the enrolment quality floor.
+export * from './face-online';
+export * from './face-rate-limit';
+export * from './face-quality';
+export * from './face-tablet-enrol';
+// T-659 S3 - review, the audited photo view, retention, the clock-mode switch and the trial report.
+export * from './face-review';

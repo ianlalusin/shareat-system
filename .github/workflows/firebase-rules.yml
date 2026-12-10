@@ -1,0 +1,42 @@
+name: Firebase rules
+
+# T-659 S4 fix pass: the Storage rules suite (firebase/storage-rules.test.ts) needs the Storage emulator, and with it Java, which the build machines do not have, so it had never been
+# run. This runs it where Java exists. Only when something under firebase/ (or this file) changes.
+on:
+  pull_request:
+    paths:
+      - 'firebase/**'
+      - '.github/workflows/firebase-rules.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: firebase-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  storage-rules:
+    name: storage rules (emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # package.json `engines.node` is ">=20"; CI elsewhere pins 22 (ci.yml NODE_VERSION).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # firebase/ is deliberately NOT a workspace member: it has its own package.json and lockfile.
+      - name: Install the rules test dependencies
+        working-directory: firebase
+        run: npm ci
+
+      # firebase/firebase.json declares the storage emulator on 9199 and points at firebase/storage.rules.
+      - name: Run the storage rules suite against the emulator
+        working-directory: firebase
+        run: npx -y firebase-tools@13 emulators:exec --only storage --project shareat-rules "npx vitest run storage-rules.test.ts"

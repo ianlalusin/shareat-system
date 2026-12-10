@@ -13,6 +13,8 @@
     "./exif": "./src/exif.ts",
     "./sentence": "./src/sentence.ts",
     "./csv": "./src/csv.ts",
+    "./face-seal": "./src/face-seal.ts",
+    "./face-constants": "./src/face-constants.ts",
     "./production-hosts": "./src/production-hosts.ts"
   },
   "dependencies": {

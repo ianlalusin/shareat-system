@@ -8,6 +8,11 @@ const path = require('node:path');
 // before Next reads its config. (Found by the §9 rule 4 smoketest, 2026-08-23.)
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env.local') });
 
+// T-659 S2: @vladmandic/human's package.json "exports" map is malformed (conditions and paths mixed), so Turbopack picks its "node" build (which needs
+// @tensorflow/tfjs-node) even for a browser-only dynamic import. Pin the import to the browser ESM bundle. Used only by the clock terminal's face engine
+// (apps/erp/src/lib/terminal/face/engine.ts), loaded in the browser on demand. Alias targets are relative to the app folder (apps/erp).
+const humanEsm = './' + path.relative(__dirname, path.join(__dirname, '..', '..', 'node_modules', '@vladmandic', 'human', 'dist', 'human.esm.js')).split(path.sep).join('/');
+
 const nextConfig = {
   reactStrictMode: true,
   // Workspace packages ship TypeScript source, not a build artefact. Next must
@@ -105,6 +110,7 @@ const nextConfig = {
       ? {
           root: path.join(__dirname, '..', '..', '..'),
           resolveAlias: {
+            '@vladmandic/human': humanEsm,
             '@shareat/auth': './' + path.relative(__dirname, path.join(__dirname, '..', '..', 'packages', 'auth', 'src', 'index.ts')).split(path.sep).join('/'),
             '@shareat/auth/errors': './' + path.relative(__dirname, path.join(__dirname, '..', '..', 'packages', 'auth', 'src', 'errors.ts')).split(path.sep).join('/'),
             '@shareat/storage-firebase': './' + path.relative(__dirname, path.join(__dirname, '..', '..', 'scripts', 'lib', 'practice-storage-stub.mjs')).split(path.sep).join('/'),
@@ -112,6 +118,7 @@ const nextConfig = {
         }
       : {
           root: path.join(__dirname, '..', '..'),
+          resolveAlias: { '@vladmandic/human': humanEsm },
         },
 };
 

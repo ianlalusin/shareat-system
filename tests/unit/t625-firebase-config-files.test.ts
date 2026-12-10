@@ -23,9 +23,15 @@ describe('T-625 firebase/ deploy config', () => {
     expect(cfg.firestore?.rules).toBe('firestore.rules');
   });
 
-  it('storage.rules is deny-all: exactly one allow statement and it is `if false`', () => {
-    const code = read('firebase/storage.rules').split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
-    const allows = code.match(/allow\s[^;]*;/g) ?? [];
-    expect(allows).toEqual(['allow read, write: if false;']);
+  it('storage.rules is deny-all except ONE write-only exception (T-659 S2: a terminal creates its own punch photo, nothing reads it)', () => {
+    const code = read('firebase/storage.rules').split(/\r?\n/).filter((l) => !l.trim().startsWith('//')).join('\n');
+    const allows = (code.match(/allow\s[^;]*;/g) ?? []).map((a) => a.replace(/\s+/g, ' '));
+    // the catch-all is still deny-all, and it is the LAST statement
+    expect(allows[allows.length - 1]).toBe('allow read, write: if false;');
+    // the one exception is a create, and every other verb on that same path is refused flat
+    expect(allows.filter((a) => /^allow create:/.test(a))).toHaveLength(1);
+    expect(allows).toContain('allow read, update, delete: if false;');
+    // nothing else grants anything
+    expect(allows.filter((a) => !/if false;$/.test(a) && !/^allow create:/.test(a))).toEqual([]);
   });
 });

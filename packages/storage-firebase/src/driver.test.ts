@@ -66,7 +66,7 @@ describe('what the adapter must never be able to do', () => {
     for (const forbidden of ['makePublic', 'publicUrl', 'getDownloadURL', 'downloadUrl']) {
       expect(d[forbidden], `${forbidden} must not exist on the driver`).toBeUndefined();
     }
-    expect(Object.keys(d).sort()).toEqual(['get', 'name', 'put', 'remove', 'signedUrl']);
+    expect(Object.keys(d).sort()).toEqual(['get', 'list', 'name', 'put', 'remove', 'signedUrl']);
   });
 
   it('⭐ signs for MINUTES, and the expiry is the caller’s, not a default', async () => {

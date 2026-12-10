@@ -10,6 +10,7 @@ import {
   onSnapshot,
   query,
   setDoc,
+  Timestamp,
   where,
   type Firestore,
   type Unsubscribe,
@@ -70,6 +71,8 @@ export interface MirroredConfig {
   credentialNfc: boolean;
   credentialFingerprint: boolean;
   credentialFace: boolean;
+  /** T-659 S2: 'face' = the keypad + camera is the clock; absent or 'scanner' = the badge/fingerprint box, exactly as before. A scanner punch is accepted in either mode. */
+  clockMode?: 'scanner' | 'face';
 }
 
 /**
@@ -272,6 +275,57 @@ export function writePunch(input: PunchInput): {
     ...(input.workedAs ? { workedAs: input.workedAs } : {}),
   });
   return { clientPunchId, acknowledged };
+}
+
+/**
+ * T-659 S2 / S4 - a face punch as the inbox document an OFFLINE tablet parks. ⛔ It carries NO clear secret (BOSS H2): the passcode(s), the selfie embedding, the quality and the
+ * challenge facts are SEALED into `faceCipher` (`face/seal.ts`, RSA-OAEP + AES-GCM to the server public key, bound to clientPunchId + deviceId + occurredAt), and only the server can
+ * open them. What stays in the open is what the server needs to route and bind it: the identity, the intent, whether a photo was uploaded, and an expiry the Firestore TTL policy reads.
+ * The tablet matches nothing (bible s5.3). The photo bytes are NOT in this document; they go to the write-only intake folder first (`face/queue.ts`).
+ * ONLINE the tablet does not use this at all: it POSTs the punch to `/api/clock/face/punch` (`face/online.ts`) and nothing is parked.
+ * `credentialKind` is the word 'face' and `credentialRef` a fixed placeholder, so the create rule's two required keys are met without a scannable secret.
+ */
+export interface FacePunchEvent {
+  clientPunchId: string;
+  occurredAt: number;
+  deviceId: string;
+  storeId: string;
+  assertedIntent: PunchIntent;
+  /** The sealed secrets. */
+  faceCipher: string;
+  hasPhoto?: boolean;
+  workedAs?: WorkedAs;
+}
+
+export { FACE_INBOX_TTL_DAYS } from '@shareat/core/face-constants';
+import { FACE_INBOX_TTL_DAYS } from '@shareat/core/face-constants';
+
+/** The exact document for `/inbox/{clientPunchId}`. Pure; Firestore refuses `undefined`, so a missing optional is left out. `expireAt` is added by the writer (a Timestamp). */
+export function buildFaceEventDoc(e: FacePunchEvent): Record<string, unknown> {
+  const doc: Record<string, unknown> = {
+    clientPunchId: e.clientPunchId,
+    occurredAt: e.occurredAt,
+    deviceId: e.deviceId,
+    storeId: e.storeId,
+    credentialKind: 'face',
+    credentialRef: 'face',
+    method: 'face',
+    assertedIntent: e.assertedIntent,
+    faceCipher: e.faceCipher,
+  };
+  const optional: Record<string, unknown> = { hasPhoto: e.hasPhoto, workedAs: e.workedAs };
+  for (const [k, v] of Object.entries(optional)) if (v !== undefined) doc[k] = v;
+  return doc;
+}
+
+/** Write a face punch into `/inbox` at its own id. Same contract as `writePunch`: never `await` the result before telling the person it worked (offline it never settles). */
+export function writeFacePunch(db: Firestore, e: FacePunchEvent, now: number = Date.now()): Promise<void> {
+  return setDoc(doc(db, 'inbox', e.clientPunchId), { ...buildFaceEventDoc(e), expireAt: Timestamp.fromMillis(now + FACE_INBOX_TTL_DAYS * 86_400_000) });
+}
+
+/** A punch id minted on the device (the idempotency key), exported for the face queue, which needs it before the event exists. */
+export function mintClientPunchId(): string {
+  return newClientPunchId();
 }
 
 /**

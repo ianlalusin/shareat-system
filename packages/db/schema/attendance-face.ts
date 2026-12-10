@@ -159,3 +159,26 @@ export const attendancePunchFaces = pgTable(
     foreignKey({ columns: [t.orgId, t.reviewedBy], foreignColumns: [persons.orgId, persons.id], name: 'attendance_punch_faces_reviewed_by_same_org_fk' }).onDelete('restrict'),
   ],
 );
+
+/**
+ * T-659 S4 (migration 0314, BOSS ruling H2) - the SINGLE-USE ledger of server-issued face challenge nonces. A face punch is 'matched' only when its nonce was signed by this
+ * server for this terminal, person and passcode (credentials.ts), was fresh, AND is claimed here for the first time: the claim is one INSERT against the UNIQUE index
+ * (org_id, nonce_digest), so a replayed payload cannot claim it a second time. Only a SHA-256 digest of the nonce is kept (the nonce itself is a bearer token); nothing about
+ * the face. Rows are useless after a few days (a nonce older than the freshness window never verifies) and are deleted by the nightly purge. Server-only; no publisher reads it.
+ * NOTE: ENABLE + FORCE ROW LEVEL SECURITY, the org-isolation policy and the DELETE grant (the purge) are hand-added in migration 0314.
+ */
+export const attendanceFaceNonces = pgTable(
+  'attendance_face_nonces',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: uuid('org_id').notNull().references(() => organizations.id, { onDelete: 'restrict' }),
+    terminalId: uuid('terminal_id').notNull(),
+    nonceDigest: text('nonce_digest').notNull(),
+    claimedAt: timestamp('claimed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('attendance_face_nonces_org_digest_unique').on(t.orgId, t.nonceDigest),
+    index('attendance_face_nonces_claimed_idx').on(t.claimedAt),
+    check('attendance_face_nonces_digest_check', sql`${t.nonceDigest} ~ '^[0-9a-f]{64}$'`),
+  ],
+);

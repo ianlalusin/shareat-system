@@ -67,9 +67,20 @@ service cloud.firestore {
                     // DEF-863: and nothing else -- an extra or smuggled field is refused.
                     && request.resource.data.keys().hasOnly(
                          ['clientPunchId', 'occurredAt', 'deviceId', 'storeId', 'method', 'assertedIntent',
-                          'credentialKind', 'credentialRef', 'workedAs'])
+                          'credentialKind', 'credentialRef', 'workedAs',
+                          // T-659 S4 (BOSS H2): the face punch an OFFLINE tablet parks. Only ciphertext (faceCipher), whether a photo was uploaded, and the expiry the TTL policy reads.
+                          // There is NO field for a passcode, an embedding or the challenge facts: they exist only inside faceCipher, sealed to the server key, so a clear one is refused here.
+                          'faceCipher', 'hasPhoto', 'expireAt'])
                     // T-635 S2: workedAs is OPTIONAL (an event without it means regular; an old queued punch still writes), and when present it is one of the two words.
                     && (!('workedAs' in request.resource.data) || request.resource.data.workedAs in ['slicer', 'regular'])
+                    // T-659 S4: a face punch carries a sealed blob (a string, bounded) and an expireAt that is a timestamp no more than 30 days away (the Firestore TTL policy deletes the
+                    // document then); the face fields exist ONLY on method 'face'.
+                    && (request.resource.data.method == 'face'
+                          ? (request.resource.data.faceCipher is string && request.resource.data.faceCipher.size() > 0 && request.resource.data.faceCipher.size() <= 100000
+                             && request.resource.data.expireAt is timestamp
+                             && request.resource.data.expireAt <= request.time + duration.value(30, 'd')
+                             && (!('hasPhoto' in request.resource.data) || request.resource.data.hasPhoto is bool))
+                          : !request.resource.data.keys().hasAny(['faceCipher', 'hasPhoto', 'expireAt']))
                     && request.resource.data.clientPunchId is string
                     // The idempotency key IS the document id, so the SDK's own retry writes to the
                     // same path instead of creating a second event. Defence in depth, ahead of the

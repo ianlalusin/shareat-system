@@ -23,9 +23,15 @@ import type { Capability } from './capabilities';
 
 /** Sign-in failed: the credential is wrong, unknown, revoked, or the session is gone. */
 export class AuthenticationError extends Error {
-  constructor(message: string) {
+  /**
+   * T-659 S4 (M6): true when the refusal is a THROTTLE (a pause or a daily stop), not a wrong credential. The clock ingestor leaves such an event unprocessed
+   * and retries it after the cooldown; only a definite wrong code is quarantined. Absent = a wrong credential, as every other caller has always read it.
+   */
+  readonly throttled: boolean;
+  constructor(message: string, opts: { throttled?: boolean } = {}) {
     super(message);
     this.name = 'AuthenticationError';
+    this.throttled = opts.throttled === true;
   }
 }
 
