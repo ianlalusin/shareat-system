@@ -542,7 +542,7 @@ export default async function SalesDayDetailPage({
           </div>
         </CheckedForm>
       )}
-      {/* UX batch §2 (Ian): Submit / Verify & post sit LAST, after every figure, so nobody posts before reading the day. A page exception to busiest-first (T-683). */}
+      {/* Ian 10 Dec: action at the bottom so the day is read before posting (exception to busiest-first, T-683). */}
       <section className="grid gap-4 md:grid-cols-2">
         {day.status === 'open' && (
           <form action={submitSalesDayAction} className="space-y-4 rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
