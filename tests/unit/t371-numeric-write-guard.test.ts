@@ -64,6 +64,7 @@ const UNRESOLVED_WRITES_CEILING = 0;
 const UNRESOLVED_RAW_SQL: Readonly<Record<string, string>> = {
   'packages/db/src/cutover/purge.ts::applyPurge::dynamic-table': 'the table name is a runtime identifier from the cutover purge plan (`update ${quoteIdent(p.table)} set k = $n`); no static table to resolve',
   'packages/db/src/repo/budgets.ts::consumptionWindow::sql.raw': 'a SQL fragment (a date window) inside a SELECT, not a write',
+  'packages/db/src/repo/commissary-kpis.ts::storeScope::sql.raw': 'a SQL fragment (a table alias column name) inside a SELECT, not a write',
   'packages/db/src/repo/commissary-kpis.ts::manilaDateOf::sql.raw': 'a SQL fragment (a column cast to a Manila date) inside a SELECT, not a write',
 };
 
@@ -77,7 +78,6 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'apps/erp/src/app/dashboard/lib.ts::eachDay::i < n': 'not-a-column-value',
   'apps/erp/src/app/dashboard/lib.ts::resolveRange::dayCount(from, to) > MAX_RANGE_DAYS': 'not-a-column-value',
   'apps/erp/src/app/dashboard/lib.ts::resolveRange::prev.from < MIN_RANGE_START': 'not-a-column-value',
-  'apps/erp/src/app/page.tsx::DashboardPage::days > 1': 'not-a-column-value',
   // T-635 (slicer pay rate in force): ISO effective-date ordering (lexicographic by design), never a numeric(p,s) column value
   'packages/domain/src/production/slicer-pay-math.ts::latest::r.effectiveFrom <= on': 'not-a-column-value',
   'packages/domain/src/production/slicer-pay-math.ts::latest::r.effectiveFrom > a.effectiveFrom': 'not-a-column-value',

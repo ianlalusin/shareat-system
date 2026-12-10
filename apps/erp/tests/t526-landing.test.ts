@@ -25,7 +25,7 @@ vi.mock('../src/lib/session', () => ({ actorForToken: async (token: string) => (
 vi.mock('../src/app/expenses/lib', () => ({ withOrgPrincipal: async (_o: string, fn: (tx: unknown) => unknown) => fn({}) }));
 vi.mock('../src/app/reports/lib', () => ({ scopedStores: vi.fn(async () => ({ stores: [{ id: 'S1' }, { id: 'S2' }], coversWholeOrg: false })) }));
 
-import { STAFF_HOME, landingForActor, landingForToken } from '../src/app/sign-in/landing';
+import { DASHBOARD_HOME as STAFF_HOME, landingForActor, landingForToken } from '../src/app/sign-in/landing';
 
 const actor = (personId: string) => ({ personId, orgId: 'org' });
 const grant = (p: string, cap: string, store: string) => H.held.add(`${p}|${cap}|${store}`);
@@ -73,10 +73,10 @@ describe('T-526 R2 - the three POS landings on a paired tablet', () => {
     expect(await landingForActor(actor('other2'), '', TABLET)).toBe(STAFF_HOME);
   });
 
-  it('a person with no POS capability on the tablet keeps today\'s landing (staff home, or /sales-days with the grant)', async () => {
+  it('a person with no POS capability on the tablet keeps today\'s landing (T-692: the dashboard, with or without the grant)', async () => {
     expect(await landingForActor(actor('nobody'), '', TABLET)).toBe(STAFF_HOME);
     grant('clerk', 'submit_sales_day', 'S1');
-    expect(await landingForActor(actor('clerk'), '', TABLET)).toBe('/sales-days');
+    expect(await landingForActor(actor('clerk'), '', TABLET)).toBe('/');
   });
 });
 
@@ -95,10 +95,10 @@ describe('T-526 R2 - what must NOT land on /pos', () => {
     expect(await landingForToken('cashier', '')).toBe(STAFF_HOME);
   });
 
-  it('a manager on a laptop who can submit a sales day still lands on /sales-days (unchanged)', async () => {
+  it('a manager on a laptop who can submit a sales day lands on the dashboard (T-692)', async () => {
     grant('mgr', 'record_sale', 'S1');
     grant('mgr', 'submit_sales_day', 'S1');
-    expect(await landingForActor(actor('mgr'), '')).toBe('/sales-days');
+    expect(await landingForActor(actor('mgr'), '')).toBe('/');
   });
 });
 

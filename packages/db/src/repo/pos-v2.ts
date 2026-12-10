@@ -722,6 +722,8 @@ export interface ReceiptListRow {
   receiptId: string;
   sessionId: string;
   terminalId: string;
+  /** T-692: who issued it (the dashboard's own-receipts tile filters on it; the Receipts list does not show it). */
+  cashierId: string;
   /** Set once the receipt is in a Z (T-534 S3: a wrong payment method can no longer be corrected here). */
   dayCloseId: string | null;
   subtotal: string;
@@ -753,6 +755,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       receiptId: posSalesReceipts.id,
       sessionId: posSalesReceipts.tableSessionId,
       terminalId: posSalesReceipts.terminalId,
+      cashierId: posSalesReceipts.cashierId,
       dayCloseId: posSalesReceipts.dayCloseId,
       subtotal: posSalesReceipts.subtotal,
       discountTotal: posSalesReceipts.discountTotal,
@@ -786,6 +789,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       posSalesReceipts.id,
       posSalesReceipts.tableSessionId,
       posSalesReceipts.terminalId,
+      posSalesReceipts.cashierId,
       posSalesReceipts.dayCloseId,
       posSalesReceipts.subtotal,
       posSalesReceipts.discountTotal,
@@ -2201,4 +2205,54 @@ export async function listReceiptLineDiscounts(tx: Tx, orgId: string, receiptLin
     .from(posSalesReceiptLineDiscounts)
     .where(and(eq(posSalesReceiptLineDiscounts.orgId, orgId), inArray(posSalesReceiptLineDiscounts.receiptLineId, [...receiptLineIds])))
     .orderBy(asc(posSalesReceiptLineDiscounts.receiptLineId), asc(posSalesReceiptLineDiscounts.id));
+}
+
+// ---- T-692: the dashboard's reads --------------------------------------------------------------------------------------------
+
+/**
+ * ⭐ T-692 `cash-mine`: the receipts THIS cashier issued at these stores in the SAME window the Receipts page lists (issued at or after the store's last Z; all of them before the
+ * first Z): a count and a total, where total = `total + charge_total` per receipt, exactly the page's own sum (T-627). Own = `cashier_id`; the caller passes the session's person id.
+ * One query for every store. Refunds are not netted: the page shows them as a separate "Refunded" figure and does not subtract them from its total either.
+ */
+export async function receiptTotalsOfCashierSinceClose(tx: Tx, orgId: string, storeIds: readonly string[], cashierId: string): Promise<{ count: number; total: string }> {
+  if (storeIds.length === 0) return { count: 0, total: '0.00' };
+  const rows = (await tx.execute(sql`
+    select count(*)::int as n, coalesce(sum(r.total + r.charge_total), 0)::numeric(14,2)::text as total
+    from pos_sales_receipts r
+    where r.org_id = ${orgId} and r.cashier_id = ${cashierId}
+      and r.store_id in (${sql.join(storeIds.map((s) => sql`${s}`), sql`, `)})
+      and r.issued_at_device >= coalesce(
+        (select max(c.window_end) from pos_day_closes c where c.org_id = r.org_id and c.store_id = r.store_id),
+        '-infinity'::timestamptz)
+  `)) as unknown as Array<{ n: number; total: string }>;
+  return { count: Number(rows[0]?.n ?? 0), total: rows[0]?.total ?? '0.00' };
+}
+
+/** T-692: the open sessions of SEVERAL stores in one query (`listOpenSessions`, batched; same order). */
+export async function listOpenSessionsOfStores(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<TableSessionRow[]> {
+  if (storeIds.length === 0) return [];
+  return tx
+    .select()
+    .from(tableSessions)
+    .where(and(eq(tableSessions.orgId, orgId), inArray(tableSessions.storeId, [...storeIds]), eq(tableSessions.status, 'open')))
+    .orderBy(asc(tableSessions.openedAt), asc(tableSessions.id));
+}
+
+/** T-692: how many lines wait in the kitchen queue of SEVERAL stores (same rows `listQueuedLines` returns: queued, table not voided; refills only on request), counted in one query. */
+export async function countQueuedLinesOfStores(tx: Tx, orgId: string, storeIds: readonly string[], o: { refillsOnly?: boolean } = {}): Promise<number> {
+  if (storeIds.length === 0) return 0;
+  const rows = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(tableSessionLines)
+    .innerJoin(tableSessions, and(eq(tableSessions.id, tableSessionLines.sessionId), eq(tableSessions.storeId, tableSessionLines.storeId)))
+    .where(
+      and(
+        eq(tableSessionLines.orgId, orgId),
+        inArray(tableSessionLines.storeId, [...storeIds]),
+        eq(tableSessionLines.kitchenStatus, 'queued'),
+        ne(tableSessions.status, 'voided'),
+        o.refillsOnly ? eq(tableSessionLines.kind, 'refill') : undefined,
+      ),
+    );
+  return Number(rows[0]?.n ?? 0);
 }

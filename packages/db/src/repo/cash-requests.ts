@@ -257,3 +257,26 @@ export async function lockForSpend(tx: Tx, orgId: string, ids: readonly string[]
     .for('update');
   return rows as CashRequestRow[];
 }
+
+// ---- T-692: the dashboard's own-requests and to-approve reads -----------------------------------------------------------
+
+/** ⭐ T-692 `me-requests`: the person's OWN cash requests that are still open (asked, approved or released, not yet closed), newest first. Own = `created_by`; no person parameter. */
+export async function openOfCreator(tx: Tx, orgId: string, personId: string): Promise<CashRequestRow[]> {
+  const rows = await tx
+    .select()
+    .from(cashRequests)
+    .where(and(eq(cashRequests.orgId, orgId), eq(cashRequests.createdBy, personId), inArray(cashRequests.status, ['requested', 'approved', 'released'])))
+    .orderBy(desc(cashRequests.createdAt))
+    .limit(50);
+  return rows as CashRequestRow[];
+}
+
+/** T-692 `mgr-waiting`: how many requests wait for a decision (`requested`) at these stores. An empty list is 0, never "all stores". */
+export async function countAwaitingDecision(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<number> {
+  if (storeIds.length === 0) return 0;
+  const rows = await tx
+    .select({ id: cashRequests.id })
+    .from(cashRequests)
+    .where(and(eq(cashRequests.orgId, orgId), eq(cashRequests.status, 'requested'), inArray(cashRequests.storeId, [...storeIds])));
+  return rows.length;
+}

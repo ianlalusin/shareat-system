@@ -12,7 +12,7 @@
  * §6.3: `balanceOf` has no `asOf`, and entries can be **backdated**, so re-deriving a past
  * expectation would silently rewrite a variance somebody was already charged for.
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { moneyAccounts } from '../../schema/money-accounts';
@@ -197,6 +197,8 @@ export async function listShifts(
   orgId: string,
   filter: {
     storeId?: string;
+    /** T-692: several stores in one query (ignored when `storeId` is set). */
+    storeIds?: readonly string[];
     businessDate?: string;
     status?: TillShiftStatus;
     shiftId?: string;
@@ -224,7 +226,7 @@ export async function listShifts(
     .where(
       and(
         eq(tillCustodyShifts.orgId, orgId),
-        filter.storeId ? eq(tillCustodyShifts.storeId, filter.storeId) : undefined,
+        filter.storeId ? eq(tillCustodyShifts.storeId, filter.storeId) : filter.storeIds ? inArray(tillCustodyShifts.storeId, [...filter.storeIds]) : undefined,
         filter.businessDate ? eq(tillCustodyShifts.businessDate, filter.businessDate) : undefined,
         filter.status ? eq(tillCustodyShifts.status, filter.status) : undefined,
         filter.shiftId ? eq(tillCustodyShifts.id, filter.shiftId) : undefined,
@@ -429,4 +431,23 @@ export async function countLineWithShift(
     .innerJoin(moneyAccounts, eq(moneyAccounts.id, tillCountLines.moneyAccountId))
     .where(and(eq(tillCountLines.id, countLineId), eq(tillCustodyShifts.orgId, orgId)));
   return (row as CountLineWithShift | undefined) ?? null;
+}
+
+/** T-692: the open shift of EACH of these stores in one query (`openShiftFor`, batched). */
+export async function openShiftsForStores(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<TillShiftRow[]> {
+  if (storeIds.length === 0) return [];
+  const rows = await listShifts(tx, orgId, { storeIds, status: 'open' });
+  // `openShiftFor` takes the first row of a store (newest day, highest shift number): so does this.
+  const seen = new Set<string>();
+  return rows.filter((r) => (seen.has(r.storeId) ? false : (seen.add(r.storeId), true)));
+}
+
+/** T-692: which (moment, money account) pairs each of these shifts has counted: all that `nextMomentFor` reads, for many shifts in one query. */
+export async function countMomentsOfShifts(tx: Tx, shiftIds: readonly string[]): Promise<Array<{ shiftId: string; moment: 'open' | 'close'; moneyAccountId: string }>> {
+  if (shiftIds.length === 0) return [];
+  const rows = await tx
+    .select({ shiftId: tillCountLines.shiftId, moment: tillCountLines.moment, moneyAccountId: tillCountLines.moneyAccountId })
+    .from(tillCountLines)
+    .where(inArray(tillCountLines.shiftId, [...shiftIds]));
+  return rows as Array<{ shiftId: string; moment: 'open' | 'close'; moneyAccountId: string }>;
 }

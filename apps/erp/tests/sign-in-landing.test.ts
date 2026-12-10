@@ -16,24 +16,22 @@ vi.mock('../src/lib/session', () => ({ actorForToken: async (token: string) => (
 vi.mock('../src/app/expenses/lib', () => ({ withOrgPrincipal: async (_o: string, fn: (tx: unknown) => unknown) => fn({}) }));
 vi.mock('../src/app/reports/lib', () => ({ scopedStores: vi.fn(async () => ({ stores: [{ id: 's1' }, { id: 's2' }], coversWholeOrg: false })) }));
 
-import { landingForActor, landingForToken, STAFF_HOME } from '../src/app/sign-in/landing';
+import { DASHBOARD_HOME, landingForActor, landingForToken } from '../src/app/sign-in/landing';
 
 const actor = (personId: string) => ({ personId, orgId: 'org' });
 
 describe('sign-in landing', () => {
   beforeEach(() => H.allowed.clear());
 
-  it('manager (holds submit_sales_day) -> /sales-days', async () => {
+  it('T-692: everyone lands on the dashboard, whatever they hold', async () => {
     H.allowed.add('mgr');
-    expect(await landingForActor(actor('mgr'), '')).toBe('/sales-days');
+    expect(DASHBOARD_HOME).toBe('/');
+    expect(await landingForActor(actor('mgr'), '')).toBe('/');
+    expect(await landingForActor(actor('staff'), '')).toBe('/');
   });
-  it('staff without the grant -> staff home, not /sales-days', async () => {
-    expect(await landingForActor(actor('staff'), '')).toBe(STAFF_HOME);
-    expect(STAFF_HOME).not.toBe('/sales-days');
-  });
-  it('staff WITH a position grant -> /sales-days (token path used by the actions)', async () => {
+  it('the token path used by the actions lands there too', async () => {
     H.allowed.add('granted');
-    expect(await landingForToken('granted', '')).toBe('/sales-days');
+    expect(await landingForToken('granted', '')).toBe('/');
   });
   it('explicit safe next wins for everyone', async () => {
     expect(await landingForActor(actor('staff'), '/expenses?month=2026-09')).toBe('/expenses?month=2026-09');
@@ -43,7 +41,7 @@ describe('sign-in landing', () => {
   });
   it('open-redirect shapes never win; they fall to the role landing', async () => {
     for (const bad of ['//evil.com', '/\\evil.com', '/\t/evil.com', 'https://evil.com', 'javascript:alert(1)']) {
-      expect(await landingForActor(actor('staff'), bad)).toBe(STAFF_HOME);
+      expect(await landingForActor(actor('staff'), bad)).toBe(DASHBOARD_HOME);
     }
   });
   it('an explicit /sales-days is honoured as an explicit request', async () => {

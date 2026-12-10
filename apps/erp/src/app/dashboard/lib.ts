@@ -99,3 +99,16 @@ export function shortDay(d: string, weekday = false): string {
 export function fmtNum(n: number | string): string {
   return new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n));
 }
+
+/** T-692: the Monday of the week a business date falls in (weeks run Monday to Sunday). Integer arithmetic on a validated date; no clock. */
+export function weekStart(day: string): string {
+  const d = parseBusinessDate(day);
+  const dow = new Date(epochDay(d) * DAY_MS).getUTCDay(); // 0 = Sunday
+  return addDays(d, -((dow + 6) % 7));
+}
+
+/** T-692: minutes as "H:MM" ("0:00" for none). */
+export function hoursText(minutes: number): string {
+  const m = Math.max(0, Math.round(minutes));
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
