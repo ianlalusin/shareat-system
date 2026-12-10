@@ -177,7 +177,7 @@
       <div class="fact"><span class="n">26</span><span class="l">still to build</span></div>
       <div class="fact crit"><span class="n">0</span><span class="l">open money defects (push closed; 2 deferred by your ruling)</span></div>
     </div>
-    <div class="asat">As at <b>22 November 2026</b> &middot; main is deployed through the 19&ndash;22 Nov batch &middot; open: T-599, T-619, T-607, DEF-923, DEF-943, the Lipa printing check and go-live</div>
+    <div class="asat">As at <b>10 December 2026</b> &middot; main is deployed through the face clock-in merge (PR #466; deploy of 2e7bbd3 in progress at wrap-up) &middot; open: T-693 to T-696, T-687 S5&ndash;S14, T-663, T-679, T-599, T-619, T-607, DEF-923, DEF-943, the Lipa printing and camera checks and go-live</div>
   </header>
 
   <section>
@@ -273,10 +273,10 @@
   <section>
     <div class="sec-head">
       <h2>Every task, by area</h2>
-      <p>379 cards. A filled dot is done, an amber card is in progress, a hollow dot is still to build.</p>
+      <p>406 cards. A filled dot is done, an amber card is in progress, a hollow dot is still to build.</p>
     </div>
     <nav class="jump" aria-label="Jump to area">
-      <a href="#p1">Spine</a><a href="#p2">Money documents</a><a href="#money">Money hardening</a><a href="#p3">Inventory</a><a href="#p4">Attendance</a><a href="#p5">Payroll</a><a href="#p6">Reporting</a><a href="#p7">Admin screens</a><a href="#nov">19&ndash;22 Nov</a><a href="#platform">Platform</a><a href="#p8">Cutover</a><a href="#deferred">Deferred</a>
+      <a href="#p1">Spine</a><a href="#p2">Money documents</a><a href="#money">Money hardening</a><a href="#p3">Inventory</a><a href="#p4">Attendance</a><a href="#p5">Payroll</a><a href="#p6">Reporting</a><a href="#p7">Admin screens</a><a href="#nov">19&ndash;22 Nov</a><a href="#dec">1&ndash;10 Dec</a><a href="#platform">Platform</a><a href="#p8">Cutover</a><a href="#deferred">Deferred</a>
     </nav>
   </section>
 
@@ -789,6 +789,54 @@
         <div class="task"><div class="task-id"><span class="dot"></span>T-607</div><div class="task-what">Xlice through wholesale orders</div><div class="task-note">Waits for your data</div></div>
         <div class="task"><div class="task-id"><span class="dot"></span>DEF-923</div><div class="task-what">Remittance repair</div><div class="task-note">Needs a production check first</div></div>
         <div class="task"><div class="task-id"><span class="dot"></span>DEF-943</div><div class="task-what">Inter-store pair lock for AP, AR, loans, expenses, payroll and trade returns</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="dec" class="inv">
+    <h2>1&ndash;10 December &middot; v2 screens, permissions and face clock-in</h2>
+    <p class="sec-note">Everything here is merged unless the card is hollow. Face clock-in needs your Firebase rules deploy and a camera check at Lipa before it is switched on.</p>
+    <div class="wave">
+      <div class="wave-head"><h3>POS-parity screens and workflows</h3><span class="chip c-done">complete</span><span class="why">The cashier, server and menu pages v1 staff expect, on v2&rsquo;s data.</span></div>
+      <div class="tasks">
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-676</div><div class="task-what">Many cashier tablets set up per store, one signed in at a time</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-678</div><div class="task-what">Salary advance: recorded at once, payroll takes back what the manager types</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-680</div><div class="task-what">Tabbed tables: one tab, one table, nothing lost</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-681</div><div class="task-what">The Server page, v1&rsquo;s page copied on v2&rsquo;s data, with request-change for guest count and package</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-682</div><div class="task-what">Menu page polish: aligned price boxes, refills are meat or &ldquo;Other refill&rdquo;</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-683</div><div class="task-what">Split-screen pages put the busiest card first, on desktop and phone</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-684</div><div class="task-what">The page stays where it is after a save</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-685</div><div class="task-what">Retire POS v1 item mapping</div></div>
+      </div>
+    </div>
+    <div class="wave">
+      <div class="wave-head"><h3>Permissions, forms and dashboards</h3><span class="chip c-done">complete</span><span class="why">One look across the ERP, and a home page for every role.</span></div>
+      <div class="tasks">
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-686</div><div class="task-what">ERP v2 goes live together with POS v2; the v1 bridges retire at go-live</div><div class="task-note">Docs only; later slices wait for go-live</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-687</div><div class="task-what">Spacing on an 8 / 16 / 32 scale</div><div class="task-note">S1&ndash;S4 done; S5&ndash;S14 queued below</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-688</div><div class="task-what">Block one permission for one person (wins over their position)</div><div class="task-note">PR #463</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-689</div><div class="task-what">One record, one Edit button, one form, one save</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-690</div><div class="task-what">Icon-only buttons now say what they do</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-691</div><div class="task-what">One form layout system: aligned tracks, phone groups, action rows</div><div class="task-note">S1&ndash;S3, PR #464</div></div>
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-692</div><div class="task-what">A home page for every role: permission-gated tiles</div><div class="task-note">PR #465</div></div>
+      </div>
+    </div>
+    <div class="wave">
+      <div class="wave-head"><h3>Face clock-in</h3><span class="chip c-part">camera check open</span><span class="why">Passcode, a random liveness step and a selfie, matched on the server.</span></div>
+      <div class="tasks">
+        <div class="task t-done"><div class="task-id"><span class="dot"></span>T-659</div><div class="task-what">Face clock-in: enrolment, privacy notice, review, retention and the audit fixes</div><div class="task-note">S1&ndash;S4, PR #466. Waits for your Firebase rules deploy and a real-camera check at Lipa</div></div>
+      </div>
+    </div>
+    <div class="wave">
+      <div class="wave-head"><h3>Ruled 10 December, next to build</h3><span class="chip c-queued">queued</span><span class="why">Order: T-693 and T-694, then T-695, then T-696.</span></div>
+      <div class="tasks">
+        <div class="task"><div class="task-id"><span class="dot"></span>T-693</div><div class="task-what">ShareAt Davao as a licensee company: monthly % fee on gross sales, no VAT, a draft invoice posted on approval</div><div class="task-note">Migration 0316</div></div>
+        <div class="task"><div class="task-id"><span class="dot"></span>T-694</div><div class="task-what">Setup screen for partner companies: dry run, then Confirm; resumable; never created twice</div></div>
+        <div class="task"><div class="task-id"><span class="dot"></span>T-695</div><div class="task-what">One permissions table per person, and &ldquo;Apply to everyone in this job&rdquo; on the job page</div></div>
+        <div class="task"><div class="task-id"><span class="dot"></span>T-696</div><div class="task-what">Items tick screen: bought, sold &agrave; la carte, sold to other stores</div><div class="task-note">Spec owed</div></div>
+        <div class="task"><div class="task-id"><span class="dot"></span>T-687</div><div class="task-what">Spacing S5&ndash;S14: Inventory, Menu, Money, Trade, Reports, Setup, POS, Customer</div></div>
+        <div class="task"><div class="task-id"><span class="dot"></span>T-663</div><div class="task-what">Stop blaming the internet for every error</div><div class="task-note">Spec owed</div></div>
+        <div class="task"><div class="task-id"><span class="dot"></span>T-679</div><div class="task-what">Table QR: the diner scans, joins the open bill and orders from the phone</div></div>
       </div>
     </div>
   </section>
