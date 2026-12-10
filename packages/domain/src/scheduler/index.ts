@@ -1051,7 +1051,7 @@ async function runOrphanFileSweepForOrg(
       // Compared against the SAME constant `listOrphans` limits on (`filesRepo.ORPHAN_SWEEP_BATCH_LIMIT`)
       // rather than a duplicated literal, so changing the limit cannot silently stop this from firing.
       detail:
-        `referencedUnlinked ${result.referencedUnlinked} · face photos purged ${purge.rows} (+${purge.strays} stray)` + (result.candidates === filesRepo.ORPHAN_SWEEP_BATCH_LIMIT
+        `referencedUnlinked ${result.referencedUnlinked}` + (purge.rows + purge.strays > 0 ? ` · face photos purged ${purge.rows} (+${purge.strays} stray)` : '') + (result.candidates === filesRepo.ORPHAN_SWEEP_BATCH_LIMIT
           ? ` · hit the ${filesRepo.ORPHAN_SWEEP_BATCH_LIMIT}-candidate cap — more orphans may remain in this org`
           : ''),
     };

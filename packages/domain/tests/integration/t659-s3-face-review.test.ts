@@ -3,6 +3,7 @@ import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
 import { describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import jpegJs from 'jpeg-js';
 import { sql as dsql } from 'drizzle-orm';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 
@@ -79,7 +80,8 @@ const cap = (v: number[], quality = 0.9): FaceCapture => ({ embedding: v, qualit
 const threeOf = (seed: number) => [cap(vec(seed, 1, 0.1)), cap(vec(seed, 2, 0.1)), cap(vec(seed, 3, 0.1))];
 const FACE_MARIA = 11;
 const FACE_OTHER = 77;
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
+// A real (tiny) JPEG: the S4 intake decodes every photo server-side and drops anything that is not one.
+const JPEG = new Uint8Array(jpegJs.encode({ data: Buffer.alloc(32 * 32 * 4, 150), width: 32, height: 32 }, 80).data);
 
 const DAY = toShiftDay(new Date(Date.now() - 24 * 3_600_000));
 const DAY_START = shiftDayRange(DAY).start.getTime();
