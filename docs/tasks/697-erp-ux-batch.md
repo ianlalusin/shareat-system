@@ -16,17 +16,17 @@ Spec: ERP-UI-UX-BATCH-INSTRUCTIONS.md, Ian 10 Dec.
 - [x] 1c booked days collapsed
 - [x] 1e day detail in a modal
 - [x] 1f booked charges collapsible, red "to book" badge
-- [ ] 1d server-side paging for Review days
+- [ ] 1d server-side paging: NOT done. Review rows are worked out in memory from all lines (rule book, loan check), so real paging needs a domain/repo change (money code). Proposed as its own task. Main table is already paged; booked section capped at 100.
 - [ ] 1g page pass and proposals
 - [x] 2a/2b/2c sales day: actions to the bottom (2c white space needs a browser look)
 - [x] 3 settlements compact
 - [x] 4 inbox compact
-- [ ] 5a hide "Why go past a limit" until a limit trips
+- [x] 5a hide "Why go past a limit" until a limit trips
 - [x] 5b Limits card redesign
 - [x] 6a staff search inline
-- [ ] 6b header store selector
+- [x] 6b header store selector
 - [x] 7 menu Categories compact
-- [ ] 8 stockroom presets (show only)
-- [ ] 9 freeze-header toggle
+- [x] 8 stockroom presets (show only)
+- [x] 9 freeze-header toggle
 - [ ] 10 widen and evaluate
 - [ ] 11 report
