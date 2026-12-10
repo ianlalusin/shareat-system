@@ -6,7 +6,7 @@
     },
     "kit": {
       "off": 0,
-      "hairline": 65
+      "hairline": 64
     },
     "reports": {
       "off": 232,
@@ -17,12 +17,12 @@
       "hairline": 45
     },
     "menu": {
-      "off": 138,
+      "off": 135,
       "hairline": 70
     },
     "daily": {
       "off": 0,
-      "hairline": 146
+      "hairline": 141
     },
     "people": {
       "off": 0,

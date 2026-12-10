@@ -121,9 +121,19 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <PageHeader title="Staff and positions" description={<>
             Who is on the roster at this store, which position they hold, and where they are in the day.
           </>} actions={
-        <Link href={`/staff/hire?store=${storeId}`} className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
-          Hire
-        </Link>
+        <>
+          {/* Search sits in the title row (Ian, batch §6a); the store and view ride along as hidden fields. */}
+          {view !== 'positions' && (
+            <FilterRow submitLabel="Search">
+              <input type="hidden" name="view" value={view} />
+              <input type="hidden" name="store" value={storeId} />
+              <SearchBox q={q} placeholder="Name, code, position…" inline />
+            </FilterRow>
+          )}
+          <Link href={`/staff/hire?store=${storeId}`} className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover">
+            Hire
+          </Link>
+        </>
       } />
 
       <FlashBanner flash={sp} />
@@ -131,6 +141,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <div className="flex flex-wrap items-end justify-between gap-4">
         <FilterRow>
           <input type="hidden" name="view" value={view} />
+          {view !== 'positions' && q && <input type="hidden" name="q" value={q} />}
           <label className="text-sm">
             <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
             <select name="store" defaultValue={storeId} className={INPUT}>
@@ -141,7 +152,6 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               ))}
             </select>
           </label>
-          {view !== 'positions' && <SearchBox q={q} placeholder="Name, code, position…" />}
         </FilterRow>
         <ViewSwitch view={view} storeId={storeId} />
       </div>

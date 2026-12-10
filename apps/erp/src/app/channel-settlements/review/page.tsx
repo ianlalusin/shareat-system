@@ -9,6 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { listActiveLoans, withOrgPrincipal, type LoanOption } from '../lib';
 import { ChargeList, DayDetail, FilterFields, type DayDetailAccess } from './DayDetail';
+import { DayModal } from './DayModal';
 import { reopenDayAction } from './actions';
 import { listMissingFileDays, listReviewStores } from './lib';
 import { attentionWords, differenceShort, isNonZero, listLoanWord, listStateWord, pageNumber, pageSlice, paidWord, parseAck, platformWord, reviewHref, shortDate, type ReviewFilterValues } from './words';
@@ -76,7 +77,13 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
   });
   const loans: LoanOption[] = data.access.canOverrideLoans ? await listActiveLoans(actor.orgId) : [];
 
-  const slice = pageSlice(data.list.days, pageNumber(one(sp.page)));
+  // Batch §1c: the main table keeps the days that still need a decision; booked days fold into their own section below it.
+  const activeDays = data.list.days.filter((r) => r.reviewState !== 'booked');
+  const bookedDays = data.list.days.filter((r) => r.reviewState === 'booked');
+  // shortcut: the folded section shows the latest 100 booked days; narrow with the month filter. Upgrade with server-side paging (§1d).
+  const bookedShown = bookedDays.slice(0, 100);
+  const chargesToBook = data.charges.filter((c) => c.state === 'not_booked').length;
+  const slice = pageSlice(activeDays, pageNumber(one(sp.page)));
   const pageFilters: ReviewFilterValues = { ...filters, page: slice.page };
   const listHref = reviewHref(pageFilters);
   // The Actions column exists only when someone can use it: an administrator, and a rejected day somewhere in the list (an empty column costs every row width).
@@ -96,7 +103,11 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       <FlashBanner flash={sp} />
 
       {dayParam && !data.detail ? <Banner tone="warning">That day was not found, or it belongs to a store you cannot review. Pick a day from the list.</Banner> : null}
-      {data.detail ? <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} /> : null}
+      {data.detail ? (
+        <DayModal backHref={listHref} title={`${data.detail.storeName}, ${platformWord(data.detail.platform)}, ${shortDate(data.detail.salesDate)}`}>
+          <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} />
+        </DayModal>
+      ) : null}
 
       <form method="get" className="flex flex-wrap items-end gap-4" aria-label="Filter the days">
         <Field label="Store">
@@ -134,6 +145,8 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
         <h2 className="text-lg font-semibold">Days from the files</h2>
         {data.list.days.length === 0 ? (
           <p className="text-sm">{filtered ? 'No day matches these filters.' : 'No file has been uploaded yet. Upload the Grab and Foodpanda files first.'}</p>
+        ) : activeDays.length === 0 ? (
+          <p className="text-sm">Every day here is booked. Open “Booked days” below to look back.</p>
         ) : (
           <>
             <p className="text-sm">
@@ -181,9 +194,39 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
         )}
       </section>
 
+      {bookedDays.length > 0 ? (
+        <details className="rounded-[20px] border border-surface-border" aria-label="Booked days">
+          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Booked days ({bookedDays.length})</summary>
+          <Table dense label="Booked days" card={{ title: 'Store', subtitle: 'Sales day', keys: ['Difference', 'State'] }} className="md:[&_td]:px-2 md:[&_th]:px-2">
+            <thead>
+              <tr>
+                <Th>Store</Th>
+                <Th>Sales day</Th>
+                <Th numeric>File figure</Th>
+                <Th numeric>Staff figure</Th>
+                <Th numeric>Difference</Th>
+                <Th>State</Th>
+                <Th>Loan check</Th>
+                <Th>What needs attention</Th>
+                {showActions ? <Th aria-label="Actions" /> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {bookedShown.map((r, i) => (
+                <DayRows key={r.lineId} row={r} previous={bookedShown[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} />
+              ))}
+            </tbody>
+          </Table>
+          {bookedDays.length > bookedShown.length ? <p className="px-4 pb-2 text-xs text-muted">Showing the latest {bookedShown.length} of {bookedDays.length}. Pick a month above to narrow it.</p> : null}
+        </details>
+      ) : null}
+
       {data.charges.length > 0 ? (
         <section className="space-y-2" aria-label="Charges not tied to a day">
-          <h2 className="text-lg font-semibold">Charges not tied to a day</h2>
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+            Charges not tied to a day
+            {chargesToBook > 0 ? <Badge tone="danger" label={`${chargesToBook} to book`} /> : null}
+          </h2>
           <p className="text-sm">Foodpanda takes these from a payout, but they belong to the whole statement, not to one sales day. Book each one on its own.</p>
           <ChargeList charges={data.charges} filters={pageFilters} />
         </section>
