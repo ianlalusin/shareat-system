@@ -73,13 +73,13 @@ describe('the setup screen\'s staff box', () => {
 });
 
 describe('migration 0316', () => {
-  it('sits at journal idx 315 with when = 0312 + 3 days, and the migration is hand-authored (header names ADR-012)', () => {
+  it('sits at journal idx 316 with when = 0315 + 1 day, and the migration is hand-authored (header names ADR-012)', () => {
     const journal = JSON.parse(read('packages/db/migrations/meta/_journal.json')) as { entries: { idx: number; when: number; tag: string }[] };
-    const e312 = journal.entries.find((e) => e.tag.startsWith('0312_'))!;
+    const e315prev = journal.entries.find((e) => e.tag.startsWith('0315_'))!;
     const e315 = journal.entries.find((e) => e.tag === '0316_t693_licence_agreements');
     expect(e315).toBeDefined();
-    expect(e315!.idx).toBe(315);
-    expect(e315!.when).toBe(e312.when + 3 * 86_400_000);
+    expect(e315!.idx).toBe(316);
+    expect(e315!.when).toBe(e315prev.when + 86_400_000);
     expect(read('packages/db/migrations/0316_t693_licence_agreements.sql')).toMatch(/Hand-authored per ADR-012/);
   });
   it('gives the application role no INSERT on the agreement table and no DELETE on any of the three', () => {
