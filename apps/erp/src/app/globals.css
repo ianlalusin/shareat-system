@@ -1044,9 +1044,10 @@ html { scrollbar-gutter: stable; }
   }
 }
 
-/* UX batch §9: freeze table headers (default ON; the top-bar switch sets html[data-freeze-header]). overflow-x: clip (not auto) so the wrapper is no scroll box
-   and a header can pin to the page; below md tables are phone cards (no visible header), so this is md and up only. */
+/* UX batch §9: freeze table headers (default ON; the top-bar switch sets html[data-freeze-header]). The table keeps its own scroll box (sideways scroll stays) and
+   the box is bounded in height, so the header pins to the top of THAT box while the rows scroll under it. Short tables never reach the bound. md and up only:
+   below md tables are phone cards with no visible header. */
 @media (min-width: 768px) {
-  html:not([data-freeze-header='off']) [data-table-wrap] { overflow-x: clip; }
-  html:not([data-freeze-header='off']) [data-table-wrap] > table > thead > tr > th { position: sticky; top: 3.5rem; z-index: 10; }
+  html:not([data-freeze-header='off']) [data-table-wrap] { overflow: auto; max-height: calc(100dvh - 8rem); }
+  html:not([data-freeze-header='off']) [data-table-wrap] > table > thead > tr > th { position: sticky; top: 0; z-index: 10; }
 }

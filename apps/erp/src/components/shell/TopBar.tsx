@@ -57,6 +57,12 @@ export function TopBar({ signedInAs, showAppSwitch = false, freezeHeader = 'on',
         </button>
       </SignOutForm>
     </header>
+    {/* §6b: the same picker on the phone, in its own row under the header (44px select), same cookie. */}
+    {stores.length > 1 ? (
+      <div className="border-b border-neutral-200 bg-surface px-3 py-1 dark:border-neutral-800 md:hidden">
+        <HeaderStorePicker stores={stores} initialId={storeId} />
+      </div>
+    ) : null}
     </>
   );
 }
