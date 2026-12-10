@@ -57,18 +57,19 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       {rows.length === 0 ? (
         <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : 'Nothing to show here.'} />
       ) : (
-        <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-xl border border-surface-border">
           {rows.map((r) => (
             <li key={r.id}>
-              <Link href={`/inbox/${r.id}`} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 p-4 hover:bg-surface-muted">
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium">{customerLabel(r.displayName, r.externalUserId)}</span>
-                  <span className="block truncate text-sm text-muted">
+              <Link href={`/inbox/${r.id}`} className="flex min-h-11 items-center gap-x-3 px-3 py-1.5 hover:bg-surface-muted">
+                <span className="min-w-0 flex-1 truncate text-sm">
+                  <span className="font-semibold">{customerLabel(r.displayName, r.externalUserId)}</span>
+                  <span className="text-muted">
+                    {' '}
                     {r.lastDirection === 'out' ? 'You: ' : ''}
                     {r.lastBody ?? 'No message yet'}
                   </span>
                 </span>
-                <span className="text-sm text-muted">{r.storeName}</span>
+                <span className="hidden shrink-0 text-xs text-muted sm:inline">{r.storeName}</span>
                 <Badge tone={r.windowOpen ? (r.msLeft < 3 * 60 * 60 * 1000 ? 'warning' : 'success') : 'closed'} label={windowLabel(r.windowOpen, r.msLeft)} />
                 {r.status === 'done' && <Badge tone="closed" label="Done" />}
               </Link>
