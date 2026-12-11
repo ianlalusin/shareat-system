@@ -18,6 +18,8 @@ vi.mock('../src/app/admin/access-defaults/actions', () => ({
   applyToEveryoneAction: vi.fn(),
 }));
 
+vi.mock('../src/app/admin/users/actions', () => ({ resetPersonPermissionsAction: vi.fn(), setPersonPermissionAction: vi.fn() }));
+
 import { permissionSentence, roleTitle } from '../src/app/admin/permissions/sentence';
 import { JobTable } from '../src/app/admin/access-defaults/JobTable';
 import { ResetModal, RESET_EMPTY } from '../src/app/admin/permissions/ResetModal';
@@ -113,15 +115,14 @@ describe('the job table (rendered)', () => {
 });
 
 describe('the reset window (rendered)', () => {
-  const noop = vi.fn();
   const row = { key: 'p|block|b', label: 'Confirm receipt', where: 'Lipa', now: 'Off' as const, after: 'On' as const };
   it('empty states are the exact sentences, and render no form', () => {
     expect(RESET_EMPTY.person).toBe('Nothing to reset — this person has only what their jobs give.');
     expect(RESET_EMPTY.job).toBe('Nothing to reset — everyone in this job has exactly the job’s permissions.');
   });
   it('the trigger words are plain and carry no arrow', () => {
-    const p = renderToStaticMarkup(createElement(ResetModal, { rows: [row], action: noop, hidden: {}, mode: 'person' }));
-    const j = renderToStaticMarkup(createElement(ResetModal, { rows: [row], action: noop, hidden: {}, mode: 'job' }));
+    const p = renderToStaticMarkup(createElement(ResetModal, { rows: [row], hidden: {}, mode: 'person' }));
+    const j = renderToStaticMarkup(createElement(ResetModal, { rows: [row], hidden: {}, mode: 'job' }));
     expect(p).toContain('Reset to job defaults');
     expect(j).toContain('Apply to everyone in this job');
     expect(p + j).not.toMatch(/[→←↑↓▸▾]|&rarr;/);

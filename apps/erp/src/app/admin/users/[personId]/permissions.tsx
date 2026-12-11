@@ -13,7 +13,7 @@ import { loadPermissionRows } from '../../permissions/effective';
 import { permissionSentence, roleTitle } from '../../permissions/sentence';
 import { PersonTable, type PersonTableRow } from '../../permissions/PersonTable';
 import { ResetModal, type ResetRow } from '../../permissions/ResetModal';
-import { resetPersonPermissionsAction, setPersonPermissionAction } from '../actions';
+import { setPersonPermissionAction } from '../actions';
 import { withOrgPrincipal } from '../lib';
 
 export async function PermissionsSection({
@@ -86,7 +86,7 @@ export async function PermissionsSection({
           </p>
         </div>
         {canChange && (
-          <ResetModal mode="person" rows={resetRows} action={resetPersonPermissionsAction} hidden={{ personId, ...(storeId ? { storeId } : {}) }} />
+          <ResetModal mode="person" rows={resetRows} hidden={{ personId, ...(storeId ? { storeId } : {}) }} />
         )}
       </div>
       {isSelf && <p className="text-xs text-warning-ink">This is you. You cannot change your own permissions — ask another admin.</p>}

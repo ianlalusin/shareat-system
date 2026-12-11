@@ -2,7 +2,6 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { copyDefaultsAction, retireStorePositionAction, sameForEveryStoreAction } from './actions';
 import { defaultsAcrossStores, gridCapabilityGroups, gridDataForStore, parseOpenParams, storesForActor, withOrgPrincipal } from './lib';
 import { JobTable } from './JobTable';
-import { applyToEveryoneAction } from './actions';
 import { ResetModal } from '../permissions/ResetModal';
 import { jobResetRows } from '../permissions/job-reset';
 import { Page } from '@/components/shell/Page';
@@ -134,7 +133,7 @@ export default async function AccessDefaultsPage({
             <p className="text-sm text-muted">
               {job.name} at {storeName} · {job.holderCount} {job.holderCount === 1 ? 'person' : 'people'}
             </p>
-            <ResetModal mode="job" rows={reset.rows} action={applyToEveryoneAction} hidden={{ storeId, positionId: job.id }} />
+            <ResetModal mode="job" rows={reset.rows} hidden={{ storeId, positionId: job.id }} />
           </div>
           {reset.skipped > 0 && <p className="text-xs text-muted">{reset.skipped} {reset.skipped === 1 ? 'person' : 'people'} you may not change {reset.skipped === 1 ? 'is' : 'are'} not listed.</p>}
           <JobTable

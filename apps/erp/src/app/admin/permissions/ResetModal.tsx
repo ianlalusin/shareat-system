@@ -8,6 +8,8 @@
 import { useState } from 'react';
 import { ADMIN_BLOCK_CAPABILITY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
+import { applyToEveryoneAction } from '../access-defaults/actions';
+import { resetPersonPermissionsAction } from '../users/actions';
 import { Button, Checkbox, DialogActions, Field, FormGrid, FormModal, Input } from '@/components/ui';
 
 export interface ResetRow {
@@ -26,12 +28,10 @@ export const RESET_EMPTY = {
 
 export function ResetModal({
   rows,
-  action,
   hidden,
   mode,
 }: {
   rows: readonly ResetRow[];
-  action: (formData: FormData) => void | Promise<void>;
   hidden: Readonly<Record<string, string>>;
   mode: 'person' | 'job';
 }) {
@@ -51,47 +51,92 @@ export function ResetModal({
       {rows.length === 0 ? (
         <p className="text-sm text-muted">{RESET_EMPTY[mode]}</p>
       ) : (
-        <CheckedForm rules={ADMIN_BLOCK_CAPABILITY_RULES} action={action} className="space-y-4 text-sm">
-          {Object.entries(hidden).map(([k, v]) => (
-            <input key={k} type="hidden" name={k} value={v} />
-          ))}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="secondary" icon={null} onClick={() => setTicked(new Set(rows.map((r) => r.key)))}>
-              Select all
-            </Button>
-            <Button type="button" variant="secondary" icon={null} onClick={() => setTicked(new Set())}>
-              Select none
-            </Button>
-          </div>
-          <ul className="max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
-            {rows.map((r) => (
-              <li key={r.key} className="px-2">
-                <Checkbox
-                  name="item"
-                  value={r.key}
-                  checked={ticked.has(r.key)}
-                  onChange={(e) => flip(r.key, e.target.checked)}
-                  label={
-                    <span>
-                      {r.personName ? <span className="font-medium">{r.personName} — </span> : null}
-                      {r.label} — {r.where} — Now {r.now} — After {r.after}
-                    </span>
-                  }
-                />
-              </li>
-            ))}
-          </ul>
-          <FormGrid>
-            <Field size="L" label="Reason" hint="At least 8 characters. It goes in the activity log." rule={ADMIN_BLOCK_CAPABILITY_RULES.reason}>
-              <Input {...nativeAttrs(ADMIN_BLOCK_CAPABILITY_RULES.reason)} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full" />
-            </Field>
-          </FormGrid>
-          <DialogActions>
-            <Button type="submit" variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
-              {`Reset ${n} permission${n === 1 ? '' : 's'}`}
-            </Button>
-          </DialogActions>
-        </CheckedForm>
+        // Two literal forms, one per screen: the live-check guard (T-440) reads each action by name, so a prop-passed action would not be seen.
+        mode === 'person' ? (
+          <CheckedForm rules={ADMIN_BLOCK_CAPABILITY_RULES} action={resetPersonPermissionsAction} className="space-y-4 text-sm">
+                {Object.entries(hidden).map(([k, v]) => (
+                  <input key={k} type="hidden" name={k} value={v} />
+                ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="secondary" icon={null} onClick={() => setTicked(new Set(rows.map((r) => r.key)))}>
+                    Select all
+                  </Button>
+                  <Button type="button" variant="secondary" icon={null} onClick={() => setTicked(new Set())}>
+                    Select none
+                  </Button>
+                </div>
+                <ul className="max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
+                  {rows.map((r) => (
+                    <li key={r.key} className="px-2">
+                      <Checkbox
+                        name="item"
+                        value={r.key}
+                        checked={ticked.has(r.key)}
+                        onChange={(e) => flip(r.key, e.target.checked)}
+                        label={
+                          <span>
+                            {r.personName ? <span className="font-medium">{r.personName} — </span> : null}
+                            {r.label} — {r.where} — Now {r.now} — After {r.after}
+                          </span>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+                <FormGrid>
+                  <Field size="L" label="Reason" hint="At least 8 characters. It goes in the activity log." rule={ADMIN_BLOCK_CAPABILITY_RULES.reason}>
+                    <Input {...nativeAttrs(ADMIN_BLOCK_CAPABILITY_RULES.reason)} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full" />
+                  </Field>
+                </FormGrid>
+                <DialogActions>
+                  <Button type="submit" variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
+                    {`Reset ${n} permission${n === 1 ? '' : 's'}`}
+                  </Button>
+                </DialogActions>
+          </CheckedForm>
+        ) : (
+          <CheckedForm rules={ADMIN_BLOCK_CAPABILITY_RULES} action={applyToEveryoneAction} className="space-y-4 text-sm">
+                {Object.entries(hidden).map(([k, v]) => (
+                  <input key={k} type="hidden" name={k} value={v} />
+                ))}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="secondary" icon={null} onClick={() => setTicked(new Set(rows.map((r) => r.key)))}>
+                    Select all
+                  </Button>
+                  <Button type="button" variant="secondary" icon={null} onClick={() => setTicked(new Set())}>
+                    Select none
+                  </Button>
+                </div>
+                <ul className="max-h-72 divide-y divide-surface-border overflow-auto rounded-[14px] border border-surface-border">
+                  {rows.map((r) => (
+                    <li key={r.key} className="px-2">
+                      <Checkbox
+                        name="item"
+                        value={r.key}
+                        checked={ticked.has(r.key)}
+                        onChange={(e) => flip(r.key, e.target.checked)}
+                        label={
+                          <span>
+                            {r.personName ? <span className="font-medium">{r.personName} — </span> : null}
+                            {r.label} — {r.where} — Now {r.now} — After {r.after}
+                          </span>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
+                <FormGrid>
+                  <Field size="L" label="Reason" hint="At least 8 characters. It goes in the activity log." rule={ADMIN_BLOCK_CAPABILITY_RULES.reason}>
+                    <Input {...nativeAttrs(ADMIN_BLOCK_CAPABILITY_RULES.reason)} value={reason} onChange={(e) => setReason(e.target.value)} className="w-full" />
+                  </Field>
+                </FormGrid>
+                <DialogActions>
+                  <Button type="submit" variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
+                    {`Reset ${n} permission${n === 1 ? '' : 's'}`}
+                  </Button>
+                </DialogActions>
+          </CheckedForm>
+        )
       )}
     </FormModal>
   );
