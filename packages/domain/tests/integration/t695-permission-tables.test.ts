@@ -517,3 +517,36 @@ describe('F8 - a person with no store is refused in words (kills: raw error / si
     expect(msg(e2)).toBe('This person works at no store yet.');
   }, 120000);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// SECOND FIX JOB. Ruling 1: the job table is a door to the same escalation - switching a job default ON gives the permission to every holder of the job.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+describe('G1 - job-table escalation (kills: assertMayGiveCapability removed from setPositionDefault; removed from the all-stores form)', () => {
+  const defaults = (f: F, capability: Capability) =>
+    sql<{ id: string }[]>`select id from position_capability_defaults where position_id = ${f.cashierId} and capability = ${capability} and revoked_at is null`;
+
+  it('a manager hand-given grant_capability cannot turn ON, for a job, a permission they lack: refused, nothing written, no person_grants rows', async () => {
+    const f = await fixture('g1a');
+    const mgrId = await person(f.orgId, 'Mgr', 'manager', [f.A, f.B]);
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source) values (${mgrId}, 'grant_capability', ${f.superId}, 'grant')`;
+    const mgr = actor(f.orgId, mgrId);
+    expect(await asOrg(f.orgId, (tx) => heldCapabilities(tx, mgr, f.A)).then((h) => h.has(CAP3))).toBe(false);
+
+    const e = await asOrg(f.orgId, (tx) => setPositionDefault(tx, mgr, { positionId: f.cashierId, storeId: f.A, capability: CAP3, on: true })).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AuthorizationError);
+    expect(msg(e)).toBe(CANNOT_GIVE);
+    expect(await defaults(f, CAP3)).toHaveLength(0);
+    expect(await grants(f.yId, CAP3)).toHaveLength(0);
+    expect(await grants(f.xId, CAP3)).toHaveLength(0);
+
+    const e2 = await asOrg(f.orgId, (tx) => setPositionDefaultAllStores(tx, mgr, { positionId: f.cashierId, capability: CAP3, on: true })).catch((x: unknown) => x);
+    expect(e2).toBeInstanceOf(AuthorizationError);
+    expect(msg(e2)).toBe(CANNOT_GIVE);
+    expect(await defaults(f, CAP3)).toHaveLength(0);
+    expect(await grants(f.yId, CAP3)).toHaveLength(0);
+
+    // the admin (who holds it) still can; and switching OFF is never gated by this
+    await asOrg(f.orgId, (tx) => setPositionDefault(tx, f.admin, { positionId: f.cashierId, storeId: f.A, capability: CAP3, on: true }));
+    expect(await defaults(f, CAP3)).toHaveLength(1);
+  }, 120000);
+});

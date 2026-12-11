@@ -13,7 +13,7 @@
  * `authorize()` — it is a decision recorded as ROWS, applied by the ordinary grant mechanism
  * `authorize()` already understands.
  */
-import { authorize, type Actor, type Capability } from '@shareat/auth';
+import { assertMayGiveCapability, authorize, type Actor, type Capability } from '@shareat/auth';
 import {
   CAPABILITIES,
   CAPABILITY_SCOPE,
@@ -357,6 +357,8 @@ export async function setPositionDefault(
   // nobody today is a real change, and "Nothing changed" over it would be a lie about the rows.
   let wroteDefault = false;
   if (input.on) {
+    // T-695 fix ruling 1: switching a job default ON gives that permission to every holder of the job, so the actor must hold it AT this store (and any super-admin-only rule) - before any write.
+    await assertMayGiveCapability(tx, actor, input.capability, input.storeId);
     const existing = await positionDefaultsRepo.findActiveDefault(tx, {
       positionId: input.positionId,
       storeId: input.storeId,
@@ -417,6 +419,8 @@ export async function setPositionDefaultAllStores(
   const [position] = await employmentRepo.getPositionsByIds(tx, actor.orgId, [input.positionId]);
   if (!position) throw new PositionDefaultError(`Position ${input.positionId} does not exist in this organisation.`);
   if (position.storeId !== null) throw new PositionDefaultError(`'${position.name}' belongs to one store, so it has no all-stores setting.`);
+  // T-695 fix ruling 1 (all-stores form): turning ON needs the permission at EVERY active store, checked once before the first write.
+  if (input.on) await assertMayGiveCapability(tx, actor, input.capability, null);
   let affected = 0;
   let skippedSelf = false;
   let storesWritten = 0;
