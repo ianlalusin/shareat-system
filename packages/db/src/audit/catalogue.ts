@@ -104,6 +104,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('rename_item', 'stock', 'normal', 'org', 'items', 'T-391'),
   // T-453 (DEF-728): the three T-443 catalogue writes that were unaudited.
   def('item.variant_set', 'stock', 'normal', 'org', 'items', 'T-453'),
+  def('item.sellability_set', 'stock', 'normal', 'store', 'store_item_sellability', 'T-696'),
   // T-502 S1/S2: other names for an item, and the item's default expense category.
   def('item_alias.added', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
   def('item_alias.removed', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
