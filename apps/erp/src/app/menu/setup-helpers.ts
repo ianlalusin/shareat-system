@@ -52,7 +52,8 @@ export type SetupCode =
   | 'no_flavours_ticked'
   | 'category_retired'
   | 'no_hours_price'
-  | 'not_sold_here';
+  | 'not_sold_here'
+  | 'no_menu_row';
 
 export interface SetupProblem {
   code: SetupCode;
@@ -172,17 +173,30 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
   return out;
 }
 
+/**
+ * T-696 R4: a stock item ticked "Sold à la carte" at this store that no menu variant depletes yet. It has no menu item, so none of the codes above apply (no kitchen
+ * station, no price...): the ONE thing to do is add it to the menu, and the row then shows the normal codes.
+ */
+export const NO_MENU_ROW_WORDS = 'Not on the menu yet. Add it to the menu, then set the price and the kitchen.';
+export function noMenuRowProblems(storeId: string): SetupProblem[] {
+  return [{ code: 'no_menu_row', words: NO_MENU_ROW_WORDS, fixHref: tab(storeId, 'items'), info: false }];
+}
+const isVirtual = (problems: readonly SetupProblem[]): boolean => problems.some((p) => p.code === 'no_menu_row');
+
 /** "Ready" = nothing in the list stops it working (information lines do not count). */
 export const isReady = (problems: readonly SetupProblem[]): boolean => problems.every((p) => p.info);
 
-/** The count a tab shows: rows that are ON and not ready. An off row is off on purpose; it is flagged only when switched on. */
+/**
+ * The count a tab shows: rows that are ON and not ready. An off row is off on purpose; it is flagged only when switched on.
+ * T-696: a "Not on the menu yet" row is never on and always needs setup, so it counts.
+ */
 export function needsSetupCount(rows: readonly { on: boolean; problems: readonly SetupProblem[] }[]): number {
-  return rows.filter((r) => r.on && !isReady(r.problems)).length;
+  return rows.filter((r) => (r.on || isVirtual(r.problems)) && !isReady(r.problems)).length;
 }
 
 export type RowStatus = 'off' | 'needs_setup' | 'ready';
 export function rowStatus(on: boolean, problems: readonly SetupProblem[]): RowStatus {
-  if (!on) return 'off';
+  if (!on) return isVirtual(problems) ? 'needs_setup' : 'off';
   return isReady(problems) ? 'ready' : 'needs_setup';
 }
 

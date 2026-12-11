@@ -8,6 +8,7 @@ import { itemsRepo, menuRepo, stockLedgerRepo } from '@shareat/db';
 import { loadStoreSells, markSoldOut, setOnlinePriceRuleBatch, setMenuOffer } from '@shareat/domain';
 
 import { loadFlavours, loadItems } from '../../src/app/menu/items-data';
+import { itemMatchesShow } from '../../src/app/menu/items-helpers';
 import { asOrg, cast, rawItem, rawRule, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
 
 afterAll(async () => {
@@ -70,15 +71,16 @@ describe('T-672 S4 loadItems - the list\'s scope', () => {
     expect(row.status).toBe('needs_setup');
   });
 
-  it('a wrong link that is OFF is hidden, not flagged; a no-stock item is left out [kills: listing every off item]', async () => {
+  it('a wrong link that is OFF stays in the data as notSoldHere (the default list hides it, the "Not sold here" chip shows it); a no-stock item is left out [kills: dropping an unticked row so the chip is empty / listing a no-stock item]', async () => {
     const c = await cast('s4-off');
     const neither = await stockItem(c, 'Mystery', { retail: false, wholesale: false });
     await directItem(c, 'Mystery drink', neither, null);
     const noStock = await rawItem(c, 'a_la_carte', 'Service');
     await rawRule(c, noStock.variantId);
     const { data } = await load(c);
-    expect(data.items).toEqual([]);
-    expect(data.leftOut).toBe(2); // the off wrong link now counts too (off_and_not_retail)
+    expect(data.items.map((r) => ({ name: r.name, on: r.on, notSoldHere: r.notSoldHere, status: r.status }))).toEqual([{ name: 'Mystery drink', on: false, notSoldHere: true, status: 'off' }]);
+    expect(data.items.filter((r) => itemMatchesShow(r, 'all'))).toEqual([]); // hidden from the default list
+    expect(data.leftOut).toBe(1); // only the no-stock item is left out
   });
 
   it('carries the add-on flag, today\'s sold-out mark, and the online price as a rule with its amount [kills: flags read wrong / online not loaded]', async () => {

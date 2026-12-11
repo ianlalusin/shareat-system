@@ -8,7 +8,7 @@
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { Button, Checkbox, Dialog, Segmented, Select, Switch } from '@/components/ui';
 import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
-import { addonFlagAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
+import { addToMenuAction, addonFlagAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
 import type { RowResult } from './package-actions';
 import { batchPreview, itemsWords, ruleFromFields, ruleToFields, type PreviewRow, type RuleFields } from './items-helpers';
 import type { OnlineView } from './online-data';
@@ -181,6 +181,29 @@ export function AddonSwitch({ itemId, name, on, lockedBecause }: { itemId: strin
       <Switch on={on} label={`${name} is an add-on`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** T-696 R4b: the "Add to the menu" button of a "Not on the menu yet" row. The row disappears (the page redraws) once the item is on the menu; a refusal is said under the button. */
+export function AddToMenuButton({ storeId, stockItemId, name }: { storeId: string; stockItemId: string; name: string }) {
+  const { pending, error, run } = useAnswer();
+  const add = (): void => {
+    const fd = new FormData();
+    fd.set('storeId', storeId);
+    fd.set('itemId', stockItemId);
+    run(() => addToMenuAction(fd));
+  };
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Button type="button" variant="secondary" icon={null} disabled={pending} aria-label={`Add ${name} to the menu`} onClick={add}>
+        {pending ? 'Adding...' : 'Add to the menu'}
+      </Button>
+      {error && (
+        <p role="alert" className="max-w-72 text-xs text-danger">
           {error}
         </p>
       )}

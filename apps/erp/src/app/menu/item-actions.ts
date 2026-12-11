@@ -6,7 +6,7 @@
  * older page refuse exactly the same people. Each returns a result the row shows in words; `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { addFlavour, clearSoldOutForRow, editFlavour, editMenuItem, markSoldOut, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
+import { addFlavour, addStockItemToMenu, clearSoldOutForRow, editFlavour, editMenuItem, markSoldOut, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
 import { menuRepo, refuse } from '@shareat/db';
 import { can } from '@shareat/auth';
 import { assertFieldRules } from '@shareat/domain';
@@ -90,6 +90,25 @@ export async function addonFlagAction(fd: FormData): Promise<RowResult> {
     return fail(err);
   }
   return done(on ? 'Now an add-on: a server can add it to a table from the phone.' : 'No longer an add-on.');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Not on the menu yet (T-696 R4b)
+// ---------------------------------------------------------------------------------------------------------------------
+/**
+ * "Add to the menu": one ticked stock item becomes one à la carte item with one variant and one direct stock rule, NOT switched on and with no price. The gate is INSIDE the
+ * domain (`set_menu_price` at the store, which also enforces the held store); the button is only a courtesy for people who hold it.
+ */
+export async function addToMenuAction(fd: FormData): Promise<RowResult> {
+  const actor = await requireActor(PATH);
+  try {
+    const storeId = needId(field(fd, 'storeId'));
+    const itemId = needId(field(fd, 'itemId'));
+    await withOrgPrincipal(actor.orgId, (tx) => addStockItemToMenu(tx, actor, { storeId, itemId }));
+  } catch (err) {
+    return fail(err);
+  }
+  return done('Added to the menu. Now set its price and kitchen station, then switch it on.');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
