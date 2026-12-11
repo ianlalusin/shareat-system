@@ -148,8 +148,10 @@ export async function setPersonPermission(tx: Tx, actor: Actor, input: SetPerson
     await bumpTabletsFor(tx, actor.orgId, input.personId, grantAt.storeId);
   }
   // Ruling 3+4: once the switch is off for "all stores", or the permission is back on at any one store, the person's remaining blocks for it are no longer an all-stores decision.
-  if (scope === 'store' && input.on) await personCapabilityBlocksRepo.stripAllStoresMarker(tx, actor.orgId, input.personId, cap, actor.personId);
-  return { changed: lifts.length + revokes.length + blocksTo.length + (grantAt ? 1 : 0) };
+  // Fix ruling 4: only when the ON actually changed something - a no-op ON here leaves the other stores' marked blocks marked.
+  const changed = lifts.length + revokes.length + blocksTo.length + (grantAt ? 1 : 0);
+  if (scope === 'store' && input.on && changed > 0) await personCapabilityBlocksRepo.stripAllStoresMarker(tx, actor.orgId, input.personId, cap, actor.personId);
+  return { changed };
 }
 
 export interface ResetItem {

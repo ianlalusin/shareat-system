@@ -587,3 +587,18 @@ describe('G3 - stripAllStoresMarker keeps the original blocked_at and setter, th
     }
   }, 120000);
 });
+
+// Ruling 4: only an ON that changed something strips the markers.
+describe('G4 - a no-op ON here leaves the other stores\' marked blocks marked (kills: strip not conditional on changed > 0)', () => {
+  it('Lipa already holds it; switching it on at Lipa again changes nothing, so Malvar stays an all-stores block', async () => {
+    const f = await fixture('g4');
+    await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
+    const atA = (await blocks(f.xId)).find((r) => r.store_id === f.A)!;
+    await asOrg(f.orgId, (tx) => unblockCapabilityAsActor(tx, f.admin, { blockId: atA.id, reason: 'Back to the job defaults' })); // lifted by hand: no strip
+    const r = await setP(f, f.admin, f.xId, { where: 'here', on: true });
+    expect(r.changed).toBe(0);
+    const left = await blocks(f.xId);
+    expect(left.map((b) => b.store_id)).toEqual([f.B]);
+    expect(left[0]!.reason.startsWith(ALL_STORES_PREFIX)).toBe(true);
+  }, 120000);
+});
