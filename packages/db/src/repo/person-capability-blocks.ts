@@ -231,7 +231,7 @@ export async function stripAllStoresMarker(tx: Tx, orgId: string, personId: stri
       blockedBy: b.blockedBy,
       blockedAt: b.blockedAt,
     });
-    if (!r.wrote) throw new Error(`stripAllStoresMarker: the block for ${capability} at ${b.storeId ?? 'the organisation'} could not be written again`);
+    if (!r.wrote) throw refuse(`stripAllStoresMarker: the block for ${capability} at ${b.storeId ?? 'the organisation'} could not be written again`, 'That change could not be saved. Nothing was changed - please try again.');
     await auditLogRepo.append(tx, orgId, {
       actorPersonId: liftedBy,
       action: 'capability.blocked',

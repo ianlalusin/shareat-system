@@ -691,7 +691,7 @@ export async function assertMayGiveCapability(tx: Tx, actor: Actor, capability: 
   for (const storeId of where) {
     if (!(await can(tx, actor, capability, storeId ? { storeId } : {}))) {
       throw new AuthorizationError(
-        `grantCapability: the actor does not hold that capability themselves${storeId ? ` at store ${storeId}` : ''}`,
+        storeId ? 'grantCapability: the actor does not hold that capability themselves at that store' : 'grantCapability: the actor does not hold that capability themselves',
         'grant_capability',
         sentence,
       );
