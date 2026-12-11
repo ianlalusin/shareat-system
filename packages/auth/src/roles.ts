@@ -35,7 +35,7 @@ import {
   type Capability,
 } from './capabilities';
 import type { Role } from './capabilities';
-import { authorize, AuthorizationError, heldCapabilities, type Actor } from './authorize';
+import { authorize, AuthorizationError, can, heldCapabilities, type Actor } from './authorize';
 
 
 export interface AssignRoleInput {
@@ -673,9 +673,29 @@ export async function assertMayGiveCapability(tx: Tx, actor: Actor, capability: 
       throw new AuthorizationError('grantCapability: a super-admin-only capability, and the actor holds no super-admin authority', 'grant_capability', sentence);
     }
   }
-  const held = await heldCapabilities(tx, actor, atStoreId ?? undefined);
-  if (!held.has(capability)) {
-    throw new AuthorizationError('grantCapability: the actor does not hold that capability themselves', 'grant_capability', sentence);
+  // T-695 fix ruling 2 - store-TRUE. Giving X at store S needs the actor to hold X AT S (`can` is `authorize()`'s own decision: a grant at another store does not count, a block at S means not held).
+  // Giving a store-level X for ALL stores (no store named) needs it at EVERY active store the grant would reach. A super admin always passes. `heldCapabilities` is untouched for its other callers.
+  const role = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+  if (role?.role === 'super_admin' && role.accountStatus === 'active') return;
+  const where: Array<string | undefined> = atStoreId
+    ? [atStoreId]
+    : CAPABILITY_SCOPE[capability] === 'store'
+      ? await accessRepo.activeStoreIdsForOrg(tx, actor.orgId)
+      : [undefined];
+  if (where.length === 0) {
+    if (!(await heldCapabilities(tx, actor)).has(capability)) {
+      throw new AuthorizationError('grantCapability: the actor does not hold that capability themselves', 'grant_capability', sentence);
+    }
+    return;
+  }
+  for (const storeId of where) {
+    if (!(await can(tx, actor, capability, storeId ? { storeId } : {}))) {
+      throw new AuthorizationError(
+        `grantCapability: the actor does not hold that capability themselves${storeId ? ` at store ${storeId}` : ''}`,
+        'grant_capability',
+        sentence,
+      );
+    }
   }
 }
 
