@@ -16,7 +16,7 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - name must contain "_test".`);
 
-import { transaction, APP_ROLE, accessRepo, type Tx } from '@shareat/db';
+import { transaction, APP_ROLE, accessRepo, personCapabilityBlocksRepo, type Tx } from '@shareat/db';
 import {
   authorize,
   AuthorizationError,
@@ -548,5 +548,42 @@ describe('G1 - job-table escalation (kills: assertMayGiveCapability removed from
     // the admin (who holds it) still can; and switching OFF is never gated by this
     await asOrg(f.orgId, (tx) => setPositionDefault(tx, f.admin, { positionId: f.cashierId, storeId: f.A, capability: CAP3, on: true }));
     expect(await defaults(f, CAP3)).toHaveLength(1);
+  }, 120000);
+});
+
+// Ruling 3: stripAllStoresMarker rewrites a block - the original date and setter stay, a write that did not happen is a throw (and a rollback), and the rewrite leaves an audit row.
+describe('G3 - stripAllStoresMarker keeps the original blocked_at and setter, throws on a missed write, audits (kills: blockedAt/blockedBy not passed; wrote check removed; audit removed)', () => {
+  it('the remaining marked block keeps its date and setter, and one capability.blocked audit row says it was unmarked', async () => {
+    const f = await fixture('g3a');
+    await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
+    const before = await sql<{ store_id: string; blocked_at: Date; blocked_by: string }[]>`select store_id, blocked_at, blocked_by from person_capability_blocks where person_id = ${f.xId} and capability = ${CAP} and lifted_at is null and store_id = ${f.B}`;
+    const auditBefore = (await auditRows(f.orgId, 'capability.blocked')).length;
+    await setP(f, f.admin, f.xId, { where: 'here', on: true }); // back on at Lipa: Malvar's block is rewritten without the marker
+    const after = await sql<{ store_id: string; blocked_at: Date; blocked_by: string; reason: string }[]>`select store_id, blocked_at, blocked_by, reason from person_capability_blocks where person_id = ${f.xId} and capability = ${CAP} and lifted_at is null and store_id = ${f.B}`;
+    expect(after).toHaveLength(1);
+    expect(after[0]!.reason.startsWith(ALL_STORES_PREFIX)).toBe(false);
+    expect(after[0]!.blocked_at.getTime()).toBe(before[0]!.blocked_at.getTime());
+    expect(after[0]!.blocked_by).toBe(before[0]!.blocked_by);
+    const rows = (await auditRows(f.orgId, 'capability.blocked')).slice(auditBefore);
+    expect(rows.some((r) => r.entity_id === f.xId && (r.after as { atStoreId?: string }).atStoreId === f.B && (r.after as { reason?: string }).reason === WHY)).toBe(true);
+  }, 120000);
+
+  it('a rewrite that writes nothing throws, and the lift is rolled back with it', async () => {
+    const f = await fixture('g3b');
+    const fn = `t695_skip_${Date.now()}`;
+    await sql.unsafe(`create function ${fn}() returns trigger language plpgsql as $$ begin if new.reason like '%SKIPME%' and new.reason not like '[all stores]%' then return null; end if; return new; end $$`);
+    await sql.unsafe(`create trigger ${fn} before insert on person_capability_blocks for each row execute function ${fn}()`);
+    try {
+      await sql`insert into person_capability_blocks (org_id, person_id, capability, store_id, reason, blocked_by) values (${f.orgId}, ${f.xId}, ${CAP}, ${f.B}, ${ALL_STORES_PREFIX + 'Handled the drawer SKIPME'}, ${f.superId})`;
+      const e = await asOrg(f.orgId, (tx) => personCapabilityBlocksRepo.stripAllStoresMarker(tx, f.orgId, f.xId, CAP, f.adminId)).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(Error);
+      expect((e as Error).message).toMatch(/could not be written again/);
+      const live = await blocks(f.xId);
+      expect(live).toHaveLength(1);
+      expect(live[0]!.reason.startsWith(ALL_STORES_PREFIX)).toBe(true); // the lift rolled back
+    } finally {
+      await sql.unsafe(`drop trigger if exists ${fn} on person_capability_blocks`);
+      await sql.unsafe(`drop function if exists ${fn}()`);
+    }
   }, 120000);
 });
