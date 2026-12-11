@@ -512,8 +512,8 @@ const DYNAMIC_BUTTONS: Record<string, number> = {
   'expenses/recurring/page.tsx': 1,
   // T-640 (BOSS approved 26 Nov 2026): the Move earlier / Move later buttons of the AI model order share one MoveForm that takes the label as a prop. T-642: MoveForm moved with the numbered cards into FallbackOrder.tsx.
   'settings/ai-hub/FallbackOrder.tsx': 1,
-  // T-695: the reset window's primary button says how many it will reset ("Reset 3 permissions"); the count is the only part that is not a literal.
-  'admin/permissions/ResetModal.tsx': 1,
+  // T-695: the reset window's primary button says how many it will reset ("Reset 3 permissions"), once per form (the person form and the job form are two literal forms for the live-check guard).
+  'admin/permissions/ResetModal.tsx': 2,
 };
 describe('G8b: dynamic-label buttons are an explicit list', () => {
   it('equals DYNAMIC_BUTTONS', () => {
