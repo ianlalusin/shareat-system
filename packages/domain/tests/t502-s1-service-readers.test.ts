@@ -67,12 +67,15 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'packages/db/src/repo/deliveries.ts': 'STOCK',
   'packages/db/src/repo/findings.ts': 'STOCK',
   'packages/db/src/repo/items.ts': 'STOCK',
+  'packages/db/src/repo/menu.ts': 'STOCK', // T-696: the Menu a la carte list of stock items excludes kind 'service' (no stock, no recipe)
   'packages/db/src/repo/production.ts': 'STOCK',
   'packages/db/src/repo/stock-usage.ts': 'STOCK',
   'packages/domain/src/commissary/transfer.ts': 'ACCOUNT',
   'packages/domain/src/commissary/discrepancy.ts': 'ACCOUNT',
   'packages/domain/src/cutover/opening-stock.ts': 'ACCOUNT',
   'packages/domain/src/items/index.ts': 'LABEL',
+  'packages/domain/src/items/ticks.ts': 'LABEL', // T-696: refuses the buy tick on a service; writes flags only, never stock or ledger
+  'packages/domain/src/menu/add-from-stock.ts': 'STOCK', // T-696: a service item is refused on the add-to-menu path (no stock to take off)
   'packages/domain/src/items/import.ts': 'LABEL', // T-502 S4: validates kind/unit on a CSV row and creates purchasable items only; never stocks or posts
   'packages/domain/src/production/slicer-pay.ts': 'STOCK', // T-635: a slicer rate may only name a sliced product (a service item never reaches it)
   'packages/domain/src/stock/usage-post-core.ts': 'ACCOUNT',
@@ -86,6 +89,7 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'apps/erp/src/app/inventory/production/page.tsx': 'STOCK',
   'apps/erp/src/app/inventory/returns/page.tsx': 'STOCK',
   'apps/erp/src/app/items/actions.ts': 'LABEL',
+  'apps/erp/src/app/items/at-store/rows.ts': 'LABEL', // T-696: the tick table marks a service row (no buy tick); presentation only
   'apps/erp/src/app/items/family.ts': 'LABEL',
   'apps/erp/src/app/items/lib.ts': 'LABEL',
   'apps/erp/src/app/items/page.tsx': 'LABEL',

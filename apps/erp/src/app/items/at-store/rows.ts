@@ -2,7 +2,7 @@
  * T-696 - the rows of "Items at this store": pure (no database, no React), so the page, the client table and the tests share one definition
  * of "what this store answers", "differs from the company default" and each chip.
  */
-import { arrangeFamilies } from '../family';
+import { arrangeFamilies } from '../arrange-families';
 
 export type TickFlag = 'purchasable' | 'retail' | 'wholesale';
 export const TICK_FLAGS: readonly TickFlag[] = ['purchasable', 'retail', 'wholesale'];
