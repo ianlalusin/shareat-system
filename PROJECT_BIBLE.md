@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1866` 13. Decision log
-- `1867–1886` 14. Amendment protocol
-- `1887–1891` 15. Engineering standards — the industry practices this project follows
-  - `1892–1897` 15.1 Build order: walking skeleton first
-  - `1898–1909` 15.2 Golden-master testing — the most important practice here
-  - `1910–1918` 15.3 Strangler Fig, not big-bang cutover
-  - `1919–1923` 15.4 No dual-write
-  - `1924–1932` 15.5 Expand/contract migrations
-  - `1933–1941` 15.6 Observability from day zero, not later
-  - `1942–1946` 15.7 CI gates
-  - `1947–1951` 15.8 Backups and a tested restore
-  - `1952–1956` 15.9 Twelve-Factor config
-  - `1957–1964` 15.10 Append-only ledgers — but not event sourcing
-  - `1965–1969` 15.11 Defence in depth
-  - `1970–1998` 15.12 Skills are lenses, not assurance
-  - `1999–2005` 15.13 Reconciliation is a permanent feature
-- `2006–2010` 16. The accounting spine
-  - `2011–2042` 16.0 What we are actually fixing — the diagnosis
-  - `2043–2086` 16.1 The ten invariants — non-negotiable
-  - `2087–2101` 16.2 The oracle: how "correct" is tested
-  - `2102–2123` 16.3 The model — header + lines, not legs
-  - `2124–2143` 16.4 Deliberately simpler than ERPNext
-  - `2144–2213` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2214–2238` 16.6 What v1 already gets right — preserve the intent
-  - `2239–2260` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2261–2275` 16.8 What v1's accounting already gets right
-  - `2276–2319` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2320–2370` 16.10 Posting patterns — one canonical pattern per business event
-  - `2371–2403` 16.11 Inventory's accounting integration
+- `1350–1868` 13. Decision log
+- `1869–1888` 14. Amendment protocol
+- `1889–1893` 15. Engineering standards — the industry practices this project follows
+  - `1894–1899` 15.1 Build order: walking skeleton first
+  - `1900–1911` 15.2 Golden-master testing — the most important practice here
+  - `1912–1920` 15.3 Strangler Fig, not big-bang cutover
+  - `1921–1925` 15.4 No dual-write
+  - `1926–1934` 15.5 Expand/contract migrations
+  - `1935–1943` 15.6 Observability from day zero, not later
+  - `1944–1948` 15.7 CI gates
+  - `1949–1953` 15.8 Backups and a tested restore
+  - `1954–1958` 15.9 Twelve-Factor config
+  - `1959–1966` 15.10 Append-only ledgers — but not event sourcing
+  - `1967–1971` 15.11 Defence in depth
+  - `1972–2000` 15.12 Skills are lenses, not assurance
+  - `2001–2007` 15.13 Reconciliation is a permanent feature
+- `2008–2012` 16. The accounting spine
+  - `2013–2044` 16.0 What we are actually fixing — the diagnosis
+  - `2045–2088` 16.1 The ten invariants — non-negotiable
+  - `2089–2103` 16.2 The oracle: how "correct" is tested
+  - `2104–2125` 16.3 The model — header + lines, not legs
+  - `2126–2145` 16.4 Deliberately simpler than ERPNext
+  - `2146–2215` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2216–2240` 16.6 What v1 already gets right — preserve the intent
+  - `2241–2262` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2263–2277` 16.8 What v1's accounting already gets right
+  - `2278–2321` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2322–2372` 16.10 Posting patterns — one canonical pattern per business event
+  - `2373–2405` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1863,6 +1863,8 @@ just a patch.**
 | 530 | 2026-12-10 | **ONE PERMISSIONS TABLE PER PERSON, AND THE JOB PAGE APPLIES DEFAULTS TO EVERYONE IN A JOB (T-695).** One table per person for the store picked in the top bar: Permission / This store / All stores / What it means, with a reason box that appears only for an exception (a box unticked against the job default). A "Reset to job defaults" button opens a modal listing every affected permission with its current and after-reset state; the admin can untick rows; the batch applies all-or-nothing. Access defaults is rebuilt the same way per job, with "Apply to everyone in this job" (per-person modal). Global (job) permissions mirror the person table 1:1; a person exception wins over the job default for that person only. No self-edit, rank rules apply, every change audited with a batch id, POS refreshes. Spec: `docs/tasks/695-one-permissions-table.md`. | Ian, 10 Dec. Builds on row 527. | Yes. A person exception can be removed, and the job default applies again. Every change is audited. |
 | 531 | 2026-12-10 | **THE ITEMS TICK SCREEN, AND "SOLD À LA CARTE" STAYS ON THE ITEM (T-696).** A new screen lists items for the store picked in the top bar with three ticks: Bought from supplier, Sold à la carte, Sold to other stores (BOTH our own branches and franchise/licensee/outside buyers). Data already exists: `items.is_purchasable` / `sellable_retail` / `sellable_wholesale` (org default) + `store_item_sellability` (per-store override, NULL = use org default). **Reverses the T-401 note that `sellable_retail` retires once POS v2 reads the menu:** the à la carte tick STAYS so items live on one page; ticking it makes the item appear automatically on that store's Menu (à la carte) as a "Needs setup" row where price, availability and kitchen are set; the Menu owns those settings, the item screen owns only the tick. Spec owed (next session). | Ian, 10 Dec: items live on one page. The Menu owns price, availability and kitchen; the item screen owns only the tick. | Yes. Unticking hides the item from the Menu and never deletes history. |
 | 532 | 2026-12-10 | **FACE CLOCK-IN AUDIT FIXES; THE TABLET WRITES TO THE PRIVATE BUCKET BY A NAME THE SERVER GIVES IT (T-659 S4, MIGRATION 0315).** The tablet uploads selfies by a name the server gives it. Ruled by BOSS: the clock layout reads `FIREBASE_STORAGE_BUCKET` on the server and passes it to the tablet; blank or equal to the public bucket = photo capture off, PIN clock-in still works. This is a deliberate exception to the `env.ts` "server-only" note: the terminal must WRITE there; `storage.rules` allow create only for a NEW object (`resource == null`) and deny every read. Deferred face events are quarantined after 24 h (`face_deferred_too_long`, migration 0315) so they cannot starve the relay; the intake photo is deleted only after commit. Storage rules are tested on the emulator in CI (`firebase-rules.yml`). Live use at Lipa waits for Ian to deploy the rules and calibrate the camera. PR #466. | The Sonnet audit found the tablet uploaded selfies through the PUBLIC default bucket. | Yes for the code (revert the PR). The rules change is a deploy step Ian controls. |
+
+| 534 | 2026-12-11 | **ADMIN BYPASS ON CHANNEL SETTLEMENTS (T-698).** Ian, 10 Dec 2026: an administrator may book a later channel-settlement day before the earlier days are decided, with a written reason, saved, shown to the owner and audited (the salary-advance "why go past a limit" discipline). Ruled by BOSS: (1) the capability is the existing `override_period_lock` (admin and super only; no new capability, no migration); (2) the bypass skips ONLY the `earlier_day_open` hold and ONLY when the day balances to exactly ₱0.00 on its own after its sales correction (Ian: "keep the ₱0 limit"), because the settlement clears against the channel's whole 1220 balance and an out-of-order day with a gap would put it on the wrong day (design Decision 9); every other blocker still applies; (3) the reason (≥ 8 characters) is kept in the existing `settlement_day_lines.decision_reason` of the booked day as `[Admin bypass] <reason>` (null on a booked day until now); (4) shown on the review list and the day detail as "Booked before earlier days: <reason> — <admin>, <date>"; (5) audit `settlement_day.booked_out_of_order` (money, high) in the same transaction, with the skipped earlier days and `differenceZero: true`; (6) posting unchanged, one POSTING-PATTERNS example `channel_settlement.admin_bypass_balanced_day`. Built in `approveDay` (`adminBypass: { reason }`); without it the behaviour is unchanged. |
 
 ## 14. Amendment protocol
 
