@@ -348,7 +348,7 @@ function DayRows({
           <Badge tone={state.tone} label={state.label} className="whitespace-nowrap" />
           <div className="mt-1 whitespace-nowrap text-xs text-muted">{paidWord(row.paidState)}</div>
           {row.bookedEarly ? (
-            <div className="mt-1 max-w-64 whitespace-normal text-xs text-warning-ink">
+            <div className="mt-2 max-w-64 whitespace-normal text-xs text-warning-ink">
               Booked before earlier days: {row.bookedEarly.reason} — {row.bookedEarly.byName}
             </div>
           ) : null}

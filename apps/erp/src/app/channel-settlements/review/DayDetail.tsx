@@ -16,7 +16,7 @@ import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Badge, Banner, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import type { LoanOption } from '../lib';
-import { adminBypassAction, approveDayAction, bookChargeAction, overrideLoanAllocationAction, rejectDayAction, reopenDayAction } from './actions';
+import { approveDayAction, bookChargeAction, overrideLoanAllocationAction, rejectDayAction, reopenDayAction } from './actions';
 import { RejectReasonHint } from './RejectReasonHint';
 import { bookedAsWord, chargeStateWord, differenceWords, earlierChargeWord, isNonZero, printedItemWords, loanLineDetails, loanWord, noteText, ordersHint, otherKindWord, platformWord, shortDate, stateWord, type ReviewFilterValues } from './words';
 
@@ -368,12 +368,13 @@ export function DayDetail({
                   description="Book this day now, before the earlier days of this channel are decided. The books allow it only when this day balances to exactly ₱0.00 on its own."
                   size="md"
                 >
-                  <CheckedForm rules={SETTLEMENT_ADMIN_BYPASS_RULES} action={adminBypassAction} className="space-y-3 text-sm [&>p[role=status]]:hidden">
+                  <CheckedForm rules={SETTLEMENT_ADMIN_BYPASS_RULES} action={approveDayAction} className="space-y-4 text-sm [&>p[role=status]]:hidden">
                     <input type="hidden" name="lineId" value={detail.lineId} />
+                    <input type="hidden" name="adminBypass" value="1" />
                     <FilterFields filters={filters} />
-                    <div className="space-y-1">
+                    <div className="space-y-2">
                       <h4 className="font-medium">Earlier days still waiting</h4>
-                      <ul className="list-disc space-y-0.5 pl-4">
+                      <ul className="list-disc space-y-2 pl-4">
                         {(detail.earlierOpenDays ?? []).map((d) => (
                           <li key={`${d.date}-${d.state}`}>
                             {shortDate(d.date)}: {d.state === 'pending' ? 'a file is waiting for a decision' : 'staff recorded sales but no file is uploaded'}
@@ -385,7 +386,7 @@ export function DayDetail({
                       Difference between the file and what staff recorded: <strong>{detail.difference === null ? 'not known yet' : peso(detail.difference)}</strong>. When you book, the day&apos;s sales are
                       first made to match the file. The books then check that the payout leaves a difference of exactly ₱0.00. If it does not, nothing is booked.
                     </p>
-                    <FormGrid layout="fields">
+                    <FormGrid>
                       <Field label="Why are you booking this day first?" size="L" rule={SETTLEMENT_ADMIN_BYPASS_RULES.reason}>
                         <Textarea {...nativeAttrs(SETTLEMENT_ADMIN_BYPASS_RULES.reason)} className="w-full" />
                       </Field>

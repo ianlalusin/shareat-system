@@ -10,7 +10,7 @@ import type { ReviewDayDetail } from '@shareat/domain';
  */
 vi.mock('../src/app/channel-settlements/review/actions', () => {
   const noop = async (): Promise<void> => undefined;
-  return { approveDayAction: noop, bookChargeAction: noop, rejectDayAction: noop, reopenDayAction: noop, overrideLoanAllocationAction: noop, adminBypassAction: noop };
+  return { approveDayAction: noop, bookChargeAction: noop, rejectDayAction: noop, reopenDayAction: noop, overrideLoanAllocationAction: noop };
 });
 vi.mock('@/lib/flash', () => ({ redirectWithFlash: async () => undefined }));
 

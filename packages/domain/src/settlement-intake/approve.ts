@@ -164,7 +164,7 @@ export async function approveDay(
         reason: capAuditText(bypassReason),
         settlementId: settled.settlementId,
         skippedEarlierDayIds: skippedEarlier.flatMap((d) => (d.lineId ? [d.lineId] : [])),
-        skippedEarlierDates: skippedEarlier.map((d) => d.date),
+        skippedEarlierDates: skippedEarlier.map((d) => d.salesDate),
         differenceZero: true,
       },
       source: 'web',

@@ -1,4 +1,4 @@
-> **Status:** BUILT 11 Dec 2026 (branch feat/t698-admin-bypass). Spec ready 10 Dec 2026 (BOSS). No migration. Bible §13 row 534.
+> **Status:** AWAITING AUDIT 11 Dec 2026 (code on branch feat/t698-admin-bypass, not merged). Spec ready 10 Dec 2026 (BOSS). No migration. Bible §13 row 534.
 > **Builder's findings:** (R3) `decision_reason` of a booked day is null today (only a rejection sets it; the review-shape CHECK allows a value on a booked line; `markUnbooked` clears it), so it carries `"[Admin bypass] <reason>"` with no migration. (R2) the difference is read from the in-transaction preview AFTER the sales correction; a refusal rolls the correction back. The modal cannot show that figure before booking, so it shows the file-vs-staff difference and says the books check ₱0.00 on booking. If no earlier day is open any more when the bypass runs, the day books as a normal approval and no reason or out-of-order audit is kept.
 
 # T-698 — "Admin bypass": book a later channel-settlement day before earlier days are decided

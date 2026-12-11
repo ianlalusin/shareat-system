@@ -396,7 +396,7 @@ export async function getReviewDayDetail(tx: Tx, actor: Actor, input: { lineId: 
   // T-698: the days this one is waiting behind (for the bypass window) and, on a booked day, the bypass reason kept with it
   const earlierOpenDays =
     line.reviewState === 'pending' && checks.blockers.some((b) => b.code === 'earlier_day_open')
-      ? (await settlementIntakeRepo.earlierOpenDaysDetail(tx, orgId, line.channelId, line.salesDate)).map((d) => ({ date: d.date, state: d.state }))
+      ? (await settlementIntakeRepo.earlierOpenDaysDetail(tx, orgId, line.channelId, line.salesDate)).map((d) => ({ date: d.salesDate, state: d.state }))
       : [];
   const bypassed = line.reviewState === 'booked' && line.decisionReason !== null && line.decisionReason.startsWith(ADMIN_BYPASS_PREFIX);
   const adminBypass =
@@ -404,7 +404,7 @@ export async function getReviewDayDetail(tx: Tx, actor: Actor, input: { lineId: 
       ? {
           reason: line.decisionReason!.slice(ADMIN_BYPASS_PREFIX.length),
           byName: (await settlementIntakeRepo.personDisplayName(tx, orgId, line.decidedBy)) ?? 'An administrator',
-          on: settlement?.settledOn ?? (line.decidedAt ? line.decidedAt.toISOString().slice(0, 10) : ''),
+          on: settlement?.settledOn ?? '',
         }
       : null;
 

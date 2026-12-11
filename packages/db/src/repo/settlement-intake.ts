@@ -580,7 +580,7 @@ export async function countEarlierOpenDays(tx: Tx, orgId: string, channelId: str
  * (`lineId` set, state 'pending'), or a date staff recorded sales on that no file covers (`lineId` null, state 'no_file'), counted from the channel's first staged day. Oldest first.
  */
 export interface EarlierOpenDay {
-  date: string;
+  salesDate: string;
   lineId: string | null;
   state: 'pending' | 'no_file';
 }
@@ -593,10 +593,10 @@ export async function earlierOpenDaysDetail(tx: Tx, orgId: string, channelId: st
     .from(settlementDayLines)
     .where(and(eq(settlementDayLines.orgId, orgId), eq(settlementDayLines.channelId, channelId), eq(settlementDayLines.isCurrent, true), eq(settlementDayLines.reviewState, 'pending'), sql`${settlementDayLines.salesDate} < ${beforeDate}::date`));
   const out: EarlierOpenDay[] = [
-    ...pending.map((p) => ({ date: p.salesDate, lineId: p.id, state: 'pending' as const })),
-    ...i.gapDates.filter((d) => d.localeCompare(first) >= 0 && d.localeCompare(beforeDate) < 0).map((d) => ({ date: d, lineId: null, state: 'no_file' as const })),
+    ...pending.map((p) => ({ salesDate: p.salesDate, lineId: p.id, state: 'pending' as const })),
+    ...i.gapDates.filter((d) => d.localeCompare(first) >= 0 && d.localeCompare(beforeDate) < 0).map((d) => ({ salesDate: d, lineId: null, state: 'no_file' as const })),
   ];
-  return out.sort((a, b) => a.date.localeCompare(b.date));
+  return out.sort((a, b) => a.salesDate.localeCompare(b.salesDate));
 }
 
 /** T-698. The display name of a person of this org (for "booked before earlier days by <name>"), or null. */
