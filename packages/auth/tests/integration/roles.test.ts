@@ -1203,6 +1203,7 @@ describe('T-695 fix - grantCapabilityAsActor: the escalation guard and the atSto
     const theirs = await insertStore(other, 'theirs');
     const admin = await insertPerson(org, 'Admin');
     await insertRoleRaw(admin, org, 'admin');
+    await sql`insert into person_store_scope (person_id, store_id, source) values (${admin}, ${mine}, 'manual')`; // an admin holds a store only with a scope row (assignRole writes it; this fixture inserts the role raw)
     const target = await insertPerson(org, 'Target');
     await insertRoleRaw(target, org, 'staff');
     const storeCap = CAPABILITIES.find((c) => CAPABILITY_SCOPE[c] === 'store' && grantsConfer(c) && CAPABILITY_MATRIX[c].admin && !SUPER_ADMIN_ONLY.includes(c))!;

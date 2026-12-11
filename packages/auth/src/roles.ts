@@ -749,7 +749,8 @@ export async function grantCapabilityAsActor(
   }
 
   // T-695 ruling 1 - the escalation guard. For a position-grant hold the store is the position row's; checked org-wide there (the broader, stricter reading is not needed: the grant already exists).
-  await assertMayGiveCapability(tx, actor, input.capability, input.atStoreId ?? null);
+  // A named store is validated first (a foreign store or an org-level permission is refused in its own words), then the guard runs at that store.
+  if (input.atStoreId === undefined) await assertMayGiveCapability(tx, actor, input.capability, null);
 
   // T-695 - a hand grant at one store. The store is validated here: a store-scoped capability only, a store of this org only.
   if (input.atStoreId !== undefined) {
@@ -762,6 +763,7 @@ export async function grantCapabilityAsActor(
     if (!(await accessRepo.storeBelongsToOrg(tx, input.atStoreId, actor.orgId))) {
       throw refuse('grantCapabilityAsActor: that store is not in this organisation.', 'That store is not part of this organisation.');
     }
+    await assertMayGiveCapability(tx, actor, input.capability, input.atStoreId);
     const stored = await accessRepo.grantCapability(tx, {
       personId: input.personId,
       grantName: input.capability,
