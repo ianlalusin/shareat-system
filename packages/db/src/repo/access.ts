@@ -1244,3 +1244,34 @@ export async function grantsForPerson(tx: Tx, personId: string): Promise<GrantRo
     .orderBy(asc(personGrants.grantedAt), asc(personGrants.id));
   return rows as GrantRow[];
 }
+
+/** T-695. Locks (`FOR UPDATE`) and returns the named grants, so a batch re-reads exactly what it is about to change. A missing id is simply absent from the result. */
+export async function lockGrantsByIds(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Array<{ id: string; personId: string; grantName: string; storeId: string | null; grantSource: string | null; revokedAt: Date | null; grantedBy: string | null; grantedAt: Date }>> {
+  if (ids.length === 0) return [];
+  return tx
+    .select({
+      id: personGrants.id,
+      personId: personGrants.personId,
+      grantName: personGrants.grantName,
+      storeId: personGrants.storeId,
+      grantSource: personGrants.grantSource,
+      revokedAt: personGrants.revokedAt,
+      grantedBy: personGrants.grantedBy,
+      grantedAt: personGrants.grantedAt,
+    })
+    .from(personGrants)
+    .where(inArray(personGrants.id, [...ids]))
+    .for('update');
+}
+
+/** T-695. Every ACTIVE store of the org with its name, name order. */
+export async function listStoreNames(tx: Tx, orgId: string): Promise<Array<{ id: string; name: string }>> {
+  return tx
+    .select({ id: stores.id, name: stores.name })
+    .from(stores)
+    .where(and(eq(stores.orgId, orgId), eq(stores.isActive, true)))
+    .orderBy(asc(stores.name));
+}

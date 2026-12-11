@@ -3,7 +3,7 @@
  * capability; store_id NULL for an org-scoped one). Append-and-lift: a lift sets lifted_*, the row stays. The rules (who may block whom, self-block, reasons) live in `@shareat/auth`'s
  * `blockCapabilityAsActor` / `unblockCapabilityAsActor`; this file only reads and writes rows.
  */
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { refuse } from '../refusal';
 import { personCapabilityBlocks } from '../../schema/person-capability-blocks';
@@ -186,4 +186,23 @@ export async function blockedPeopleForStore(
     out.set(key, list);
   }
   return out;
+}
+
+/** T-695. Locks (`FOR UPDATE`) and returns the named blocks (active or lifted), so a batch re-reads exactly what it is about to change. A missing id is absent from the result. */
+export async function lockBlocksByIds(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Array<{ id: string; personId: string; capability: string; storeId: string | null; liftedAt: Date | null }>> {
+  if (ids.length === 0) return [];
+  return tx
+    .select({
+      id: personCapabilityBlocks.id,
+      personId: personCapabilityBlocks.personId,
+      capability: personCapabilityBlocks.capability,
+      storeId: personCapabilityBlocks.storeId,
+      liftedAt: personCapabilityBlocks.liftedAt,
+    })
+    .from(personCapabilityBlocks)
+    .where(inArray(personCapabilityBlocks.id, [...ids]))
+    .for('update');
 }

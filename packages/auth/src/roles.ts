@@ -606,6 +606,13 @@ export interface GrantCapabilityAsActorInput {
    * behaves exactly as before this task.
    */
   readonly positionGrantId?: string;
+  /**
+   * T-695 - a hand grant at ONE store ("This store" on the person's Permissions table). Only a store-scoped capability takes one, and the store must belong to this org; it is checked here,
+   * never trusted from the form. Mutually exclusive with `positionGrantId`. Omitted behaves exactly as before.
+   */
+  readonly atStoreId?: string;
+  /** T-695 - why, written into the audit row (a grant row itself carries no reason column). */
+  readonly reason?: string;
 }
 
 /**
@@ -701,6 +708,28 @@ export async function grantCapabilityAsActor(
       'grant_capability',
       'A terminal credential is not a person and may not hold a capability.',
     );
+  }
+
+  // T-695 - a hand grant at one store. The store is validated here: a store-scoped capability only, a store of this org only.
+  if (input.atStoreId !== undefined) {
+    if (input.positionGrantId !== undefined) {
+      throw refuse('grantCapabilityAsActor: atStoreId and positionGrantId cannot be combined.', 'That permission cannot be given that way.');
+    }
+    if (CAPABILITY_SCOPE[input.capability] !== 'store') {
+      throw refuse(`grantCapabilityAsActor: '${input.capability}' is not store-scoped, so it takes no store.`, 'That permission works across the whole organisation, so it cannot be given for one store.');
+    }
+    if (!(await accessRepo.storeBelongsToOrg(tx, input.atStoreId, actor.orgId))) {
+      throw refuse('grantCapabilityAsActor: that store is not in this organisation.', 'That store is not part of this organisation.');
+    }
+    const stored = await accessRepo.grantCapability(tx, {
+      personId: input.personId,
+      grantName: input.capability,
+      grantedBy: actor.personId,
+      grantSource: 'grant',
+      atStoreId: input.atStoreId,
+    });
+    await recordCapabilityGranted(tx, actor, input, stored.wrote, input.atStoreId);
+    return { wrote: stored.wrote, heldEverywhere: stored.heldEverywhere, storeName: null };
   }
 
   // T-349 / DEF-456, S2 — "hold in their own right AT the position row's own store." The store
@@ -817,7 +846,7 @@ async function recordCapabilityGranted(
     storeId: null,
     entityId: input.personId,
     before: null,
-    after: { capability: input.capability, atStoreId },
+    after: input.reason ? { capability: input.capability, atStoreId, reason: input.reason } : { capability: input.capability, atStoreId },
     source: 'web',
   });
 }

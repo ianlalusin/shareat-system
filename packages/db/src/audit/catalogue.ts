@@ -480,6 +480,11 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-688: one permission taken away from ONE person (at one store, or org-wide), and given back. entity_id = the person; after = capability + store + reason.
   def('capability.blocked', 'security', 'high', 'org', 'persons', 'T-688', ADMIN),
   def('capability.unblocked', 'security', 'high', 'org', 'persons', 'T-688', ADMIN),
+  // T-695: a hand-given permission taken off a person (entity_id = the person; after = capability + store + reason), a job default set or cleared (entity = the position; after = position + store +
+  // capability + on), and one batch "Reset to job defaults" (after = batchId + reason + personIds + changes; every per-item row carries the same after.batchId).
+  def('capability.grant_revoked', 'security', 'high', 'org', 'persons', 'T-695', ADMIN),
+  def('position_default.set', 'settings', 'high', 'org', 'position_capability_defaults', 'T-695', ADMIN),
+  def('permissions.reset_applied', 'security', 'high', 'org', 'persons', 'T-695', ADMIN),
   def('manager.elevated', 'security', 'critical', 'org', 'persons', 'T-402', { ...ADMIN, actor: 'either' }),
   def('security.authorize_denied', 'security', 'normal', 'org', 'persons', 'T-402', ADMIN),
   def('security.authorize_denied_summary', 'security', 'normal', 'org', 'persons', 'T-402', { ...ADMIN_RES, actor: 'system' }),
