@@ -87,7 +87,7 @@ export default async function ItemsAtStorePage({ searchParams }: { searchParams:
                 <p className="text-sm text-muted">No items to show here.</p>
               )
             ) : (
-              <TickTable storeId={storeId} rows={arrangeTickRows(data.rows)} />
+              <TickTable key={storeId} storeId={storeId} rows={arrangeTickRows(data.rows)} />
             )}
           </>
         )}
