@@ -20,8 +20,9 @@ describe('T-695: the dead server-action doors stay shut', () => {
   it('no file under apps/erp/src defines or exports any of the three', () => {
     const hits = walk(SRC).flatMap((f) => {
       const text = readFileSync(f, 'utf8');
-      return DEAD.filter((n) => new RegExp(`(function|const)\s+${n}\b`).test(text)).map((n) => `${path.relative(SRC, f)}: ${n}`);
+      return DEAD.filter((n) => new RegExp(String.raw`(function|const)\s+${n}\b`).test(text)).map((n) => `${path.relative(SRC, f)}: ${n}`);
     });
+    expect(walk(SRC).length).toBeGreaterThan(100);
     expect(hits).toEqual([]);
   });
 });
