@@ -225,6 +225,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // The item master: manage (manager+), approve (super admin) or decide a request (admin).
   '/items': ['manage_items', 'approve_item', 'approve_item_request'],
   // The CSV import is the admin's; `importItems` checks approve_item_request.
+  // T-696: the three ticks of one store; the domain re-checks manage_items, the held store and (for an a la carte untick) set_menu_price.
+  '/items/at-store': 'manage_items',
   '/items/import': 'approve_item_request',
   // Attesting a store's opening step is a manager's (run_cutover, store-checked); posting the opening entry stays admin-only in the domain behind an administrator PIN.
   '/opening-balances': 'run_cutover',
