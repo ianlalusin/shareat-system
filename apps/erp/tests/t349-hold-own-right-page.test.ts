@@ -17,6 +17,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { capabilityTitle } from '../../../packages/auth/src/capabilities';
+import type { GrantWithSource } from '../src/app/admin/users/lib';
+import {
+  canRevokeHere,
+  foldActiveGrants,
+  grantSourceLabel,
+  grantSummaryLine,
+  positionProvenanceLine,
+} from '../src/app/admin/users/lib';
 import { paramsOf } from './helpers/flash-jar';
 
 class RedirectSignal extends Error {
@@ -68,6 +76,9 @@ vi.mock('@shareat/db', async (importOriginal) => {
     },
   };
 });
+
+// T-695: the page renders the async Permissions server component (it reads the DB); stubbed here.
+vi.mock('../src/app/admin/users/[personId]/permissions', () => ({ PermissionsSection: () => null }));
 
 vi.mock('@shareat/auth', async (orig) => ({
   ...(await orig<typeof import('@shareat/auth')>()),
@@ -157,7 +168,7 @@ function baseDetail(grants: unknown[], stores: { id: string; name: string; code:
 }
 
 // ---------------------------------------------------------------------------------------------
-// Markup helpers — same posture as t343-s6b's own.
+// Markup helper
 // ---------------------------------------------------------------------------------------------
 
 function stripTags(html: string): string {
@@ -168,37 +179,6 @@ function stripTags(html: string): string {
     .replace(/&#39;/g, "'")
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-function liBlocks(html: string): string[] {
-  return html.match(/<(?:li|tr)\b[^>]*>[\s\S]*?<\/(?:li|tr)>/g) ?? [];
-}
-
-function formsIn(html: string): string[] {
-  return html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? [];
-}
-
-interface HiddenField {
-  name: string;
-  value: string;
-}
-
-function hiddenFieldsOf(formHtml: string): HiddenField[] {
-  const out: HiddenField[] = [];
-  const inputRe = /<input\b[^>]*>/g;
-  let m: RegExpExecArray | null;
-  while ((m = inputRe.exec(formHtml))) {
-    const tag = m[0];
-    if (!/type="hidden"/.test(tag)) continue;
-    const name = /name="([^"]*)"/.exec(tag)?.[1];
-    const value = /value="([^"]*)"/.exec(tag)?.[1];
-    if (name !== undefined && value !== undefined) out.push({ name, value });
-  }
-  return out;
-}
-
-function rowsCarryingCapability(html: string): string[] {
-  return liBlocks(html).filter((li) => li.includes(`>${CAP_TITLE}<`) && !li.includes('type="checkbox"'));
 }
 
 let UserAccessPage: typeof import('../src/app/admin/users/[personId]/page').default;
@@ -220,234 +200,162 @@ async function renderUserAccessPage(
 }
 
 // =================================================================================================
-// P1-P4 — the page fold
+// P1-P7 - the fold. T-695: the card moved into the Permissions table (permissions.tsx); the rules
+// are pinned here on the pure functions (foldActiveGrants, grantSourceLabel, positionProvenanceLine,
+// canRevokeHere, grantSummaryLine), which the table and the page header still use.
 // =================================================================================================
 
-describe('P1 — position + hand grant, same capability, same store', () => {
-  it(
-    'wanted (post-fold): one line, "hand-granted at SmokeStore", "also via Cashier at SmokeStore", a Revoke form, no hold form — was red before T-349 S2: two lines, no store name on the hand grant, and a hold form was still there',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(baseDetail([positionGrant(), handGrant()]));
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      const visibleText = stripTags(html);
+const asGrants = (rows: unknown[]) => rows as unknown as GrantWithSource[];
 
-      // The three post-fold facts, asserted directly against the real rendering.
-      expect(rowsCarryingCapability(html), 'wanted: exactly one row for this capability — was red before T-349 S2: two').toHaveLength(1);
-      expect(visibleText, 'wanted: the hand grant names its store — was red before T-349 S2: grantSourceLabel(\'grant\') had no store name').toContain(
-        'hand-granted at SmokeStore',
-      );
-      expect(visibleText, 'wanted: the covering line also shows the position provenance — was red before T-349 S2: a separate row, not "also via"').toContain(
-        'also via Cashier at SmokeStore',
-      );
-
-      const holdForm = formsIn(html).find((f) =>
-        hiddenFieldsOf(f).some((x) => x.name === 'capability' && x.value === CAP) &&
-        hiddenFieldsOf(f).some((x) => x.name === 'intent' && x.value === 'hold_own_right'),
-      );
-      expect(holdForm, 'wanted: no hold form for a capability already hand-granted here — was red before T-349 S2: one was still rendered').toBeUndefined();
-    },
-    30000,
-  );
+describe('P0 - the old "Capability grants" card is gone from the page', () => {
+  it('the page no longer contains "Hold in their own right", "Capability grants" or "Extra capability grants"', async () => {
+    userDetailMock.mockResolvedValueOnce(baseDetail([positionGrant(), handGrant()]));
+    const html = await renderUserAccessPage(STAFF_PERSON_ID);
+    const visibleText = stripTags(html);
+    expect(visibleText).not.toContain('Hold in their own right');
+    expect(visibleText).not.toContain('Capability grants');
+    expect(visibleText).not.toContain('Extra capability grants');
+  }, 30000);
 });
 
-describe('P2 — position at A uncovered, position at B covered by a grant at B', () => {
-  it(
-    "wanted: TWO lines — §3.4's dedupe key is capability+STORE, and this fixture has this capability at two different stores. A's line carries the hold form with hidden positionGrantId = A's row id; B's line is folded (its own position+grant coexist as one line, no hold form) — was red before T-349 S2: no positionGrantId field existed at all",
-    async () => {
-      userDetailMock.mockResolvedValueOnce(
-        baseDetail(
-          [
-            positionGrant({ id: 'grant-position-a', storeId: STORE_A.id, sourceRef: 'posdefault-a' }),
-            positionGrant({
-              id: 'grant-position-b',
-              storeId: STORE_B.id,
-              sourceRef: 'posdefault-b',
-              positionSource: { id: 'posdefault-b', positionId: 'pos-cashier', positionName: 'Cashier', storeId: STORE_B.id, storeName: STORE_B.name, revokedAt: null },
-            }),
-            handGrant({ id: 'grant-hand-b', storeId: STORE_B.id }),
-          ],
-          [STORE_A, STORE_B],
-        ),
-      );
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-
-      // §3.4: "one line per capability and store" — A's (capability, storeA) pair and B's
-      // (capability, storeB) pair are two DIFFERENT keys, so two lines total. B's own two rows
-      // (position + grant) fold into ONE of those two lines, they do not disappear.
-      expect(rowsCarryingCapability(html), 'wanted: two lines, one per store — was red before T-349 S2: both of B\'s rows also rendered separately (3 total)').toHaveLength(2);
-
-      const holdForm = formsIn(html).find((f) =>
-        hiddenFieldsOf(f).some((x) => x.name === 'capability' && x.value === CAP) &&
-        hiddenFieldsOf(f).some((x) => x.name === 'intent' && x.value === 'hold_own_right'),
-      );
-      expect(holdForm, 'expected a hold form for the uncovered position row at A').toBeTruthy();
-      expect(
-        hiddenFieldsOf(holdForm!).some((x) => x.name === 'positionGrantId' && x.value === 'grant-position-a'),
-        'wanted: the hold form carries hidden positionGrantId = A\'s row id — was red before T-349 S2: no such field existed',
-      ).toBe(true);
-
-      // B's line: folded (one line, not two), no hold form for it — the hand grant at B already
-      // covers this capability there.
-      const holdFormsTotal = formsIn(html).filter((f) =>
-        hiddenFieldsOf(f).some((x) => x.name === 'capability' && x.value === CAP) &&
-        hiddenFieldsOf(f).some((x) => x.name === 'intent' && x.value === 'hold_own_right'),
-      );
-      expect(holdFormsTotal, 'wanted: exactly one hold form total (A only) — B is covered, no hold form for it').toHaveLength(1);
-    },
-    30000,
-  );
+describe('P1 - position + hand grant, same capability, same store', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
+  it('wanted (post-fold): one line (the hand grant), "also via Cashier at SmokeStore", the hand grant is revocable, no uncovered position line left to hold', () => {
+    const folded = foldActiveGrants(asGrants([positionGrant(), handGrant()]));
+    expect(folded, 'wanted: exactly one line for this capability').toHaveLength(1);
+    expect(folded[0]!.grant.grantSource).toBe('grant');
+    expect(grantSourceLabel(folded[0]!.grant.grantSource)).toBe('hand-granted');
+    expect(folded[0]!.alsoVia.map((s) => positionProvenanceLine(s))).toEqual(['via Cashier at SmokeStore']);
+    expect(canRevokeHere(folded[0]!.grant)).toBe(true);
+    expect(folded.some((f) => f.grant.grantSource === 'position'), 'wanted: no uncovered position line, so nothing to hold').toBe(false);
+  });
 });
 
-describe('P3 — a NULL-store owner-equivalent row, and a position row for the same capability', () => {
-  it(
-    'wanted: the position row is folded (covered by the org-wide owner-equivalent row), no hold form for it — was red before T-349 S2: it rendered on its own, with a hold form',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(
-        baseDetail([
-          positionGrant(),
-          {
-            id: 'grant-owner-1',
-            personId: STAFF_PERSON_ID,
-            grantName: CAP,
-            grantedBy: 'actor-super-1',
-            grantedAt: new Date('2026-01-01T00:00:00Z'),
-            revokedAt: null,
-            grantSource: 'owner' as const,
-            sourceRef: null,
-            storeId: null,
-            revokeReason: null,
-            positionSource: null,
-          },
-        ]),
-      );
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-
-      expect(rowsCarryingCapability(html), 'wanted: one line (folded) — was red before T-349 S2: two').toHaveLength(1);
-      const holdForm = formsIn(html).find((f) =>
-        hiddenFieldsOf(f).some((x) => x.name === 'capability' && x.value === CAP) &&
-        hiddenFieldsOf(f).some((x) => x.name === 'intent' && x.value === 'hold_own_right'),
-      );
-      expect(holdForm, 'wanted: no hold form once covered by an org-wide row — was red before T-349 S2: one was still rendered').toBeUndefined();
-    },
-    30000,
-  );
+describe('P2 - position at A uncovered, position at B covered by a grant at B', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
+  it("wanted: TWO lines - the dedupe key is capability+STORE. A's position row stays an uncovered line (holdable, id grant-position-a, not revocable here); B's position folds into the hand grant at B", () => {
+    const folded = foldActiveGrants(
+      asGrants([
+        positionGrant({ id: 'grant-position-a', storeId: STORE_A.id, sourceRef: 'posdefault-a' }),
+        positionGrant({
+          id: 'grant-position-b',
+          storeId: STORE_B.id,
+          sourceRef: 'posdefault-b',
+          positionSource: { id: 'posdefault-b', positionId: 'pos-cashier', positionName: 'Cashier', storeId: STORE_B.id, storeName: STORE_B.name, revokedAt: null },
+        }),
+        handGrant({ id: 'grant-hand-b', storeId: STORE_B.id }),
+      ]),
+    );
+    expect(folded, 'wanted: two lines, one per store').toHaveLength(2);
+    const uncovered = folded.filter((f) => f.grant.grantSource === 'position');
+    expect(uncovered.map((f) => f.grant.id), 'wanted: exactly one uncovered position line (A only)').toEqual(['grant-position-a']);
+    expect(canRevokeHere(uncovered[0]!.grant)).toBe(false);
+    const hand = folded.find((f) => f.grant.id === 'grant-hand-b')!;
+    expect(hand.alsoVia.map((s) => positionProvenanceLine(s))).toEqual(['via Cashier at B Store']);
+  });
 });
 
-describe('P4 — grantSummaryLine over the folded list', () => {
-  it(
-    'wanted: "0 inherited from positions · 1 granted" (the position row is covered, so folded out) — was red before T-349 S2: "1 inherited … · 1 granted" (unfolded)',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(baseDetail([positionGrant(), handGrant()]));
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      const visibleText = stripTags(html);
-      expect(visibleText).toContain('0 inherited from positions · 1 granted');
-    },
-    30000,
-  );
+describe('P3 - a NULL-store owner-equivalent row, and a position row for the same capability', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
+  it('wanted: the position row is folded (covered by the org-wide owner-equivalent row), no uncovered position line left to hold', () => {
+    const folded = foldActiveGrants(
+      asGrants([
+        positionGrant(),
+        {
+          id: 'grant-owner-1',
+          personId: STAFF_PERSON_ID,
+          grantName: CAP,
+          grantedBy: 'actor-super-1',
+          grantedAt: new Date('2026-01-01T00:00:00Z'),
+          revokedAt: null,
+          grantSource: 'owner' as const,
+          sourceRef: null,
+          storeId: null,
+          revokeReason: null,
+          positionSource: null,
+        },
+      ]),
+    );
+    expect(folded, 'wanted: one line (folded)').toHaveLength(1);
+    expect(folded[0]!.grant.grantSource).toBe('owner');
+    expect(grantSourceLabel('owner')).toBe('owner-equivalent grant');
+    expect(folded[0]!.alsoVia).toHaveLength(1);
+  });
 });
 
-describe('P5 (S2b item 2) — one NULL-store grant covering TWO position rows at two stores shows BOTH jobs', () => {
-  it(
-    'wanted: "also via Cashier at SmokeStore" AND "also via Supervisor at B Store" both appear — was red before S2b: lib.ts:230 `alsoViaByOtherId.set` only runs `if (!alsoViaByOtherId.has(cover.id))`, so the SECOND covered position\'s job is silently dropped (alsoVia is typed as one PositionDefaultGrant, not an array)',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(
-        baseDetail(
-          [
-            // A NULL-store hand grant — "covers every store" per foldActiveGrants' own cover
-            // predicate (`cover.storeId === position.storeId || cover.storeId === null`).
-            handGrant({ id: 'grant-hand-orgwide', storeId: null }),
-            positionGrant({ id: 'grant-position-a', storeId: STORE_A.id, sourceRef: 'posdefault-a' }),
-            positionGrant({
-              id: 'grant-position-b',
-              storeId: STORE_B.id,
-              sourceRef: 'posdefault-b',
-              positionSource: { id: 'posdefault-b', positionId: 'pos-supervisor', positionName: 'Supervisor', storeId: STORE_B.id, storeName: STORE_B.name, revokedAt: null },
-            }),
-          ],
-          [STORE_A, STORE_B],
-        ),
-      );
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      const visibleText = stripTags(html);
-
-      // Both positions are covered — only one line for the capability, not three.
-      expect(rowsCarryingCapability(html), 'wanted: one line — the org-wide grant folds both position rows').toHaveLength(1);
-      expect(visibleText, 'wanted: the first covered job\'s provenance').toContain('via Cashier at SmokeStore');
-      expect(visibleText, 'wanted: the SECOND covered job\'s provenance too — was red before S2b: dropped').toContain('via Supervisor at B Store');
-    },
-    30000,
-  );
+describe('P4 - grantSummaryLine over the folded list', () => {
+  it('wanted: "0 inherited from positions · 1 granted" (the position row is covered, so folded out)', async () => {
+    const grants = [positionGrant(), handGrant()];
+    // pure function, same fixture
+    expect(grantSummaryLine(foldActiveGrants(asGrants(grants)).map((f) => f.grant))).toBe('0 inherited from positions · 1 granted');
+    // and the page header still shows it
+    userDetailMock.mockResolvedValueOnce(baseDetail(grants));
+    const html = await renderUserAccessPage(STAFF_PERSON_ID);
+    expect(stripTags(html)).toContain('0 inherited from positions · 1 granted');
+  }, 30000);
 });
 
-describe('P6 (S2b item 3) — the picker excludes only an ORG-WIDE hold, not a store-scoped one or a bare position row', () => {
-  // ⚠️ Parses the whole tag rather than assuming attribute order (React renders `class` before
-  // `value` here) — same approach as t343-s6b's own `checkboxValuesOf`. A hold/revoke form's
-  // hidden field never carries `type="checkbox"`, so this can only match the picker.
-  function pickerOffersCapability(html: string): boolean {
-    const inputRe = /<input\b[^>]*>/g;
-    let m: RegExpExecArray | null;
-    while ((m = inputRe.exec(html))) {
-      const tag = m[0];
-      if (!/type="checkbox"/.test(tag)) continue;
-      if (!/name="capability"/.test(tag)) continue;
-      if (new RegExp(`value="${CAP}"`).test(tag)) return true;
-    }
-    return false;
-  }
-
-  it(
-    'wanted: a store-scoped hand grant leaves the capability offerable org-wide in the picker — was red before S2b: [personId]/page.tsx:66 excluded it for ANY active row, store-scoped or not',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(baseDetail([handGrant({ id: 'grant-hand-a', storeId: STORE_A.id })]));
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      expect(
-        pickerOffersCapability(html),
-        'wanted: the capability is still offerable org-wide via the picker (a store-scoped hold does not exhaust it) — was red before S2b: excluded',
-      ).toBe(true);
-    },
-    30000,
-  );
-
-  it(
-    'wanted: a bare (uncovered) position row also leaves the capability offerable in the picker', async () => {
-      userDetailMock.mockResolvedValueOnce(baseDetail([positionGrant()]));
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      expect(pickerOffersCapability(html), 'a position row alone must not exhaust the org-wide picker slot').toBe(true);
-    },
-    30000,
-  );
-
-  it(
-    'wanted: an ORG-WIDE (NULL-store) hold DOES exclude the capability from the picker — unchanged, a control for the two legs above',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(baseDetail([handGrant({ id: 'grant-hand-orgwide', storeId: null })]));
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      expect(pickerOffersCapability(html), 'an org-wide hold must still exhaust the picker').toBe(false);
-    },
-    30000,
-  );
+describe('P5 (S2b item 2) - one NULL-store grant covering TWO position rows at two stores shows BOTH jobs', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
+  it('wanted: alsoVia carries "via Cashier at SmokeStore" AND "via Supervisor at B Store" - was red before S2b: the SECOND covered position job was silently dropped', () => {
+    const folded = foldActiveGrants(
+      asGrants([
+        // A NULL-store hand grant covers every store.
+        handGrant({ id: 'grant-hand-orgwide', storeId: null }),
+        positionGrant({ id: 'grant-position-a', storeId: STORE_A.id, sourceRef: 'posdefault-a' }),
+        positionGrant({
+          id: 'grant-position-b',
+          storeId: STORE_B.id,
+          sourceRef: 'posdefault-b',
+          positionSource: { id: 'posdefault-b', positionId: 'pos-supervisor', positionName: 'Supervisor', storeId: STORE_B.id, storeName: STORE_B.name, revokedAt: null },
+        }),
+      ]),
+    );
+    expect(folded, 'wanted: one line - the org-wide grant folds both position rows').toHaveLength(1);
+    const lines = folded[0]!.alsoVia.map((s) => positionProvenanceLine(s));
+    expect(lines).toContain('via Cashier at SmokeStore');
+    expect(lines, 'wanted: the SECOND covered job provenance too').toContain('via Supervisor at B Store');
+  });
 });
 
-describe('P7 (S2b item 4) — the revoked list names the store for a store-scoped hand grant', () => {
-  it(
-    'wanted: "hand-granted at SmokeStore" in the revoked list — was red before S2b: [personId]/page.tsx:307-310 read the bare grantSourceLabel, no store name',
-    async () => {
-      userDetailMock.mockResolvedValueOnce(
-        baseDetail([
-          handGrant({
-            id: 'grant-hand-revoked',
-            storeId: STORE_A.id,
-            revokedAt: new Date('2026-01-05T00:00:00Z'),
-            revokeReason: 'test revoke',
-          }),
-        ]),
-      );
-      const html = await renderUserAccessPage(STAFF_PERSON_ID);
-      const visibleText = stripTags(html);
-      expect(visibleText, 'wanted: the revoked row names its store too').toContain('hand-granted at SmokeStore');
-    },
-    30000,
-  );
+describe('P6 (S2b item 3) - only an ORG-WIDE hold covers; a store-scoped hold or a bare position row does not exhaust the capability', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
+  // (the multi-select picker is gone; its "org-wide only" rule survives as the fold's cover rule).
+  it('wanted: a store-scoped hand grant at A does not cover a position row at B (B stays an uncovered line)', () => {
+    const folded = foldActiveGrants(
+      asGrants([
+        handGrant({ id: 'grant-hand-a', storeId: STORE_A.id }),
+        positionGrant({
+          id: 'grant-position-b',
+          storeId: STORE_B.id,
+          sourceRef: 'posdefault-b',
+          positionSource: { id: 'posdefault-b', positionId: 'pos-cashier', positionName: 'Cashier', storeId: STORE_B.id, storeName: STORE_B.name, revokedAt: null },
+        }),
+      ]),
+    );
+    expect(folded.map((f) => f.grant.id).sort()).toEqual(['grant-hand-a', 'grant-position-b']);
+  });
+
+  it('wanted: a bare (uncovered) position row stays its own line', () => {
+    const folded = foldActiveGrants(asGrants([positionGrant()]));
+    expect(folded).toHaveLength(1);
+    expect(folded[0]!.grant.grantSource).toBe('position');
+    expect(folded[0]!.alsoVia).toEqual([]);
+  });
+
+  it('wanted: an ORG-WIDE (NULL-store) hold DOES cover a position row - a control for the two legs above', () => {
+    const folded = foldActiveGrants(asGrants([handGrant({ id: 'grant-hand-orgwide', storeId: null }), positionGrant()]));
+    expect(folded.map((f) => f.grant.id)).toEqual(['grant-hand-orgwide']);
+  });
+});
+
+describe('P7 (S2b item 4) - a revoked hand grant is still labelled "hand-granted"', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
+  it('wanted: grantSourceLabel("grant") is "hand-granted" for a revoked row, and a hand grant is revocable', () => {
+    const revoked = handGrant({ id: 'grant-hand-revoked', storeId: STORE_A.id, revokedAt: new Date('2026-01-05T00:00:00Z'), revokeReason: 'test revoke' });
+    expect(grantSourceLabel(revoked.grantSource as 'grant')).toBe('hand-granted');
+    expect(canRevokeHere(revoked as { grantSource: 'grant' })).toBe(true);
+  });
 });
 
 // =================================================================================================

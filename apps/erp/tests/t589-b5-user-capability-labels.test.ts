@@ -22,7 +22,8 @@ describe('user page prints labels, not capability codes', () => {
   });
 
   it('the code is still what the forms post', () => {
-    expect(page).toContain('name="capability" value={c}');
-    expect(page).toContain('name="capability" value={g.grantName}');
+    // T-695: the forms moved from page.tsx into the Permissions table; it posts the raw code with fd.set.
+    const personTable = readFileSync(join(__dirname, '..', 'src', 'app', 'admin', 'permissions', 'PersonTable.tsx'), 'utf8');
+    expect(personTable).toContain("fd.set('capability', p.capability)");
   });
 });

@@ -15,7 +15,8 @@
  * equivalent orchestration layer and `accessRepo` deliberately holds no capability knowledge.
  */
 import { accessRepo } from '@shareat/db';
-import { assertFieldRules } from '@shareat/domain';
+import { applyPermissionReset, assertFieldRules, inheritAllStoreExceptions, setPersonPermission } from '@shareat/domain';
+import { parseResetItems } from '../permissions/parse';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
   ADMIN_BLOCK_CAPABILITY_RULES,
@@ -129,6 +130,7 @@ export async function setStoreScopeAction(formData: FormData): Promise<void> {
         // T-336 SCOPE LIFECYCLE fix, migration 0156 — 'manual' always wins, including over an
         // 'employment' row: a human explicitly ticking this box must survive that hire ending.
         await accessRepo.grantStoreScope(tx, { personId, storeId, grantedBy: actor.personId, source: 'manual' });
+        await inheritAllStoreExceptions(tx, actor, personId, storeId); // T-695: their "All stores" turn-offs reach the new store
       } else {
         // T-412 Tier R: removing scope needs the PERSON's name retyped; adding scope is the safe direction and needs none.
         const target = await destructiveTargetsRepo.targetOf(tx, actor.orgId, 'person', personId);
@@ -400,6 +402,52 @@ export async function unblockCapabilityAction(formData: FormData): Promise<void>
       assertFieldRules(ADMIN_UNBLOCK_CAPABILITY_RULES, formData);
       const result = await unblockCapabilityAsActor(tx, actor, { blockId, reason: str(formData, 'reason') });
       ok = result.wrote ? 'Turned back on for this person.' : 'That was already turned back on.';
+    });
+  } catch (err) {
+    return await redirectWithFlash(back, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(back, nav, { ok });
+}
+
+/**
+ * T-695 - one switch on the person's Permissions table. Everything that decides whether it is allowed (the grant_capability gate, self, a Super admin, an Admin needing a Super admin,
+ * the reason) is inside `setPersonPermission` and the grant / block / unblock functions it calls; this only reads the form and reports the outcome.
+ */
+export async function setPersonPermissionAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  const storeId = str(formData, 'storeId');
+  const capability = str(formData, 'capability') as Capability;
+  const where = str(formData, 'where') === 'all' ? 'all' : 'here';
+  const on = str(formData, 'on') === 'true';
+  const back = `/admin/users/${personId}`;
+  const nav = storeId ? { store: storeId } : {};
+  let ok = '';
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const r = await setPersonPermission(tx, actor, { personId, storeId: storeId || null, capability, where, on, reason: str(formData, 'reason') });
+      ok = r.changed > 0 ? `${capabilityTitle(capability)} is now ${on ? 'on' : 'off'} for this person.` : `${capabilityTitle(capability)} was already like that.`;
+    });
+  } catch (err) {
+    return await redirectWithFlash(back, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(back, nav, { ok });
+}
+
+/** T-695 - "Reset to job defaults" on one person: the ticked exceptions at the picked store, one reason, all or nothing (`applyPermissionReset`). */
+export async function resetPersonPermissionsAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/admin/users');
+  const personId = str(formData, 'personId');
+  const storeId = str(formData, 'storeId');
+  const back = `/admin/users/${personId}`;
+  const nav = storeId ? { store: storeId } : {};
+  let ok = '';
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      // judged only once the actor holds the gate (T-440 S9 iii); capability copied from applyPermissionReset's authorize().
+      if (await can(tx, actor, 'grant_capability', {})) assertFieldRules(ADMIN_BLOCK_CAPABILITY_RULES, formData);
+      const r = await applyPermissionReset(tx, actor, { storeId, items: parseResetItems(formData), reason: str(formData, 'reason') });
+      ok = `${r.applied} permission${r.applied === 1 ? '' : 's'} put back to the job's setting.`;
     });
   } catch (err) {
     return await redirectWithFlash(back, nav, { error: errorMessage(err) });

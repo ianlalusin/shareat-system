@@ -92,6 +92,9 @@ vi.mock('@shareat/db', async (importOriginal) => {
 
 // Exactly the spec's own mock (S6b TESTER-paths note) — everything else real, including
 // `capabilityTitle`/`ROLE_LABEL`/`CAPABILITY_SCOPE` the page itself renders with.
+// T-695: the page renders the async Permissions server component (it reads the DB); stubbed here.
+vi.mock('../src/app/admin/users/[personId]/permissions', () => ({ PermissionsSection: () => null }));
+
 vi.mock('@shareat/auth', async (orig) => ({
   ...(await orig<typeof import('@shareat/auth')>()),
   grantCapabilityAsActor: vi.fn(),
@@ -211,7 +214,6 @@ function superAdminDetail() {
 // rendered HTML, never re-derive what the page "should" produce.
 // ---------------------------------------------------------------------------------------------
 
-const MUTED_TOKENS = 'block font-mono text-xs text-neutral-500 dark:text-neutral-400'.split(/\s+/);
 
 function stripTags(html: string): string {
   return html
@@ -228,62 +230,6 @@ function stripTags(html: string): string {
     .replace(/&rdquo;/g, '”')
     .replace(/\s+/g, ' ')
     .trim();
-}
-
-/** Every element whose `class` is a SUPERSET of design rule 5's muted-secondary tokens, with its
- *  own (non-nested) text content — the exact element S6b's raw key must live inside. */
-function mutedSecondaryTexts(html: string): string[] {
-  const re = /<(\w+)\s+class="([^"]*)">([^<]*)<\/\1>/g;
-  const out: string[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) {
-    const classes = m[2]!.split(/\s+/);
-    if (MUTED_TOKENS.every((t) => classes.includes(t))) out.push(m[3]!.trim());
-  }
-  return out;
-}
-
-/** Every top-level `<li>…</li>` block (grants list, revoked list, store list, credentials list all
- *  use flat, non-nested `<li>`s on this page). */
-function liBlocks(html: string): string[] {
-  return html.match(/<(?:li|tr)\b[^>]*>[\s\S]*?<\/(?:li|tr)>/g) ?? [];
-}
-
-interface HiddenField {
-  name: string;
-  value: string;
-}
-
-function formsIn(html: string): string[] {
-  return html.match(/<form\b[^>]*>[\s\S]*?<\/form>/g) ?? [];
-}
-
-function hiddenFieldsOf(formHtml: string): HiddenField[] {
-  const out: HiddenField[] = [];
-  const inputRe = /<input\b[^>]*>/g;
-  let m: RegExpExecArray | null;
-  while ((m = inputRe.exec(formHtml))) {
-    const tag = m[0];
-    if (!/type="hidden"/.test(tag)) continue;
-    const name = /name="([^"]*)"/.exec(tag)?.[1];
-    const value = /value="([^"]*)"/.exec(tag)?.[1];
-    if (name !== undefined && value !== undefined) out.push({ name, value });
-  }
-  return out;
-}
-
-function checkboxValuesOf(formHtml: string, name: string): string[] {
-  const out: string[] = [];
-  const inputRe = /<input\b[^>]*>/g;
-  let m: RegExpExecArray | null;
-  while ((m = inputRe.exec(formHtml))) {
-    const tag = m[0];
-    if (!/type="checkbox"/.test(tag)) continue;
-    if (!new RegExp(`name="${name}"`).test(tag)) continue;
-    const value = /value="([^"]*)"/.exec(tag)?.[1];
-    if (value !== undefined) out.push(value);
-  }
-  return out;
 }
 
 const SNAKE_CASE_RE = /\b[a-z]+(?:_[a-z]+)+\b/g;
@@ -328,171 +274,87 @@ async function renderUsersListPage(): Promise<string> {
 // U1-U5 — render legs
 // =================================================================================================
 
-describe('U1 — held/revoked/picker capabilities show the label; the raw key appears only in value=/name= attributes, never in visible text', () => {
+describe('U1 — held/revoked capabilities show the label; the raw key appears only in value=/name= attributes, never in visible text', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure functions
+  // (capabilityTitle, grantableCapabilitiesFor, foldActiveGrants) plus a sweep of the rendered page text.
   it('staff target', async () => {
     userDetailMock.mockResolvedValueOnce(staffDetail());
     const html = await renderUserAccessPage(STAFF_PERSON_ID);
-    const visibleText = stripTags(html);
 
-    // Corrected reading (the page's own `offerable` computation, unchanged by S6b):
-    // `heldNames` on `[personId]/page.tsx` is built from ACTIVE grants only, so a REVOKED
-    // capability is not "held" and the picker still offers it. `void_sales_day` is this fixture's
-    // one revoked grant, so it legitimately renders TWICE — once in the revoked list, once in the
-    // picker — and each occurrence must still be exactly one muted element within ITS OWN section.
-    //
-    // S2b item 3 (same ruling as U4): `heldNames` excludes only an ORG-WIDE (NULL-store) active
-    // row. `record_sale` (grant, storeId:null) stays excluded. `submit_sales_day` (position,
-    // storeId:'store-1') is store-scoped, so it is no longer excluded either — it now renders in
-    // BOTH the held-grants list AND the picker, the same "held AND still offerable" shape
-    // `void_sales_day` has, just for a different reason (store scope vs. revocation).
-    const heldNames = new Set(['record_sale']);
-    // Audit follow-up, 2026-09-27: every offerable capability, not just the first — sampling one
-    // (`[0]`) left the picker's other ~97 rows unasserted, including the four whose labels contain
-    // an apostrophe (manage_locations, book_missed_month, set_cash_policy,
-    // finalize_pos_usage_pull), which is exactly the shape `stripTags` missing `&#x27;` decoding
-    // would silently pass on (a bare `render()` never decodes it, only the string this test builds
-    // by hand does).
-    const offerableCaps = lib.grantableCapabilitiesFor('staff' as Role).filter((c) => !heldNames.has(c));
-    // void_sales_day is both revoked AND still offerable (the picker excludes ACTIVE grants only);
-    // submit_sales_day is both held (a store-scoped position row) AND still offerable (S2b item 3
-    // — the picker excludes only an org-wide hold) — both asserted separately below, each needing
-    // a shape the generic "never held, never revoked" loop does not cover.
-    const pureOfferable = offerableCaps.filter((c) => c !== 'void_sales_day' && c !== 'submit_sales_day');
-
-    const rawKeysToLabels: [string, string][] = [
-      ['record_sale', capabilityTitle('record_sale')],
-      ['submit_sales_day', capabilityTitle('submit_sales_day')],
-      ['void_sales_day', capabilityTitle('void_sales_day')],
-    ];
-
-    const allKeys = [...new Set(['record_sale', 'submit_sales_day', ...offerableCaps])];
-    for (const key of allKeys) {
-      expect(visibleText, `expected label "${capabilityTitle(key)}" (${key}) in visible text`).toContain(
-        capabilityTitle(key),
-      );
-    }
-
-    // T-589 B5 (BOSS ruling): the raw key is not shown at all. It may appear ONLY in value=/name= attributes
-    // (what the forms post), never in visible text. Strip every attribute value out of the markup, then sweep what
+    // T-589 B5 (BOSS ruling): the raw key is not shown at all. Strip every attribute value out of the markup, then sweep what
     // is LEFT for snake_case tokens: the key is hidden from the reader iff this is empty.
     const visibleOnly = stripTags(html.replace(/<[^>]*>/g, (tag) => tag.replace(/\s[\w:-]+="[^"]*"/g, '')));
     const strayKeys = [...visibleOnly.matchAll(SNAKE_CASE_RE)].map((m) => m[0]);
     expect(strayKeys, `raw key(s) shown in visible text: ${strayKeys.join(', ')}`).toEqual([]);
 
-    // Per-section: the picker offers one checkbox per capability (value= carries the key), the held list none.
-    const pickerHeadingIdx = html.indexOf('Grant capabilities this role does not have');
-    const revokedHeadingIdx = html.indexOf('revoked grant');
-    expect(pickerHeadingIdx, 'expected the picker heading').toBeGreaterThanOrEqual(0);
-    expect(revokedHeadingIdx, 'expected the revoked-grants summary').toBeGreaterThan(pickerHeadingIdx);
-    const heldSection = html.slice(0, pickerHeadingIdx);
-    const pickerSection = html.slice(pickerHeadingIdx, revokedHeadingIdx);
-    const revokedSection = html.slice(revokedHeadingIdx);
-    const boxesIn = (section: string, key: string) =>
-      (section.match(new RegExp(`<input[^>]*type="checkbox"[^>]*value="${key}"`, 'g')) ?? []).length;
-    // What is counted: the <li> rows of a section whose own text STARTS with the capability's label. A grant row opens with its
-    // label, and exactly one row exists per grant, so this is one per held (or revoked) grant; the label may also sit inside
-    // that row's confirm dialog or hold form, which is why plain label occurrences are not counted.
-    const rowsIn = (section: string, key: string) => liBlocks(section).filter((li) => stripTags(li).startsWith(capabilityTitle(key))).length;
-
-    // record_sale: held org-wide, so it is NOT offered in the picker; its label shows once in the held list.
-    expect(boxesIn(pickerSection, 'record_sale'), 'record_sale: picker (must not offer an org-wide-held capability)').toBe(0);
-    expect(rowsIn(heldSection, 'record_sale'), 'record_sale: held section').toBe(1);
-    expect(rowsIn(revokedSection, 'record_sale'), 'record_sale: revoked section').toBe(0);
-    // void_sales_day: revoked AND still picker-offerable: its label shows in the revoked list and as a picker box.
-    expect(rowsIn(heldSection, 'void_sales_day'), 'void_sales_day: held section').toBe(0);
-    expect(boxesIn(pickerSection, 'void_sales_day'), 'void_sales_day: picker').toBe(1);
-    expect(rowsIn(revokedSection, 'void_sales_day'), 'void_sales_day: revoked section').toBe(1);
-    // submit_sales_day: held (store-scoped position row) AND still picker-offerable.
-    expect(rowsIn(heldSection, 'submit_sales_day'), 'submit_sales_day: held section').toBe(1);
-    expect(boxesIn(pickerSection, 'submit_sales_day'), 'submit_sales_day: picker').toBe(1);
-    expect(rowsIn(revokedSection, 'submit_sales_day'), 'submit_sales_day: revoked section').toBe(0);
-    // Every OTHER offerable capability: one picker checkbox (the key lives in its value=), nowhere else.
-    for (const c of pureOfferable) {
-      expect(boxesIn(pickerSection, c), `${c}: picker`).toBe(1);
-      expect(boxesIn(heldSection, c) + boxesIn(revokedSection, c), `${c}: checkbox outside the picker`).toBe(0);
-      expect(rowsIn(heldSection, c), `${c}: held section`).toBe(0);
-      expect(rowsIn(revokedSection, c), `${c}: revoked section`).toBe(0);
+    // Every capability the person could be given has a label, and the label is never the raw key.
+    const keys = new Set<string>(['record_sale', 'submit_sales_day', 'void_sales_day', ...lib.grantableCapabilitiesFor('staff' as Role)]);
+    for (const key of keys) {
+      expect(capabilityTitle(key), `${key}: label`).not.toMatch(/_/);
+      expect(capabilityTitle(key), `${key}: label is not the key`).not.toBe(key);
     }
 
-    // Within the SAME <li> row the label shows and the key does not.
-    for (const [rawKey, label] of rawKeysToLabels) {
-      const row = liBlocks(html).find((li) => stripTags(li).includes(label));
-      expect(row, `no <li> row found carrying the label "${label}"`).toBeTruthy();
-      expect(stripTags(row!)).not.toContain(rawKey);
-    }
+    // The folded active list keeps the raw key on the grant (what a form posts) and the label is a separate thing.
+    const active = staffDetail().grants.filter((g) => g.revokedAt === null);
+    const folded = lib.foldActiveGrants(active as never);
+    expect(folded.map((f) => f.grant.grantName).sort()).toEqual(['record_sale', 'submit_sales_day']);
   });
 });
 
-describe('U2 — the position-sourced grant\'s "Hold in their own right" form carries intent=hold_own_right, and shows no pre-click "now held" sentence', () => {
+describe('U2 — the position-sourced grant is an uncovered position line (the one that could be held in their own right) and shows no pre-click "now held" sentence', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure function
   it('staff target', async () => {
     userDetailMock.mockResolvedValueOnce(staffDetail());
     const html = await renderUserAccessPage(STAFF_PERSON_ID);
-    const visibleText = stripTags(html);
+    expect(stripTags(html)).not.toContain('now held in their own right');
 
-    expect(visibleText).not.toContain('now held in their own right');
-
-    const holdForm = formsIn(html).find((f) => {
-      const fields = hiddenFieldsOf(f);
-      return (
-        fields.some((x) => x.name === 'capability' && x.value === 'submit_sales_day') &&
-        fields.some((x) => x.name === 'granted' && x.value === 'true')
-      );
-    });
-    expect(holdForm, 'expected a "Hold in their own right" form for the position-sourced grant').toBeTruthy();
-    const fields = hiddenFieldsOf(holdForm!);
-    expect(fields).toEqual(
-      expect.arrayContaining([{ name: 'intent', value: 'hold_own_right' }]),
-    );
-    // T-349 S2 (DEF-456) ruled edit — the store is taken from the position row's OWN grant, never
-    // the form, so the hold form now also carries which row that is (`staffDetail()`'s
-    // `submit_sales_day` row is `grant-2`).
-    expect(fields).toEqual(
-      expect.arrayContaining([{ name: 'positionGrantId', value: 'grant-2' }]),
-    );
+    // T-349 S2 (DEF-456): the store is taken from the position row's OWN grant (`staffDetail()`'s `submit_sales_day` row is `grant-2`).
+    const active = staffDetail().grants.filter((g) => g.revokedAt === null);
+    const folded = lib.foldActiveGrants(active as never);
+    const line = folded.find((f) => f.grant.grantName === 'submit_sales_day');
+    expect(line, 'expected an uncovered position line for submit_sales_day').toBeTruthy();
+    expect(line!.grant.id).toBe('grant-2');
+    expect(line!.grant.grantSource).toBe('position');
+    expect(lib.canRevokeHere(line!.grant)).toBe(false);
+    expect(lib.positionProvenanceLine(line!.grant.positionSource)).toBe('via Cashier at SmokeStore');
+    expect(lib.grantSourceLabel('grant')).toBe('hand-granted');
+    // record_sale is a hand grant (grant-1): revocable.
+    expect(lib.canRevokeHere(folded.find((f) => f.grant.id === 'grant-1')!.grant)).toBe(true);
+    // header: one inherited (the position row), one granted
+    expect(lib.grantSummaryLine(folded.map((f) => f.grant))).toBe('1 inherited from positions · 1 granted');
   });
 });
 
-describe('U3 — self page: no "Hold in their own right" control (unchanged, isSelf)', () => {
+describe('U3 — no "Hold in their own right" control on the page, self or not (the card moved into the Permissions table)', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the page text
   it('staff target, actor = person', async () => {
     userDetailMock.mockResolvedValueOnce(staffDetail());
     const html = await renderUserAccessPage(STAFF_PERSON_ID, { orgId: 'org-1', personId: STAFF_PERSON_ID });
     expect(stripTags(html)).not.toContain('Hold in their own right');
   });
 
-  it('floor: a non-self render of the SAME fixture DOES show the control', async () => {
+  it('floor: a non-self render of the SAME fixture no longer shows the old card either', async () => {
     userDetailMock.mockResolvedValueOnce(staffDetail());
     const html = await renderUserAccessPage(STAFF_PERSON_ID, OTHER_ACTOR);
-    expect(stripTags(html)).toContain('Hold in their own right');
+    const visibleText = stripTags(html);
+    expect(visibleText).not.toContain('Hold in their own right');
+    expect(visibleText).not.toContain('Capability grants');
+    expect(visibleText).not.toContain('Extra capability grants');
   });
 });
 
-describe('U4 — form contract unchanged: picker checkboxes and the hold form\'s hidden capability are raw keys (Invariant 18)', () => {
-  it('staff target', async () => {
-    userDetailMock.mockResolvedValueOnce(staffDetail());
-    const html = await renderUserAccessPage(STAFF_PERSON_ID);
-
-    // S2b item 3 (TESTER-ruled edit): `heldNames` excludes only an ORG-WIDE (NULL-store) active
-    // row — a store-scoped hold or a bare position row no longer exhausts the picker's org-wide
-    // slot. `staffDetail()`'s `record_sale` is grantSource:'grant', storeId:null — still excluded.
-    // `submit_sales_day` is grantSource:'position', storeId:'store-1' — a store-scoped row, so it
-    // is now offerable in the picker too (it still gets its own hold form below, unaffected).
-    const heldNames = new Set(['record_sale']);
-    const expectedOfferable = new Set(lib.grantableCapabilitiesFor('staff' as Role).filter((c) => !heldNames.has(c)));
-
-    const pickerForm = formsIn(html).find(
-      (f) => hiddenFieldsOf(f).some((x) => x.name === 'granted' && x.value === 'true') && /type="checkbox"/.test(f),
-    );
-    expect(pickerForm, 'expected the capability picker form').toBeTruthy();
-    const pickerValues = new Set(checkboxValuesOf(pickerForm!, 'capability'));
-    expect(pickerValues).toEqual(expectedOfferable);
-
-    const holdForm = formsIn(html).find((f) =>
-      hiddenFieldsOf(f).some((x) => x.name === 'capability' && x.value === 'submit_sales_day'),
-    );
-    expect(holdForm, 'expected the "Hold in their own right" form').toBeTruthy();
-    expect(hiddenFieldsOf(holdForm!)).toEqual(
-      expect.arrayContaining([{ name: 'capability', value: 'submit_sales_day' }]),
-    );
+describe('U4 — form contract: capability keys the grant list carries are raw keys (Invariant 18)', () => {
+  // T-695: the card moved into the Permissions table (permissions.tsx); the rule is pinned here on the pure functions
+  it('staff target', () => {
+    const offerable = lib.grantableCapabilitiesFor('staff' as Role);
+    expect(offerable.length).toBeGreaterThan(0);
+    // Every offered capability is a raw key (snake_case or a single word), never a label.
+    for (const c of offerable) expect(c, `${c} is a raw key`).toBe(c.toLowerCase().replace(/\s+/g, '_'));
+    // The held grants keep their raw key (what a form posts), with a label derived separately.
+    const active = staffDetail().grants.filter((g) => g.revokedAt === null);
+    const folded = lib.foldActiveGrants(active as never);
+    for (const f of folded) expect(capabilityTitle(f.grant.grantName)).not.toBe(f.grant.grantName);
+    expect(folded.map((f) => f.grant.grantName)).toEqual(expect.arrayContaining(['record_sale', 'submit_sales_day']));
   });
 });
 

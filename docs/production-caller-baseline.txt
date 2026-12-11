@@ -1,4 +1,6 @@
+DesktopGrid
 GET
+MobileSections
 POST
 __setPhase5AvailableForTests
 acknowledgementHistory
@@ -9,8 +11,10 @@ allocationsFor
 applyCreditAction
 arrivalLag
 assetsMissingCapitalisation
+blockCapabilityAction
 branchOrderDetail
 buildCoverageReport
+canRevokeHere
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
@@ -41,6 +45,8 @@ flushSecurityEvents
 formatConversionSummary
 formatCoverageReport
 getStoreChannelSettlementConfig
+grantSourceLabel
+grantableCapabilitiesFor
 hasFingerprint
 hasOtherActiveAdmin
 hasUnroutedFloatsForStore
@@ -68,12 +74,15 @@ parseGrabDateTime
 pendingItemRequests
 periodForDate
 periodKeyOf
+permissionStateFor
+permissionStateLine
 planArm
 poolEntries
 poolFor
 poolKey
 posV1SalesBody
 posV1SoldItemsBody
+positionProvenanceLine
 positionsBySupplier
 previewDrawingClose
 proxy
@@ -104,6 +113,7 @@ sampleCandidates
 saveKitchenRoutingAction
 saveStoreChannelSettlement
 seedCanonicalPositions
+setCapabilityGrantAction
 setCostBasisItem
 setKitchenCategoryAction
 setSalesChannelBankHints
@@ -116,6 +126,7 @@ supplierCreditBalance
 tablesWithScope
 tilesTheMonth
 totalOf
+unblockCapabilityAction
 unclosedShiftCount
 undeclareSupplierItem
 undepositedFunds

@@ -70,9 +70,6 @@ const EXEMPT: Record<string, string> = {
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
   'Publish notice': 'T-659 S4 (NEEDS BOSS APPROVAL): publishes the face clock-in privacy notice as the next immutable version (staff then agree to that version before enrolment; earlier versions and consents are kept; admin only; audited attendance.face_notice_published)',
-  'Turn off for this person': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): blocks one permission for one person at one store, which wins over their position and role; changes access, audited capability.blocked; grant_capability only, never self, an admin needs a super admin',
-  'Unblock': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): lifts that block and gives the permission back to the one person, with a reason; changes access, audited capability.unblocked',
-  'Tick for this person': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): gives one permission to the one person from their access screen (the same grant as the picker, one capability at a time); changes access, audited capability.granted',
   'Record advance': 'T-678 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026: no approval step, the cashier or manager records it as the cash leaves): pays a colleague a salary advance from the till (money out of the drawer) and posts salary_advance.disbursement with its deduction agreement in one transaction; a double tap pays once; audited',
   'Record repayment': 'T-678 (NEEDS BOSS APPROVAL): a manager records a colleague paying an advance back in cash (Dr the account, Cr 1230; never above what is owed; audited salary_advance.repaid_cash)',
   'Deduct': 'T-660 amendment (NEEDS BOSS APPROVAL; Ian, 30 Nov 2026): a manager decides a short whole day within the store confirm threshold: the short minutes come off that day pay (an attendance adjustment, audited with who and when; refused in the domain without manage_attendance at the store). Its pair is Approve early out.',
@@ -195,8 +192,6 @@ const COMMANDS: Record<string, string> = {
   'Withdraw': 'withdraws a request',
   'Link': 'links records',
   'Pair': 'pairs a device',
-  'Grant selected': 'grants access',
-  'Hold in their own right': 'grants access',
   'Enrol card': 'grants a credential',
   'Enrol fingerprint': 'grants a credential',
   'Import from POS': 'imports sales',
@@ -517,6 +512,8 @@ const DYNAMIC_BUTTONS: Record<string, number> = {
   'expenses/recurring/page.tsx': 1,
   // T-640 (BOSS approved 26 Nov 2026): the Move earlier / Move later buttons of the AI model order share one MoveForm that takes the label as a prop. T-642: MoveForm moved with the numbered cards into FallbackOrder.tsx.
   'settings/ai-hub/FallbackOrder.tsx': 1,
+  // T-695: the reset window's primary button says how many it will reset ("Reset 3 permissions"); the count is the only part that is not a literal.
+  'admin/permissions/ResetModal.tsx': 1,
 };
 describe('G8b: dynamic-label buttons are an explicit list', () => {
   it('equals DYNAMIC_BUTTONS', () => {

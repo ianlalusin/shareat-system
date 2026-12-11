@@ -50,7 +50,7 @@ async function assertMayChange(tx: Tx, actor: Actor, personId: string, selfSente
 }
 
 /** Takes one hand-given grant off a person, with a reason and its audit row (`capability.grant_revoked`). The reverse of `grantCapabilityAsActor`. */
-export async function revokeHandGrant(tx: Tx, actor: Actor, input: { grantId: string; reason: string; batchId?: string }): Promise<void> {
+async function revokeHandGrant(tx: Tx, actor: Actor, input: { grantId: string; reason: string; batchId?: string }): Promise<void> {
   await authorize(tx, actor, 'grant_capability', {});
   const reason = needReason(input.reason);
   const [grant] = await accessRepo.lockGrantsByIds(tx, [input.grantId]);
@@ -164,29 +164,29 @@ export async function applyPermissionReset(
   await authorize(tx, actor, 'grant_capability', { storeId: input.storeId });
   const reason = needReason(input.reason);
   const seen = new Set<string>();
-  const items = input.items.filter((i) => (seen.has(i.id) ? false : (seen.add(i.id), true)));
+  const items = input.items.filter((ent) => (seen.has(ent.id) ? false : (seen.add(ent.id), true)));
   if (items.length === 0) throw refuse('applyPermissionReset: nothing selected.', 'Tick at least one permission to reset.');
-  for (const i of items) if (i.personId === actor.personId) throw selfRefusal('You cannot reset your own permissions.');
+  for (const ent of items) if (ent.personId === actor.personId) throw selfRefusal('You cannot reset your own permissions.');
 
   // Lock and re-read every item. Anything that is not exactly what the window showed refuses the whole batch.
-  const grants = await accessRepo.lockGrantsByIds(tx, items.filter((i) => i.kind === 'grant').map((i) => i.id));
-  const blocks = await personCapabilityBlocksRepo.lockBlocksByIds(tx, items.filter((i) => i.kind === 'block').map((i) => i.id));
+  const grants = await accessRepo.lockGrantsByIds(tx, items.filter((ent) => ent.kind === 'grant').map((ent) => ent.id));
+  const blocks = await personCapabilityBlocksRepo.lockBlocksByIds(tx, items.filter((ent) => ent.kind === 'block').map((ent) => ent.id));
   const changes: Array<{ personId: string; kind: 'grant' | 'block'; capability: string; atStoreId: string | null }> = [];
-  for (const i of items) {
-    const row = i.kind === 'grant' ? grants.find((g) => g.id === i.id) : blocks.find((b) => b.id === i.id);
-    const live = row && row.personId === i.personId && (i.kind === 'grant' ? (row as (typeof grants)[number]).revokedAt === null && (row as (typeof grants)[number]).grantSource === 'grant' : (row as (typeof blocks)[number]).liftedAt === null);
+  for (const ent of items) {
+    const row = ent.kind === 'grant' ? grants.find((g) => g.id === ent.id) : blocks.find((b) => b.id === ent.id);
+    const live = row && row.personId === ent.personId && (ent.kind === 'grant' ? (row as (typeof grants)[number]).revokedAt === null && (row as (typeof grants)[number]).grantSource === 'grant' : (row as (typeof blocks)[number]).liftedAt === null);
     const rowStore = row?.storeId ?? null;
-    if (!row || !live || (rowStore !== null && rowStore !== input.storeId)) throw refuse(`applyPermissionReset: item ${i.id} is gone or changed.`, STALE_BATCH);
-    changes.push({ personId: i.personId, kind: i.kind, capability: i.kind === 'grant' ? (row as (typeof grants)[number]).grantName : (row as (typeof blocks)[number]).capability, atStoreId: rowStore });
+    if (!row || !live || (rowStore !== null && rowStore !== input.storeId)) throw refuse(`applyPermissionReset: item ${ent.id} is gone or changed.`, STALE_BATCH);
+    changes.push({ personId: ent.personId, kind: ent.kind, capability: ent.kind === 'grant' ? (row as (typeof grants)[number]).grantName : (row as (typeof blocks)[number]).capability, atStoreId: rowStore });
   }
-  const personIds = [...new Set(items.map((i) => i.personId))];
+  const personIds = [...new Set(items.map((ent) => ent.personId))];
   for (const p of personIds) await assertMayChange(tx, actor, p, 'You cannot reset your own permissions.', 'applyPermissionReset');
 
   const batchId = globalThis.crypto.randomUUID();
   await tx.transaction(async (sub) => {
-    for (const i of items) {
-      if (i.kind === 'grant') await revokeHandGrant(sub, actor, { grantId: i.id, reason, batchId });
-      else await unblockCapabilityAsActor(sub, actor, { blockId: i.id, reason, batchId });
+    for (const ent of items) {
+      if (ent.kind === 'grant') await revokeHandGrant(sub, actor, { grantId: ent.id, reason, batchId });
+      else await unblockCapabilityAsActor(sub, actor, { blockId: ent.id, reason, batchId });
     }
     await auditLogRepo.append(sub, actor.orgId, {
       actorPersonId: actor.personId,
