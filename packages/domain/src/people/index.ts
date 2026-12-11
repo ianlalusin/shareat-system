@@ -29,7 +29,6 @@ import { DEFAULT_POSITION, type EmploymentStatus } from '@shareat/db/schema';
 // NOT re-exported here — `tests/unit/position-defaults-callers.test.ts` is the closed-importer
 // guard that keeps it reachable only from this file, its own definition, and its integration test.
 import { reconcilePositionGrants } from './position-defaults';
-import { inheritAllStoreExceptions } from './permission-reset';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { STAFF_RENAME_RULES } from '../field-rules/staff';
 // `OFFERABLE_TO_POSITIONS` crosses the barrel too: T-290's screen renders from it and the spec
@@ -202,8 +201,7 @@ export async function createEmployment(
     grantedBy: actor.personId,
     source: 'employment',
   });
-  // T-695 - a store added to this person's scope inherits their "All stores" turn-offs.
-  await inheritAllStoreExceptions(tx, actor, input.personId, input.storeId);
+  // T-695 - "All stores" turn-offs reach a newly added store inside grantStoreScope itself (rulings 3+4).
 
   // T-612 (BOSS ruling 20 Nov): ONLY a person whose account ENDED (T-609, or the 0268 backfill of pre-T-609 leavers) is re-hired as `pending` - a manager activates
   // them again. Anyone else keeps their status: `active` stays active (a franchise owner / manager with no job ever, an administrator, a person with another job) and a

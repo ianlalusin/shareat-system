@@ -64,7 +64,6 @@ import { seedAttendanceConfig } from '../attendance/config';
 // comment on that import). No cycle exists today between `people` and `stores/service` specifically —
 // this is the defensive default, not a fix for one measured.
 import { seedStoreAccessDefaults } from '../people/position-defaults';
-import { inheritAllStoreExceptions } from '../people/permission-reset';
 import { parseDecimalInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { ADMIN_STORE_DETAILS_RULES, ADMIN_STORE_OPENING_DATE_RULES } from '../field-rules/admin';
@@ -210,7 +209,6 @@ async function fanStoreScopeToAdmins(tx: Tx, actor: Actor, storeId: string): Pro
     // T-336 SCOPE LIFECYCLE fix, migration 0156 — 'fan_out', never 'manual' or 'employment': this
     // row exists because a new store appeared, not because anyone hired or explicitly granted.
     await accessRepo.grantStoreScope(tx, { personId, storeId, grantedBy: actor.personId, source: 'fan_out' });
-    await inheritAllStoreExceptions(tx, actor, personId, storeId); // T-695
   }
   return adminIds;
 }

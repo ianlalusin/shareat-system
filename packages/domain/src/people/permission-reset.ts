@@ -8,6 +8,7 @@
  */
 import {
   assertMayChangeBlocksOn,
+  assertMayGiveCapability,
   authorize,
   AuthorizationError,
   blockCapabilityAsActor,
@@ -24,6 +25,7 @@ import { accessRepo, auditLogRepo, goneSentence, personCapabilityBlocksRepo, per
 import { ALL_STORES_PREFIX, jobGives, loadPersonPermissionState, personHolds } from './permission-rows';
 
 export const STALE_BATCH = 'Someone changed these permissions while the window was open — reopen and try again.';
+const NO_STORE = 'This person works at no store yet.';
 const REASON_SHORT = `Give a reason of at least ${BLOCK_REASON_MIN_LENGTH} characters.`;
 /** The reason written when a change only puts a permission back to what the job gives: no reason is asked for, this is what the trail says. */
 const BACK_TO_JOB = "Back to the job's setting";
@@ -97,7 +99,11 @@ export async function setPersonPermission(tx: Tx, actor: Actor, input: SetPerson
     if (!(await accessRepo.storeBelongsToOrg(tx, input.storeId, actor.orgId))) throw refuse('setPersonPermission: store not in this org.', 'That store is not part of this organisation.');
   }
   const cap = input.capability;
+  // Ruling 1: turning a permission ON for someone is giving it - the actor must hold it (at that store) and, if super-admin-only, hold that authority.
+  if (input.on) await assertMayGiveCapability(tx, actor, cap, scope === 'store' && input.where === 'here' ? input.storeId : null);
   const state = await loadPersonPermissionState(tx, actor.orgId, input.personId);
+  // Ruling 8: "All stores" (or any store write) for a person who works at no store is refused in words, not a raw error.
+  if (scope === 'store' && input.where === 'all' && state.stores.length === 0) throw refuse('setPersonPermission: the person has no store.', NO_STORE);
   const targets: Array<string | null> = scope === 'store' ? (input.where === 'here' ? [input.storeId] : state.stores.map((s) => s.id)) : [null];
   const marked = scope === 'store' && input.where === 'all';
   const blockAt = (s: string | null) => state.blocks.filter((b) => b.capability === cap && b.storeId === s);
@@ -141,6 +147,8 @@ export async function setPersonPermission(tx: Tx, actor: Actor, input: SetPerson
     });
     await bumpTabletsFor(tx, actor.orgId, input.personId, grantAt.storeId);
   }
+  // Ruling 3+4: once the switch is off for "all stores", or the permission is back on at any one store, the person's remaining blocks for it are no longer an all-stores decision.
+  if (scope === 'store' && input.on) await personCapabilityBlocksRepo.stripAllStoresMarker(tx, actor.orgId, input.personId, cap, actor.personId);
   return { changed: lifts.length + revokes.length + blocksTo.length + (grantAt ? 1 : 0) };
 }
 
@@ -180,6 +188,7 @@ export async function applyPermissionReset(
     changes.push({ personId: ent.personId, kind: ent.kind, capability: ent.kind === 'grant' ? (row as (typeof grants)[number]).grantName : (row as (typeof blocks)[number]).capability, atStoreId: rowStore });
   }
   const personIds = [...new Set(items.map((ent) => ent.personId))];
+  for (const p of personIds) if ((await accessRepo.storeIdsForPerson(tx, p)).length === 0) throw refuse('applyPermissionReset: the person has no store.', NO_STORE);
   for (const p of personIds) await assertMayChange(tx, actor, p, 'You cannot reset your own permissions.', 'applyPermissionReset');
 
   const batchId = globalThis.crypto.randomUUID();
@@ -204,41 +213,12 @@ export async function applyPermissionReset(
       else for (const s of await accessRepo.storeIdsForPerson(sub, c.personId)) touched.add(s);
     }
     for (const s of touched) await bumpStore(sub, actor.orgId, s);
+    // Ruling 3+4: a reset lifts the capability somewhere, so what is left of it is no longer an all-stores block.
+    for (const c of changes) if (c.kind === 'block') await personCapabilityBlocksRepo.stripAllStoresMarker(sub, actor.orgId, c.personId, c.capability, actor.personId);
   });
   return { batchId, applied: items.length };
 }
 
 async function bumpStore(tx: Tx, orgId: string, storeId: string): Promise<void> {
   if (await posV2Repo.getPosStore(tx, orgId, storeId)) await posV2Repo.bumpStateVersion(tx, orgId, storeId);
-}
-
-/**
- * A store was added to a person's scope: copy their live "All stores" turn-offs to it (blocks whose reason starts `[all stores] `). Grants need nothing - an "All stores" grant is one
- * person-level row that already reaches every store they are assigned to. This applies a decision an admin already took, the same relationship a hire has to a position default, so it
- * calls no `authorize()` itself; the block is written by the repo with the original setter named, and the audit row says it was inherited.
- */
-export async function inheritAllStoreExceptions(tx: Tx, actor: Actor, personId: string, newStoreId: string): Promise<{ copied: number }> {
-  const live = await personCapabilityBlocksRepo.activeBlocksForPerson(tx, personId);
-  const have = new Set(live.filter((b) => b.storeId === newStoreId).map((b) => b.capability));
-  const done = new Set<string>();
-  let copied = 0;
-  for (const b of live) {
-    if (b.storeId === null || b.storeId === newStoreId || !b.reason.startsWith(ALL_STORES_PREFIX)) continue;
-    if (have.has(b.capability) || done.has(b.capability)) continue;
-    done.add(b.capability);
-    if (CAPABILITY_SCOPE[b.capability as Capability] !== 'store') continue;
-    const r = await personCapabilityBlocksRepo.insertBlock(tx, { orgId: actor.orgId, personId, capability: b.capability, scope: 'store', storeId: newStoreId, reason: b.reason, blockedBy: b.blockedBy });
-    if (!r.wrote) continue;
-    copied++;
-    await auditLogRepo.append(tx, actor.orgId, {
-      actorPersonId: actor.personId,
-      action: 'capability.blocked',
-      storeId: null,
-      entityId: personId,
-      before: { blocked: false, capability: b.capability, atStoreId: newStoreId },
-      after: { blocked: true, capability: b.capability, atStoreId: newStoreId, reason: b.reason, inheritedFrom: b.storeId },
-      source: 'web',
-    });
-  }
-  return { copied };
 }

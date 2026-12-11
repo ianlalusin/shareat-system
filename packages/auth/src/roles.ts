@@ -35,7 +35,7 @@ import {
   type Capability,
 } from './capabilities';
 import type { Role } from './capabilities';
-import { authorize, AuthorizationError, type Actor } from './authorize';
+import { authorize, AuthorizationError, heldCapabilities, type Actor } from './authorize';
 
 
 export interface AssignRoleInput {
@@ -661,6 +661,24 @@ export interface GrantCapabilityAsActorInput {
  * the same write is refused by the policy. One layer here is the database's, and it is the right
  * one; a second would be a second source of truth for a rule the schema already holds.
  */
+/**
+ * T-695 ruling 1 (escalation guard): nobody gives a permission they do not hold themselves, and a super-admin-only permission is given only by someone holding a super-admin's
+ * authority. `atStoreId` narrows "hold" to that store for a store-level permission.
+ */
+export async function assertMayGiveCapability(tx: Tx, actor: Actor, capability: Capability, atStoreId?: string | null): Promise<void> {
+  const sentence = 'You cannot give a permission you do not have yourself.';
+  if (SUPER_ADMIN_ONLY_CAPABILITIES.includes(capability)) {
+    const role = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+    if (!(await holdsSuperAdminAuthority(tx, actor, role?.role))) {
+      throw new AuthorizationError(`grantCapability: '${capability}' is super-admin-only and the actor holds no super-admin authority`, 'grant_capability', sentence);
+    }
+  }
+  const held = await heldCapabilities(tx, actor, atStoreId ?? undefined);
+  if (!held.has(capability)) {
+    throw new AuthorizationError(`grantCapability: the actor does not hold '${capability}' themselves`, 'grant_capability', sentence);
+  }
+}
+
 export async function grantCapabilityAsActor(
   tx: Tx,
   actor: Actor,
@@ -709,6 +727,9 @@ export async function grantCapabilityAsActor(
       'A terminal credential is not a person and may not hold a capability.',
     );
   }
+
+  // T-695 ruling 1 - the escalation guard. For a position-grant hold the store is the position row's; checked org-wide there (the broader, stricter reading is not needed: the grant already exists).
+  await assertMayGiveCapability(tx, actor, input.capability, input.atStoreId ?? null);
 
   // T-695 - a hand grant at one store. The store is validated here: a store-scoped capability only, a store of this org only.
   if (input.atStoreId !== undefined) {

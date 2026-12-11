@@ -8,7 +8,7 @@ import { CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantsConfer, type Capability, typ
 import { accessRepo, personCapabilityBlocksRepo, personsRepo, positionDefaultsRepo, type Tx } from '@shareat/db';
 
 /** The reason prefix that marks an exception written by an "All stores" switch, so a store added later can inherit it. */
-export const ALL_STORES_PREFIX = '[all stores] ';
+export const ALL_STORES_PREFIX = personCapabilityBlocksRepo.ALL_STORES_PREFIX;
 
 export interface PermissionException {
   readonly kind: 'grant' | 'block';

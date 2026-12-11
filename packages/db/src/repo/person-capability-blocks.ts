@@ -206,3 +206,19 @@ export async function lockBlocksByIds(
     .where(inArray(personCapabilityBlocks.id, [...ids]))
     .for('update');
 }
+
+/** The reason prefix that marks a block written by an "All stores" switch, so a store newly added to the person's scope inherits it. */
+export const ALL_STORES_PREFIX = '[all stores] ';
+
+/**
+ * Ruling 3+4: a block stops being an "all stores" block the moment the switch is off, or the permission is back on at any one store. The reason column is immutable by design (the app role may
+ * only lift), so each remaining marked block is LIFTED ("no longer an all-stores block") and written again with the same setter and the reason minus the marker. Returns how many were rewritten.
+ */
+export async function stripAllStoresMarker(tx: Tx, orgId: string, personId: string, capability: string, liftedBy: string): Promise<number> {
+  const live = (await activeBlocksForPerson(tx, personId)).filter((b) => b.capability === capability && b.reason.startsWith(ALL_STORES_PREFIX));
+  for (const b of live) {
+    await liftBlock(tx, b.id, liftedBy, 'No longer an all-stores setting');
+    await insertBlock(tx, { orgId, personId, capability, scope: b.storeId === null ? 'org' : 'store', storeId: b.storeId, reason: b.reason.slice(ALL_STORES_PREFIX.length), blockedBy: b.blockedBy });
+  }
+  return live.length;
+}

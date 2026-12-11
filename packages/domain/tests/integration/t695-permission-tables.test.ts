@@ -20,7 +20,10 @@ import { transaction, APP_ROLE, accessRepo, type Tx } from '@shareat/db';
 import {
   authorize,
   AuthorizationError,
+  assignRole,
   blockCapabilityAsActor,
+  grantCapabilityAsActor,
+  unblockCapabilityAsActor,
   CAPABILITY_MATRIX,
   CAPABILITY_SCOPE,
   grantsConfer,
@@ -33,7 +36,6 @@ import {
   applyPermissionReset,
   computePermissionRows,
   createEmployment,
-  inheritAllStoreExceptions,
   loadPersonPermissionState,
   OFFERABLE_TO_POSITIONS,
   seedCanonicalPositions,
@@ -208,7 +210,6 @@ describe('P4 - "All stores" writes one row per assigned store, and a store added
     await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
     await asOrg(f.orgId, async (tx) => {
       await accessRepo.grantStoreScope(tx, { personId: f.xId, storeId: f.C, grantedBy: f.adminId, source: 'manual' });
-      await inheritAllStoreExceptions(tx, f.admin, f.xId, f.C);
     });
     expect((await blocks(f.xId)).map((r) => r.store_id).sort()).toEqual([f.A, f.B, f.C].sort());
     // a one-store block is NOT inherited
@@ -216,7 +217,6 @@ describe('P4 - "All stores" writes one row per assigned store, and a store added
     await setP(g, g.admin, g.xId, { on: false, reason: WHY });
     await asOrg(g.orgId, async (tx) => {
       await accessRepo.grantStoreScope(tx, { personId: g.xId, storeId: g.C, grantedBy: g.adminId, source: 'manual' });
-      await inheritAllStoreExceptions(tx, g.admin, g.xId, g.C);
     });
     expect((await blocks(g.xId)).map((r) => r.store_id)).toEqual([g.A]);
     // hiring them at a new store runs the same inheritance
@@ -234,7 +234,6 @@ describe('P4 - "All stores" writes one row per assigned store, and a store added
     expect(await allowedAt(f, f.x, f.B, CAP3)).toBe(true);
     await asOrg(f.orgId, async (tx) => {
       await accessRepo.grantStoreScope(tx, { personId: f.xId, storeId: f.C, grantedBy: f.adminId, source: 'manual' });
-      await inheritAllStoreExceptions(tx, f.admin, f.xId, f.C);
     });
     expect(await allowedAt(f, f.x, f.C, CAP3)).toBe(true);
   }, 120000);
@@ -373,5 +372,148 @@ describe('P8 - the gate: a person without grant_capability is refused on every w
     await expect(asOrg(f.orgId, (tx) => setPositionDefaultAllStores(tx, cashier, { positionId: f.cashierId, capability: CAP3, on: true }))).rejects.toBeInstanceOf(AuthorizationError);
     expect(await blocks(f.yId)).toHaveLength(0);
     expect(await blocks(f.xId)).toHaveLength(1);
+  }, 120000);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// FIX JOB (BOSS rulings from the audit): escalation guard, the missing refusals, one-place "[all stores]" inheritance with marker stripping, the no-store sentence.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+const CANNOT_GIVE = 'You cannot give a permission you do not have yourself.';
+const SAO = 'post_journal_entry' as Capability; // super-admin-only (an organisation-level permission an admin does not hold)
+
+describe('F1 - escalation guard (kills: guard removed from setPersonPermission; guard removed from grantCapabilityAsActor; super-admin-only check removed)', () => {
+  it('an admin cannot turn on a super-admin-only permission for anyone; a super admin can', async () => {
+    const f = await fixture('f1a');
+    const e = await setP(f, f.admin, f.yId, { capability: SAO, on: true, reason: WHY }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AuthorizationError);
+    expect(msg(e)).toBe(CANNOT_GIVE);
+    expect(await grants(f.yId, SAO)).toHaveLength(0);
+    await setP(f, f.superAdmin, f.yId, { capability: SAO, on: true, reason: WHY });
+    expect(await grants(f.yId, SAO)).toHaveLength(1);
+  }, 120000);
+
+  it('the same through grantCapabilityAsActor directly (the other door)', async () => {
+    const f = await fixture('f1b');
+    const e = await asOrg(f.orgId, (tx) => grantCapabilityAsActor(tx, f.admin, { personId: f.yId, capability: SAO })).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AuthorizationError);
+    expect(msg(e)).toBe(CANNOT_GIVE);
+    expect(await grants(f.yId, SAO)).toHaveLength(0);
+  }, 120000);
+
+  it('an admin cannot give a permission they are blocked from themselves; the owner can', async () => {
+    const f = await fixture('f1c');
+    await asOrg(f.orgId, (tx) => blockCapabilityAsActor(tx, f.superAdmin, { personId: f.adminId, capability: CAP3, storeId: f.A, reason: WHY }));
+    const e = await setP(f, f.admin, f.yId, { capability: CAP3, on: true, reason: WHY }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(AuthorizationError);
+    expect(msg(e)).toBe(CANNOT_GIVE);
+    const e2 = await asOrg(f.orgId, (tx) => grantCapabilityAsActor(tx, f.admin, { personId: f.yId, capability: CAP3, atStoreId: f.A })).catch((x: unknown) => x);
+    expect(msg(e2)).toBe(CANNOT_GIVE);
+    expect(await grants(f.yId, CAP3)).toHaveLength(0);
+    await setP(f, f.superAdmin, f.yId, { capability: CAP3, on: true, reason: WHY });
+    expect(await grants(f.yId, CAP3)).toHaveLength(1);
+  }, 120000);
+});
+
+describe('F2 - refusals that were allowed paths without a test (kills: each check removed)', () => {
+  it("another organisation's person and store are refused by setPersonPermission", async () => {
+    const f = await fixture('f2a');
+    const g = await fixture('f2b');
+    await expect(setP(f, f.admin, g.xId, { on: false, reason: WHY })).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(setP(f, f.admin, f.xId, { on: false, reason: WHY, storeId: g.A })).rejects.toThrow(/not part of this organisation|not in this org/i);
+    expect(await blocks(f.xId)).toHaveLength(0);
+    expect(await blocks(g.xId)).toHaveLength(0);
+  }, 120000);
+
+  it("another organisation's store is refused by applyPermissionReset and setPositionDefault", async () => {
+    const f = await fixture('f2c');
+    const g = await fixture('f2d');
+    const { block } = await twoExceptions(f);
+    await expect(reset(f, f.admin, [block], 'Back to the job defaults', g.A)).rejects.toThrow(/not part of this organisation|not in this org/i);
+    expect(await blocks(f.xId)).toHaveLength(1);
+    await expect(asOrg(f.orgId, (tx) => setPositionDefault(tx, f.admin, { positionId: f.cashierId, storeId: g.A, capability: CAP3, on: true }))).rejects.toThrow();
+  }, 120000);
+
+  it('nobody changes their own permissions; an admin cannot change another admin; a manager with manage_users but no grant_capability is refused', async () => {
+    const f = await fixture('f2e');
+    const self = await setP(f, f.admin, f.adminId, { on: false, reason: WHY }).catch((x: unknown) => x);
+    expect(self).toBeInstanceOf(AuthorizationError);
+    expect(msg(self)).toMatch(/own permissions/i);
+    const peer = await setP(f, f.admin, f.admin2Id, { on: false, reason: WHY }).catch((x: unknown) => x);
+    expect(peer).toBeInstanceOf(AuthorizationError);
+    expect(await blocks(f.admin2Id)).toHaveLength(0);
+    const mgrId = await person(f.orgId, 'Mgr', 'manager', [f.A]);
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source) values (${mgrId}, 'manage_users', ${f.superId}, 'grant')`;
+    const mgr = actor(f.orgId, mgrId);
+    await expect(setP(f, mgr, f.yId, { on: false, reason: WHY })).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(asOrg(f.orgId, (tx) => grantCapabilityAsActor(tx, mgr, { personId: f.yId, capability: CAP3 }))).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await blocks(f.yId)).toHaveLength(0);
+  }, 120000);
+});
+
+describe('F3 - "[all stores]" blocks follow ONE rule: copied only to a store NEWLY added to the scope, from the store-scope grant itself (kills: copy removed; copy not conditional on new; fan_out path skipped)', () => {
+  it('promote to admin: the new store gets the block, through the fan_out in assignRole', async () => {
+    const f = await fixture('f3a');
+    await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
+    expect((await blocks(f.xId)).map((r) => r.store_id).sort()).toEqual([f.A, f.B].sort());
+    await asOrg(f.orgId, (tx) => assignRole(tx, { personId: f.xId, orgId: f.orgId, role: 'admin', grantedBy: f.superId }));
+    expect((await blocks(f.xId)).map((r) => r.store_id).sort()).toEqual([f.A, f.B, f.C].sort());
+  }, 120000);
+
+  it('a store the person already has in scope copies nothing: a block lifted there is not re-created (re-hire)', async () => {
+    const f = await fixture('f3b');
+    await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
+    const atA = (await blocks(f.xId)).find((r) => r.store_id === f.A)!;
+    await asOrg(f.orgId, (tx) => unblockCapabilityAsActor(tx, f.admin, { blockId: atA.id, reason: 'Back to the job defaults' }));
+    await asOrg(f.orgId, (tx) => accessRepo.grantStoreScope(tx, { personId: f.xId, storeId: f.A, grantedBy: f.adminId, source: 'employment' }));
+    await asOrg(f.orgId, (tx) => accessRepo.grantStoreScope(tx, { personId: f.xId, storeId: f.A, grantedBy: f.adminId, source: 'manual' }));
+    expect((await blocks(f.xId)).map((r) => r.store_id)).toEqual([f.B]);
+  }, 120000);
+
+  it('a manual scope inherits; a one-store block is not inherited', async () => {
+    const f = await fixture('f3c');
+    await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
+    await asOrg(f.orgId, (tx) => accessRepo.grantStoreScope(tx, { personId: f.xId, storeId: f.C, grantedBy: f.adminId, source: 'manual' }));
+    expect((await blocks(f.xId)).map((r) => r.store_id)).toContain(f.C);
+    const g = await fixture('f3d');
+    await setP(g, g.admin, g.xId, { on: false, reason: WHY });
+    await asOrg(g.orgId, (tx) => accessRepo.grantStoreScope(tx, { personId: g.xId, storeId: g.C, grantedBy: g.adminId, source: 'manual' }));
+    expect((await blocks(g.xId)).map((r) => r.store_id)).toEqual([g.A]);
+  }, 120000);
+
+  it('the marker is stripped from the remaining blocks when the permission goes back on at one store, after a reset of one of them, and after all-stores ON', async () => {
+    const f = await fixture('f3e');
+    await setP(f, f.admin, f.xId, { where: 'all', on: false, reason: WHY });
+    await setP(f, f.admin, f.xId, { where: 'here', on: true }); // back on at Lipa
+    const left = await blocks(f.xId);
+    expect(left.map((r) => r.store_id)).toEqual([f.B]);
+    expect(left[0]!.reason.startsWith(ALL_STORES_PREFIX)).toBe(false);
+    // so a store added later does NOT inherit it
+    await asOrg(f.orgId, (tx) => accessRepo.grantStoreScope(tx, { personId: f.xId, storeId: f.C, grantedBy: f.adminId, source: 'manual' }));
+    expect((await blocks(f.xId)).map((r) => r.store_id)).toEqual([f.B]);
+
+    const h = await fixture('f3f');
+    await setP(h, h.admin, h.xId, { where: 'all', on: false, reason: WHY });
+    const bs = await blocks(h.xId);
+    await reset(h, h.admin, [{ personId: h.xId, kind: 'block', id: bs.find((r) => r.store_id === h.A)!.id }]);
+    const rest = await blocks(h.xId);
+    expect(rest.map((r) => r.store_id)).toEqual([h.B]);
+    expect(rest[0]!.reason.startsWith(ALL_STORES_PREFIX)).toBe(false);
+
+    const k = await fixture('f3g');
+    await setP(k, k.admin, k.xId, { where: 'all', on: false, reason: WHY });
+    await setP(k, k.admin, k.xId, { where: 'all', on: true });
+    expect(await blocks(k.xId)).toHaveLength(0);
+  }, 180000);
+});
+
+describe('F8 - a person with no store is refused in words (kills: raw error / silent no-op)', () => {
+  it('"All stores" and a reset for a person who works at no store say so', async () => {
+    const f = await fixture('f8');
+    const nobody = await person(f.orgId, 'Nowhere', 'staff', []);
+    const e = await setP(f, f.admin, nobody, { where: 'all', on: false, reason: WHY }).catch((x: unknown) => x);
+    expect(msg(e)).toBe('This person works at no store yet.');
+    const [bl] = await sql<{ id: string }[]>`insert into person_capability_blocks (org_id, person_id, capability, store_id, reason, blocked_by) values (${f.orgId}, ${nobody}, ${CAP}, ${f.A}, ${WHY}, ${f.superId}) returning id`;
+    const e2 = await reset(f, f.admin, [{ personId: nobody, kind: 'block', id: bl!.id }]).catch((x: unknown) => x);
+    expect(msg(e2)).toBe('This person works at no store yet.');
   }, 120000);
 });
