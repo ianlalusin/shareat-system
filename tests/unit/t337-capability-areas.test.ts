@@ -61,9 +61,9 @@ describe('U1 — CAPABILITY_AREA is keyed on exactly the 112 capabilities; every
     // ⭐ 100 -> 101 (T-385 S3): `verify_own_sales_day` joins CAPABILITY_AREA.
     // ⭐ T-511 S2a (2026-11-03): 120 -> 123 (+ upload_settlement_files in sales, edit_platform_store_code and edit_loan_repayment_amount in admin). RED until built.
     // T-512 (T-511 S5c), 7 Nov 2026, re-measured after rebase on main (T-523 0238 present), BOSS approved: 124 -> 125 (manage_business_rules in admin).
-    expect(Object.keys(_control).length, 'positive control: unmutated form has all 136 keys').toBe(136); // T-654: 133 -> 135 (+manage_social_channels, area admin; +reply_social_messages, area customers). T-641: 132 -> 133 (+use_ask_erp). T-640: 131 -> 132 (+manage_ai_hub)
-    expect(Object.keys(_missingOne).length, 'exactly one key removed').toBe(135);
-    expect(Object.keys(_bogusKey).length, 'one excess key added').toBe(137);
+    expect(Object.keys(_control).length, 'positive control: unmutated form has all 137 keys').toBe(137); // T-693: 136 -> 137 (+manage_licensee_agreements, org, super/admin yes, manager/staff no; ROLE ONLY). Before: T-654: 133 -> 135 (+manage_social_channels, area admin; +reply_social_messages, area customers). T-641: 132 -> 133 (+use_ask_erp). T-640: 131 -> 132 (+manage_ai_hub)
+    expect(Object.keys(_missingOne).length, 'exactly one key removed').toBe(136);
+    expect(Object.keys(_bogusKey).length, 'one excess key added').toBe(138);
     // T-524: 125 -> 128 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
   });
 });
@@ -126,6 +126,8 @@ const ORACLE: Readonly<Record<CapabilityArea, readonly string[]>> = {
     'write_off_receivable', 'create_wholesale_order', 'dispatch_wholesale_order',
     // T-654: the Messenger inbox (customers writing to the pages).
     'reply_social_messages',
+    // T-693: the licensee company's percentage and monthly fee draft (billed to a customer on our books).
+    'manage_licensee_agreements',
   ],
   staff: ['manage_document_templates', 'issue_documents', 'view_documents', 'enrol_staff', 'manage_attendance', 'set_pay_rate', 'run_payroll', 'provision_clock_terminal',
     // ⭐ T-434: `view_staff_signature` (area staff, 112 -> 113).
@@ -186,7 +188,7 @@ describe('U2 — the literal per-area table matches CAPABILITY_AREA exactly', ()
     // ⭐ 101 -> 108 (T-401 S2): the seven menu capabilities, area sales.
     // T-193 S3: `remit_statutory` joins staff. Merge of main + T-193: re-measured.
     // ⭐ T-511 S2a (2026-11-03): 120 -> 123. T-510 S2: 123 -> 124. T-512 (T-511 S5c), 7 Nov 2026, re-measured after rebase on main (T-523 0238 present), BOSS approved: 124 -> 125 (manage_business_rules in admin).
-    expect(total).toBe(136); // T-654: 133 -> 135 (+manage_social_channels admin, +reply_social_messages customers). T-641: 132 -> 133 (+use_ask_erp, area books). T-640: 131 -> 132 (+manage_ai_hub, area admin). Before: T-584: 128 -> 131 (+3 document capabilities, area staff)
+    expect(total).toBe(137); // T-693: 136 -> 137 (+manage_licensee_agreements, org, super/admin yes, manager/staff no; ROLE ONLY). Before: T-654: 133 -> 135 (+manage_social_channels admin, +reply_social_messages customers). T-641: 132 -> 133 (+use_ask_erp, area books). T-640: 131 -> 132 (+manage_ai_hub, area admin). Before: T-584: 128 -> 131 (+3 document capabilities, area staff)
     // T-524: 125 -> 128 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
     // ⭐ 108 -> 109 (T-403): `manage_recipes` joins production.
   });

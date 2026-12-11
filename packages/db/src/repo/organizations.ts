@@ -238,3 +238,9 @@ export async function anyOrganizationExists(tx: Tx): Promise<boolean> {
   const [row] = await tx.select({ id: organizations.id }).from(organizations).limit(1);
   return row !== undefined;
 }
+
+/** T-694: one company by id (the signed-in company's own row under its own principal). */
+export async function getOrgById(tx: Tx, id: string): Promise<OrganizationRow | undefined> {
+  const [row] = await tx.select(COLUMNS).from(organizations).where(eq(organizations.id, id)).limit(1);
+  return row;
+}
