@@ -670,12 +670,12 @@ export async function assertMayGiveCapability(tx: Tx, actor: Actor, capability: 
   if (SUPER_ADMIN_ONLY_CAPABILITIES.includes(capability)) {
     const role = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
     if (!(await holdsSuperAdminAuthority(tx, actor, role?.role))) {
-      throw new AuthorizationError(`grantCapability: '${capability}' is super-admin-only and the actor holds no super-admin authority`, 'grant_capability', sentence);
+      throw new AuthorizationError('grantCapability: a super-admin-only capability, and the actor holds no super-admin authority', 'grant_capability', sentence);
     }
   }
   const held = await heldCapabilities(tx, actor, atStoreId ?? undefined);
   if (!held.has(capability)) {
-    throw new AuthorizationError(`grantCapability: the actor does not hold '${capability}' themselves`, 'grant_capability', sentence);
+    throw new AuthorizationError('grantCapability: the actor does not hold that capability themselves', 'grant_capability', sentence);
   }
 }
 

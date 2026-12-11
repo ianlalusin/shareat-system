@@ -181,16 +181,3 @@ describe('P8 — foldActiveGrants: NULL-store cover wins over same-store cover, 
 // =================================================================================================
 // G1-G3 — setCapabilityGrantAction's banner names the store axis for a store-scoped capability.
 // =================================================================================================
-
-describe('G1-G3 — the picker-grant banner names "at every store they have access to" for a store-scoped capability only', () => {
-  let grantCapabilityAsActor: ReturnType<typeof vi.fn>;
-
-  beforeAll(() => {
-    grantCapabilityAsActor = authModule.grantCapabilityAsActor as unknown as ReturnType<typeof vi.fn>;
-  });
-
-  afterEach(() => {
-    grantCapabilityAsActor.mockReset();
-  });
-
-});

@@ -146,7 +146,7 @@ export function PersonTable({
                               tier="confirm"
                               label="Turn off for all stores"
                               consequence={`This takes ${r.label} away from this person at every store. It was given to them by hand, so turning it back on means giving it again.`}
-                              toggle={{ name: `${r.label} at all stores`, face: <span className="text-xs font-semibold">On</span>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full border border-success bg-success px-3' }}
+                              toggle={{ name: `${r.label} at all stores`, face: <span className="text-xs font-semibold">On</span>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full border border-success bg-success px-4' }}
                             />
                           </form>
                         ) : (
