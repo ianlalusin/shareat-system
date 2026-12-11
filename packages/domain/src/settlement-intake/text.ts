@@ -22,3 +22,6 @@ export function plainDate(isoDate: string): string {
   const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
   return m && month ? `${Number(m[3])} ${month} ${m[1]}` : isoDate;
 }
+
+/** T-698: the words kept in front of the administrator's reason in `decision_reason` of a day booked before the earlier days. The screen reads it back by this prefix. */
+export const ADMIN_BYPASS_PREFIX = '[Admin bypass] ';

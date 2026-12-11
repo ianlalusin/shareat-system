@@ -6,126 +6,127 @@
 > generated from the headings below and verified by `tests/unit/toc-freshness.test.ts` —
 > if they are wrong, the build fails rather than misdirecting you.
 
-- ` 143–160   ` How to read this
-- ` 161–166   ` Expense payment (expensepayment) — 4,396 legs, 34% of activity, #1
-  - ` 167–183   ` expense.cash.simple — Cash expense, single payment
-  - ` 184–195   ` expense.split.cash-online — Split-payment expense, one entry, several credit lines
-  - ` 196–209   ` expense.credit.ap — Credit expense, books to AP
-  - ` 210–225   ` expense.reimbursable — Reimbursable expense, staff paid out of pocket
-  - ` 226–235  ` reimbursement.payout — Settling the reimbursement above
-  - ` 236–253  ` reimbursement.payout-cross-store — Paid from another store's safe
-- ` 254–262  ` Sale (sale) — 2,945 legs, #2
-  - ` 263–273  ` sale.unli.simple — Dine-in unlimited, cash only
-  - ` 274–289  ` sale.alacarte.simple — À la carte, includes take-out and delivery
-  - ` 290–304  ` sale.discount.senior-pwd — Senior/PWD discount, contra-revenue
-  - ` 305–323  ` sale.comps — Comps, contra-revenue, never marketing expense
-  - ` 324–343  ` sale.mixed — The full pattern: cash, online, unli, à la carte, discount and comps together
-  - ` 344–372  ` sale.pos-correction — POS changed a verified day afterwards (T-375 S6)
-  - ` 373–398  ` sale.platform-correction — the platform file is higher than staff typed (T-511 S6b)
-  - ` 399–413  ` sale.platform-correction-lower — the platform file is lower than staff typed (T-511 S6b, DEF-810)
-  - ` 414–435  ` sale.pos-short-payment — the POS took a few centavos less than the bill (T-558, bible row 459)
-  - ` 436–454  ` sale.pos-refund-excess — a POS method refunded more than it took in the Z (T-614 S1, DEF-940)
-  - ` 455–471  ` sale.pos-deposit-applied — a bill paid partly from a held reservation deposit (T-628)
-  - ` 472–485  ` deposit.taken — a table reservation deposit is taken (T-628)
-  - ` 486–497  ` deposit.refunded — a deposit goes back to the customer, refunded or voided (T-628)
-  - ` 498–512  ` deposit.kept — the manager keeps a no-show's deposit (T-628)
-- ` 513–518  ` Salary advance (salaryadvance) — 1,488 legs, #3
-  - ` 519–528  ` salaryadvance.disbursement — Cash out, an asset grows
-  - ` 529–543  ` salaryadvance.repayment — A payroll deduction settles it
-- ` 544–551  ` Transfer (transfer) — 926 legs, #4
-  - ` 552–560  ` transfer.cash.simple — Cashier drawer to the office
-  - ` 561–574  ` transfer.cash.with-fee — With a bank fee, NOT always pure balance sheet
-  - ` 575–592  ` transfer.settle-between-stores — Paying back what one store owes another
-- ` 593–597  ` Depreciation (depreciation) — 362 legs, #5
-  - ` 598–610  ` depreciation.monthly — Monthly depreciation, always posted in the period earned
-- ` 611–616  ` Loan payment and disbursement (loanpayment 221 legs / loandisbursement 4 legs)
-  - ` 617–628  ` loanpayment.principal-only — Zero P&L lines
-  - ` 629–638  ` loanpayment.with-interest — The conditional P&L leg appears
-  - ` 639–649  ` loandisbursement.simple — Cash in, a liability grows, never P&L
-- ` 650–656  ` AR collection with a platform fee (arcollection) — 176 legs
-  - ` 657–673  ` arcollection.with-platform-fee — The double-count this prevents
-  - ` 674–683  ` arcollection.no-fee — The conditional leg genuinely absent
-  - ` 684–702  ` arcollection.cross-store — Paid into another store's safe
-- ` 703–707  ` AP payment (appayment) — 93 legs
-  - ` 708–716  ` appayment.simple — Clears exactly what is owed
-  - ` 717–728  ` appayment.fromfloat — AP payment from a cash-request float, the 1120 leg names the request
-  - ` 729–745  ` appayment.overpayment — Never floats to nowhere
-- ` 746–751  ` Supplier return (supplierreturn) — v2-only, bible row 166
-  - ` 752–761  ` supplier.return-grni — no credit arises, nothing is owed yet
-  - ` 762–777  ` supplier.return-credit — a real, spendable credit
-  - ` 778–795  ` supplier.credit-applied — spending it against a later invoice
-- ` 796–802  ` Customer return (customerreturn) — T-179, bible row 166
-  - ` 803–818  ` customer.return-ar — still owed — reduces the receivable directly
-  - ` 819–836  ` customer.return-credit — already paid — a real, spendable credit
-  - ` 837–853  ` customer.credit-applied — spending it against a later trade order
-  - ` 854–873  ` customer.return-internal — a branch returning to its own commissary, T-173 backwards
-- ` 874–889  ` Franchise dispatch (tradeorderdispatch, inter-entity) — v2-only, T-398 S5, ADR-008 §4
-  - ` 890–909  ` tradedispatch.franchise — seller, at dispatch: a real sale, identical to an outside buyer's
-  - ` 910–925  ` tradereceipt.franchise — buyer, at PG's receipt: the stock arrives
-  - ` 926–940  ` tradereceipt.franchise-bill — buyer, same transaction: the shipment is the bill
-  - ` 941–983  ` tradedispatch.franchisetransitshortage — seller, after reconciliation: the credit note
-- ` 984–996  ` Cash request release and return (cashrequestrelease 82 legs / cashrequestreturn 52 legs)
-  - ` 997–1006 ` cashrequest.release — A float handed to a staff custodian
-  - `1007–1017 ` cashrequest.return — The unused float comes back
-- `1018–1029 ` Commissary dispatch (commissarydispatch) — 70 legs, the inter-store elimination case
-  - `1030–1137` commissarydispatch.transfer — HISTORICAL, periodic era only (until 2026-09-02, T-165)
-  - `1138–1155` commissary.discrepancy-loss — T-174, the ₱3,000 that never arrived
-  - `1156–1169` commissary.discrepancy-charge — the same gap, recovered instead of written off
-  - `1170–1191` commissary.discrepancy-extra-dispatch — an over-receipt the commissary confirms it really sent
-  - `1192–1210` The dispositions that post NOTHING
-  - `1211–1247` commissary.receipt-freight — outbound freight on an internal order, charged to the branch
-- `1248–1263` Channel settlement (channelsettlement) — T-150, the thing that clears 1220
-  - `1264–1285` channelsettlement.plain — fees to real accounts, receivable to exactly zero
-  - `1286–1300` channelsettlement.promocredit — a NEGATIVE deduction, which is a real credit
-  - `1301–1323` channelsettlement.loantwolegs — two loans docked from one payout, one of them another store's
-  - `1324–1341` channelsettlement.shortfallacknowledged — a shortfall past tolerance, accepted by a person with a reason
-  - `1342–1359` channelsettlement.netsperiodcharge — the payout already netted a booked period charge, so it is not expensed again
-  - `1360–1383` channelsettlement.grabdayaftercorrection — approve a Grab day: the platform figure replaces the staff figure first (T-511 S7a)
-  - `1384–1405` channelsettlement.foodpandaweekwithcharge — approve a Foodpanda week: the last day nets the period charge once (T-511 S7a)
-- `1406–1412` Platform period charge (channelcharge) — v2-only, T-511 S6c
-  - `1413–1429` channelcharge.periodfee — a platform charge with no sales day, fee and VAT as one expense
-- `1430–1437` Channel receivable move (channelreceivablereclass) — v2-only, T-606
-  - `1438–1453` channelreceivable.reclass — a platform channel's balance moves from 1210 to 1220
-- `1454–1458` Amortization (amortization) — 38 legs
-  - `1459–1469` amortization.monthly — Monthly amortisation of a prepaid item
-- `1470–1474` Production / conversion (productionconversion) — v2-only, T-176
-  - `1475–1493` production.conversion.slice — a slab becomes three sliced products, plus a yield loss
-  - `1494–1501` The convert kind posts NOTHING to the ledger
-- `1502–1506` Stock used at a sale (possaleusage) — v2-only, T-673 S1
-  - `1507–1524` stock.sale-usage — Cost of sales at the till, straight against inventory
-- `1525–1530` Wastage (wastageexpense) — 16 legs
-  - `1531–1547` wastageexpense.spoilage — A real cost of sales, straight against inventory
-- `1548–1553` Order/channel wastage (orderwastage) — v2-only, T-178
-  - `1554–1560` wastage.order-absorbed — the store eats a ₱150 Foodpanda refund
-  - `1561–1575` wastage.order-charged — split 60/40 between two staff
-- `1576–1582` Remittance (remittance) — 10 legs
-  - `1583–1591` remittance.exact — The conditional leg genuinely absent
-  - `1592–1616` remittance.overage — 7350 swings positive
-  - `1617–1638` remittance.shortage — Charged to the responsible cashier, not P&L
-- `1639–1643` Balance adjustment (balanceadjustment) — 10 legs — THE ANTI-PATTERN
-  - `1644–1661` balanceadjustment.plug — Included so nobody ports it forward
-- `1662–1666` Prepaid purchase (prepaidpurchase 4 legs) / asset purchase (assetpurchase 2 legs)
-  - `1667–1676` prepaidpurchase.cash — An asset, not an immediate expense
-  - `1677–1685` assetpurchase.cash — Fixed asset purchase, cash
-  - `1686–1696` assetpurchase.below-threshold — A CAPEX purchase under the threshold is expensed (DEF-891)
-  - `1697–1707` assetpurchase.credit — Fixed asset purchase, on account
-- `1708–1712` Slicer/payroll payout (slicerpayment) — 4 legs
-  - `1713–1723` slicerpayment.park — Settling an already-parked liability
-- `1724–1729` Statutory remittance (liabilitypayment)
-  - `1730–1748` liabilitypayment.statutory-remittance — Settling what was withheld, not new expense
-- `1749–1759` Statutory payment (statutorypayment)
-  - `1760–1771` statutorypayment.same-store - One store pays its own SSS from its own safe
-  - `1772–1787` statutorypayment.cross-store - One store's SSS paid from another store's safe
-  - `1788–1804` statutorypayment.with-penalty - Late, with the agency's surcharge
-- `1805–1813` Owner equity movements (capitalcontribution / drawing)
-  - `1814–1822` equity.capitalcontribution — Cash in, equity grows
-  - `1823–1839` equity.drawing — Reduces equity, on the books at last
-- `1840–1846` Year close (yearclose) — v2-only, ADR-006
-  - `1847–1866` yearclose.annual — One entry, into 3300, dated the following January 1st
-- `1867–1874` Opening balance (openingbalance) — v2-only, ADR-005 (amended 2026-08-24) + bible row 106
-  - `1875–1897` openingbalance.load — The 2027-01-01 load, balance-sheet only, per-party lump sums
-  - `1898–1917` openingbalance.reconcile — Reconciling 3900 to exactly zero
-- `1918–1939` Reversal — the correction path (T-106)
+- ` 144–161   ` How to read this
+- ` 162–167   ` Expense payment (expensepayment) — 4,396 legs, 34% of activity, #1
+  - ` 168–184   ` expense.cash.simple — Cash expense, single payment
+  - ` 185–196   ` expense.split.cash-online — Split-payment expense, one entry, several credit lines
+  - ` 197–210   ` expense.credit.ap — Credit expense, books to AP
+  - ` 211–226   ` expense.reimbursable — Reimbursable expense, staff paid out of pocket
+  - ` 227–236  ` reimbursement.payout — Settling the reimbursement above
+  - ` 237–254  ` reimbursement.payout-cross-store — Paid from another store's safe
+- ` 255–263  ` Sale (sale) — 2,945 legs, #2
+  - ` 264–274  ` sale.unli.simple — Dine-in unlimited, cash only
+  - ` 275–290  ` sale.alacarte.simple — À la carte, includes take-out and delivery
+  - ` 291–305  ` sale.discount.senior-pwd — Senior/PWD discount, contra-revenue
+  - ` 306–324  ` sale.comps — Comps, contra-revenue, never marketing expense
+  - ` 325–344  ` sale.mixed — The full pattern: cash, online, unli, à la carte, discount and comps together
+  - ` 345–373  ` sale.pos-correction — POS changed a verified day afterwards (T-375 S6)
+  - ` 374–399  ` sale.platform-correction — the platform file is higher than staff typed (T-511 S6b)
+  - ` 400–414  ` sale.platform-correction-lower — the platform file is lower than staff typed (T-511 S6b, DEF-810)
+  - ` 415–436  ` sale.pos-short-payment — the POS took a few centavos less than the bill (T-558, bible row 459)
+  - ` 437–455  ` sale.pos-refund-excess — a POS method refunded more than it took in the Z (T-614 S1, DEF-940)
+  - ` 456–472  ` sale.pos-deposit-applied — a bill paid partly from a held reservation deposit (T-628)
+  - ` 473–486  ` deposit.taken — a table reservation deposit is taken (T-628)
+  - ` 487–498  ` deposit.refunded — a deposit goes back to the customer, refunded or voided (T-628)
+  - ` 499–513  ` deposit.kept — the manager keeps a no-show's deposit (T-628)
+- ` 514–519  ` Salary advance (salaryadvance) — 1,488 legs, #3
+  - ` 520–529  ` salaryadvance.disbursement — Cash out, an asset grows
+  - ` 530–544  ` salaryadvance.repayment — A payroll deduction settles it
+- ` 545–552  ` Transfer (transfer) — 926 legs, #4
+  - ` 553–561  ` transfer.cash.simple — Cashier drawer to the office
+  - ` 562–575  ` transfer.cash.with-fee — With a bank fee, NOT always pure balance sheet
+  - ` 576–593  ` transfer.settle-between-stores — Paying back what one store owes another
+- ` 594–598  ` Depreciation (depreciation) — 362 legs, #5
+  - ` 599–611  ` depreciation.monthly — Monthly depreciation, always posted in the period earned
+- ` 612–617  ` Loan payment and disbursement (loanpayment 221 legs / loandisbursement 4 legs)
+  - ` 618–629  ` loanpayment.principal-only — Zero P&L lines
+  - ` 630–639  ` loanpayment.with-interest — The conditional P&L leg appears
+  - ` 640–650  ` loandisbursement.simple — Cash in, a liability grows, never P&L
+- ` 651–657  ` AR collection with a platform fee (arcollection) — 176 legs
+  - ` 658–674  ` arcollection.with-platform-fee — The double-count this prevents
+  - ` 675–684  ` arcollection.no-fee — The conditional leg genuinely absent
+  - ` 685–703  ` arcollection.cross-store — Paid into another store's safe
+- ` 704–708  ` AP payment (appayment) — 93 legs
+  - ` 709–717  ` appayment.simple — Clears exactly what is owed
+  - ` 718–729  ` appayment.fromfloat — AP payment from a cash-request float, the 1120 leg names the request
+  - ` 730–746  ` appayment.overpayment — Never floats to nowhere
+- ` 747–752  ` Supplier return (supplierreturn) — v2-only, bible row 166
+  - ` 753–762  ` supplier.return-grni — no credit arises, nothing is owed yet
+  - ` 763–778  ` supplier.return-credit — a real, spendable credit
+  - ` 779–796  ` supplier.credit-applied — spending it against a later invoice
+- ` 797–803  ` Customer return (customerreturn) — T-179, bible row 166
+  - ` 804–819  ` customer.return-ar — still owed — reduces the receivable directly
+  - ` 820–837  ` customer.return-credit — already paid — a real, spendable credit
+  - ` 838–854  ` customer.credit-applied — spending it against a later trade order
+  - ` 855–874  ` customer.return-internal — a branch returning to its own commissary, T-173 backwards
+- ` 875–890  ` Franchise dispatch (tradeorderdispatch, inter-entity) — v2-only, T-398 S5, ADR-008 §4
+  - ` 891–910  ` tradedispatch.franchise — seller, at dispatch: a real sale, identical to an outside buyer's
+  - ` 911–926  ` tradereceipt.franchise — buyer, at PG's receipt: the stock arrives
+  - ` 927–941  ` tradereceipt.franchise-bill — buyer, same transaction: the shipment is the bill
+  - ` 942–984  ` tradedispatch.franchisetransitshortage — seller, after reconciliation: the credit note
+- ` 985–997  ` Cash request release and return (cashrequestrelease 82 legs / cashrequestreturn 52 legs)
+  - ` 998–1007 ` cashrequest.release — A float handed to a staff custodian
+  - `1008–1018 ` cashrequest.return — The unused float comes back
+- `1019–1030 ` Commissary dispatch (commissarydispatch) — 70 legs, the inter-store elimination case
+  - `1031–1138` commissarydispatch.transfer — HISTORICAL, periodic era only (until 2026-09-02, T-165)
+  - `1139–1156` commissary.discrepancy-loss — T-174, the ₱3,000 that never arrived
+  - `1157–1170` commissary.discrepancy-charge — the same gap, recovered instead of written off
+  - `1171–1192` commissary.discrepancy-extra-dispatch — an over-receipt the commissary confirms it really sent
+  - `1193–1211` The dispositions that post NOTHING
+  - `1212–1248` commissary.receipt-freight — outbound freight on an internal order, charged to the branch
+- `1249–1264` Channel settlement (channelsettlement) — T-150, the thing that clears 1220
+  - `1265–1286` channelsettlement.plain — fees to real accounts, receivable to exactly zero
+  - `1287–1298` channelsettlement.adminbypassbalancedday — a later day booked before the earlier days (T-698)
+  - `1299–1313` channelsettlement.promocredit — a NEGATIVE deduction, which is a real credit
+  - `1314–1336` channelsettlement.loantwolegs — two loans docked from one payout, one of them another store's
+  - `1337–1354` channelsettlement.shortfallacknowledged — a shortfall past tolerance, accepted by a person with a reason
+  - `1355–1372` channelsettlement.netsperiodcharge — the payout already netted a booked period charge, so it is not expensed again
+  - `1373–1396` channelsettlement.grabdayaftercorrection — approve a Grab day: the platform figure replaces the staff figure first (T-511 S7a)
+  - `1397–1418` channelsettlement.foodpandaweekwithcharge — approve a Foodpanda week: the last day nets the period charge once (T-511 S7a)
+- `1419–1425` Platform period charge (channelcharge) — v2-only, T-511 S6c
+  - `1426–1442` channelcharge.periodfee — a platform charge with no sales day, fee and VAT as one expense
+- `1443–1450` Channel receivable move (channelreceivablereclass) — v2-only, T-606
+  - `1451–1466` channelreceivable.reclass — a platform channel's balance moves from 1210 to 1220
+- `1467–1471` Amortization (amortization) — 38 legs
+  - `1472–1482` amortization.monthly — Monthly amortisation of a prepaid item
+- `1483–1487` Production / conversion (productionconversion) — v2-only, T-176
+  - `1488–1506` production.conversion.slice — a slab becomes three sliced products, plus a yield loss
+  - `1507–1514` The convert kind posts NOTHING to the ledger
+- `1515–1519` Stock used at a sale (possaleusage) — v2-only, T-673 S1
+  - `1520–1537` stock.sale-usage — Cost of sales at the till, straight against inventory
+- `1538–1543` Wastage (wastageexpense) — 16 legs
+  - `1544–1560` wastageexpense.spoilage — A real cost of sales, straight against inventory
+- `1561–1566` Order/channel wastage (orderwastage) — v2-only, T-178
+  - `1567–1573` wastage.order-absorbed — the store eats a ₱150 Foodpanda refund
+  - `1574–1588` wastage.order-charged — split 60/40 between two staff
+- `1589–1595` Remittance (remittance) — 10 legs
+  - `1596–1604` remittance.exact — The conditional leg genuinely absent
+  - `1605–1629` remittance.overage — 7350 swings positive
+  - `1630–1651` remittance.shortage — Charged to the responsible cashier, not P&L
+- `1652–1656` Balance adjustment (balanceadjustment) — 10 legs — THE ANTI-PATTERN
+  - `1657–1674` balanceadjustment.plug — Included so nobody ports it forward
+- `1675–1679` Prepaid purchase (prepaidpurchase 4 legs) / asset purchase (assetpurchase 2 legs)
+  - `1680–1689` prepaidpurchase.cash — An asset, not an immediate expense
+  - `1690–1698` assetpurchase.cash — Fixed asset purchase, cash
+  - `1699–1709` assetpurchase.below-threshold — A CAPEX purchase under the threshold is expensed (DEF-891)
+  - `1710–1720` assetpurchase.credit — Fixed asset purchase, on account
+- `1721–1725` Slicer/payroll payout (slicerpayment) — 4 legs
+  - `1726–1736` slicerpayment.park — Settling an already-parked liability
+- `1737–1742` Statutory remittance (liabilitypayment)
+  - `1743–1761` liabilitypayment.statutory-remittance — Settling what was withheld, not new expense
+- `1762–1772` Statutory payment (statutorypayment)
+  - `1773–1784` statutorypayment.same-store - One store pays its own SSS from its own safe
+  - `1785–1800` statutorypayment.cross-store - One store's SSS paid from another store's safe
+  - `1801–1817` statutorypayment.with-penalty - Late, with the agency's surcharge
+- `1818–1826` Owner equity movements (capitalcontribution / drawing)
+  - `1827–1835` equity.capitalcontribution — Cash in, equity grows
+  - `1836–1852` equity.drawing — Reduces equity, on the books at last
+- `1853–1859` Year close (yearclose) — v2-only, ADR-006
+  - `1860–1879` yearclose.annual — One entry, into 3300, dated the following January 1st
+- `1880–1887` Opening balance (openingbalance) — v2-only, ADR-005 (amended 2026-08-24) + bible row 106
+  - `1888–1910` openingbalance.load — The 2027-01-01 load, balance-sheet only, per-party lump sums
+  - `1911–1930` openingbalance.reconcile — Reconciling 3900 to exactly zero
+- `1931–1952` Reversal — the correction path (T-106)
 
 <!-- TOC:END -->
 
@@ -1282,6 +1283,18 @@ account that exists invites someone to use it.
 ⚠️ **The destination account is per-channel CONFIG**, not a constant: `1140` requires a
 `money_account` party and `1130 Cash on hand — office` does not, so the posting asks the chart
 rather than hard-coding either.
+
+### `channel_settlement.admin_bypass_balanced_day` — a later day booked before the earlier days (T-698)
+
+An administrator books Foodpanda's 13 Oct (₱8,000 gross, ₱1,600 commission, ₱6,400 banked) while 12 Oct is still undecided. The entry is **exactly** `channel_settlement.plain`:
+
+| Account | Debit | Credit | Party |
+|---|---:|---:|---|
+| 1140 E-wallet / online channels | 6,400.00 | | money_account |
+| 6400 Platform and channel fees | 1,600.00 | | — |
+| 1220 Channel receivable | | 8,000.00 | channel |
+
+**Rule — look it up, do not re-decide:** the bypass (`approveDay` with `adminBypass`, capability `override_period_lock`) skips ONLY the "earlier days first" hold, and ONLY when the day's settlement difference, after its own sales correction, is **exactly ₱0.00**. The settlement clears against the channel's whole 1220 balance, so a day with a gap booked out of order would put that gap (a silent gain on 7100 or loss on 6420) on the wrong day; a day with no gap posts the same lines in any order. Every other blocker still refuses. The reason is kept as `[Admin bypass] <reason>` on the day and `settlement_day.booked_out_of_order` is audited beside `settlement_day.approved`. No new posting shape.
 
 ### `channel_settlement.promo_credit` — a NEGATIVE deduction, which is a real credit
 

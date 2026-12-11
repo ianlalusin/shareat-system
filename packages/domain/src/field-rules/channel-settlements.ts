@@ -44,6 +44,20 @@ export const SETTLEMENT_DAY_REJECT_RULES = defineFieldRules('channel-settlements
   reason: { label: 'The reason', kind: 'text', plainText: true, max: SETTLEMENT_DAY_REJECT_REASON_MAX, requires: 'A rejection needs a reason. Say what is wrong with this day.' },
 });
 
+/** T-698: the written reason an administrator gives to book a day before the earlier days of its channel are decided. Kept on the booked day as "[Admin bypass] <reason>". */
+export const SETTLEMENT_ADMIN_BYPASS_REASON_MIN = 8;
+export const SETTLEMENT_ADMIN_BYPASS_REASON_MAX = 500;
+export const SETTLEMENT_ADMIN_BYPASS_RULES = defineFieldRules('channel-settlements.adminBypass', {
+  reason: {
+    label: 'The reason',
+    kind: 'text',
+    plainText: true,
+    min: SETTLEMENT_ADMIN_BYPASS_REASON_MIN,
+    max: SETTLEMENT_ADMIN_BYPASS_REASON_MAX,
+    requires: `Give a reason of at least ${SETTLEMENT_ADMIN_BYPASS_REASON_MIN} characters. It can be up to ${SETTLEMENT_ADMIN_BYPASS_REASON_MAX}.`,
+  },
+});
+
 /** T-511 S6b: the reason kept with a platform sales correction (row and journal memo). Same plain-text rules and cap as the other settlement reasons. */
 export const PLATFORM_CORRECTION_REASON_MAX = 500;
 export const PLATFORM_CORRECTION_RULES = defineFieldRules('channel-settlements.platformCorrection', {

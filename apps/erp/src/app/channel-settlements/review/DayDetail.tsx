@@ -9,11 +9,11 @@
  */
 import { add, money, ZERO } from '@shareat/core/money';
 import type { PeriodChargeView, ReviewDayDetail } from '@shareat/domain';
-import { SETTLEMENT_DAY_REJECT_RULES, SETTLEMENT_DIFFERENCE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SETTLEMENT_ADMIN_BYPASS_RULES, SETTLEMENT_DAY_REJECT_RULES, SETTLEMENT_DIFFERENCE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Field, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import type { LoanOption } from '../lib';
 import { approveDayAction, bookChargeAction, overrideLoanAllocationAction, rejectDayAction, reopenDayAction } from './actions';
@@ -24,6 +24,8 @@ export interface DayDetailAccess {
   canReject: boolean;
   canReopen: boolean;
   canOverrideLoans: boolean;
+  /** T-698: holds `override_period_lock`. Shows the button only; the domain checks it again. */
+  canAdminBypass?: boolean;
 }
 
 /** The page's filters, posted back by every review form so a refused action returns to the same list (hidden boxes: a closed set of words, never typed text). */
@@ -354,7 +356,51 @@ export function DayDetail({
         <div className="space-y-2">
           <h3 className="font-medium">Approve this day</h3>
           {detail.blockers.length > 0 ? (
-            <p className="text-sm text-muted">Fix the items above first.</p>
+            <>
+              <p className="text-sm text-muted">Fix the items above first.</p>
+              {/* T-698: only a day held by nothing but the earlier days gets the bypass, and only for an administrator; the domain checks all of it again */}
+              {access.canAdminBypass && detail.canApprove && detail.blockers.every((b) => b.code === 'earlier_day_open') ? (
+                <FormModal
+                  trigger="Admin bypass"
+                  triggerVariant="secondary"
+                  triggerIcon={null}
+                  title="Admin bypass"
+                  description="Book this day now, before the earlier days of this channel are decided. The books allow it only when this day balances to exactly ₱0.00 on its own."
+                  size="md"
+                >
+                  <CheckedForm rules={SETTLEMENT_ADMIN_BYPASS_RULES} action={approveDayAction} className="space-y-4 text-sm [&>p[role=status]]:hidden">
+                    <input type="hidden" name="lineId" value={detail.lineId} />
+                    <input type="hidden" name="adminBypass" value="1" />
+                    <FilterFields filters={filters} />
+                    <div className="space-y-2">
+                      <h4 className="font-medium">Earlier days still waiting</h4>
+                      <ul className="list-disc space-y-2 pl-4">
+                        {(detail.earlierOpenDays ?? []).map((d) => (
+                          <li key={`${d.date}-${d.state}`}>
+                            {shortDate(d.date)}: {d.state === 'pending' ? 'a file is waiting for a decision' : 'staff recorded sales but no file is uploaded'}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <p>
+                      Difference between the file and what staff recorded: <strong>{detail.difference === null ? 'not known yet' : peso(detail.difference)}</strong>. When you book, the day&apos;s sales are
+                      first made to match the file. The books then check that the payout leaves a difference of exactly ₱0.00. If it does not, nothing is booked.
+                    </p>
+                    <FormGrid>
+                      <Field label="Why are you booking this day first?" size="L" rule={SETTLEMENT_ADMIN_BYPASS_RULES.reason}>
+                        <Textarea {...nativeAttrs(SETTLEMENT_ADMIN_BYPASS_RULES.reason)} className="w-full" />
+                      </Field>
+                    </FormGrid>
+                    <p className="text-xs text-muted">The reason is saved with the day and shown to the owner.</p>
+                    <DialogActions>
+                      <SubmitButton pendingLabel="Booking…" icon={null}>
+                        Book this day now
+                      </SubmitButton>
+                    </DialogActions>
+                  </CheckedForm>
+                </FormModal>
+              ) : null}
+            </>
           ) : !detail.canApprove ? (
             <p className="text-sm">{detail.approveWhy ?? 'You do not have permission to approve settlement days for this store.'}</p>
           ) : (
@@ -406,6 +452,13 @@ export function DayDetail({
       {detail.reviewState === 'booked' && detail.bookedOn ? (
         <p className="text-sm">
           This day&apos;s payout was booked on {shortDate(detail.bookedOn)}. {detail.undoNote}
+        </p>
+      ) : null}
+
+      {detail.adminBypass ? (
+        <p className="text-xs text-warning-ink">
+          Booked before earlier days: {detail.adminBypass.reason} — {detail.adminBypass.byName}
+          {detail.adminBypass.on ? `, ${shortDate(detail.adminBypass.on)}` : ''}
         </p>
       ) : null}
 

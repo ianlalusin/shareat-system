@@ -71,6 +71,7 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Book this day now': 'T-698 (Ian, 10 Dec 2026; BOSS rulings R1-R8): the modal of the Admin bypass on a channel-settlement day books it before the earlier days are decided; admin only (override_period_lock), only for a day that balances to exactly 0.00, with a written reason; audited settlement_day.booked_out_of_order',
   'Publish notice': 'T-659 S4 (NEEDS BOSS APPROVAL): publishes the face clock-in privacy notice as the next immutable version (staff then agree to that version before enrolment; earlier versions and consents are kept; admin only; audited attendance.face_notice_published)',
   'Turn off for this person': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): blocks one permission for one person at one store, which wins over their position and role; changes access, audited capability.blocked; grant_capability only, never self, an admin needs a super admin',
   'Unblock': 'T-688 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026): lifts that block and gives the permission back to the one person, with a reason; changes access, audited capability.unblocked',
