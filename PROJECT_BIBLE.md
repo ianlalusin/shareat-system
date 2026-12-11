@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1866` 13. Decision log
-- `1867–1886` 14. Amendment protocol
-- `1887–1891` 15. Engineering standards — the industry practices this project follows
-  - `1892–1897` 15.1 Build order: walking skeleton first
-  - `1898–1909` 15.2 Golden-master testing — the most important practice here
-  - `1910–1918` 15.3 Strangler Fig, not big-bang cutover
-  - `1919–1923` 15.4 No dual-write
-  - `1924–1932` 15.5 Expand/contract migrations
-  - `1933–1941` 15.6 Observability from day zero, not later
-  - `1942–1946` 15.7 CI gates
-  - `1947–1951` 15.8 Backups and a tested restore
-  - `1952–1956` 15.9 Twelve-Factor config
-  - `1957–1964` 15.10 Append-only ledgers — but not event sourcing
-  - `1965–1969` 15.11 Defence in depth
-  - `1970–1998` 15.12 Skills are lenses, not assurance
-  - `1999–2005` 15.13 Reconciliation is a permanent feature
-- `2006–2010` 16. The accounting spine
-  - `2011–2042` 16.0 What we are actually fixing — the diagnosis
-  - `2043–2086` 16.1 The ten invariants — non-negotiable
-  - `2087–2101` 16.2 The oracle: how "correct" is tested
-  - `2102–2123` 16.3 The model — header + lines, not legs
-  - `2124–2143` 16.4 Deliberately simpler than ERPNext
-  - `2144–2213` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2214–2238` 16.6 What v1 already gets right — preserve the intent
-  - `2239–2260` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2261–2275` 16.8 What v1's accounting already gets right
-  - `2276–2319` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2320–2370` 16.10 Posting patterns — one canonical pattern per business event
-  - `2371–2403` 16.11 Inventory's accounting integration
+- `1350–1867` 13. Decision log
+- `1868–1887` 14. Amendment protocol
+- `1888–1892` 15. Engineering standards — the industry practices this project follows
+  - `1893–1898` 15.1 Build order: walking skeleton first
+  - `1899–1910` 15.2 Golden-master testing — the most important practice here
+  - `1911–1919` 15.3 Strangler Fig, not big-bang cutover
+  - `1920–1924` 15.4 No dual-write
+  - `1925–1933` 15.5 Expand/contract migrations
+  - `1934–1942` 15.6 Observability from day zero, not later
+  - `1943–1947` 15.7 CI gates
+  - `1948–1952` 15.8 Backups and a tested restore
+  - `1953–1957` 15.9 Twelve-Factor config
+  - `1958–1965` 15.10 Append-only ledgers — but not event sourcing
+  - `1966–1970` 15.11 Defence in depth
+  - `1971–1999` 15.12 Skills are lenses, not assurance
+  - `2000–2006` 15.13 Reconciliation is a permanent feature
+- `2007–2011` 16. The accounting spine
+  - `2012–2043` 16.0 What we are actually fixing — the diagnosis
+  - `2044–2087` 16.1 The ten invariants — non-negotiable
+  - `2088–2102` 16.2 The oracle: how "correct" is tested
+  - `2103–2124` 16.3 The model — header + lines, not legs
+  - `2125–2144` 16.4 Deliberately simpler than ERPNext
+  - `2145–2214` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2215–2239` 16.6 What v1 already gets right — preserve the intent
+  - `2240–2261` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2262–2276` 16.8 What v1's accounting already gets right
+  - `2277–2320` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2321–2371` 16.10 Posting patterns — one canonical pattern per business event
+  - `2372–2404` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1863,6 +1863,7 @@ just a patch.**
 | 530 | 2026-12-10 | **ONE PERMISSIONS TABLE PER PERSON, AND THE JOB PAGE APPLIES DEFAULTS TO EVERYONE IN A JOB (T-695).** One table per person for the store picked in the top bar: Permission / This store / All stores / What it means, with a reason box that appears only for an exception (a box unticked against the job default). A "Reset to job defaults" button opens a modal listing every affected permission with its current and after-reset state; the admin can untick rows; the batch applies all-or-nothing. Access defaults is rebuilt the same way per job, with "Apply to everyone in this job" (per-person modal). Global (job) permissions mirror the person table 1:1; a person exception wins over the job default for that person only. No self-edit, rank rules apply, every change audited with a batch id, POS refreshes. Spec: `docs/tasks/695-one-permissions-table.md`. | Ian, 10 Dec. Builds on row 527. | Yes. A person exception can be removed, and the job default applies again. Every change is audited. |
 | 531 | 2026-12-10 | **THE ITEMS TICK SCREEN, AND "SOLD À LA CARTE" STAYS ON THE ITEM (T-696).** A new screen lists items for the store picked in the top bar with three ticks: Bought from supplier, Sold à la carte, Sold to other stores (BOTH our own branches and franchise/licensee/outside buyers). Data already exists: `items.is_purchasable` / `sellable_retail` / `sellable_wholesale` (org default) + `store_item_sellability` (per-store override, NULL = use org default). **Reverses the T-401 note that `sellable_retail` retires once POS v2 reads the menu:** the à la carte tick STAYS so items live on one page; ticking it makes the item appear automatically on that store's Menu (à la carte) as a "Needs setup" row where price, availability and kitchen are set; the Menu owns those settings, the item screen owns only the tick. Spec owed (next session). | Ian, 10 Dec: items live on one page. The Menu owns price, availability and kitchen; the item screen owns only the tick. | Yes. Unticking hides the item from the Menu and never deletes history. |
 | 532 | 2026-12-10 | **FACE CLOCK-IN AUDIT FIXES; THE TABLET WRITES TO THE PRIVATE BUCKET BY A NAME THE SERVER GIVES IT (T-659 S4, MIGRATION 0315).** The tablet uploads selfies by a name the server gives it. Ruled by BOSS: the clock layout reads `FIREBASE_STORAGE_BUCKET` on the server and passes it to the tablet; blank or equal to the public bucket = photo capture off, PIN clock-in still works. This is a deliberate exception to the `env.ts` "server-only" note: the terminal must WRITE there; `storage.rules` allow create only for a NEW object (`resource == null`) and deny every read. Deferred face events are quarantined after 24 h (`face_deferred_too_long`, migration 0315) so they cannot starve the relay; the intake photo is deleted only after commit. Storage rules are tested on the emulator in CI (`firebase-rules.yml`). Live use at Lipa waits for Ian to deploy the rules and calibrate the camera. PR #466. | The Sonnet audit found the tablet uploaded selfies through the PUBLIC default bucket. | Yes for the code (revert the PR). The rules change is a deploy step Ian controls. |
+| 533 | 2026-12-10 | **A LICENSEE COMPANY (SHAREAT DAVAO) PAYS A PERCENTAGE OF ITS GROSS SALES; ONE SETUP SCREEN FOR FRANCHISES AND LICENSEES (T-693 + T-694, MIGRATION 0316; row number is next-free on origin/main at build time, renumber at merge if another branch took 533).** a licensee is its OWN organisation (own books, staff, stock, menu, admin) walled off by org isolation; Ian's company sees its SALES only, read-only, through two SECURITY DEFINER readers (`licence_sales_daily`, `licence_fee_days`), no person of ours inside it, no break-glass. New tables `licence_agreements` (org_id = licensor, `licensee_org_id` may read; billing day; customer on Ian's books), `licence_rates` (percentage, 2 decimals, effective from the FIRST of a month, append-only by grant, audited with before and after) and `licence_fee_invoices` (monthly DRAFT = rate x GROSS of the VERIFIED days, rounded once, no VAT column). New capability `manage_licensee_agreements` (super admin and admin; screen `/licensees`); the sales look reuses `view_franchise_sales` (`/licensees/sales`). Setup: `setUpPartnerCompany` (`/partners/setup`, super admin only, `cross_org_access`): dry run first, Confirm, re-run on a complete company = already set up, a half-set-up company is RESUMED (each step reads before it writes), a company is never created twice; the `onboard-franchise` script stays for rehearsals. ⛔ **Not built, on purpose:** posting the fee to the ledger. No pattern in `POSTING-PATTERNS.md` covers a licence fee and the chart has no licence-income account (the closest, `trade_dispatch.franchise`, credits 4300 Wholesale sales and is fenced by Q5): BOSS adds the pattern and names the account, then an approve action is added; until then a draft stays a draft. Also not built: the scheduled monthly job (the billing day is stored and shown; the fee is prepared by a button). Tests: `packages/domain/tests/integration/t693-licensee.test.ts`, `tests/unit/t693-t694-static.test.ts` | Ian, 10 Dec 2026: *"how do i add a store that is not a branch say shareat davao its not a branch nor a franchise it was a partnership but we sell our ownership it pays us for using the tech but its not in our control anymore"*, *"gross monthly i must be able to set it like 3% of gross create a screen for this"*, *"No VAT"*, *"yes make a setup screen for franchises and licensees"*. Why a separate company and a read-only sales view: Ian's company must see sales and nothing else, and no person of ours may sit inside a company we do not control; the posting is held back because inventing an account is worse than a draft that waits. | Yes (a later migration can drop the three tables and the capability; no ledger entry exists to unwind) |
 
 ## 14. Amendment protocol
 

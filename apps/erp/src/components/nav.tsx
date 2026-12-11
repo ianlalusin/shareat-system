@@ -163,6 +163,10 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/franchise/sales', label: 'Franchise sales' },
       { href: '/franchise/stock', label: 'Franchise stock' },
       { href: '/franchise/access-log', label: 'Who looked at our data' },
+      // T-693 / T-694: licensee companies (rate, monthly fee drafts, sales look) and the one setup screen for a franchise or a licensee. Each is gated in ROUTE_CAPABILITY.
+      { href: '/licensees', label: 'Licensees' },
+      { href: '/licensees/sales', label: 'Licensee sales' },
+      { href: '/partners/setup', label: 'Set up a partner company' },
     ],
   },
   {

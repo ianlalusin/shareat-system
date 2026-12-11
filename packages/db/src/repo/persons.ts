@@ -307,3 +307,16 @@ export async function setAccountStatus(tx: Tx, orgId: string, personId: string, 
     .returning({ id: persons.id });
   return rows.length > 0;
 }
+
+/**
+ * T-694: the person (and their organisation) an email identity belongs to, or undefined. `person_identities` has no org column; one email belongs to one person system-wide.
+ * The partner setup screen uses it to recognise a half-set-up company's people on a re-run.
+ */
+export async function findPersonByEmail(tx: Tx, email: string): Promise<{ personId: string; orgId: string } | undefined> {
+  const rows = (await tx.execute(sql`
+    select pi.person_id, p.org_id from person_identities pi join persons p on p.id = pi.person_id
+    where pi.kind = 'email' and lower(btrim(pi.value)) = lower(btrim(${email})) limit 1
+  `)) as unknown as { person_id: string; org_id: string }[];
+  const r = rows[0];
+  return r ? { personId: String(r.person_id), orgId: String(r.org_id) } : undefined;
+}

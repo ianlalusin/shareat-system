@@ -365,6 +365,8 @@ export type Capability =
   | 'view_franchise_sales'
   /** T-398 S6: the franchisee's owner reads who looked at its data and every break-glass use. ROLE ONLY (see `ROLE_ONLY_CAPABILITIES`). */
   | 'view_franchise_access_log'
+  /** T-693. Set a licensee's percentage and billing day, and prepare its monthly fee draft. Super admin and admin BY ROLE only (see `ROLE_ONLY_CAPABILITIES`): no grant confers it, and a stand-in manager never receives it. */
+  | 'manage_licensee_agreements'
   /** T-502 S2 (R2): approve or reject an item REQUEST. Admin yes, manager no, cashier no. ROLE ONLY and out of the adminless-manager fallback (R3). `approve_item` (create, merge, rename, unit, variant) stays super-admin. */
   | 'approve_item_request';
 
@@ -505,6 +507,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'view_franchise_sales',
   'view_franchise_access_log',
   'approve_item_request',
+  'manage_licensee_agreements',
 ];
 
 // -----------------------------------------------------------------------------------------
@@ -729,6 +732,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   cross_org_access: 'platform',
   view_franchise_sales: 'platform',
   view_franchise_access_log: 'org',
+  manage_licensee_agreements: 'org',
   // T-502 S2: the item list is org-wide.
   approve_item_request: 'org',
 };
@@ -924,6 +928,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   cross_org_access: 'franchise',
   view_franchise_sales: 'franchise',
   view_franchise_access_log: 'franchise',
+  manage_licensee_agreements: 'customers',
 };
 
 // -----------------------------------------------------------------------------------------
@@ -1237,6 +1242,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   view_franchise_sales: { super_admin: true, admin: false, manager: false, staff: false },
   // T-398 S6 (QO-3): admin, manager and super admin BY ROLE only - see ROLE_ONLY_CAPABILITIES. Matrix-held, so no backfill.
   view_franchise_access_log: { super_admin: true, admin: true, manager: true, staff: false },
+  // T-693: the licensee rate screen and the monthly fee draft. Matrix-held, so no backfill; the database re-checks the role or grant inside licence_fee_days.
+  manage_licensee_agreements: { super_admin: true, admin: true, manager: false, staff: false },
   // T-502 S2 (R2, R3; Ian 31 Oct, 2A): any admin decides an item request. ROLE ONLY - the matrix is the only way to hold it, so it is never in the adminless-manager fallback.
   approve_item_request: { super_admin: true, admin: true, manager: false, staff: false },
 };
@@ -1254,7 +1261,7 @@ export const CONDITIONAL_CAPABILITIES: ReadonlySet<Capability> = new Set<Capabil
  * (`grantableCapabilitiesFor`), the position-default offer list and `ELEVATED_GRANTS_FOR_ADMINLESS_MANAGER` all consult it
  * through `grantsConfer()`; none string-compares a capability name. `verify_own_supplier_invoice` is the first member.
  */
-export const ROLE_ONLY_CAPABILITIES: ReadonlySet<Capability> = new Set<Capability>(['verify_own_supplier_invoice', 'view_franchise_access_log', 'approve_item_request']);
+export const ROLE_ONLY_CAPABILITIES: ReadonlySet<Capability> = new Set<Capability>(['verify_own_supplier_invoice', 'view_franchise_access_log', 'approve_item_request', 'manage_licensee_agreements']);
 
 /** May a person-level grant confer `capability`? False for a role-only capability. */
 export function grantsConfer(capability: Capability): boolean {
@@ -1476,6 +1483,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   cross_org_access: 'access another organisation (break-glass)',
   view_franchise_sales: 'view franchise sales and stock levels',
   view_franchise_access_log: 'view who looked at your franchise data',
+  manage_licensee_agreements: 'set a licensee percentage and prepare its monthly fee',
 };
 
 function humanise(value: string): string {

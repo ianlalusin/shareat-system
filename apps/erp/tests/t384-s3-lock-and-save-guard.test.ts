@@ -37,6 +37,8 @@ const rel = (f: string) => relative(APP_ROOT, f).replace(/\\/g, '/');
 const EXEMPT: Record<string, string> = {
   // T-678 (NEEDS BOSS APPROVAL, same precedent as money-transfers/RecordTransferForm.tsx and TillsSection): the record-advance and cash-repayment forms are ADD forms (hidden store, person and request ids; the only prefilled value is the default pay-from account), and the limits form is one small per-store settings block saved with one click and audited; none is an edit-in-place record.
   'salary-advances/page.tsx': 'T-678: add forms with hidden request ids, and a per-store limits block saved on its own; not an edit-in-place record',
+  // T-693 (NEEDS BOSS APPROVAL, same precedent as salary-advances and TillsSection): the Licensees cards. Set a percentage, set the billing day and prepare a month's fee are three commands on one agreement, each with its own button and audited; rates and fees are append-only, so there is no record to lock behind Edit.
+  'licensees/page.tsx': 'T-693: three commands on one agreement (new dated percentage, billing day, prepare a fee), append-only rows; not an edit-in-place record',
   // T-546 (BOSS approved): the Cash registers cards (T-582; were a table). One small settings block per cash register (its tablet; its paper and copies), each saved on its own with one click and audited; locking a block behind Edit would add a tap to a two-control setting.
   'admin/pos-tablets/TillsSection.tsx': 'T-546: per-cash-register settings blocks saved one at a time, not an edit-in-place record',
   // T-622 (BOSS approved 21 Nov 2026, same precedent as TillsSection): the Add / Change discount window. Change is already behind its own button and modal (T-448), the name is locked, and the only hidden id is the store; the prefilled value is the one preset being changed. The edit-in-place Change / Apply shape would add a tap to a one-value edit.
@@ -104,6 +106,11 @@ const COMMANDS: Record<string, string> = {
   'Remove staff positions': 'T-451: explicit removal of legacy assignments for privileged roles; existing role and authorization stay intact',
   'View certificate': 'T-436: opens a leave certificate (one-time link, audited); a POST so the view is recorded',
   'Look at sales': 'T-398 S6d: a read that writes an access-log row, like "View certificate"',
+  'Save percentage': 'T-693 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026: "gross monthly i must be able to set it like 3% of gross"): adds a new dated percentage for a licensee from the first of a month; earlier months keep theirs; audited licence.rate_set with the rate it replaces; manage_licensee_agreements',
+  'Save billing day': 'T-693 (NEEDS BOSS APPROVAL): sets the day of the month (1 to 28) a licensee fee falls due; audited licence.billing_day_set; manage_licensee_agreements',
+  'Prepare the fee': 'T-693 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): prepares the licensee fee of one month as a DRAFT (rate x gross of the verified days, no VAT); writes no ledger line; audited licence.fee_prepared; manage_licensee_agreements',
+  'Show the plan': 'T-694 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): a dry run of the partner setup. Writes nothing and lists what Confirm would create and what already exists',
+  'Confirm and set up': 'T-694 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): creates (or finishes) a franchise or licensee company from the form after the plan was shown; super admin only; audited onboard.licensee / onboard.franchise / onboard.partner_resumed',
   'Look at stock': 'T-398 S6d: a read that writes an access-log row, like "View certificate"',
   'Cancel': 'T-436: withdraws a pending leave request',
   'Record agreement': 'T-519 S2 review fixes, 6 Nov 2026, NEEDS BOSS APPROVAL: records a signed charge-repayment agreement (lets payroll take pay); audited',

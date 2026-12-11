@@ -28,6 +28,7 @@
   "packages/domain/src/fixed-assets": 16,
   "packages/domain/src/items": 24,
   "packages/domain/src/ledger": 10,
+  "packages/domain/src/licence": 0,
   "packages/domain/src/liabilities": 14,
   "packages/domain/src/loans": 11,
   "packages/domain/src/missed-months": 11,
