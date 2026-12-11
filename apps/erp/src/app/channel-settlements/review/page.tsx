@@ -62,13 +62,14 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
     const isAdminReopen = await can(tx, actor, 'override_period_lock');
     const charges: PeriodChargeView[] = await listPeriodCharges(tx, actor);
     let detail: ReviewDayDetail | null = null;
-    let access: DayDetailAccess = { canReject: false, canReopen: false, canOverrideLoans: false };
+    let access: DayDetailAccess = { canReject: false, canReopen: false, canOverrideLoans: false, canAdminBypass: false };
     if (dayParam && UUID.test(dayParam)) {
       detail = await getReviewDayDetail(tx, actor, { lineId: dayParam });
       if (detail) {
         access = {
           canReject: await can(tx, actor, 'record_ar_collection', { storeId: detail.storeId }),
           canReopen: isAdminReopen,
+          canAdminBypass: isAdminReopen,
           canOverrideLoans: await can(tx, actor, 'edit_loan_repayment_amount', { storeId: detail.storeId }),
         };
       }
@@ -346,6 +347,11 @@ function DayRows({
         <Td>
           <Badge tone={state.tone} label={state.label} className="whitespace-nowrap" />
           <div className="mt-1 whitespace-nowrap text-xs text-muted">{paidWord(row.paidState)}</div>
+          {row.bookedEarly ? (
+            <div className="mt-1 max-w-64 whitespace-normal text-xs text-warning-ink">
+              Booked before earlier days: {row.bookedEarly.reason} — {row.bookedEarly.byName}
+            </div>
+          ) : null}
         </Td>
         <Td>{loan ? <Badge tone={loan.tone} label={loan.label} /> : 'Not used'}</Td>
         <Td>

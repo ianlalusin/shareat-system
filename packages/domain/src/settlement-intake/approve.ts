@@ -10,8 +10,18 @@
  *
  * Nothing here knows an account or an amount: the accounts are the named constants of the channel-settlement repo, reached by the two posting functions this calls.
  * The only door to `markBooked`.
+ *
+ * T-698 "Admin bypass": with `adminBypass: { reason }` an administrator (`override_period_lock`, checked FIRST) may book a day that is held ONLY by `earlier_day_open`, and only
+ * when the day balances to exactly 0.00 on its own after its sales correction (the in-transaction preview's difference). Every other blocker still refuses; a gap refuses with its
+ * figure and the transaction (correction included) rolls back. The reason is kept in the existing `decision_reason` of the booked day as "[Admin bypass] <reason>" (a booked day
+ * holds no other decision reason today: only a rejection does), and `settlement_day.booked_out_of_order` is audited beside `settlement_day.approved`. Without `adminBypass`
+ * nothing here changes. If no earlier day is open any more when the bypass runs, the day is booked as a normal approval and the reason is not kept.
  */
 import { can, type Actor } from '@shareat/auth';
+import { isZero, money } from '@shareat/core/money';
+import { assertFieldRules } from '../shared/field-rules-assert';
+import { SETTLEMENT_ADMIN_BYPASS_REASON_MIN, SETTLEMENT_ADMIN_BYPASS_RULES } from '../field-rules/channel-settlements';
+import { capAuditText } from '../shared/audit-text';
 import { advisoryLocksRepo, auditLogRepo, channelSettlementsRepo, manilaToday, salesDaysRepo, settlementIntakeRepo, type Tx } from '@shareat/db';
 import { correctPlatformSales, previewChannelSettlement, recordChannelSettlement } from '../channel-settlements';
 import { carrierOfLine, dayBlockers } from './day-checks';
@@ -19,7 +29,7 @@ import { loanCheckForDay, loanCheckViewerOf } from './loan-check';
 import { intakeRefusal, needsReasonSentence } from './refusal';
 import { authorizeWith } from './review';
 import { lineToSettlementInput, loanLegsForLine, type StagedLoanLeg } from './settlement-input';
-import { plainDate } from './text';
+import { ADMIN_BYPASS_PREFIX, groupedMoney, plainDate } from './text';
 
 export interface ApproveDayResult {
   settlementId: string;
@@ -31,8 +41,20 @@ export interface ApproveDayResult {
   postedOn: string;
 }
 
-export async function approveDay(tx: Tx, actor: Actor, input: { lineId: string; differenceReason?: string; confirmedDifference?: string }): Promise<ApproveDayResult> {
+export async function approveDay(
+  tx: Tx,
+  actor: Actor,
+  input: { lineId: string; differenceReason?: string; confirmedDifference?: string; adminBypass?: { reason: string } },
+): Promise<ApproveDayResult> {
   const orgId = actor.orgId;
+  // T-698: the capability is checked before anything is read, so a manager's or staff member's forged bypass is refused for what it is and learns nothing about the day.
+  let bypassReason: string | null = null;
+  if (input.adminBypass) {
+    await authorizeWith(tx, actor, 'override_period_lock', undefined, 'Only an administrator can book a day before the earlier days are decided.');
+    const typedReason = (input.adminBypass.reason ?? '').trim();
+    if (typedReason.length < SETTLEMENT_ADMIN_BYPASS_REASON_MIN) throw intakeRefusal('DAY_BLOCKED', `Give a reason of at least ${SETTLEMENT_ADMIN_BYPASS_REASON_MIN} characters.`);
+    bypassReason = assertFieldRules(SETTLEMENT_ADMIN_BYPASS_RULES, { reason: typedReason }).reason ?? typedReason;
+  }
   // Unlocked read: only to learn the line's store and channel (they never change) for the gate and the lock.
   const seen = await settlementIntakeRepo.dayLineById(tx, orgId, input.lineId);
   if (!seen) throw intakeRefusal('LINE_NOT_FOUND', 'This day was not found. Reload the page.');
@@ -54,7 +76,11 @@ export async function approveDay(tx: Tx, actor: Actor, input: { lineId: string; 
   // The blockers again, now that the day is locked, on the transaction's own date. The first one is the refusal, in its own words.
   const today = await manilaToday(tx);
   const blocked = await dayBlockers(tx, actor, line, { today });
-  if (blocked.blockers.length > 0) throw intakeRefusal('DAY_BLOCKED', blocked.blockers[0]!.sentence);
+  // T-698: with the bypass, the earlier-day hold alone is skipped; any other blocker refuses in its own words, in the documented order.
+  const skippable = bypassReason === null ? [] : blocked.blockers.filter((b) => b.code === 'earlier_day_open');
+  const holding = blocked.blockers.filter((b) => !skippable.includes(b));
+  if (holding.length > 0) throw intakeRefusal('DAY_BLOCKED', holding[0]!.sentence);
+  const skippedEarlier = skippable.length > 0 ? await settlementIntakeRepo.earlierOpenDaysDetail(tx, orgId, line.channelId, line.salesDate) : [];
 
   const day = await salesDaysRepo.findByBusinessDate(tx, orgId, line.storeId, line.salesDate);
   if (!day) throw intakeRefusal('DAY_BLOCKED', 'There is no sales day for this date yet, so the payout cannot be booked.');
@@ -82,6 +108,13 @@ export async function approveDay(tx: Tx, actor: Actor, input: { lineId: string; 
   const asksReason = bare.needsAcknowledgement;
   const refusals = asksReason ? bare.blockers.slice(0, -1) : bare.blockers;
   if (refusals.length > 0) throw intakeRefusal('DAY_BLOCKED', refusals[0]!);
+  // T-698: the bypass is allowed only for a day that balances by itself (Decision 9 of the design: booking out of order must not move a gap to the wrong day). Money compare, never Number().
+  if (skippable.length > 0 && !isZero(money(bare.difference))) {
+    throw intakeRefusal(
+      'DAY_BLOCKED',
+      `This day does not balance on its own (difference ₱${groupedMoney(bare.difference)}). Booking it before the earlier days would put that gap on the wrong day. Decide the earlier days first.`,
+    );
+  }
   let staged = base;
   if (asksReason && bare.differenceSign !== 'none') {
     if (typed === '' || input.confirmedDifference !== bare.difference) {
@@ -94,7 +127,7 @@ export async function approveDay(tx: Tx, actor: Actor, input: { lineId: string; 
   }
 
   const settled = await recordChannelSettlement(tx, actor, { ...staged, salesDayId: day.id });
-  if (!(await settlementIntakeRepo.markBooked(tx, orgId, line.id, { decidedBy: actor.personId, settlementId: settled.settlementId }))) {
+  if (!(await settlementIntakeRepo.markBooked(tx, orgId, line.id, { decidedBy: actor.personId, settlementId: settled.settlementId, ...(skippable.length > 0 && bypassReason !== null ? { decisionReason: `${ADMIN_BYPASS_PREFIX}${bypassReason}` } : {}) }))) {
     throw intakeRefusal('LINE_ALREADY_DECIDED', 'This day was already decided by someone else. Reload the page to see what they decided.');
   }
 
@@ -120,5 +153,22 @@ export async function approveDay(tx: Tx, actor: Actor, input: { lineId: string; 
     },
     source: 'web',
   });
+  if (skippable.length > 0 && bypassReason !== null) {
+    await auditLogRepo.append(tx, orgId, {
+      actorPersonId: actor.personId,
+      action: 'settlement_day.booked_out_of_order',
+      storeId: line.storeId,
+      entityId: line.id,
+      before: { reviewState: 'pending' },
+      after: {
+        reason: capAuditText(bypassReason),
+        settlementId: settled.settlementId,
+        skippedEarlierDayIds: skippedEarlier.flatMap((d) => (d.lineId ? [d.lineId] : [])),
+        skippedEarlierDates: skippedEarlier.map((d) => d.date),
+        differenceZero: true,
+      },
+      source: 'web',
+    });
+  }
   return { settlementId: settled.settlementId, correctionId: correction.corrected ? correction.correctionId : null, chargeIds, postedOn: staged.settledOn };
 }

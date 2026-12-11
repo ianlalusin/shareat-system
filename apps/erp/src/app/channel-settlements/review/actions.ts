@@ -59,6 +59,23 @@ export async function approveDayAction(formData: FormData): Promise<void> {
   return await redirectWithFlash(REVIEW, nav, { ok: "Booked. The day's payout is on the books and the sales figure now matches the file.", stamp: 'POSTED' });
 }
 
+/**
+ * T-698 "Admin bypass": an administrator books a day while earlier days of its channel are still undecided, with a written reason. The domain checks the capability first, that
+ * the earlier-day hold is the ONLY blocker and that the day balances to 0.00 on its own; hiding the button is never the control.
+ */
+export async function adminBypassAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const lineId = text(formData, 'lineId').trim();
+  const nav = navOf(formData, lineId);
+  if (!UUID.test(lineId)) return await redirectWithFlash(REVIEW, nav, { error: NOT_FOUND });
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => approveDay(tx, actor, { lineId, adminBypass: { reason: text(formData, 'reason') } }));
+  } catch (err) {
+    return await redirectWithFlash(REVIEW, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(REVIEW, nav, { ok: "Booked before the earlier days. The reason is saved with the day, and the day's payout is on the books.", stamp: 'POSTED' });
+}
+
 /** Books one charge that belongs to no sales day (a Foodpanda statement charge); the payout of the invoice's last day then settles it. */
 export async function bookChargeAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
