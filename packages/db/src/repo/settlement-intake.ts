@@ -575,6 +575,36 @@ export async function countEarlierOpenDays(tx: Tx, orgId: string, channelId: str
   return countEarlierOpen((await earlierOpenInputs(tx, orgId, [channelId])).get(channelId)!, beforeDate);
 }
 
+/**
+ * T-698. The earlier days a channel's day is waiting behind, one by one (the same rule as `countEarlierOpen`, with the ids): a pending current line before the date
+ * (`lineId` set, state 'pending'), or a date staff recorded sales on that no file covers (`lineId` null, state 'no_file'), counted from the channel's first staged day. Oldest first.
+ */
+export interface EarlierOpenDay {
+  salesDate: string;
+  lineId: string | null;
+  state: 'pending' | 'no_file';
+}
+export async function earlierOpenDaysDetail(tx: Tx, orgId: string, channelId: string, beforeDate: string): Promise<EarlierOpenDay[]> {
+  const i = (await earlierOpenInputs(tx, orgId, [channelId])).get(channelId)!;
+  if (i.firstStaged === null || i.firstStaged.localeCompare(beforeDate) >= 0) return [];
+  const first = i.firstStaged;
+  const pending = await tx
+    .select({ id: settlementDayLines.id, salesDate: sql<string>`${settlementDayLines.salesDate}::text` })
+    .from(settlementDayLines)
+    .where(and(eq(settlementDayLines.orgId, orgId), eq(settlementDayLines.channelId, channelId), eq(settlementDayLines.isCurrent, true), eq(settlementDayLines.reviewState, 'pending'), sql`${settlementDayLines.salesDate} < ${beforeDate}::date`));
+  const out: EarlierOpenDay[] = [
+    ...pending.map((p) => ({ salesDate: p.salesDate, lineId: p.id, state: 'pending' as const })),
+    ...i.gapDates.filter((d) => d.localeCompare(first) >= 0 && d.localeCompare(beforeDate) < 0).map((d) => ({ salesDate: d, lineId: null, state: 'no_file' as const })),
+  ];
+  return out.sort((a, b) => a.salesDate.localeCompare(b.salesDate));
+}
+
+/** T-698. The display name of a person of this org (for "booked before earlier days by <name>"), or null. */
+export async function personDisplayName(tx: Tx, orgId: string, personId: string): Promise<string | null> {
+  const rows = (await tx.execute(sql`select display_name from persons where org_id = ${orgId} and id = ${personId} limit 1`)) as unknown as { display_name: string }[];
+  return rows[0]?.display_name ?? null;
+}
+
 /** Compare-and-set: only a CURRENT line that is still pending is rejected. false = someone else decided or replaced it first. */
 export async function markRejected(tx: Tx, orgId: string, lineId: string, o: { reason: string; decidedBy: string }): Promise<boolean> {
   const rows = await tx
@@ -599,10 +629,11 @@ export async function markReopened(tx: Tx, orgId: string, lineId: string): Promi
  * T-511 S7a. Compare-and-set: only a CURRENT line that is still pending is booked; `decided_by`, `decided_at` and `settlement_id` are set together (the review-shape
  * CHECK). false = someone decided first, a newer file replaced it, or it is not pending. Called by `approveDay` only.
  */
-export async function markBooked(tx: Tx, orgId: string, lineId: string, o: { decidedBy: string; settlementId: string }): Promise<boolean> {
+export async function markBooked(tx: Tx, orgId: string, lineId: string, o: { decidedBy: string; settlementId: string; decisionReason?: string }): Promise<boolean> {
+  // T-698: a booked day carries no decision_reason today (only a rejection does); the admin bypass is the one caller that sets it. Absent = the column stays null, as before.
   const rows = await tx
     .update(settlementDayLines)
-    .set({ reviewState: 'booked', decidedBy: o.decidedBy, decidedAt: sql`now()`, settlementId: o.settlementId })
+    .set({ reviewState: 'booked', decidedBy: o.decidedBy, decidedAt: sql`now()`, settlementId: o.settlementId, ...(o.decisionReason === undefined ? {} : { decisionReason: o.decisionReason }) })
     .where(and(eq(settlementDayLines.orgId, orgId), eq(settlementDayLines.id, lineId), eq(settlementDayLines.isCurrent, true), eq(settlementDayLines.reviewState, 'pending')))
     .returning({ id: settlementDayLines.id });
   return rows.length === 1;

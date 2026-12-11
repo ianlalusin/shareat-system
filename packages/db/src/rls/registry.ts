@@ -26,8 +26,8 @@ export type RlsScope =
   /**
    * T-398 S5 (A10) - `org_id` (the owner, who alone writes) AND a second organisation column (`counterpartyColumn`) that may only READ:
    * SELECT is `org_id = app_current_org() OR <counterpartyColumn> = app_current_org()`; INSERT / UPDATE name `org_id` only; no DELETE.
-   * Closed list of four: the two inter-entity shipment tables (S5) and the two franchise tables (T-398 S6: franchise_agreements, franchise_access_log, where the second
-   * organisation is the FRANCHISOR who may read). It is the defined cross-organisation handoff, not an escape hatch.
+   * Closed list of five: the two inter-entity shipment tables (S5), the two franchise tables (T-398 S6: franchise_agreements, franchise_access_log, where the second
+   * organisation is the FRANCHISOR who may read) and licence_agreements (T-693, where the second organisation is the LICENSEE who may read). It is the defined cross-organisation handoff, not an escape hatch.
    */
   | 'dual_org_counterparty';
 
@@ -832,6 +832,21 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     reason:
       'T-398 S6 (0220): every look the franchisor takes at the franchisee and every break-glass sign-in and PIN approval, written by the franchise_* definers, log_break_glass_approval ' +
       'and the sessions trigger. SELECT only for the app role (admits org_id or franchisor_org_id); append-only for every role (ENABLE ALWAYS triggers); a third organisation sees nothing.',
+  },
+  licence_agreements: {
+    scope: 'dual_org_counterparty',
+    counterpartyColumn: 'licensee_org_id',
+    reason:
+      'T-693 (0316): a licensee company pays the licensor a percentage of its gross sales. org_id = the licensor (who alone writes; the app role may only move billing_day and ended_on); ' +
+      'licensee_org_id may READ its own agreement. Created by the owner path (the setup screen). A third organisation sees nothing.',
+  },
+  licence_rates: {
+    scope: 'org_column',
+    reason: 'T-693 (0316): the percentage a licensee pays, one row per change, licensor side only. Append-only by grant (SELECT + INSERT); the licensee never reads the rate history.',
+  },
+  licence_fee_invoices: {
+    scope: 'org_column',
+    reason: 'T-693 (0316): the licensor monthly fee drafts, in the licensor books only. The licensee has no policy here: what it owes is not its table.',
   },
   trade_order_lines: {
     scope: 'org_column',

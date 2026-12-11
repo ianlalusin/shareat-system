@@ -216,6 +216,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-511 S7a: a person approved a staged day and the books moved (correction + settlement in one transaction), and a void of that settlement returned the day to pending; entity = the staged day line (dotted: new).
   def('settlement_day.approved', 'money', 'high', 'store', 'settlement_day_lines', 'T-511'),
   def('settlement_day.unbooked', 'data', 'normal', 'store', 'settlement_day_lines', 'T-511'),
+  // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
+  def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).
   def('platform_sales.corrected', 'money', 'high', 'store', 'sales_day_platform_corrections', 'T-511'),
   // T-511 S6c: a platform charge with no sales day was booked (Dr 6400 fee + VAT / Cr 1220 that channel); entity = the channel_period_charges row (dotted: new).
@@ -560,6 +562,15 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('cutover.purge', 'data', 'critical', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
   // T-398 S7b: a franchise company was onboarded (written in the FRANCHISOR's company, entity = the new company).
   def('onboard.franchise', 'data', 'high', 'org', 'organizations', 'T-398', ADMIN),
+  // T-693 / T-694: a licensee company (a separate company that pays a percentage of its gross sales). Written in the LICENSOR's company, entity = the new company.
+  def('onboard.licensee', 'data', 'high', 'org', 'organizations', 'T-694', ADMIN),
+  // T-694: a half-set-up partner company was finished (which steps were missing and added).
+  def('onboard.partner_resumed', 'data', 'high', 'org', 'organizations', 'T-694', ADMIN),
+  def('licence.rate_set', 'settings', 'high', 'org', 'licence_rates', 'T-693', ADMIN),
+  def('licence.billing_day_set', 'settings', 'normal', 'org', 'licence_agreements', 'T-693', ADMIN),
+  def('licence.fee_prepared', 'money', 'high', 'org', 'licence_fee_invoices', 'T-693', ADMIN),
+  def('licence.fee_voided', 'money', 'high', 'org', 'licence_fee_invoices', 'T-693', ADMIN),
+  def('licence.sales_viewed', 'data', 'normal', 'org', 'licence_agreements', 'T-693', ADMIN),
   def('cutover.opening_entry', 'data', 'critical', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
   def('cutover.step_completed', 'data', 'high', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
 

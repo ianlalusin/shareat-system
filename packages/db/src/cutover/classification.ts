@@ -970,6 +970,19 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'rewrite or truncate, so it could not be purged anyway; session_id carries no foreign key, so purging sessions does not touch it.',
   },
 
+  licence_agreements: {
+    class: 'keep',
+    reason: 'Configuration (T-693): which company is whose licensee, the customer its fee is billed to and the billing day. A standing arrangement; it does not become false when the ledger restarts.',
+  },
+  licence_rates: {
+    class: 'keep',
+    reason: 'Configuration history (T-693): the percentage a licensee pays and when each rate began. Append-only; purging it would erase what was agreed.',
+  },
+  licence_fee_invoices: {
+    class: 'keep',
+    reason: 'Billing record (T-693): the monthly fee drafts for a licensee. No ledger entry hangs off them (posting is not built), so they do not belong to the old ledger the cutover purges.',
+  },
+
   // ---- T-171: the commissary catalogue --------------------------------------------------
   commissary_links: {
     // ⭐ keep: WHICH branch may order from WHICH commissary is a standing arrangement about the

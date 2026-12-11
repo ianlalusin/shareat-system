@@ -33,7 +33,7 @@ import { intakeRefusal } from './refusal';
 import { invoiceOf } from './settlement-input';
 import { foodpandaRuleDate, stageFoodpandaDays, stageRulesOn, STAGE_RULE_KEYS, vatCentavosOf } from './stage';
 import { readStoredUpload, type StoredUpload } from './stored-upload';
-import { groupedMoney, plainDate } from './text';
+import { ADMIN_BYPASS_PREFIX, groupedMoney, plainDate } from './text';
 
 export type ReviewPlatform = 'grab' | 'foodpanda';
 export type ReviewState = 'pending' | 'booked' | 'rejected';
@@ -70,6 +70,8 @@ export interface SettlementReviewRow {
   /** sentences, from dayBlockers (a day already decided shows none) */
   blockers: string[];
   needsAttention: boolean;
+  /** T-698: a booked day that was booked before the earlier days (the administrator's bypass): the reason and who; absent otherwise */
+  bookedEarly?: { reason: string; byName: string } | null;
 }
 
 export interface PandagoOnlyInvoice {
@@ -161,6 +163,10 @@ export async function listReviewDays(tx: Tx, actor: Actor, filters: ReviewFilter
       loanCheck: loanView ? { status: loanView.status, sentence: loanView.sentence } : null,
       blockers: blockers.map((b) => b.sentence),
       needsAttention: (line.reviewState === 'pending' && (blockers.length > 0 || differs)) || line.changedSinceBooked,
+      bookedEarly:
+        line.reviewState === 'booked' && line.decisionReason?.startsWith(ADMIN_BYPASS_PREFIX) && line.decidedBy
+          ? { reason: line.decisionReason.slice(ADMIN_BYPASS_PREFIX.length), byName: (await settlementIntakeRepo.personDisplayName(tx, orgId, line.decidedBy)) ?? 'An administrator' }
+          : null,
     });
   }
 
@@ -288,6 +294,10 @@ export interface ReviewDayDetail {
   priorItems: { document: string; amount: string }[];
   /** Foodpanda: the charges of this day's invoice, shown on every day of the invoice (empty for Grab and for an invoice with none) */
   invoiceCharges: PeriodChargeView[];
+  /** T-698: the earlier days of this channel still waiting (date and state), only while the day is pending and held by `earlier_day_open`; empty otherwise */
+  earlierOpenDays?: { date: string; state: 'pending' | 'no_file' }[];
+  /** T-698: a day booked before the earlier days (the administrator's bypass): the reason, who and when; null for every other day */
+  adminBypass?: { reason: string; byName: string; on: string } | null;
   /** a booked day: the date its payout was booked on, and how to undo it; null otherwise */
   bookedOn: string | null;
   undoNote: string | null;
@@ -383,6 +393,20 @@ export async function getReviewDayDetail(tx: Tx, actor: Actor, input: { lineId: 
       : `This payout also settles ${settled} of this invoice. The bank deposit is the file's net minus ${groupedMoney(carrier.charges.total)}.`
     : null;
   const settlement = line.reviewState === 'booked' && line.settlementId ? await channelSettlementsRepo.getById(tx, orgId, line.settlementId) : null;
+  // T-698: the days this one is waiting behind (for the bypass window) and, on a booked day, the bypass reason kept with it
+  const earlierOpenDays =
+    line.reviewState === 'pending' && checks.blockers.some((b) => b.code === 'earlier_day_open')
+      ? (await settlementIntakeRepo.earlierOpenDaysDetail(tx, orgId, line.channelId, line.salesDate)).map((d) => ({ date: d.salesDate, state: d.state }))
+      : [];
+  const bypassed = line.reviewState === 'booked' && line.decisionReason !== null && line.decisionReason.startsWith(ADMIN_BYPASS_PREFIX);
+  const adminBypass =
+    bypassed && line.decidedBy
+      ? {
+          reason: line.decisionReason!.slice(ADMIN_BYPASS_PREFIX.length),
+          byName: (await settlementIntakeRepo.personDisplayName(tx, orgId, line.decidedBy)) ?? 'An administrator',
+          on: settlement?.settledOn ?? '',
+        }
+      : null;
 
   return {
     lineId: line.id,
@@ -415,6 +439,8 @@ export async function getReviewDayDetail(tx: Tx, actor: Actor, input: { lineId: 
     earlierCharges: carrier.earlierViews,
     priorItems: carrier.priorItems,
     invoiceCharges,
+    earlierOpenDays,
+    adminBypass,
     bookedOn: settlement?.settledOn ?? null,
     undoNote: settlement ? UNDO_SENTENCE : null,
   };

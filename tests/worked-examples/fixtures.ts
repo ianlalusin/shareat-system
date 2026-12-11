@@ -1134,6 +1134,30 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
   // channel_settlement — T-150. The document that finally clears 1220, which nothing ever did.
   // =========================================================================================
   {
+    id: 'channel_settlement.admin_bypass_balanced_day',
+    sourceType: 'channel_settlement',
+    title: 'Channel settlement — a later day booked before the earlier days by an administrator (T-698)',
+    narrative:
+      'An administrator books Foodpanda\u2019s 13 Oct (\u20b18,000 gross, \u20b11,600 commission, \u20b16,400 banked) while 12 Oct is still undecided. ' +
+      'The day balances to exactly \u20b10.00 on its own, so the entry is the plain channel settlement.',
+    input: {
+      channel: 'Foodpanda',
+      businessDate: '2026-10-13',
+      grossAmount: '8000.00',
+      commission: '1600.00',
+      netDeposited: '6400.00',
+    },
+    expect: [
+      D('1140', '6400.00', { type: 'money_account', id: 'MA-PAYOUT' }, { lineMemo: 'Foodpanda settlement' }),
+      D('6400', '1600.00', null, { lineMemo: 'Commission' }),
+      C('1220', '8000.00', { type: 'channel', id: 'CH-FOODPANDA' }, { lineMemo: 'Foodpanda settlement' }),
+    ],
+    entryDate: '2026-10-15',
+    trap:
+      'The bypass is allowed only when the day\u2019s settlement difference is exactly zero after its own sales correction. The settlement clears against the whole 1220 balance, ' +
+      'so a day with a gap booked out of order would put that gap on the wrong day.',
+  },
+  {
     id: 'channel_settlement.plain',
     sourceType: 'channel_settlement',
     title: 'Channel settlement — fees to real accounts, receivable to exactly zero',
