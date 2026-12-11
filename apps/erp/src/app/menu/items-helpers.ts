@@ -17,41 +17,48 @@ export interface StockSellability {
  * What an à-la-carte menu item's STOCK LINK says about whether it belongs on this store's list.
  *  - `direct` rule, stock item "Sold à la carte" here  -> listed, fine.
  *  - `direct` rule, stock item wholesale-only (sold wholesale, not retail) -> NEVER listed.
- *  - `direct` rule, stock item sold neither way -> listed only while it is on (so a wrong link can be seen and fixed), flagged "not sold here".
+ *  - `direct` rule, stock sold neither way -> ALWAYS listed, flagged "not sold here" (T-696 R5: unticking à la carte switches the row off, and it must stay reachable under
+ *    the "Not sold here" chip; the page keeps it out of the default list, see `itemMatchesShow`).
  *  - `recipe` rule (a dish made here) -> listed.
  *  - no rule yet -> listed (it is flagged "no stock rule").
  *  - `no_stock` -> not listed (nothing to link to inventory); counted so the page can say so.
  */
-export type Scope = { listed: true; notSoldHere: boolean } | { listed: false; why: 'wholesale_only' | 'no_stock' | 'off_and_not_retail' };
+export type Scope = { listed: true; notSoldHere: boolean } | { listed: false; why: 'wholesale_only' | 'no_stock' };
 
-export function listScope(rule: { mode: 'direct' | 'recipe' | 'no_stock'; stock?: StockSellability } | null, on: boolean): Scope {
+export function listScope(rule: { mode: 'direct' | 'recipe' | 'no_stock'; stock?: StockSellability } | null): Scope {
   if (!rule) return { listed: true, notSoldHere: false };
   if (rule.mode === 'recipe') return { listed: true, notSoldHere: false };
   if (rule.mode === 'no_stock') return { listed: false, why: 'no_stock' };
   const s = rule.stock;
   if (!s || s.sellableRetail) return { listed: true, notSoldHere: false };
   if (s.sellableWholesale) return { listed: false, why: 'wholesale_only' };
-  return on ? { listed: true, notSoldHere: true } : { listed: false, why: 'off_and_not_retail' };
+  return { listed: true, notSoldHere: true };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Chips
 // ---------------------------------------------------------------------------------------------------------------------
-export const ITEM_SHOWS = ['all', 'addons', 'needs', 'soldout', 'off'] as const;
+export const ITEM_SHOWS = ['all', 'addons', 'needs', 'soldout', 'off', 'notsold'] as const;
 export type ItemShow = (typeof ITEM_SHOWS)[number];
-export const ITEM_SHOW_LABEL: Record<ItemShow, string> = { all: 'All', addons: 'Add-ons only', needs: 'Needs setup', soldout: 'Sold out today', off: 'Off' };
+export const ITEM_SHOW_LABEL: Record<ItemShow, string> = { all: 'All', addons: 'Add-ons only', needs: 'Needs setup', soldout: 'Sold out today', off: 'Off', notsold: 'Not sold here' };
 
 export interface ChipRow {
   on: boolean;
   isAddon: boolean;
   soldOut: boolean;
   status: RowStatus;
+  /** T-696 R5: its stock item is not sold à la carte at this store (unticked there). Out of every list but "Needs setup", "Off" and "Not sold here". */
+  notSoldHere: boolean;
+  /** T-696 R4: a "Not on the menu yet" row (no menu item behind it). Never "Off" and never "Not sold here". */
+  virtual: object | null;
 }
 export function itemMatchesShow(r: ChipRow, show: ItemShow): boolean {
+  if (show === 'notsold') return r.notSoldHere && r.virtual === null;
+  if (r.notSoldHere && show !== 'needs' && show !== 'off') return false;
   if (show === 'addons') return r.isAddon;
   if (show === 'needs') return r.status === 'needs_setup';
   if (show === 'soldout') return r.soldOut;
-  if (show === 'off') return !r.on;
+  if (show === 'off') return !r.on && r.virtual === null;
   return true;
 }
 

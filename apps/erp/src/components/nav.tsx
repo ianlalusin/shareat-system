@@ -102,6 +102,7 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       { href: '/commissary/catalogue', label: 'Commissary catalogue' },
       { href: '/commissary/discrepancies', label: 'Transit discrepancies' },
       { href: '/items', label: 'Items' },
+      { href: '/items/at-store', label: 'Items at this store' },
     ],
   },
   {

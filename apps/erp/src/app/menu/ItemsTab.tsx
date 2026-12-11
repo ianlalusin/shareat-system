@@ -7,7 +7,7 @@
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
-import { BatchBar, BatchProvider, AddonSwitch, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
+import { AddToMenuButton, BatchBar, BatchProvider, AddonSwitch, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
 import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
 import { stockWords } from './items-helpers';
 import { PAIR_WORDS } from './setup-helpers';
@@ -106,7 +106,36 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
   ];
 }
 
-export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] }) {
+/** T-696 R4: stock items ticked "Sold à la carte" here that are not on the menu yet: name, code, status, and (for people who may price here) one button. */
+function NotOnMenuYet({ data, rows }: { data: OnePageData; rows: ItemRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-label="Not on the menu yet" className="space-y-0">
+      <h2 className="border-b border-surface-border pb-2 pt-2 text-xs font-semibold uppercase text-muted">Not on the menu yet</h2>
+      <ul className="divide-y divide-surface-border">
+        {rows.map((r) => (
+          <li key={r.key} data-not-on-menu={r.virtual?.stockItemId} className="flex flex-col gap-2 py-2 text-sm md:flex-row md:items-center md:justify-between md:gap-4">
+            <div className="min-w-0">
+              <Link href={`/items/${r.itemId}`} className={`${NAV_LINK} font-semibold`}>
+                {r.name}
+              </Link>
+              {r.virtual?.code && <p className="text-xs text-muted">{r.virtual.code}</p>}
+              <p className="text-xs text-muted">{r.problems.find((p) => !p.info)?.words}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge lines={r.problems.filter((p) => !p.info)} />
+              {r.virtual?.canAdd && <AddToMenuButton storeId={data.storeId} stockItemId={r.itemId} name={r.name} />}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function ItemsTab({ data, rows: allRows }: { data: OnePageData; rows: ItemRow[] }) {
+  const notYet = allRows.filter((r) => r.virtual !== null);
+  const rows = allRows.filter((r) => r.virtual === null);
   const groups = data.itemCategories.map((c) => ({ category: c, rows: rows.filter((r) => r.categoryId === c.id) })).filter((g) => g.rows.length > 0);
   const priceBlock = data.canPrice ? null : 'You can see prices here but not change them.';
   return (
@@ -125,6 +154,7 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
           <span>{`On at ${data.storeName}`}</span>
           <span />
         </div>
+        <NotOnMenuYet data={data} rows={notYet} />
         {groups.map((g) => (
           <section key={g.category.id} aria-label={g.category.name} className="space-y-0">
             <h2 className="flex items-center justify-between gap-2 border-b border-surface-border pb-1 pt-2 text-xs font-semibold uppercase text-muted">
@@ -176,10 +206,10 @@ export function ItemsTab({ data, rows }: { data: OnePageData; rows: ItemRow[] })
             </ul>
           </section>
         ))}
-        {rows.length === 0 && <p className="py-4 text-sm text-muted">No items match.</p>}
+        {allRows.length === 0 && <p className="py-4 text-sm text-muted">No items match.</p>}
         <p className="pt-2 text-xs text-muted">
           {`Only items that use a stock item marked "Sold à la carte" at ${data.storeName}, and dishes made here, are listed.`}
-          {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only, no stock link, or not sold here): `}
+          {data.itemsLeftOut > 0 && ` ${data.itemsLeftOut} ${data.itemsLeftOut === 1 ? 'item is' : 'items are'} left out (wholesale only or no stock link): `}
           {data.itemsLeftOut > 0 && (
             <Link href={`/menu/stores/${data.storeId}`} className={NAV_LINK}>
               see the full list

@@ -22,6 +22,7 @@ import { gone, humanDate, refuse } from '../shared/refusal';
 import { atField } from '../shared/field-refusal';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { notActiveItemSentence } from './not-active';
+import { assertHoldsStore } from './held-store';
 import { formatItemCode, itemCodeStem, parseItemCode } from './code';
 import { allocateItemCode, requireItemCodeStem, validateItemCodeOverride } from './code-allocation';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -1408,6 +1409,35 @@ export async function pendingItemRequests(tx: Tx, actor: Actor): Promise<ItemReq
   return run(tx);
 }
 
+/** T-696 R3: what a store's answer for one item is - the effective values and the raw override (null = no row). */
+interface SellabilityPicture {
+  effective: { isPurchasable: boolean; sellableRetail: boolean; sellableWholesale: boolean } | null;
+  override: { isPurchasable: boolean | null; sellableRetail: boolean | null; sellableWholesale: boolean | null } | null;
+}
+
+async function sellabilityPicture(trx: Tx, orgId: string, storeId: string, itemId: string): Promise<SellabilityPicture> {
+  const eff = await itemsRepo.sellabilityAt(trx, orgId, itemId, storeId);
+  const row = (await itemsRepo.listStoreSellabilityOverrides(trx, orgId, itemId)).find((o) => o.storeId === storeId);
+  return {
+    effective: eff ? { isPurchasable: eff.isPurchasable, sellableRetail: eff.sellableRetail, sellableWholesale: eff.sellableWholesale } : null,
+    override: row ? { isPurchasable: row.isPurchasable, sellableRetail: row.sellableRetail, sellableWholesale: row.sellableWholesale } : null,
+  };
+}
+
+/** One `item.sellability_set` row per write, in the writer's own transaction, so the item page's writes are audited too (T-696 R3). */
+async function auditSellability(trx: Tx, actor: Actor, storeId: string, itemId: string, before: SellabilityPicture): Promise<void> {
+  const after = await sellabilityPicture(trx, actor.orgId, storeId, itemId);
+  await auditLogRepo.append(trx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'item.sellability_set',
+    storeId,
+    entityId: itemId,
+    before,
+    after,
+    source: 'web',
+  });
+}
+
 /**
  * ⭐ Say what ONE store does with an item, where it differs from the org's answer.
  *
@@ -1428,6 +1458,7 @@ export async function setStoreSellability(
 ): Promise<void> {
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'manage_items', {});
+    await assertHoldsStore(trx, actor, input.storeId, 'setStoreSellability'); // T-696 R9
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
     if (!item) throw new Error(`setStoreSellability: item ${input.itemId} does not exist.`);
     // T-502 A2: a service is only bought and never sold, at any store. The database refuses it too (service_item_never_stocked).
@@ -1446,6 +1477,7 @@ export async function setStoreSellability(
           'decision. Clear it instead if this store should follow the organisation.',
       );
     }
+    const before = await sellabilityPicture(trx, actor.orgId, input.storeId, input.itemId);
     await itemsRepo.upsertStoreSellability(trx, {
       orgId: actor.orgId,
       storeId: input.storeId,
@@ -1456,6 +1488,7 @@ export async function setStoreSellability(
       note: input.note?.trim() || null,
       setBy: actor.personId,
     });
+    await auditSellability(trx, actor, input.storeId, input.itemId, before); // T-696 R3
   };
   return run(tx);
 }
@@ -1468,7 +1501,10 @@ export async function clearStoreSellability(
 ): Promise<{ cleared: boolean }> {
   const run = async (trx: Tx) => {
     await authorize(trx, actor, 'manage_items', {});
+    await assertHoldsStore(trx, actor, input.storeId, 'clearStoreSellability'); // T-696 R9
+    const before = await sellabilityPicture(trx, actor.orgId, input.storeId, input.itemId);
     const cleared = await itemsRepo.clearStoreSellability(trx, actor.orgId, input.storeId, input.itemId);
+    if (cleared) await auditSellability(trx, actor, input.storeId, input.itemId, before); // T-696 R3 (nothing changed when there was no row)
     return { cleared };
   };
   return run(tx);

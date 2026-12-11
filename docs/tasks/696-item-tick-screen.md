@@ -1,0 +1,68 @@
+> **Status:** SPEC READY 10 Dec 2026 (BOSS). Build after T-695. No migration. Sonnet builder; Sonnet audit (money-adjacent: trade + AP pickers read these flags).
+
+# T-696 — Items at this store: one table, three ticks (Bought from supplier · Sold à la carte · Sold to other stores)
+
+## Ian's words (10 Dec 2026) — bible row 531
+One screen per store (the store picked in the top bar), one row per item, three ticks. Tick saves at once, audited. KEEP the à la carte tick (reverses the T-401 note that `sellable_retail` retires). Ticking à la carte makes the item appear AUTOMATICALLY on that store's Menu (à la carte tab) as a "Needs setup" row; the Menu owns price, availability, kitchen; the item screen owns only the tick. Unticking hides it from the Menu and never deletes history. "Sold to other stores" = our own branches AND franchise/licensee/outside buyers.
+
+## Facts (origin/main 2e7bbd32; details + line numbers: specs/research/696-item-tick-facts.md — re-check lines)
+- Flags: `items.is_purchasable` (default true) / `sellable_retail` / `sellable_wholesale` = org default. `store_item_sellability` (one row per store+item, the same three columns, NULL = follow org default). Read with coalesce in repo `sellabilityAt` / `sellabilityAtMany` (db/src/repo/items.ts ~1132/1159).
+- Writers: domain `setStoreSellability` (items/index.ts ~1417) and `clearStoreSellability` (~1464), both check `manage_items`; **neither writes an audit row** (gap — fixed here).
+- Service items cannot be sold and must be bought (domain check items.ts ~200 + trigger `store_item_sellability_service_item_guard`).
+- `items.status` active | inactive | merged.
+- Readers that change behaviour: AP invoice line + delivery picker + commissary catalogue (is_purchasable); trade order line + price-list item (sellable_wholesale); Menu listing `listScope` (menu/items-helpers.ts ~18-35) and `needsSetup` codes (menu/setup-helpers.ts ~130: no_price_here, no_station, no_stock_rule, no_hours_price, not_sold_here; rowStatus Ready/Off/Needs setup).
+- Menu rows are `menu_items` + variants; a variant points at a stock item through `menu_depletion_rules` (mode direct). Store on/off = `menu_offers` (`switchVariantOn` / `switchVariantOff`, menu/store-menu.ts ~28/87; off = withdrawn rows, history kept).
+- Capabilities (org scope): `manage_items` (super, admin, manager ✅), `add_menu_item` (super only), `request_menu_item` (store; super, admin, manager), `set_menu_price` (store; super, admin, manager).
+
+## Rulings (BOSS, 10 Dec)
+R1. **No migration, no new capability.** Ticks use `manage_items` (as today's writers do). The menu side keeps its own capabilities, plus R4b.
+R2. **A tick writes only the store's override, and only when it differs.** If the new value equals the org default, clear that column of the override (NULL); if all three become NULL, delete the row via `clearStoreSellability` as today. So "follow the org default" stays the norm and org defaults are never changed from this screen. (Org defaults stay on the item page.)
+R3. **Audit the gap for every writer:** new catalogue action `item.sellability_set` (category 'inventory', severity 'medium', scope 'store', entity 'store_item_sellability', task 'T-696'; before/after = the three effective values + the override values) written inside `setStoreSellability` AND `clearStoreSellability` (so the item page's existing writes are audited too). Bump the catalogue ceilings in BOTH t402 and t453.
+R4. **"Appear automatically on the Menu" = a virtual Needs-setup row, not an auto-created record.** No menu_item is created by ticking. In the Menu à la carte loader (menu/items-data.ts) add: active, non-service stock items whose effective `sellable_retail` is true at this store AND that no menu variant depletes directly → one row each with new needsSetup code `no_menu_row` ("Not on the menu yet"). rowStatus = Needs setup. It disappears by itself once a variant depletes it.
+R4b. **Ian 10 Dec (decisions page q4 = "Let managers add it to the menu themselves too"):** the row's action "Add to the menu" is available to anyone holding `set_menu_price` AT THAT STORE (super, admin, manager), not only super admin. It runs a NEW, NARROW domain function `addStockItemToMenu(tx, actor, {storeId, itemId})` that creates exactly: one `menu_items` row (a la carte, name = the stock item's name, the store's default category or "Uncategorised"), one variant, and one direct `menu_depletion_rules` row to this item; it does NOT switch the variant on and sets no price (the row then shows the normal Needs-setup codes: price, station). Refusals: item not sold à la carte at this store; service item; item inactive/merged; a direct variant already exists ("Already on the menu"). Authorize `set_menu_price` at storeId FIRST, plus held-store. `add_menu_item` stays super-admin only for every other way of creating menu items (general dishes, packages, recipes): record in CAPABILITY-MATRIX notes under set_menu_price: "also adds a ticked stock item to the menu as one direct variant (T-696 R4b)". Audit: reuse the menu item creation audit action if one exists, else add `menu_item.added_from_stock` (category 'menu', severity 'medium', scope 'store', task 'T-696'); bump t402 + t453. Tests: manager at the store can; manager not holding the store refused; staff refused; super/admin can; it never creates a recipe or package; a second click is refused; the existing add_menu_item refusal for managers on the general create flow still fires (unchanged). Mutants add: set_menu_price check skipped; held-store skipped; variant switched on at creation; duplicate allowed.
+R5. **Unticking à la carte stops the sale at that store, in one transaction:** set the flag (R2), then `switchVariantOff` for every variant at that store whose direct depletion rule points ONLY at this item (recipe variants untouched — list them in the result message instead: "Still used in 2 recipes on the menu: Pork Sisig, Rice Bowl"). Needs `set_menu_price` at that store as well as `manage_items`; check BOTH before writing; missing one → refuse whole with "You can untick this, but switching it off the menu needs the menu prices permission at <store>." Menu loader: rows of a stock item not sold à la carte here are hidden from the default list (today they show "Not sold here"); keep them reachable under a "Not sold here" filter chip. History is never deleted (withdrawn rows only).
+R6. **Re-ticking does NOT switch anything back on.** Existing variants reappear as "Off"; the manager switches them on in the Menu.
+R7. **Unticking "Bought from supplier" or "Sold to other stores"** only sets the flag (pickers and trade refusals already read it). No cascade on open documents; drafts that already hold the item keep it, and the existing refusal fires at post/submit. Show a one-line note after untick: "Open drafts that use this item will be refused when posted."
+R8. **Service items:** the two sell ticks are disabled with the tooltip/label "Services are never sold"; the buy tick is disabled ticked "Services are always bought".
+R9. **Store:** use `StorePicker` (components/ui/StorePicker.tsx) and its remembered store — the same store the T-697 header selector reads. The actor must hold the picked store (held-stores), else the page says "You don't work at this store" and shows nothing (domain still re-checks: `setStoreSellability` gets a held-store assertion if it lacks one — add it, with a test).
+
+## What to build
+1. **Route** `/items/at-store` — title "Items at this store", in the Items nav group; crumb; `route-capability.ts` → `manage_items`; pages ledger / page-description sweep / Ask ERP paragraph per the existing census tests.
+2. **Toolbar:** StorePicker · SearchBox (name, code, category — reuse `matchesQuery`) · chips: All · Bought · Sold à la carte · Sold to other stores · Changed for this store (has an override) · status Select (Active default | Inactive | All; merged items never listed).
+3. **Table** (desktop): Item (name + code, link to the item page) | Category | Bought from supplier | Sold à la carte | Sold to other stores. Each tick cell = checkbox + a small "store" marker when it differs from the org default (title "Set for this store; the company default is <On/Off>"). Grouped as `/items` groups them (arrangeFamilies) — reuse, don't re-derive.
+   **Phone (390px):** stacked rows: name line, then the three ticks on one line with short labels "Buy · À la carte · Other stores". 44px taps.
+4. **Tick behaviour:** optimistic toggle → server action `setItemTickAction({storeId, itemId, flag: 'purchasable'|'retail'|'wholesale', on})` → domain `setItemTickAtStore(tx, actor, …)` which applies R2/R5/R7 using ONLY the existing writers (setStoreSellability / clearStoreSellability / switchVariantOff). Failure → tick reverts and the refusal sentence shows in the row (toast per T-513 house style). "Check the internet" only when actually offline.
+5. **Menu à la carte changes:** R4 virtual rows + R5 hide/filter chip, in menu/items-data.ts, items-helpers.ts, setup-helpers.ts (new code `no_menu_row`, label "Not on the menu yet"), ItemsTab.tsx.
+6. **Code comment** at items.ts ~125: replace "retired in a follow-up once POS v2 reads the menu" with "kept: the à la carte tick (T-696, bible row 531)". Update docs/tasks/401 line ~437 to say the retirement is cancelled by row 531.
+
+## Rules every screen follows
+FormGrid/T-691 rules where there is a form, spacing 8/16/32 (T-687), icon buttons keep words (T-690), no arrows on buttons, compact UI, plain words, busiest card first (the table is the page).
+
+## Tests (each red without its fix; run and list the mutants)
+1. R2: tick equal to the org default clears the column; all three NULL deletes the row; org default never written.
+2. R3: every setStoreSellability / clearStoreSellability call writes `item.sellability_set` with before/after (also from the item page path).
+3. R4: an item ticked à la carte with no menu variant shows as a `no_menu_row` Needs-setup row on that store only; gone once a direct variant exists; super admin gets Add, a manager gets Ask; a staff user gets neither.
+4. R5: untick switches off direct-only variants at that store only (other stores untouched, recipe variants untouched and named in the message); past menu_offers rows still there; missing set_menu_price → nothing written; row hidden from the default menu list and shown under "Not sold here".
+5. R6: re-tick leaves variants Off.
+6. R7: untick buy → the AP delivery picker no longer offers it at that store; untick other-stores → a trade order line is refused at that store.
+7. R8: service item ticks disabled; a direct POST to set a service item sellable is refused (existing trigger/check).
+8. R9: a manager not holding the store is refused by direct POST.
+9. Gates: no `manage_items` → page ✗ and action ✗ by direct POST.
+10. Update, never weaken, pinned tests: t378-s3, t389-s4, t672-s4 loader, constraint-message-lookup, page/route censuses, touch-target / t691 / t687 baselines via census:write only.
+Mutants (minimum): override written when equal to default; audit row dropped from clearStoreSellability; virtual row shown for a service item; untick switches off a recipe variant; untick touches another store; set_menu_price check skipped; held-store check skipped; re-tick switches variants on.
+
+## Gates and Done
+tsc -p apps/erp (+ temp tsconfig for package tests); FULL unit; census write; guards; integration: packages/domain items + menu + trade groups and apps/erp items/menu tests on a fresh _test DB. Screenshots 1280 + 390: the table (All, Changed for this store), an untick result message, the Menu à la carte tab with a "Not on the menu yet" row and the "Not sold here" chip. CR = 0. Branch feat/t696-item-ticks, bundle, ≤ 10-line report with mutants and screenshot paths. Copy this spec into docs/tasks/696-item-tick-screen.md in the branch.
+
+## Out of scope
+Changing org defaults from this screen (item page keeps that); bulk tick; price/kitchen/availability (Menu owns them); retiring anything; POS repo changes (POS v2 reads menu_offers, which R5 already switches off).
+
+## As built (slice 1: domain + db, 11 Dec 2026)
+- Audit: `item.sellability_set` (category `stock`, severity `normal`, scope `store`; the spec's "inventory"/"medium" do not exist in the catalogue). Ceilings 381 -> 382 in t402-s1b and t453. Written inside `setStoreSellability` and `clearStoreSellability` (before/after = effective values + raw override, null when no row); clear writes nothing when there was no row.
+- R9: `assertHoldsStore` (items/held-store.ts) inside both writers and the tick: store in the actor's org AND held (person_store_scope), else "You don't work at this store." No existing test needed a scope row.
+- Repo reads (db/src/repo/menu.ts): `variantsUsingStockItem` (active variants whose rule in force is direct, or recipe containing the item) and `retailItemsWithoutDirectVariant` (for the S2 Menu loader).
+- `setItemTickAtStore` (items/ticks.ts) and `addStockItemToMenu` (menu/add-from-stock.ts), both exported from the domain index.
+- R4b audit reuses `menu_item_create`, which is ORG-scoped, so it carries no store column; the store is in the `after` body. No second new action.
+- Note for S2/BOSS: `switchVariantOff` on a daypart-priced offer needs `pair_menu_dayparts` (super admin only, admin is also no). A manager (or admin) unticking a dayparted dish is therefore refused whole (rolled back) with that capability's sentence. Test 4d.
+- Spec conflict resolved: Test 3 "a manager gets Ask" vs R4b: followed R4b (manager gets Add).
+- Tests: packages/domain/tests/integration/t696-s1-ticks.test.ts; mutants: C:/shareat/t696-mut1.mjs.

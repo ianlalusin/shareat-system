@@ -1100,3 +1100,72 @@ export async function nextSortOrder(tx: Tx, list: OrderList, step: number): Prom
   const [row] = await tx.select({ m: sql<number>`coalesce(max(${t.sortOrder}), 0)::int` }).from(t).where(scope);
   return (row?.m ?? 0) + step;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// T-696: the a la carte tick reaches the menu through the stock item a variant depletes
+// ---------------------------------------------------------------------------------------------------------------------
+export interface VariantUsingStockItem {
+  variantId: string;
+  menuItemId: string;
+  menuItemName: string;
+  /** `direct` = the variant IS this stock item; `recipe` = it only uses it as an ingredient of its recipe. */
+  how: 'direct' | 'recipe';
+}
+
+/**
+ * ACTIVE variants of ACTIVE menu items whose depletion rule IN FORCE now (the newest at or before now(), the same meaning as `rulesInForce`)
+ * points at `itemId`: directly, or through a recipe whose lines contain it. Retired items and variants are not "on the menu" and are left out.
+ */
+export async function variantsUsingStockItem(tx: Tx, orgId: string, itemId: string): Promise<VariantUsingStockItem[]> {
+  const rows = (await tx.execute(sql`
+    with r as (
+      select distinct on (d.variant_id) d.variant_id, d.mode, d.item_id, d.recipe_id
+      from menu_depletion_rules d
+      where d.org_id = ${orgId} and d.effective_from <= now()
+      order by d.variant_id, d.effective_from desc, d.created_at desc, d.id desc
+    )
+    select v.id::text as variant_id, mi.id::text as menu_item_id, mi.name as menu_item_name, r.mode as mode
+    from r
+    join menu_item_variants v on v.id = r.variant_id and v.org_id = ${orgId} and v.status = 'active'
+    join menu_items mi on mi.id = v.menu_item_id and mi.org_id = ${orgId} and mi.status = 'active'
+    where (r.mode = 'direct' and r.item_id = ${itemId})
+       or (r.mode = 'recipe' and exists (
+            select 1 from production_recipe_lines l where l.recipe_id = r.recipe_id and l.item_id = ${itemId}))
+    order by mi.name, v.id
+  `)) as unknown as { variant_id: string; menu_item_id: string; menu_item_name: string; mode: string }[];
+  return rows.map((r) => ({ variantId: r.variant_id, menuItemId: r.menu_item_id, menuItemName: r.menu_item_name, how: r.mode === 'direct' ? 'direct' : 'recipe' }));
+}
+
+export interface RetailItemWithoutMenuRow {
+  id: string;
+  name: string;
+  code: string | null;
+  baseUnit: string;
+}
+
+/**
+ * Active, non-service stock items sold a la carte AT THIS STORE (store override over the org default) that no active variant depletes directly
+ * (org-wide: a menu row for the item exists somewhere, so this is not "not on the menu yet"). The Menu loader shows them as "Not on the menu yet".
+ */
+export async function retailItemsWithoutDirectVariant(tx: Tx, orgId: string, storeId: string): Promise<RetailItemWithoutMenuRow[]> {
+  const rows = (await tx.execute(sql`
+    select i.id::text as id, i.name as name, i.code as code, i.base_unit as base_unit
+    from items i
+    left join store_item_sellability o on o.item_id = i.id and o.store_id = ${storeId} and o.org_id = ${orgId}
+    where i.org_id = ${orgId} and i.status = 'active' and i.kind <> 'service'
+      and coalesce(o.sellable_retail, i.sellable_retail)
+      and not exists (
+        select 1
+        from (
+          select distinct on (d.variant_id) d.variant_id, d.mode, d.item_id
+          from menu_depletion_rules d
+          where d.org_id = ${orgId} and d.effective_from <= now()
+          order by d.variant_id, d.effective_from desc, d.created_at desc, d.id desc
+        ) r
+        join menu_item_variants v on v.id = r.variant_id and v.status = 'active'
+        join menu_items mi on mi.id = v.menu_item_id and mi.status = 'active'
+        where r.mode = 'direct' and r.item_id = i.id)
+    order by i.name, i.id
+  `)) as unknown as { id: string; name: string; code: string | null; base_unit: string }[];
+  return rows.map((r) => ({ id: r.id, name: r.name, code: r.code, baseUnit: r.base_unit }));
+}
