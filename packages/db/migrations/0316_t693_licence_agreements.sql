@@ -1,7 +1,6 @@
 -- 0316 - T-693: a LICENSEE company (ShareAt Davao): a separate company that uses our system and pays a percentage of its GROSS sales. Spec: C:\shareat\693-spec.md (Ian, 10 Dec 2026).
--- Hand-authored per ADR-012 s5. Journal idx 315; `when` = 0312's (1813030307084) + 3 x 86400000 = 1813289507084. 0313 (T-688) is on main; 0314 is reserved for other unmerged work and is NOT on main when
--- this was written. This file touches nothing 0314 can touch EXCEPT the log_break_glass_approval capability list (re-copied from 0311 plus 'manage_licensee_agreements'): if 0314 re-creates that
--- function, merge the two lists in ONE file before this lands.
+-- Hand-authored per ADR-012 s5. Journal idx 316; `when` = 0312's (1813030307084) + 4 x 86400000 = 1813375907084. 0313 (T-688), 0314 and 0315 (T-659 S4) are on main. This file touches nothing they
+-- touch EXCEPT the log_break_glass_approval capability list (re-copied from 0311 plus 'manage_licensee_agreements'): if another migration re-creates that function, merge the two lists in ONE file.
 --
 -- WHAT IT ADDS
 --   licence_agreements    one row per licensee: org_id = the licensor (Ian), licensee_org_id (UNIQUE, may READ only), customer_id (composite to the licensor's customers), billing_day 1-28,
@@ -12,6 +11,7 @@
 --     licence_agreement_check(p_licensee_org, p_grant, p_admin_ok)   PRIVATE guard, granted to nobody
 --     licence_sales_daily(p_licensee_org, p_from, p_to)  one row per store-day: status, gross, discounts, comps, refunds, net. Needs super_admin or the view_franchise_sales grant
 --     licence_fee_days(p_licensee_org, p_from, p_to)     VERIFIED days only, one row per store-day with gross. Needs the super_admin or admin role, or the manage_licensee_agreements grant
+--     licence_unverified_days(p_licensee_org, p_from, p_to)  a COUNT of the non-voided store-days not yet verified (no money). Same guard as licence_fee_days; the fee refuses while it is above 0
 --   The capability manage_licensee_agreements (the rate screen, "Prepare this month's fee"): super_admin and admin by role (Ian is role admin plus grants on production); matrix-held, so no backfill.
 --   log_break_glass_approval is re-created with the new capability in its list (T-398 S6 pin: the list must equal CAPABILITIES). Grants survive CREATE OR REPLACE.
 --
@@ -244,6 +244,32 @@ $$;
 REVOKE ALL ON FUNCTION "licence_fee_days"(uuid, date, date) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION "licence_fee_days"(uuid, date, date) TO "shareat_app";
+--> statement-breakpoint
+
+CREATE FUNCTION "licence_unverified_days"("p_licensee_org" uuid, "p_from" date, "p_to" date) RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+#variable_conflict use_column
+DECLARE
+	v_visible_from date;
+	v_count integer;
+BEGIN
+	SELECT g."sales_visible_from" INTO v_visible_from FROM licence_agreement_check(p_licensee_org, 'manage_licensee_agreements', true) g;
+	IF p_from IS NULL OR p_to IS NULL OR p_to < p_from OR p_to - p_from + 1 > 366 THEN
+		RAISE EXCEPTION 'The fee period is not a valid range of at most 366 days.' USING ERRCODE = '22023';
+	END IF;
+	-- A day that is not verified and not voided is a day the fee cannot yet count: the fee waits for it. Only a number leaves here, no money.
+	SELECT count(*)::integer INTO v_count FROM "sales_days" d
+	WHERE d."org_id" = p_licensee_org AND d."business_date" BETWEEN greatest(p_from, v_visible_from) AND p_to AND d."status" <> 'verified' AND d."status" <> 'voided';
+	RETURN v_count;
+END;
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION "licence_unverified_days"(uuid, date, date) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION "licence_unverified_days"(uuid, date, date) TO "shareat_app";
 --> statement-breakpoint
 
 -- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-693 adds manage_licensee_agreements. Body identical to 0311 otherwise (grants survive CREATE OR REPLACE).

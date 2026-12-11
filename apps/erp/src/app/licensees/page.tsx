@@ -44,7 +44,7 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
 
   const overview = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadLicenceOverview(tx, actor));
   const today = toBusinessDate();
-  const startOptions = monthsAround(today, 3, 12);
+  const startOptions = monthsAround(today, 0, 12);
   const doneMonths = monthsAround(today, 12, -1).reverse();
 
   const rateColumns: DataColumn<LicenceRateRow>[] = [
@@ -124,7 +124,7 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
               <input type="hidden" name="agreementId" value={agreement.id} />
               <h3 className="text-sm font-medium">Change the percentage</h3>
               <FormGrid>
-                <Field label="Percentage of gross" hint="For example 3 or 3.25. It applies to the whole of the month you pick and every month after, until you change it again.">
+                <Field label="Percentage of gross" hint="For example 3 or 3.25. It applies to the whole of the month you pick and every month after, until you change it again. It cannot start before this month: a month that has begun is never re-priced.">
                   <Input name="ratePercent" placeholder="3" />
                 </Field>
                 <Field label="Starts from">

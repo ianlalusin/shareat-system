@@ -262,6 +262,14 @@ export async function salesDaily(tx: Tx, input: { licenseeOrgId: string; from: s
   }));
 }
 
+/** LICENSOR: `licence_unverified_days` - how many non-voided store-days of a range are not verified yet (a number, no money). */
+export async function unverifiedDayCount(tx: Tx, input: { licenseeOrgId: string; from: string; to: string }): Promise<number> {
+  const rows = (await tx.execute(sql`
+    select licence_unverified_days(${input.licenseeOrgId}::uuid, ${input.from}::date, ${input.to}::date) as n
+  `)) as unknown as { n: number }[];
+  return Number(rows[0]?.n ?? 0);
+}
+
 /** LICENSOR: `licence_fee_days` - the VERIFIED days of a range, one row per store-day, with gross only. */
 export async function feeDays(tx: Tx, input: { licenseeOrgId: string; from: string; to: string }): Promise<{ storeId: string; businessDate: string; grossSales: string }[]> {
   const rows = (await tx.execute(sql`

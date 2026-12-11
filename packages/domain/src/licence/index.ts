@@ -23,6 +23,7 @@ export type LicenceAgreementRow = licenceRepo.LicenceAgreementRow;
 export type LicenceRateRow = licenceRepo.LicenceRateRow;
 export type LicenceInvoiceRow = licenceRepo.LicenceInvoiceRow;
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 /** 0 to 100 with at most 2 decimals: 100, 100.0, 100.00, or 0-99 with up to 2 decimals. */
 const PERCENT = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
@@ -123,6 +124,15 @@ export async function setLicenceRate(tx: Tx, actor: Actor, input: SetLicenceRate
     );
   }
 
+  // A month that has begun is never re-priced: the start may be no earlier than the first day of the current month (Manila time), the first rate included.
+  const thisMonth = `${toBusinessDate().slice(0, 7)}-01`;
+  if (isBefore(from, thisMonth)) {
+    throw refuse(
+      `setLicenceRate: effectiveFrom ${from} is before the current month.`,
+      `A percentage cannot start before ${thisMonth.slice(0, 7)}: that month has already begun. Pick this month or a later one.`,
+    );
+  }
+
   const before = await licenceRepo.rateForMonth(tx, actor.orgId, agreement.id, from);
   const rates = await licenceRepo.listRates(tx, actor.orgId, agreement.id);
   if (rates.some((r) => r.effectiveFrom === from)) {
@@ -188,7 +198,21 @@ export async function prepareLicenceFee(tx: Tx, actor: Actor, input: PrepareFeeI
   }
   const rate = await licenceRepo.rateForMonth(tx, actor.orgId, agreement.id, month);
   if (!rate) {
-    throw refuse('prepareLicenceFee: no rate is in force for the month.', `No percentage has started by ${month.slice(0, 7)}. Set the percentage first.`);
+    const later = (await licenceRepo.listRates(tx, actor.orgId, agreement.id)).map((r) => r.effectiveFrom).sort()[0];
+    throw refuse(
+      'prepareLicenceFee: no rate is in force for the month.',
+      later
+        ? `The percentage starts in ${later.slice(0, 7)}, after ${month.slice(0, 7)}, so there is no percentage for that month.`
+        : `No percentage has been set. Set the percentage first.`,
+    );
+  }
+
+  const pending = await licenceRepo.unverifiedDayCount(tx, { licenseeOrgId: agreement.licenseeOrgId, from: month, to: monthEnd });
+  if (pending > 0) {
+    throw refuse(
+      'prepareLicenceFee: unverified days in the month.',
+      `${pending} day(s) in ${MONTHS[Number(month.slice(5, 7)) - 1]} are not verified yet. Verify them first.`,
+    );
   }
 
   // The database returns the VERIFIED days of the licensee only, one row per store-day (gross, before discounts and refunds).
