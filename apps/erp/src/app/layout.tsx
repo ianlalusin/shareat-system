@@ -9,6 +9,7 @@ import { NumericEntryBehaviour } from '@/components/forms/NumericEntry';
 import { KeepScroll } from '@/components/forms/KeepScroll';
 import { readToastFlash } from '../lib/flash-toast';
 import { THEME_COOKIE_NAME, parseTheme } from '../components/shell/theme-state';
+import { FREEZE_HEADER_COOKIE, parseFreezeHeader } from '../components/shell/freeze-header';
 
 // T-496 — fonts are committed woff2 files (./fonts); the build never calls Google. Latin subset, variable weight.
 const fontDisplay = localFont({
@@ -64,10 +65,11 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const theme = parseTheme(cookieStore.get(THEME_COOKIE_NAME)?.value);
+  const freezeHeader = parseFreezeHeader(cookieStore.get(FREEZE_HEADER_COOKIE)?.value);
   const toast = await readToastFlash();
 
   return (
-    <html lang="en" data-theme={theme} className={`${fontDisplay.variable} ${fontBody.variable}`}>
+    <html lang="en" data-theme={theme} data-freeze-header={freezeHeader} className={`${fontDisplay.variable} ${fontBody.variable}`}>
       <body>
         {/* ⚠️ Reads the session, so every page under it is dynamic. That is already true of every
             screen in this app — each one calls `requireSession` — so nothing was static to lose. */}

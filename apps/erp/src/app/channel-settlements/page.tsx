@@ -332,12 +332,12 @@ export default async function ChannelSettlementsPage({
               <table aria-label="Days to settle" className="w-full min-w-[640px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th className="px-4 py-2 font-medium">Day</th>
-                    <th className="px-4 py-2 font-medium">Store</th>
-                    <th className="px-4 py-2 font-medium">Channel</th>
-                    <th className="px-4 py-2 text-right font-medium">Reported</th>
-                    <th className="px-4 py-2 text-right font-medium">Waiting</th>
-                    <th className="px-4 py-2" />
+                    <th className="px-2 py-2 font-medium">Day</th>
+                    <th className="px-2 py-2 font-medium">Store</th>
+                    <th className="px-2 py-2 font-medium">Channel</th>
+                    <th className="px-2 py-2 text-right font-medium">Reported</th>
+                    <th className="px-2 py-2 text-right font-medium">Waiting</th>
+                    <th className="px-2 py-2" />
                   </tr>
                 </thead>
                 <tbody>
@@ -346,22 +346,22 @@ export default async function ChannelSettlementsPage({
                       key={`${d.salesDayId}:${d.channelId}`}
                       className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                     >
-                      <td className="px-4 py-2 whitespace-nowrap">{formatBusinessDayLong(d.businessDate)}</td>
-                      <td className="px-4 py-2">{d.storeName}</td>
-                      <td className="px-4 py-2">{d.channelName}</td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">
+                      <td className="px-2 py-2 whitespace-nowrap">{formatBusinessDayLong(d.businessDate)}</td>
+                      <td className="px-2 py-2">{d.storeName}</td>
+                      <td className="px-2 py-2">{d.channelName}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">
                         {peso(d.reportedAmount)}
                       </td>
                       {/* ⭐ Age, not only amount — ₱200 waiting 40 days is a worse finding than
                           ₱9,000 waiting since yesterday (bible row 147). */}
                       <td
-                        className={`px-4 py-2 text-right tabular-nums ${
+                        className={`px-2 py-2 text-right tabular-nums ${
                           d.ageDays >= 14 ? 'font-medium text-warning-ink' : ''
                         }`}
                       >
                         {d.ageDays}d
                       </td>
-                      <td className="px-4 py-2 text-right">
+                      <td className="px-2 py-2 text-right">
                         <RowLink
                           href={`/channel-settlements/record?channel=${d.channelId}&day=${d.salesDayId}`}
                           className="inline-flex min-h-11 items-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas"
@@ -403,14 +403,14 @@ export default async function ChannelSettlementsPage({
             <table aria-label="Recent settlements" className="w-full min-w-[900px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Day</th>
-                  <th className="px-4 py-2 font-medium">Channel</th>
-                  <th className="px-4 py-2 text-right font-medium">Cleared</th>
-                  <th className="px-4 py-2 text-right font-medium">Deductions</th>
-                  <th className="px-4 py-2 text-right font-medium">Loan</th>
-                  <th className="px-4 py-2 text-right font-medium">Variance</th>
-                  <th className="px-4 py-2 text-right font-medium">Banked</th>
-                  <th className="px-4 py-2" />
+                  <th className="px-2 py-2 font-medium">Day</th>
+                  <th className="px-2 py-2 font-medium">Channel</th>
+                  <th className="px-2 py-2 text-right font-medium">Cleared</th>
+                  <th className="px-2 py-2 text-right font-medium">Deductions</th>
+                  <th className="px-2 py-2 text-right font-medium">Loan</th>
+                  <th className="px-2 py-2 text-right font-medium">Variance</th>
+                  <th className="px-2 py-2 text-right font-medium">Banked</th>
+                  <th className="px-2 py-2" />
                 </tr>
               </thead>
               <tbody>
@@ -421,44 +421,39 @@ export default async function ChannelSettlementsPage({
                       s.status === 'voided' ? 'opacity-50' : ''
                     }`}
                   >
-                    <td className="px-4 py-2 whitespace-nowrap">
+                    <td className="px-2 py-2 whitespace-nowrap">
                       {formatBusinessDayLong(s.businessDate)}
-                      <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                      <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-400">
                         settled {formatBusinessDayLong(s.settledOn)}
-                      </div>
+                      </span>
                     </td>
-                    <td className="px-4 py-2">
+                    <td className="px-2 py-2">
                       {s.storeName} — {s.channelName}
                       {s.status === 'voided' && (
                         <span className="ml-2 rounded bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                           Voided
                         </span>
                       )}
-                      {s.reference && (
+                      {(s.reference || s.voidReason) && (
                         <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                          {s.reference}
-                        </div>
-                      )}
-                      {s.voidReason && (
-                        <div className="text-xs text-neutral-500 dark:text-neutral-400">
-                          {s.voidReason}
+                          {[s.reference, s.voidReason].filter(Boolean).join(' · ')}
                         </div>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
+                    <td className="px-2 py-2 text-right font-mono tabular-nums">
                       {peso(s.outstandingCleared)}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
+                    <td className="px-2 py-2 text-right font-mono tabular-nums">
                       {peso(s.feesTotal)}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
+                    <td className="px-2 py-2 text-right font-mono tabular-nums">
                       {Number(s.loanDeduction) !== 0 ? (
                         peso(s.loanDeduction)
                       ) : (
                         <span className="text-neutral-500 dark:text-neutral-400">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
+                    <td className="px-2 py-2 text-right font-mono tabular-nums">
                       {Number(s.variance) !== 0 ? (
                         <span className="text-warning-ink">
                           −{peso(s.variance)}
@@ -471,10 +466,10 @@ export default async function ChannelSettlementsPage({
                         <span className="text-neutral-500 dark:text-neutral-400">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums">
+                    <td className="px-2 py-2 text-right font-mono tabular-nums">
                       {peso(s.netDeposited)}
                     </td>
-                    <td className="px-4 py-2 text-right">
+                    <td className="px-2 py-2 text-right">
                       {s.status === 'posted' && (
                         <CheckedForm rules={CHANNEL_SETTLEMENT_VOID_RULES} action={voidSettlementAction} className="flex justify-end gap-1">
                           <input type="hidden" name="settlementId" value={s.id} />

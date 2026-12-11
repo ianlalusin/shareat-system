@@ -36,7 +36,7 @@ export interface TableCardSummary {
  */
 export function Table({ className, children, card, label, dense = false }: { readonly className?: string; readonly children?: ReactNode; readonly card?: TableCardSummary; readonly label?: string; readonly dense?: boolean }) {
   return (
-    <div className="min-w-0 overflow-x-auto rounded-[20px] border border-surface-border">
+    <div data-table-wrap className="min-w-0 overflow-x-auto rounded-[20px] border border-surface-border">
       {/*
         T-543 — `label` is the table's accessible name. A screen reader announces only "table"
         for an unnamed one, and this ERP has ~108 of them. Omitted (`undefined`) means the

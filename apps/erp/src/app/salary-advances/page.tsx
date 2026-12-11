@@ -7,11 +7,12 @@ import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
-import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn } from '@/components/ui';
+import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, Select, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { advanceStoresFor, payFromAccounts, peso, withOrgPrincipal } from './lib';
+import { OverrideReasonField } from './OverrideReasonField';
 import { recordAdvanceAction, repayAdvanceAction, savePolicyAction, voidAdvanceAction } from './actions';
 
 export const metadata = { title: 'Salary advances - Shareat System' };
@@ -147,11 +148,7 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
                 ))}
               </Select>
             </Field>
-            {store.isManager && (
-              <Field label="Why go past a limit (only if needed)" width="name" hint="Only a manager can go past the store's limits. Write why. It is saved and shown to the owner.">
-                <Input name="overrideReason" placeholder="Leave empty unless the store has a limit you need to pass" className="w-full" />
-              </Field>
-            )}
+            {store.isManager && <OverrideReasonField maxPerAdvance={policy?.maxPerAdvance ? String(policy.maxPerAdvance) : null} allowedWeekdays={policy?.allowedWeekdays ?? null} hadError={Boolean(sp.error)} />}
           </FormGrid>
           <p className="text-xs text-muted">
             {limitWords.length > 0 ? `Store limits: ${limitWords.join('; ')}.` : 'No limit set for this store.'} You cannot record an advance for yourself.
@@ -205,31 +202,63 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
       )}
 
       {store.canPolicy && policy && (
-        <CheckedForm rules={SALARY_ADVANCE_POLICY_RULES} action={savePolicyAction} className={CARD} data-advance-policy>
-          <h2 className="text-sm font-medium">Limits for this store</h2>
-          <input type="hidden" name="storeId" value={store.id} />
-          <FormGrid layout="fields">
-            <Field label="Most for one advance" width="short" rule={SALARY_ADVANCE_POLICY_RULES.maxPerAdvance} hint="Leave empty for no limit.">
-              <input {...nativeAttrs(SALARY_ADVANCE_POLICY_RULES.maxPerAdvance)} defaultValue={maxPerAdvanceText} placeholder="No limit" className={RAW_BOX} />
-            </Field>
-            <Field label="Most a person may owe in all" width="short" rule={SALARY_ADVANCE_POLICY_RULES.maxOwed} hint="Counts everything they owe the store, not only advances. Leave empty for no limit.">
-              <input {...nativeAttrs(SALARY_ADVANCE_POLICY_RULES.maxOwed)} defaultValue={maxOwedText} placeholder="No limit" className={RAW_BOX} />
-            </Field>
-          </FormGrid>
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Days advances may be given</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
-              {DAYS.map((d, i) => (
-                <Checkbox key={d} label={d} name="weekday" value={i} defaultChecked={dayOn[i]} />
-              ))}
+        <section className={CARD} data-advance-policy>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-medium">Limits for this store</h2>
+            {/* One Edit for the whole card: the three limits are saved together or not at all. */}
+            <FormModal trigger="Edit limits" title="Limits for this store" size="md">
+              <CheckedForm rules={SALARY_ADVANCE_POLICY_RULES} action={savePolicyAction} className="space-y-4">
+                <input type="hidden" name="storeId" value={store.id} />
+                <FormGrid layout="fields">
+                  <Field label="Most for one advance" width="short" rule={SALARY_ADVANCE_POLICY_RULES.maxPerAdvance} hint="Leave empty for no limit.">
+                    <input {...nativeAttrs(SALARY_ADVANCE_POLICY_RULES.maxPerAdvance)} defaultValue={maxPerAdvanceText} placeholder="No limit" className={RAW_BOX} />
+                  </Field>
+                  <Field label="Most a person may owe in all" width="short" rule={SALARY_ADVANCE_POLICY_RULES.maxOwed} hint="Counts everything they owe the store, not only advances. Leave empty for no limit.">
+                    <input {...nativeAttrs(SALARY_ADVANCE_POLICY_RULES.maxOwed)} defaultValue={maxOwedText} placeholder="No limit" className={RAW_BOX} />
+                  </Field>
+                </FormGrid>
+                <fieldset className="space-y-2">
+                  <legend className="text-sm font-medium">Days advances may be given</legend>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {DAYS.map((d, i) => (
+                      <Checkbox key={d} label={d} name="weekday" value={i} defaultChecked={dayOn[i]} />
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted">Tick none for any day.</p>
+                </fieldset>
+                <Button type="submit" variant="secondary" icon={null}>
+                  Save limits
+                </Button>
+              </CheckedForm>
+            </FormModal>
+          </div>
+          <dl className="grid gap-2 sm:grid-cols-3">
+            {[
+              ['Most for one advance', policy.maxPerAdvance ? formatMoney(policy.maxPerAdvance) : null],
+              ['Most a person may owe', policy.maxOwed ? formatMoney(policy.maxOwed) : null],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-[10px] bg-canvas px-2 py-2">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className={value ? 'font-semibold tabular-nums' : 'text-sm text-muted'}>{value ?? 'No limit'}</dd>
+              </div>
+            ))}
+            <div className="rounded-[10px] bg-canvas px-2 py-2">
+              <dt className="text-xs text-muted">Days allowed</dt>
+              <dd className="mt-2 flex flex-wrap gap-2" aria-label={dayOn.some(Boolean) ? DAYS.filter((_, i) => dayOn[i]).join(', ') : 'Any day'}>
+                {dayOn.some(Boolean) ? (
+                  DAYS.map((d, i) => (
+                    <span key={d} aria-hidden="true" className={`rounded-md px-2 py-0 text-xs font-medium ${dayOn[i] ? 'bg-ink text-canvas' : 'border border-surface-border text-muted'}`}>
+                      {d.slice(0, 3)}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-sm text-muted">Any day</span>
+                )}
+              </dd>
             </div>
-            <p className="text-xs text-muted">Tick none for any day.</p>
-          </fieldset>
+          </dl>
           {!policy.set && <Banner tone="info">No limit set. Anyone who can record advances can give any amount on any day.</Banner>}
-          <Button type="submit" variant="secondary" icon={null}>
-            Save limits
-          </Button>
-        </CheckedForm>
+        </section>
       )}
     </Page>
   );

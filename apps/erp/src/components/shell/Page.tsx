@@ -117,6 +117,11 @@ export interface PageHeaderProps {
    * Off = the T-652 swipe strip, which every page not yet moved to the kit keeps.
    */
   readonly wrapActions?: boolean;
+  /**
+   * A search form that sits IN the title row: md+ title, search, actions on one line; a phone gets title + actions on the first row and the search
+   * full width on the second. Pass the form with its input and submit button already on one line.
+   */
+  readonly search?: ReactNode;
 }
 
 /**
@@ -139,7 +144,7 @@ export const STICKY_HEADER_ROW =
 export const STICKY_HEADER_ROW_WRAP =
   'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0';
 
-export function PageHeader({ title, description, crumb, actions, wrapActions = false }: PageHeaderProps) {
+export function PageHeader({ title, description, crumb, actions, wrapActions = false, search }: PageHeaderProps) {
   if (!actions) {
     const row = (
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -162,15 +167,22 @@ export function PageHeader({ title, description, crumb, actions, wrapActions = f
   return (
     <div className="contents" data-page-header>
       {crumb && <p className="text-xs text-neutral-500 dark:text-neutral-400">{crumb}</p>}
-      <div className={wrapActions ? STICKY_HEADER_ROW_WRAP : STICKY_HEADER_ROW} data-sticky-header>
+      <div className={wrapActions || search ? STICKY_HEADER_ROW_WRAP : STICKY_HEADER_ROW} data-sticky-header>
         {/* Below md: up to two lines (line-clamp-2), the full title on hover; md+: the whole title, wrapping. */}
-        {wrapActions ? (
+        {search ? (
+          <h1 title={typeof title === 'string' ? title : undefined} className="order-1 min-w-0 flex-1 basis-[7rem] text-2xl font-semibold md:basis-[12rem]">{title}</h1>
+        ) : wrapActions ? (
           <h1 title={typeof title === 'string' ? title : undefined} className="min-w-0 flex-1 basis-[12rem] text-2xl font-semibold max-md:basis-full">{title}</h1>
         ) : (
           <h1 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 max-w-[55%] flex-1 basis-[7rem] text-2xl font-semibold md:line-clamp-none md:max-w-none md:basis-[12rem]">{title}</h1>
         )}
         {/* Below md the buttons stay on the ONE line and swipe sideways; md+ they wrap. */}
-        {wrapActions ? (
+        {search ? (
+          <>
+            <div className="order-3 w-full md:order-2 md:w-96" data-header-search>{search}</div>
+            <div className="order-2 flex min-w-0 flex-wrap items-center gap-2 md:order-3" data-wrap-actions>{actions}</div>
+          </>
+        ) : wrapActions ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full" data-wrap-actions>{actions}</div>
         ) : (
           <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible" data-sticky-actions>{actions}</div>

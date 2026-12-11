@@ -6,6 +6,8 @@
  * `notFound()` on false (T-577: a record outside the viewer's stores is the same page as a forged id).
  */
 import type { ReactNode } from 'react';
+import { cookies } from 'next/headers';
+import { ACTIVE_STORE_COOKIE } from './active-store';
 import { asc, eq } from 'drizzle-orm';
 import type { Actor } from '@shareat/auth';
 import { schema } from '@shareat/db';
@@ -40,7 +42,9 @@ export async function storePageScope(route: string, requested: string | undefine
     return { stores: held.map(({ id, name, code }) => ({ id, name, code })), activeIds: new Set(all.filter((r) => r.isActive).map((r) => r.id)) };
   });
   // The default is an open store, never a closed one that sorts first by name.
-  const storeId = requested ?? (stores.find((s) => activeIds.has(s.id)) ?? stores[0])?.id;
+  // §6b: with no store in the URL, the header's remembered store wins when the viewer holds it; otherwise the first open store.
+  const remembered = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
+  const storeId = requested ?? stores.find((s) => s.id === remembered)?.id ?? (stores.find((s) => activeIds.has(s.id)) ?? stores[0])?.id;
   if (!storeId || !stores.some((s) => s.id === storeId)) return { refusal: <StoreNotAvailable /> };
   return { actor, stores, storeId };
 }

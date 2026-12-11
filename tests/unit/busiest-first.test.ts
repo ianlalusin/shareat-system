@@ -62,8 +62,22 @@ const ORDER: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['owners/[id]/page.tsx', ['<h2 className="font-medium">Drawing out', '<h2 className="font-medium">Capital in']],
 ];
 
+/** The ONLY named exceptions to the order above: file -> the ruling that reverses it. */
+const ORDER_EXCEPTIONS: Readonly<Record<string, string>> = {
+  'sales-days/[id]/page.tsx': 'Ian 10 Dec, T-697: Verify & post at the bottom so the day is read before posting',
+};
+
 describe('T-683 DOM order of reordered pages', () => {
   for (const [file, marks] of ORDER) {
+    if (ORDER_EXCEPTIONS[file]) {
+      it(`${file}: named exception (${ORDER_EXCEPTIONS[file]}): action card is LAST`, () => {
+        const src = readFileSync(join(APP_ROOT, file), 'utf8');
+        const at = marks.map((m) => src.indexOf(m));
+        expect(at.every((i) => i >= 0)).toBe(true);
+        expect([...at].sort((x, y) => y - x)).toEqual(at);
+      });
+      continue;
+    }
     it(`${file}: ${marks.length} cards in busiest-first order`, () => {
       const src = readFileSync(join(APP_ROOT, file), 'utf8');
       const at = marks.map((m) => src.indexOf(m));

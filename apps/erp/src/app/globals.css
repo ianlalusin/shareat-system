@@ -1043,3 +1043,11 @@ html { scrollbar-gutter: stable; }
     padding-block: 0.5rem;
   }
 }
+
+/* UX batch §9: freeze table headers (default ON; the top-bar switch sets html[data-freeze-header]). The table keeps its own scroll box (sideways scroll stays) and
+   the box is bounded in height, so the header pins to the top of THAT box while the rows scroll under it. Short tables never reach the bound. md and up only:
+   below md tables are phone cards with no visible header. */
+@media (min-width: 768px) {
+  html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) { overflow: auto; max-height: calc(100dvh - 8rem); }
+  html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) > table > thead > tr > th { position: sticky; top: 0; z-index: 10; }
+}

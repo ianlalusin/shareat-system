@@ -13,14 +13,17 @@ export function SearchBox({
   q,
   placeholder,
   label = 'Search',
+  inline = false,
 }: {
   readonly q: string;
   readonly placeholder: string;
   readonly label?: string;
+  /** In a title row: the label is read by screen readers only, so the box sits level with the title. */
+  readonly inline?: boolean;
 }) {
   return (
-    <label className="flex min-w-0 flex-col gap-1 erp-field-long">
-      <span className="text-sm text-neutral-600 dark:text-neutral-400">{label}</span>
+    <label className={inline ? 'flex min-w-0 flex-1' : 'flex min-w-0 flex-col gap-1 erp-field-long'}>
+      <span className={inline ? 'sr-only' : 'text-sm text-neutral-600 dark:text-neutral-400'}>{label}</span>
       <Input type="search" name="q" defaultValue={q} placeholder={placeholder} aria-label={label} className="w-full" />
     </label>
   );
