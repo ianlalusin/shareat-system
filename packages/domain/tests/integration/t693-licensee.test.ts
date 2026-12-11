@@ -22,7 +22,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, systemTransaction, withActorPrincipal } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { createFirstAdmin, createOrganization, setUpPartnerCompany, type PartnerSetupInput } from '../../src/organizations';
-import { feeFor, percentToFraction, loadLicenceOverview, prepareLicenceFee, setLicenceBillingDay, setLicenceRate, viewLicenseeSales, voidLicenceFeeDraft } from '../../src/licence';
+import { listLicensees, feeFor, percentToFraction, loadLicenceOverview, prepareLicenceFee, setLicenceBillingDay, setLicenceRate, viewLicenseeSales, voidLicenceFeeDraft } from '../../src/licence';
 import * as licenceModule from '../../src/licence';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 6 });
@@ -43,6 +43,11 @@ function lastMonth(): { first: string; days: (n: number) => string } {
   return { first, days: (n) => new Date(Date.UTC(y, m - 1, n)).toISOString().slice(0, 10) };
 }
 const thisMonthFirst = () => `${toBusinessDate().slice(0, 7)}-01`;
+/** The first of the month `n` months from this one (n may be negative). */
+const monthFirst = (n: number) => {
+  const t = toBusinessDate();
+  return new Date(Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 10);
+};
 
 async function licensor() {
   const t = tag();
@@ -136,28 +141,28 @@ describe('L1 - the rate: dated, history kept, audited with before and after', ()
   it('a change is a new row from the 1st of a month and an audit row naming the rate it replaces', async () => {
     const l = await licensor();
     const d = await setUp(l, { rate: '3', rateFrom: '2026-01-01' });
-    await asLicensor(l, (tx, a) => setLicenceRate(tx, a, { agreementId: d.agreementId, effectiveFrom: '2026-06-01', ratePercent: '4.5' }));
+    await asLicensor(l, (tx, a) => setLicenceRate(tx, a, { agreementId: d.agreementId, effectiveFrom: monthFirst(2), ratePercent: '4.5' }));
 
     const rows = await sql<{ effective_from: string; rate_percent: string }[]>`select effective_from::text, rate_percent::text from licence_rates where agreement_id = ${d.agreementId} order by effective_from`;
     expect(rows).toEqual([
       { effective_from: '2026-01-01', rate_percent: '3.00' },
-      { effective_from: '2026-06-01', rate_percent: '4.50' },
+      { effective_from: monthFirst(2), rate_percent: '4.50' },
     ]);
     const [audit] = await sql<{ before: { ratePercent: string; effectiveFrom: string } | null; after: { ratePercent: string; effectiveFrom: string }; actor_person_id: string }[]>`
       select before, after, actor_person_id from audit_log where org_id = ${l.orgId} and action = 'licence.rate_set' order by recorded_at desc limit 1`;
     expect(audit!.before).toEqual({ ratePercent: '3.00', effectiveFrom: '2026-01-01' });
-    expect(audit!.after).toMatchObject({ ratePercent: '4.5', effectiveFrom: '2026-06-01' });
+    expect(audit!.after).toMatchObject({ ratePercent: '4.5', effectiveFrom: monthFirst(2) });
     expect(audit!.actor_person_id).toBe(l.adminId);
   });
 
   it('refuses a start that is not the 1st, a bad percentage, a month that already has a rate; and the app role can neither edit nor delete a rate', async () => {
     const l = await licensor();
-    const d = await setUp(l, { rate: '3', rateFrom: '2026-01-01' });
+    const d = await setUp(l, { rate: '3', rateFrom: thisMonthFirst() });
     const set = (effectiveFrom: string, ratePercent: string) => asLicensor(l, (tx, a) => setLicenceRate(tx, a, { agreementId: d.agreementId, effectiveFrom, ratePercent }));
-    expect(messageOf(await refused(set('2026-06-15', '3')))).toMatch(/first day of a month/);
-    expect(messageOf(await refused(set('2026-06-01', '101')))).toMatch(/0 to 100/);
-    expect(messageOf(await refused(set('2026-06-01', '3.123')))).toMatch(/2 decimals/);
-    expect(messageOf(await refused(set('2026-01-01', '5')))).toMatch(/already starts/);
+    expect(messageOf(await refused(set(`${monthFirst(2).slice(0, 7)}-15`, '3')))).toMatch(/first day of a month/);
+    expect(messageOf(await refused(set(monthFirst(2), '101')))).toMatch(/0 to 100/);
+    expect(messageOf(await refused(set(monthFirst(2), '3.123')))).toMatch(/2 decimals/);
+    expect(messageOf(await refused(set(thisMonthFirst(), '5')))).toMatch(/already starts/);
     // History is never rewritten: the application role holds SELECT + INSERT only.
     const [priv] = await sql<{ upd: boolean; del: boolean; ins: boolean }[]>`
       select has_table_privilege('shareat_app', 'licence_rates', 'UPDATE') upd, has_table_privilege('shareat_app', 'licence_rates', 'DELETE') del, has_table_privilege('shareat_app', 'licence_rates', 'INSERT') ins`;
@@ -176,6 +181,24 @@ describe('L1 - the rate: dated, history kept, audited with before and after', ()
   });
 });
 
+describe('L1b - a percentage never starts in a month that has already begun', () => {
+  it('refuses an effective-from before the first day of this month, whether or not a rate exists', async () => {
+    const l = await licensor();
+    const d = await setUp(l, { rate: '3', rateFrom: '2026-01-01' });
+    const set = (effectiveFrom: string) => asLicensor(l, (tx, a) => setLicenceRate(tx, a, { agreementId: d.agreementId, effectiveFrom, ratePercent: '4' }));
+    // A rate already exists.
+    expect(messageOf(await refused(set(monthFirst(-1))))).toMatch(/cannot start before/);
+    expect(messageOf(await refused(set('2026-02-01')))).toMatch(/cannot start before/);
+    // The very first rate: remove the setup's rate (owner connection) so the agreement has none.
+    await sql`delete from licence_rates where agreement_id = ${d.agreementId}`;
+    expect(messageOf(await refused(set(monthFirst(-1))))).toMatch(/cannot start before/);
+    // This month is allowed, the first of it exactly.
+    await set(thisMonthFirst());
+    const rows = await sql<{ effective_from: string }[]>`select effective_from::text from licence_rates where agreement_id = ${d.agreementId}`;
+    expect(rows).toEqual([{ effective_from: thisMonthFirst() }]);
+  });
+});
+
 describe('L2 / L3 - the fee: rate x gross of verified days, rounded once, no VAT', () => {
   it('counts only VERIFIED days, on the gross (before discounts), and adds no VAT', async () => {
     const l = await licensor();
@@ -183,8 +206,6 @@ describe('L2 / L3 - the fee: rate x gross of verified days, rounded once, no VAT
     const d = await setUp(l, { rate: '3.25', rateFrom: '2026-01-01' });
     await day(d, m.days(1), 'verified', '1000.00', '100.00'); // a discount must NOT lower the base
     await day(d, m.days(2), 'verified', '2500.00');
-    await day(d, m.days(3), 'submitted', '9999.00');
-    await day(d, m.days(4), 'open', '5000.00');
     await day(d, m.days(5), 'voided', '7777.00');
 
     const r = await asLicensor(l, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d.agreementId, month: m.first }));
@@ -219,14 +240,38 @@ describe('L2 / L3 - the fee: rate x gross of verified days, rounded once, no VAT
     const m = lastMonth();
     const d = await setUp(l, { rate: '3', rateFrom: thisMonthFirst() });
     await day(d, m.days(1), 'verified', '100.00');
+    const d2 = await setUp(l, { rate: '3', rateFrom: '2026-01-01' });
+    const prep2 = (month: string) => asLicensor(l, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d2.agreementId, month }));
+    await day(d2, m.days(1), 'verified', '100.00');
     const prep = (month: string) => asLicensor(l, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d.agreementId, month }));
     expect(messageOf(await refused(prep(thisMonthFirst())))).toMatch(/not over yet/);
-    expect(messageOf(await refused(prep(m.first)))).toMatch(/Set the percentage first/); // the rate starts this month
-    await asLicensor(l, (tx, a) => setLicenceRate(tx, a, { agreementId: d.agreementId, effectiveFrom: '2026-01-01', ratePercent: '3' }));
+    expect(messageOf(await refused(prep(m.first)))).toMatch(new RegExp(`starts in ${thisMonthFirst().slice(0, 7)}, after ${m.first.slice(0, 7)}`)); // a rate exists but starts later: say so
+    await sql`delete from licence_rates where agreement_id = ${d.agreementId}`;
+    expect(messageOf(await refused(prep(m.first)))).toMatch(/Set the percentage first/); // no rate at all
     const empty = new Date(Date.UTC(Number(m.first.slice(0, 4)), Number(m.first.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
-    expect(messageOf(await refused(prep(empty)))).toMatch(/no verified sales day/);
-    await prep(m.first);
-    expect(messageOf(await refused(prep(m.first)))).toMatch(/already prepared/);
+    expect(messageOf(await refused(prep2(empty)))).toMatch(/no verified sales day/);
+    await prep2(m.first);
+    expect(messageOf(await refused(prep2(m.first)))).toMatch(/already prepared/);
+  });
+});
+
+describe('L2b - the fee waits for every day of the month to be verified', () => {
+  it('refuses while any non-voided day is open or submitted, in words; a voided day does not block; voiding the stray days releases it', async () => {
+    const l = await licensor();
+    const m = lastMonth();
+    const d = await setUp(l, { rate: '3', rateFrom: '2026-01-01' });
+    await day(d, m.days(1), 'verified', '1000.00');
+    await day(d, m.days(2), 'submitted', '9999.00');
+    await day(d, m.days(3), 'open', '5000.00');
+    await day(d, m.days(4), 'voided', '7777.00');
+    const prep = () => asLicensor(l, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d.agreementId, month: m.first }));
+    const monthName = new Date(`${m.first}T00:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+    expect(messageOf(await refused(prep()))).toContain(`2 day(s) in ${monthName} are not verified yet. Verify them first.`);
+    const [n] = await sql<{ n: number }[]>`select count(*)::int n from licence_fee_invoices where agreement_id = ${d.agreementId}`;
+    expect(n!.n, 'a refused fee writes nothing').toBe(0);
+    await sql`update sales_days set status = 'voided', voided_by = ${d.ownerId}, voided_at = now(), void_reason = 'entered twice' where org_id = ${d.orgId} and status in ('submitted', 'open')`;
+    const r = await prep();
+    expect(r.daysCounted).toBe(1);
   });
 });
 
@@ -327,6 +372,42 @@ describe('L6 - nobody below an admin can use any licence function', () => {
     await refused(asMgr((tx, a) => viewLicenseeSales(tx, a, { licenseeOrgId: d.orgId, from: m.days(1), to: m.days(2) })));
     const [n] = await sql<{ rates: number; invoices: number }[]>`select (select count(*) from licence_rates where org_id = ${l.orgId})::int rates, (select count(*) from licence_fee_invoices where org_id = ${l.orgId})::int invoices`;
     expect(n).toEqual({ rates: 1, invoices: 0 });
+  });
+});
+
+describe('L6b - more denials: void, the picker, the sales look, and another company\'s admin', () => {
+  it('a manager cannot void a draft or list the licensees; a plain admin cannot look at the sales (super admin only)', async () => {
+    const l = await licensor();
+    const m = lastMonth();
+    const d = await setUp(l);
+    await day(d, m.days(1), 'verified', '1000.00');
+    const draft = await asLicensor(l, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d.agreementId, month: m.first }));
+    const asMgr = <T,>(fn: (tx: Parameters<Parameters<typeof withActorPrincipal>[2]>[0], a: { orgId: string; personId: string }) => Promise<T>) => asLicensor(l, fn, l.managerId);
+    await refused(asMgr((tx, a) => voidLicenceFeeDraft(tx, a, { invoiceId: draft.id, reason: 'a manager has no right' })));
+    await refused(asMgr((tx, a) => listLicensees(tx, a)));
+    const [row] = await sql<{ status: string }[]>`select status from licence_fee_invoices where id = ${draft.id}`;
+    expect(row!.status).toBe('draft');
+
+    const [plain] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${l.orgId}, ${'Plain Admin ' + tag()}) returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${plain!.id}, ${l.orgId}, 'admin')`;
+    const asPlain = <T,>(fn: (tx: Parameters<Parameters<typeof withActorPrincipal>[2]>[0], a: { orgId: string; personId: string }) => Promise<T>) => asLicensor(l, fn, plain!.id);
+    await refused(asPlain((tx, a) => viewLicenseeSales(tx, a, { licenseeOrgId: d.orgId, from: m.days(1), to: m.days(2) })));
+    await asPlain((tx, a) => loadLicenceOverview(tx, a)); // a plain admin runs the rate screen: that one is allowed
+  });
+
+  it('another licensor\'s admin can neither prepare nor void this agreement\'s fee', async () => {
+    const l = await licensor();
+    const other = await licensor();
+    const m = lastMonth();
+    const d = await setUp(l);
+    await day(d, m.days(1), 'verified', '1000.00');
+    const draft = await asLicensor(l, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d.agreementId, month: m.first }));
+    await refused(asLicensor(other, (tx, a) => prepareLicenceFee(tx, a, { agreementId: d.agreementId, month: monthFirst(-2) }), other.adminId));
+    await refused(asLicensor(other, (tx, a) => voidLicenceFeeDraft(tx, a, { invoiceId: draft.id, reason: 'not your company' }), other.adminId));
+    const [row] = await sql<{ status: string }[]>`select status from licence_fee_invoices where id = ${draft.id}`;
+    expect(row!.status).toBe('draft');
+    const [n] = await sql<{ n: number }[]>`select count(*)::int n from licence_fee_invoices where agreement_id = ${d.agreementId}`;
+    expect(n!.n).toBe(1);
   });
 });
 
