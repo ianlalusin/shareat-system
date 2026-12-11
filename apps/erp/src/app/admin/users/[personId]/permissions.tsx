@@ -58,6 +58,7 @@ export async function PermissionsSection({
       jobHere: r.jobHere,
       jobAllStores: r.jobAllStores,
       changed: r.exceptions.length > 0,
+      handGrantAllStores: r.exceptions.some((e) => e.kind === 'grant' && e.storeId === null),
       sentence: permissionSentence(r, here),
     }));
 

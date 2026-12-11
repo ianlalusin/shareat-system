@@ -228,10 +228,9 @@ function loadBaseline(): string[] {
   return j.violators;
 }
 
-/** The 25 class-(i) sites of spec S9 section A: already after authorization today, so green. file#function. */
+/** The 24 class-(i) sites of spec S9 section A: already after authorization today, so green. file#function. */
 const CLASS_I: string[] = [
-  // actions (5)
-  'admin/users/actions.ts#setCapabilityGrantAction',
+  // actions (4)
   'commissary/discrepancies/actions.ts#resolveDiscrepancyAction',
   'commissary/discrepancies/actions.ts#deferDiscrepancyAction',
   'inventory/low-stock/actions.ts#setThresholdAction',

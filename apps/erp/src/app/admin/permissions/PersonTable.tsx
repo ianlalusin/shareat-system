@@ -6,7 +6,8 @@
  * Phone: each row stacks (name, the two switches on one line, the sentence).
  */
 import { useState, useTransition } from 'react';
-import { Button, Field, FormGrid, Input, Switch } from '@/components/ui';
+import { Button, ConfirmDestructive, Field, FormGrid, Input, Switch } from '@/components/ui';
+import { setPersonPermissionAction } from '@/app/admin/users/actions';
 
 export interface PersonTableRow {
   readonly capability: string;
@@ -18,6 +19,8 @@ export interface PersonTableRow {
   readonly jobHere: boolean;
   readonly jobAllStores: boolean | 'mixed';
   readonly changed: boolean;
+  /** T-695 ruling 5: the person holds this by a person-level hand grant, so turning "All stores" off takes that grant away. */
+  readonly handGrantAllStores?: boolean;
   readonly sentence: string;
 }
 
@@ -131,7 +134,24 @@ export function PersonTable({
                       </span>
                       <span role="cell" className="flex flex-col text-xs text-muted">
                         <span className="sm:sr-only">All stores</span>
-                        <Switch on={r.personAllStores === true} label={`${r.label} at all stores`} onToggle={() => toggle(r, 'all')} blockedBecause={blockedBecause} busy={busy} />
+                        {r.scope === 'store' && r.handGrantAllStores && r.personAllStores === true && r.jobAllStores === false && blockedBecause === null ? (
+                          <form action={setPersonPermissionAction} className="w-full min-w-0 text-sm">
+                            <input type="hidden" name="personId" value={personId} />
+                            {storeId && <input type="hidden" name="storeId" value={storeId} />}
+                            <input type="hidden" name="capability" value={r.capability} />
+                            <input type="hidden" name="where" value="all" />
+                            <input type="hidden" name="on" value="false" />
+                            <input type="hidden" name="reason" value="" />
+                            <ConfirmDestructive
+                              tier="confirm"
+                              label="Turn off for all stores"
+                              consequence={`This takes ${r.label} away from this person at every store. It was given to them by hand, so turning it back on means giving it again.`}
+                              toggle={{ name: `${r.label} at all stores`, face: <span className="text-xs font-semibold">On</span>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full border border-success bg-success px-3' }}
+                            />
+                          </form>
+                        ) : (
+                          <Switch on={r.personAllStores === true} label={`${r.label} at all stores`} onToggle={() => toggle(r, 'all')} blockedBecause={blockedBecause} busy={busy} />
+                        )}
                         {r.personAllStores === 'mixed' && <span>Some stores</span>}
                       </span>
                     </div>

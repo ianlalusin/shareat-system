@@ -37,14 +37,14 @@ function JobSwitch({ on, label, action, fields }: { on: boolean; label: string; 
 function BlockedNote({ people }: { people: ReadonlyArray<{ personId: string; displayName: string }> | undefined }) {
   if (!people || people.length === 0) return null;
   const link = (p: { personId: string; displayName: string }, text: string) => (
-    <a key={p.personId} href={`/admin/users/${p.personId}#permissions`} className="inline-flex min-h-6 items-center text-xs font-medium text-warning-ink underline underline-offset-2">
+    <a key={p.personId} href={`/admin/users/${p.personId}#permissions`} className="inline-flex min-h-11 items-center text-xs font-medium text-warning-ink underline underline-offset-2">
       {text}
     </a>
   );
   if (people.length === 1) return <p>{link(people[0]!, '1 person blocked')}</p>;
   return (
     <details>
-      <summary className="inline-flex min-h-6 cursor-pointer items-center text-xs font-medium text-warning-ink">{people.length} people blocked</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-xs font-medium text-warning-ink">{people.length} people blocked</summary>
       <ul>
         {people.map((p) => (
           <li key={p.personId}>{link(p, p.displayName)}</li>

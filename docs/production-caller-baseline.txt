@@ -11,7 +11,6 @@ allocationsFor
 applyCreditAction
 arrivalLag
 assetsMissingCapitalisation
-blockCapabilityAction
 branchOrderDetail
 buildCoverageReport
 canRevokeHere
@@ -96,6 +95,7 @@ remainingFor
 remainingOf
 removeUsageLine
 replayQuarantinedEvent
+requireRevokeReason
 resetLobbyReadLimiterForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
@@ -113,7 +113,6 @@ sampleCandidates
 saveKitchenRoutingAction
 saveStoreChannelSettlement
 seedCanonicalPositions
-setCapabilityGrantAction
 setCostBasisItem
 setKitchenCategoryAction
 setSalesChannelBankHints
@@ -126,7 +125,6 @@ supplierCreditBalance
 tablesWithScope
 tilesTheMonth
 totalOf
-unblockCapabilityAction
 unclosedShiftCount
 undeclareSupplierItem
 undepositedFunds
