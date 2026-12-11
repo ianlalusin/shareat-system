@@ -95,7 +95,6 @@ remainingFor
 remainingOf
 removeUsageLine
 replayQuarantinedEvent
-requireRevokeReason
 resetLobbyReadLimiterForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
