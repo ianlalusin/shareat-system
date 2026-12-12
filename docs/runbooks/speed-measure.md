@@ -10,7 +10,7 @@ Goal: one ranked list from real use - slowest pages, slowest actions, slowest qu
 
 | What | Where | Does |
 |---|---|---|
-| Request timing lines | the app itself (this PR) | One JSON log line per page render and per server action, to journald (`shareat-erp`) |
+| Request timing lines | the app itself (this PR) | One JSON log line per page render and per server action, written to `/var/log/shareat/erp.log` (systemd `StandardOutput=append`) |
 | `pg_stat_statements` | production Postgres | Per-statement totals: calls, total/mean time, rows. Read it, never reset it mid-window |
 | Memory sampling | `/etc/cron.d/shareat-memsample` runs `/usr/local/bin/shareat-memsample.sh` every 5 minutes | `free -m` + the service's RSS, appended to a log file for 7 days |
 | Auto-off | `/usr/local/bin/shareat-speed-off.sh`, on **19 Dec** | Saves `/var/log/shareat-top-queries.csv` (top statements), then switches the sampling off |
@@ -43,13 +43,13 @@ release artifact (`workers` lists the file per id) or by the page it was posted 
 ## 3. Reading it
 
 ```sh
-# on your own machine (journald output piped over ssh; read-only)
-ssh deploy@159.223.46.224 'journalctl -u shareat-erp --since "7 days ago" -o cat' | node scripts/speed-report.mjs
-node scripts/speed-report.mjs --top 20 --json < saved.log      # machine-readable
+# on your own machine (the speed lines are in the ERP log file on the droplet; read-only)
+ssh deploy@159.223.46.224 'grep "\"speed\":1" /var/log/shareat/erp.log' | node scripts/speed-report.mjs
+node scripts/speed-report.mjs --top 20 --json < saved.log      # machine-readable, from a saved copy
 ```
 
 Prints: top 20 pages and top 20 actions by p95 and by total time (count, p50, p95, max, total ms, average and max statements,
-refused, errors), and the pages with the most statements per request. Save the raw log first (`> speed-YYYY-MM-DD.log`) - journald rotates.
+refused, errors), and the pages with the most statements per request. Save the raw log first (`> speed-YYYY-MM-DD.log`) - the log file can be rotated.
 
 Statements (after the window):
 
