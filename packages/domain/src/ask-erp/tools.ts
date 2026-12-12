@@ -414,6 +414,9 @@ async function holdsAnywhere(tx: Tx, actor: Actor, v: Visible, cap: Capability):
  * The returned `run` authorizes again on every call (see the file header, point 3).
  */
 export async function buildKit(run: TxRunner, actor: Actor, today: string): Promise<AskKit> {
+  // a tool whose capability is never looked up would silently never be offered: fail loudly instead
+  const unlooked = toolCapabilities().filter((t) => t.cap !== null && !HELD_CAPS.includes(t.cap));
+  if (unlooked.length > 0) throw new Error(`ask erp: capability of ${unlooked.map((t) => t.name).join(', ')} is not in HELD_CAPS`);
   const { v, held } = await run(async (tx) => {
     const visible = await visibleStores(tx, actor);
     const held = new Map<Capability, boolean>();
