@@ -7,7 +7,7 @@
  * Approve is the one action with a second answer: when the payout differs from the day by more than the tolerance the domain asks for a reason, and the page is
  * shown again with that question (the nav key `ack`) and no error banner.
  */
-import { SettlementIntakeRefusal, approveDay, bookPeriodCharge, overrideLoanAllocation, rejectDay, reopenDay } from '@shareat/domain';
+import { SettlementIntakeRefusal, approveDay, bookPeriodCharge, overrideLoanAllocation, recordLoanDockStatement, rejectDay, reopenDay, reverseLoanDockStatement } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { redirectWithFlash, type Nav } from '@/lib/flash';
@@ -131,4 +131,42 @@ export async function overrideLoanAllocationAction(formData: FormData): Promise<
     return await redirectWithFlash(REVIEW, nav, { error: errorMessage(err) });
   }
   return await redirectWithFlash(REVIEW, nav, { ok: 'Loan allocation saved. Nothing was booked.' });
+}
+
+/**
+ * T-705: records that the rest of a loan's payment on this day was taken from another store's payout. The form posts the loan, the store, the date, the reason and the figure
+ * the person was shown; the AMOUNT is never a field the domain reads (it works it out), the shown figure only guards against a day that moved meanwhile.
+ */
+export async function recordLoanDockAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const lineId = text(formData, 'lineId').trim();
+  const nav = navOf(formData, lineId);
+  const loanId = text(formData, 'loanId').trim();
+  const payingStoreId = text(formData, 'payingStoreId').trim();
+  const date = text(formData, 'date').trim();
+  const confirmedAmount = text(formData, 'confirmedAmount').trim();
+  if (!UUID.test(loanId) || !UUID.test(payingStoreId)) return await redirectWithFlash(REVIEW, nav, { error: 'Choose the store the rest was paid by.' });
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) =>
+      recordLoanDockStatement(tx, actor, { loanId, payingStoreId, date, reason: text(formData, 'reason'), ...(confirmedAmount === '' ? {} : { confirmedAmount }) }),
+    );
+  } catch (err) {
+    return await redirectWithFlash(REVIEW, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(REVIEW, nav, { ok: "Recorded. The loan check now counts the part taken from the other store's payout.", stamp: 'POSTED' });
+}
+
+/** T-705: reverses a statement (the exact opposite entry); refused while the loan store's day is booked on it. */
+export async function reverseLoanDockAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const lineId = text(formData, 'lineId').trim();
+  const nav = navOf(formData, lineId);
+  const id = text(formData, 'statementId').trim();
+  if (!UUID.test(id)) return await redirectWithFlash(REVIEW, nav, { error: NOT_FOUND });
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => reverseLoanDockStatement(tx, actor, { id, reason: text(formData, 'reason') }));
+  } catch (err) {
+    return await redirectWithFlash(REVIEW, nav, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(REVIEW, nav, { ok: 'Reversed. The part taken from the other store is no longer counted.' });
 }

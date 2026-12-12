@@ -8,17 +8,23 @@
  * did the platform take (and the charges of its invoice), what about the loan, then the decision.
  */
 import { add, money, ZERO } from '@shareat/core/money';
-import type { PeriodChargeView, ReviewDayDetail } from '@shareat/domain';
-import { SETTLEMENT_ADMIN_BYPASS_RULES, SETTLEMENT_DAY_REJECT_RULES, SETTLEMENT_DIFFERENCE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import type { LoanDockOffer, LoanDockRecorded, PeriodChargeView, ReviewDayDetail } from '@shareat/domain';
+import { LOAN_DOCK_STATEMENT_RULES, SETTLEMENT_ADMIN_BYPASS_RULES, SETTLEMENT_DAY_REJECT_RULES, SETTLEMENT_DIFFERENCE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Badge, Banner, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import type { LoanOption } from '../lib';
-import { approveDayAction, bookChargeAction, overrideLoanAllocationAction, rejectDayAction, reopenDayAction } from './actions';
+import { approveDayAction, bookChargeAction, overrideLoanAllocationAction, recordLoanDockAction, rejectDayAction, reopenDayAction, reverseLoanDockAction } from './actions';
 import { RejectReasonHint } from './RejectReasonHint';
 import { bookedAsWord, chargeStateWord, differenceWords, earlierChargeWord, isNonZero, printedItemWords, loanLineDetails, loanWord, noteText, ordersHint, otherKindWord, platformWord, shortDate, stateWord, type ReviewFilterValues } from './words';
+
+/** T-705: the offers (one per short loan) and the statements in force for the day, already limited to what the viewer may do. */
+export interface LoanDockPanel {
+  offers: readonly LoanDockOffer[];
+  recorded: readonly LoanDockRecorded[];
+}
 
 export interface DayDetailAccess {
   canReject: boolean;
@@ -172,6 +178,7 @@ function ChargeTable({ charges, filters, lineId, label }: { readonly charges: re
 export function DayDetail({
   detail,
   access,
+  dock = { offers: [], recorded: [] },
   loans,
   backHref,
   filters,
@@ -179,6 +186,8 @@ export function DayDetail({
 }: {
   readonly detail: ReviewDayDetail;
   readonly access: DayDetailAccess;
+  /** T-705 */
+  readonly dock?: LoanDockPanel;
   readonly loans: readonly LoanOption[];
   readonly backHref: string;
   readonly filters: ReviewFilterValues;
@@ -336,6 +345,82 @@ export function DayDetail({
               </form>
             </FormModal>
           ) : null}
+          {/* T-705: what the other stores' payouts took of the loan that this day's files do not show, recorded by an administrator; one Reverse per record */}
+          {dock.recorded.length > 0 ? (
+            <ul className="space-y-2">
+              {dock.recorded.map((x) => (
+                <li key={x.id} className="space-y-2 rounded-[20px] border border-surface-border px-4 py-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+                    <span className="min-w-0 font-medium">
+                      {peso(x.amount)} taken from {x.payingStoreName}&apos;s payout{x.recordedByName ? `, recorded by ${x.recordedByName}` : ''}
+                    </span>
+                    <FormModal trigger="Reverse" triggerVariant="secondary" triggerIcon={null} title="Reverse this record" description={`The ${peso(x.amount)} taken from ${x.payingStoreName}'s payout stops counting toward the loan, and the books move back.`} size="md">
+                      <CheckedForm rules={LOAN_DOCK_STATEMENT_RULES} action={reverseLoanDockAction} className="space-y-4 text-sm [&>p[role=status]]:hidden">
+                        <input type="hidden" name="lineId" value={detail.lineId} />
+                        <input type="hidden" name="statementId" value={x.id} />
+                        <FilterFields filters={filters} />
+                        <FormGrid>
+                          <Field label="Why are you reversing it?" size="L" rule={LOAN_DOCK_STATEMENT_RULES.reason}>
+                            <Textarea {...nativeAttrs(LOAN_DOCK_STATEMENT_RULES.reason)} className="w-full" />
+                          </Field>
+                        </FormGrid>
+                        <DialogActions>
+                          <SubmitButton pendingLabel="Reversing…" icon={null}>
+                            Reverse
+                          </SubmitButton>
+                        </DialogActions>
+                      </CheckedForm>
+                    </FormModal>
+                  </div>
+                  <p className="text-sm text-muted">{x.reason}</p>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {detail.reviewState === 'pending'
+            ? dock.offers
+                .filter((o) => o.stores.length > 0)
+                .map((o) => (
+                  <FormModal
+                    key={o.loanId}
+                    trigger="Rest paid by another store"
+                    triggerVariant="secondary"
+                    triggerIcon={null}
+                    title="Rest paid by another store"
+                    description={`Record ${peso(o.amount)} of today's loan payment as taken from ${o.stores.length === 1 ? `${o.stores[0]!.storeName}'s` : "another store's"} payout? The amount is what the loan expects less what the files take. It is not typed.`}
+                    size="md"
+                  >
+                    <CheckedForm rules={LOAN_DOCK_STATEMENT_RULES} action={recordLoanDockAction} className="space-y-4 text-sm [&>p[role=status]]:hidden">
+                      <input type="hidden" name="lineId" value={detail.lineId} />
+                      <input type="hidden" name="loanId" value={o.loanId} />
+                      <input type="hidden" name="date" value={detail.salesDate} />
+                      <input type="hidden" name="confirmedAmount" value={o.amount} />
+                      <FilterFields filters={filters} />
+                      <FormGrid>
+                        <Field label="Which store's payout took it?" size="L">
+                          <Select name="payingStoreId" defaultValue={o.stores.length === 1 ? o.stores[0]!.storeId : ''} className="w-full">
+                            {o.stores.length === 1 ? null : <option value="">Choose a store</option>}
+                            {o.stores.map((st) => (
+                              <option key={st.storeId} value={st.storeId}>
+                                {st.storeName}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                        <Field label="Why is this being recorded?" size="L" rule={LOAN_DOCK_STATEMENT_RULES.reason}>
+                          <Textarea {...nativeAttrs(LOAN_DOCK_STATEMENT_RULES.reason)} className="w-full" />
+                        </Field>
+                      </FormGrid>
+                      <p className="text-xs text-muted">It is saved with your name. Only stores with no file for this day are listed.</p>
+                      <DialogActions>
+                        <SubmitButton pendingLabel="Recording…" icon={null}>
+                          Record {peso(o.amount)}
+                        </SubmitButton>
+                      </DialogActions>
+                    </CheckedForm>
+                  </FormModal>
+                ))
+            : null}
         </div>
       ) : null}
 

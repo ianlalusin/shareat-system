@@ -1253,6 +1253,28 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
       "Net debit across the triple is exactly one leg, which is what the settlement identity needs; invariant 6's reciprocal check " +
       'proves 1250 = 2150 across stores. Two legs of the same loan and owner store are refused: put the amounts together.',
   },
+  // storeRef: 'branch1' is Lipa (the loan's store), 'commissary' stands for Malvar (the store whose payout was docked, not yet live).
+  {
+    id: 'channel_settlement.loan_docked_from_store_not_live',
+    sourceType: 'loan_dock_statement',
+    title: "Loan-dock statement — part of one store's loan taken from another store's payout, which has no file yet (T-705)",
+    narrative:
+      'Grab docks ₱1,771.88 a day on the Lipa loan: ₱1,388.25 from Lipa’s payout and ₱383.63 from Malvar’s. Malvar has no settlement file, so an administrator records the ' +
+      '₱383.63 as a statement. One entry, balanced per store: Lipa’s loan falls (360.85 principal, 22.78 interest by the loan’s own schedule) and Lipa now owes Malvar; Malvar is owed by Lipa and ' +
+      'its Grab receivable is credited, because Grab kept Malvar money that v2 has not recorded yet.',
+    input: { loan: 'Lipa loan', amount: '383.63', payingStore: 'Malvar' },
+    expect: [
+      D('2400', '360.85', { type: 'loan', id: 'LOAN-LIPA' }, { storeRef: 'branch1', lineMemo: 'Loan repayment' }),
+      D('7200', '22.78', null, { storeRef: 'branch1', lineMemo: 'Loan interest' }), // in the real entry this line carries the loan as its OPTIONAL party (0267); the fixture guard knows only requires_party
+      C('2150', '383.63', { type: 'store', id: 'STORE-COMMISSARY' }, { storeRef: 'branch1', lineMemo: 'due to Malvar, they paid our loan' }),
+      D('1250', '383.63', { type: 'store', id: 'STORE-BRANCH1' }, { storeRef: 'commissary', lineMemo: 'due from Lipa, their loan repaid out of this payout' }),
+      C('1220', '383.63', { type: 'channel', id: 'CH-GRAB' }, { storeRef: 'commissary', lineMemo: 'loan taken from the payout' }),
+    ],
+    entryDate: '2026-01-15',
+    trap:
+      'Never post the Lipa side alone. Invariant 6 (1250 = 2150) is a hard finding that blocks month close, so all five lines post in ONE entry, balanced per store. The amount is never typed: it is what the loan expects ' +
+      "that day minus what the files take. Malvar's 1220 shows a CREDIT balance until Malvar goes live; that is honest. Reversing the statement posts the exact opposite.",
+  },
   {
     id: 'channel_settlement.shortfall_acknowledged',
     sourceType: 'channel_settlement',

@@ -1,5 +1,5 @@
 import { can } from '@shareat/auth';
-import { getReviewDayDetail, listActiveReviewDays, listBookedReviewDays, listPeriodCharges, type PeriodChargeView, type ReviewDayDetail, type SettlementReviewRow } from '@shareat/domain';
+import { getReviewDayDetail, listActiveReviewDays, listBookedReviewDays, listPeriodCharges, loanDockPanel, type PeriodChargeView, type ReviewDayDetail, type SettlementReviewRow } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
 import { ACTION_LINK } from '@/components/action-link';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -8,7 +8,7 @@ import { Badge, Banner, Button, Checkbox, Field, FlashBanner, Input, LinkRow, Nu
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { listActiveLoans, withOrgPrincipal, type LoanOption } from '../lib';
-import { ChargeList, DayDetail, FilterFields, type DayDetailAccess } from './DayDetail';
+import { ChargeList, DayDetail, FilterFields, type DayDetailAccess, type LoanDockPanel } from './DayDetail';
 import { DayModal } from './DayModal';
 import { reopenDayAction } from './actions';
 import { listMissingFileDays, listReviewStores } from './lib';
@@ -67,6 +67,8 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
     const isAdminReopen = await can(tx, actor, 'override_period_lock');
     const charges: PeriodChargeView[] = await listPeriodCharges(tx, actor);
     let detail: ReviewDayDetail | null = null;
+    // T-705: the Grab loan section's "Rest paid by another store" offer and the statements in force (empty for anyone who may not record or reverse one)
+    let dock: LoanDockPanel = { offers: [], recorded: [] };
     let access: DayDetailAccess = { canReject: false, canReopen: false, canOverrideLoans: false, canAdminBypass: false };
     if (dayParam && UUID.test(dayParam)) {
       detail = await getReviewDayDetail(tx, actor, { lineId: dayParam });
@@ -77,9 +79,10 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
           canAdminBypass: isAdminReopen,
           canOverrideLoans: await can(tx, actor, 'edit_loan_repayment_amount', { storeId: detail.storeId }),
         };
+        if (detail.platform === 'grab') dock = await loanDockPanel(tx, actor, detail.salesDate);
       }
     }
-    return { list, booked, isAdminReopen, detail, access, charges };
+    return { list, booked, isAdminReopen, detail, access, charges, dock };
   });
   const loans: LoanOption[] = data.access.canOverrideLoans ? await listActiveLoans(actor.orgId) : [];
 
@@ -109,7 +112,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       {dayParam && !data.detail ? <Banner tone="warning">That day was not found, or it belongs to a store you cannot review. Pick a day from the list.</Banner> : null}
       {data.detail ? (
         <DayModal backHref={listHref} title={`${data.detail.storeName}, ${platformWord(data.detail.platform)}, ${shortDate(data.detail.salesDate)}`}>
-          <DayDetail detail={data.detail} access={data.access} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} />
+          <DayDetail detail={data.detail} access={data.access} dock={data.dock} loans={loans} backHref={listHref} filters={filters} ack={data.detail.reviewState === 'pending' ? parseAck(sp.ack) : null} />
         </DayModal>
       ) : null}
 
