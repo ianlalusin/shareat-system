@@ -23,6 +23,7 @@
 import { withOrgPrincipal } from '../app/expenses/lib';
 import { CAPABILITY_LABEL, heldCapabilities, type Actor, type Capability } from '@shareat/auth';
 import { requestMemo } from './request-memo';
+import { markOutcome } from '@shareat/core/speed';
 import { requireSession } from './session';
 import { capabilitiesForRoute } from './route-capability';
 import { routeHasNoRule } from './route-open-lists';
@@ -52,6 +53,7 @@ export async function requirePageAccess(route: string): Promise<PageAccess> {
   const { actor } = await requireSession(route);
   // T-616: deny by default. A route with no map entry, not approved-open and not awaiting Ian's decision, is refused (CI also fails it).
   if (routeHasNoRule(route)) {
+    markOutcome('refused');
     const isAdmin = await withOrgPrincipal(actor.orgId, (tx) => isOrgWideRole(tx, actor));
     return { actor, refusal: <NoRuleRefused isAdmin={isAdmin} /> };
   }
@@ -66,6 +68,7 @@ export async function requirePageAccess(route: string): Promise<PageAccess> {
   const held = await heldFor(actor.orgId, actor.personId);
   if (accepted.some((c) => held.has(c))) return { actor, refusal: null };
 
+  markOutcome('refused');
   return { actor, refusal: <AccessRefused accepted={accepted} /> };
 }
 
