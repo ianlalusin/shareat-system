@@ -43,10 +43,18 @@ export async function approveDayAction(formData: FormData): Promise<void> {
   const nav = navOf(formData, lineId);
   const differenceReason = text(formData, 'reason');
   const confirmedDifference = text(formData, 'confirmedDifference').trim();
+  // T-698 "Admin bypass": the same action and the same domain door; the modal form adds `adminBypass=1` and the reason. The domain checks the capability FIRST, that the earlier-day hold
+  // is the ONLY blocker and that the day balances to 0.00 on its own; hiding the button is never the control.
+  const bypass = text(formData, 'adminBypass') === '1';
   if (!UUID.test(lineId)) return await redirectWithFlash(REVIEW, nav, { error: NOT_FOUND });
   try {
     await withOrgPrincipal(actor.orgId, (tx) =>
-      approveDay(tx, actor, { lineId, ...(differenceReason.trim() === '' ? {} : { differenceReason }), ...(confirmedDifference === '' ? {} : { confirmedDifference }) }),
+      approveDay(tx, actor, {
+        lineId,
+        ...(differenceReason.trim() === '' || bypass ? {} : { differenceReason }),
+        ...(confirmedDifference === '' ? {} : { confirmedDifference }),
+        ...(bypass ? { adminBypass: { reason: text(formData, 'reason') } } : {}),
+      }),
     );
   } catch (err) {
     // the books ask for the approver's reason: the page asks it, with the figure; this is a question, not an error banner
@@ -56,7 +64,10 @@ export async function approveDayAction(formData: FormData): Promise<void> {
     }
     return await redirectWithFlash(REVIEW, nav, { error: errorMessage(err) });
   }
-  return await redirectWithFlash(REVIEW, nav, { ok: "Booked. The day's payout is on the books and the sales figure now matches the file.", stamp: 'POSTED' });
+  return await redirectWithFlash(REVIEW, nav, {
+    ok: bypass ? "Booked before the earlier days. The reason is saved with the day, and the day's payout is on the books." : "Booked. The day's payout is on the books and the sales figure now matches the file.",
+    stamp: 'POSTED',
+  });
 }
 
 /** Books one charge that belongs to no sales day (a Foodpanda statement charge); the payout of the invoice's last day then settles it. */

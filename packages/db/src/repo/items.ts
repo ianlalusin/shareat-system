@@ -1261,6 +1261,25 @@ export async function listStoreSellabilityOverrides(
   return rows;
 }
 
+/** T-696. Every item's RAW override at ONE store (the "Items at this store" table); an item with no row follows the org. */
+export async function listStoreSellabilityOverridesAtStore(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+): Promise<(StoreSellabilityOverrideRow & { itemId: string })[]> {
+  return tx
+    .select({
+      itemId: storeItemSellability.itemId,
+      storeId: storeItemSellability.storeId,
+      isPurchasable: storeItemSellability.isPurchasable,
+      sellableRetail: storeItemSellability.sellableRetail,
+      sellableWholesale: storeItemSellability.sellableWholesale,
+      note: storeItemSellability.note,
+    })
+    .from(storeItemSellability)
+    .where(and(eq(storeItemSellability.orgId, orgId), eq(storeItemSellability.storeId, storeId)));
+}
+
 /** Drop a store's override, returning it to the org default. */
 export async function clearStoreSellability(
   tx: Tx,

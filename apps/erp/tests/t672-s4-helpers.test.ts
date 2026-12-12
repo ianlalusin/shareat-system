@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { describeOnlineRule, previewOnlinePrice, resolveOnlineAmount, type OnlineRowLike } from '../../../packages/domain/src/menu/online-price-rule';
 import { batchPreview, deltaWords, flavourSetupWords, flavourUsedWords, itemMatchesShow, listScope, ruleFromFields, stockWords } from '../src/app/menu/items-helpers';
 import { onlineViewOf, type OfferRow } from '../src/app/menu/online-data';
-import { needsSetup, type SetupRow } from '../src/app/menu/setup-helpers';
+import { needsSetup, needsSetupCount, noMenuRowProblems, rowStatus, type SetupRow } from '../src/app/menu/setup-helpers';
 
 const row = (o: Partial<OnlineRowLike>): OnlineRowLike => ({ withdrawn: false, pricingMode: 'fixed_markup', amount: null, markupPercent: null, fixedMarkupAmount: null, ...o });
 
@@ -61,20 +61,19 @@ describe('S4 - the online view of a row (what the cell draws)', () => {
 });
 
 describe('S4 - the list\'s scope: wholesale never clutters it', () => {
-  it('direct rule: retail stock is listed; wholesale-ONLY is never listed, on or off [kills: listing wholesale / dropping the wholesale-only test]', () => {
-    expect(listScope({ mode: 'direct', stock: { sellableRetail: true, sellableWholesale: false } }, false)).toEqual({ listed: true, notSoldHere: false });
-    expect(listScope({ mode: 'direct', stock: { sellableRetail: true, sellableWholesale: true } }, true)).toEqual({ listed: true, notSoldHere: false });
-    expect(listScope({ mode: 'direct', stock: { sellableRetail: false, sellableWholesale: true } }, true)).toEqual({ listed: false, why: 'wholesale_only' });
-    expect(listScope({ mode: 'direct', stock: { sellableRetail: false, sellableWholesale: true } }, false)).toEqual({ listed: false, why: 'wholesale_only' });
+  it('direct rule: retail stock is listed; wholesale-ONLY is never listed [kills: listing wholesale / dropping the wholesale-only test]', () => {
+    expect(listScope({ mode: 'direct', stock: { sellableRetail: true, sellableWholesale: false } })).toEqual({ listed: true, notSoldHere: false });
+    expect(listScope({ mode: 'direct', stock: { sellableRetail: true, sellableWholesale: true } })).toEqual({ listed: true, notSoldHere: false });
+    expect(listScope({ mode: 'direct', stock: { sellableRetail: false, sellableWholesale: true } })).toEqual({ listed: false, why: 'wholesale_only' });
   });
-  it('direct rule, stock sold neither way: listed only while ON, and flagged not-sold-here [kills: hiding a wrong link that is live / flagging a fine one]', () => {
-    expect(listScope({ mode: 'direct', stock: { sellableRetail: false, sellableWholesale: false } }, true)).toEqual({ listed: true, notSoldHere: true });
-    expect(listScope({ mode: 'direct', stock: { sellableRetail: false, sellableWholesale: false } }, false)).toEqual({ listed: false, why: 'off_and_not_retail' });
+  it('direct rule, stock sold neither way: ALWAYS listed (T-696 R5: an unticked row is switched off and must stay reachable), flagged not-sold-here [kills: dropping an off unticked row so the "Not sold here" chip is empty / flagging a fine one]', () => {
+    expect(listScope({ mode: 'direct', stock: { sellableRetail: false, sellableWholesale: false } })).toEqual({ listed: true, notSoldHere: true });
+    expect(listScope({ mode: 'direct', stock: { sellableRetail: true, sellableWholesale: false } }).listed).toBe(true);
   });
   it('a recipe dish is listed; no rule yet is listed (and flagged elsewhere); no_stock is not [kills: dropping recipe dishes]', () => {
-    expect(listScope({ mode: 'recipe' }, false)).toEqual({ listed: true, notSoldHere: false });
-    expect(listScope(null, false)).toEqual({ listed: true, notSoldHere: false });
-    expect(listScope({ mode: 'no_stock' }, true)).toEqual({ listed: false, why: 'no_stock' });
+    expect(listScope({ mode: 'recipe' })).toEqual({ listed: true, notSoldHere: false });
+    expect(listScope(null)).toEqual({ listed: true, notSoldHere: false });
+    expect(listScope({ mode: 'no_stock' })).toEqual({ listed: false, why: 'no_stock' });
   });
   it('not_sold_here is a needs-setup line that points at the STOCK item [kills: the code missing / the fix link on the menu item]', () => {
     const base: SetupRow = { itemId: 'm1', itemType: 'a_la_carte', on: true, onStoreChannel: true, hasStation: true, missingRule: false, categoryRetired: false, refillItemIds: [], flavoursTicked: 0, hoursWithoutPrice: [], notSoldHere: { stockItemId: 'stock9' } };
@@ -87,7 +86,7 @@ describe('S4 - the list\'s scope: wholesale never clutters it', () => {
 });
 
 describe('S4 - chips', () => {
-  const r = { on: true, isAddon: false, soldOut: false, status: 'ready' as const };
+  const r = { on: true, isAddon: false, soldOut: false, status: 'ready' as const, notSoldHere: false, virtual: null as object | null };
   it('each chip keeps exactly its rows [kills: a chip that shows everything / the wrong field]', () => {
     expect(itemMatchesShow({ ...r, isAddon: true }, 'addons')).toBe(true);
     expect(itemMatchesShow(r, 'addons')).toBe(false);
@@ -98,6 +97,32 @@ describe('S4 - chips', () => {
     expect(itemMatchesShow({ ...r, on: false }, 'off')).toBe(true);
     expect(itemMatchesShow(r, 'off')).toBe(false);
     expect(itemMatchesShow({ ...r, on: false, soldOut: true }, 'all')).toBe(true);
+  });
+  it('T-696 R5: a row whose stock item is not sold here is OUT of the default list and every chip but Needs setup / Off, and IN the "Not sold here" chip [kills: the default list showing unticked rows / the chip showing sold rows]', () => {
+    const unticked = { ...r, on: false, status: 'off' as const, notSoldHere: true };
+    expect(itemMatchesShow(unticked, 'all')).toBe(false);
+    expect(itemMatchesShow(unticked, 'addons')).toBe(false);
+    expect(itemMatchesShow({ ...unticked, soldOut: true }, 'soldout')).toBe(false);
+    expect(itemMatchesShow(unticked, 'notsold')).toBe(true);
+    expect(itemMatchesShow(unticked, 'off')).toBe(true);
+    expect(itemMatchesShow({ ...unticked, on: true, status: 'needs_setup' }, 'needs')).toBe(true);
+    expect(itemMatchesShow(r, 'notsold')).toBe(false);
+  });
+  it('T-696 R4: a "Not on the menu yet" row shows in All and Needs setup, never under Off or Not sold here [kills: the Off chip including virtual rows]', () => {
+    const v = { ...r, on: false, status: 'needs_setup' as const, virtual: { stockItemId: 's1' } };
+    expect(itemMatchesShow(v, 'all')).toBe(true);
+    expect(itemMatchesShow(v, 'needs')).toBe(true);
+    expect(itemMatchesShow(v, 'off')).toBe(false);
+    expect(itemMatchesShow(v, 'notsold')).toBe(false);
+    expect(itemMatchesShow({ ...v, notSoldHere: true }, 'notsold')).toBe(false);
+  });
+  it('T-696 R4: no_menu_row makes an OFF row "Needs setup" and is counted by the tab badge [kills: needsSetupCount ignoring virtual rows / rowStatus saying Off]', () => {
+    const p = noMenuRowProblems('S1');
+    expect(p.map((x) => x.code)).toEqual(['no_menu_row']);
+    expect(p[0]!.words).toContain('Not on the menu yet');
+    expect(rowStatus(false, p)).toBe('needs_setup');
+    expect(rowStatus(false, [])).toBe('off');
+    expect(needsSetupCount([{ on: false, problems: p }, { on: false, problems: [] }, { on: true, problems: [] }])).toBe(1);
   });
 });
 

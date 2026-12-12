@@ -104,6 +104,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('rename_item', 'stock', 'normal', 'org', 'items', 'T-391'),
   // T-453 (DEF-728): the three T-443 catalogue writes that were unaudited.
   def('item.variant_set', 'stock', 'normal', 'org', 'items', 'T-453'),
+  def('item.sellability_set', 'stock', 'normal', 'store', 'store_item_sellability', 'T-696'),
   // T-502 S1/S2: other names for an item, and the item's default expense category.
   def('item_alias.added', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
   def('item_alias.removed', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
@@ -215,6 +216,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-511 S7a: a person approved a staged day and the books moved (correction + settlement in one transaction), and a void of that settlement returned the day to pending; entity = the staged day line (dotted: new).
   def('settlement_day.approved', 'money', 'high', 'store', 'settlement_day_lines', 'T-511'),
   def('settlement_day.unbooked', 'data', 'normal', 'store', 'settlement_day_lines', 'T-511'),
+  // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
+  def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).
   def('platform_sales.corrected', 'money', 'high', 'store', 'sales_day_platform_corrections', 'T-511'),
   // T-511 S6c: a platform charge with no sales day was booked (Dr 6400 fee + VAT / Cr 1220 that channel); entity = the channel_period_charges row (dotted: new).

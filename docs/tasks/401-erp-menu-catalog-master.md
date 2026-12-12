@@ -434,7 +434,7 @@ Sales receipts, ordering, table state, KDS, kitchen tickets and routing, refill 
 86/sold-out event, discounts, charges, tenders (the tender master stays T-375's), loyalty rewards and the loyalty ledger,
 store settings, images and diner content, the carrier (Firestore mirror or device outbox, row 280), any change to the
 v1 day feed, any change to the usage pull beyond S5's seam (R7, I16), online **rules** on option-value deltas (R15),
-deleting or migrating `pos_item_maps` (R7.7), retiring `items.sellable_retail` (a follow-up once P2 reads the menu), BIR item
+deleting or migrating `pos_item_maps` (R7.7), retiring `items.sellable_retail` (a follow-up once P2 reads the menu; **retirement CANCELLED by bible row 531, 10 Dec 2026: the flag is kept as the a la carte tick, T-696**), BIR item
 codes, the Website `/menu` (DEF-011), editing the bible (the P1 carrier spec amends §5.3), a drift report between
 `pos_item_maps` and menu rules (review cut (b); S5's comparison is per store and on demand, not a standing report),
 separate category and option-group pages (review cut (c)), every AI feature (§7a).
