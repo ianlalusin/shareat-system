@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { addFlavour, allowedFlavoursOf, loadStoreMenu, setAllowedFlavours, setPackageRefills, startFlavourList, switchVariantOn } from '@shareat/domain';
-import { asOrg, cast, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
+import { addFlavour, allowedFlavoursOf, loadStoreMenu, setAllowedFlavours, setPackageRefills, startFlavourList } from '@shareat/domain';
+import { asOrg, cast, legacySwitchVariantOn, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
 
 /**
  * T-672 S3 - the Refills tab draws what the domain says, and each control writes through the SAME domain function (and gate) as the page it replaces.
@@ -29,7 +29,7 @@ async function route(c: Cast, itemId: string, stationId: string) {
   await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${c.storeA}, ${itemId}, ${stationId}, ${c.admin.personId})`;
 }
 async function on(c: Cast, variantId: string) {
-  await asOrg(c.orgId, (tx) => switchVariantOn(c.admin, { storeId: c.storeA, variantId, prices: [{}] }, tx));
+  await asOrg(c.orgId, (tx) => legacySwitchVariantOn(c.admin, { storeId: c.storeA, variantId, prices: [{}] }, tx));
 }
 async function refill(c: Cast, name: string, sortOrder: number, side: boolean) {
   const r = await rawItem(c, 'refill', name);

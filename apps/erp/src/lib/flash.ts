@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { flashSignatureMatches, signFlash } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
+import { markOutcome } from '@shareat/core/speed';
 
 /**
  * The flash: one banner and a few form refills carried across a redirect in a signed, short-lived,
@@ -311,6 +312,7 @@ function pick<K extends string>(src: Record<string, unknown>, keys: readonly K[]
  */
 export async function redirectWithFlash(path: string, nav: Nav, flash?: Flash, opts?: { anchor?: string }): Promise<never> {
   if (!isSameAppPath(path)) throw new Error('redirectWithFlash: path must be a same-app path with no query, hash or backslash');
+  if (typeof flash?.error === 'string' && flash.error !== '') markOutcome('refused'); // T-703: an action that answers with an error banner was refused
 
   let hash = '';
   if (opts?.anchor !== undefined) {

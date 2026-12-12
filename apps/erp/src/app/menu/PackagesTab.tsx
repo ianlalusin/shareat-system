@@ -50,7 +50,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
       phoneClass: 'ml-auto',
       node: (
         <div className={`ml-auto md:ml-0 ${cell(8)}`}>
-          <RowSwitch storeId={data.storeId} name={p.name} variantId={p.variantId} on={p.on} slots={p.slots} lockedBecause={flipLock} />
+          <RowSwitch storeId={data.storeId} name={p.name} variantId={p.variantId} on={p.on} slots={p.slots} lockedBecause={flipLock} noKitchen={p.stationId === null} />
         </div>
       ),
     },

@@ -188,25 +188,65 @@ export function AddonSwitch({ itemId, name, on, lockedBecause }: { itemId: strin
   );
 }
 
-/** T-696 R4b: the "Add to the menu" button of a "Not on the menu yet" row. The row disappears (the page redraws) once the item is on the menu; a refusal is said under the button. */
-export function AddToMenuButton({ storeId, stockItemId, name }: { storeId: string; stockItemId: string; name: string }) {
-  const { pending, error, run } = useAnswer();
+/**
+ * T-696 R4b + T-702 R3: the "Add to the menu" button of a "Not on the menu yet" row. It opens a small picker of the store's kitchen stations (required: an item
+ * is not put on the menu without a kitchen, so its orders reach the kitchen screen). The row disappears (the page redraws) once the item is on the menu; a refusal is said in the picker.
+ */
+export function AddToMenuButton({ storeId, stockItemId, name, stations }: { storeId: string; stockItemId: string; name: string; stations: { id: string; name: string }[] }) {
+  const { pending, error, run, clear } = useAnswer();
+  const [open, setOpen] = useState(false);
+  const [stationId, setStationId] = useState('');
   const add = (): void => {
     const fd = new FormData();
     fd.set('storeId', storeId);
     fd.set('itemId', stockItemId);
-    run(() => addToMenuAction(fd));
+    fd.set('stationId', stationId);
+    run(() => addToMenuAction(fd), () => setOpen(false));
+  };
+  const close = (): void => {
+    clear();
+    setOpen(false);
   };
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button type="button" variant="secondary" icon={null} disabled={pending} aria-label={`Add ${name} to the menu`} onClick={add}>
-        {pending ? 'Adding...' : 'Add to the menu'}
+      <Button type="button" variant="secondary" icon={null} aria-label={`Add ${name} to the menu`} onClick={() => setOpen(true)}>
+        Add to the menu
       </Button>
-      {error && (
-        <p role="alert" className="max-w-72 text-xs text-danger">
-          {error}
-        </p>
-      )}
+      <Dialog
+        open={open}
+        onClose={close}
+        size="sm"
+        title={`Add ${name} to the menu`}
+        description="Pick the kitchen its orders go to. You set the price next, then switch it on."
+        footer={
+          <>
+            {error && (
+              <p role="alert" className="w-full text-sm text-danger">
+                {error}
+              </p>
+            )}
+            <Button type="button" variant="secondary" icon={null} onClick={close}>
+              Cancel
+            </Button>
+            <Button type="button" icon={null} disabled={pending || stationId === ''} onClick={add}>
+              {pending ? 'Adding...' : 'Add to the menu'}
+            </Button>
+          </>
+        }
+      >
+        {stations.length === 0 ? (
+          <p className="text-sm text-muted">This store has no kitchen station yet. Add one on the Kitchen stations tab first.</p>
+        ) : (
+          <Select aria-label="Kitchen station" value={stationId} invalid={stationId === ''} onChange={(e) => setStationId(e.target.value)} className="w-full">
+            <option value="">Pick a station</option>
+            {stations.map((st) => (
+              <option key={st.id} value={st.id}>
+                {st.name}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Dialog>
     </div>
   );
 }

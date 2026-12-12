@@ -199,7 +199,7 @@ async function expenseAsset(f: Fixture): Promise<{ expenseId: string; assetId: s
     values (${f.orgId}, ${f.storeId}, 'Cashier drawer', 'cash', '1110', 'cashier')
     returning id
   `;
-  const [period] = await sql<{ id: string }[]>`select id from fiscal_periods where org_id = ${f.orgId} limit 1`;
+  const [period] = await sql<{ id: string }[]>`select id from fiscal_periods where org_id = ${f.orgId} and '2026-01-19' between starts_on and ends_on`;
   await sql.begin(async (tx) => {
     const [e] = await tx<{ id: string }[]>`
       insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status)

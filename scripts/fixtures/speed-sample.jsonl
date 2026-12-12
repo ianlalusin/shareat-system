@@ -1,0 +1,62 @@
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":100,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":50,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":200,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":100,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":300,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":150,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":400,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":200,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":500,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":250,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":600,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":300,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":700,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":350,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":800,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":400,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":900,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":450,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1000,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":500,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1100,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":550,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1200,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":600,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1300,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":650,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1400,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":700,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1500,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":750,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1600,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":800,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1700,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":850,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1800,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":900,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":1900,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":950,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/reports/sales","ms":2000,"store":"s1","cred":"pin","outcome":"ok","stmts":40,"dbMs":1000,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":10,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":5,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":20,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":10,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":30,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":15,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":40,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":20,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":50,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":25,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":60,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":30,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":70,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":35,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":80,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":40,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":90,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":45,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/pos","ms":100,"store":"s1","cred":"pin","outcome":"ok","stmts":5,"dbMs":50,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/expenses","ms":50,"store":"s1","cred":"pin","outcome":"ok","stmts":12,"dbMs":25,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/expenses","ms":100,"store":"s1","cred":"pin","outcome":"ok","stmts":12,"dbMs":50,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/expenses","ms":150,"store":"s1","cred":"pin","outcome":"ok","stmts":12,"dbMs":75,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/expenses","ms":200,"store":"s1","cred":"pin","outcome":"ok","stmts":12,"dbMs":100,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"page","name":"/expenses","ms":250,"store":"s1","cred":"pin","outcome":"ok","stmts":12,"dbMs":125,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":20,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":10,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":40,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":20,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":60,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":30,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":80,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":40,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":100,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":50,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":120,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":60,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":140,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":70,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":160,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":80,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":180,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":90,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":200,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":100,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":220,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":110,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":240,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":120,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":260,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":130,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":280,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":140,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":300,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":150,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":320,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":160,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":340,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":170,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":360,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":180,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":380,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":190,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/expenses#aaa111","ms":400,"store":"s1","cred":"pin","outcome":"ok","stmts":8,"dbMs":200,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/payroll#bbb222","ms":1000,"store":"s1","cred":"pin","outcome":"ok","stmts":60,"dbMs":500,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/payroll#bbb222","ms":1000,"store":"s1","cred":"pin","outcome":"ok","stmts":60,"dbMs":500,"msg":"speed"}
+{"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/payroll#bbb222","ms":1000,"store":"s1","cred":"pin","outcome":"ok","stmts":60,"dbMs":500,"msg":"speed"}
+Dec 12 10:00:00 erp2 shareat-erp[812]: {"level":30,"app":"shareat-system","speed":1,"kind":"action","name":"/payroll#bbb222","ms":5,"store":"s1","cred":"pin","outcome":"refused","stmts":1,"dbMs":2.5,"msg":"speed"}
+{"speed":1,"kind":"action","name":"/payroll#bbb222","ms":null,"outcome":"error","stmts":0}
+not json
+{"level":30,"msg":"hello"}

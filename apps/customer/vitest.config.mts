@@ -15,6 +15,7 @@ export default defineConfig({
       '@shareat/core/money': `${repo}packages/core/src/money.ts`,
       '@shareat/core/datetime': `${repo}packages/core/src/datetime.ts`,
       '@shareat/core/logger': `${repo}packages/core/src/logger.ts`,
+      '@shareat/core/speed': `${repo}packages/core/src/speed.ts`,
       '@shareat/core/env': `${repo}packages/core/src/env.ts`,
       '@shareat/core/exif': `${repo}packages/core/src/exif.ts`,
       '@shareat/core/sentence': `${repo}packages/core/src/sentence.ts`,

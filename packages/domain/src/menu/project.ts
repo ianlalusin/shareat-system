@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { internalFault } from '../shared/refusal-leaf';
 import { resolveOfferPrice, type ResolvableOffer } from './resolve-price';
 import { compareMenuOrder, compareVariantOrder } from './order';
+import { routedItemIds } from './routed-items';
 
 type Status = 'active' | 'retired';
 type Channel = 'store' | 'online';
@@ -206,10 +207,11 @@ export function projectStoreMenu(snapshot: MenuSnapshot, storeId: string, at: Da
   const activeStationIds = new Set(stationRows.map((s) => s.id));
   const stationOf = new Map<string, string>();
   for (const r of snapshot.routes) if (r.storeId === storeId && activeStationIds.has(r.stationId)) stationOf.set(r.menuItemId, r.stationId);
+  const routed = routedItemIds(activeStationIds, snapshot.routes.filter((r) => r.storeId === storeId)); // T-702: the one shared definition
   const activeCategoryIds = new Set(snapshot.categories.filter((c) => c.status === 'active').map((c) => c.id));
   const notOnPos: NotOnPosItem[] = [];
   for (const id of storeOfferedItemIds) {
-    if (stationOf.has(id)) continue;
+    if (routed.has(id)) continue;
     appearingItemIds.delete(id);
     const item = itemById.get(id)!;
     if (activeCategoryIds.has(item.categoryId)) notOnPos.push({ itemId: id, name: item.name, reason: 'no_station' });

@@ -12,6 +12,7 @@
  */
 import {
   assertFieldRules,
+  assertVariantHasKitchenToSwitchOn,
   cancelScheduledOffer,
   cancelScheduledOptionOffer,
   setMenuOffer,
@@ -51,6 +52,8 @@ export async function setPriceAction(fd: FormData): Promise<void> {
       // T-440 S9 (iii): the field check stays here, and runs only for a caller `setMenuOffer`'s first authorize()
       // ('set_menu_price' at this store) would let in; anyone else is refused by that gate before any field sentence.
       if (await can(tx, actor, 'set_menu_price', { storeId })) assertFieldRules(MENU_PRICE_RULES, fd);
+      // T-702: a first store price switches the item on, and an item is not switched on without a kitchen (a re-price of one already on is left alone).
+      if (str(fd, 'channel') === 'store') await assertVariantHasKitchenToSwitchOn(tx, actor.orgId, { storeId, variantId });
       return setMenuOffer(
         actor,
         {
