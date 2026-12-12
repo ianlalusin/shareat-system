@@ -72,6 +72,12 @@ describe('T-703 speed line', () => {
     expect(routeShape('/a/3f2b8c1e-1111-4222-8333-444455556666')).toBe('/a/[id]');
   });
 
+  it('routeShape caps a segment at 60 and the whole path at 160', () => {
+    expect(routeShape('/' + 'a'.repeat(100))).toBe('/' + 'a'.repeat(60));
+    const long = Array.from({ length: 30 }, () => 'b'.repeat(20)).join('/');
+    expect(routeShape('/' + long)).toHaveLength(160);
+  });
+
   it('counters are inert with no probe in flight', () => {
     expect(currentProbe()).toBeUndefined();
     expect(() => { noteStatement(); noteTransaction(5); markOutcome('refused'); }).not.toThrow();
