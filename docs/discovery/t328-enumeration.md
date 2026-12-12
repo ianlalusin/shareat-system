@@ -342,6 +342,9 @@ traced; "grep only" = not traced further than the pattern match.
 | `.filter((l)=>Number(l.cap)>0)` | apps/erp/src/app/trade/returns/page.tsx | OUT | display filter over DB-read data — read the block |
 | `.filter((f)=>Number(f.outstanding)>0)` | apps/erp/src/lib/money-lines/load.ts | OUT | display/selection filter over a ledger-read position, a deliberate v1-derived business rule — read the block |
 | `__reactFiber$` | apps/erp/src/components/ui/phone-table-cards.ts | OUT | not money — React-internal key prefix matched by the `key.startsWith(prefix)` shape (T-448 / DEF-740 hydration check) |
+| `billingDay: Number(str(fd, 'billingDay'))` | apps/erp/src/app/licensees/actions.ts | OUT | not money - a day of the month (1 to 28) from a select; the domain judges it as a whole number in range (T-693) |
+| `billingDay: Number(str(fd, 'billingDay'))` | apps/erp/src/app/partners/setup/actions.ts | OUT | not money - a day of the month (1 to 28) from a select, with a default of 5; the domain judges it (T-694) |
+| `creditTermsDays: Number(str(fd, 'creditTermsDays'))` | apps/erp/src/app/partners/setup/actions.ts | OUT | not money - whole days to pay; the franchise onboarding path judges it as a whole number (T-694) |
 
 ## Tally
 

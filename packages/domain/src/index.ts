@@ -186,6 +186,8 @@ export { LobbyRefusal, LOBBY_REFUSAL_CODES } from './lobby/refusal';
 export type { LobbyRefusalCode } from './lobby/refusal';
 // T-398 S6 - the franchisor view of a franchisee: sales per day, stock on hand, and the franchisee-side access log. Callers arrive with the S6d screens.
 export * from './franchise';
+// T-693 - a licensee company: the dated percentage, the monthly fee draft and the sales view.
+export * from './licence';
 // T-511 S3 - settlement file readers (pure)
 export * from './settlement-intake';
 // T-511 S4 - ingest one settlement file into the staging tables (the upload screen's action calls this; the stage and match steps stay internal).
@@ -219,3 +221,5 @@ export { readPosRules, readReceiptLookupDays } from './business-rules/pos-rules'
 export * from './ai';
 export * from './social'; // T-654
 export * from './ask-erp'; // T-641
+export * from './items/ticks'; // T-696: the three ticks of "Items at this store"
+export * from './menu/add-from-stock'; // T-696 R4b: add one ticked stock item to the menu (set_menu_price at the store)

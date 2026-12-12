@@ -209,6 +209,11 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/franchise/sales': 'view_franchise_sales',
   '/franchise/stock': 'view_franchise_sales',
   '/franchise/access-log': 'view_franchise_access_log',
+  // T-693: a licensee company. The rate screen and the fee drafts need `manage_licensee_agreements`; the sales look reuses `view_franchise_sales` (each press is audited by the domain).
+  '/licensees': 'manage_licensee_agreements',
+  '/licensees/sales': 'view_franchise_sales',
+  // T-694: set up a partner company. Super admin only: `cross_org_access` is super_admin-only, and the domain re-checks every super-admin capability against the company.
+  '/partners/setup': 'cross_org_access',
 
   // --- T-617 (Ian, 22 Nov 2026, "approve the defaults"): the 13 routes that awaited a decision. Existing words only; each is the screen's own acts, any ONE opens it.
   // Longer keys elsewhere in this map still win (/attendance/terminals, /channel-settlements/upload, /opening-balances/stock-count ...).
@@ -225,6 +230,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   // The item master: manage (manager+), approve (super admin) or decide a request (admin).
   '/items': ['manage_items', 'approve_item', 'approve_item_request'],
   // The CSV import is the admin's; `importItems` checks approve_item_request.
+  // T-696: the three ticks of one store; the domain re-checks manage_items, the held store and (for an a la carte untick) set_menu_price.
+  '/items/at-store': 'manage_items',
   '/items/import': 'approve_item_request',
   // Attesting a store's opening step is a manager's (run_cutover, store-checked); posting the opening entry stays admin-only in the domain behind an administrator PIN.
   '/opening-balances': 'run_cutover',

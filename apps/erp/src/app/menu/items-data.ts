@@ -10,7 +10,7 @@ import { isSoldOut, soldOutToday, type SellsItem, type StoreSells } from '@share
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { flavourSetupWords, listScope, type StockSellability } from './items-helpers';
 import { onlineViewOf, type OfferRow, type OnlineView } from './online-data';
-import { needsSetup, rowStatus, type RowStatus, type SetupContext, type SetupProblem, type SetupRow } from './setup-helpers';
+import { needsSetup, noMenuRowProblems, rowStatus, type RowStatus, type SetupContext, type SetupProblem, type SetupRow } from './setup-helpers';
 
 type Catalog = Awaited<ReturnType<typeof menuRepo.catalogOfOrg>>;
 
@@ -40,6 +40,13 @@ export interface ItemRow {
   soldOutVariantId: string | null;
   /** Prices are a super admin's at a store that prices by menu hours: the cell says so. */
   mayFlip: boolean;
+  /** T-696 R5: the stock item is not sold à la carte at this store. The default list hides it; the "Not sold here" chip shows it. */
+  notSoldHere: boolean;
+  /**
+   * T-696 R4: a "Not on the menu yet" row: a stock item ticked à la carte here that no variant depletes. There is NO menu item behind it (`itemId` is the STOCK item's id, `variantId`
+   * is ''), so every control keyed by a variant must skip it. `canAdd` = the viewer holds `set_menu_price` here (the domain checks again).
+   */
+  virtual: { stockItemId: string; code: string | null; canAdd: boolean } | null;
   problems: SetupProblem[];
   status: RowStatus;
 }
@@ -110,7 +117,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
     for (const v of it.variants) {
       const rule = rules.get(v.variantId) ?? null;
       const stock = rule?.mode === 'direct' && rule.itemId ? stockSellability(rule.itemId) : undefined;
-      const scope = listScope(rule ? { mode: rule.mode, ...(stock ? { stock } : {}) } : null, v.on);
+      const scope = listScope(rule ? { mode: rule.mode, ...(stock ? { stock } : {}) } : null);
       if (!scope.listed) {
         notListed.add(it.itemId);
         continue;
@@ -153,6 +160,8 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         soldOutWhy: soldOutWhyOf(whyMarks, it.itemId, v.variantId, i.canSeeWho ?? false),
         soldOutVariantId: many ? v.variantId : null,
         mayFlip: i.canPrice && (i.canPair || !structural),
+        notSoldHere: scope.notSoldHere,
+        virtual: null,
         problems,
         status: rowStatus(v.on, problems),
       });
@@ -166,7 +175,36 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
     return ca - cb || (ma && mb ? compareMenuOrder(ma, mb) : 0) || a.name.localeCompare(b.name);
   });
   const leftOut = [...notListed].filter((id) => !listed.has(id)).length;
-  return { items: rows, categories: sells.categories, leftOut };
+  // T-696 R4: stock items ticked "Sold à la carte" HERE that no variant depletes yet. The repo read applies the store override and skips services and inactive items.
+  const unplaced = await menuRepo.retailItemsWithoutDirectVariant(tx, orgId, store.id);
+  const notYet: ItemRow[] = unplaced.map((s) => {
+    const problems = noMenuRowProblems(store.id);
+    return {
+      key: `stock:${s.id}`,
+      itemId: s.id,
+      variantId: '',
+      name: s.name,
+      categoryId: '',
+      categoryName: '',
+      on: false,
+      slots: [],
+      storePrice: null,
+      online: { text: '', amount: null, kind: 'same', figure: '' },
+      onHand: null,
+      onHandUnit: s.baseUnit,
+      stationId: null,
+      isAddon: false,
+      soldOut: false,
+      soldOutWhy: null,
+      soldOutVariantId: null,
+      mayFlip: false,
+      notSoldHere: false,
+      virtual: { stockItemId: s.id, code: s.code, canAdd: i.canPrice },
+      problems,
+      status: rowStatus(false, problems),
+    };
+  });
+  return { items: [...notYet, ...rows], categories: sells.categories, leftOut };
 }
 
 /** The one flavour list at one store: on/off and price change here, and who uses each. */

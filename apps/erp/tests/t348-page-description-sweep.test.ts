@@ -202,7 +202,8 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // 84 -> 83, T-674 b2: /inventory/counts moved its description into <PageHeader description>; measured by walking app/.
     // T-675: /remittance moved into <Page title description>; 81 -> 80 after merging main (measured).
     // T-678: /salary-advances and /salary-advances/mine each have a <PageDescription>; 80 -> 82.
-    expect(count).toBe(82);
+    // T-693 / T-694: /licensees, /licensees/sales and /partners/setup each have a <PageDescription>; 82 -> 85.
+    expect(count).toBe(85);
   });
 });
 

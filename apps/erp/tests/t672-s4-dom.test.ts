@@ -28,6 +28,7 @@ vi.mock('../src/app/menu/item-actions', () => ({
   onlinePriceAction: make('online'),
   soldOutTodayAction: make('soldout'),
   addonFlagAction: make('addon'),
+  addToMenuAction: make('addToMenu'),
   startFlavourListTabAction: make('startFlavours'),
   addFlavourTabAction: make('addFlavour'),
   renameFlavourTabAction: make('renameFlavour'),
@@ -101,6 +102,8 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   soldOutWhy: null,
   soldOutVariantId: null,
   mayFlip: true,
+  notSoldHere: false,
+  virtual: null,
   problems: [],
   status: 'ready',
   ...o,
@@ -136,6 +139,54 @@ const data = {
   counts: { packages: 0, refills: 0, flavours: 0, items: 3, hours: null, kitchen: null },
   setupCounts: { packages: 0, refills: 0, flavours: 0, items: 0, hours: 0, kitchen: 0 },
 } as unknown as OnePageData;
+
+describe('Items tab - T-696 "Not on the menu yet" rows', () => {
+  const STOCK = '33333333-3333-4333-8333-333333333333';
+  const virtualRow = (canAdd: boolean): ItemRow =>
+    item({
+      key: `stock:${STOCK}`,
+      variantId: '',
+      itemId: STOCK,
+      name: 'Pork belly',
+      categoryId: '',
+      categoryName: '',
+      on: false,
+      slots: [],
+      storePrice: null,
+      mayFlip: false,
+      virtual: { stockItemId: STOCK, code: 'PRK-001', canAdd },
+      problems: [{ code: 'no_menu_row', words: 'Not on the menu yet. Add it to the menu, then set the price and the kitchen.', fixHref: '/menu', info: false }],
+      status: 'needs_setup',
+    });
+  it('a virtual row sits in its own first section with the name, the code and "Add to the menu" for someone who may price here; no price, no On switch, no batch tick [kills: Add shown without canAdd / the row drawn as a normal priced row]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows: [virtualRow(true), ...rows] }));
+    const sec = host.querySelector('section[aria-label="Not on the menu yet"]')!;
+    expect(sec).not.toBeNull();
+    expect(host.querySelector('section')).toBe(sec);
+    expect(text(sec)).toContain('Pork belly');
+    expect(text(sec)).toContain('PRK-001');
+    const btn = sec.querySelector<HTMLButtonElement>('button[aria-label="Add Pork belly to the menu"]')!;
+    expect(text(btn)).toBe('Add to the menu');
+    expect(sec.querySelector('[role="switch"]')).toBeNull();
+    expect(sec.querySelector('input')).toBeNull();
+    expect(host.querySelectorAll('section[aria-label="Drinks"] li[id]').length).toBe(2);
+  });
+  it('a viewer without the prices permission sees the row and the words, but no button [kills: the button shown to staff]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows: [virtualRow(false)] }));
+    expect(text(host.querySelector('section[aria-label="Not on the menu yet"]'))).toContain('Pork belly');
+    expect(host.querySelector('button[aria-label="Add Pork belly to the menu"]')).toBeNull();
+  });
+  it('pressing Add sends the store and the STOCK item; a refusal is said under the button [kills: the wrong id sent / a silent refusal]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows: [virtualRow(true)] }));
+    state.answer = { ok: false, error: 'It is already on the menu.' };
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Add Pork belly to the menu"]')!.click());
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.name).toBe('addToMenu');
+    expect(calls[0]!.fd.get('storeId')).toBe(S);
+    expect(calls[0]!.fd.get('itemId')).toBe(STOCK);
+    expect(text(host.querySelector('[role="alert"]'))).toBe('It is already on the menu.');
+  });
+});
 
 describe('Items tab - two prices on every row', () => {
   it('shows Store price and the Online price as its rule WITH the peso amount, grouped by category [kills: online price missing / amount missing / no grouping]', async () => {

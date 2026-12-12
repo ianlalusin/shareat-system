@@ -104,6 +104,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('rename_item', 'stock', 'normal', 'org', 'items', 'T-391'),
   // T-453 (DEF-728): the three T-443 catalogue writes that were unaudited.
   def('item.variant_set', 'stock', 'normal', 'org', 'items', 'T-453'),
+  def('item.sellability_set', 'stock', 'normal', 'store', 'store_item_sellability', 'T-696'),
   // T-502 S1/S2: other names for an item, and the item's default expense category.
   def('item_alias.added', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
   def('item_alias.removed', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
@@ -561,6 +562,15 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('cutover.purge', 'data', 'critical', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
   // T-398 S7b: a franchise company was onboarded (written in the FRANCHISOR's company, entity = the new company).
   def('onboard.franchise', 'data', 'high', 'org', 'organizations', 'T-398', ADMIN),
+  // T-693 / T-694: a licensee company (a separate company that pays a percentage of its gross sales). Written in the LICENSOR's company, entity = the new company.
+  def('onboard.licensee', 'data', 'high', 'org', 'organizations', 'T-694', ADMIN),
+  // T-694: a half-set-up partner company was finished (which steps were missing and added).
+  def('onboard.partner_resumed', 'data', 'high', 'org', 'organizations', 'T-694', ADMIN),
+  def('licence.rate_set', 'settings', 'high', 'org', 'licence_rates', 'T-693', ADMIN),
+  def('licence.billing_day_set', 'settings', 'normal', 'org', 'licence_agreements', 'T-693', ADMIN),
+  def('licence.fee_prepared', 'money', 'high', 'org', 'licence_fee_invoices', 'T-693', ADMIN),
+  def('licence.fee_voided', 'money', 'high', 'org', 'licence_fee_invoices', 'T-693', ADMIN),
+  def('licence.sales_viewed', 'data', 'normal', 'org', 'licence_agreements', 'T-693', ADMIN),
   def('cutover.opening_entry', 'data', 'critical', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
   def('cutover.step_completed', 'data', 'high', 'org', 'organizations', 'T-402', { ...ADMIN, actor: 'either' }),
 

@@ -89,6 +89,8 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  assertHoldsStore:
+    'INTERNAL — T-696 R9: the guard setItemTickAtStore and the other tick writers (packages/domain/src/items/ticks.ts) call inside their own transaction; the screen /items/at-store calls setItemTickAction, so it is not a screen action of its own.',
   recordSalaryAdvanceAgreement:
     'INTERNAL — T-678: `recordSalaryAdvance` (packages/domain/src/salary-advance) calls it in the same transaction as the disbursement; the screen /salary-advances calls `recordSalaryAdvance`, so this is not a screen action of its own.',
   cancelSalaryAdvanceAgreement:

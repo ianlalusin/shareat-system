@@ -50,11 +50,13 @@ export async function deliveryFormData(orgId: string, storeId: string): Promise<
       apRepo.listSuppliers(tx, orgId),
       activeLocations(tx, storeId),
     ]);
+    // T-696: the buy tick is per store - this store's answer (its override, else the company default), the same one the AP invoice check reads.
+    const here = await itemsRepo.sellabilityAtMany(tx, orgId, itemRows.map((i) => i.id), storeId);
     return {
-      // ⭐ Only what may actually be bought — T-149's `isPurchasable` flag, same gate the AP
+      // ⭐ Only what may actually be bought — T-149's `isPurchasable` flag (per store since T-696), same gate the AP
       // invoice screen and trade orders already respect for their own item pickers.
       items: itemRows
-        .filter((i) => i.isPurchasable)
+        .filter((i) => here.get(i.id)?.isPurchasable ?? i.isPurchasable)
         .map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit })),
       suppliers: supplierRows.map((s) => ({ id: s.id, name: s.name })),
       locations,

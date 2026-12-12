@@ -123,8 +123,8 @@ export const items = pgTable(
      */
     isPurchasable: boolean('is_purchasable').notNull().default(true),
     /** À la carte: dine-in, take-out, online. ⚠️ T-401 (migration 0196): the ERP now owns the menu (`menu_items`,
-     *  `menu_item_variants`, `menu_offers`; bible row 307). This flag is the older statement of intent and is retired
-     *  in a follow-up once POS v2 reads the menu; it is never a second copy of the menu. */
+     *  `menu_item_variants`, `menu_offers`; bible row 307). This flag is never a second copy of the menu. It is KEPT: it is
+     *  the a la carte tick (T-696, bible row 531) - the item screen owns only the tick, the Menu owns price, availability and kitchen. */
     sellableRetail: boolean('sellable_retail').notNull().default(false),
     /** A franchisee or external buyer. Enforced at `setPrice`: no wholesale rate without it. */
     sellableWholesale: boolean('sellable_wholesale').notNull().default(false),

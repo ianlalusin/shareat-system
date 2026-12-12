@@ -533,3 +533,6 @@ export async function organizationIdentity(
 // T-398 S7b: the franchise onboarding door. It opens its own owner transaction, so it lives in its own file (this file never calls systemTransaction).
 export { onboardFranchiseOrganization } from './onboard-franchise';
 export type { OnboardFranchiseInput, OnboardFranchiseResult } from './onboard-franchise';
+// T-694 - one guided setup for a partner company (franchise or licensee): dry run, confirm, resume, never twice.
+export { setUpPartnerCompany } from './partner-setup';
+export type { PartnerSetupInput, PartnerSetupResult, PartnerStep, PartnerContact, PartnerStaff } from './partner-setup';
