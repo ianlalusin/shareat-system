@@ -99,7 +99,7 @@ describe('needsSetup', () => {
     const all: SetupRow = { ...READY_PKG, onStoreChannel: false, hasStation: false, missingRule: true, categoryRetired: true, refillItemIds: ['a1'], flavoursTicked: 0, hoursWithoutPrice: ['Lunch'] };
     for (const p of needsSetup(all, CTX([['a1', { name: 'Chicken', on: false, hasStation: false }]]))) {
       expect(p.words.length).toBeGreaterThan(10);
-      expect(p.fixHref.startsWith('/menu')).toBe(true);
+      expect(p.fixHref?.startsWith('/menu')).toBe(true);
     }
   });
 });

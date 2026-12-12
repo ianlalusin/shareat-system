@@ -25,7 +25,7 @@ import { holdsSuperAdminAuthority, roleRankOf } from './roles';
  * T-688 audit M3 - a block or a lift changes what a POS tablet may show, so the store's polling counter moves and the tablet refreshes at its next poll (the same counter every other POS change bumps).
  * A store block touches that store; an org-wide block touches every store the person works at. A store with no POS switch row has no tablet and nothing to refresh.
  */
-async function bumpTabletsFor(tx: Tx, orgId: string, personId: string, storeId: string | null): Promise<void> {
+export async function bumpTabletsFor(tx: Tx, orgId: string, personId: string, storeId: string | null): Promise<void> {
   const stores = storeId ? [storeId] : await accessRepo.storeIdsForPerson(tx, personId);
   for (const id of stores) if (await posV2Repo.getPosStore(tx, orgId, id)) await posV2Repo.bumpStateVersion(tx, orgId, id);
 }
@@ -44,6 +44,8 @@ export interface BlockCapabilityInput {
 export interface UnblockCapabilityInput {
   readonly blockId: string;
   readonly reason: string;
+  /** T-695 - set by a batch "Reset to job defaults"; written into the audit row's `after` so every row of one batch can be found together. */
+  readonly batchId?: string;
 }
 
 function selfRefusal(what: string): AuthorizationError {
@@ -55,7 +57,7 @@ function selfRefusal(what: string): AuthorizationError {
 }
 
 /** Rule 6, shared by block and unblock: a super_admin is never blockable; an admin needs a super-admin actor. */
-async function assertMayChangeBlocksOn(tx: Tx, actor: Actor, personId: string, what: string): Promise<void> {
+export async function assertMayChangeBlocksOn(tx: Tx, actor: Actor, personId: string, what: string): Promise<void> {
   const target = await accessRepo.activeRoleForPerson(tx, personId, actor.orgId);
   if (target?.role === 'super_admin') {
     throw refuse(`${what}: a super_admin is never blockable`, 'A Super admin can never be blocked from a permission.');
@@ -166,7 +168,7 @@ export async function unblockCapabilityAsActor(tx: Tx, actor: Actor, input: Unbl
     storeId: null,
     entityId: block.personId,
     before: { blocked: true, capability: block.capability, atStoreId: block.storeId },
-    after: { blocked: false, capability: block.capability, atStoreId: block.storeId, reason },
+    after: { blocked: false, capability: block.capability, atStoreId: block.storeId, reason, ...(input.batchId ? { batchId: input.batchId } : {}) },
     source: 'web',
   });
   await bumpTabletsFor(tx, actor.orgId, block.personId, block.storeId);

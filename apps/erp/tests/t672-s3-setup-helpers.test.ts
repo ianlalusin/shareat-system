@@ -22,7 +22,7 @@ describe('S3 - refills (pure)', () => {
   it('a refill with no station needs setup and links to the Refills tab; a free refill never needs a price here [kills: no_station dropped / no_price_here on a refill]', () => {
     const p = needsSetup({ ...REFILL, hasStation: false, onStoreChannel: false, flavoursTicked: 2 }, CTX);
     expect(p.map((x) => x.code)).toEqual(['no_station']);
-    expect(p[0]!.fixHref).toBe('/menu?store=S1&tab=refills');
+    expect(p[0]!.fixHref).toBe('/menu?store=S1&tab=refills&edit=r1'); // opens the refill's own Edit window: a bare tab link is the page you are on
     expect(isReady(p)).toBe(false);
   });
   it('the plain-refill line links to that refill\'s Edit window [kills: wrong fix link]', () => {

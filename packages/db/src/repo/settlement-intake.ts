@@ -21,6 +21,7 @@ import {
   type SettlementPaidState,
   type SettlementPlatform,
 } from '../../schema/settlement-intake';
+import { stores } from '../../schema/stores';
 
 /** Reused, not re-written: the one lookup of a channel by the code a platform file carries. */
 export { channelByPlatformCode } from './sales-days';
@@ -396,6 +397,48 @@ export async function currentLinesForReview(tx: Tx, orgId: string, filter: Revie
     .from(settlementDayLines)
     .where(and(...conditions))
     .orderBy(asc(settlementDayLines.salesDate), asc(settlementDayLines.id));
+}
+
+/** T-699: the where of the review list: current lines of the given stores, platform and month. */
+function reviewConditions(orgId: string, filter: ReviewListFilter) {
+  const conditions = [eq(settlementDayLines.orgId, orgId), eq(settlementDayLines.isCurrent, true), inArray(settlementDayLines.storeId, [...filter.storeIds])];
+  if (filter.platform) conditions.push(eq(settlementDayLines.platform, filter.platform));
+  if (filter.period) conditions.push(sql`to_char(${settlementDayLines.salesDate}, 'YYYY-MM') = ${filter.period}`);
+  return conditions;
+}
+
+/** A booked day that is NOT changed since booked: nothing to do on it, so it is folded away from the work list. */
+const BOOKED_QUIET = sql`(${settlementDayLines.reviewState} = 'booked' and not ${settlementDayLines.changedSinceBooked})`;
+
+/** T-699: the days that need work - pending, rejected, and booked days changed since booking (`changed_since_booked` is a stored column) - oldest sales date first. Bounded by open work, not by history. */
+export async function activeLinesForReview(tx: Tx, orgId: string, filter: ReviewListFilter): Promise<DayLineRow[]> {
+  if (filter.storeIds.length === 0) return [];
+  return tx
+    .select()
+    .from(settlementDayLines)
+    .where(and(...reviewConditions(orgId, filter), sql`not ${BOOKED_QUIET}`))
+    .orderBy(asc(settlementDayLines.salesDate), asc(settlementDayLines.id));
+}
+
+/** T-699: one page of the quiet booked days, newest sales date first, then store name, then id (stable). */
+export async function bookedLinesPage(tx: Tx, orgId: string, filter: ReviewListFilter, page: { limit: number; offset: number }): Promise<DayLineRow[]> {
+  if (filter.storeIds.length === 0) return [];
+  const rows = await tx
+    .select({ line: settlementDayLines })
+    .from(settlementDayLines)
+    .innerJoin(stores, and(eq(stores.orgId, settlementDayLines.orgId), eq(stores.id, settlementDayLines.storeId)))
+    .where(and(...reviewConditions(orgId, filter), BOOKED_QUIET))
+    .orderBy(desc(settlementDayLines.salesDate), asc(stores.name), asc(settlementDayLines.id))
+    .limit(page.limit)
+    .offset(page.offset);
+  return rows.map((r) => r.line);
+}
+
+/** T-699: how many quiet booked days match (the count the folded section shows). */
+export async function countBookedLines(tx: Tx, orgId: string, filter: ReviewListFilter): Promise<number> {
+  if (filter.storeIds.length === 0) return 0;
+  const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(settlementDayLines).where(and(...reviewConditions(orgId, filter), BOOKED_QUIET));
+  return row?.n ?? 0;
 }
 
 export async function loanLinesOf(tx: Tx, orgId: string, dayLineId: string, opts: { activeOnly?: boolean } = {}): Promise<LoanLineRow[]> {

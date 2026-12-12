@@ -58,7 +58,8 @@ export type SetupCode =
 export interface SetupProblem {
   code: SetupCode;
   words: string;
-  fixHref: string;
+  /** Where the fix is made; null when the row itself carries the action ("Not on the menu yet" has an Add button), so no Fix link is shown. */
+  fixHref: string | null;
   /** Information only: it does not stop the item working, so it does not make the row "Needs setup". */
   info: boolean;
 }
@@ -132,11 +133,13 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
   const out: SetupProblem[] = [];
   const edit = tab(ctx.storeId, 'packages', `&edit=${row.itemId}`);
   const at = ctx.storeName;
+  // An à la carte item is fixed on its own page; the items tab is the page the badge is already on.
+  const itemPage = `/menu/items/${row.itemId}`;
   if (row.on && !row.onStoreChannel && row.itemType !== 'refill') {
-    out.push({ code: 'no_price_here', words: `It is only sold online. Give it a price at ${at} for the tablet.`, fixHref: row.itemType === 'package' ? edit : tab(ctx.storeId, 'items'), info: false });
+    out.push({ code: 'no_price_here', words: `It is only sold online. Give it a price at ${at} for the tablet.`, fixHref: row.itemType === 'package' ? edit : itemPage, info: false });
   }
   if (!row.hasStation) {
-    out.push({ code: 'no_station', words: `No kitchen station at ${at}, so it is hidden from the tablet.`, fixHref: row.itemType === 'package' ? edit : tab(ctx.storeId, row.itemType === 'refill' ? 'refills' : 'items'), info: false });
+    out.push({ code: 'no_station', words: `No kitchen station at ${at}, so it is hidden from the tablet.`, fixHref: row.itemType === 'package' ? edit : row.itemType === 'refill' ? tab(ctx.storeId, 'refills', `&edit=${row.itemId}`) : itemPage, info: false });
   }
   if (row.missingRule) {
     out.push({ code: 'no_stock_rule', words: 'No stock rule: a sale takes nothing from stock and nothing says so.', fixHref: `/menu/items/${row.itemId}`, info: false });
@@ -165,7 +168,7 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
     out.push({ code: 'no_flavours_ticked', words: PLAIN_REFILL_WORDS, fixHref: tab(ctx.storeId, 'refills', `&edit=${row.itemId}`), info: true });
   }
   if (row.itemType !== 'refill' && row.hoursWithoutPrice.length > 0) {
-    out.push({ code: 'no_hours_price', words: `No price for ${row.hoursWithoutPrice.join(' and ')} at ${at}.`, fixHref: row.itemType === 'package' ? edit : tab(ctx.storeId, 'items'), info: false });
+    out.push({ code: 'no_hours_price', words: `No price for ${row.hoursWithoutPrice.join(' and ')} at ${at}.`, fixHref: row.itemType === 'package' ? edit : itemPage, info: false });
   }
   if (row.notSoldHere) {
     out.push({ code: 'not_sold_here', words: `Not marked Sold à la carte at ${at}. Fix it on the stock item.`, fixHref: `/items/${row.notSoldHere.stockItemId}`, info: false });
@@ -178,8 +181,8 @@ export function needsSetup(row: SetupRow, ctx: SetupContext): SetupProblem[] {
  * station, no price...): the ONE thing to do is add it to the menu, and the row then shows the normal codes.
  */
 export const NO_MENU_ROW_WORDS = 'Not on the menu yet. Add it to the menu, then set the price and the kitchen.';
-export function noMenuRowProblems(storeId: string): SetupProblem[] {
-  return [{ code: 'no_menu_row', words: NO_MENU_ROW_WORDS, fixHref: tab(storeId, 'items'), info: false }];
+export function noMenuRowProblems(): SetupProblem[] {
+  return [{ code: 'no_menu_row', words: NO_MENU_ROW_WORDS, fixHref: null, info: false }];
 }
 const isVirtual = (problems: readonly SetupProblem[]): boolean => problems.some((p) => p.code === 'no_menu_row');
 

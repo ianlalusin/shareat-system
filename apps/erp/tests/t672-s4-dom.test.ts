@@ -155,7 +155,7 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
       storePrice: null,
       mayFlip: false,
       virtual: { stockItemId: STOCK, code: 'PRK-001', canAdd },
-      problems: [{ code: 'no_menu_row', words: 'Not on the menu yet. Add it to the menu, then set the price and the kitchen.', fixHref: '/menu', info: false }],
+      problems: [{ code: 'no_menu_row', words: 'Not on the menu yet. Add it to the menu, then set the price and the kitchen.', fixHref: null, info: false }],
       status: 'needs_setup',
     });
   it('a virtual row sits in its own first section with the name, the code and "Add to the menu" for someone who may price here; no price, no On switch, no batch tick [kills: Add shown without canAdd / the row drawn as a normal priced row]', async () => {

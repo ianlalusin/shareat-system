@@ -47,6 +47,8 @@ import {
   AuthorizationError,
   CAPABILITIES,
   CAPABILITY_MATRIX,
+  CAPABILITY_SCOPE,
+  grantsConfer,
   ELEVATED_GRANTS_FOR_ADMINLESS_MANAGER,
   grantCapabilityAsActor,
   type Actor,
@@ -732,7 +734,7 @@ describe('grantCapabilityAsActor — nobody grants themselves a capability (DEF-
   it('ALLOWS granting to somebody ELSE, and records who granted it', async () => {
     const org = await insertOrg('def223-other');
     const admin = await insertPerson(org, 'Granting Admin');
-    await insertRoleRaw(admin, org, 'admin');
+    await insertRoleRaw(admin, org, 'super_admin');
     const target = await insertPerson(org, 'Recipient');
     await insertRoleRaw(target, org, 'manager');
 
@@ -1168,5 +1170,51 @@ describe('T-343 S5a — K2/K3: assignRoleAsActor’s id-shaped refusals gain a h
     expect(userMessage, 'must carry a userMessage').toBeDefined();
     expect(userMessage).toMatch(/^That person could not be found\./);
     expect(userMessage).not.toContain(missingPersonId);
+  });
+});
+
+describe('T-695 fix - grantCapabilityAsActor: the escalation guard and the atStoreId branch (kills: guard removed; atStoreId store/scope/combination checks removed)', () => {
+  const CANNOT_GIVE = 'You cannot give a permission you do not have yourself.';
+  const grantRows = async (personId: string, name: string): Promise<number> =>
+    (await sql<{ n: number }[]>`select count(*)::int as n from person_grants where person_id = ${personId} and grant_name = ${name} and revoked_at is null`)[0]!.n;
+
+  it('an admin may not give a super-admin-only permission; a super admin may', async () => {
+    const org = await insertOrg('t695fix-sao');
+    const admin = await insertPerson(org, 'Admin');
+    await insertRoleRaw(admin, org, 'admin');
+    const owner = await insertPerson(org, 'Owner');
+    await insertRoleRaw(owner, org, 'super_admin');
+    const target = await insertPerson(org, 'Target');
+    await insertRoleRaw(target, org, 'manager');
+    for (const capability of SUPER_ADMIN_ONLY) {
+      const e = await asPerson(org, (tx) => grantCapabilityAsActor(tx, actorOf(admin, org), { personId: target, capability })).catch((x: unknown) => x);
+      expect(e).toBeInstanceOf(AuthorizationError);
+      expect((e as { userMessage?: string }).userMessage).toBe(CANNOT_GIVE);
+      expect(await grantRows(target, capability)).toBe(0);
+    }
+    await asPerson(org, (tx) => grantCapabilityAsActor(tx, actorOf(owner, org), { personId: target, capability: SUPER_ADMIN_ONLY[0]! }));
+    expect(await grantRows(target, SUPER_ADMIN_ONLY[0]!)).toBe(1);
+  });
+
+  it("atStoreId: another organisation's store, an organisation-level permission and a positionGrantId together are each refused; a store of this org works", async () => {
+    const org = await insertOrg('t695fix-at');
+    const other = await insertOrg('t695fix-at-other');
+    const mine = await insertStore(org, 'mine');
+    const theirs = await insertStore(other, 'theirs');
+    const admin = await insertPerson(org, 'Admin');
+    await insertRoleRaw(admin, org, 'admin');
+    await sql`insert into person_store_scope (person_id, store_id, source) values (${admin}, ${mine}, 'manual')`; // an admin holds a store only with a scope row (assignRole writes it; this fixture inserts the role raw)
+    const target = await insertPerson(org, 'Target');
+    await insertRoleRaw(target, org, 'staff');
+    const storeCap = CAPABILITIES.find((c) => CAPABILITY_SCOPE[c] === 'store' && grantsConfer(c) && CAPABILITY_MATRIX[c].admin && !SUPER_ADMIN_ONLY.includes(c))!;
+    const orgCap = CAPABILITIES.find((c) => CAPABILITY_SCOPE[c] === 'org' && grantsConfer(c) && CAPABILITY_MATRIX[c].admin && !SUPER_ADMIN_ONLY.includes(c))!;
+    const go = (input: { capability: Capability; atStoreId: string; positionGrantId?: string }) =>
+      asPerson(org, (tx) => grantCapabilityAsActor(tx, actorOf(admin, org), { personId: target, ...input }));
+    await expect(go({ capability: storeCap, atStoreId: theirs })).rejects.toThrow(/not part of this organisation|not in this org/i);
+    await expect(go({ capability: orgCap, atStoreId: mine })).rejects.toThrow(/whole organisation|not store-scoped/i);
+    await expect(go({ capability: storeCap, atStoreId: mine, positionGrantId: '00000000-0000-0000-0000-000000000000' })).rejects.toThrow(/cannot be (combined|given)/i);
+    expect(await grantRows(target, storeCap)).toBe(0);
+    await go({ capability: storeCap, atStoreId: mine });
+    expect(await grantRows(target, storeCap)).toBe(1);
   });
 });

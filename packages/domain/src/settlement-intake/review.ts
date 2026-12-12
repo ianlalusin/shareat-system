@@ -185,6 +185,122 @@ export async function listReviewDays(tx: Tx, actor: Actor, filters: ReviewFilter
   return { days, pandagoOnly };
 }
 
+
+/* ------------------------------------------------------------------ T-699: the list split by what needs work */
+
+/** The rows of a set of lines. `full`: blockers (pending only) and a loan check per Grab DATE (memo), the derivation of the work list. Otherwise (booked history) neither is computed. */
+async function reviewRowsOf(
+  tx: Tx,
+  actor: Actor,
+  lines: readonly SettlementDayLineRow[],
+  names: Map<string, string>,
+  book: RuleBook,
+  mode: { full: false } | { full: true; context: LoanCheckContext | undefined; viewer: LoanCheckViewer; checks: Awaited<ReturnType<typeof dayBlockersForLines>> },
+): Promise<SettlementReviewRow[]> {
+  const orgId = actor.orgId;
+  const figures = await settlementIntakeRepo.salesDayFiguresMany(tx, orgId, lines);
+  const loanByDate = new Map<string, LoanCheckViewerView>();
+  const personNames = new Map<string, string>();
+  const rows: SettlementReviewRow[] = [];
+  for (const line of lines) {
+    const figure = figures.get(`${line.channelId}|${line.salesDate}`);
+    const { staffFigure, difference } = diffOf(line.orderValue, figure?.recorded ?? null);
+    const blockers: DayBlocker[] = mode.full ? (mode.checks.get(line.id)?.blockers ?? []) : [];
+    let loanView: LoanCheckViewerView | null = null;
+    if (mode.full && line.platform === 'grab') {
+      loanView = loanByDate.get(line.salesDate) ?? null;
+      if (!loanView) {
+        loanView = (await loanCheckForDay(tx, actor, line.salesDate, { context: mode.context, viewer: mode.viewer })).view;
+        loanByDate.set(line.salesDate, loanView);
+      }
+    }
+    const differs = difference !== null && !isZeroText(difference);
+    let bookedEarly: SettlementReviewRow['bookedEarly'] = null;
+    if (line.reviewState === 'booked' && line.decisionReason?.startsWith(ADMIN_BYPASS_PREFIX) && line.decidedBy) {
+      if (!personNames.has(line.decidedBy)) personNames.set(line.decidedBy, (await settlementIntakeRepo.personDisplayName(tx, orgId, line.decidedBy)) ?? 'An administrator');
+      bookedEarly = { reason: line.decisionReason.slice(ADMIN_BYPASS_PREFIX.length), byName: personNames.get(line.decidedBy)! };
+    }
+    rows.push({
+      lineId: line.id,
+      storeId: line.storeId,
+      storeName: names.get(line.storeId) ?? '',
+      platform: line.platform,
+      salesDate: line.salesDate,
+      invoiceNumber: line.platform === 'foodpanda' ? line.payoutReference : null,
+      fileFigure: line.orderValue,
+      staffFigure,
+      difference,
+      differenceLarge: isLargeDifference(book, line.salesDate, line.orderValue, difference),
+      reviewState: line.reviewState,
+      paidState: line.paidState,
+      changedSinceBooked: line.changedSinceBooked,
+      loanCheck: loanView ? { status: loanView.status, sentence: loanView.sentence } : null,
+      blockers: blockers.map((b) => b.sentence),
+      needsAttention: (line.reviewState === 'pending' && (blockers.length > 0 || differs)) || line.changedSinceBooked,
+      bookedEarly,
+    });
+  }
+  return rows;
+}
+
+/**
+ * T-699: the work list - pending, rejected and changed-since-booked days, with the full derivation (blockers, loan check once per Grab date, difference). Same rows, order and
+ * `needsAttention` filter as `listReviewDays` has for those days; the quiet booked days are never read (see `listBookedReviewDays`).
+ */
+export async function listActiveReviewDays(tx: Tx, actor: Actor, filters: ReviewFilters = {}): Promise<ReviewList> {
+  const orgId = actor.orgId;
+  const { ids, names } = await visibleStoreIds(tx, actor);
+  const storeIds = filters.storeId ? ids.filter((i) => i === filters.storeId) : ids;
+  const lines = await settlementIntakeRepo.activeLinesForReview(tx, orgId, { storeIds, platform: filters.platform, period: filters.period });
+
+  const book = await loadRuleBook(tx, orgId, REVIEW_RULE_KEYS);
+  const grabDates = lines.filter((l) => l.platform === 'grab').map((l) => l.salesDate).sort();
+  const context: LoanCheckContext | undefined = grabDates.length > 0 ? await loadLoanCheckContext(tx, orgId, grabDates[grabDates.length - 1]!, book) : undefined;
+  const viewer: LoanCheckViewer = await loanCheckViewerOf(tx, orgId, actor.personId);
+  if (context) await primeLoanCheckCoverage(tx, context, grabDates);
+  const checks = await dayBlockersForLines(tx, actor, lines.filter((l) => l.reviewState === 'pending'), { today: toBusinessDate(), loanContext: context, viewer });
+  const rows = await reviewRowsOf(tx, actor, lines, names, book, { full: true, context, viewer, checks });
+
+  const keyOf = (r: SettlementReviewRow): string => (r.invoiceNumber === null ? r.lineId : `${r.storeId}|${r.invoiceNumber}`);
+  const groupDate = new Map<string, string>();
+  for (const r of rows) {
+    const have = groupDate.get(keyOf(r));
+    if (have === undefined || r.salesDate.localeCompare(have) < 0) groupDate.set(keyOf(r), r.salesDate);
+  }
+  const days = rows
+    .sort((a, b) => groupDate.get(keyOf(a))!.localeCompare(groupDate.get(keyOf(b))!) || a.storeName.localeCompare(b.storeName) || keyOf(a).localeCompare(keyOf(b)) || a.salesDate.localeCompare(b.salesDate))
+    .filter((r) => !filters.needsAttention || r.needsAttention);
+
+  const pandagoOnly = filters.platform === 'grab' || filters.needsAttention ? [] : await pandagoOnlyInvoices(tx, orgId, storeIds, book, filters.period);
+  return { days, pandagoOnly };
+}
+
+export interface BookedReviewPage {
+  total: number;
+  /** the page served (a page past the end gives the last one) and how many there are */
+  page: number;
+  pages: number;
+  days: SettlementReviewRow[];
+}
+
+/**
+ * T-699: the quiet booked days, newest first, one server-side page (LIMIT/OFFSET). `limit: 0` is the folded section: the count only, no rows read.
+ * No blockers and no loan check are computed (a decided day shows none). `needsAttention` does not apply here.
+ */
+export async function listBookedReviewDays(tx: Tx, actor: Actor, filters: Omit<ReviewFilters, 'needsAttention'>, paging: { limit: number; page: number }): Promise<BookedReviewPage> {
+  const orgId = actor.orgId;
+  const { ids, names } = await visibleStoreIds(tx, actor);
+  const storeIds = filters.storeId ? ids.filter((i) => i === filters.storeId) : ids;
+  const filter = { storeIds, platform: filters.platform, period: filters.period };
+  const total = await settlementIntakeRepo.countBookedLines(tx, orgId, filter);
+  if (total === 0 || paging.limit <= 0) return { total, page: 1, pages: 1, days: [] };
+  const pages = Math.max(1, Math.ceil(total / paging.limit));
+  const page = Math.min(Math.max(1, paging.page), pages);
+  const lines = await settlementIntakeRepo.bookedLinesPage(tx, orgId, filter, { limit: paging.limit, offset: (page - 1) * paging.limit });
+  const book = await loadRuleBook(tx, orgId, REVIEW_RULE_KEYS);
+  return { total, page, pages, days: await reviewRowsOf(tx, actor, lines, names, book, { full: false }) };
+}
+
 /**
  * The stored file, read again for a READ-ONLY screen. When the reader refuses (too slow, malformed, unavailable) or fails, or the file is gone from storage, the
  * answer is null and the screen says "could not be read again": one stubborn file must never take a whole list or detail page down. Never used by a write path.

@@ -380,3 +380,18 @@ export async function activeDefaultsAtStore(actor: Actor, storeId: string): Prom
     return rows.map((r) => ({ ...r, capability: r.capability as Capability }));
   });
 }
+
+/** T-695 - for one STANDARD position: capability -> how many active stores have it switched on, plus how many active stores there are. Feeds the job table's "All stores" switch. */
+export async function defaultsAcrossStores(actor: Actor, positionId: string): Promise<{ storeCount: number; onCounts: ReadonlyMap<Capability, number> }> {
+  return withOrgPrincipal(actor.orgId, async (tx) => {
+    const activeStoreIds = await accessRepo.activeStoreIdsForOrg(tx, actor.orgId);
+    const rows = await tx
+      .select({ capability: schema.positionCapabilityDefaults.capability, storeId: schema.positionCapabilityDefaults.storeId })
+      .from(schema.positionCapabilityDefaults)
+      .where(and(eq(schema.positionCapabilityDefaults.positionId, positionId), isNull(schema.positionCapabilityDefaults.revokedAt)));
+    const active = new Set(activeStoreIds);
+    const onCounts = new Map<Capability, number>();
+    for (const r of rows) if (active.has(r.storeId)) onCounts.set(r.capability as Capability, (onCounts.get(r.capability as Capability) ?? 0) + 1);
+    return { storeCount: activeStoreIds.length, onCounts };
+  });
+}

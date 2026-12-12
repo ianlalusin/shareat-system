@@ -39,7 +39,7 @@ describe('T-511 S5b - the new exports have production callers', () => {
     expect(named(codeOnly(readFileSync(path.join(repoRoot, DOMAIN, 'settlement-intake/ingest-many.ts'), 'utf8')), 'ingestSettlementFile')).toBe(true);
   });
 
-  for (const name of ['rejectDay', 'reopenDay', 'overrideLoanAllocation', 'listReviewDays', 'getReviewDayDetail', 'dayBlockers']) {
+  for (const name of ['rejectDay', 'reopenDay', 'overrideLoanAllocation', 'listActiveReviewDays', 'listBookedReviewDays', 'getReviewDayDetail', 'dayBlockers']) {
     it(`${name} is named in production code under apps/erp/src [kills: a domain function nobody can reach]`, () => {
       expect(named(app, name)).toBe(true);
     });

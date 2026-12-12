@@ -80,3 +80,13 @@ tsc -p apps/erp (+ temp tsconfig for package tests); unit; census write; all gua
 
 ## Out of scope
 Role-assignment UI, new capabilities, creating/removing positions, any migration, permission templates.
+
+## BOSS rulings from the audit (fix job, 11 Dec 2026)
+
+1. **Escalation guard.** `setPersonPermission` (turning ON) and `grantCapabilityAsActor` refuse a permission the actor does not hold (at that store for a store-level one) and any `SUPER_ADMIN_ONLY_CAPABILITIES` member unless the actor holds super-admin authority: "You cannot give a permission you do not have yourself." One helper, `assertMayGiveCapability` (packages/auth).
+2. **Refusal tests added** for every allowed path named in the audit (other org's person/store, reset and position default with another org's store, atStoreId branch in the auth tests, self, admin-on-admin, manager with `manage_users` only).
+3+4. **"[all stores]" blocks** are copied to a store ONLY when it is NEWLY added to the person's scope, from one place: `accessRepo.grantStoreScope` (every path: hire, re-hire, fan-out, manual scope, the admin-appointment fan_out in `assignRole`, new store). `inheritAllStoreExceptions` and its three call sites are gone. The marker is stripped (`stripAllStoresMarker`) from the person's remaining blocks for that capability when the permission goes back ON (any store, or all stores) or a reset lifts one. Because `person_capability_blocks.reason` is immutable (app role may only lift), stripping = lift + re-insert unmarked, same setter. Reading of "All stores turned OFF": the all-stores switch going back to the job's setting; switching OFF at one store leaves the other marked blocks marked.
+5. **Revoke guard.** Turning "All stores" OFF on a permission held by a person-level hand grant (and the job gives nothing, so no reason panel appears) opens `ConfirmDestructive tier="confirm"` (no retype, one sentence naming the permission). Store-level switches stay one tap (reversible, audited). t412 census row restored (C, `PersonTable.tsx`). NOT covered: a hand grant under a job-given permission goes through the existing Reason panel instead.
+6. Job table "blocked" links are 44px (`min-h-11`).
+7. **Dead doors deleted:** `setCapabilityGrantAction`, `blockCapabilityAction`, `unblockCapabilityAction` and the tests that only pinned them. FOLLOW-UP: the old DesktopGrid / MobileSections / users-lib helpers that fed them may go in a later cleanup; their names stay in `docs/production-caller-baseline.txt` until deleted. The "hold in own right" (`positionGrantId`) screen path left with the old action; `grantCapabilityAsActor` still supports it.
+8. A reset or "All stores" for a person with no store refuses: "This person works at no store yet."
