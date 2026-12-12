@@ -13,7 +13,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { env } from '@shareat/core/env';
-import { noteStatement } from '@shareat/core/speed';
+import { noteStatement, speedEnabled } from '@shareat/core/speed';
 import * as schema from '@shareat/db/schema';
 
 type Sql = ReturnType<typeof postgres>;
@@ -23,9 +23,10 @@ type Sql = ReturnType<typeof postgres>;
  * Error per query and makes `err.query` / `err.parameters` enumerable on every DB error, so a logged `{ err }` would write SQL and bound
  * values (personal data) to the journal. Drizzle calls `logQuery` synchronously in the CALLER's async context (so the right request's
  * probe is found, even when the query waited for a pooled connection). It is handed the SQL and the params and reads neither.
+ * `SPEED_LOG=0` registers no hook at all.
  */
 export function speedLoggerOption(): { logger?: { logQuery(): void } } {
-  return { logger: { logQuery: () => noteStatement() } };
+  return speedEnabled() ? { logger: { logQuery: () => noteStatement() } } : {};
 }
 
 /**
