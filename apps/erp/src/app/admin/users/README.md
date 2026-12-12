@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/admin/users`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `PositionDefaultSource`, `GrantWithSource`, `listUsers`, `UserDetail`, `SignInCredential`, `userDetail`, `grantableCapabilitiesFor`, `grantSourceLabel`, `positionProvenanceLine`, `canRevokeHere`, `grantSummaryLine`, `FoldedGrant`, `foldActiveGrants`, `requireRevokeReason`, `listStores`, `withOrgPrincipal`, `StoreOption`, `PersonWithAccessRow`.
+- [lib.ts](./lib.ts) — `PositionDefaultSource`, `GrantWithSource`, `listUsers`, `UserDetail`, `SignInCredential`, `userDetail`, `grantableCapabilitiesFor`, `grantSourceLabel`, `positionProvenanceLine`, `canRevokeHere`, `grantSummaryLine`, `FoldedGrant`, `foldActiveGrants`, `listStores`, `withOrgPrincipal`, `StoreOption`, `PersonWithAccessRow`.
 - [actions.ts](./actions.ts) — `assignRoleAction`, `setStoreScopeAction`, `setCapabilityGrantAction`, `linkFirebaseAction`, `unlinkCredentialAction`.
 - [page.tsx](./page.tsx) — `UsersPage`.
 - [[personId]](./[personId]/README.md) — User access at `/admin/users/[personId]`. Organization, store, user and position-default administration.

@@ -1,8 +1,9 @@
 /**
- * T-688 R7 - the person's Permissions list and the global Access defaults grid are ONE list. Ian, 5 Dec 2026: "make sure all global permissions are mirrored 1 is to 1 to profile permissions".
+ * T-688 R7 / T-695 - the person's Permissions table and the job table (rebuilt Access defaults) are ONE list. Ian, 5 Dec 2026: "make sure all global permissions are mirrored 1 is to 1 to profile
+ * permissions"; 10 Dec 2026: "two permission screens with one look".
  *
- * Rendered, not assumed: `DesktopGrid` and `PermissionsSection` are both rendered with a fixture and the (capability, title) pairs and the area labels are pulled out of the markup IN ORDER
- * and compared. The source guard also requires both screens to import the one shared module (`admin/capability-list.ts`) and neither to keep a second list. The NEGATIVE legs prove the
+ * Rendered, not assumed: `JobTable` and `PersonTable` are both rendered with a fixture and the capabilities, titles and area labels are pulled out of the markup IN ORDER and compared with the
+ * one shared list (`admin/capability-list.ts`). The source guard also requires both screens to get the list from that module and neither to keep a second one. The NEGATIVE legs prove the
  * comparison bites: drop a permission, swap two, rename one - each is reported.
  */
 import { readFileSync } from 'node:fs';
@@ -10,114 +11,112 @@ import path from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { capabilityTitle } from '@shareat/auth';
 
 vi.mock('../src/app/admin/access-defaults/actions', () => ({
   toggleDefaultAction: vi.fn(),
   retireStorePositionAction: vi.fn(),
   sameForEveryStoreAction: vi.fn(),
   copyDefaultsAction: vi.fn(),
-}));
-vi.mock('../src/app/admin/users/actions', () => ({
-  blockCapabilityAction: vi.fn(),
-  unblockCapabilityAction: vi.fn(),
-  setCapabilityGrantAction: vi.fn(),
+  setDefaultAllStoresAction: vi.fn(),
+  applyToEveryoneAction: vi.fn(),
 }));
 
-import { DesktopGrid } from '../src/app/admin/access-defaults/grid';
-import { PermissionsSection } from '../src/app/admin/users/[personId]/permissions';
-import { gridCapabilityGroups } from '../src/app/admin/capability-list';
+import { JobTable } from '../src/app/admin/access-defaults/JobTable';
+import { PersonTable, type PersonTableRow } from '../src/app/admin/permissions/PersonTable';
+import { areaTitle, gridCapabilityGroups } from '../src/app/admin/capability-list';
+import { blockedCellKey } from '../src/app/admin/access-defaults/lib';
 
 const ROOT = path.resolve(__dirname, '..');
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 
 const groups = gridCapabilityGroups();
-const gridHtml = renderToStaticMarkup(
-  createElement(DesktopGrid, {
-    storeId: 's1',
-    positions: [{ id: 'pos-1', name: 'Cashier', isCanonical: true, holderCount: 1 }],
-    groups,
-    activeDefaults: new Map(),
-    overlapCounts: new Map(),
-  }),
-);
-const profileHtml = renderToStaticMarkup(
-  createElement(PermissionsSection, {
-    personId: 'p1',
-    role: 'staff',
-    stores: [{ id: 's1', name: 'Lipa', inScope: true }],
-    storeId: 's1',
-    grants: [],
-    blocks: [],
-    isSelf: false,
-  }),
-);
+const flat = groups.flatMap((g) => g.areas.flatMap((a) => a.capabilities.map((c) => ({ capability: c.capability, group: areaTitle(g.scope, a.label) }))));
+const POSITION = { id: 'pos-1', name: 'Cashier', isCanonical: true };
 
-/** (title, capability) in screen order, from the grid: `<span>Title</span><span class="block font-mono ...">cap</span>`. */
-function gridPairs(html: string): string[] {
-  return [...html.matchAll(/<span>([^<]+)<\/span><span class="block font-mono[^"]*">([a-z_0-9]+)<\/span>/g)].map((m) => `${m[2]}|${m[1]}`);
-}
-/** (capability, title) in screen order, from the profile: `<div role="listitem" data-capability="cap" ...><div ...><span class="text-sm">Title</span>`. */
-function profilePairs(html: string): string[] {
-  return [...html.matchAll(/data-capability="([a-z_0-9]+)"[^>]*>(?:<div[^>]*>)<span class="text-sm">([^<]+)<\/span>/g)].map((m) => `${m[1]}|${m[2]}`);
-}
-const gridAreas = (html: string) => [...html.matchAll(/<span class="font-medium">([^<]+)<\/span> · \d+/g)].map((m) => m[1]!);
-const profileAreas = (html: string) => [...html.matchAll(/<summary[^>]*><span>([^<]+)<\/span><span class="text-xs font-normal/g)].map((m) => m[1]!);
+const jobHtml = (extra: Partial<Parameters<typeof JobTable>[0]> = {}) =>
+  renderToStaticMarkup(
+    createElement(JobTable, {
+      storeId: 's1',
+      storeName: 'Lipa',
+      position: POSITION,
+      groups,
+      activeDefaults: new Map(),
+      allStores: { storeCount: 2, onCounts: new Map() },
+      overlapCounts: new Map(),
+      blockedPeople: new Map(),
+      openCapability: undefined,
+      ...extra,
+    }),
+  );
+const personRows: PersonTableRow[] = flat.map((f) => ({
+  capability: f.capability,
+  label: capabilityTitle(f.capability),
+  group: f.group,
+  scope: 'store',
+  personHere: false,
+  personAllStores: false,
+  jobHere: false,
+  jobAllStores: false,
+  changed: false,
+  sentence: 'Not given',
+}));
+const personHtml = (rows: PersonTableRow[] = personRows) =>
+  renderToStaticMarkup(createElement(PersonTable, { personId: 'p1', storeId: 's1', rows, action: vi.fn(), blockedBecause: null }));
 
-/** The one comparison both the real guard and the negative legs use: returns what differs (empty = identical). */
+const caps = (html: string) => [...html.matchAll(/data-capability="([a-z_0-9]+)"/g)].map((m) => m[1]!);
+const titles = (html: string) => [...html.matchAll(/data-capability="[a-z_0-9]+"[^>]*><span role="cell" class="text-sm font-medium">([^<]+)</g)].map((m) => m[1]!);
+const areas = (html: string) => [...html.matchAll(/<summary[^>]*><span>([^<]+)<\/span><span class="text-xs font-normal text-muted">/g)].map((m) => m[1]!);
+
 function differences(a: readonly string[], b: readonly string[]): string[] {
   const out: string[] = [];
-  const max = Math.max(a.length, b.length);
-  for (let i = 0; i < max; i++) if (a[i] !== b[i]) out.push(`#${i}: grid=${a[i] ?? '(none)'} profile=${b[i] ?? '(none)'}`);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) out.push(`#${i}: job=${a[i] ?? '(none)'} person=${b[i] ?? '(none)'}`);
   return out;
 }
 
-describe('R7 - the profile Permissions list is the Access defaults list: same set, same names, same groups, same order', () => {
-  const grid = gridPairs(gridHtml);
-  const profile = profilePairs(profileHtml);
-
-  it('both lists are non-trivial (the extraction is not matching nothing)', () => {
-    expect(grid.length).toBeGreaterThan(50);
-    expect(profile.length).toBe(grid.length);
+describe('R7 - the person table is the job table: same set, same names, same groups, same order', () => {
+  const job = jobHtml();
+  const person = personHtml();
+  it('both lists are non-trivial and equal the shared list (set and order)', () => {
+    expect(caps(job).length).toBeGreaterThan(50);
+    expect(caps(job)).toEqual(flat.map((f) => f.capability));
+    expect(differences(caps(job), caps(person))).toEqual([]);
   });
-
-  it('same permissions, same titles, same order', () => {
-    expect(differences(grid, profile)).toEqual([]);
+  it('same titles', () => {
+    expect(differences(titles(job), titles(person))).toEqual([]);
+    expect(titles(job).length).toBe(caps(job).length);
   });
-
   it('same groups (area labels) in the same order', () => {
-    expect(gridAreas(gridHtml).length).toBeGreaterThan(3);
-    expect(differences(gridAreas(gridHtml), profileAreas(profileHtml))).toEqual([]);
-  });
-
-  it('every row carries a state line, and the default state for a person with nothing is Off', () => {
-    expect((profileHtml.match(/>Off</g) ?? []).length).toBeGreaterThanOrEqual(profile.length);
+    expect(areas(job).length).toBeGreaterThan(3);
+    expect(differences(areas(job), areas(person))).toEqual([]);
   });
 });
 
 describe('R7 - the comparison bites (negative legs)', () => {
-  const grid = gridPairs(gridHtml);
-  it('a dropped permission is reported', () => {
-    expect(differences(grid, grid.filter((_, i) => i !== 5)).length).toBeGreaterThan(0);
-  });
+  const list = caps(jobHtml());
+  it('a dropped permission is reported', () => expect(differences(list, list.filter((_, i) => i !== 5)).length).toBeGreaterThan(0));
   it('two swapped permissions are reported', () => {
-    const swapped = [...grid];
+    const swapped = [...list];
     [swapped[3], swapped[4]] = [swapped[4]!, swapped[3]!];
-    expect(differences(grid, swapped).length).toBeGreaterThan(0);
+    expect(differences(list, swapped).length).toBeGreaterThan(0);
+  });
+  it('a person table missing a row is reported', () => {
+    expect(differences(list, caps(personHtml(personRows.filter((_, i) => i !== 7)))).length).toBeGreaterThan(0);
   });
   it('a renamed permission is reported', () => {
-    const renamed = grid.map((x, i) => (i === 2 ? `${x} (renamed)` : x));
-    expect(differences(grid, renamed).length).toBeGreaterThan(0);
+    expect(differences(titles(jobHtml()), titles(personHtml(personRows.map((r, i) => (i === 2 ? { ...r, label: `${r.label} (renamed)` } : r))))).length).toBeGreaterThan(0);
   });
 });
 
 describe('R7 - one shared source, no second list (source guard)', () => {
-  it('the profile screen and the grid both get the list from admin/capability-list.ts', () => {
-    expect(read('src/app/admin/users/[personId]/permissions.tsx')).toMatch(/from '\.\.\/\.\.\/capability-list'/);
+  it('the person section, the job table and the page all get the list from admin/capability-list.ts', () => {
+    expect(read('src/app/admin/permissions/effective.ts')).toMatch(/from '\.\.\/capability-list'/);
+    expect(read('src/app/admin/users/[personId]/permissions.tsx')).toMatch(/permissions\/effective/);
     expect(read('src/app/admin/access-defaults/lib.ts')).toMatch(/gridCapabilityGroups[^;]*from '\.\.\/capability-list'/);
     expect(read('src/app/admin/capability-list.ts')).toMatch(/export function gridCapabilityGroups/);
   });
-  it('neither screen builds its own list from the offerable set or the capability catalogue', () => {
-    for (const rel of ['src/app/admin/users/[personId]/permissions.tsx', 'src/app/admin/access-defaults/grid.tsx', 'src/app/admin/access-defaults/page.tsx']) {
+  it('no screen builds its own list from the offerable set or the capability catalogue', () => {
+    for (const rel of ['src/app/admin/permissions/effective.ts', 'src/app/admin/permissions/PersonTable.tsx', 'src/app/admin/users/[personId]/permissions.tsx', 'src/app/admin/access-defaults/JobTable.tsx', 'src/app/admin/access-defaults/page.tsx']) {
       const text = read(rel);
       expect(text, rel).not.toMatch(/OFFERABLE_TO_POSITIONS/);
       expect(text, rel).not.toMatch(/\bCAPABILITIES\b/);
@@ -126,39 +125,16 @@ describe('R7 - one shared source, no second list (source guard)', () => {
   });
 });
 
-// T-688 audit L8 - the same two real components, rendered WITH a block: the profile row says so and offers Unblock, and the grid draws "1 person blocked" under that default.
-import { blockedCellKey } from '../src/app/admin/access-defaults/lib';
-
 describe('L8 - a block shows on both screens (rendered, not assumed)', () => {
-  const cap = groups.flatMap((g) => g.areas.flatMap((a) => a.capabilities))[0]!.capability;
-  it('the profile marks the blocked permission and offers Unblock', () => {
-    const html = renderToStaticMarkup(
-      createElement(PermissionsSection, {
-        personId: 'p1',
-        role: 'staff',
-        stores: [{ id: 's1', name: 'Lipa', inScope: true }],
-        storeId: 's1',
-        grants: [],
-        blocks: [{ id: 'b1', capability: cap, storeId: 's1', reason: 'Handled the till badly', blockedByName: 'Ann Admin', blockedAt: new Date('2026-12-05T00:00:00Z') }],
-        isSelf: false,
-      }),
-    );
-    expect(html).toMatch(/Blocked for this person/);
-    expect(html).toMatch(/Handled the till badly/);
-    expect(html).toMatch(/Unblock/);
-    expect(profileHtml).not.toMatch(/Blocked for this person/);
+  const cap = flat[0]!.capability;
+  it('the person table marks the row changed and says it is off for this person', () => {
+    const html = personHtml(personRows.map((r, i) => (i === 0 ? { ...r, changed: true, sentence: 'Off for this person at Lipa' } : r)));
+    expect(html).toMatch(/Off for this person at Lipa/);
+    expect(html).toMatch(/>changed</);
+    expect(personHtml()).not.toMatch(/>changed</);
   });
-  it('the Access defaults grid draws "1 person blocked" under the default that has a block', () => {
-    const html = renderToStaticMarkup(
-      createElement(DesktopGrid, {
-        storeId: 's1',
-        positions: [{ id: 'pos-1', name: 'Cashier', isCanonical: true, holderCount: 1 }],
-        groups,
-        activeDefaults: new Map([['pos-1', new Set([cap])]]),
-        overlapCounts: new Map(),
-        blockedPeople: new Map([[blockedCellKey('pos-1', cap), [{ personId: 'p1', displayName: 'Cora Cashier' }]]]),
-      }),
-    );
+  it('the job table draws "1 person blocked" under the default that has a block', () => {
+    const html = jobHtml({ activeDefaults: new Map([['pos-1', new Set([cap])]]), blockedPeople: new Map([[blockedCellKey('pos-1', cap), [{ personId: 'p1', displayName: 'Cora Cashier' }]]]) });
     expect(html).toMatch(/1 person blocked/);
   });
 });

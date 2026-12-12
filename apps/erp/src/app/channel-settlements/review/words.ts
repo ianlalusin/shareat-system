@@ -105,6 +105,8 @@ export function loanLineDetails(l: ReviewDayDetail['loan']['lines'][number]): st
 
 /** The list shows at most this many days a page; the data load is unchanged, only the rows printed are cut. */
 export const REVIEW_PAGE_SIZE = 50;
+/** T-699: rows of the booked section per page (server-side LIMIT/OFFSET) */
+export const BOOKED_PAGE_SIZE = 50;
 
 /** `?page=` as a whole number from 1; anything else is page 1. */
 export function pageNumber(raw: string | undefined): number {
@@ -156,6 +158,10 @@ export interface ReviewFilterValues {
   needs?: boolean | undefined;
   /** the list page (links only: a form posts the filters back, never the page) */
   page?: number | undefined;
+  /** T-699: the folded "Booked days" section is open (its rows load only then) */
+  booked?: boolean | undefined;
+  /** T-699: the booked section's page (links only) */
+  bpage?: number | undefined;
 }
 
 /**
@@ -175,6 +181,8 @@ export function reviewHref(filters: ReviewFilterValues, day?: string): string {
   if (filters.period) q.set('period', filters.period);
   if (filters.needs) q.set('needs', '1');
   if (filters.page && filters.page > 1) q.set('page', String(filters.page));
+  if (filters.booked) q.set('booked', 'open');
+  if (filters.booked && filters.bpage && filters.bpage > 1) q.set('bpage', String(filters.bpage));
   if (day) q.set('day', day);
   const s = q.toString();
   return s ? `/channel-settlements/review?${s}` : '/channel-settlements/review';

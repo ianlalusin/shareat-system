@@ -3,9 +3,10 @@
  * capability; store_id NULL for an org-scoped one). Append-and-lift: a lift sets lifted_*, the row stays. The rules (who may block whom, self-block, reasons) live in `@shareat/auth`'s
  * `blockCapabilityAsActor` / `unblockCapabilityAsActor`; this file only reads and writes rows.
  */
-import { and, asc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { refuse } from '../refusal';
+import * as auditLogRepo from './audit-log';
 import { personCapabilityBlocks } from '../../schema/person-capability-blocks';
 import { personGrants } from '../../schema/access';
 import { positionCapabilityDefaults } from '../../schema/position-capability-defaults';
@@ -112,7 +113,7 @@ export async function blockById(
 /** Insert an active block. Returns `wrote: false` when one is already active for the same (person, capability, store) - the partial unique index decides, never a read-then-write race. */
 export async function insertBlock(
   tx: Tx,
-  input: { orgId: string; personId: string; capability: string; scope: 'store' | 'org'; storeId: string | null; reason: string; blockedBy: string },
+  input: { orgId: string; personId: string; capability: string; scope: 'store' | 'org'; storeId: string | null; reason: string; blockedBy: string; blockedAt?: Date },
 ): Promise<{ wrote: boolean; id: string | null }> {
   if ((input.scope === 'store') !== (input.storeId !== null)) {
     throw refuse(`insertBlock: '${input.capability}' is ${input.scope}-scoped, so its block ${input.scope === 'store' ? 'needs a store' : 'takes no store'}`, 'That permission cannot be turned off that way: a store permission is turned off at a store, an organisation-wide one for the whole organisation.');
@@ -126,6 +127,7 @@ export async function insertBlock(
       storeId: input.storeId,
       reason: input.reason,
       blockedBy: input.blockedBy,
+      ...(input.blockedAt ? { blockedAt: input.blockedAt } : {}),
     })
     .onConflictDoNothing()
     .returning({ id: personCapabilityBlocks.id });
@@ -186,4 +188,59 @@ export async function blockedPeopleForStore(
     out.set(key, list);
   }
   return out;
+}
+
+/** T-695. Locks (`FOR UPDATE`) and returns the named blocks (active or lifted), so a batch re-reads exactly what it is about to change. A missing id is absent from the result. */
+export async function lockBlocksByIds(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Array<{ id: string; personId: string; capability: string; storeId: string | null; liftedAt: Date | null }>> {
+  if (ids.length === 0) return [];
+  return tx
+    .select({
+      id: personCapabilityBlocks.id,
+      personId: personCapabilityBlocks.personId,
+      capability: personCapabilityBlocks.capability,
+      storeId: personCapabilityBlocks.storeId,
+      liftedAt: personCapabilityBlocks.liftedAt,
+    })
+    .from(personCapabilityBlocks)
+    .where(inArray(personCapabilityBlocks.id, [...ids]))
+    .for('update');
+}
+
+/** The reason prefix that marks a block written by an "All stores" switch, so a store newly added to the person's scope inherits it. */
+export const ALL_STORES_PREFIX = '[all stores] ';
+
+/**
+ * Ruling 3+4: a block stops being an "all stores" block the moment the switch is off, or the permission is back on at any one store. The reason column is immutable by design (the app role may
+ * only lift), so each remaining marked block is LIFTED ("no longer an all-stores block") and written again with the same setter and the reason minus the marker. Returns how many were rewritten.
+ */
+export async function stripAllStoresMarker(tx: Tx, orgId: string, personId: string, capability: string, liftedBy: string): Promise<number> {
+  const live = (await activeBlocksForPerson(tx, personId)).filter((b) => b.capability === capability && b.reason.startsWith(ALL_STORES_PREFIX));
+  for (const b of live) {
+    await liftBlock(tx, b.id, liftedBy, 'No longer an all-stores setting');
+    // Fix ruling 3: the re-written row keeps the ORIGINAL date and setter; nothing written means the whole change is undone (this runs in the caller's transaction, so the throw rolls the lift back).
+    const r = await insertBlock(tx, {
+      orgId,
+      personId,
+      capability,
+      scope: b.storeId === null ? 'org' : 'store',
+      storeId: b.storeId,
+      reason: b.reason.slice(ALL_STORES_PREFIX.length),
+      blockedBy: b.blockedBy,
+      blockedAt: b.blockedAt,
+    });
+    if (!r.wrote) throw refuse(`stripAllStoresMarker: the block for ${capability} at ${b.storeId ?? 'the organisation'} could not be written again`, 'That change could not be saved. Nothing was changed - please try again.');
+    await auditLogRepo.append(tx, orgId, {
+      actorPersonId: liftedBy,
+      action: 'capability.blocked',
+      storeId: null,
+      entityId: personId,
+      before: { blocked: true, capability, atStoreId: b.storeId, reason: b.reason },
+      after: { blocked: true, capability, atStoreId: b.storeId, reason: b.reason.slice(ALL_STORES_PREFIX.length), blockedAt: b.blockedAt.toISOString(), blockedBy: b.blockedBy },
+      source: 'web',
+    });
+  }
+  return live.length;
 }
