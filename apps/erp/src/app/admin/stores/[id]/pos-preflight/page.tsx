@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 function Items({ items }: { items: PreflightItem[] }) {
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-2">
       {items.map((i) => (
         <li key={i.code} className="text-sm">
           <div>{i.sentence}</div>
@@ -59,7 +59,7 @@ export default async function PosPreflightPage({ params }: { params: Promise<{ i
       {result.blocking.length === 0 ? (
         <Banner tone="success">Nothing blocks the switch for this store.</Banner>
       ) : (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">
             {result.blocking.length} thing{result.blocking.length === 1 ? '' : 's'} must be fixed before the switch to live
           </h2>
@@ -68,7 +68,7 @@ export default async function PosPreflightPage({ params }: { params: Promise<{ i
       )}
 
       {result.warnings.length > 0 && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">
             {result.warnings.length} warning{result.warnings.length === 1 ? '' : 's'} (these do not stop the switch)
           </h2>
@@ -77,12 +77,12 @@ export default async function PosPreflightPage({ params }: { params: Promise<{ i
       )}
 
       {/* T-601 S1: a list BESIDE the pre-flight. It never decides the switch; it says what is still missing for the TEST run. */}
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="text-sm font-medium">Soak checklist (TEST run)</h2>
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
           {ready} of {soak.length} ready
         </p>
-        <ul className="space-y-3">
+        <ul className="space-y-2">
           {soak.map((c) => (
             <li key={c.code} className="text-sm">
               <div className="flex flex-wrap items-center gap-2">

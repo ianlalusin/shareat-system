@@ -48,7 +48,7 @@ export default async function StoresPage({
         <CheckedForm
           rules={ADMIN_STORE_CREATE_RULES}
           action={createStoreAction}
-          className="space-y-3 text-sm"
+          className="space-y-4 text-sm"
         >
           <FormGrid>
             <FormSection title="Store identity">
@@ -112,12 +112,12 @@ export default async function StoresPage({
         <table aria-label="Stores" className="w-full text-sm">
           <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">
             <tr>
-              <th className="p-3">Code</th>
-              <th className="p-3">Name</th>
-              <th className="p-3">Cadence</th>
-              <th className="p-3 text-right">Rooms</th>
-              <th className="p-3">Status</th>
-              <th className="p-3">Opening</th>
+              <th className="p-4">Code</th>
+              <th className="p-4">Name</th>
+              <th className="p-4">Cadence</th>
+              <th className="p-4 text-right">Rooms</th>
+              <th className="p-4">Status</th>
+              <th className="p-4">Opening</th>
             </tr>
           </thead>
           <tbody>
@@ -127,7 +127,7 @@ export default async function StoresPage({
                 // Ian 2026-10-14 (T-404): the WHOLE row opens the store — the T-258 stretched-link technique.
                 className="border-t border-neutral-200 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900"
               >
-                <td className="p-3 font-medium">
+                <td className="p-4 font-medium">
                   <RowLink
                     href={`/admin/stores/${s.id}`}
                     aria-label={`Open store ${s.code} — ${s.name}`}
@@ -135,18 +135,18 @@ export default async function StoresPage({
                     {s.code}
                   </RowLink>
                 </td>
-                <td className="p-3">{s.name}</td>
-                <td className="p-3">
+                <td className="p-4">{s.name}</td>
+                <td className="p-4">
                   {CADENCE_LABEL[s.remittanceCadence] ?? s.remittanceCadence}
                   {s.unremittedCeiling ? ` · ceiling ${s.unremittedCeiling}` : ''}
                 </td>
-                <td className="p-3 text-right tabular-nums">{s.roomCount}</td>
-                <td className="p-3">
+                <td className="p-4 text-right tabular-nums">{s.roomCount}</td>
+                <td className="p-4">
                   <Badge status={s.isActive ? 'active' : 'inactive'} />
                 </td>
                 {/* T-346 S1 (DEF-428) — Amendment R3.3: three states via the shared `isPreOpening`
                     (R1 item 11 originally specified two; superseded). */}
-                <td className="p-3">
+                <td className="p-4">
                   {s.openingDate === null ? (
                     <span className="text-neutral-500">Not yet open</span>
                   ) : s.preOpening ? (

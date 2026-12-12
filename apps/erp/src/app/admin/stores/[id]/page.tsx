@@ -32,9 +32,9 @@ export const dynamic = 'force-dynamic';
 /** T-587 S4: what the stored values mean, in words. A value the maps do not know is shown as it is. */
 const STOCK_WORDS: Record<string, string> = { single_room: 'One room', multi_room: 'Several rooms' };
 const CASH_WORDS: Record<string, string> = { daily: 'Cash remitted daily', every_3_days: 'Cash remitted every 3 days', weekly: 'Cash remitted weekly', monthly: 'Cash remitted monthly' };
-const CARD = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const CARD = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 /** T-599 S1: a settings link is a full-width row; no arrow glyph: a settings row is a plain link. */
-const SECTION_LINK = "flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm font-semibold text-ink hover:bg-canvas";
+const SECTION_LINK = "flex min-h-11 items-center justify-between gap-2 rounded-lg px-2 text-sm font-semibold text-ink hover:bg-canvas";
 
 /** One saved value, or "Not set" in muted text. */
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
@@ -172,7 +172,7 @@ export default async function StoreDetailPage({
                 </p>
               </section>
 
-              <section aria-labelledby="edit-store-stock" className="space-y-3">
+              <section aria-labelledby="edit-store-stock" className="space-y-4">
                 {/*
                   T-284 / DEF-316 - Ian: "shareat lipa needs more than 1 storage room, i can not edit the store." `stores.stock_model` had NO
                   writer; this is that path. Inside the one save, `setStoreStockModel` still runs its room-count pre-flight before it narrows
@@ -180,14 +180,14 @@ export default async function StoreDetailPage({
                 */}
                 <h2 id="edit-store-stock" className="text-sm font-medium">How this store keeps stock</h2>
                 <p className="text-xs text-neutral-500">A Receiving room never counts here, because every store needs somewhere to put a delivery.</p>
-                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
+                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-200 p-4 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
                   <input id={STORE_EDIT_FIELD_IDS.stockModel} type="radio" name="stockModel" value="single_room" defaultChecked={store.stockModel === 'single_room'} className="mt-1" />
                   <span>
                     <span className="block text-sm font-medium">One room</span>
                     <span className="block text-xs text-neutral-500 dark:text-neutral-400">For a kiosk or small store that keeps all its stock in one place.</span>
                   </span>
                 </label>
-                <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
+                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-200 p-4 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
                   <input type="radio" name="stockModel" value="multi_room" defaultChecked={store.stockModel === 'multi_room'} className="mt-1" />
                   <span>
                     <span className="block text-sm font-medium">Several rooms</span>
@@ -215,7 +215,7 @@ export default async function StoreDetailPage({
       )}
 
       {/* T-599 S1: on a phone one column in reading order (the `order-*` classes work through the `contents` wrappers); from lg, main 2/3 and side 1/3. */}
-      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start xl:gap-4">
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start xl:gap-4">
         <div className="contents lg:col-span-2 lg:block lg:min-w-0 lg:space-y-4">
         <section className={`${CARD} order-1 lg:order-none`}>
           <h2 className="text-sm font-medium">Readiness</h2>
@@ -228,7 +228,7 @@ export default async function StoreDetailPage({
                 <path d="M7 5l5 5-5 5" />
               </svg>
             </summary>
-            <ul className="space-y-3 pt-1">
+            <ul className="space-y-2 pt-1">
               {readiness.map((c) => (
                 <li key={c.key} className="text-sm">
                   <div className="flex items-start gap-2">
@@ -282,7 +282,7 @@ export default async function StoreDetailPage({
 
         <section className={`${CARD} order-3 lg:order-none`}>
           <h2 className="text-sm font-medium">About this store</h2>
-          <div className="space-y-3">
+          <div className="space-y-4">
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
               <Row label="Name" value={store.name} />
               <Row label="Trading address" value={store.address} />
@@ -292,7 +292,7 @@ export default async function StoreDetailPage({
               <Row label="Stock is kept in" value={STOCK_WORDS[store.stockModel] ?? store.stockModel} />
             </dl>
           </div>
-          <div className="space-y-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+          <div className="space-y-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
           {/**
             * ⭐ T-346 S1 (DEF-428). Its own form, not a field on Details above — same reasoning as
             * `stock_model` below: `setStoreOpeningDate` carries a refusal (has this store already
@@ -326,7 +326,7 @@ export default async function StoreDetailPage({
                 (Ian's ruling §6.1, T-262). The helper drops the refill whole when the cookie is over
                 budget (never shortens it); then the locked form below carries the plan instead. */}
             {sp.confirm && sp.openingDate !== undefined ? (
-              <form action={setStoreOpeningDateAction} className="space-y-3 text-sm">
+              <form action={setStoreOpeningDateAction} className="space-y-4 text-sm">
                 <input type="hidden" name="storeId" value={store.id} />
                 <input type="hidden" name="openingDate" value={sp.openingDate} />
                 <input type="hidden" name="confirmedPlan" value={sp.plan ?? ''} />
@@ -365,7 +365,7 @@ export default async function StoreDetailPage({
                 ) : (
                   /* No date saved yet: an ADD, folded into "Set the opening date"; it opens by itself on a confirm step or a typed refill. */
                   <DisclosureCard id="opening-date" title="Set the opening date" action="Set" open={Boolean(sp.confirm) || typedFor(sp, STORE_OPENING_DATE, store.id, actor.personId) !== null}>
-                  <CheckedForm rules={ADMIN_STORE_OPENING_DATE_RULES} action={setStoreOpeningDateAction} className="space-y-3">
+                  <CheckedForm rules={ADMIN_STORE_OPENING_DATE_RULES} action={setStoreOpeningDateAction} className="space-y-4">
                     <input type="hidden" name="storeId" value={store.id} />
                     {sp.confirm ? <input type="hidden" name="confirmedPlan" value={sp.plan ?? ''} /> : null}
                     <FormGrid className="text-sm">
@@ -413,14 +413,14 @@ export default async function StoreDetailPage({
               </Link>
             </p>
             {sp.needsConfirmation && posTyped?.kind === 'typed' ? (
-              <form action={setStorePosModeAction} className="space-y-3 text-sm">
+              <form action={setStorePosModeAction} className="space-y-4 text-sm">
                 <input type="hidden" name="storeId" value={store.id} />
                 <input type="hidden" name="mode" value={one(posTypedFields.mode) ?? ''} />
                 <input type="hidden" name="liveFrom" value={one(posTypedFields.liveFrom) ?? ''} />
                 <input type="hidden" name="reason" value={one(posTypedFields.reason) ?? ''} />
                 <Banner tone="warning">{sp.needsConfirmation}</Banner>
                 <p className="text-neutral-600 dark:text-neutral-400">Reason: {one(posTypedFields.reason)}</p>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                   <SubmitButton variant="primary" pendingLabel="Switching…" icon={null}>
                     Confirm and switch
                   </SubmitButton>
@@ -458,7 +458,7 @@ export default async function StoreDetailPage({
       {store.isActive ? (
         <form
           action={deactivateStoreAction}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
         >
           <input type="hidden" name="storeId" value={store.id} />
           <div className="min-w-0 space-y-1">
@@ -478,7 +478,7 @@ export default async function StoreDetailPage({
       ) : (
         <form
           action={reactivateStoreAction}
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+          className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
         >
           <input type="hidden" name="storeId" value={store.id} />
           <div className="min-w-0 space-y-1">

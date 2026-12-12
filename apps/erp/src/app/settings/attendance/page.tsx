@@ -92,7 +92,7 @@ export default async function AttendanceSettingsPage({
   return (
     <Page density="table" title="Attendance & payroll settings" description={DESCRIPTION}>
 
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="flex flex-wrap items-end gap-4">
         <label className="flex min-w-0 flex-1 flex-col gap-1">
           <span className={LABEL}>Store</span>
           <Select name="store" defaultValue={storeId} className="w-full">
@@ -111,12 +111,12 @@ export default async function AttendanceSettingsPage({
       <FlashBanner flash={sp} />
 
       {!cfg ? (
-        <p className="rounded border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+        <p className="rounded border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
           This store has no attendance config yet.
         </p>
       ) : (
         <EditableRecord action={updateAttendanceConfigAction} label="attendance policy" summary={policySummary(cfg)} hidden={{ storeId }} typed={typedFor(sp, ATTENDANCE_POLICY, storeId, actor.personId)} rules={SETTINGS_ATTENDANCE_POLICY_RULES}>
-          <div className="space-y-6">
+          <div className="space-y-4">
           <Field
             label="Effective from"
             rule={SETTINGS_ATTENDANCE_POLICY_RULES.effectiveFrom}
@@ -318,7 +318,7 @@ export default async function AttendanceSettingsPage({
           )}
           <div className="flex justify-end">
           <FormModal trigger="+ Set leave limit" title="Set a leave limit" size="md">
-          <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-3">
+          <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>
               <Field label="Kind of leave">
@@ -367,7 +367,7 @@ export default async function AttendanceSettingsPage({
           <h3 className="font-medium">Kinds of leave</h3>
           <ul className="space-y-2">
             {leave.kinds.map((k) => (
-              <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border p-3 text-sm">
+              <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border p-4 text-sm">
                 <span>
                   <strong>{k.label}</strong>
                   {' · '}
@@ -391,7 +391,7 @@ export default async function AttendanceSettingsPage({
           </ul>
           <div className="flex justify-end">
           <FormModal trigger="+ Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
-          <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-3">
+          <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>
               <Field label="Name" rule={SETTINGS_LEAVE_KIND_RULES.label}>
@@ -424,9 +424,9 @@ export default async function AttendanceSettingsPage({
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-lg border border-neutral-200 p-5 dark:border-neutral-800">
+    <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <h2 className="text-sm font-medium">{title}</h2>
-      <FormGrid className="gap-3">{children}</FormGrid>
+      <FormGrid className="gap-4">{children}</FormGrid>
     </section>
   );
 }
@@ -533,7 +533,7 @@ function CheckField({
   hint?: string;
 }) {
   return (
-    <label className="flex items-start gap-2 rounded border border-neutral-200 px-2.5 py-2 dark:border-neutral-800">
+    <label className="flex items-start gap-2 rounded border border-neutral-200 px-2 py-2 dark:border-neutral-800">
       <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5" />
       <span>
         <span className="block text-xs font-medium">{label}</span>
@@ -545,5 +545,5 @@ function CheckField({
 
 // Raw <input> kept: t343-s5-5w-number-boxes.test.ts reads the helper's element text, so it cannot become <Input>.
 const RAW_FIELD =
-  'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 const LABEL = 'text-xs font-medium text-neutral-600 dark:text-neutral-400';

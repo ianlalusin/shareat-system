@@ -85,10 +85,10 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
           label={`Replace what a store already has (${w.noun} that differ)`}
         />
         {preview && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {preview.map((p) =>
               p.ok ? (
-                <div key={p.storeId} className="space-y-1 rounded-[14px] border border-surface-border p-3">
+                <div key={p.storeId} className="space-y-1 rounded-[14px] border border-surface-border p-4">
                   <p className="font-medium">{p.name}</p>
                   <p>
                     {p.counts.added} to add · {p.counts.same} already the same · {p.counts.kept + p.counts.replaced} different

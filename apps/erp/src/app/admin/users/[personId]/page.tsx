@@ -41,7 +41,7 @@ export const metadata = { title: 'User access — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 /** One bordered card; every block on this screen uses it so they read as one system. */
-const SECTION = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const SECTION = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 
 /**
  * T-291 §C2 / spec T2 — the seam to T-290's screen. Rendered as plain text while T-290 was not
@@ -140,7 +140,7 @@ export default async function UserAccessPage({
       <FlashBanner flash={sp} />
 
       {approvalCap.capped && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Administrator-PIN approvals</h2>
           <p className="text-sm text-warning-ink">
             Capped since {approvalCap.cappedAt ? formatBusinessDateTime(approvalCap.cappedAt) : 'earlier today'}. Too many wrong
@@ -171,7 +171,7 @@ export default async function UserAccessPage({
               </p>
             ) : (
               <>
-                <CheckedForm rules={ADMIN_ASSIGN_ROLE_RULES} action={assignRoleAction} className="flex flex-wrap items-end gap-3">
+                <CheckedForm rules={ADMIN_ASSIGN_ROLE_RULES} action={assignRoleAction} className="flex flex-wrap items-end gap-4">
                   <input type="hidden" name="personId" value={personId} />
                   <Field label="Role" rule={ADMIN_ASSIGN_ROLE_RULES.role} className="flex-1">
                     <Select {...nativeAttrs(ADMIN_ASSIGN_ROLE_RULES.role)} defaultValue={person.role ?? ''} className="w-full">
@@ -323,7 +323,7 @@ export default async function UserAccessPage({
                           <CheckedForm
                             rules={ADMIN_UNLINK_RULES}
                             action={unlinkCredentialAction}
-                            className="mt-3 flex flex-wrap items-end gap-2"
+                            className="mt-4 flex flex-wrap items-end gap-2"
                           >
                             <input type="hidden" name="personId" value={personId} />
                             <input type="hidden" name="credentialId" value={c.id} />
@@ -558,7 +558,7 @@ function GrantPicker({ personId, offerable }: { personId: string; offerable: rea
   })).filter((g) => g.items.length > 0);
 
   return (
-    <form action={setCapabilityGrantAction} className="space-y-3">
+    <form action={setCapabilityGrantAction} className="space-y-4">
       <input type="hidden" name="personId" value={personId} />
       <input type="hidden" name="granted" value="true" />
 
@@ -575,7 +575,7 @@ function GrantPicker({ personId, offerable }: { personId: string; offerable: rea
       {/* Closed groups stay mounted, so a tick inside one is still submitted with the form. */}
       {byScope.map((group) => (
         <details key={group.scope} className="rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm font-medium">
+          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm font-medium">
             <span className="text-xs uppercase tracking-wide">
               {SCOPE_TITLE[group.scope]} <span className="text-neutral-500 dark:text-neutral-400">({group.items.length})</span>
             </span>
