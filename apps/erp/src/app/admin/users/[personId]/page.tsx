@@ -3,32 +3,21 @@ import { notFound } from 'next/navigation';
 import { pinAttemptsRepo } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
-import { CAPABILITY_SCOPE, ROLES, ROLE_LABEL, capabilityTitle, type Capability } from '@shareat/auth';
+import { ROLES, ROLE_LABEL } from '@shareat/auth';
 import { requirePageAccess } from '../../../../lib/page-access';
 import {
   assignRoleAction,
   linkFirebaseAction,
   resetApprovalPinCapAction,
-  setCapabilityGrantAction,
   setStoreScopeAction,
   unlinkCredentialAction,
 } from '../actions';
-import {
-  canRevokeHere,
-  foldActiveGrants,
-  grantableCapabilitiesFor,
-  grantSourceLabel,
-  grantSummaryLine,
-  positionProvenanceLine,
-  userDetail,
-  withOrgPrincipal,
-} from '../lib';
+import { foldActiveGrants, grantSummaryLine, userDetail, withOrgPrincipal } from '../lib';
 import { Page } from '@/components/shell/Page';
-import { Badge, Button, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, SaveBar, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
-  ADMIN_GRANT_REVOKE_RULES,
   ADMIN_LINK_FIREBASE_RULES,
   ADMIN_UNLINK_RULES,
   nativeAttrs,
@@ -42,25 +31,6 @@ export const dynamic = 'force-dynamic';
 
 /** One bordered card; every block on this screen uses it so they read as one system. */
 const SECTION = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
-
-/**
- * T-291 §C2 / spec T2 — the seam to T-290's screen. Rendered as plain text while T-290 was not
- * yet on main (a page-to-page link is not covered by `nav-route-reachability`'s direction-A check,
- * so it would have been a live 404 with no guard); T-290's commit flipped it to the anchor in the
- * same sha that adds the page, so no sha ever carried a dead link.
- */
-const ACCESS_DEFAULTS_LINK = (
-  <a href="/admin/access-defaults" className="inline-block py-1 text-xs underline underline-offset-2">
-    Position access defaults
-  </a>
-);
-
-/** Like the link above: a pointer to another screen inside a grant row, not a row destination (T-411). */
-const EMPLOYMENT_LINK = (
-  <a href="/staff" className="inline-block py-1 text-xs underline underline-offset-2">
-    employment
-  </a>
-);
 
 export default async function UserAccessPage({
   params,
@@ -78,7 +48,6 @@ export default async function UserAccessPage({
   if (!detail) notFound();
 
   const { person, stores, grants, credentials, openJobs, pinResetPending } = detail;
-  const blocks = detail.blocks ?? [];
   // T-688: the store the Permissions list is judged at - the `?store=` link if it names one of this org's stores, else the first store this person works at, else the first store.
   const permissionStoreId =
     (typeof sp.store === 'string' && stores.some((s) => s.id === sp.store) ? sp.store : undefined) ?? stores.find((s) => s.inScope)?.id ?? stores[0]?.id ?? null;
@@ -90,12 +59,6 @@ export default async function UserAccessPage({
   });
   const isSelf = actor.personId === personId;
   const activeGrants = grants.filter((g) => g.revokedAt === null);
-  const revokedGrants = grants.filter((g) => g.revokedAt !== null);
-  // T-349 §4b item 3 (S2b) — excludes only an ORG-WIDE hold (an active row with `storeId === null`).
-  // A store-scoped hold or a bare 'position' row does not exhaust the org-wide picker slot; the
-  // picker still lets an admin grant the capability org-wide on top of it.
-  const heldNames = new Set(activeGrants.filter((g) => g.storeId === null).map((g) => g.grantName));
-  const offerable = grantableCapabilitiesFor(person.role).filter((c) => !heldNames.has(c));
   const scopedCount = stores.filter((s) => s.inScope).length;
   // T-349 / DEF-456 §3.4 — one line per capability and store; a covered 'position' row folds into
   // its covering 'grant'/'owner' row's line instead of listing on its own.
@@ -366,247 +329,8 @@ export default async function UserAccessPage({
         </section>
       </div>
 
-      {/* T-688 R7: every permission, the same list as Access defaults, with this person's state and the matching control. */}
-      <PermissionsSection personId={personId} role={person.role} stores={stores} storeId={permissionStoreId} grants={activeGrants} blocks={blocks} isSelf={isSelf} />
-
-      {/* Bottom, full width: what they can do on top of the role. */}
-      <section className={SECTION}>
-        <h2 className="font-medium">Capability grants</h2>
-        <p className="text-xs text-neutral-500 dark:text-neutral-400">
-          Additive overrides on top of the role. A grant is never deleted — revoking one keeps the
-          row, with its date, so &ldquo;who could do this in March&rdquo; stays answerable.
-        </p>
-
-        {foldedGrants.length === 0 ? (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">No extra grants.</p>
-        ) : (
-          <Table label="Extra capability grants" card={{ title: 'Capability', keys: ['Where it comes from'] }}>
-            <thead>
-              <tr>
-                <Th>Capability</Th>
-                <Th>Where it comes from</Th>
-                <Th>
-                  <span className="sr-only">Change</span>
-                </Th>
-              </tr>
-            </thead>
-            <tbody>
-              {foldedGrants.map(({ grant: g, alsoVia }) => {
-                const revocable = canRevokeHere(g);
-                // T-349 / DEF-456 §3.4 — a store-scoped 'grant' row names its store; every other
-                // revocable source keeps its plain grantSourceLabel.
-                const provenance =
-                  revocable && g.grantSource === 'grant' && g.storeId
-                    ? `hand-granted at ${storeNameById.get(g.storeId) ?? 'an unknown store'}`
-                    : revocable
-                      ? grantSourceLabel(g.grantSource)
-                      : positionProvenanceLine(g.positionSource);
-                return (
-                  <tr key={g.id}>
-                    <Td>
-                      <span>{capabilityTitle(g.grantName)}</span>
-                    </Td>
-                    <Td className="text-xs text-neutral-600 dark:text-neutral-400">
-                      <span>{provenance}</span>
-                      {alsoVia.map((source) => (
-                        <span key={source.id} className="block">
-                          also {positionProvenanceLine(source)}
-                        </span>
-                      ))}
-                    </Td>
-                    <Td>
-                      {revocable ? (
-                        <CheckedForm rules={ADMIN_GRANT_REVOKE_RULES} action={setCapabilityGrantAction} className="flex flex-wrap items-center gap-2">
-                          <input type="hidden" name="personId" value={personId} />
-                          <input type="hidden" name="grantId" value={g.id} />
-                          <input type="hidden" name="granted" value="false" />
-                          <Field label="Reason to revoke" rule={ADMIN_GRANT_REVOKE_RULES.reason} className="flex-1">
-                            <Input {...nativeAttrs(ADMIN_GRANT_REVOKE_RULES.reason)} placeholder="Reason to revoke" className="w-full" />
-                          </Field>
-                          <ConfirmDestructive
-                            tier="retype"
-                            label="Revoke grant"
-                            consequence="Takes this capability away from the person."
-                            expectedName={capabilityTitle(g.grantName)}
-                          />
-                        </CheckedForm>
-                      ) : (
-                        // T-291 §C2 — a `'position'` row offers no revoke control here: the next
-                        // `reconcilePositionGrants` would silently undo it. In its place, the seam to
-                        // where this IS actually controlled — the defaults screen, or the person's
-                        // own positions.
-                        <div className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
-                          <span>
-                            Change this at {ACCESS_DEFAULTS_LINK}, or change their positions on their{' '}
-                            {/* T-262 / DEF-269 — an inline text link this small needs its own padding to
-                                clear the 24px touch-target floor (`inline-block` so the padding grows the
-                                tappable box). */}
-                            {EMPLOYMENT_LINK}
-                            .
-                          </span>
-                          {/* T-291 §C3 — Ian's decision 5: a hand-grant of a capability already held via a
-                              position creates a SECOND grant row alongside it; the position-sourced row is
-                              untouched. ⭐ T-349 / DEF-456 — that second row is STORE-scoped, to THIS row's
-                              own store, never org-wide: `positionGrantId` names this exact job row and the
-                              store is resolved server-side from it, never from the form (§7.1). Not rendered
-                              on the actor's own page — `isSelf` governs every self-write control, and the
-                              self-grant refusal in `grantCapabilityAsActor` stays the real gate. */}
-                          {!isSelf && (
-                            <form action={setCapabilityGrantAction}>
-                              <input type="hidden" name="personId" value={personId} />
-                              <input type="hidden" name="granted" value="true" />
-                              <input type="hidden" name="capability" value={g.grantName} />
-                              <input type="hidden" name="intent" value="hold_own_right" />
-                              <input type="hidden" name="positionGrantId" value={g.id} />
-                              <Button type="submit" variant="secondary">
-                                Hold in their own right
-                              </Button>
-                            </form>
-                          )}
-                        </div>
-                      )}
-                    </Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
-        )}
-
-        {offerable.length > 0 && <GrantPicker personId={personId} offerable={offerable} />}
-
-        {revokedGrants.length > 0 && (
-          <details className="text-xs text-neutral-500 dark:text-neutral-400">
-            <summary className="cursor-pointer py-2">{revokedGrants.length} revoked {revokedGrants.length === 1 ? 'grant' : 'grants'}</summary>
-            <div className="mt-2">
-              <Table label="Revoked grants" card={{ title: 'Capability', keys: ['Revoked'] }}>
-                <thead>
-                  <tr>
-                    <Th>Capability</Th>
-                    <Th>Where it came from</Th>
-                    <Th>Revoked</Th>
-                    <Th>Reason</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {revokedGrants.map((g) => (
-                    <tr key={g.id}>
-                      <Td>
-                        <span>{capabilityTitle(g.grantName)}</span>
-                      </Td>
-                      <Td>
-                        {g.grantSource === 'position'
-                          ? positionProvenanceLine(g.positionSource)
-                          : g.grantSource === 'grant' && g.storeId
-                            ? `hand-granted at ${storeNameById.get(g.storeId) ?? 'an unknown store'}`
-                            : grantSourceLabel(g.grantSource)}
-                      </Td>
-                      <Td>{g.revokedAt ? formatBusinessDateTime(g.revokedAt, { dateStyle: 'long' }) : null}</Td>
-                      <Td>{g.revokeReason}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </div>
-          </details>
-        )}
-      </section>
+      {/* T-695: ONE Permissions table (the T-688 list and the old "Capability grants" card, merged). */}
+      <PermissionsSection actor={actor} personId={personId} role={person.role} stores={stores} storeId={permissionStoreId} isSelf={isSelf} />
     </Page>
-  );
-}
-
-/**
- * ⭐ T-283 — Ian: *"capability grant must be multi select."* One submission, many capabilities.
- *
- * ## Why checkboxes and not `<select multiple>`
- *
- * `grantableCapabilitiesFor` returns every capability the role lacks — for a cashier that is most
- * of a **96-entry** catalogue. A native multiple-select is a scroll box that needs ctrl-click to
- * pick a second item, which on the tablet this app is actually used on is not a control at all.
- *
- * ## ⭐ Why grouped by SCOPE, and why that is not decoration
- *
- * This screen already warns, one section up, that *"holding a capability is never enough on its
- * own — a store-scoped action also needs the store in scope."* Grouping by `CAPABILITY_SCOPE`
- * puts that sentence beside exactly the capabilities it applies to, at the moment the grant is
- * being decided, instead of leaving the reader to carry it down the page.
- *
- * ⚠️ **Not a new pattern.** The full-width touch-target row is lifted from
- * `settings/sales-channels/page.tsx`'s `Radio`, whose own note says *"touch targets are
- * full-width rows, not bare dots — phone portrait is the canvas"* (RULES §3: one uniform,
- * reusable pattern set; familiar-but-upgraded, never reinvented).
- *
- * ⛔ **No `required` attribute, and that is deliberate.** A checkbox group cannot express
- * "at least one" in HTML — marking every box required would demand ALL of them. The server
- * refuses an empty selection in `setCapabilityGrantAction`, which is where the rule belongs
- * anyway: the browser is a convenience, never the control.
- */
-const SCOPE_ORDER = ['store', 'org', 'platform'] as const;
-
-const SCOPE_NOTE: Record<(typeof SCOPE_ORDER)[number], string> = {
-  store: 'Also needs access to the store (see Store access above).',
-  org: 'Works across the whole organization, in every store.',
-  platform: 'Works across organizations. Super admin only. Grant with care.',
-};
-
-const SCOPE_TITLE: Record<(typeof SCOPE_ORDER)[number], string> = { store: 'Per store', org: 'Whole organization', platform: 'Platform' };
-
-function GrantPicker({ personId, offerable }: { personId: string; offerable: readonly Capability[] }) {
-  const byScope = SCOPE_ORDER.map((scope) => ({
-    scope,
-    items: offerable.filter((c) => CAPABILITY_SCOPE[c] === scope),
-  })).filter((g) => g.items.length > 0);
-
-  return (
-    <form action={setCapabilityGrantAction} className="space-y-3">
-      <input type="hidden" name="personId" value={personId} />
-      <input type="hidden" name="granted" value="true" />
-
-      <div>
-        <span className="block text-sm text-neutral-600 dark:text-neutral-400">
-          Grant capabilities this role does not have
-        </span>
-        <span className="block text-xs text-neutral-500 dark:text-neutral-400">
-          Open a group and tick any number — they are granted together, or not at all if one is refused.{' '}
-          {offerable.length} available.
-        </span>
-      </div>
-
-      {/* Closed groups stay mounted, so a tick inside one is still submitted with the form. */}
-      {byScope.map((group) => (
-        <details key={group.scope} className="rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm font-medium">
-            <span className="text-xs uppercase tracking-wide">
-              {SCOPE_TITLE[group.scope]} <span className="text-neutral-500 dark:text-neutral-400">({group.items.length})</span>
-            </span>
-            <span className="text-xs font-normal text-neutral-500 dark:text-neutral-400">{SCOPE_NOTE[group.scope]}</span>
-          </summary>
-          <Table label={`${SCOPE_TITLE[group.scope]} capabilities`} card={{ title: 'Capability' }}>
-            <thead>
-              <tr>
-                <Th>Capability</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {group.items.map((c) => (
-                <tr key={c}>
-                  <Td>
-                    {/* No `required`: a checkbox group cannot express "at least one"; the server refuses an empty selection. */}
-                    <Checkbox name="capability" value={c} label={capabilityTitle(c)} />
-                  </Td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </details>
-      ))}
-
-      {/* Stays at the bottom of the screen while the long list scrolls, so the save is never off-screen. Red = the brand fill (primary). */}
-      <SaveBar>
-        <Button type="submit" variant="primary">
-          Grant selected
-        </Button>
-      </SaveBar>
-    </form>
   );
 }

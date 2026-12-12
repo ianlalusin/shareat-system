@@ -19,6 +19,8 @@ import { personGrants, personRoles, personStoreScope } from '../../schema/access
 import { positions } from '../../schema/employment';
 import { positionCapabilityDefaults } from '../../schema/position-capability-defaults';
 import { recordGone } from './record-gone';
+import * as personCapabilityBlocksRepo from './person-capability-blocks';
+import * as auditLogRepo from './audit-log';
 import { refuse } from '../refusal';
 // ⚠️ Tables outside the access axis this file touches: `personCredentials` for
 // `hasOtherActiveAdminWhoCanSignIn`, `persons` for `revokeElevationGrantsForOrg`'s org scoping
@@ -366,7 +368,12 @@ export async function revokeRoleById(tx: Tx, roleId: string): Promise<void> {
 export async function grantStoreScope(
   tx: Tx,
   input: { personId: string; storeId: string; grantedBy: string | null; source: 'employment' | 'manual' | 'fan_out' },
-): Promise<void> {
+): Promise<{ added: boolean }> {
+  const [had] = await tx
+    .select({ storeId: personStoreScope.storeId })
+    .from(personStoreScope)
+    .where(and(eq(personStoreScope.personId, input.personId), eq(personStoreScope.storeId, input.storeId)))
+    .limit(1);
   if (input.source === 'manual') {
     await tx
       .insert(personStoreScope)
@@ -375,9 +382,7 @@ export async function grantStoreScope(
         target: [personStoreScope.personId, personStoreScope.storeId],
         set: { source: 'manual', grantedBy: input.grantedBy },
       });
-    return;
-  }
-  if (input.source === 'fan_out') {
+  } else if (input.source === 'fan_out') {
     await tx
       .insert(personStoreScope)
       .values({ personId: input.personId, storeId: input.storeId, grantedBy: input.grantedBy, source: 'fan_out' })
@@ -385,15 +390,43 @@ export async function grantStoreScope(
         target: [personStoreScope.personId, personStoreScope.storeId],
         set: { source: 'fan_out', grantedBy: input.grantedBy },
         // Only an 'employment' row is upgraded. Postgres leaves a conflicting row that fails this
-        // WHERE untouched — the same effect as DO NOTHING for a 'manual' or already-'fan_out' row.
+        // WHERE untouched - the same effect as DO NOTHING for a 'manual' or already-'fan_out' row.
         setWhere: eq(personStoreScope.source, 'employment'),
       });
-    return;
+  } else {
+    await tx
+      .insert(personStoreScope)
+      .values({ personId: input.personId, storeId: input.storeId, grantedBy: input.grantedBy, source: input.source })
+      .onConflictDoNothing({ target: [personStoreScope.personId, personStoreScope.storeId] });
   }
-  await tx
-    .insert(personStoreScope)
-    .values({ personId: input.personId, storeId: input.storeId, grantedBy: input.grantedBy, source: input.source })
-    .onConflictDoNothing({ target: [personStoreScope.personId, personStoreScope.storeId] });
+  // T-695 rulings 3+4 - the ONE place every path goes through (hire, re-hire, fan-out, manual scope, admin appointment, new store): a store NEWLY added to the person's scope inherits
+  // their live "All stores" turn-offs. An existing row (a re-hire at a store they already work at) copies nothing, so a block lifted there is not re-created.
+  if (!had) await inheritAllStoresBlocks(tx, input.personId, input.storeId, input.grantedBy);
+  return { added: !had };
+}
+
+async function inheritAllStoresBlocks(tx: Tx, personId: string, newStoreId: string, actorId: string | null): Promise<void> {
+  const [store] = await tx.select({ orgId: stores.orgId }).from(stores).where(eq(stores.id, newStoreId)).limit(1);
+  if (!store) return;
+  const live = await personCapabilityBlocksRepo.activeBlocksForPerson(tx, personId);
+  const have = new Set(live.filter((b) => b.storeId === newStoreId).map((b) => b.capability));
+  const done = new Set<string>();
+  for (const b of live) {
+    if (b.storeId === null || b.storeId === newStoreId || !b.reason.startsWith(personCapabilityBlocksRepo.ALL_STORES_PREFIX)) continue;
+    if (have.has(b.capability) || done.has(b.capability)) continue;
+    done.add(b.capability);
+    const r = await personCapabilityBlocksRepo.insertBlock(tx, { orgId: store.orgId, personId, capability: b.capability, scope: 'store', storeId: newStoreId, reason: b.reason, blockedBy: b.blockedBy });
+    if (!r.wrote) continue;
+    await auditLogRepo.append(tx, store.orgId, {
+      actorPersonId: actorId ?? b.blockedBy,
+      action: 'capability.blocked',
+      storeId: null,
+      entityId: personId,
+      before: { blocked: false, capability: b.capability, atStoreId: newStoreId },
+      after: { blocked: true, capability: b.capability, atStoreId: newStoreId, reason: b.reason, inheritedFrom: b.storeId },
+      source: 'web',
+    });
+  }
 }
 
 /** Removes one store. Ordinary delete — CAPABILITY-MATRIX.md frames store scope as "rows,
@@ -1243,4 +1276,35 @@ export async function grantsForPerson(tx: Tx, personId: string): Promise<GrantRo
     .where(eq(personGrants.personId, personId))
     .orderBy(asc(personGrants.grantedAt), asc(personGrants.id));
   return rows as GrantRow[];
+}
+
+/** T-695. Locks (`FOR UPDATE`) and returns the named grants, so a batch re-reads exactly what it is about to change. A missing id is simply absent from the result. */
+export async function lockGrantsByIds(
+  tx: Tx,
+  ids: readonly string[],
+): Promise<Array<{ id: string; personId: string; grantName: string; storeId: string | null; grantSource: string | null; revokedAt: Date | null; grantedBy: string | null; grantedAt: Date }>> {
+  if (ids.length === 0) return [];
+  return tx
+    .select({
+      id: personGrants.id,
+      personId: personGrants.personId,
+      grantName: personGrants.grantName,
+      storeId: personGrants.storeId,
+      grantSource: personGrants.grantSource,
+      revokedAt: personGrants.revokedAt,
+      grantedBy: personGrants.grantedBy,
+      grantedAt: personGrants.grantedAt,
+    })
+    .from(personGrants)
+    .where(inArray(personGrants.id, [...ids]))
+    .for('update');
+}
+
+/** T-695. Every ACTIVE store of the org with its name, name order. */
+export async function listStoreNames(tx: Tx, orgId: string): Promise<Array<{ id: string; name: string }>> {
+  return tx
+    .select({ id: stores.id, name: stores.name })
+    .from(stores)
+    .where(and(eq(stores.orgId, orgId), eq(stores.isActive, true)))
+    .orderBy(asc(stores.name));
 }

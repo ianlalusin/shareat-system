@@ -1,4 +1,6 @@
+DesktopGrid
 GET
+MobileSections
 POST
 __setPhase5AvailableForTests
 acknowledgementHistory
@@ -11,6 +13,7 @@ arrivalLag
 assetsMissingCapitalisation
 branchOrderDetail
 buildCoverageReport
+canRevokeHere
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
@@ -41,6 +44,8 @@ flushSecurityEvents
 formatConversionSummary
 formatCoverageReport
 getStoreChannelSettlementConfig
+grantSourceLabel
+grantableCapabilitiesFor
 hasFingerprint
 hasOtherActiveAdmin
 hasUnroutedFloatsForStore
@@ -69,12 +74,15 @@ parseGrabDateTime
 pendingItemRequests
 periodForDate
 periodKeyOf
+permissionStateFor
+permissionStateLine
 planArm
 poolEntries
 poolFor
 poolKey
 posV1SalesBody
 posV1SoldItemsBody
+positionProvenanceLine
 positionsBySupplier
 previewDrawingClose
 proxy

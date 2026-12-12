@@ -35,7 +35,7 @@ import {
   type Capability,
 } from './capabilities';
 import type { Role } from './capabilities';
-import { authorize, AuthorizationError, type Actor } from './authorize';
+import { authorize, AuthorizationError, can, heldCapabilities, type Actor } from './authorize';
 
 
 export interface AssignRoleInput {
@@ -606,6 +606,13 @@ export interface GrantCapabilityAsActorInput {
    * behaves exactly as before this task.
    */
   readonly positionGrantId?: string;
+  /**
+   * T-695 - a hand grant at ONE store ("This store" on the person's Permissions table). Only a store-scoped capability takes one, and the store must belong to this org; it is checked here,
+   * never trusted from the form. Mutually exclusive with `positionGrantId`. Omitted behaves exactly as before.
+   */
+  readonly atStoreId?: string;
+  /** T-695 - why, written into the audit row (a grant row itself carries no reason column). */
+  readonly reason?: string;
 }
 
 /**
@@ -654,6 +661,44 @@ export interface GrantCapabilityAsActorInput {
  * the same write is refused by the policy. One layer here is the database's, and it is the right
  * one; a second would be a second source of truth for a rule the schema already holds.
  */
+/**
+ * T-695 ruling 1 (escalation guard): nobody gives a permission they do not hold themselves, and a super-admin-only permission is given only by someone holding a super-admin's
+ * authority. `atStoreId` narrows "hold" to that store for a store-level permission.
+ */
+export async function assertMayGiveCapability(tx: Tx, actor: Actor, capability: Capability, atStoreId?: string | null): Promise<void> {
+  const sentence = 'You cannot give a permission you do not have yourself.';
+  if (SUPER_ADMIN_ONLY_CAPABILITIES.includes(capability)) {
+    const role = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+    if (!(await holdsSuperAdminAuthority(tx, actor, role?.role))) {
+      throw new AuthorizationError('grantCapability: a super-admin-only capability, and the actor holds no super-admin authority', 'grant_capability', sentence);
+    }
+  }
+  // T-695 fix ruling 2 - store-TRUE. Giving X at store S needs the actor to hold X AT S (`can` is `authorize()`'s own decision: a grant at another store does not count, a block at S means not held).
+  // Giving a store-level X for ALL stores (no store named) needs it at EVERY active store the grant would reach. A super admin always passes. `heldCapabilities` is untouched for its other callers.
+  const role = await accessRepo.activeRoleForPerson(tx, actor.personId, actor.orgId);
+  if (role?.role === 'super_admin' && role.accountStatus === 'active') return;
+  const where: Array<string | undefined> = atStoreId
+    ? [atStoreId]
+    : CAPABILITY_SCOPE[capability] === 'store'
+      ? await accessRepo.activeStoreIdsForOrg(tx, actor.orgId)
+      : [undefined];
+  if (where.length === 0) {
+    if (!(await heldCapabilities(tx, actor)).has(capability)) {
+      throw new AuthorizationError('grantCapability: the actor does not hold that capability themselves', 'grant_capability', sentence);
+    }
+    return;
+  }
+  for (const storeId of where) {
+    if (!(await can(tx, actor, capability, storeId ? { storeId } : {}))) {
+      throw new AuthorizationError(
+        storeId ? 'grantCapability: the actor does not hold that capability themselves at that store' : 'grantCapability: the actor does not hold that capability themselves',
+        'grant_capability',
+        sentence,
+      );
+    }
+  }
+}
+
 export async function grantCapabilityAsActor(
   tx: Tx,
   actor: Actor,
@@ -703,6 +748,33 @@ export async function grantCapabilityAsActor(
     );
   }
 
+  // T-695 ruling 1 - the escalation guard. A named store is validated first (a foreign store or an org-level permission is refused in its own words), then the guard runs at that store.
+  // A position-grant hold is guarded below, at the position row's own store, once that row is read back; every other all-stores give is guarded here.
+  if (input.atStoreId === undefined && input.positionGrantId === undefined) await assertMayGiveCapability(tx, actor, input.capability, null);
+
+  // T-695 - a hand grant at one store. The store is validated here: a store-scoped capability only, a store of this org only.
+  if (input.atStoreId !== undefined) {
+    if (input.positionGrantId !== undefined) {
+      throw refuse('grantCapabilityAsActor: atStoreId and positionGrantId cannot be combined.', 'That permission cannot be given that way.');
+    }
+    if (CAPABILITY_SCOPE[input.capability] !== 'store') {
+      throw refuse(`grantCapabilityAsActor: '${input.capability}' is not store-scoped, so it takes no store.`, 'That permission works across the whole organisation, so it cannot be given for one store.');
+    }
+    if (!(await accessRepo.storeBelongsToOrg(tx, input.atStoreId, actor.orgId))) {
+      throw refuse('grantCapabilityAsActor: that store is not in this organisation.', 'That store is not part of this organisation.');
+    }
+    await assertMayGiveCapability(tx, actor, input.capability, input.atStoreId);
+    const stored = await accessRepo.grantCapability(tx, {
+      personId: input.personId,
+      grantName: input.capability,
+      grantedBy: actor.personId,
+      grantSource: 'grant',
+      atStoreId: input.atStoreId,
+    });
+    await recordCapabilityGranted(tx, actor, input, stored.wrote, input.atStoreId);
+    return { wrote: stored.wrote, heldEverywhere: stored.heldEverywhere, storeName: null };
+  }
+
   // T-349 / DEF-456, S2 — "hold in their own right AT the position row's own store." The store
   // comes ONLY from the position row `activePositionGrantForPerson` reads back, never from
   // `input` (there is no store field on `GrantCapabilityAsActorInput` to even forge — §7.1). A
@@ -719,6 +791,9 @@ export async function grantCapabilityAsActor(
         'That permission no longer comes from their job there. Reload the page to see what they hold now.',
       );
     }
+
+    // T-695 - the escalation guard at the position row's own store (an org-scoped permission has no store, so null).
+    await assertMayGiveCapability(tx, actor, input.capability, CAPABILITY_SCOPE[input.capability] === 'store' ? row.storeId : null);
 
     // T-349 §3.2 item 9 (orchestrator ruling, 2026-09-27) — a position DEFAULT for an org-scoped
     // capability (`CAPABILITY_SCOPE[c] !== 'store'`) already carries org-wide authority; `authorize`
@@ -817,7 +892,7 @@ async function recordCapabilityGranted(
     storeId: null,
     entityId: input.personId,
     before: null,
-    after: { capability: input.capability, atStoreId },
+    after: input.reason ? { capability: input.capability, atStoreId, reason: input.reason } : { capability: input.capability, atStoreId },
     source: 'web',
   });
 }
