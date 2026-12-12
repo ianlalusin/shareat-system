@@ -39,7 +39,7 @@ export default async function InboundShipmentPage({
         <Link data-screen-return href="/inventory/deliveries/inbound" className={NAV_LINK}>
           Shipments to receive
         </Link>
-        <h1 className="mt-2 flex items-center gap-3 text-2xl font-semibold">
+        <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold">
           Shipment{supplierName ? ` from ${supplierName}` : ''}
           <Badge status={shipment.status} />
         </h1>
@@ -67,16 +67,16 @@ export default async function InboundShipmentPage({
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Sent as</th>
-                <th className="px-3 py-2 text-right font-medium">Shipped</th>
-                <th className="px-3 py-2 text-right font-medium">Rate</th>
+                <th className="px-4 py-2 font-medium">Sent as</th>
+                <th className="px-4 py-2 text-right font-medium">Shipped</th>
+                <th className="px-4 py-2 text-right font-medium">Rate</th>
                 {canReceive ? (
                   <>
-                    <th className="px-3 py-2 font-medium">Your item</th>
-                    <th className="px-3 py-2 text-right font-medium">Received</th>
+                    <th className="px-4 py-2 font-medium">Your item</th>
+                    <th className="px-4 py-2 text-right font-medium">Received</th>
                   </>
                 ) : (
-                  <th className="px-3 py-2 text-right font-medium">Received</th>
+                  <th className="px-4 py-2 text-right font-medium">Received</th>
                 )}
               </tr>
             </thead>
@@ -89,14 +89,14 @@ export default async function InboundShipmentPage({
                 const matchId = match ? match.id : '';
                 return (
                   <tr key={l.id} className="border-b border-neutral-100 align-top last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">{sentAs}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-4 py-2">{sentAs}</td>
+                    <td className="px-4 py-2 text-right tabular-nums">
                       {shippedQty} {unit}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(l.rate)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.rate)}</td>
                     {canReceive ? (
                       <>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-2">
                           <input type="hidden" name="line" value={l.id} />
                           <Select name="item" defaultValue={matchId} className="text-xs">
                             <option value="">— choose your item —</option>
@@ -107,12 +107,12 @@ export default async function InboundShipmentPage({
                             ))}
                           </Select>
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-4 py-2 text-right tabular-nums">
                           <Input name="receivedQuantity" inputMode="decimal" defaultValue={shippedQty} className="w-24 text-right tabular-nums" />
                         </td>
                       </>
                     ) : (
-                      <td className="px-3 py-2 text-right tabular-nums">{l.receivedQuantity !== null ? `${l.receivedQuantity} ${unit}` : '—'}</td>
+                      <td className="px-4 py-2 text-right tabular-nums">{l.receivedQuantity !== null ? `${l.receivedQuantity} ${unit}` : '—'}</td>
                     )}
                   </tr>
                 );

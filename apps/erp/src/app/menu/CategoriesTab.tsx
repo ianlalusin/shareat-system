@@ -64,7 +64,7 @@ export function CategoriesTab({
         const holds = holdsCount.get(c.id) ?? 0;
         return (
           <section key={c.id} aria-label={c.name} className="space-y-2 rounded-[14px] border border-surface-border px-2 py-2">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-4">
               <h2 className="text-base font-semibold">{c.name}</h2>
               {c.status === 'retired' && <Badge status="retired" />}
               {c.status === 'active' && holds > 0 && <span className="text-sm text-muted">{`Holds ${holds} active ${holds === 1 ? 'item' : 'items'}`}</span>}

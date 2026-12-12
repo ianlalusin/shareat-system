@@ -17,7 +17,7 @@ export function KeyEditor({ provider, providerLabel, hasKey, last4 }: { provider
   const [editing, setEditing] = useState(!hasKey);
   if (hasKey && !editing) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <p className="min-w-0 flex-1 text-sm text-muted">
           Key <code className="ml-1 font-mono text-base tracking-wider text-ink">•••• {last4}</code>
         </p>
@@ -28,7 +28,7 @@ export function KeyEditor({ provider, providerLabel, hasKey, last4 }: { provider
     );
   }
   return (
-    <CheckedForm rules={AI_KEY_RULES} action={saveKeyAction} quietSummary className="space-y-3" autoComplete="off">
+    <CheckedForm rules={AI_KEY_RULES} action={saveKeyAction} quietSummary className="space-y-4" autoComplete="off">
       <input type="hidden" name="provider" value={provider} />
       <Field label={hasKey ? 'New key' : 'Paste the key'} rule={AI_KEY_RULES.key}>
         <Input {...nativeAttrs(AI_KEY_RULES.key)} type="password" autoComplete="off" spellCheck={false} autoFocus={hasKey} className="w-full" />

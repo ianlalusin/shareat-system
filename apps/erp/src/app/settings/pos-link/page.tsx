@@ -138,7 +138,7 @@ function StoreCard({
       open={feedback ? true : undefined}
       className="group scroll-mt-4 rounded-[20px] border border-surface-border bg-surface"
     >
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
         <span className="font-medium">{row.storeName}</span>
         <span className="flex items-center gap-2">
           {link ? (
@@ -150,7 +150,7 @@ function StoreCard({
         </span>
       </summary>
 
-      <div className="space-y-3 border-t border-surface-border px-4 py-4 text-sm">
+      <div className="space-y-4 border-t border-surface-border px-4 py-4 text-sm">
         <h3 className="font-medium">Link to old POS</h3>
         {link ? (
           // A linked store's link is a saved record: locked until Edit (A0 L1).
@@ -223,7 +223,7 @@ function StoreCard({
           // An unlinked store's link form is an add form: it ends in Save (A0 L4). T-448: it opens in a dialog.
           <div>
           <FormModal trigger="Link to old POS" title={`Link ${row.storeName} to the old POS`} size="md">
-          <CheckedForm rules={SETTINGS_POS_LINK_RULES} action={linkStoreToPosAction} className="space-y-3">
+          <CheckedForm rules={SETTINGS_POS_LINK_RULES} action={linkStoreToPosAction} className="space-y-4">
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="storeName" value={row.storeName} />
             <FormGrid>
@@ -320,7 +320,7 @@ function UnlinkSection({ row, posStoreName }: { row: PosLinkStoreRow; posStoreNa
   const store = row.storeName;
   const blocked = row.unverifiedImportedDates;
   return (
-    <div className="space-y-3 rounded border border-danger p-3 text-sm">
+    <div className="space-y-4 rounded border border-danger p-4 text-sm">
       <h3 className="font-medium">Unlink from POS</h3>
       {blocked.length > 0 ? (
         <p className="text-neutral-700 dark:text-neutral-300">
@@ -328,7 +328,7 @@ function UnlinkSection({ row, posStoreName }: { row: PosLinkStoreRow; posStoreNa
           withdraw them before unlinking it.
         </p>
       ) : (
-        <CheckedForm rules={SETTINGS_POS_UNLINK_RULES} action={unlinkStoreFromPosAction} className="space-y-3">
+        <CheckedForm rules={SETTINGS_POS_UNLINK_RULES} action={unlinkStoreFromPosAction} className="space-y-4">
           <input type="hidden" name="storeId" value={row.storeId} />
           <p className="text-neutral-700 dark:text-neutral-300">
             Unlinking {store} from POS store {posStoreName}: from the next sales day you type in, {store}&apos;s sales are typed, not imported. The{' '}
@@ -374,20 +374,20 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
   const usedAtAStore = active.filter((o) => o.storesOn > 0).length;
   return (
     <details id="payment-options" open className="group scroll-mt-4 rounded-[20px] border border-surface-border bg-surface">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 [&::-webkit-details-marker]:hidden">
         <span className="font-medium">Payment options (all stores)</span>
         <span className="flex items-center gap-2">
           <Badge tone="success" label={`${usedAtAStore} of ${active.length} used at a store`} />
           <ChevronIcon className="size-4 text-muted transition group-open:rotate-180" />
         </span>
       </summary>
-      <div className="space-y-3 border-t border-surface-border px-4 py-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="space-y-4 border-t border-surface-border px-4 py-4 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="max-w-prose text-xs text-neutral-600 dark:text-neutral-400">
             One list for the whole company, so &quot;GCash&quot; is the same payment option at every store. Each store switches the ones it takes below, in its own card.
           </p>
           <FormModal trigger="+ Add payment option" title="Add a payment option" size="md">
-            <CheckedForm rules={SETTINGS_PAYMENT_OPTION_RULES} action={createPaymentOptionAction} autoComplete="off" className="space-y-3">
+            <CheckedForm rules={SETTINGS_PAYMENT_OPTION_RULES} action={createPaymentOptionAction} autoComplete="off" className="space-y-4">
               <FormGrid>
                 <Field label="Name" rule={SETTINGS_PAYMENT_OPTION_RULES.name}>
                   <Input {...nativeAttrs(SETTINGS_PAYMENT_OPTION_RULES.name)} placeholder="e.g. Maya" autoComplete="off" className="mt-1 w-full" />
@@ -483,11 +483,11 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
         )}
 
         {retired.length > 0 && (
-          <details className="rounded border border-neutral-200 p-3 dark:border-neutral-800">
+          <details className="rounded border border-neutral-200 p-4 dark:border-neutral-800">
             <summary className="cursor-pointer py-1 text-neutral-700 dark:text-neutral-300">Retired payment options ({retired.length})</summary>
-            <div className="mt-3 space-y-2">
+            <div className="mt-4 space-y-2">
               {retired.map((o) => (
-                <form key={o.id} action={setPaymentOptionStatusAction} className="flex flex-wrap items-center gap-3 opacity-70">
+                <form key={o.id} action={setPaymentOptionStatusAction} className="flex flex-wrap items-center gap-4 opacity-70">
                   <input type="hidden" name="paymentOptionId" value={o.id} />
                   <input type="hidden" name="status" value="active" />
                   <span>
@@ -532,7 +532,7 @@ function TendersSection({
     .filter((o) => o.status === 'active')
     .map((o) => ({ option: o, tender: t.tenders.find((x) => x.paymentOptionId === o.id) }));
   return (
-    <div className="space-y-3 border-t border-neutral-200 pt-3 text-sm dark:border-neutral-800">
+    <div className="space-y-4 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
       <h3 className="font-medium">Payment options at this store</h3>
 
       {t.accounts.length === 0 && (
@@ -562,20 +562,20 @@ function TendersSection({
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-neutral-200 text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-                  <th className="py-1 pr-3 font-medium">POS method</th>
-                  <th className="py-1 pr-3 font-medium">Tender</th>
-                  <th className="py-1 pr-3 font-medium">Kind</th>
-                  <th className="py-1 pr-3 font-medium">Money account</th>
+                  <th className="py-1 pr-4 font-medium">POS method</th>
+                  <th className="py-1 pr-4 font-medium">Tender</th>
+                  <th className="py-1 pr-4 font-medium">Kind</th>
+                  <th className="py-1 pr-4 font-medium">Money account</th>
                   <th className="py-1 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
                 {mapping.map((m, i) => (
                   <tr key={`${m.posMethod ?? ''}:${m.tenderId ?? ''}:${i}`} className="border-b border-neutral-100 dark:border-neutral-900">
-                    <td className="py-1 pr-3">{m.posMethod ?? '—'}</td>
-                    <td className="py-1 pr-3">{m.tenderName ?? '—'}</td>
-                    <td className="py-1 pr-3">{m.kind === 'cash' || m.kind === 'wallet' ? KIND_TEXT[m.kind] : '—'}</td>
-                    <td className="py-1 pr-3">{m.moneyAccountName ?? '—'}</td>
+                    <td className="py-1 pr-4">{m.posMethod ?? '—'}</td>
+                    <td className="py-1 pr-4">{m.tenderName ?? '—'}</td>
+                    <td className="py-1 pr-4">{m.kind === 'cash' || m.kind === 'wallet' ? KIND_TEXT[m.kind] : '—'}</td>
+                    <td className="py-1 pr-4">{m.moneyAccountName ?? '—'}</td>
                     <td className={m.status === 'mapped' ? 'py-1' : 'py-1 text-warning-ink'}>{m.statusText}</td>
                   </tr>
                 ))}
@@ -736,7 +736,7 @@ function SwitchOnForm({
   );
   return (
     <FormModal trigger="Switch on" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Switch on ${option.name}`} title={`Switch on ${option.name} — ${storeName}`} size="md">
-      <form action={switchOnPaymentOptionAction} autoComplete="off" className="space-y-3">
+      <form action={switchOnPaymentOptionAction} autoComplete="off" className="space-y-4">
         {fields}
         <DialogActions>
           <Button type="submit" variant="primary">

@@ -14,7 +14,7 @@ import type { TableView } from './lib';
  */
 function RetiredChips({ tables }: { tables: TableView[] }) {
   return (
-    <ul className="flex flex-wrap gap-1.5" aria-label="Retired table numbers">
+    <ul className="flex flex-wrap gap-2" aria-label="Retired table numbers">
       {[...tables].sort((a, b) => a.number - b.number).map((t) => (
         <li key={t.id} data-table className="inline-flex min-w-9 items-center justify-center rounded-full border border-dashed border-surface-border px-2 py-0.5 text-sm tabular-nums text-muted line-through">
           {t.number}
@@ -26,7 +26,7 @@ function RetiredChips({ tables }: { tables: TableView[] }) {
 
 function TableRow({ table, storeId, canManage }: { table: TableView; storeId: string; canManage: boolean }) {
   return (
-    <li data-table className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
+    <li data-table className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2">
       <span className="w-14 shrink-0 text-lg font-semibold tabular-nums">{table.number}</span>
       {canManage ? (
         <>
@@ -77,8 +77,8 @@ export function TablesSection({
 }) {
   const sorted = [...active].sort((a, b) => a.number - b.number);
   return (
-    <section data-tables className="space-y-3 rounded-lg border border-surface-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section data-tables className="space-y-4 rounded-lg border border-surface-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h3 className="font-medium">
           Tables <span className="font-normal text-muted">({active.length})</span>
         </h3>
@@ -86,7 +86,7 @@ export function TablesSection({
           <div className="flex flex-wrap items-center gap-2">
             {active.length > 0 && (
               <FormModal trigger="Retire a table" triggerIcon={null} triggerVariant="secondary" title="Retire a table" size="sm">
-                <form action={retireTableAction} className="space-y-3 text-sm">
+                <form action={retireTableAction} className="space-y-4 text-sm">
                   <input type="hidden" name="storeId" value={store.id} />
                   <label className="flex flex-col gap-1">
                     <span>Table</span>
@@ -107,7 +107,7 @@ export function TablesSection({
               </FormModal>
             )}
             <FormModal trigger="+ Add tables" title="Add tables" size="sm">
-              <CheckedForm rules={POS_TABLE_ADD_RULES} action={addTablesAction} className="space-y-3 text-sm">
+              <CheckedForm rules={POS_TABLE_ADD_RULES} action={addTablesAction} className="space-y-4 text-sm">
                 <input type="hidden" name="storeId" value={store.id} />
                 <FormGrid layout="fields">
                   <Field label="Table number, or a range" width="short" rule={POS_TABLE_ADD_RULES.numbers}>

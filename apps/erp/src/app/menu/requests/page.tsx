@@ -75,12 +75,12 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
   const showAnyway = Boolean(sp.warning) && one('name') !== '';
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <PageHeader title="Item requests" description={<>
             Ask for an item that is not on the menu yet. We check the name against what is already there first, so the same dish is not
             added twice. The head office adds the item or tells you why not.
           </>} actions={
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Link href="/menu" className={NAV_LINK}>
             Back to the menu
           </Link>
@@ -91,7 +91,7 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
               size="md"
               defaultOpen={typed?.kind === 'typed'}
             >
-              <CheckedForm rules={MENU_REQUEST_RULES} action={submitItemRequestAction} className="space-y-3">
+              <CheckedForm rules={MENU_REQUEST_RULES} action={submitItemRequestAction} className="space-y-4">
               <FormGrid>
                 <Field label="For store" className="text-sm">
                   <Select name="storeId" defaultValue={one('storeId') || stores[0]?.id} className="w-full">
@@ -141,13 +141,13 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
       {resolver && (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">{queue.length > 0 ? `Waiting for a decision (${queue.length})` : 'Waiting for a decision'}</h2>
           {queue.length === 0 && <p className="text-sm text-muted">Nothing is waiting.</p>}
           {queue.map((q) => {
             const matches = likely.get(q.id) ?? [];
             return (
-              <div key={q.id} className="space-y-2 border-t border-surface-border pt-3 first:border-t-0 first:pt-0">
+              <div key={q.id} className="space-y-2 border-t border-surface-border pt-4 first:border-t-0 first:pt-0">
                 <p className="text-sm">
                   <span className="font-medium">{q.name}</span>
                   {` - ${TYPE_LABEL[q.itemType] ?? q.itemType}, asked by ${q.requesterName} for ${q.storeName}.`}
@@ -201,18 +201,18 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
       )}
 
       {stores.length === 0 && (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Request an item</h2>
           <p className="text-sm text-muted">You are not assigned to any store, so you cannot send a request.</p>
         </section>
       )}
 
-      <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+      <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Your requests</h2>
         {mine.length === 0 && <p className="text-sm text-muted">You have not asked for anything yet.</p>}
         <ul className="divide-y divide-surface-border">
           {mine.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <li key={r.id} className="flex flex-wrap items-center gap-4 py-2 text-sm">
               <span className="font-medium">{r.name}</span>
               <span className="text-muted">{`${TYPE_LABEL[r.itemType] ?? r.itemType}, ${r.storeName}`}</span>
               <Badge status={r.status} />

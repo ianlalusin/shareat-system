@@ -153,7 +153,7 @@ export default async function WastageMonitorSettingsPage({
         </FormGrid>
       </EditableRecord> ) : (
         /* No Monitor saved yet: an ADD, rendered open with a Save button (A6 rule 1). */
-        <form action={setWastageMonitorAction} className="space-y-3">
+        <form action={setWastageMonitorAction} className="space-y-4">
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="personLabel" value="" />
           <FormGrid className="text-sm">

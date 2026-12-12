@@ -30,7 +30,7 @@ export const metadata = { title: 'User access — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 /** One bordered card; every block on this screen uses it so they read as one system. */
-const SECTION = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const SECTION = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 
 export default async function UserAccessPage({
   params,
@@ -103,7 +103,7 @@ export default async function UserAccessPage({
       <FlashBanner flash={sp} />
 
       {approvalCap.capped && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Administrator-PIN approvals</h2>
           <p className="text-sm text-warning-ink">
             Capped since {approvalCap.cappedAt ? formatBusinessDateTime(approvalCap.cappedAt) : 'earlier today'}. Too many wrong
@@ -134,7 +134,7 @@ export default async function UserAccessPage({
               </p>
             ) : (
               <>
-                <CheckedForm rules={ADMIN_ASSIGN_ROLE_RULES} action={assignRoleAction} className="flex flex-wrap items-end gap-3">
+                <CheckedForm rules={ADMIN_ASSIGN_ROLE_RULES} action={assignRoleAction} className="flex flex-wrap items-end gap-4">
                   <input type="hidden" name="personId" value={personId} />
                   <Field label="Role" rule={ADMIN_ASSIGN_ROLE_RULES.role} className="flex-1">
                     <Select {...nativeAttrs(ADMIN_ASSIGN_ROLE_RULES.role)} defaultValue={person.role ?? ''} className="w-full">
@@ -286,7 +286,7 @@ export default async function UserAccessPage({
                           <CheckedForm
                             rules={ADMIN_UNLINK_RULES}
                             action={unlinkCredentialAction}
-                            className="mt-3 flex flex-wrap items-end gap-2"
+                            className="mt-4 flex flex-wrap items-end gap-2"
                           >
                             <input type="hidden" name="personId" value={personId} />
                             <input type="hidden" name="credentialId" value={c.id} />

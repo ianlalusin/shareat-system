@@ -92,7 +92,7 @@ function LiveMode({ p, children }: { p: ItemPricingFieldsProps; children: (mode:
   const needsBasis = mode !== 'fixed';
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {children(mode)}
       <p aria-live="polite" className="text-sm text-neutral-700 dark:text-neutral-300">
         {needsBasis && p.basis === null

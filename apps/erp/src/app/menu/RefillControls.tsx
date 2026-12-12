@@ -84,7 +84,7 @@ export function EditRefillWindow({ storeName, refill, flavourChoices, canManage,
   const [open, setOpen] = useState(defaultOpen);
   return (
     <>
-      <Button type="button" variant="secondary" icon={null} className="max-sm:px-3" aria-label={`Edit ${refill.name}`} data-edit-for={refill.itemId} onClick={() => setOpen(true)}>
+      <Button type="button" variant="secondary" icon={null} className="max-sm:px-4" aria-label={`Edit ${refill.name}`} data-edit-for={refill.itemId} onClick={() => setOpen(true)}>
         Edit
       </Button>
       {/* Mounted only while open, so every opening starts from what the page now holds. */}
@@ -137,12 +137,12 @@ function Window({ storeName, refill, flavourChoices, canManage, onClose }: Omit<
         </>
       }
     >
-      <div className="space-y-3">
+      <div className="space-y-4">
         <NeedsSetupBox problems={refill.problems} />
         {refill.isSide ? (
           <p className="text-sm text-muted">An other refill has no flavours. Untick Other refill on its row if it should.</p>
         ) : (
-          <fieldset id="refill-flavours" className="rounded-[12px] border border-surface-border p-3">
+          <fieldset id="refill-flavours" className="rounded-[12px] border border-surface-border p-4">
             <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
               Allowed flavours
               <span className="rounded-full bg-info-soft px-2 py-0.5 text-xs font-semibold text-info">Same at every store</span>

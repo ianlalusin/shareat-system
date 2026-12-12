@@ -171,7 +171,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
               header: 'Threshold',
               cell: (item) =>
                 thresholdByItem.has(item.id) ? (
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <span className="tabular-nums">{thresholdByItem.get(item.id)}</span>
                     <EditableRecord
                       action={setThresholdAction}

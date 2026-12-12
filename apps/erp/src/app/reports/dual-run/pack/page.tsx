@@ -62,7 +62,7 @@ export default async function DualRunPackPage({ searchParams }: { searchParams: 
         </p>
       </div>
 
-      <form method="GET" action="/reports/dual-run/pack" className="flex flex-wrap items-end gap-3 text-sm print:hidden">
+      <form method="GET" action="/reports/dual-run/pack" className="flex flex-wrap items-end gap-4 text-sm print:hidden">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted">From (a Monday)</span>
           <Input type="date" name="from" defaultValue={from} />
@@ -91,7 +91,7 @@ export default async function DualRunPackPage({ searchParams }: { searchParams: 
           Needs {pack.minTotalDays} in total and {pack.minStoreDays} per store.
         </p>
         {pack.reasons.length > 0 ? (
-          <ul className="mt-2 list-disc pl-5 text-sm">
+          <ul className="mt-2 list-disc pl-4 text-sm">
             {pack.reasons.map((r) => (
               <li key={r}>{r}</li>
             ))}
@@ -139,7 +139,7 @@ export default async function DualRunPackPage({ searchParams }: { searchParams: 
       {pack.noData.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">No data (not counted)</h2>
-          <ul className="list-disc pl-5 text-sm">
+          <ul className="list-disc pl-4 text-sm">
             {pack.noData.map((w) => (
               <li key={`${w.storeId}|${w.weekStart}`}>
                 {nameOf(w.storeId)} · {formatBusinessDayLong(w.weekStart)}
@@ -153,7 +153,7 @@ export default async function DualRunPackPage({ searchParams }: { searchParams: 
         <section className="flex flex-col gap-2">
           <h2 className="text-lg font-semibold">Re-run compare</h2>
           <p className="text-sm text-muted">A disposition was recorded after these reports were made. It counts only after a fresh extract and compare.</p>
-          <ul className="list-disc pl-5 text-sm">
+          <ul className="list-disc pl-4 text-sm">
             {pack.stale.map((w) => (
               <li key={`${w.storeId}|${w.weekStart}`}>
                 {nameOf(w.storeId)} · {formatBusinessDayLong(w.weekStart)}

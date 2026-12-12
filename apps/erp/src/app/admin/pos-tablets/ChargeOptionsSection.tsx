@@ -28,8 +28,8 @@ export function ChargeOptionsSection({
   const retired = options.filter((o) => o.status === 'retired');
   const used = active.filter((o) => o.storesOn > 0).length;
   return (
-    <section data-charge-options className="space-y-3 rounded-lg border border-surface-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section data-charge-options className="space-y-4 rounded-lg border border-surface-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-medium">
           Charges (all stores){' '}
           <span className="ml-1 inline-flex rounded-full bg-canvas px-2 py-0.5 text-xs font-normal text-muted">
@@ -38,7 +38,7 @@ export function ChargeOptionsSection({
         </h2>
         {canManage && (
           <FormModal trigger="+ Add charge" title="Add a charge for all stores" size="md">
-            <CheckedForm rules={POS_CHARGE_RULES} action={createChargeOptionAction} className="space-y-3 text-sm">
+            <CheckedForm rules={POS_CHARGE_RULES} action={createChargeOptionAction} className="space-y-4 text-sm">
               <input type="hidden" name="storeId" value={storeId} />
               <FormGrid layout="fields">
                 <Field label="Name (up to 40 letters)" width="name" rule={POS_CHARGE_RULES.name}>

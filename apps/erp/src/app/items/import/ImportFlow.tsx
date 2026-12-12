@@ -24,8 +24,8 @@ export function ImportFlow({ check }: { readonly check: (formData: FormData) => 
   }
 
   return (
-    <div className="space-y-6">
-      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
+    <div className="space-y-4">
+      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-4">
         <CsvFileInput name="file" label="CSV file" />
         <Button type="submit" disabled={pending}>
           Check the file

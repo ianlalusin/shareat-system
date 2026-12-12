@@ -85,7 +85,7 @@ export function FallbackOrder({ cards }: { cards: OrderCard[] }) {
                 if (el) els.current.set(k, el);
                 else els.current.delete(k);
               }}
-              className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-surface p-3 ${lifted === k ? 'border-ink shadow-lg' : 'border-surface-border'}`}
+              className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-surface p-4 ${lifted === k ? 'border-ink shadow-lg' : 'border-surface-border'}`}
             >
               <button type="button" className={GRIP} aria-label={`Drag ${c.label} to change its place in the order`} onPointerDown={(e) => down(e, k)}>
                 <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor" aria-hidden="true" focusable="false">

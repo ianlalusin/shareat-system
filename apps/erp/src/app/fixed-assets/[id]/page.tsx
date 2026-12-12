@@ -91,7 +91,7 @@ export default async function AssetDetailPage({
           <a data-screen-return href={`/fixed-assets?${carry.toString()}`} className={NAV_LINK}>
             Fixed assets
           </a>
-          <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold">
+          <h1 className="mt-1 flex flex-wrap items-center gap-4 text-2xl font-semibold">
             {asset.name}
             <Badge status={asset.status} />
             {asset.needsReview && (
@@ -156,7 +156,7 @@ export default async function AssetDetailPage({
                       {...nativeAttrs(ASSET_TERMS_RULES.usefulLifeMonths)}
                       id={ASSET_EDIT_FIELD_IDS.usefulLifeMonths}
                       defaultValue={asset.usefulLifeMonths}
-                      className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                      className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                     />
                   </Field>
                   <Field label="Interval" size="S">
@@ -277,7 +277,7 @@ export default async function AssetDetailPage({
         )}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2 min-[1440px]:grid-cols-1">
+      <div className="grid gap-4 lg:grid-cols-2 min-[1440px]:grid-cols-1">
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Depreciation terms</h2>
           <dl className="space-y-2 text-sm">
@@ -294,7 +294,7 @@ export default async function AssetDetailPage({
 
         <section className="space-y-4">
           <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-            <h2 className="mb-3 font-medium">Schedule</h2>
+            <h2 className="mb-4 font-medium">Schedule</h2>
             {schedule.length === 0 ? (
               <p className="text-sm text-neutral-500 dark:text-neutral-400">
                 {isHeld
@@ -306,9 +306,9 @@ export default async function AssetDetailPage({
                 <table className="w-full border-collapse text-sm">
                   <thead className="sticky top-0 bg-surface">
                     <tr className="border-b border-neutral-200 text-left dark:border-neutral-800">
-                      <th className="px-2 py-1.5 font-medium">Period</th>
-                      <th className="px-2 py-1.5 text-right font-medium">Charge</th>
-                      <th className="px-2 py-1.5 font-medium">Posted</th>
+                      <th className="px-2 py-2 font-medium">Period</th>
+                      <th className="px-2 py-2 text-right font-medium">Charge</th>
+                      <th className="px-2 py-2 font-medium">Posted</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -317,11 +317,11 @@ export default async function AssetDetailPage({
                         key={p.period}
                         className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                       >
-                        <td className="px-2 py-1.5 font-mono text-xs">{p.period}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">
+                        <td className="px-2 py-2 font-mono text-xs">{p.period}</td>
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {formatMoney(p.amount)}
                         </td>
-                        <td className="px-2 py-1.5 text-xs">
+                        <td className="px-2 py-2 text-xs">
                           {postedSet.has(p.period) ? (
                             <span className="text-success">Posted</span>
                           ) : (
@@ -337,14 +337,14 @@ export default async function AssetDetailPage({
           </div>
 
           {isActive && (
-            <section className="space-y-3 rounded-lg border border-danger p-4">
+            <section className="space-y-4 rounded-lg border border-danger p-4">
               <h2 className="font-medium text-danger">Dispose / write off</h2>
               <p className="text-sm text-neutral-600 dark:text-neutral-400">
                 Removes this asset from the books and records its remaining value of{' '}
                 <strong>{formatMoney(bookValue)}</strong> as a loss. Use it for an asset that was
                 scrapped or given away. Selling it for money is not handled here.
               </p>
-              <CheckedForm rules={ASSET_DISPOSE_RULES} action={disposeAssetAction} className="space-y-3">
+              <CheckedForm rules={ASSET_DISPOSE_RULES} action={disposeAssetAction} className="space-y-4">
                 <input type="hidden" name="assetId" value={asset.id} />
                 <input type="hidden" name="filterStore" value={sp.store ?? ''} />
                 <FormGrid>

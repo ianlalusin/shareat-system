@@ -47,7 +47,7 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
 
   if (appCheck === 'browser' && !useAnyway) {
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <Banner tone="warning">{APP_CHECK_LINE.browser}</Banner>
         <button
           type="button"
@@ -61,7 +61,7 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
   }
 
   return (
-    <CheckedForm rules={TABLET_SETUP_RULES} action={setUpTabletAction} className="space-y-5 text-sm">
+    <CheckedForm rules={TABLET_SETUP_RULES} action={setUpTabletAction} className="space-y-4 text-sm">
       <PendingSalesFence>
         <p className="text-xs text-neutral-500 dark:text-neutral-400">{APP_CHECK_LINE[appCheck]}</p>
 
@@ -83,7 +83,7 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
         <div className="space-y-2">
           <p className="text-xs font-medium text-neutral-500 dark:text-neutral-400">What it is for</p>
           <input type="hidden" name="job" value="cashier" />
-          <div className="flex min-h-11 items-center gap-3 rounded-lg border-2 border-neutral-900 p-3 dark:border-neutral-100" aria-label="Cashier, selected">
+          <div className="flex min-h-11 items-center gap-2 rounded-lg border-2 border-neutral-900 p-4 dark:border-neutral-100" aria-label="Cashier, selected">
             <span>
               <span className="block font-medium">Cashier</span>
               <span className="block text-xs text-neutral-500 dark:text-neutral-400">Sell and print receipts</span>
@@ -104,10 +104,10 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
           </Field>
         ) : null}
 
-        <div className={`rounded-lg border p-3 ${replacing ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}>
+        <div className={`rounded-lg border p-4 ${replacing ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/30' : 'border-neutral-300 dark:border-neutral-700'}`}>
           <p>{summarySentence(store, replacing)}</p>
           {replacing ? (
-            <div className="mt-3">
+            <div className="mt-4">
               <Field label={`Type "${replacing.label}" to replace it`} width="name">
                 <Input name="replaceConfirm" autoComplete="off" />
               </Field>

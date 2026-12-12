@@ -120,7 +120,7 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
         </>
       }
     >
-      <div className="space-y-3 text-sm">
+      <div className="space-y-4 text-sm">
         <Select aria-label="How the online price follows the store price" value={kind} onChange={(e) => setKind(options.find((k) => k.value === e.target.value)?.value ?? 'same')} className="w-full">
           {options.map((k) => (
             <option key={k.value} value={k.value}>
@@ -147,7 +147,7 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
               value={value}
               onChange={(e) => setValue(e.target.value)}
               data-erp-control="single"
-              className="min-h-11 w-full max-w-24 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="min-h-11 w-full max-w-24 rounded-[12px] border border-field-border bg-field px-4 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
           </div>
         )}
@@ -329,7 +329,7 @@ export function BatchBar({ storeId, rows, lockedBecause }: { storeId: string; ro
     );
   };
   return (
-    <section aria-label="Online price for the ticked items" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-3 shadow-lg max-sm:bottom-20">
+    <section aria-label="Online price for the ticked items" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-4 shadow-lg max-sm:bottom-20">
       {ticked.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -363,7 +363,7 @@ export function BatchBar({ storeId, rows, lockedBecause }: { storeId: string; ro
               value={value}
               onChange={(e) => setValue(e.target.value)}
               data-erp-control="single"
-              className="min-h-11 w-full max-w-20 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="min-h-11 w-full max-w-20 rounded-[12px] border border-field-border bg-field px-4 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
             />
             <Button type="button" variant="primary" icon={null} disabled={pending || blocked !== null} title={blocked ?? undefined} onClick={apply}>
               Apply

@@ -16,7 +16,7 @@ import { createMoneyTransferAction } from './actions';
 
 // The picker draws its own <select>, so it takes the kit's field tokens as a class string.
 const PICKER_SELECT =
-  'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 
 function Field({ label, hint, rule, className, children }: { label: React.ReactNode; hint?: string; rule?: FieldRule; className?: string; children: React.ReactNode }) {
   const body = (
@@ -75,7 +75,7 @@ export function RecordTransferForm({
           <input
             {...nativeAttrs(TRANSFER_RECORD_RULES.amountOut)}
             placeholder="0.00"
-            className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+            className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
           />
         </Field>
         <Field label="Amount that arrived" hint="Leave blank if nothing was deducted — the usual case" rule={TRANSFER_RECORD_RULES.amountIn}>

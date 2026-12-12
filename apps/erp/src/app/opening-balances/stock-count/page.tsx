@@ -132,7 +132,7 @@ export default async function CountPage({
       )}
 
       {/* Stays in view while the list scrolls. A phone has its own sticky top bar (h-14); from md the page owns the top edge. */}
-      <div className="sticky top-14 z-20 -mx-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-surface-border bg-canvas px-4 py-2 text-sm md:top-0 md:-mx-6 md:px-6">
+      <div className="sticky top-14 z-20 -mx-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-surface-border bg-canvas px-4 py-2 text-sm md:top-0 md:px-4">
         <p className="text-ink">
           <span className="font-semibold">Counted {countedN} of {allRows.length} items in {room.name}.</span>{' '}
           <Link href={`/opening-balances/stock-count/sheet?store=${storeId}&room=${roomId}`} className={ACTION_LINK}>
@@ -145,7 +145,7 @@ export default async function CountPage({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <SectionTabs
           label="Items shown"
           current={filterHref(onlyMissing)}
@@ -261,7 +261,7 @@ export default async function CountPage({
                         {onlyMissing && <input type="hidden" name="show" value="uncounted" />}
                         {/* From md up the cells sit under their column headers (the header is the visible label; the label is read aloud). A phone stacks them with the labels showing. */}
                         <div className="flex flex-col gap-2 md:grid md:grid-cols-[11rem_11rem_9rem_9rem] md:gap-0">
-                          <div className="md:px-3 md:py-2 lg:py-1.5">
+                          <div className="md:px-4 md:py-2 lg:py-2">
                             <Field
                               label={`Quantity (${r.baseUnit})`}
                               width="full"
@@ -271,11 +271,11 @@ export default async function CountPage({
                               <input
                                 {...nativeAttrs(CUTOVER_COUNT_RULES.quantity)}
                                 aria-label={`Quantity (${r.baseUnit}) of ${r.name}`}
-                                className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm"
+                                className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm"
                               />
                             </Field>
                           </div>
-                          <div className="md:px-3 md:py-2 lg:py-1.5">
+                          <div className="md:px-4 md:py-2 lg:py-2">
                             <Field
                               label={`Cost per ${r.baseUnit}`}
                               width="full"
@@ -286,12 +286,12 @@ export default async function CountPage({
                                 {...nativeAttrs(CUTOVER_COUNT_RULES.unitCost)}
                                 aria-label={`Cost per ${r.baseUnit} of ${r.name}`}
                                 inputMode="decimal"
-                                className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm"
+                                className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm"
                               />
                             </Field>
                           </div>
-                          <div className="hidden text-muted md:flex md:items-center md:justify-end md:px-3">—</div>
-                          <div className="md:px-3 md:py-2 lg:py-1.5">
+                          <div className="hidden text-muted md:flex md:items-center md:justify-end md:px-4">—</div>
+                          <div className="md:px-4 md:py-2 lg:py-2">
                             <Button type="submit" variant="primary">
                               Save
                             </Button>
@@ -329,7 +329,7 @@ export default async function CountPage({
                             <input
                               {...nativeAttrs(CUTOVER_COUNT_RULES.quantity)}
                               defaultValue={r.quantity}
-                              className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm"
+                              className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm"
                             />
                           </Field>
                           <Field label={`Cost per ${r.baseUnit}`} rule={CUTOVER_COUNT_RULES.unitCost}>
@@ -337,7 +337,7 @@ export default async function CountPage({
                               {...nativeAttrs(CUTOVER_COUNT_RULES.unitCost)}
                               inputMode="decimal"
                               defaultValue={r.unitCost ?? ''}
-                              className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm"
+                              className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm"
                             />
                           </Field>
                         </FormGrid>

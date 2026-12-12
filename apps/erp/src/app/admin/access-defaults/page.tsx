@@ -91,7 +91,7 @@ export default async function AccessDefaultsPage({
   const CHIP_OFF = 'inline-flex min-h-11 items-center rounded-full border border-surface-border bg-canvas px-4 text-sm font-medium';
 
   return (
-    <Page density="wide" className="space-y-6">
+    <Page density="wide" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Position access defaults</h1>
         <PageDescription>
@@ -191,7 +191,7 @@ export default async function AccessDefaultsPage({
             position made for one store is never copied. This is a one-time copy: the two stores do
             not stay in sync afterwards.
           </p>
-          <CheckedForm rules={ADMIN_COPY_DEFAULTS_RULES} action={copyDefaultsAction} className="flex flex-wrap items-end gap-3">
+          <CheckedForm rules={ADMIN_COPY_DEFAULTS_RULES} action={copyDefaultsAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="storeId" value={storeId} />
             <Field label="From" rule={ADMIN_COPY_DEFAULTS_RULES.sourceStoreId}>
               <Select {...nativeAttrs(ADMIN_COPY_DEFAULTS_RULES.sourceStoreId)}>

@@ -135,7 +135,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
 
       <FlashBanner flash={sp} />
 
-      <FilterRow className="mt-6">
+      <FilterRow className="mt-4">
         <label className="text-sm">
           <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
           <Select name="store" defaultValue={storeId} className="mt-1">
@@ -164,13 +164,13 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
         </section>
       )}
 
-      <h2 className="mt-10 text-lg font-medium">Returnable lines</h2>
+      <h2 className="mt-8 text-lg font-medium">Returnable lines</h2>
       {returnableLines.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">
           Nothing dispatched at this store has any quantity left to return.
         </p>
       ) : (
-        <table className="mt-3 w-full border-collapse text-sm">
+        <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
               <th className="py-2 pr-4 font-medium">Customer</th>
@@ -225,11 +225,11 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
         </table>
       )}
 
-      <h2 className="mt-10 text-lg font-medium">Recent</h2>
+      <h2 className="mt-8 text-lg font-medium">Recent</h2>
       {recent.length === 0 ? (
         <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">No returns recorded yet at this store.</p>
       ) : (
-        <table className="mt-3 w-full border-collapse text-sm">
+        <table className="mt-4 w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
               <th className="py-2 pr-4 font-medium">Date</th>

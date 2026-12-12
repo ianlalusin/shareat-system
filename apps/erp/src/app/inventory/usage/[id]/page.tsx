@@ -73,24 +73,24 @@ export default async function UsageRecordPage({
         <table className="w-full min-w-[480px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-              <th className="px-3 py-2 font-medium">Item</th>
-              <th className="px-3 py-2 text-right font-medium">Quantity</th>
-              <th className="px-3 py-2 text-right font-medium">On hand in {locationName}</th>
+              <th className="px-4 py-2 font-medium">Item</th>
+              <th className="px-4 py-2 text-right font-medium">Quantity</th>
+              <th className="px-4 py-2 text-right font-medium">On hand in {locationName}</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((l) => (
               <LinkRow key={l.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                <td className="px-3 py-2">
+                <td className="px-4 py-2">
                   <RowLink href={`/items/${l.itemId}`}>
                     {l.itemName}
                   </RowLink>
                   <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                <td className="px-4 py-2 text-right tabular-nums">
                   {l.quantity} {l.baseUnit}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums text-neutral-500">
+                <td className="px-4 py-2 text-right tabular-nums text-neutral-500">
                   {l.onHand} {l.baseUnit}
                 </td>
               </LinkRow>
@@ -102,7 +102,7 @@ export default async function UsageRecordPage({
       {canPost && (
         <form
           action={postUsageAction}
-          className="flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
+          className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
         >
           <input type="hidden" name="recordId" value={record.id} />
           <div className="grow">
@@ -119,7 +119,7 @@ export default async function UsageRecordPage({
       )}
 
       {canDeleteDraft && (
-        <form action={deleteUsageDraftAction} className="flex items-center gap-3">
+        <form action={deleteUsageDraftAction} className="flex items-center gap-2">
           <input type="hidden" name="recordId" value={record.id} />
           <input type="hidden" name="storeId" value={record.storeId} />
           <Button type="submit" variant="danger">
@@ -130,7 +130,7 @@ export default async function UsageRecordPage({
       )}
 
       {(record.status === 'posted' || record.status === 'void') && (
-        <dl className="grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
+        <dl className="grid gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
           <dt className="text-neutral-500 dark:text-neutral-400">Posted</dt>
           <dd>{when(record.postedAt)}</dd>
           {record.status === 'void' && (
@@ -145,7 +145,7 @@ export default async function UsageRecordPage({
       )}
 
       {canVoid && (
-        <CheckedForm rules={INVENTORY_USAGE_VOID_RULES} action={voidUsageAction} className="flex flex-wrap items-end gap-3">
+        <CheckedForm rules={INVENTORY_USAGE_VOID_RULES} action={voidUsageAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="recordId" value={record.id} />
           <Field label="Void — say why" className="flex min-w-0 grow flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400" rule={INVENTORY_USAGE_VOID_RULES.reason}>
             <Input {...nativeAttrs(INVENTORY_USAGE_VOID_RULES.reason)} placeholder="reason" className="w-full" />

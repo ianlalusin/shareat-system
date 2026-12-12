@@ -161,7 +161,7 @@ export default async function SalesChannelsSettingsPage({
         </Banner>
       )}
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         <DataTable
           label="Sales channels"
           rows={active}
@@ -241,7 +241,7 @@ export default async function SalesChannelsSettingsPage({
         />
 
         {retired.length > 0 && (
-          <section className="space-y-3">
+          <section className="space-y-4">
             <h2 className="font-medium">Retired</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
               Not offered on new sales days. Still shown on everything already recorded. A channel is
@@ -249,7 +249,7 @@ export default async function SalesChannelsSettingsPage({
             </p>
             <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
               {retired.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm">
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-4 px-4 py-2 text-sm">
                   <div className="min-w-0">
                     <span className="font-medium">{c.name}</span>{' '}
                     <span className="text-neutral-600 dark:text-neutral-400">
@@ -405,7 +405,7 @@ function StoreCodeForm({ channel, storeId, inline }: { channel: SalesChannelAdmi
   const platform = channel.platform;
   return (
     <div className={inline ? 'min-w-0' : 'mt-4 border-t border-neutral-200 pt-4 dark:border-neutral-800'}>
-      <CheckedForm rules={SETTINGS_PLATFORM_CODE_RULES} action={setPlatformCodeAction} className="space-y-3 text-sm">
+      <CheckedForm rules={SETTINGS_PLATFORM_CODE_RULES} action={setPlatformCodeAction} className="space-y-4 text-sm">
         <input type="hidden" name="storeId" value={storeId} />
         <input type="hidden" name="channelId" value={channel.id} />
         {platform ? (
@@ -419,7 +419,7 @@ function StoreCodeForm({ channel, storeId, inline }: { channel: SalesChannelAdmi
             </div>
           </fieldset>
         )}
-        <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-wrap items-end gap-4">
           <Field
             label={platform ? CODE_LABEL[platform] : 'Store code from the platform’s statements'}
             rule={SETTINGS_PLATFORM_CODE_RULES.code}
@@ -576,7 +576,7 @@ function Radio({
   detail: string;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-neutral-200 p-3 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
+    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-neutral-200 p-4 hover:bg-neutral-50 dark:border-neutral-800 dark:hover:bg-neutral-900">
       <input
         type="radio"
         name={field}

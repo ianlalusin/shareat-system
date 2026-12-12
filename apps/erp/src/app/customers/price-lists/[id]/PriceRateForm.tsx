@@ -27,7 +27,7 @@ const NAMES = ['itemId', 'pricingMode', 'markupAmount', 'markupPercent'] as cons
 /** The form: ONE ruled record, so every control below sits lexically inside its own `rules` (T-440 S2 G2). */
 export function PriceRateForm({ listId, items }: { listId: string; items: RateItemOption[] }) {
   return (
-    <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-3">
+    <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-4">
       <input type="hidden" name="priceListId" value={listId} />
       <LiveMode>
         {(mode) => (
@@ -87,7 +87,7 @@ function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
   const preview = useLookupCheck(previewListRateAction, inputs);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {children(mode)}
       {mode !== 'fixed' && (
         <p aria-live="polite" className="text-sm text-neutral-700 dark:text-neutral-300">

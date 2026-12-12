@@ -29,7 +29,7 @@ export default async function FranchiseAccessLogPage({ searchParams }: { searchP
   const rows = await withActorPrincipal(actor.orgId, actor.personId, (tx) => listFranchiseAccessLog(tx, actor, { what, limit: 200 }));
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Who looked at our data</h1>
         <PageDescription className="mt-1">

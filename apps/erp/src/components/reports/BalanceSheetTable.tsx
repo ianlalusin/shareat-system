@@ -29,7 +29,7 @@ function LineRows({ lines, filter }: { lines: BalanceSheetTableLine[]; filter: D
   if (lines.length === 0) {
     return (
       <tr>
-        <td className="px-3 py-1.5 pl-8 text-neutral-500 dark:text-neutral-400" colSpan={2}>
+        <td className="px-4 py-2 pl-8 text-neutral-500 dark:text-neutral-400" colSpan={2}>
           (none)
         </td>
       </tr>
@@ -39,7 +39,7 @@ function LineRows({ lines, filter }: { lines: BalanceSheetTableLine[]; filter: D
     <>
       {lines.map((line) => (
         <tr key={line.accountId ?? line.accountName}>
-          <td className="px-3 py-1.5 pl-8 text-neutral-600 dark:text-neutral-400">
+          <td className="px-4 py-2 pl-8 text-neutral-600 dark:text-neutral-400">
             {line.accountCode ? (
               <span className="mr-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">{line.accountCode}</span>
             ) : null}
@@ -61,7 +61,7 @@ function LineRows({ lines, filter }: { lines: BalanceSheetTableLine[]; filter: D
               line.accountName
             )}
           </td>
-          <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
+          <td className="px-4 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
             {formatMoney(line.amount)}
           </td>
         </tr>
@@ -73,8 +73,8 @@ function LineRows({ lines, filter }: { lines: BalanceSheetTableLine[]; filter: D
 function SectionTotal({ label, amount }: { label: string; amount: Money }) {
   return (
     <tr className="border-y border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-      <td className="px-3 py-2">{label}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{formatMoney(amount)}</td>
+      <td className="px-4 py-2">{label}</td>
+      <td className="px-4 py-2 text-right tabular-nums">{formatMoney(amount)}</td>
     </tr>
   );
 }
@@ -82,7 +82,7 @@ function SectionTotal({ label, amount }: { label: string; amount: Money }) {
 function SectionHeading({ label }: { label: string }) {
   return (
     <tr className="bg-neutral-50 dark:bg-neutral-900">
-      <td className="px-3 py-2 font-semibold" colSpan={2}>
+      <td className="px-4 py-2 font-semibold" colSpan={2}>
         {label}
       </td>
     </tr>

@@ -80,7 +80,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
         actions={
           locations.length === 0 || cookNeedsRecipe ? null : (
           <FormModal trigger="+ New production record" title={`New production record — ${KIND_LABEL[kind]}`} size="lg">
-          <CheckedForm rules={INVENTORY_PRODUCTION_RULES} action={saveProductionDraftAction} className="mt-3 space-y-4">
+          <CheckedForm rules={INVENTORY_PRODUCTION_RULES} action={saveProductionDraftAction} className="mt-4 space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <input type="hidden" name="tab" value={tab} />
             <input type="hidden" name="kind" value={kind} />
@@ -181,7 +181,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
           .
         </Banner>
       ) : (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <h2 className="text-sm font-medium">New record</h2>
           <nav className="flex flex-wrap gap-2 text-sm" aria-label="Kind of record">
             {KINDS.map((k) => (

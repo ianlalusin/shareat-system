@@ -21,7 +21,7 @@ export function MoreLine({ text, children }: { text: string; children?: ReactNod
           {open ? 'Less' : 'More'}
         </button>
       </div>
-      <div id={`${id}-more`} hidden={!open} className="mt-2 space-y-3">
+      <div id={`${id}-more`} hidden={!open} className="mt-2 space-y-4">
         {children}
       </div>
     </div>

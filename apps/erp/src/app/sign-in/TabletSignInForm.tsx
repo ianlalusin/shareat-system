@@ -60,7 +60,7 @@ export function TabletSignInForm({ next, label }: { next: string; label: string 
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <form action={signInWithTabletPinAction} onSubmit={makeVerifierThenSubmit} className="space-y-4 text-sm">
         <p className="text-sm font-medium">{label}</p>
         <input type="hidden" name="next" value={next} />

@@ -29,14 +29,14 @@ function StatePill({ tone, label }: { tone: 'success' | 'warning'; label: string
 
 function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
   return (
-    <li data-tablet className="space-y-0.5 border-b border-surface-border py-1.5 last:border-b-0">
+    <li data-tablet className="space-y-0.5 border-b border-surface-border py-2 last:border-b-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <h4 className="text-sm font-semibold text-ink">{t.label}</h4>
         <Badge tone="info" label="Cashier" />
         {t.state === 'ready' ? <StatePill tone="success" label="In use" /> : <StatePill tone="warning" label="Not used for 30 days" />}
         <div className="ml-auto flex flex-wrap items-center gap-2">
         <FormModal trigger={<><ActionIcon name="edit" size={16} />Rename</>} triggerIcon={null} title={`Rename ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
-          <CheckedForm rules={TABLET_SETUP_RULES} action={renameTabletAction} className="space-y-3 text-sm">
+          <CheckedForm rules={TABLET_SETUP_RULES} action={renameTabletAction} className="space-y-4 text-sm">
             <input type="hidden" name="pairingId" value={t.id} />
             <Field label="Name for this tablet" width="name" rule={TABLET_SETUP_RULES.label}>
               <Input {...nativeAttrs(TABLET_SETUP_RULES.label)} defaultValue={t.label} autoComplete="off" />
@@ -50,7 +50,7 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
         </FormModal>
         {t.register ? (
           <FormModal trigger="Printer paper" title={`Printer paper for ${t.label}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
-            <form action={setTillPrinterAction} className="space-y-3 text-sm">
+            <form action={setTillPrinterAction} className="space-y-4 text-sm">
               <input type="hidden" name="returnTo" value={PAGE} />
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="terminalId" value={t.register.terminalId} />
@@ -126,8 +126,8 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
   const { store, tablets, earlier, staff, tills, clock, cashierLimit, canSetLimit } = view;
   const needPin = staff ? staff.filter((s) => s.status === 'no_pin').length : 0;
   return (
-    <section data-store-card className="space-y-3 rounded-lg border border-surface-border p-3">
-      <header className="flex flex-wrap items-baseline gap-x-3">
+    <section data-store-card className="space-y-4 rounded-lg border border-surface-border p-4">
+      <header className="flex flex-wrap items-baseline gap-x-4">
         <h2 className="text-lg font-semibold">{store.name}</h2>
         <p className="text-sm text-muted">
           {tablets.length === 0 ? 'No tablet' : `${tablets.length} ${tablets.length === 1 ? 'tablet' : 'tablets'}`}
@@ -171,7 +171,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
             </ul>
           )}
           {clock && clock.length > 0 ? (
-            <div data-clock className="flex flex-wrap items-center gap-x-3 text-sm">
+            <div data-clock className="flex flex-wrap items-center gap-x-4 text-sm">
               <h4 className="font-medium">Clock-in tablets</h4>
               <span className="text-xs text-muted">
                 {clock.map((c) => `${c.label} · ${c.activatedAt ? `last seen ${when(c.lastSeenAt)}` : 'Clock-in not finished'}`).join('; ')}
@@ -198,7 +198,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
       <details data-add-tablet open={tablets.length === 0} className="text-sm">
         <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">Set up another tablet</summary>
         <div className="space-y-1 pb-2">
-          <ol className="list-decimal space-y-0.5 pl-5">
+          <ol className="list-decimal space-y-0.5 pl-4">
             <li>On the tablet, install the SharEat POS app and open it.</li>
             <li>Tap Set up this tablet and sign in with your email.</li>
             <li>Choose {store.name}, give the tablet a name and keep "Another tablet". Tap Done.</li>
@@ -209,7 +209,7 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
 
       <details data-advanced className="text-sm">
         <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium">Advanced: cash registers and earlier tablets</summary>
-        <div className="mt-2 space-y-3">
+        <div className="mt-2 space-y-4">
           <TillsSection store={store} tills={tills} returnTo={PAGE} />
           {earlier.length > 0 ? (
             <div className="space-y-1 text-xs text-muted">

@@ -77,7 +77,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
 
       <FlashBanner flash={sp} />
 
-      <FilterRow className="mt-6">
+      <FilterRow className="mt-4">
         <label className="text-sm">
           <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
           <Select name="store" defaultValue={storeId} className="mt-1">
@@ -151,7 +151,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
               {row.note && <p className="mt-1 text-sm italic text-neutral-600">“{row.note}”</p>}
 
               {row.status === 'resolved' ? (
-                <p className="mt-3 text-sm text-neutral-500">
+                <p className="mt-2 text-sm text-neutral-500">
                   Resolved as <strong>{row.disposition ? discrepancyDispositionLabel(row.disposition) : ''}</strong>. Correcting this is a reversal
                   plus a new resolution, never an edit.
                 </p>
@@ -274,7 +274,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                     view order
                   </Link>
                 </p>
-                <CheckedForm rules={COMMISSARY_RETURN_RULES} action={resolveDiscrepancyAction} className="mt-3 space-y-2 text-sm">
+                <CheckedForm rules={COMMISSARY_RETURN_RULES} action={resolveDiscrepancyAction} className="mt-4 space-y-2 text-sm">
                   <input type="hidden" name="id" value={r.id} />
                   <input type="hidden" name="storeId" value={storeId} />
                   <input type="hidden" name="resolvedOn" value={today} />

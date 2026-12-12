@@ -131,7 +131,7 @@ export default async function TradeOrderPage({
       <FlashBanner flash={sp} />
 
       {detail.interEntity?.creditDue && detail.interEntity.canPostCredit && (
-        <form action={postFranchiseCreditAction} className="flex flex-wrap items-center gap-3 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100">
+        <form action={postFranchiseCreditAction} className="flex flex-wrap items-center gap-4 rounded-md border border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-100">
           <input type="hidden" name="orderId" value={order.id} />
           <span>
             {detail.interEntity.buyerName} received less than was billed: {peso(detail.interEntity.creditDue)} is still to be credited.
@@ -147,7 +147,7 @@ export default async function TradeOrderPage({
           <CheckedForm
             rules={TRADE_DISPATCH_RULES}
             action={dispatchOrderAction}
-            className="flex min-w-0 flex-1 basis-72 flex-wrap items-end gap-3"
+            className="flex min-w-0 flex-1 basis-72 flex-wrap items-end gap-4"
           >
             <input type="hidden" name="orderId" value={order.id} />
             {preview?.over && (
@@ -157,7 +157,7 @@ export default async function TradeOrderPage({
               </p>
             )}
             {payAtDispatch && (
-              <fieldset className="w-full rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+              <fieldset className="w-full rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
                 <legend className="px-1 text-xs text-neutral-500 dark:text-neutral-400">Paid on the spot? (optional)</legend>
                 <FormGrid>
                   <Field label="Paid now (₱)" rule={TRADE_DISPATCH_RULES.payNowAmount}>
@@ -208,12 +208,12 @@ export default async function TradeOrderPage({
           <table className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Item</th>
-                <th className="px-3 py-2 text-right font-medium">Ordered</th>
-                <th className="px-3 py-2 text-right font-medium">Rate</th>
-                <th className="px-3 py-2 text-right font-medium">Total</th>
-                {isInternal && <th className="px-3 py-2 text-right font-medium">At cost</th>}
-                {isInternal && <th className="px-3 py-2 text-right font-medium">Signed for</th>}
+                <th className="px-4 py-2 font-medium">Item</th>
+                <th className="px-4 py-2 text-right font-medium">Ordered</th>
+                <th className="px-4 py-2 text-right font-medium">Rate</th>
+                <th className="px-4 py-2 text-right font-medium">Total</th>
+                {isInternal && <th className="px-4 py-2 text-right font-medium">At cost</th>}
+                {isInternal && <th className="px-4 py-2 text-right font-medium">Signed for</th>}
               </tr>
             </thead>
             <tbody>
@@ -221,24 +221,24 @@ export default async function TradeOrderPage({
                 const packed = l.fulfilledQuantity ?? l.quantity;
                 return (
                   <LinkRow key={l.id} className="border-b border-neutral-100 align-top last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <RowLink href={`/items/${l.itemId}`}>
                         {l.itemName}
                       </RowLink>
                       <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">
+                    <td className="px-4 py-2 text-right tabular-nums">
                       {l.quantity} {l.unit}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(l.rate)}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.rate)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.lineTotal)}</td>
                     {isInternal && (
-                      <td className="px-3 py-2 text-right font-mono tabular-nums text-neutral-500">
+                      <td className="px-4 py-2 text-right font-mono tabular-nums text-neutral-500">
                         {l.dispatchCost ? peso(l.dispatchCost) : '—'}
                       </td>
                     )}
                     {isInternal && (
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-4 py-2 text-right tabular-nums">
                         {canReceive ? (
                           <RowAction>
                             <div className="flex flex-col items-end gap-1">
@@ -270,7 +270,7 @@ export default async function TradeOrderPage({
             </tbody>
             <tfoot>
               <tr className="border-t border-neutral-200 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-                <td className="px-3 py-2" colSpan={3}>
+                <td className="px-4 py-2" colSpan={3}>
                   Goods {peso(goods)}
                   {compare(fees, ZERO) > 0 && (
                     <>
@@ -280,7 +280,7 @@ export default async function TradeOrderPage({
                     </>
                   )}
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums" colSpan={isInternal ? 3 : 1}>
+                <td className="px-4 py-2 text-right font-mono tabular-nums" colSpan={isInternal ? 3 : 1}>
                   {peso(order.totalAmount)}
                 </td>
               </tr>
@@ -289,7 +289,7 @@ export default async function TradeOrderPage({
         </div>
 
         {canReceive && (
-          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <div className="grow">
               <h2 className="font-medium">Confirm receipt</h2>
               <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -323,8 +323,8 @@ export default async function TradeOrderPage({
       )}
 
       {isSale && (
-        <div className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-medium">Delivery receipt</h2>
             <Link href={`/trade/orders/${order.id}/print`} className={NAV_LINK}>
               Print delivery receipt
@@ -344,7 +344,7 @@ export default async function TradeOrderPage({
       )}
 
       {(order.status === 'dispatched' || order.status === 'received' || order.status === 'void') && (
-        <dl className="grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
+        <dl className="grid gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
           <dt className="text-neutral-500 dark:text-neutral-400">Dispatched</dt>
           <dd>{when(order.dispatchedAt)}</dd>
           <dt className="text-neutral-500 dark:text-neutral-400">Received</dt>
@@ -379,7 +379,7 @@ export default async function TradeOrderPage({
       )}
 
       {canVoid && (
-        <CheckedForm rules={TRADE_VOID_RULES} action={voidOrderAction} className="flex flex-wrap items-end gap-3">
+        <CheckedForm rules={TRADE_VOID_RULES} action={voidOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
           <Field label="Void — say why" rule={TRADE_VOID_RULES.reason} className="min-w-[14rem] flex-1">
             <Input {...nativeAttrs(TRADE_VOID_RULES.reason)} placeholder="reason" className="w-full" />

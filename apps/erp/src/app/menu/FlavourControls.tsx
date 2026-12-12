@@ -54,7 +54,7 @@ export function FlavourDeltaCell({ storeId, id, name, delta, on, lockedBecause }
   };
   return (
     <div className="flex flex-col">
-      <label className="inline-flex items-center gap-1.5 text-xs text-muted">
+      <label className="inline-flex items-center gap-2 text-xs text-muted">
         <span aria-hidden="true">±₱</span>
         <input
           type="text"
@@ -69,7 +69,7 @@ export function FlavourDeltaCell({ storeId, id, name, delta, on, lockedBecause }
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={onKey}
           data-erp-control="single"
-          className="min-h-11 w-full max-w-24 rounded-[12px] border border-field-border bg-field px-3 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted aria-[invalid=true]:border-danger"
+          className="min-h-11 w-full max-w-24 rounded-[12px] border border-field-border bg-field px-4 py-2 text-right text-sm tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas disabled:text-muted aria-[invalid=true]:border-danger"
         />
       </label>
       {error && (
@@ -149,7 +149,7 @@ export function RenameFlavour({ id, name, lockedBecause }: { id: string; name: s
             maxLength={60}
             onChange={(e) => setValue(e.target.value)}
             data-erp-control="single"
-            className="min-h-11 w-full rounded-[12px] border border-field-border bg-field px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            className="min-h-11 w-full rounded-[12px] border border-field-border bg-field px-4 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
           />
         </Dialog>
       )}
@@ -215,7 +215,7 @@ export function AddFlavour({ disabledBecause }: { disabledBecause: string | null
         title={disabledBecause ?? undefined}
         onChange={(e) => setValue(e.target.value)}
         data-erp-control="single"
-        className="min-h-11 w-full max-w-56 rounded-[12px] border border-field-border bg-field px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas"
+        className="min-h-11 w-full max-w-56 rounded-[12px] border border-field-border bg-field px-4 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:bg-canvas"
       />
       <Button type="submit" variant="secondary" icon={null} disabled={disabledBecause !== null || pending || value.trim() === ''}>
         Add flavour

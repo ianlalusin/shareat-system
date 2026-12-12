@@ -138,7 +138,7 @@ export default async function SalesRollupPage({
       {hasAnyActivity ? (
         <>
           <SalesPeriodTable rows={periods} total={result.ledgerTotal} />
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             <SalesChannelTable rows={result.channels} total={result.channelTotal} />
             <SalesModeTable rows={result.modes} total={result.modeTotal} />
           </div>
