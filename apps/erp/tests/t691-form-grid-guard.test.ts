@@ -165,7 +165,9 @@ describe('T-691: a wrapper <div hidden> inside a FormGrid is a one-row grid item
     return statSync(p).isDirectory() ? walk(p) : /\.tsx$/.test(n) ? [p] : [];
   });
   it('no file that uses FormGrid wraps a Field in <div hidden=...>; use <Field hidden={...}>', () => {
-    const bad = walk('apps/erp/src').filter((f) => { const t = readFileSync(f, 'utf8'); return t.includes('<FormGrid') && /<div hidden=/.test(t); });
+    // Only text INSIDE a FormGrid block counts: from each `<FormGrid` to the next `</FormGrid>`.
+    const insideGrid = (t: string) => [...t.matchAll(/<FormGrid[\s\S]*?<\/FormGrid>/g)].map((m) => m[0]);
+    const bad = walk('apps/erp/src').filter((f) => insideGrid(readFileSync(f, 'utf8')).some((s) => /<div hidden=/.test(s)));
     expect(bad).toEqual([]);
   });
 });
