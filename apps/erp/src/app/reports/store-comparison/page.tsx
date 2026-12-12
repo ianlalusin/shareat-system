@@ -95,7 +95,7 @@ export default async function StoreComparisonPage({
       <form method="GET" action="/reports/store-comparison" className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
         <fieldset className="flex flex-col gap-1">
           <legend className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Stores</legend>
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-4">
             {scope.stores.map((s) => (
               /* Same `name` on every box — a plain HTML form submits repeated
                *  `stores=<id>` params with no JS needed; searchParams reads that back as an

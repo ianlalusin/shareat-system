@@ -32,7 +32,7 @@ function LineRows({ lines, filter }: { lines: IncomeStatementTableLine[]; filter
   if (lines.length === 0) {
     return (
       <tr>
-        <td className="px-3 py-1.5 pl-8 text-neutral-500 dark:text-neutral-400" colSpan={2}>
+        <td className="px-4 py-2 pl-8 text-neutral-500 dark:text-neutral-400" colSpan={2}>
           (none)
         </td>
       </tr>
@@ -42,7 +42,7 @@ function LineRows({ lines, filter }: { lines: IncomeStatementTableLine[]; filter
     <>
       {lines.map((line) => (
         <tr key={line.accountId}>
-          <td className="px-3 py-1.5 pl-8 text-neutral-600 dark:text-neutral-400">
+          <td className="px-4 py-2 pl-8 text-neutral-600 dark:text-neutral-400">
             <span className="mr-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">{line.accountCode}</span>
             <AccountDrillLink
               accountId={line.accountId}
@@ -56,7 +56,7 @@ function LineRows({ lines, filter }: { lines: IncomeStatementTableLine[]; filter
               {line.accountName}
             </AccountDrillLink>
           </td>
-          <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
+          <td className="px-4 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
             {formatMoney(line.amount)}
           </td>
         </tr>
@@ -74,8 +74,8 @@ function SubtotalRow({ label, amount, emphasis = false }: { label: string; amoun
           : 'border-t border-neutral-200 font-medium dark:border-neutral-800'
       }
     >
-      <td className="px-3 py-2">{label}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{formatMoney(amount)}</td>
+      <td className="px-4 py-2">{label}</td>
+      <td className="px-4 py-2 text-right tabular-nums">{formatMoney(amount)}</td>
     </tr>
   );
 }
@@ -121,7 +121,7 @@ export function IncomeStatementTable({
       <table data-card-columns="Account|Amount" className="w-full min-w-[560px] border-collapse text-sm">
         <tbody>
           <tr className="bg-neutral-50 dark:bg-neutral-900">
-            <td className="px-3 py-2 font-semibold" colSpan={2}>
+            <td className="px-4 py-2 font-semibold" colSpan={2}>
               Revenue
             </td>
           </tr>
@@ -129,7 +129,7 @@ export function IncomeStatementTable({
           <SubtotalRow label="Total revenue (net of contra)" amount={revenue} />
 
           <tr className="bg-neutral-50 dark:bg-neutral-900">
-            <td className="px-3 py-2 font-semibold" colSpan={2}>
+            <td className="px-4 py-2 font-semibold" colSpan={2}>
               Cost of sales
             </td>
           </tr>
@@ -139,7 +139,7 @@ export function IncomeStatementTable({
           <SubtotalRow label="Gross profit" amount={grossProfit} emphasis />
 
           <tr className="bg-neutral-50 dark:bg-neutral-900">
-            <td className="px-3 py-2 font-semibold" colSpan={2}>
+            <td className="px-4 py-2 font-semibold" colSpan={2}>
               Operating expenses
             </td>
           </tr>
@@ -151,7 +151,7 @@ export function IncomeStatementTable({
           {hasOther ? (
             <>
               <tr className="bg-neutral-50 dark:bg-neutral-900">
-                <td className="px-3 py-2 font-semibold" colSpan={2}>
+                <td className="px-4 py-2 font-semibold" colSpan={2}>
                   Other income and expense
                 </td>
               </tr>
@@ -161,8 +161,8 @@ export function IncomeStatementTable({
           ) : null}
 
           <tr className="border-t-2 border-neutral-400 bg-neutral-100 text-base font-bold dark:border-neutral-600 dark:bg-neutral-800">
-            <td className="px-3 py-3">Net income</td>
-            <td className="px-3 py-3 text-right tabular-nums">{formatMoney(netIncome)}</td>
+            <td className="px-4 py-2">Net income</td>
+            <td className="px-4 py-2 text-right tabular-nums">{formatMoney(netIncome)}</td>
           </tr>
         </tbody>
       </table>

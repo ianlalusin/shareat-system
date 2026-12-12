@@ -85,7 +85,7 @@ export default async function PosDataPage({ searchParams }: { searchParams: Prom
           <p className="text-sm text-neutral-600 dark:text-neutral-400">
             {scope.stores.find((s) => s.id === storeId)?.name} · {formatBusinessDayLong(from)} to {formatBusinessDayLong(to)} · at most {POS_EXPORT_MAX_DAYS} days at a time
           </p>
-          <ul className="flex flex-wrap gap-3">
+          <ul className="flex flex-wrap gap-4">
             {FILES.map((f) => (
               <li key={f.table}>
                 <a

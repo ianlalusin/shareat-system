@@ -63,20 +63,20 @@ export function SalesPeriodTable({ rows, total }: { rows: SalesPeriodRow[]; tota
       <table className="w-full min-w-[420px] border-collapse text-sm">
         <thead>
           <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">Period</th>
-            <th className="px-3 py-2 text-right font-medium">Total</th>
+            <th className="px-2 py-2 font-medium">Period</th>
+            <th className="px-2 py-2 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={`${r.period ?? r.storeId}-${i}`} className="border-t border-neutral-200 dark:border-neutral-800">
-              <td className="px-3 py-1.5">{r.storeName ?? r.period ?? '—'}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(r.total)}</td>
+              <td className="px-2 py-2">{r.storeName ?? r.period ?? '—'}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{formatMoney(r.total)}</td>
             </tr>
           ))}
           <tr className="border-t-2 border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-            <td className="px-3 py-2">Total</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(total)}</td>
+            <td className="px-2 py-2">Total</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(total)}</td>
           </tr>
         </tbody>
       </table>
@@ -90,22 +90,22 @@ export function SalesChannelTable({ rows, total }: { rows: SalesChannelRow[]; to
       <table className="w-full min-w-[420px] border-collapse text-sm">
         <thead>
           <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">Channel</th>
-            <th className="px-3 py-2 font-medium">Remitted daily</th>
-            <th className="px-3 py-2 text-right font-medium">Total</th>
+            <th className="px-2 py-2 font-medium">Channel</th>
+            <th className="px-2 py-2 font-medium">Remitted daily</th>
+            <th className="px-2 py-2 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.channelId ?? "pos-corrections"} className="border-t border-neutral-200 dark:border-neutral-800">
-              <td className="px-3 py-1.5">{r.channelName}</td>
-              <td className="px-3 py-1.5 text-xs text-neutral-500">{r.isRemittedDaily ? 'Yes' : 'No — receivable'}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(r.total)}</td>
+              <td className="px-2 py-2">{r.channelName}</td>
+              <td className="px-2 py-2 text-xs text-neutral-500">{r.isRemittedDaily ? 'Yes' : 'No — receivable'}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{formatMoney(r.total)}</td>
             </tr>
           ))}
           <tr className="border-t-2 border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-            <td className="px-3 py-2" colSpan={2}>Total</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(total)}</td>
+            <td className="px-2 py-2" colSpan={2}>Total</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(total)}</td>
           </tr>
         </tbody>
       </table>
@@ -119,20 +119,20 @@ export function SalesModeTable({ rows, total }: { rows: SalesModeRow[]; total: M
       <table className="w-full min-w-[320px] border-collapse text-sm">
         <thead>
           <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">Mode</th>
-            <th className="px-3 py-2 text-right font-medium">Total</th>
+            <th className="px-2 py-2 font-medium">Mode</th>
+            <th className="px-2 py-2 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.mode} className="border-t border-neutral-200 dark:border-neutral-800">
-              <td className="px-3 py-1.5">{MODE_LABEL[r.mode]}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums">{formatMoney(r.total)}</td>
+              <td className="px-2 py-2">{MODE_LABEL[r.mode]}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{formatMoney(r.total)}</td>
             </tr>
           ))}
           <tr className="border-t-2 border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-            <td className="px-3 py-2">Total</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(total)}</td>
+            <td className="px-2 py-2">Total</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(total)}</td>
           </tr>
         </tbody>
       </table>
