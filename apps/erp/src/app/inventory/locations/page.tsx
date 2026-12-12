@@ -80,7 +80,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
           locations.length === 0 ? null : (
             /* T-448: the add-room form opens from a button. */
             <FormModal trigger="+ Add room" title="Add a room" size="md">
-              <CheckedForm rules={INVENTORY_LOCATION_RULES} action={createLocationAction} className="space-y-3">
+              <CheckedForm rules={INVENTORY_LOCATION_RULES} action={createLocationAction} className="space-y-4">
                 <input type="hidden" name="storeId" value={storeId} />
                 <input type="hidden" name="tab" value={tab} />
                 <FormGrid layout="fields">
@@ -136,7 +136,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
 
       <StoreBar stores={stores} storeId={storeId} basePath="/inventory/locations" params={{ tab }} />
 
-      <section className="rounded-[20px] border border-surface-border bg-surface px-4 py-3">
+      <section className="rounded-[20px] border border-surface-border bg-surface px-4 py-4">
         <p className="text-sm">
           <span className="font-medium">How this store organises stock: </span>
           {stockModel === 'single_room' ? 'One room' : 'Multiple rooms'}.{' '}
@@ -151,7 +151,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
           <p className="text-sm text-warning-ink">
             This store has no rooms yet — nothing can be received, used, or counted until it does.
           </p>
-          <form action={setupRoomsAction} className="mt-3">
+          <form action={setupRoomsAction} className="mt-4">
             <input type="hidden" name="storeId" value={storeId} />
             <input type="hidden" name="tab" value={tab} />
             <Button type="submit" variant="primary">

@@ -200,6 +200,14 @@ describe('shared compact row pieces (phone = two lines)', () => {
     expect(tip.className).not.toContain('invisible');
     expect(host.querySelector('a')!.className).toContain('min-h-11');
   });
+  it('StatusBadge shows no Fix link for a line without a target, and still shows it for a line with one [kills: a Fix link to nowhere / the link dropped for every line]', async () => {
+    const host = await mount(h(StatusBadge, { lines: [{ words: 'Not on the menu yet.', fixHref: null }, { words: 'No station.', fixHref: '/a' }] }));
+    const items = [...host.querySelectorAll('li')];
+    expect(items).toHaveLength(2);
+    expect(items[0]!.querySelector('a')).toBeNull();
+    expect(items[0]!.textContent).toContain('Not on the menu yet.');
+    expect(items[1]!.querySelector('a')!.getAttribute('href')).toBe('/a');
+  });
   it('StatusBadge counts and lists each problem with a Fix link [kills: count wrong / fix link dropped]', async () => {
     const host = await mount(h(StatusBadge, { lines: [{ words: 'No station.', fixHref: '/a' }, { words: 'Off.', fixHref: '/b' }] }));
     expect(host.textContent).toContain('Needs setup · 2');

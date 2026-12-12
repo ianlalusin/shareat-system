@@ -23,18 +23,18 @@ export function JournalLinesTable({ rows, totalDebit, totalCredit }: { rows: Jou
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">Date</th>
-            <th className="px-3 py-2 font-medium">Source</th>
-            <th className="px-3 py-2 font-medium">Memo</th>
-            <th className="px-3 py-2 text-right font-medium">Debit</th>
-            <th className="px-3 py-2 text-right font-medium">Credit</th>
+            <th className="px-2 py-2 font-medium">Date</th>
+            <th className="px-2 py-2 font-medium">Source</th>
+            <th className="px-2 py-2 font-medium">Memo</th>
+            <th className="px-2 py-2 text-right font-medium">Debit</th>
+            <th className="px-2 py-2 text-right font-medium">Credit</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={`${r.entryId}-${i}`} className="border-t border-neutral-200 dark:border-neutral-800">
-              <td className="px-3 py-1.5 tabular-nums">{r.entryDate}</td>
-              <td className="px-3 py-1.5 font-mono text-xs text-neutral-500">
+              <td className="px-2 py-2 tabular-nums">{r.entryDate}</td>
+              <td className="px-2 py-2 font-mono text-xs text-neutral-500">
                 {r.sourceType}
                 {r.status === 'reversed' ? (
                   <span className="ml-2 rounded bg-danger-surface px-1 py-0.5 text-danger">
@@ -42,15 +42,15 @@ export function JournalLinesTable({ rows, totalDebit, totalCredit }: { rows: Jou
                   </span>
                 ) : null}
               </td>
-              <td className="px-3 py-1.5 text-neutral-600 dark:text-neutral-400">{r.lineMemo ?? r.memo ?? '—'}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(r.debit)}</td>
-              <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(r.credit)}</td>
+              <td className="px-2 py-2 text-neutral-600 dark:text-neutral-400">{r.lineMemo ?? r.memo ?? '—'}</td>
+              <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(r.debit)}</td>
+              <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(r.credit)}</td>
             </tr>
           ))}
           <tr className="border-t-2 border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-            <td className="px-3 py-2" colSpan={3}>Total</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totalDebit)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totalCredit)}</td>
+            <td className="px-2 py-2" colSpan={3}>Total</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totalDebit)}</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totalCredit)}</td>
           </tr>
         </tbody>
       </table>

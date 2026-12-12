@@ -145,7 +145,7 @@ export default async function MoneyAccountsPage({
               body="Clear the store, kind or search filter to see the rest of the register."
             />
           ) : (
-            <div className="space-y-7">
+            <div className="space-y-4">
               {groups.map(([name, rows]) => (
                 <section key={name} className="space-y-2">
                   <div className="flex flex-wrap items-baseline gap-2">
@@ -244,7 +244,7 @@ export default async function MoneyAccountsPage({
       {/* ── Add one ──────────────────────────────────────────────────────────────────── */}
       {/* T-448: the add form opens from a button, not sitting open on the page. */}
       <Card className="space-y-2">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">Add a money account</h2>
           <FormModal trigger="+ Add money account" title="Add a money account" size="md">
             <CheckedForm rules={MONEY_ACCOUNT_CREATE_RULES} action={createMoneyAccountAction} className="space-y-4">

@@ -337,6 +337,9 @@ const EXEMPT: Record<string, string> = {
   dayBlockersForLines:
     'INTERNAL — `listReviewDays` (`settlement-intake/review.ts`) calls it to work out the blockers of the whole day table in a fixed number of reads; the screen calls ' +
     '`listReviewDays` (T-511 S5b FIX 1, builder 3, 5 Nov 2026). BOSS approved 6 Nov',
+  listReviewDays:
+    'INTERNAL — T-699: the whole-table reader (every line, the full derivation per day). The review screen now reads `listActiveReviewDays` and `listBookedReviewDays`; this one stays as ' +
+    'the oracle the T-699 equivalence test and the T-511 S5b/S7b review tests compare against (BOSS spec 699, 11 Dec 2026).',
   // ---- T-524 / T-525 — the POS v2 domain and its three doors. The tablet events reach the T-524 writes through the inbox; the rest wait for screens ----
   openStand:
     'INTERNAL — T-525: `applyPosEvents` (packages/domain/src/pos/inbox.ts) calls it from its kind table, one event per transaction; the route /api/pos/events calls `applyPosEvents`, so this is not a screen action of its own.',

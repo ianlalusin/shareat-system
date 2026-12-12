@@ -157,7 +157,7 @@ export default async function PrepaidPage({
       */}
       {needingReview > 0 ? (
         <Banner tone="warning">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <strong className="font-medium">
                 {needingReview} item{needingReview === 1 ? '' : 's'} need
@@ -244,4 +244,4 @@ export default async function PrepaidPage({
 }
 
 // Kept raw: t343-s5-5w-number-boxes.test.ts reads these two boxes' `<input` source text.
-const INPUT = 'w-full min-h-11 rounded-[10px] border border-field-border bg-field px-3 py-2 text-sm text-ink';
+const INPUT = 'w-full min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink';

@@ -48,15 +48,15 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         </Banner>
       )}
 
-      <section className="space-y-3" aria-labelledby="webhook-h">
+      <section className="space-y-4" aria-labelledby="webhook-h">
         <h2 id="webhook-h" className="text-lg font-semibold">
           Webhook address
         </h2>
         <p className="text-sm text-muted">Paste this address into the Messenger settings of your Meta app, with the verify token you chose for the page, and subscribe to the field <code>messages</code>.</p>
-        <p className="break-all rounded-xl border border-surface-border bg-surface-muted p-3 font-mono text-sm">{webhookUrl}</p>
+        <p className="break-all rounded-xl border border-surface-border bg-surface-muted p-4 font-mono text-sm">{webhookUrl}</p>
       </section>
 
-      <section className="space-y-3" aria-labelledby="deliveries-h">
+      <section className="space-y-4" aria-labelledby="deliveries-h">
         <h2 id="deliveries-h" className="text-lg font-semibold">
           Recent deliveries from Facebook
         </h2>
@@ -66,7 +66,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
           <Card>
             <ul className="divide-y divide-surface-border text-sm">
               {deliveries.map((d, i) => (
-                <li key={i} className="flex flex-wrap gap-x-3 gap-y-1 py-2 first:pt-0 last:pb-0">
+                <li key={i} className="flex flex-wrap gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0">
                   <span className="text-muted">{formatBusinessDateTime(d.at, { dateStyle: 'medium', timeStyle: 'medium' })}</span>
                   <span>{describeWebhookDelivery(d)}</span>
                 </li>
@@ -76,14 +76,14 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         )}
       </section>
 
-      <section className="space-y-3" aria-labelledby="pages-h">
+      <section className="space-y-4" aria-labelledby="pages-h">
         <h2 id="pages-h" className="text-lg font-semibold">
           Connected pages
         </h2>
         {channels.length === 0 ? (
           <p className="text-sm text-muted">No page is connected yet. Connect one below.</p>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-4">
             {channels.map((c) => (
               <ChannelCard key={c.id} c={c} />
             ))}
@@ -91,7 +91,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         )}
       </section>
 
-      <section className="space-y-3" aria-labelledby="connect-h">
+      <section className="space-y-4" aria-labelledby="connect-h">
         <h2 id="connect-h" className="text-lg font-semibold">
           Connect a page
         </h2>
@@ -101,7 +101,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
         </Card>
       </section>
 
-      <section className="space-y-3" aria-labelledby="retention-h">
+      <section className="space-y-4" aria-labelledby="retention-h">
         <h2 id="retention-h" className="text-lg font-semibold">
           Old messages
         </h2>
@@ -124,7 +124,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
 function ChannelCard({ c }: { c: SocialChannelView }) {
   const paused = c.status === 'paused';
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-medium">{c.pageName}</h3>
         <Badge tone={paused ? 'closed' : 'success'} label={paused ? 'Paused' : 'Active'} />

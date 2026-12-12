@@ -54,14 +54,14 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
 
       {group && (
         <section aria-label={group.heading} data-rules-tab={group.key} className="rounded-[20px] border border-surface-border bg-surface">
-          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_10rem] gap-x-4 rounded-t-[20px] bg-canvas px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:grid">
+          <div className="hidden grid-cols-[minmax(0,1fr)_10rem_10rem] gap-x-4 rounded-t-[20px] bg-canvas px-2 py-2 text-xs font-semibold uppercase tracking-wide text-muted md:grid">
             <span>{group.heading}</span>
             <span className="text-right">In force today</span>
             <span />
           </div>
           <div className="divide-y divide-surface-border">
             {group.items.map((item) => (
-              <article key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-2 md:min-h-[52px] md:grid-cols-[minmax(0,1fr)_10rem_10rem]">
+              <article key={item.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2 md:min-h-[52px] md:grid-cols-[minmax(0,1fr)_10rem_10rem]">
                 <h3 className="min-w-0 truncate text-base font-medium">{item.label}</h3>
                 <p className="text-right">
                   <span className="sr-only">In force today</span>
@@ -126,7 +126,7 @@ export default async function BusinessRulesPage({ searchParams }: { searchParams
 
 function ChangeRow({ item, change, wins }: { item: BusinessRuleItem; change: BusinessRuleChange; wins: boolean }) {
   return (
-    <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
+    <li className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-sm">
       <span className="font-medium tabular-nums">{showValue(item.unit, change.value)}</span>
       <span>{fromWords(change)}</span>
       {wins ? <Badge tone="info" label="In force from that day" /> : null}
@@ -144,7 +144,7 @@ function Scheduled({ item, winners }: { item: BusinessRuleItem; winners: Readonl
   return (
     <div>
       <h4 className="text-sm font-medium">Scheduled changes</h4>
-      <ul className="mt-1 space-y-1.5">
+      <ul className="mt-1 space-y-2">
         {item.scheduled.map((c) => (
           <ChangeRow key={c.id} item={item} change={c} wins={winners.has(c.id)} />
         ))}
@@ -162,15 +162,15 @@ function History({ item, today, winners }: { item: BusinessRuleItem; today: stri
   return (
     <div>
       <h4 className="text-sm font-medium">History</h4>
-      <ul className="mt-1 space-y-1.5">
+      <ul className="mt-1 space-y-2">
         {shown.map((c) => (
           <ChangeRow key={c.id} item={item} change={c} wins={winners.has(c.id)} />
         ))}
       </ul>
       {older.length > 0 && (
-        <details className="mt-1.5">
+        <details className="mt-2">
           <summary className="inline-flex min-h-8 cursor-pointer items-center text-sm text-neutral-600 dark:text-neutral-400">Show {older.length} earlier {older.length === 1 ? 'change' : 'changes'}</summary>
-          <ul className="mt-1.5 space-y-1.5">
+          <ul className="mt-2 space-y-2">
             {older.map((c) => (
               <ChangeRow key={c.id} item={item} change={c} wins={winners.has(c.id)} />
             ))}

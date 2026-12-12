@@ -92,14 +92,14 @@ export default async function ItemsPage({
           description="Choose the unit used to measure stock and compare prices. Boxes and packs use conversions on the invoice."
           size="lg"
         >
-            <CheckedForm rules={ITEMS_REQUEST_RULES} action={requestItemAction} className="erp-item-form space-y-3">
+            <CheckedForm rules={ITEMS_REQUEST_RULES} action={requestItemAction} className="erp-item-form space-y-4">
               <FormSection title="Identity">
                 <FormGrid layout="fields" className="erp-item-identity">
                   <Field rule={ITEMS_REQUEST_RULES.name} width="name" label={<span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Name</span>} className="text-sm">
                     <Input {...nativeAttrs(ITEMS_REQUEST_RULES.name)} id="item-name"   placeholder="Pork belly" className="mt-1 block w-full" />
                   </Field>
                   <Field rule={ITEMS_REQUEST_RULES.kind} width="code" label={<span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Kind</span>} className="text-sm">
-                    <select {...nativeAttrs(ITEMS_REQUEST_RULES.kind)}   defaultValue="" className="mt-1 block w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink">
+                    <select {...nativeAttrs(ITEMS_REQUEST_RULES.kind)}   defaultValue="" className="mt-1 block w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink">
                       <option value="">Kind…</option>
                       {ITEM_KINDS.map((k) => (
                         <option key={k} value={k}>{ITEM_KIND_LABEL[k]}</option>
@@ -178,7 +178,7 @@ export default async function ItemsPage({
             "sold" columns default to false, and every item made here was sold to nobody — which
             `createTradeOrder` then refused, correctly, on its own gate.
           */}
-              <fieldset className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
+              <fieldset className="space-y-2 rounded border border-neutral-200 p-4 dark:border-neutral-800">
                 <legend className="px-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
                   Buying and selling
                 </legend>
@@ -219,7 +219,7 @@ export default async function ItemsPage({
       <FlashBanner flash={sp} />
 
       <div className="min-w-0 space-y-4">
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Catalogue</h2>
           <span className="text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
@@ -235,8 +235,8 @@ export default async function ItemsPage({
                 aria-current={active ? 'page' : undefined}
                 className={
                   active
-                    ? 'rounded-full border border-neutral-900 bg-neutral-900 px-3 py-1 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                    : 'rounded-full border border-neutral-300 px-3 py-1 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900'
+                    ? 'rounded-full border border-neutral-900 bg-neutral-900 px-2 py-1 text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
+                    : 'rounded-full border border-neutral-300 px-2 py-1 text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-900'
                 }
               >
                 {c.label} · {c.count}
@@ -257,28 +257,28 @@ export default async function ItemsPage({
             <table data-card-title="Item" data-card-subtitle="Kind" data-card-keys="Code" className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th scope="col" className="px-3 py-2 font-medium">Item</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Code</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Kind</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Priced per</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Item</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Code</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Kind</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Priced per</th>
                   {/* DEF-130. The org's default — a store may differ; see the item's page. */}
-                  <th scope="col" className="px-3 py-2 font-medium">Sold as</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Sold as</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map(({ item: i, indented }) => (
                   <LinkRow key={i.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className={indented ? 'py-2 pl-8 pr-3' : 'px-3 py-2'}>
+                    <td className={indented ? 'py-2 pl-8 pr-4' : 'px-4 py-2'}>
                       {indented && <span aria-hidden="true" className="mr-1 text-muted">↳</span>}
                       <RowLink href={`/items/${i.id}`}>{i.name}</RowLink>
                       {i.status !== 'active' && (
                         <span className="ml-2 text-xs text-neutral-500">({statusLabel(i.status)})</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 font-mono text-xs">{i.code}</td>
-                    <td className="px-3 py-2">{itemKindLabel(i.kind)}</td>
-                    <td className="px-3 py-2">{i.baseUnit}</td>
-                    <td className="px-3 py-2 text-xs text-neutral-600 dark:text-neutral-400">{soldAsLabel(i)}</td>
+                    <td className="px-4 py-2 font-mono text-xs">{i.code}</td>
+                    <td className="px-4 py-2">{itemKindLabel(i.kind)}</td>
+                    <td className="px-4 py-2">{i.baseUnit}</td>
+                    <td className="px-4 py-2 text-xs text-neutral-600 dark:text-neutral-400">{soldAsLabel(i)}</td>
                   </LinkRow>
                 ))}
               </tbody>
@@ -295,13 +295,13 @@ export default async function ItemsPage({
 
 
           {(dupes.length > 0 || dismissed.length > 0 || requests.length > 0) && (
-            <details className="rounded-lg border border-surface-border bg-surface p-3">
+            <details className="rounded-lg border border-surface-border bg-surface p-4">
               <summary className="cursor-pointer py-1 text-sm font-semibold">Review and approvals · {requests.length} waiting · {dupes.length} similar pairs</summary>
-              <div className="mt-3 space-y-3">
+              <div className="mt-4 space-y-4">
 
 
       {dupes.length > 0 && (
-        <section className="space-y-3 rounded-lg border border-warning-ink bg-warning-soft p-4">
+        <section className="space-y-4 rounded-lg border border-warning-ink bg-warning-soft p-4">
           <h2 className="font-medium text-warning-ink">
             {dupes.length === 1 ? 'One pair looks' : `${dupes.length} pairs look`} like the same item
           </h2>
@@ -314,7 +314,7 @@ export default async function ItemsPage({
             {dupes.map((d) => (
               <li
                 key={`${d.aId}-${d.bId}`}
-                className="rounded border border-warning-ink bg-surface p-3 text-sm"
+                className="rounded border border-warning-ink bg-surface p-4 text-sm"
               >
                 <div className="mb-2">
                   <a href={`/items/${d.aId}`} className="underline hover:no-underline">{d.aName}</a>
@@ -370,7 +370,7 @@ export default async function ItemsPage({
       )}
 
       {dismissed.length > 0 && (
-        <details className="rounded-lg border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+        <details className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
           <summary className="cursor-pointer py-0.5 font-medium">
             {dismissed.length === 1 ? '1 pair marked as different' : `${dismissed.length} pairs marked as different`}
           </summary>
@@ -392,14 +392,14 @@ export default async function ItemsPage({
       )}
 
       {requests.length > 0 && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">
             {requests.length === 1 ? 'One item is' : `${requests.length} items are`} waiting for an
             admin
           </h2>
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {requests.map((r) => (
-              <li key={r.id} className="rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+              <li key={r.id} className="rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800">
                 <div className="font-medium">{r.name}</div>
                 {(() => {
                   const w = willBe.get(r.id);

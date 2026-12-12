@@ -55,10 +55,10 @@ export default async function PriceListPage({
           <table className="w-full min-w-[520px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Item</th>
-                <th className="px-3 py-2 font-medium">Unit</th>
-                <th className="px-3 py-2 font-medium">Price</th>
-                <th className="px-3 py-2 text-right font-medium">Today</th>
+                <th className="px-4 py-2 font-medium">Item</th>
+                <th className="px-4 py-2 font-medium">Unit</th>
+                <th className="px-4 py-2 font-medium">Price</th>
+                <th className="px-4 py-2 text-right font-medium">Today</th>
               </tr>
             </thead>
             <tbody>
@@ -67,7 +67,7 @@ export default async function PriceListPage({
                   key={i.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                 >
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2">
                     <span className="font-mono text-xs">{i.itemCode}</span>
                     {i.itemName && (
                       <div className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -75,9 +75,9 @@ export default async function PriceListPage({
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-xs">{i.unit ?? '—'}</td>
-                  <td className="px-3 py-2 text-xs">{ruleOf(i)}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">
+                  <td className="px-4 py-2 text-xs">{i.unit ?? '—'}</td>
+                  <td className="px-4 py-2 text-xs">{ruleOf(i)}</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">
                     {i.today !== null ? (
                       peso(i.today)
                     ) : (

@@ -9,7 +9,7 @@
       "hairline": 64
     },
     "reports": {
-      "off": 232,
+      "off": 0,
       "hairline": 49
     },
     "pos": {
@@ -17,7 +17,7 @@
       "hairline": 45
     },
     "menu": {
-      "off": 135,
+      "off": 0,
       "hairline": 70
     },
     "daily": {
@@ -29,20 +29,20 @@
       "hairline": 77
     },
     "inventory": {
-      "off": 237,
+      "off": 0,
       "hairline": 115
     },
     "money": {
-      "off": 197,
+      "off": 0,
       "hairline": 77
     },
     "trade": {
-      "off": 125,
+      "off": 0,
       "hairline": 33
     },
     "setup": {
-      "off": 224,
-      "hairline": 132
+      "off": 0,
+      "hairline": 130
     },
     "shared": {
       "off": 0,

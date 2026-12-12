@@ -113,7 +113,7 @@ export default async function FindingsPage({
 
       {/* ⚠️ The period matters: the periodic-posting detectors ask about a MONTH, and closing
           January means asking about January. Defaults to the last completed month. */}
-      <form className="flex flex-wrap items-end gap-3">
+      <form className="flex flex-wrap items-end gap-4">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Period</span>
           <Select name="period" defaultValue={period} className="w-full">
@@ -132,7 +132,7 @@ export default async function FindingsPage({
       {/* ⭐ acknowledgedCount is shown on purpose. An acknowledged finding is STILL COUNTED —
           that is the whole difference from "resolved", and a screen showing only the open count
           would quietly restore the v1 behaviour this feature was built to kill. */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Tile label="Open" value={String(feed.openCount)} hint="Nobody has accepted these" />
         <Tile
           label="Accepted for now"
@@ -163,7 +163,7 @@ export default async function FindingsPage({
           capability, the unposted-draft gate, `closeReadiness` and the earlier-period-open rule
           itself, so a stale page or a second click cannot close a period that is not closeable. */}
       {readiness?.ready && (
-        <form action={closePeriodAction} className="flex items-center gap-3 rounded-lg border border-success bg-success-soft p-4">
+        <form action={closePeriodAction} className="flex items-center gap-2 rounded-lg border border-success bg-success-soft p-4">
           <input type="hidden" name="period" value={period} />
           <div className="flex-1 text-sm text-success">
             <span className="font-medium">{monthLabel(period)} is ready to close.</span> Close it
@@ -201,7 +201,7 @@ export default async function FindingsPage({
       )}
 
       {rows.length === 0 && (
-        <p className="rounded-lg border border-dashed border-neutral-300 p-6 text-center text-sm text-neutral-500 dark:border-neutral-700">
+        <p className="rounded-lg border border-dashed border-neutral-300 p-4 text-center text-sm text-neutral-500 dark:border-neutral-700">
           No problems found by the checks this system runs. That does not prove nothing is wrong,
           only that these checks passed.
         </p>
@@ -247,7 +247,7 @@ function FixLinks({ kind, storeId }: { kind: string; storeId: string | null }) {
 
 function Tile({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="text-xs uppercase tracking-wide text-neutral-500">{label}</div>
       <div className="font-mono text-2xl tabular-nums">{value}</div>
       <div className="text-xs text-neutral-500 dark:text-neutral-400">{hint}</div>
@@ -270,14 +270,14 @@ function FindingGroup({
 }) {
   const border = tone === 'hard' ? 'border-danger' : 'border-warning';
   return (
-    <section className="space-y-3">
+    <section className="space-y-4">
       <div>
         <h2 className="text-sm font-medium">{title}</h2>
         <p className="max-w-2xl text-xs text-neutral-500 dark:text-neutral-500">{blurb}</p>
       </div>
       {rows.map((f) => (
         <details key={f.key} className={`group rounded-[20px] border bg-surface ${border}`}>
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-start justify-between gap-2 p-4 [&::-webkit-details-marker]:hidden">
             <span className="min-w-0">
               <span className="flex flex-wrap items-baseline gap-2">
                 <span className="text-sm font-medium">{findingTitle(f.kind)}</span>
@@ -347,7 +347,7 @@ function MissingPeriodsSection({
   canCreate: boolean;
 }) {
   return (
-    <section className="space-y-3 rounded-lg border border-warning bg-warning-soft p-4">
+    <section className="space-y-4 rounded-lg border border-warning bg-warning-soft p-4">
       <div>
         <h2 className="text-sm font-medium">Months missing inside closed books</h2>
         <p className="max-w-2xl text-xs text-neutral-600 dark:text-neutral-400">
@@ -361,14 +361,14 @@ function MissingPeriodsSection({
           : `${formatBusinessDayLong(p.startsOn)} to ${formatBusinessDayLong(p.endsOn)} (part of ${monthLabel(p.yearMonth)})`;
         return (
           <details key={`${p.startsOn}-${p.endsOn}`} className="group rounded-[20px] border border-warning bg-surface">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm [&::-webkit-details-marker]:hidden">
               <span>
                 <span className="font-medium">{label}</span>
                 <span className="ml-2 text-muted">will be created as {p.targetStatus}</span>
               </span>
               <ChevronIcon className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
             </summary>
-            <div className="border-t border-warning/40 p-3">
+            <div className="border-t border-warning/40 p-4">
               {canCreate ? (
                 <CheckedForm rules={FINDINGS_MISSING_PERIOD_RULES} action={createMissingClosedPeriodAction} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="period" value={period} />
@@ -408,7 +408,7 @@ function ScheduledChargesMissedSection({
   canBook: boolean;
 }) {
   return (
-    <section className="space-y-3 rounded-lg border border-warning bg-warning-soft p-4">
+    <section className="space-y-4 rounded-lg border border-warning bg-warning-soft p-4">
       <div>
         <h2 className="text-sm font-medium">Scheduled charges missed in closed months</h2>
         <p className="max-w-2xl text-xs text-neutral-600 dark:text-neutral-400">
@@ -428,7 +428,7 @@ function ScheduledChargesMissedSection({
             key={`${r.schedule}-${r.subjectId}-${r.belongsToPeriod}`}
             className="group rounded-[20px] border border-warning bg-surface"
           >
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm [&::-webkit-details-marker]:hidden">
               <span className="min-w-0">
                 <span className="font-medium">{r.subjectName}</span>
                 <span className="ml-2 text-muted">
@@ -437,7 +437,7 @@ function ScheduledChargesMissedSection({
               </span>
               <ChevronIcon className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
             </summary>
-            <div className="border-t border-warning/40 p-3">
+            <div className="border-t border-warning/40 p-4">
               <p className="mb-2 text-xs text-muted">
                 Will be booked in {monthLabel(currentPeriod())}.
               </p>

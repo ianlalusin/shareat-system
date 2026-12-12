@@ -1,11 +1,12 @@
 import { requirePageAccess } from '../../../lib/page-access';
-import { copyDefaultsAction, sameForEveryStoreAction } from './actions';
-import { gridCapabilityGroups, gridDataForStore, parseOpenParams, storesForActor } from './lib';
-import { DesktopGrid, MobileSections } from './grid';
+import { copyDefaultsAction, retireStorePositionAction, sameForEveryStoreAction } from './actions';
+import { defaultsAcrossStores, gridCapabilityGroups, gridDataForStore, parseOpenParams, storesForActor, withOrgPrincipal } from './lib';
+import { JobTable } from './JobTable';
+import { ResetModal } from '../permissions/ResetModal';
+import { jobResetRows } from '../permissions/job-reset';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Field, FlashBanner, Select } from '@/components/ui';
+import { Button, ConfirmDestructive, Field, FlashBanner, Select, StorePicker } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_COPY_DEFAULTS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -78,64 +79,82 @@ export default async function AccessDefaultsPage({
   const { positions, activeDefaults, overlapCounts, blockedPeople } = await gridDataForStore(actor, storeId);
   const nonEmptyGroups = CAPABILITY_GROUPS.filter((g) => g.areas.length > 0);
   const canonicalPositions = positions.filter((p) => p.isCanonical);
-  const { openCapability, openPositionId } = parseOpenParams(
-    { cap: sp.cap, pos: sp.pos },
-    positions.map((p) => p.id),
-  );
+  // T-695: `pos` picks the job (it is also what a switch redirects back with); the first standard job otherwise.
+  const { openCapability, openPositionId } = parseOpenParams({ cap: sp.cap, pos: sp.pos }, positions.map((p) => p.id));
+  const job = positions.find((p) => p.id === openPositionId) ?? canonicalPositions[0] ?? positions[0];
+  const storeName = stores.find((s) => s.id === storeId)?.name ?? '';
+  const allStores = job && job.isCanonical ? await defaultsAcrossStores(actor, job.id) : null;
+  const reset = job
+    ? await withOrgPrincipal(actor.orgId, (tx) => jobResetRows(tx, actor, { storeId, storeName, positionId: job.id, covered: activeDefaults.get(job.id) ?? new Set() }))
+    : { rows: [], skipped: 0 };
+  const CHIP_ON = 'inline-flex min-h-11 items-center rounded-full border border-ink bg-ink px-4 text-sm font-medium text-surface';
+  const CHIP_OFF = 'inline-flex min-h-11 items-center rounded-full border border-surface-border bg-canvas px-4 text-sm font-medium';
 
   return (
-    <Page density="wide" className="space-y-6">
+    <Page density="wide" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Position access defaults</h1>
         <PageDescription>
-          What can a Cashier do here? For each position and store, choose what everyone in that job
-          can do on top of what their role already allows. This only adds access. It cannot take
-          away anything the role already gives.
+          What can a Cashier do here? Choose a store and a job, then switch on what everyone in that job can do on top of their role. This only adds access. It cannot take away anything the
+          role already gives.
         </PageDescription>
       </div>
 
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
+      <div className="flex flex-wrap items-center gap-4">
+        <StorePicker stores={stores.map((s) => ({ id: s.id, name: s.name }))} currentId={storeId} basePath="/admin/access-defaults" params={job?.isCanonical ? { pos: job.id } : {}} />
+      </div>
+      {positions.length > 0 && (
+        <nav aria-label="Job" className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">Job</span>
+          {positions.map((p) =>
+            p.id === job?.id ? (
+              <span key={p.id} aria-current="page" className={CHIP_ON}>
+                {p.name}
+              </span>
+            ) : (
+              <a key={p.id} href={`/admin/access-defaults?${new URLSearchParams({ store: storeId, pos: p.id }).toString()}`} className={CHIP_OFF}>
+                {p.name}
+              </a>
+            ),
+          )}
+        </nav>
+      )}
 
       <FlashBanner flash={sp} />
 
-      {positions.length === 0 ? (
+      {!job ? (
         <p className="text-sm text-neutral-500 dark:text-neutral-400">
           This store has no positions yet. The standard positions are added when the organization is
           created. If none appear here, please report it.
         </p>
       ) : (
-        <>
-          <DesktopGrid
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-muted">
+              {job.name} at {storeName} · {job.holderCount} {job.holderCount === 1 ? 'person' : 'people'}
+            </p>
+            <ResetModal mode="job" rows={reset.rows} hidden={{ storeId, positionId: job.id }} />
+          </div>
+          {reset.skipped > 0 && <p className="text-xs text-muted">{reset.skipped} {reset.skipped === 1 ? 'person' : 'people'} you may not change {reset.skipped === 1 ? 'is' : 'are'} not listed.</p>}
+          <JobTable
             storeId={storeId}
-            positions={positions}
+            storeName={storeName}
+            position={job}
             groups={nonEmptyGroups}
             activeDefaults={activeDefaults}
+            allStores={allStores}
             overlapCounts={overlapCounts}
             blockedPeople={blockedPeople}
             openCapability={openCapability}
           />
-          <MobileSections
-            storeId={storeId}
-            positions={positions}
-            groups={nonEmptyGroups}
-            activeDefaults={activeDefaults}
-            overlapCounts={overlapCounts}
-            blockedPeople={blockedPeople}
-            openCapability={openCapability}
-            openPositionId={openPositionId}
-          />
-        </>
+          {!job.isCanonical && (
+            <form action={retireStorePositionAction}>
+              <input type="hidden" name="storeId" value={storeId} />
+              <input type="hidden" name="positionId" value={job.id} />
+              <ConfirmDestructive tier="retype" label="Retire position" consequence="Retires this position. Its defaults are revoked and every holder is reconciled." expectedName={job.name} />
+            </form>
+          )}
+        </section>
       )}
 
       {canonicalPositions.length > 0 && (
@@ -172,7 +191,7 @@ export default async function AccessDefaultsPage({
             position made for one store is never copied. This is a one-time copy: the two stores do
             not stay in sync afterwards.
           </p>
-          <CheckedForm rules={ADMIN_COPY_DEFAULTS_RULES} action={copyDefaultsAction} className="flex flex-wrap items-end gap-3">
+          <CheckedForm rules={ADMIN_COPY_DEFAULTS_RULES} action={copyDefaultsAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="storeId" value={storeId} />
             <Field label="From" rule={ADMIN_COPY_DEFAULTS_RULES.sourceStoreId}>
               <Select {...nativeAttrs(ADMIN_COPY_DEFAULTS_RULES.sourceStoreId)}>

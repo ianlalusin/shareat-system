@@ -26,7 +26,7 @@ export interface StoreChoice {
 export function ConnectChannelForm({ stores, copySecrets = false }: { stores: readonly StoreChoice[]; copySecrets?: boolean }) {
   if (copySecrets) {
     return (
-      <CheckedForm rules={SOCIAL_CHANNEL_COPY_RULES} action={connectChannelAction} quietSummary className="space-y-3" autoComplete="off">
+      <CheckedForm rules={SOCIAL_CHANNEL_COPY_RULES} action={connectChannelAction} quietSummary className="space-y-4" autoComplete="off">
       <Field label="Store this page answers for">
         <Select name="storeId" defaultValue="" className="w-full">
           <option value="" disabled>
@@ -56,7 +56,7 @@ export function ConnectChannelForm({ stores, copySecrets = false }: { stores: re
     );
   }
   return (
-    <CheckedForm rules={SOCIAL_CHANNEL_RULES} action={connectChannelAction} quietSummary className="space-y-3" autoComplete="off">
+    <CheckedForm rules={SOCIAL_CHANNEL_RULES} action={connectChannelAction} quietSummary className="space-y-4" autoComplete="off">
       <Field label="Store this page answers for">
         <Select name="storeId" defaultValue="" className="w-full">
           <option value="" disabled>
@@ -101,7 +101,7 @@ export function EditChannelForm({ channelId, pageName }: { channelId: string; pa
     );
   }
   return (
-    <CheckedForm rules={SOCIAL_CHANNEL_EDIT_RULES} action={editChannelAction} quietSummary className="w-full space-y-3" autoComplete="off">
+    <CheckedForm rules={SOCIAL_CHANNEL_EDIT_RULES} action={editChannelAction} quietSummary className="w-full space-y-4" autoComplete="off">
       {/* the hidden field is `channel`, not `channelId`: this form fills no record into its boxes (a secret box is never pre-filled), so it is not the edit-in-place shape the record-lock guard (G7) outlaws */}
       <input type="hidden" name="channel" value={channelId} />
       <Field label="Page name" rule={SOCIAL_CHANNEL_EDIT_RULES.pageName}>

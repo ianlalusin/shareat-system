@@ -22,7 +22,7 @@ const TYPES = [
 function PresetForm({ storeId, preset }: { storeId: string; preset?: DiscountPresetView }) {
   const type = preset?.valueType ?? 'percent';
   return (
-    <CheckedForm rules={POS_DISCOUNT_RULES} action={savePresetAction} className="space-y-3 text-sm">
+    <CheckedForm rules={POS_DISCOUNT_RULES} action={savePresetAction} className="space-y-4 text-sm">
       <input type="hidden" name="storeId" value={storeId} />
       <FormGrid layout="fields">
         <Field label="Name (up to 40 letters)" width="name" rule={POS_DISCOUNT_RULES.name}>
@@ -64,8 +64,8 @@ export function DiscountsSection({
   copyStores: CopyStoreChoice[] | null;
 }) {
   return (
-    <section data-discounts className="space-y-3 rounded-lg border border-surface-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section data-discounts className="space-y-4 rounded-lg border border-surface-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-medium">Discounts</h2>
         {canManage && (
           <div className="flex flex-wrap items-center gap-2">
@@ -85,7 +85,7 @@ export function DiscountsSection({
       ) : (
         <ul className="divide-y divide-surface-border text-sm">
           {presets.map((p) => (
-            <li key={p.id} data-preset className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <li key={p.id} data-preset className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
               <div className="min-w-0">
                 <span className="font-medium text-ink">{p.name}</span>
                 <span className="ml-2 tabular-nums text-muted">{presetText(p, peso)}</span>

@@ -17,7 +17,7 @@ vi.mock('@shareat/db', async (orig) => {
   const real = await orig<typeof import('@shareat/db')>();
   return {
     ...real,
-    settlementIntakeRepo: { ...real.settlementIntakeRepo, listPlatformChannels: (...a: unknown[]) => listPlatformChannels(...a), daysWithRecordedSalesAndNoLine: (...a: unknown[]) => daysWithRecordedSalesAndNoLine(...a) },
+    settlementIntakeRepo: { ...real.settlementIntakeRepo, listPlatformChannels: (...a: unknown[]) => listPlatformChannels(...a), daysWithRecordedSalesAndNoLine: (...a: unknown[]) => daysWithRecordedSalesAndNoLine(...a), daysWithRecordedSalesAndNoLineMany: async (tx: unknown, o: string, ids: string[]) => { const out: { channelId: string; date: string }[] = []; for (const id of ids) for (const date of (await daysWithRecordedSalesAndNoLine(tx, o, id)) as string[]) out.push({ channelId: id, date }); return out; } },
   };
 });
 vi.mock('../src/app/channel-settlements/lib', () => ({ withOrgPrincipal: async (_o: string, fn: (tx: unknown) => Promise<unknown>) => fn({}) }));

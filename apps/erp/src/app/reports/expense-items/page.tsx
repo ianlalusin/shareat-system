@@ -30,8 +30,10 @@ interface SearchParams {
 }
 
 const pct = (n: number) => `${n.toFixed(1)}%`;
-const cell = 'px-3 py-2 text-right tabular-nums';
+const cell = 'px-4 py-2 text-right tabular-nums';
 const rule = 'border-t border-neutral-200 dark:border-neutral-800';
+const INDENT_SUB = 'pl-10'; // spacing-ok: tree indent, category > subcategory
+const INDENT_ITEM = 'pl-14'; // spacing-ok: tree indent, subcategory > item
 
 export default async function ExpenseItemsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -209,21 +211,21 @@ export default async function ExpenseItemsPage({ searchParams }: { searchParams:
               </tr>,
               ...g.categories.flatMap((c) => [
                 <tr key={c.categoryId} className="font-medium">
-                  <Td className="pl-6">{c.category}</Td>
+                  <Td className="pl-4">{c.category}</Td>
                   <NumTd>{formatMoney(c.total)}</NumTd>
                   <NumTd>{pct(c.pct)}</NumTd>
                   <Td colSpan={spanRest} />
                 </tr>,
                 ...c.subcategories.flatMap((sc) => [
                   <tr key={`${c.categoryId}-${sc.subcategoryId ?? 'none'}`} className="text-muted">
-                    <Td className="pl-10 italic">{sc.name}</Td>
+                    <Td className={`${INDENT_SUB} italic`}>{sc.name}</Td>
                     <NumTd>{formatMoney(sc.total)}</NumTd>
                     <NumTd>{pct(sc.pct)}</NumTd>
                     <Td colSpan={spanRest} />
                   </tr>,
                   ...sc.items.map((i) => (
                     <LinkRow key={`${c.categoryId}-${sc.subcategoryId ?? 'none'}-${i.itemId ?? 'loose'}`}>
-                      <Td className="pl-14">
+                      <Td className={INDENT_ITEM}>
                         <RowLink href={i.itemId ? link({ item: i.itemId }) : link({ unitemised: c.categoryId })}>{i.name}</RowLink>
                       </Td>
                       <NumTd>{formatMoney(i.total)}</NumTd>

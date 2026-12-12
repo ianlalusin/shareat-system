@@ -20,7 +20,7 @@ export default async function NewCookbookRecipePage({ searchParams }: { searchPa
   const items = canManage ? await recipeItemOptions(actor.orgId) : [];
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <PageHeader
         title="New cookbook recipe"
         description="A way of cooking a dish we do not stock. Every quantity is in the item's own unit (kg for a kg item). Nothing is made into stock from it."

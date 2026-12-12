@@ -204,7 +204,7 @@ export function AutoAllocateCollectionForm({
   }
 
   return (
-    <CheckedForm rules={COLLECTION_RECORD_RULES} action={recordCollectionAction} className="space-y-3">
+    <CheckedForm rules={COLLECTION_RECORD_RULES} action={recordCollectionAction} className="space-y-4">
       <input type="hidden" name="customerId" value={customerId} />
       <input type="hidden" name="storeId" value={storeId} />
 
@@ -213,7 +213,7 @@ export function AutoAllocateCollectionForm({
           const value = amounts[i.chargeId] ?? '';
           const checked = value !== '';
           return (
-            <label key={i.chargeId} className="flex flex-wrap items-center gap-3 text-sm">
+            <label key={i.chargeId} className="flex flex-wrap items-center gap-4 text-sm">
               <input
                 type="checkbox"
                 name="allocateChargeId"
@@ -278,7 +278,7 @@ export function AutoAllocateCollectionForm({
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Total received (gross)" rule={COLLECTION_RECORD_RULES.amount}>
           <Input
             {...nativeAttrs(COLLECTION_RECORD_RULES.amount)}
@@ -296,7 +296,7 @@ export function AutoAllocateCollectionForm({
         </Field>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Into account" rule={COLLECTION_RECORD_RULES.moneyAccountId}>
           <Select {...nativeAttrs(COLLECTION_RECORD_RULES.moneyAccountId)} defaultValue="" className="w-full">
             <option value="" disabled>Choose…</option>

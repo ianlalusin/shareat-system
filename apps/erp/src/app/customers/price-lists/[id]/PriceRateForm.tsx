@@ -27,7 +27,7 @@ const NAMES = ['itemId', 'pricingMode', 'markupAmount', 'markupPercent'] as cons
 /** The form: ONE ruled record, so every control below sits lexically inside its own `rules` (T-440 S2 G2). */
 export function PriceRateForm({ listId, items }: { listId: string; items: RateItemOption[] }) {
   return (
-    <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-3">
+    <CheckedForm rules={PRICE_SET_RULES} action={setPriceAction} className="space-y-4">
       <input type="hidden" name="priceListId" value={listId} />
       <LiveMode>
         {(mode) => (
@@ -51,21 +51,15 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
                 <option value="percent_markup">Delivery cost + a percent</option>
               </Select>
             </Field>
-            <div hidden={mode !== 'fixed'}>
-              <Field label="Rate (₱)" width="short" hint="Zero is allowed: a sample is genuinely free." rule={PRICE_SET_RULES.rate}>
-                <Input {...nativeAttrs(PRICE_SET_RULES.rate)} inputMode="decimal" className="w-full" />
-              </Field>
-            </div>
-            <div hidden={mode !== 'fixed_markup'}>
-              <Field label="Amount over the cost (₱)" width="short" rule={PRICE_SET_RULES.markupAmount}>
-                <Input {...nativeAttrs(PRICE_SET_RULES.markupAmount)} inputMode="decimal" className="w-full" />
-              </Field>
-            </div>
-            <div hidden={mode !== 'percent_markup'}>
-              <Field label="Percent over the cost (%)" width="short" rule={PRICE_SET_RULES.markupPercent}>
-                <Input {...nativeAttrs(PRICE_SET_RULES.markupPercent)} inputMode="decimal" className="w-full" />
-              </Field>
-            </div>
+            <Field hidden={mode !== 'fixed'} label="Rate (₱)" width="short" hint="Zero is allowed: a sample is genuinely free." rule={PRICE_SET_RULES.rate}>
+              <Input {...nativeAttrs(PRICE_SET_RULES.rate)} inputMode="decimal" className="w-full" />
+            </Field>
+            <Field hidden={mode !== 'fixed_markup'} label="Amount over the cost (₱)" width="short" rule={PRICE_SET_RULES.markupAmount}>
+              <Input {...nativeAttrs(PRICE_SET_RULES.markupAmount)} inputMode="decimal" className="w-full" />
+            </Field>
+            <Field hidden={mode !== 'percent_markup'} label="Percent over the cost (%)" width="short" rule={PRICE_SET_RULES.markupPercent}>
+              <Input {...nativeAttrs(PRICE_SET_RULES.markupPercent)} inputMode="decimal" className="w-full" />
+            </Field>
             <Field label="Unit" width="short" hint="Optional.">
               <Input name="unit" placeholder="kg" className="w-full" />
             </Field>
@@ -93,7 +87,7 @@ function LiveMode({ children }: { children: (mode: Mode) => ReactNode }) {
   const preview = useLookupCheck(previewListRateAction, inputs);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {children(mode)}
       {mode !== 'fixed' && (
         <p aria-live="polite" className="text-sm text-neutral-700 dark:text-neutral-300">

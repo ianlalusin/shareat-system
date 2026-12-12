@@ -11,7 +11,8 @@ import { Badge } from './Badge';
 
 export interface SetupLine {
   readonly words: string;
-  readonly fixHref: string;
+  /** null = no Fix link (the row carries its own action). */
+  readonly fixHref: string | null;
 }
 
 // A 44px tap height on a phone, the small inline height on a laptop.
@@ -35,10 +36,15 @@ export function StatusBadge({ lines = [], status }: { lines?: readonly SetupLine
         <ul className="mt-1 list-disc space-y-1 pl-4 text-ink">
           {lines.map((p, i) => (
             <li key={`${i}-${p.words}`}>
-              {p.words}{' '}
-              <Link href={p.fixHref} className={FIX_LINK}>
-                Fix
-              </Link>
+              {p.words}
+              {p.fixHref ? (
+                <>
+                  {' '}
+                  <Link href={p.fixHref} className={FIX_LINK}>
+                    Fix
+                  </Link>
+                </>
+              ) : null}
             </li>
           ))}
         </ul>

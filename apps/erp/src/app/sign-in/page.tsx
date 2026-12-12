@@ -63,7 +63,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     const superseded = await supersededNoticeForTablet(pairing);
     return (
       <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
-        <div className="space-y-6">
+        <div className="space-y-4">
           <div>
             <h1 className="text-2xl font-semibold">Sign in</h1>
             <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">Your Employee ID and PIN.</p>
@@ -79,7 +79,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const dead = tablet?.kind === 'dead' ? tablet : null;
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
-      <div className="space-y-6">
+      <div className="space-y-4">
         <div>
           <h1 className="text-2xl font-semibold">Sign in</h1>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
@@ -97,7 +97,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         </Link>
 
         <div className="space-y-4">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
             <span className="text-xs font-medium uppercase tracking-wide text-neutral-500 dark:text-neutral-500 dark:dark:text-neutral-400">
               or sign in with your email

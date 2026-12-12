@@ -41,7 +41,7 @@ export function EditPackageWindow({ storeId, storeName, pkg, stations, refillCho
   const [open, setOpen] = useState(defaultOpen);
   return (
     <>
-      <Button type="button" variant="secondary" icon={null} className="max-sm:px-3" aria-label={`Edit ${pkg.name}`} data-edit-for={pkg.itemId} onClick={() => setOpen(true)}>
+      <Button type="button" variant="secondary" icon={null} className="max-sm:px-4" aria-label={`Edit ${pkg.name}`} data-edit-for={pkg.itemId} onClick={() => setOpen(true)}>
         Edit
       </Button>
       {/* Mounted only while open, so every opening starts from what the page now holds. */}
@@ -184,7 +184,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
       <div className="space-y-4">
         <NeedsSetupBox problems={pkg.problems} onFix={focusTarget} />
 
-        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-surface-border px-3 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-[12px] border border-surface-border px-4 py-2">
           <div>
             <p className="text-sm font-semibold">Bundle package</p>
             <p className="text-xs text-muted">Bills as one flat price covering the first few guests.</p>
@@ -247,8 +247,8 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
           </Field>
         </FormGrid>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <fieldset id="pkg-refills" tabIndex={-1} className="rounded-[12px] border border-surface-border p-3">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset id="pkg-refills" tabIndex={-1} className="rounded-[12px] border border-surface-border p-4">
             <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
               Allowed refills <SameEverywhere />
             </legend>
@@ -258,7 +258,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
             <ul>{sides.map(refillBox)}</ul>
             {refillChoices.length === 0 && <p className="text-sm text-muted">There are no refill items yet. Add them on the Refills tab.</p>}
           </fieldset>
-          <fieldset id="pkg-flavours" tabIndex={-1} className="rounded-[12px] border border-surface-border p-3">
+          <fieldset id="pkg-flavours" tabIndex={-1} className="rounded-[12px] border border-surface-border p-4">
             <legend className="flex w-full items-center justify-between gap-2 px-1 text-sm font-semibold">
               Allowed flavours <SameEverywhere />
             </legend>
@@ -285,7 +285,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
           </fieldset>
         </div>
 
-        <section aria-label="Customers will see" className="rounded-[12px] border border-surface-border px-3 py-2">
+        <section aria-label="Customers will see" className="rounded-[12px] border border-surface-border px-4 py-2">
           <p className="text-xs font-semibold text-muted">Customers will see</p>
           <p className="text-lg font-semibold">{willSee.headline}</p>
           {willSee.other && <p className="text-sm text-muted">{willSee.other}</p>}
@@ -331,23 +331,23 @@ export function NeedsSetupBox({ problems, onFix }: { problems: readonly SetupPro
   const real = problems.filter((p) => !p.info);
   if (real.length === 0) return null;
   return (
-    <div role="status" className="rounded-[12px] border border-warning bg-warning-soft px-3 py-2 text-sm text-warning-ink">
+    <div role="status" className="rounded-[12px] border border-warning bg-warning-soft px-4 py-2 text-sm text-warning-ink">
       <p className="font-semibold">{`${real.length} ${real.length === 1 ? 'thing' : 'things'} to fix before this package works fully here`}</p>
-      <ul className="list-disc pl-5">
+      <ul className="list-disc pl-4">
         {real.map((p, i) => {
           const here = FIX_HERE[p.code];
           return (
             <li key={`${p.code}-${i}`}>
               {p.words}{' '}
-              {here && p.fixHref.includes('&edit=') ? (
+              {here && p.fixHref?.includes('&edit=') ? (
                 <button type="button" className={NAV_LINK} onClick={() => onFix?.(here.target)}>
                   {here.label}
                 </button>
-              ) : (
+              ) : p.fixHref ? (
                 <Link href={p.fixHref} className={NAV_LINK}>
                   Fix it
                 </Link>
-              )}
+              ) : null}
             </li>
           );
         })}

@@ -35,7 +35,7 @@ export default async function FranchiseSalesPage({ searchParams }: { searchParam
   const to: string = qTo && DATE.test(qTo) ? qTo : (today as BusinessDate);
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Franchise sales</h1>
         <PageDescription className="mt-1">

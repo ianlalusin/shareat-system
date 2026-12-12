@@ -39,6 +39,7 @@ export {
   CANONICAL_POSITION_DEFAULTS,
   retireStorePosition,
   setPositionDefault,
+  setPositionDefaultAllStores,
   seedStoreAccessDefaults,
 } from './position-defaults';
 
@@ -50,6 +51,9 @@ export { formatDisplayName, nameKey, normaliseNamePart, normaliseName, type Name
 export * from './staff-media';
 // T-612: activate / suspend / reinstate a person's account.
 export * from './account-status';
+// T-695: the two permission screens' writers and the rows the person table shows.
+export * from './permission-reset';
+export * from './permission-rows';
 
 /** DEF-504: the ONE sentence for an employment id that does not exist, is another organisation's, or sits at a store the caller cannot manage. */
 const EMPLOYMENT_OUT_OF_REACH = 'That employment does not exist, or it is not at a store where you manage staff.';
@@ -197,6 +201,7 @@ export async function createEmployment(
     grantedBy: actor.personId,
     source: 'employment',
   });
+  // T-695 - "All stores" turn-offs reach a newly added store inside grantStoreScope itself (rulings 3+4).
 
   // T-612 (BOSS ruling 20 Nov): ONLY a person whose account ENDED (T-609, or the 0268 backfill of pre-T-609 leavers) is re-hired as `pending` - a manager activates
   // them again. Anyone else keeps their status: `active` stays active (a franchise owner / manager with no job ever, an administrator, a person with another job) and a

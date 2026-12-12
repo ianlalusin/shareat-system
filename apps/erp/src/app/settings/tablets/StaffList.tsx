@@ -19,10 +19,11 @@ import type { StaffRowView } from './lib';
  */
 const PAGE = '/settings/tablets';
 const BTN = 'min-h-11';
+const NOTE_INDENT = 'pl-[52px]'; // spacing-ok: lines up under the name, past the avatar
 
 function LockPill() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-danger-surface px-2.5 py-0.5 text-xs font-semibold text-danger">
+    <span className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-danger-surface px-2 py-0.5 text-xs font-semibold text-danger">
       <ActionIcon name="lock" size={12} />
       Manager PIN locked
     </span>
@@ -32,7 +33,7 @@ function LockPill() {
 function StaffRow({ s, storeId, canClear, viewerId }: { s: StaffRowView; storeId: string; canClear: boolean; viewerId: string }) {
   const mayClear = canClear && s.personId !== viewerId;
   return (
-    <li data-staff className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-surface-border py-1.5 last:border-b-0">
+    <li data-staff className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-surface-border py-2 last:border-b-0">
       <p className="w-10 shrink-0 text-center text-lg font-semibold tabular-nums text-ink" aria-label={s.employeeId ? `Employee ID ${s.employeeId}` : 'No Employee ID'}>
         {s.employeeId ?? '–'}
       </p>
@@ -50,7 +51,7 @@ function StaffRow({ s, storeId, canClear, viewerId }: { s: StaffRowView; storeId
         {s.locked.capped ? <LockPill /> : null}
         {s.status === 'no_pin' ? (
           <FormModal trigger="Issue PIN" title={`Issue a PIN for ${s.name}`} size="md" triggerVariant="secondary" triggerClassName={BTN}>
-            <CheckedForm rules={STAFF_PIN_RULES} action={issuePinAction} className="space-y-3 text-sm">
+            <CheckedForm rules={STAFF_PIN_RULES} action={issuePinAction} className="space-y-4 text-sm">
               <input type="hidden" name="employmentId" value={s.employmentId} />
               <input type="hidden" name="returnTo" value={PAGE} />
               <Field label="PIN (6 digits)" rule={STAFF_PIN_RULES.pin} width="short">
@@ -79,9 +80,9 @@ function StaffRow({ s, storeId, canClear, viewerId }: { s: StaffRowView; storeId
           </form>
         ) : null}
       </div>
-      {s.status === 'cannot' ? <p className="w-full pl-[52px] text-xs text-muted">Their position does not allow it.</p> : null}
+      {s.status === 'cannot' ? <p className={`w-full ${NOTE_INDENT} text-xs text-muted`}>Their position does not allow it.</p> : null}
       {s.locked.capped ? (
-        <p data-locked className="w-full pl-[52px] text-xs text-danger">
+        <p data-locked className={`w-full ${NOTE_INDENT} text-xs text-danger`}>
           Five wrong manager PINs on {s.locked.cappedAt ? formatBusinessDateTime(s.locked.cappedAt) : 'earlier today'}. It lifts by itself after 24 hours.
           {mayClear ? '' : ' An administrator can clear it.'}
         </p>
@@ -107,7 +108,7 @@ export function StaffList({ staff, storeId, storeName, canClear, viewerId }: { s
           autoComplete="off"
           className="min-w-0 flex-1 basis-48"
         />
-        <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-2">
           {STAFF_FILTERS.map((f) => (
             <button
               key={f.key}
@@ -115,7 +116,7 @@ export function StaffList({ staff, storeId, storeName, canClear, viewerId }: { s
               data-filter={f.key}
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
-              className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-3 text-sm font-medium ${filter === f.key ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink'}`}
+              className={`inline-flex min-h-11 items-center gap-1 rounded-full border px-2 text-sm font-medium ${filter === f.key ? 'border-ink bg-ink text-canvas' : 'border-surface-border bg-surface text-ink'}`}
             >
               {f.label}
               <span className="tabular-nums opacity-80">{counts[f.key]}</span>
@@ -128,7 +129,7 @@ export function StaffList({ staff, storeId, storeName, canClear, viewerId }: { s
           No one matches.
         </p>
       ) : (
-        <ul data-staff-list className="max-h-96 overflow-y-auto rounded-lg border border-surface-border px-3">
+        <ul data-staff-list className="max-h-96 overflow-y-auto rounded-lg border border-surface-border px-4">
           {shown.map((s) => (
             <StaffRow key={s.employmentId} s={s} storeId={storeId} canClear={canClear} viewerId={viewerId} />
           ))}

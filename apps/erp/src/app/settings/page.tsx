@@ -132,7 +132,7 @@ function Section({ title, held, children }: { title: string; held: ReadonlySet<s
   if (rows.length === 0) return null;
   return (
     <section data-settings-section className="mb-4 break-inside-avoid overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
-      <h2 className="border-b border-neutral-200 px-4 py-3 text-base font-semibold dark:border-neutral-800">{title}</h2>
+      <h2 className="border-b border-neutral-200 px-4 py-4 text-base font-semibold dark:border-neutral-800">{title}</h2>
       <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
         {rows.map((r) => (
           <li data-settings-row key={r.props.href}>{cloneElement(r, { viewOnly: viewOnly(r.props.writeCap, held) })}</li>
@@ -158,7 +158,7 @@ function SettingsRow({ href, title, hint, also, viewOnly }: RowProps) {
   return (
     <a
       href={href}
-      className="flex min-h-11 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink dark:hover:bg-neutral-900"
+      className="flex min-h-11 items-center gap-2 px-4 py-2 transition-colors hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink dark:hover:bg-neutral-900"
     >
       <span className="min-w-0 flex-1">
         <span className="block font-medium">

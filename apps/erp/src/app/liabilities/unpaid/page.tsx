@@ -120,7 +120,7 @@ function KindSection({
 }) {
   const lines = orderLines(kind.lines, today);
   return (
-    <section data-kind={kind.id} className="space-y-3">
+    <section data-kind={kind.id} className="space-y-4">
       <h2 className="text-lg font-semibold">{kind.title}</h2>
 
       {!kind.visible ? (
@@ -231,7 +231,7 @@ function LineSummary({
 }) {
   return (
     <div className="space-y-1 text-sm">
-      <div className="flex items-baseline justify-between gap-3">
+      <div className="flex items-baseline justify-between gap-2">
         <span className="font-medium underline underline-offset-2">{lineTitle(line)}</span>
         <span className="font-mono tabular-nums">{peso(line.amount)}</span>
       </div>

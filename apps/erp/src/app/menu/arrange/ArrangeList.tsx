@@ -23,7 +23,7 @@ export interface ArrangeRow {
   selected?: boolean;
 }
 
-const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[12px] border border-surface-border bg-surface px-3 text-sm font-medium text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-40';
+const BTN = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[12px] border border-surface-border bg-surface px-4 text-sm font-medium text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-40';
 const GRIP = 'inline-flex min-h-11 min-w-11 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded-full text-muted hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-2 focus-visible:ring-offset-surface active:cursor-grabbing';
 const OPEN = 'inline-flex min-h-11 items-center text-sm underline underline-offset-4';
 
@@ -100,14 +100,14 @@ export function ArrangeList({
 
   if (rows.length === 0 && pinned.length === 0) return <p className="text-sm text-muted">{`There is no ${noun} to arrange yet.`}</p>;
   return (
-    <form action={action} className="space-y-3">
+    <form action={action} className="space-y-4">
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       <input type="hidden" name="ids" value={JSON.stringify([...pinned.map((r) => r.id), ...ids])} />
       <ol ref={list} className="space-y-2" onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
         {pinned.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-dashed border-surface-border bg-canvas p-3">
+          <li key={r.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-dashed border-surface-border bg-canvas p-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold tabular-nums text-canvas" aria-hidden="true">
               1
             </span>
@@ -127,7 +127,7 @@ export function ArrangeList({
                 else els.current.delete(id);
               }}
               aria-current={r.selected ? 'true' : undefined}
-              className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-surface p-3 ${lifted === id ? 'border-ink shadow-lg' : r.selected ? 'border-ink' : 'border-surface-border'}`}
+              className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-surface p-4 ${lifted === id ? 'border-ink shadow-lg' : r.selected ? 'border-ink' : 'border-surface-border'}`}
             >
               <button type="button" className={GRIP} aria-label={`Drag ${r.label} to change its place`} onPointerDown={(e) => down(e, id)}>
                 <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor" aria-hidden="true" focusable="false">
@@ -165,7 +165,7 @@ export function ArrangeList({
           );
         })}
       </ol>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-4">
         <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…" disabled={!dirty}>
           Save
         </SubmitButton>

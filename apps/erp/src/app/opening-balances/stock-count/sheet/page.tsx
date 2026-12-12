@@ -71,7 +71,7 @@ export default async function CountSheetPage({ searchParams }: { searchParams: P
       {sections.length === 0 && <p className="text-sm">This store has no stock rooms.</p>}
 
       {sections.map(({ room, items }, n) => (
-        <section key={room.id} className="sheet-section space-y-3">
+        <section key={room.id} className="sheet-section space-y-4">
           <header>
             <h1 className="text-xl font-semibold">
               {store.name} — {room.name} ({room.code})

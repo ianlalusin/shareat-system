@@ -157,19 +157,9 @@ const ROWS: Record<string, Row> = {
     blank: 'Give a reason of 1 to 200 characters.',
   },
   'admin.assignRole.role': { ok: 'manager', bad: [['  ', 'Pick a role.']], blank: 'Pick a role.' },
-  'admin.revokeGrant.reason': {
-    ok: 'No longer needed',
-    bad: [['  ', `Revoking a grant needs a reason ${DASH} a revoked grant nobody can explain is not an audit trail.`]],
-    blank: `Revoking a grant needs a reason ${DASH} a revoked grant nobody can explain is not an audit trail.`,
-  },
   'admin.blockCapability.reason': {
     ok: 'Handled the cash badly',
     bad: [['  ', 'The reason is required.'], ['too bad', 'The reason must be 8 to 200 characters.'], ['x'.repeat(201), 'The reason must be 8 to 200 characters.']],
-    blank: 'The reason is required.',
-  },
-  'admin.unblockCapability.reason': {
-    ok: 'Retrained',
-    bad: [['  ', 'The reason is required.']],
     blank: 'The reason is required.',
   },
   'admin.unlinkCredential.reason': {

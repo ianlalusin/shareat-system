@@ -35,7 +35,7 @@ function priceLock(d: OnePageData, r: ItemRow): string | null {
   return null;
 }
 
-const EDIT_LINK = 'inline-flex min-h-11 items-center rounded-[12px] border border-field-border px-3 text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink max-md:px-3';
+const EDIT_LINK = 'inline-flex min-h-11 items-center rounded-[12px] border border-field-border px-4 text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink max-md:px-4';
 
 /** The row's controls in PHONE priority order (store price, On, Edit); online price, kitchen, add-on and sold out are reached through the ⋯ sheet on a phone. */
 function controls(data: OnePageData, r: ItemRow): RowControl[] {
@@ -45,7 +45,7 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
     {
       key: 'price',
       node: (
-        <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${cell(3)}`}>
+        <div className={`flex flex-wrap items-start gap-x-4 gap-y-1 ${cell(3)}`}>
           {r.slots.map((s, i) => (
             <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={r.variantId} slots={r.slots} slotIndex={i} lockedBecause={lock} each />
           ))}

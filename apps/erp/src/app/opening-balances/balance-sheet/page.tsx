@@ -62,8 +62,8 @@ export default async function OpeningPage({
     Promise.all(stores.map(async (s) => ({ store: s, value: await countedValueFor(actor.orgId, s.id) }))),
   ]);
   const tieSteps = progress.steps.filter((x) => ['C3P', 'C4', 'C5'].includes(x.def.code));
-  const INPUT = 'mt-1 w-full rounded border border-neutral-300 px-3 py-2.5 text-sm dark:border-neutral-700 dark:bg-neutral-900';
-  const BUTTON = 'rounded bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900';
+  const INPUT = 'mt-1 w-full rounded border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900';
+  const BUTTON = 'rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900';
 
   const residual = Number(gaps.residual);
   // T-371 C4: balanced is decided in centavos on the minted figure; `residual` is display-only.
@@ -87,7 +87,7 @@ export default async function OpeningPage({
           </PageDescription>
         </div>
         <FormModal trigger="+ Add opening figure" title="Add an opening figure" size="md">
-        <CheckedForm rules={CUTOVER_FIGURE_RULES} action={addOpeningFigureAction} className="space-y-3">
+        <CheckedForm rules={CUTOVER_FIGURE_RULES} action={addOpeningFigureAction} className="space-y-4">
           <input type="hidden" name="entryDate" value={CONVERSION_DATE} />
           <FormGrid>
             <Field label="Account" rule={CUTOVER_FIGURE_RULES.accountCode}>
@@ -119,7 +119,7 @@ export default async function OpeningPage({
               <input
                 {...nativeAttrs(CUTOVER_FIGURE_RULES.amount)}
                 placeholder="0.00"
-                className="mt-1 w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm"
+                className="mt-1 w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm"
               />
             </Field>
             <Field label="Party kind (suppliers and customers only)">
@@ -162,7 +162,7 @@ export default async function OpeningPage({
       {/* ⭐ The same running difference as the wizard, because it is the same question. Watching it
           while you type is what stops the last supplier being the moment you find out. */}
       <section
-        className={`rounded-lg border p-4 sm:p-5 ${
+        className={`rounded-lg border p-4 sm:p-4 ${
           balanced
             ? 'border-success bg-success-soft'
             : 'border-warning-ink bg-warning-soft'
@@ -220,12 +220,12 @@ export default async function OpeningPage({
           Inventory opens from the count, one entry per store. Press the button again after any change to the count; it rewrites that
           store&apos;s entry.
         </p>
-        <div className="mt-3 space-y-2">
+        <div className="mt-4 space-y-2">
           {counted.map(({ store, value }) => (
             <form
               key={store.id}
               action={valueOpeningStockAction}
-              className="flex flex-wrap items-center justify-between gap-3 rounded border border-neutral-200 p-3 dark:border-neutral-800"
+              className="flex flex-wrap items-center justify-between gap-4 rounded border border-neutral-200 p-4 dark:border-neutral-800"
             >
               <input type="hidden" name="storeId" value={store.id} />
               <span className="text-sm">
@@ -245,9 +245,9 @@ export default async function OpeningPage({
         {shells.length === 0 ? (
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">No asset is waiting for a value.</p>
         ) : (
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-4">
             {shells.map((a) => (
-              <CheckedForm key={a.id} rules={CUTOVER_ASSET_RULES} action={valueOpeningAssetAction} className="space-y-2 rounded border border-neutral-200 p-3 dark:border-neutral-800">
+              <CheckedForm key={a.id} rules={CUTOVER_ASSET_RULES} action={valueOpeningAssetAction} className="space-y-2 rounded border border-neutral-200 p-4 dark:border-neutral-800">
                 <input type="hidden" name="assetId" value={a.id} />
                 <p className="text-sm font-medium">
                   {a.name} <span className="text-xs font-normal text-neutral-500">{storeName(a.storeId)}</span>
@@ -281,15 +281,15 @@ export default async function OpeningPage({
           are compared with the old system at the rehearsal.
         </p>
         {tie.lines.length === 0 ? (
-          <p className="mt-3 rounded border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+          <p className="mt-2 rounded border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
             Every checked register ties to the opening figures.
           </p>
         ) : (
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-4 space-y-2">
             {tie.lines.map((l, k) => (
               <li
                 key={`${l.register}:${l.storeId ?? ''}:${l.account ?? ''}:${k}`}
-                className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
+                className="rounded border border-red-300 bg-red-50 p-4 text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
               >
                 {l.sentence}
               </li>
@@ -314,7 +314,7 @@ export default async function OpeningPage({
           {tieSteps.map((st) => {
             const why = st.blockedBy ?? st.detail;
             return (
-              <div key={`${st.def.code}:${st.storeId ?? ''}`} className="rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+              <div key={`${st.def.code}:${st.storeId ?? ''}`} className="rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span>
                     {st.def.title}
@@ -355,7 +355,7 @@ export default async function OpeningPage({
           drafts.map((d) => (
             <div
               key={d.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"
+              className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
             >
               <div className="min-w-0">
                 <span className="text-xs text-neutral-500 dark:text-neutral-500">
@@ -366,7 +366,7 @@ export default async function OpeningPage({
                   {storeName(d.storeId)}
                 </span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <span className="font-mono text-sm tabular-nums">
                   {compare(money(d.debit), ZERO) > 0 ? peso(Number(d.debit)) : `(${peso(Number(d.credit))})`}
                 </span>
@@ -397,7 +397,7 @@ export default async function OpeningPage({
           where the button would be. A greyed-out control invites clicking it to find out why.
         */}
         {balanced && drafts.length > 0 ? (
-          <form action={postOpeningBalancesAction} className="mt-3">
+          <form action={postOpeningBalancesAction} className="mt-4">
             <ConfirmDestructive
               tier="admin-pin"
               label="Post the opening balances"
@@ -405,7 +405,7 @@ export default async function OpeningPage({
             />
           </form>
         ) : (
-          <Banner tone="warning" className="mt-3">
+          <Banner tone="warning" className="mt-4">
             {drafts.length === 0
               ? 'Nothing to post yet.'
               : `${peso(Math.abs(residual))} is still unexplained, so this cannot be posted. The difference has to be found.`}

@@ -3,14 +3,14 @@ import { daysText, WEEK_ORDER, dayShort, windowText } from './daypart-text';
 import type { DaypartView } from './lib';
 import { createDaypartAction, retireDaypartAction, updateDaypartAction } from '../admin/stores/actions';
 
-const CARD = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const CARD = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 const MUTED = 'text-neutral-600 dark:text-neutral-400';
 
 /** The form body shared by Add and Edit. Hours are the store's own clock. */
 export function DaypartFields({ d }: { d?: DaypartView }) {
   const days = new Set(d ? d.days : [0, 1, 2, 3, 4, 5, 6]);
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-4 text-sm">
       <FormGrid>
         <Field label="Name">
           <Input name="name" defaultValue={d?.name ?? ''} placeholder="Breakfast, Lunch, Dinner…" className="mt-1 w-full" />
@@ -74,7 +74,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
       ) : (
         <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
           {active.map((d) => (
-            <li key={d.id} className="space-y-2 py-3 first:pt-0">
+            <li key={d.id} className="space-y-2 py-4 first:pt-0">
               <div>
                 <span className="font-medium">{d.name}</span>
                 <span className="ml-2 tabular-nums">{windowText(d.start, d.end)}</span>
@@ -83,7 +83,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
               {canManage && (
                 <div className="flex flex-wrap items-center gap-2">
                   <FormModal trigger="Edit" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
-                    <form action={updateDaypartAction} className="space-y-3">
+                    <form action={updateDaypartAction} className="space-y-4">
                       <input type="hidden" name="storeId" value={storeId} />
                       {back}
                       <input type="hidden" name="daypartId" value={d.id} />
@@ -119,7 +119,7 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
       )}
       {canManage ? (
         <FormModal trigger="Add hours" triggerIcon={null} triggerVariant="secondary" title="Add menu hours" size="md">
-          <form action={createDaypartAction} className="space-y-3">
+          <form action={createDaypartAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             {back}
             <DaypartFields />

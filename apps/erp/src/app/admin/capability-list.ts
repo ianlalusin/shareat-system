@@ -57,6 +57,11 @@ export interface GridScopeGroup {
  * out of every scope's `areas` (T-337 §1: its two members are platform-scoped AND
  * super-admin-only).
  */
+/** T-695 - the title both permission tables give an area: an area that exists at both store level and organisation level is two groups, told apart here (so the person table and the job table list them identically). */
+export function areaTitle(scope: (typeof SCOPE_ORDER)[number], label: string): string {
+  return scope === 'store' ? label : scope === 'org' ? `${label} (all stores)` : `${label} (platform)`;
+}
+
 export function gridCapabilityGroups(): GridScopeGroup[] {
   return SCOPE_ORDER.map((scope) => {
     const offerableInScope = OFFERABLE_TO_POSITIONS.filter((c) => CAPABILITY_SCOPE[c] === scope);

@@ -81,10 +81,10 @@ export default async function LiabilityPage({
 
       <DetailLayout
         summary={
-          <section className="space-y-3">
+          <section className="space-y-4">
             {/* ⚠️ `min-[1440px]:grid-cols-1`: `sm` is a VIEWPORT query, so without it these tiles
                 stay three-across inside a 320px rail. T-240 §3.5. */}
-            <div className="grid gap-3 sm:grid-cols-3 min-[1440px]:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-3 min-[1440px]:grid-cols-1">
               <Figure label="Charged" value={peso(liability.position.charged)} />
               <Figure label="Paid" value={peso(liability.position.paid)} />
               <Figure label="Outstanding" value={peso(liability.position.outstanding)} emphasis />
@@ -109,7 +109,7 @@ export default async function LiabilityPage({
             </p>
           </div>
           <FormModal trigger="Charge it" title="Charge this obligation" size="md">
-            <CheckedForm rules={LIABILITY_CHARGE_RULES} action={chargeAction} className="space-y-3">
+            <CheckedForm rules={LIABILITY_CHARGE_RULES} action={chargeAction} className="space-y-4">
               <input type="hidden" name="liabilityId" value={liability.id} />
               <input type="hidden" name="requestId" value={requestId} />
               <Field label="Amount" rule={LIABILITY_CHARGE_RULES.amount}>
@@ -161,7 +161,7 @@ export default async function LiabilityPage({
           </div>
           {owing > 0 && (
             <FormModal trigger="Pay it" title="Pay this obligation" size="md">
-              <CheckedForm rules={LIABILITY_PAY_RULES} action={payAction} className="space-y-3">
+              <CheckedForm rules={LIABILITY_PAY_RULES} action={payAction} className="space-y-4">
                 <input type="hidden" name="liabilityId" value={liability.id} />
                 <input type="hidden" name="requestId" value={requestId} />
                 <Field label="Amount" rule={LIABILITY_PAY_RULES.amount}>
@@ -200,18 +200,18 @@ export default async function LiabilityPage({
       </div>
 
       {/* ── The trail ────────────────────────────────────────────────────────────────── */}
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="font-medium">Movements</h2>
         {liability.entries.length > 0 ? (
           <div className="overflow-x-auto rounded border border-neutral-200 dark:border-neutral-800">
             <table className="w-full min-w-[680px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">What</th>
-                  <th className="px-3 py-2 text-right font-medium">Charged</th>
-                  <th className="px-3 py-2 text-right font-medium">Paid</th>
-                  <th className="px-3 py-2 font-medium">Reverse</th>
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 font-medium">What</th>
+                  <th className="px-4 py-2 text-right font-medium">Charged</th>
+                  <th className="px-4 py-2 text-right font-medium">Paid</th>
+                  <th className="px-4 py-2 font-medium">Reverse</th>
                 </tr>
               </thead>
               <tbody>
@@ -220,8 +220,8 @@ export default async function LiabilityPage({
                     key={e.entryId}
                     className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                   >
-                    <td className="px-3 py-2 text-xs">{formatBusinessDayLong(e.entryDate)}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2 text-xs">{formatBusinessDayLong(e.entryDate)}</td>
+                    <td className="px-4 py-2">
                       {SOURCE_LABEL[e.sourceType] ?? e.sourceType}
                       {e.memo && (
                         <div className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -229,13 +229,13 @@ export default async function LiabilityPage({
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {e.charged === '0.00' ? '—' : peso(e.charged)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {e.paid === '0.00' ? '—' : peso(e.paid)}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <form action={reverseAction} className="flex items-center gap-2">
                         <input type="hidden" name="liabilityId" value={liability.id} />
                         <input type="hidden" name="entryId" value={e.entryId} />
@@ -265,7 +265,7 @@ export default async function LiabilityPage({
 
       {/* ── Retire ───────────────────────────────────────────────────────────────────── */}
       {owing <= 0 && !liability.retiredAt && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Retire</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -285,11 +285,11 @@ export default async function LiabilityPage({
 }
 
 const INPUT =
-  'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 
 function Figure({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
       <div className={`font-mono tabular-nums ${emphasis ? 'text-lg font-medium' : 'text-lg'}`}>
         {value}

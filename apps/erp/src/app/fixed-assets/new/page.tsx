@@ -44,7 +44,7 @@ export default async function NewAssetPage({
 
       <FlashBanner flash={sp} />
 
-      <CheckedForm rules={ASSET_CREATE_RULES} action={createAssetAction} className="space-y-6">
+      <CheckedForm rules={ASSET_CREATE_RULES} action={createAssetAction} className="space-y-4">
         <input type="hidden" name="filterStore" value={sp.store ?? ''} />
 
         <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
@@ -95,7 +95,7 @@ export default async function NewAssetPage({
             a native radio/checkbox box is unresolvable-by-construction for the touch-target sweep
             (Ian's ruling §6.1, T-262), while a `<select>` sizes from its own classes exactly like
             this file's other pickers. */}
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium text-neutral-500 dark:text-neutral-400">
             When it goes into service
           </h2>
@@ -139,7 +139,7 @@ export default async function NewAssetPage({
               <input
                 {...nativeAttrs(ASSET_CREATE_RULES.usefulLifeMonths)}
                 placeholder="24"
-                className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
               />
             </Field>
             <Field label="Depreciation interval" hint="How often it charges. Set once, here.">
@@ -157,7 +157,7 @@ export default async function NewAssetPage({
           </Field>
         </section>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" variant="primary">
             Save
           </Button>

@@ -100,14 +100,14 @@ export function NewDeliveryForm({
 
   if (items.length === 0) {
     return (
-      <p className="mt-3 text-sm text-warning-ink">
+      <p className="mt-2 text-sm text-warning-ink">
         No purchasable items yet — mark one purchasable under Items first.
       </p>
     );
   }
 
   return (
-    <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} className="mt-3 space-y-4">
+    <CheckedForm rules={INVENTORY_DELIVERY_RULES} action={createDeliveryAction} className="mt-4 space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
       <input type="hidden" name="tab" value={tab} />
 

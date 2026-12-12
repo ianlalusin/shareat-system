@@ -87,11 +87,11 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
   const storeName = (storeId: string) => data.stores.find((s) => s.id === storeId)?.name ?? '';
 
   return (
-    <Page view="detail" sectioned density="table" className="space-y-6">
+    <Page view="detail" sectioned density="table" className="space-y-4">
       <PageHeader title={item.name} description={<>
             {`${TYPE_LABEL[item.itemType] ?? item.itemType} in ${data.category?.name ?? 'no category'}. ${item.description ?? ''}`}
           </>} actions={
-        <div className="flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-4 text-sm">
           <Badge status={item.status} />
           <Link href="/menu" className={NAV_LINK}>
             Back to the menu
@@ -109,9 +109,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
       {/* T-652: ONE grid; DOM order is the phone order (details, prices, variants, refills, option groups). From lg the narrow cards sit LEFT and the
           wide ones RIGHT, with Prices by store first in the wide column. Two independent float stacks (left: details, refills; right: prices, variants, option groups), each `clear`ing only its own side, so the right column never waits for the left one (no gap under Prices when Item details is taller). An empty cell is `empty:hidden`, so it adds no phone gap (Ian, 28 Nov 2026: "move the prices per store card to the right so it is wider"). */}
       <div className="min-w-0 lg:flow-root">
-        <div className="min-w-0 mb-6 empty:hidden lg:float-left lg:clear-left lg:w-[calc((100%-1.5rem)/3)]">
+        <div className="min-w-0 mb-4 empty:hidden lg:float-left lg:clear-left lg:w-[calc((100%-1rem)/3)]">
       {canManage && (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Item details</h2>
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
             {item.status === 'active' ? `Position ${data.position.at} of ${data.position.of} in ${data.category?.name ?? 'its category'} ·` : 'A retired item has no place in the order ·'}
@@ -163,8 +163,8 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </section>
       )}
         </div>
-        <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
-      <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <div className="min-w-0 mb-4 lg:float-right lg:clear-right lg:w-[calc((100%-1rem)*2/3-1px)]">
+      <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Prices by store</h2>
         {data.offers.length === 0 ? (
           <p className="text-sm text-muted">No price has been set for this item at your stores yet.</p>
@@ -201,13 +201,13 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </p>
       </section>
         </div>
-        <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
+        <div className="min-w-0 mb-4 lg:float-right lg:clear-right lg:w-[calc((100%-1rem)*2/3-1px)]">
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="text-lg font-semibold">Variants and stock use</h2>
           {canAddItem && (
             <FormModal trigger="+ Add variant" triggerVariant="secondary" title="Add a variant" size="sm">
-              <CheckedForm rules={MENU_VARIANT_RULES} action={addVariantAction} className="space-y-3">
+              <CheckedForm rules={MENU_VARIANT_RULES} action={addVariantAction} className="space-y-4">
                 <input type="hidden" name="menuItemId" value={item.id} />
                 <FormGrid>
                   <Field label="Label (for example Large)" className="text-sm" rule={MENU_VARIANT_RULES.label}>
@@ -226,8 +226,8 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         {data.variants.map((v) => {
           const rules = data.rules.filter((r) => r.variantId === v.id);
           return (
-            <div key={v.id} className="space-y-2 border-t border-surface-border pt-3 first:border-t-0 first:pt-0">
-              <div className="flex flex-wrap items-center gap-3">
+            <div key={v.id} className="space-y-2 border-t border-surface-border pt-4 first:border-t-0 first:pt-0">
+              <div className="flex flex-wrap items-center gap-4">
                 <h3 className="font-medium">{v.label ?? 'Default'}</h3>
                 {v.status === 'retired' && <Badge status="retired" />}
                 {rules.length === 0 && <Badge tone="warning" label="No stock rule" />}
@@ -258,7 +258,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               )}
               {canRule && v.status === 'active' && (
                 <FormModal trigger="Set stock rule" triggerIcon={null} triggerVariant={rules.length === 0 ? 'primary' : 'secondary'} title={`Set stock rule — ${v.label ?? 'Default'}`} size="md">
-                <CheckedForm rules={MENU_DEPLETION_RULES} action={setDepletionRuleAction} className="space-y-3">
+                <CheckedForm rules={MENU_DEPLETION_RULES} action={setDepletionRuleAction} className="space-y-4">
                   <input type="hidden" name="menuItemId" value={item.id} />
                   <input type="hidden" name="variantId" value={v.id} />
                   <FormGrid>
@@ -312,9 +312,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         })}
       </section>
         </div>
-        <div className="min-w-0 mb-6 empty:hidden lg:float-left lg:clear-left lg:w-[calc((100%-1.5rem)/3)]">
+        <div className="min-w-0 mb-4 empty:hidden lg:float-left lg:clear-left lg:w-[calc((100%-1rem)/3)]">
       {item.itemType === 'package' && (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Refills this package allows</h2>
           {data.variants.map((v) => {
             const ticked = data.refillsByVariant.get(v.id) ?? new Set<string>();
@@ -345,7 +345,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
       )}
 
       {(item.itemType === 'package' || item.itemType === 'refill') && (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">{item.itemType === 'package' ? 'Flavours this package allows' : 'Flavours this refill allows'}</h2>
           {(() => {
             // The link is edited at the level where it exists: on the item (every variant) or per variant. Nothing set yet: a package is set per variant, a refill on the item.
@@ -397,7 +397,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         </section>
       )}
         </div>
-        <div className="min-w-0 mb-6 lg:float-right lg:clear-right lg:w-[calc((100%-1.5rem)*2/3-1px)]">
+        <div className="min-w-0 mb-4 lg:float-right lg:clear-right lg:w-[calc((100%-1rem)*2/3-1px)]">
       <OptionGroups data={data} canManage={canManage} sp={sp} actorId={actor.personId} />
         </div>
       </div>
@@ -467,7 +467,7 @@ function FlavourCard({
           </Link>
         </p>
       ) : (
-        <form action={setAllowedFlavoursAction} className="space-y-3">
+        <form action={setAllowedFlavoursAction} className="space-y-4">
           <input type="hidden" name="menuItemId" value={itemId} />
           {variantId !== null && <input type="hidden" name="packageVariantId" value={variantId} />}
           <div className="flex flex-wrap items-center gap-4">
@@ -516,12 +516,12 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
   const where = (g: OptionGroupView) => (g.variantId === null ? 'the whole item' : `the ${data.variants.find((v) => v.id === g.variantId)?.label ?? 'Default'} variant`);
   return (
     <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="text-lg font-semibold">Option groups</h2>
       {canManage && (
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-4">
           <FormModal trigger="Add an existing group" triggerIcon={null} triggerVariant="secondary" title="Add an existing group" size="md">
-          <form action={linkOptionGroupAction} className="space-y-3">
+          <form action={linkOptionGroupAction} className="space-y-4">
             <input type="hidden" name="menuItemId" value={itemId} />
             <FormGrid>
               <Field label="Group" className="text-sm">
@@ -553,7 +553,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
           </form>
           </FormModal>
           <FormModal trigger="+ New option group" triggerVariant="secondary" title="Add an option group" size="md">
-          <CheckedForm rules={MENU_OPTION_GROUP_RULES} action={createOptionGroupAction} className="space-y-3">
+          <CheckedForm rules={MENU_OPTION_GROUP_RULES} action={createOptionGroupAction} className="space-y-4">
             <input type="hidden" name="menuItemId" value={itemId} />
             <FormGrid>
               <Field label="Group name (for example Flavour)" className="text-sm" rule={MENU_OPTION_GROUP_RULES.name}>
@@ -587,8 +587,8 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
       </div>
       {data.optionGroups.length === 0 && <p className="text-sm text-muted">No option groups are attached.</p>}
       {data.optionGroups.map((g) => (
-        <div key={g.linkId} className="space-y-2 border-t border-surface-border pt-3 first:border-t-0 first:pt-0">
-          <div className="flex flex-wrap items-center gap-3">
+        <div key={g.linkId} className="space-y-2 border-t border-surface-border pt-4 first:border-t-0 first:pt-0">
+          <div className="flex flex-wrap items-center gap-4">
             <h3 className="font-medium">{g.group.name}</h3>
             <span className="text-sm text-muted">
               {`${g.group.selectionMode === 'single' ? 'Pick one' : 'Pick several'}, at least ${g.group.minSelections}, at most ${g.group.maxSelections}. Attached to ${where(g)}.`}
@@ -607,7 +607,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
           <ul className="space-y-2">
             {g.values.map((v) => (
               <li key={v.id} className="space-y-1 text-sm">
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                   <span className="font-medium">{v.name}</span>
                   {v.status === 'retired' && <Badge status="retired" />}
                   {canManage && (
@@ -655,7 +655,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                 </FormGrid>
               </EditableRecord>
               <FormModal trigger="+ Add choice" triggerIcon={null} triggerVariant="ghost" title={`Add a choice to ${g.group.name}`} size="sm">
-                <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={addOptionValueAction} className="space-y-3">
+                <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={addOptionValueAction} className="space-y-4">
                   <input type="hidden" name="menuItemId" value={itemId} />
                   <input type="hidden" name="optionGroupId" value={g.group.id} />
                   <FormGrid>

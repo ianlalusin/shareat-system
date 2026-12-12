@@ -36,7 +36,7 @@ export function MoveBar({ storeId, rows, stations, lockedBecause }: { storeId: s
   };
   const blocked = lockedBecause ?? (stationId === '' ? 'Choose a station.' : change.length === 0 ? 'Those items already cook there.' : null);
   return (
-    <section aria-label="Move the ticked items to a station" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-3 shadow-lg max-sm:bottom-20">
+    <section aria-label="Move the ticked items to a station" className="sticky bottom-2 z-10 space-y-2 rounded-[14px] border border-surface-border bg-surface p-4 shadow-lg max-sm:bottom-20">
       {ticked.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="font-semibold">{`Move ${ticked.length} ${ticked.length === 1 ? 'item' : 'items'} to:`}</span>

@@ -19,6 +19,7 @@ import { CAT_SHOWS, CAT_SHOW_LABEL, CategoriesTab, itemsForShow, type CatShow } 
 
 /** The cookie that remembers the last store looked at on the menu. */
 const LAST_STORE_COOKIE = 'menu_store';
+const BAR_CLEARANCE = 'max-sm:pb-20'; // spacing-ok: clearance above the phone bottom bar
 import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
 import { FlavoursTab } from './FlavoursTab';
 import { HoursTab } from './HoursTab';
@@ -135,7 +136,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           }));
 
   return (
-    <Page density="table" className="space-y-4 max-sm:pb-20">
+    <Page density="table" className={`space-y-4 ${BAR_CLEARANCE}`}>
       <RememberStore storeId={data.storeId} cookie={LAST_STORE_COOKIE} path="/menu" />
       <PageHeader
         wrapActions
@@ -145,7 +146,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           <>
             {data.canManage && (
               <FormModal trigger="+ Category" title="Add category" size="sm">
-                <CheckedForm rules={MENU_CATEGORY_RULES} action={createCategoryAction} className="space-y-3">
+                <CheckedForm rules={MENU_CATEGORY_RULES} action={createCategoryAction} className="space-y-4">
                   <FormGrid layout="fields">
                     <Field label="Name" width="name" rule={MENU_CATEGORY_RULES.name}>
                       <Input {...nativeAttrs(MENU_CATEGORY_RULES.name)} />
@@ -161,7 +162,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             )}
             {canAddItem && (
               <FormModal trigger="+ Item" title="Add item" size="md" defaultOpen={addType !== null}>
-                <CheckedForm rules={MENU_ITEM_ADD_RULES} action={createItemAction} className="space-y-3">
+                <CheckedForm rules={MENU_ITEM_ADD_RULES} action={createItemAction} className="space-y-4">
                   <FormGrid layout="fields">
                     <Field label="Category" width="name" rule={MENU_ITEM_ADD_RULES.categoryId}>
                       <Select {...nativeAttrs(MENU_ITEM_ADD_RULES.categoryId)}>
@@ -217,7 +218,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
       {/* T-648 (moved from the catalogue): package and refill usage is hand-entered, so a sale of them should take nothing from stock. Only for who may set rules, only when some still do. */}
       {extra.held.has('set_menu_depletion') && extra.needNoStock > 0 && (
-        <form action={setNoStockForPackagesAndRefillsAction} className="flex flex-wrap items-center gap-3 rounded-[14px] border border-surface-border p-4 text-sm">
+        <form action={setNoStockForPackagesAndRefillsAction} className="flex flex-wrap items-center gap-4 rounded-[14px] border border-surface-border p-4 text-sm">
           <p className="min-w-0 flex-1">
             <strong>
               {extra.needNoStock} package and refill {extra.needNoStock === 1 ? 'variant still uses' : 'variants still use'} stock.

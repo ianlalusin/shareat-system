@@ -39,7 +39,7 @@ export default async function DualRunOverviewPage({ searchParams }: { searchPara
 
       <FlashBanner flash={sp} />
 
-      <form method="GET" action="/reports/dual-run" className="flex flex-wrap items-end gap-3 text-sm">
+      <form method="GET" action="/reports/dual-run" className="flex flex-wrap items-end gap-4 text-sm">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted">Store</span>
           <Select name="store" defaultValue={scope.storeId ?? ''}>
@@ -64,7 +64,7 @@ export default async function DualRunOverviewPage({ searchParams }: { searchPara
       {rows.length === 0 ? (
         <EmptyState message="No compare report yet for this selection." />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {rows.map((r) => {
             const differing = FAMILIES.filter((f) => (r.families[f] ?? 0) > 0);
             return (

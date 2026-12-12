@@ -16,7 +16,7 @@ function LineRows({ lines }: { lines: CashFlowTableLine[] }) {
   if (lines.length === 0) {
     return (
       <tr>
-        <td className="px-3 py-1.5 pl-8 text-neutral-500 dark:text-neutral-400" colSpan={2}>
+        <td className="px-4 py-2 pl-8 text-neutral-500 dark:text-neutral-400" colSpan={2}>
           (none)
         </td>
       </tr>
@@ -26,11 +26,11 @@ function LineRows({ lines }: { lines: CashFlowTableLine[] }) {
     <>
       {lines.map((line) => (
         <tr key={line.accountId}>
-          <td className="px-3 py-1.5 pl-8 text-neutral-600 dark:text-neutral-400">
+          <td className="px-4 py-2 pl-8 text-neutral-600 dark:text-neutral-400">
             <span className="mr-2 font-mono text-xs text-neutral-500 dark:text-neutral-400">{line.accountCode}</span>
             {line.accountName}
           </td>
-          <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
+          <td className="px-4 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
             {formatMoney(line.amount)}
           </td>
         </tr>
@@ -42,7 +42,7 @@ function LineRows({ lines }: { lines: CashFlowTableLine[] }) {
 function SectionHeading({ label }: { label: string }) {
   return (
     <tr className="bg-neutral-50 dark:bg-neutral-900">
-      <td className="px-3 py-2 font-semibold" colSpan={2}>{label}</td>
+      <td className="px-4 py-2 font-semibold" colSpan={2}>{label}</td>
     </tr>
   );
 }
@@ -50,8 +50,8 @@ function SectionHeading({ label }: { label: string }) {
 function SectionTotal({ label, amount }: { label: string; amount: Money }) {
   return (
     <tr className="border-y border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-      <td className="px-3 py-2">{label}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{formatMoney(amount)}</td>
+      <td className="px-4 py-2">{label}</td>
+      <td className="px-4 py-2 text-right tabular-nums">{formatMoney(amount)}</td>
     </tr>
   );
 }
@@ -115,8 +115,8 @@ export function CashFlowTable({
         <tbody>
           <SectionHeading label="Operating activities" />
           <tr>
-            <td className="px-3 py-1.5 pl-8 text-neutral-600 dark:text-neutral-400">Net income</td>
-            <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(netIncome)}</td>
+            <td className="px-4 py-2 pl-8 text-neutral-600 dark:text-neutral-400">Net income</td>
+            <td className="px-4 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(netIncome)}</td>
           </tr>
           <LineRows lines={operatingLines} />
           <SectionTotal label="Net cash from operating activities" amount={operating} />
@@ -130,8 +130,8 @@ export function CashFlowTable({
           <SectionTotal label="Net cash from financing activities" amount={financing} />
 
           <tr className="border-t-2 border-neutral-400 bg-neutral-100 text-base font-bold dark:border-neutral-600 dark:bg-neutral-800">
-            <td className="px-3 py-3">Net change in cash</td>
-            <td className="px-3 py-3 text-right tabular-nums">{formatMoney(netChangeInCash)}</td>
+            <td className="px-4 py-2">Net change in cash</td>
+            <td className="px-4 py-2 text-right tabular-nums">{formatMoney(netChangeInCash)}</td>
           </tr>
         </tbody>
       </table>

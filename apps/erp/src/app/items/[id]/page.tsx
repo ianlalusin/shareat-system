@@ -143,7 +143,7 @@ export default async function ItemDetailPage({
           Items
         </a>
         {/* T-689: the item's ONE Edit button sits with its name; the cards below only read. */}
-        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
+        <div className="mt-1 flex flex-wrap items-start justify-between gap-4">
           <div>
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold">
             {item.name}
@@ -189,7 +189,7 @@ export default async function ItemDetailPage({
                           Tick what applies to this item everywhere. A store can answer differently on the item page. An item with nothing ticked can be neither bought nor sold.
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                         {FLAGS.map((f, i) => (
                           <Checkbox key={f.key} id={i === 0 ? ITEM_EDIT_FIELD_IDS.flags : undefined} name={f.key} defaultChecked={f.org} label={f.label} />
                         ))}
@@ -279,7 +279,7 @@ export default async function ItemDetailPage({
                   )}
 
                   {may.unit && (
-                    <section aria-labelledby="edit-unit" className="space-y-3 rounded-lg border border-surface-border p-4">
+                    <section aria-labelledby="edit-unit" className="space-y-4 rounded-lg border border-surface-border p-4">
                       <h2 id="edit-unit" className="text-sm font-medium">Measured in</h2>
                       <FormGrid layout="grid">
                         <Field rule={ITEMS_UNIT_RULES.baseUnit} width="short" label="Unit">
@@ -328,7 +328,7 @@ export default async function ItemDetailPage({
         {!may.flags && <p className="text-sm text-neutral-600 dark:text-neutral-400">Only a manager or admin can change these.</p>}
 
         {/* T-638 (Ian, 25 Nov): the price a commissary charges stores lives here, on the Wholesale row; Commissary -> Catalogue only reads it. */}
-        <div id="price-to-stores" className="space-y-2 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+        <div id="price-to-stores" className="space-y-2 border-t border-neutral-200 pt-4 dark:border-neutral-800">
           <h3 className="text-sm font-medium">Price to stores (wholesale)</h3>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             This is what a commissary charges a store. Diner (retail) prices are set under Menu → Prices.
@@ -380,7 +380,7 @@ export default async function ItemDetailPage({
               {byStore.map((s) => (
                 <li
                   key={s.storeId}
-                  className={s.override ? 'space-y-2 rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800' : 'text-sm'}
+                  className={s.override ? 'space-y-2 rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800' : 'text-sm'}
                 >
                   {/*
                     Save and Clear are TWO forms, side by side, not one form with a
@@ -407,7 +407,7 @@ export default async function ItemDetailPage({
                         ) : null
                       }
                     >
-                      <div className="flex flex-wrap items-end gap-3">
+                      <div className="flex flex-wrap items-end gap-4">
                         <div className="min-w-[8rem]">
                           <div className="font-medium">{s.storeName}</div>
                           <div className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -448,7 +448,7 @@ export default async function ItemDetailPage({
                   <form action={setStoreSellabilityAction}>
                     <input type="hidden" name="itemId" value={item.id} />
                     <input type="hidden" name="storeId" value={s.storeId} />
-                    <div className="flex flex-wrap items-end gap-3">
+                    <div className="flex flex-wrap items-end gap-4">
                       {FLAGS.map((f) => (
                         <label key={f.key} className="flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400">
                           {f.label}
@@ -469,7 +469,7 @@ export default async function ItemDetailPage({
                         />
                       </label>
                     </div>
-                    <Button type="submit" variant="secondary" className="mt-3">
+                    <Button type="submit" variant="secondary" className="mt-4">
                       Save
                     </Button>
                   </form>
@@ -483,7 +483,7 @@ export default async function ItemDetailPage({
       </section>
 
       {/* T-599 S4 / T-689 S1: one "About this item" card, read-only. Every change goes through the one Edit button beside the name. */}
-      <section aria-label="About this item" className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+      <section aria-label="About this item" className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="font-medium">About this item</h2>
         <RecordSummary
           rows={[
@@ -545,7 +545,7 @@ export default async function ItemDetailPage({
             {sellers.map((s) => (
               <li
                 key={s.supplierId}
-                className="rounded-lg border border-neutral-200 px-3 py-1.5 dark:border-neutral-800"
+                className="rounded-lg border border-neutral-200 px-4 py-2 dark:border-neutral-800"
               >
                 <a href={`/ap/suppliers/${s.supplierId}`} className="underline hover:no-underline">
                   {s.supplierName}
@@ -574,7 +574,7 @@ export default async function ItemDetailPage({
             </p>
             <div className="overflow-x-auto space-y-1">
               {movement.map((m) => (
-                <div key={m.month} className="flex min-w-[30rem] items-center gap-3 text-sm">
+                <div key={m.month} className="flex min-w-[30rem] items-center gap-2 text-sm">
                   <span className="w-28 shrink-0 text-xs">{formatBusinessDateTime(new Date(`${m.month}-01T00:00:00+08:00`), { month: 'long', year: 'numeric' })}</span>
                   <div className="h-5 flex-1 overflow-hidden rounded bg-neutral-100 dark:bg-neutral-900">
                     <div
@@ -600,22 +600,22 @@ export default async function ItemDetailPage({
                 <table className="w-full min-w-[520px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                      <th scope="col" className="px-3 py-2 font-medium">Supplier</th>
-                      <th scope="col" className="px-3 py-2 text-right font-medium">Average</th>
-                      <th scope="col" className="px-3 py-2 text-right font-medium">Last</th>
-                      <th scope="col" className="px-3 py-2 text-right font-medium">Times bought</th>
+                      <th scope="col" className="px-4 py-2 font-medium">Supplier</th>
+                      <th scope="col" className="px-4 py-2 text-right font-medium">Average</th>
+                      <th scope="col" className="px-4 py-2 text-right font-medium">Last</th>
+                      <th scope="col" className="px-4 py-2 text-right font-medium">Times bought</th>
                     </tr>
                   </thead>
                   <tbody>
                     {bySupplier.map((s) => (
                       <tr key={s.supplierId} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                        <td className="px-3 py-2">{s.supplierName}</td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">{per(s.avgPrice)}</td>
-                        <td className="px-3 py-2 text-right font-mono tabular-nums">
+                        <td className="px-4 py-2">{s.supplierName}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">{per(s.avgPrice)}</td>
+                        <td className="px-4 py-2 text-right font-mono tabular-nums">
                           {per(s.lastPrice)}
                           <span className="ml-2 text-xs text-neutral-500">{formatBusinessDayLong(s.lastDate)}</span>
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">{s.observations}</td>
+                        <td className="px-4 py-2 text-right tabular-nums">{s.observations}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -630,21 +630,21 @@ export default async function ItemDetailPage({
               <table className="w-full min-w-[640px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                    <th scope="col" className="px-3 py-2 font-medium">Date</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Supplier</th>
-                    <th scope="col" className="px-3 py-2 font-medium">Billed as</th>
-                    <th scope="col" className="px-3 py-2 text-right font-medium">Per {item.baseUnit}</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Date</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Supplier</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Billed as</th>
+                    <th scope="col" className="px-4 py-2 text-right font-medium">Per {item.baseUnit}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {history.map((h) => (
                     <tr key={h.invoiceId + h.invoiceDate} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                      <td className="px-3 py-2">{formatBusinessDayLong(h.invoiceDate)}</td>
-                      <td className="px-3 py-2">{h.supplierName}</td>
-                      <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">
+                      <td className="px-4 py-2">{formatBusinessDayLong(h.invoiceDate)}</td>
+                      <td className="px-4 py-2">{h.supplierName}</td>
+                      <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">
                         {h.quantity} {h.purchaseUnit} @ {per(h.unitPrice)}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">{per(h.basePrice)}</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums">{per(h.basePrice)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -659,7 +659,7 @@ export default async function ItemDetailPage({
 
       {/* T-383 R6/B2.4. Retire or restore: super-admin only, never for a merged item. The domain (`setItemStatus`) is the enforcement. */}
       {mayApproveItem && readout && (
-        <section id="retire" className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section id="retire" className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">{item.status === 'active' ? 'Retire item' : 'Restore item'}</h2>
           {retireFlash && (
             <Banner tone="error">{retireFlash}</Banner>

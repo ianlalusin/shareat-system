@@ -1,5 +1,5 @@
 import { can } from '@shareat/auth';
-import { getReviewDayDetail, listPeriodCharges, listReviewDays, type PeriodChargeView, type ReviewDayDetail, type SettlementReviewRow } from '@shareat/domain';
+import { getReviewDayDetail, listActiveReviewDays, listBookedReviewDays, listPeriodCharges, type PeriodChargeView, type ReviewDayDetail, type SettlementReviewRow } from '@shareat/domain';
 import { requirePageAccess } from '../../../lib/page-access';
 import { ACTION_LINK } from '@/components/action-link';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -12,7 +12,7 @@ import { ChargeList, DayDetail, FilterFields, type DayDetailAccess } from './Day
 import { DayModal } from './DayModal';
 import { reopenDayAction } from './actions';
 import { listMissingFileDays, listReviewStores } from './lib';
-import { attentionWords, differenceShort, isNonZero, listLoanWord, listStateWord, pageNumber, pageSlice, paidWord, parseAck, platformWord, reviewHref, shortDate, type ReviewFilterValues } from './words';
+import { BOOKED_PAGE_SIZE, attentionWords, differenceShort, isNonZero, listLoanWord, listStateWord, pageNumber, pageSlice, paidWord, parseAck, platformWord, reviewHref, shortDate, type ReviewFilterValues } from './words';
 
 export const metadata = { title: 'Review settlement days — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -27,6 +27,8 @@ interface SearchParams {
   needs?: string;
   page?: string;
   ack?: string;
+  booked?: string;
+  bpage?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -54,11 +56,14 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
     needs: sp.needs === '1',
   };
   const dayParam = one(sp.day);
+  const bookedOpen = sp.booked === 'open';
 
   const stores = await listReviewStores(actor);
   const missing = await listMissingFileDays(actor);
   const data = await withOrgPrincipal(actor.orgId, async (tx) => {
-    const list = await listReviewDays(tx, actor, { needsAttention: filters.needs, storeId: filters.store, platform: filters.platform, period: filters.period });
+    const list = await listActiveReviewDays(tx, actor, { needsAttention: filters.needs, storeId: filters.store, platform: filters.platform, period: filters.period });
+    // T-699: folded = the count only; the rows are read when the section is opened, one page at a time
+    const booked = await listBookedReviewDays(tx, actor, { storeId: filters.store, platform: filters.platform, period: filters.period }, { limit: bookedOpen ? BOOKED_PAGE_SIZE : 0, page: pageNumber(one(sp.bpage)) });
     const isAdminReopen = await can(tx, actor, 'override_period_lock');
     const charges: PeriodChargeView[] = await listPeriodCharges(tx, actor);
     let detail: ReviewDayDetail | null = null;
@@ -74,20 +79,18 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
         };
       }
     }
-    return { list, isAdminReopen, detail, access, charges };
+    return { list, booked, isAdminReopen, detail, access, charges };
   });
   const loans: LoanOption[] = data.access.canOverrideLoans ? await listActiveLoans(actor.orgId) : [];
 
-  // Batch §1c: the main table keeps the days that still need a decision; booked days fold into their own section below it.
-  const activeDays = data.list.days.filter((r) => r.reviewState !== 'booked');
-  const bookedDays = data.list.days.filter((r) => r.reviewState === 'booked');
-  // shortcut: the folded section shows the latest 100 booked days; narrow with the month filter. Upgrade with server-side paging (§1d).
-  const bookedShown = bookedDays.slice(0, 100);
+  // Batch §1c, T-699: the main table keeps the days that need work (pending, rejected, changed since booked); the quiet booked days fold into their own section below it.
+  const activeDays = data.list.days;
+  const bookedTotal = data.booked.total;
   const chargesToBook = data.charges.filter((c) => c.state === 'not_booked').length;
   const slice = pageSlice(activeDays, pageNumber(one(sp.page)));
-  const pageFilters: ReviewFilterValues = { ...filters, page: slice.page };
+  const pageFilters: ReviewFilterValues = { ...filters, page: slice.page, booked: bookedOpen, bpage: data.booked.page };
   const listHref = reviewHref(pageFilters);
-  // The Actions column exists only when someone can use it: an administrator, and a rejected day somewhere in the list (an empty column costs every row width).
+  // The Actions column exists only when someone can use it: an administrator, and a rejected day somewhere in the list (an empty column costs every row width). A booked day is never rejected.
   const showActions = data.isAdminReopen && data.list.days.some((r) => r.reviewState === 'rejected');
   const columnCount = showActions ? 9 : 8;
   const filtered = filters.store !== undefined || filters.platform !== undefined || filters.period !== undefined || filters.needs;
@@ -144,10 +147,10 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
 
       <section className="space-y-2" aria-label="Settlement days">
         <h2 className="text-lg font-semibold">Days from the files</h2>
-        {data.list.days.length === 0 ? (
+        {activeDays.length === 0 && bookedTotal === 0 ? (
           <p className="text-sm">{filtered ? 'No day matches these filters.' : 'No file has been uploaded yet. Upload the Grab and Foodpanda files first.'}</p>
         ) : activeDays.length === 0 ? (
-          <p className="text-sm">Every day here is booked. Open “Booked days” below to look back.</p>
+          <p className="text-sm">{filters.needs ? 'No day needs attention.' : 'Every day here is booked. Open “Booked days” below to look back.'}</p>
         ) : (
           <>
             <p className="text-sm">
@@ -170,7 +173,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
               </thead>
               <tbody>
                 {slice.items.map((r, i) => (
-                  <DayRows key={r.lineId} row={r} previous={slice.items[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} />
+                  <DayRows key={r.lineId} row={r} previous={slice.items[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} loanChecked />
                 ))}
               </tbody>
             </Table>
@@ -195,31 +198,62 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
         )}
       </section>
 
-      {bookedDays.length > 0 ? (
-        <details className="rounded-[20px] border border-surface-border" aria-label="Booked days">
-          <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-medium">Booked days ({bookedDays.length})</summary>
-          <Table dense label="Booked days" card={{ title: 'Store', subtitle: 'Sales day', keys: ['Difference', 'State'] }} className="md:[&_td]:px-2 md:[&_th]:px-2">
-            <thead>
-              <tr>
-                <Th>Store</Th>
-                <Th>Sales day</Th>
-                <Th numeric>File figure</Th>
-                <Th numeric>Staff figure</Th>
-                <Th numeric>Difference</Th>
-                <Th>State</Th>
-                <Th>Loan check</Th>
-                <Th>What needs attention</Th>
-                {showActions ? <Th aria-label="Actions" /> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {bookedShown.map((r, i) => (
-                <DayRows key={r.lineId} row={r} previous={bookedShown[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} />
-              ))}
-            </tbody>
-          </Table>
-          {bookedDays.length > bookedShown.length ? <p className="px-4 pb-2 text-xs text-muted">Showing the latest {bookedShown.length} of {bookedDays.length}. Pick a month above to narrow it.</p> : null}
-        </details>
+      {bookedTotal > 0 ? (
+        <section className="rounded-[20px] border border-surface-border" aria-label="Booked days">
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-4 text-sm font-medium">
+            <h2 className="text-sm font-medium">Booked days ({bookedTotal})</h2>
+            {bookedOpen ? (
+              <a href={reviewHref({ ...filters, page: slice.page })} className={ACTION_LINK}>
+                Hide booked days
+              </a>
+            ) : (
+              <a href={reviewHref({ ...filters, page: slice.page, booked: true })} className={ACTION_LINK}>
+                Show booked days
+              </a>
+            )}
+          </div>
+          {bookedOpen ? (
+            <>
+              <Table dense label="Booked days" card={{ title: 'Store', subtitle: 'Sales day', keys: ['Difference', 'State'] }} className="md:[&_td]:px-2 md:[&_th]:px-2">
+                <thead>
+                  <tr>
+                    <Th>Store</Th>
+                    <Th>Sales day</Th>
+                    <Th numeric>File figure</Th>
+                    <Th numeric>Staff figure</Th>
+                    <Th numeric>Difference</Th>
+                    <Th>State</Th>
+                    <Th>Loan check</Th>
+                    <Th>What needs attention</Th>
+                    {showActions ? <Th aria-label="Actions" /> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.booked.days.map((r, i) => (
+                    <DayRows key={r.lineId} row={r} previous={data.booked.days[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} loanChecked={false} />
+                  ))}
+                </tbody>
+              </Table>
+              {data.booked.pages > 1 ? (
+                <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-2 text-sm" aria-label="Pages of booked days">
+                  {data.booked.page > 1 ? (
+                    <a href={reviewHref({ ...filters, page: slice.page, booked: true, bpage: data.booked.page - 1 })} className={ACTION_LINK}>
+                      Previous page
+                    </a>
+                  ) : null}
+                  <span>
+                    Page {data.booked.page} of {data.booked.pages}
+                  </span>
+                  {data.booked.page < data.booked.pages ? (
+                    <a href={reviewHref({ ...filters, page: slice.page, booked: true, bpage: data.booked.page + 1 })} className={ACTION_LINK}>
+                      Next page
+                    </a>
+                  ) : null}
+                </nav>
+              ) : null}
+            </>
+          ) : null}
+        </section>
       ) : null}
 
       {data.charges.length > 0 ? (
@@ -292,6 +326,7 @@ function DayRows({
   canReopen,
   showActions,
   columnCount,
+  loanChecked,
 }: {
   readonly row: SettlementReviewRow;
   readonly previous: SettlementReviewRow | undefined;
@@ -299,6 +334,8 @@ function DayRows({
   readonly canReopen: boolean;
   readonly showActions: boolean;
   readonly columnCount: number;
+  /** false for a booked day: the loan check is not computed for it, so a missing check there is "not looked at", never "no loan used". */
+  readonly loanChecked: boolean;
 }) {
   const newInvoice = row.invoiceNumber !== null && (previous === undefined || previous.invoiceNumber !== row.invoiceNumber || previous.storeId !== row.storeId);
   const state = listStateWord(row.reviewState);
@@ -353,7 +390,18 @@ function DayRows({
             </div>
           ) : null}
         </Td>
-        <Td>{loan ? <Badge tone={loan.tone} label={loan.label} /> : 'Not used'}</Td>
+        <Td>
+          {loan ? (
+            <Badge tone={loan.tone} label={loan.label} />
+          ) : loanChecked ? (
+            'Not used'
+          ) : (
+            <span title="Open the day to see">
+              <span aria-hidden="true">—</span>
+              <span className="sr-only">Open the day to see</span>
+            </span>
+          )}
+        </Td>
         <Td>
           {attention.length === 0 ? (
             'Nothing'

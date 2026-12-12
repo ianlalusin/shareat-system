@@ -100,7 +100,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
             Only one order per commissary can be open at a time, until the goods are signed for. You can only order what the
             commissary offers, at the price your store will be charged.
           </p>
-          <div className="mt-4 space-y-6">
+          <div className="mt-4 space-y-4">
             {choices.map((c) => (
               <NewOrderForm key={c.id} choice={c} branchStoreId={storeId} />
             ))}
@@ -129,12 +129,12 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
           <table aria-label="Branch orders" className="w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Date</th>
-                <th className="px-3 py-2 font-medium">From → to</th>
-                <th className="px-3 py-2 font-medium">Stage</th>
-                <th className="px-3 py-2 text-right font-medium">Lines</th>
-                <th className="px-3 py-2 text-right font-medium">Total</th>
-                <th className="px-3 py-2 font-medium">Thread</th>
+                <th className="px-4 py-2 font-medium">Date</th>
+                <th className="px-4 py-2 font-medium">From → to</th>
+                <th className="px-4 py-2 font-medium">Stage</th>
+                <th className="px-4 py-2 text-right font-medium">Lines</th>
+                <th className="px-4 py-2 text-right font-medium">Total</th>
+                <th className="px-4 py-2 font-medium">Thread</th>
               </tr>
             </thead>
             <tbody>
@@ -142,25 +142,25 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
                 const stage = branchOrderStage(o);
                 return (
                   <LinkRow key={o.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2 tabular-nums">
+                    <td className="px-4 py-2 tabular-nums">
                       <RowLink href={`/commissary/orders/${o.id}`}>
                         {formatBusinessDayLong(o.orderDate)}
                       </RowLink>
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       {o.commissaryName} → {o.branchName ?? '—'}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <Badge tone={statusTone(stage)} label={BRANCH_ORDER_STAGE_LABEL[stage]} />
                       {o.pendingCount > 0 && (
-                        <span className="ml-2 rounded bg-warning-soft px-1.5 py-0.5 text-xs text-warning-ink">
+                        <span className="ml-2 rounded bg-warning-soft px-2 py-0.5 text-xs text-warning-ink">
                           {o.pendingCount} awaiting the store
                         </span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right tabular-nums">{o.lineCount}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(o.totalAmount)}</td>
-                    <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400">
+                    <td className="px-4 py-2 text-right tabular-nums">{o.lineCount}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(o.totalAmount)}</td>
+                    <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">
                       {o.messageCount === 0 ? '—' : `${o.messageCount} message${o.messageCount === 1 ? '' : 's'}`}
                     </td>
                   </LinkRow>
@@ -177,7 +177,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
 function NewOrderForm({ choice, branchStoreId }: { choice: CommissaryChoice; branchStoreId: string }) {
   if (choice.openOrderId) {
     return (
-      <div className="rounded-md border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+      <div className="rounded-md border border-neutral-200 p-4 text-sm dark:border-neutral-800">
         <span className="font-medium">{choice.name}</span> — an order is already open (
         {BRANCH_ORDER_STAGE_LABEL[choice.openOrderStage!].toLowerCase()}).{' '}
         <Link href={`/commissary/orders/${choice.openOrderId}`} className="underline underline-offset-4">
@@ -189,7 +189,7 @@ function NewOrderForm({ choice, branchStoreId }: { choice: CommissaryChoice; bra
   }
   if (choice.catalogue.length === 0) {
     return (
-      <div className="rounded-md border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+      <div className="rounded-md border border-neutral-200 p-4 text-sm dark:border-neutral-800">
         <span className="font-medium">{choice.name}</span> offers nothing yet — add offerings under{' '}
         <Link href={`/commissary/catalogue?commissary=${choice.id}`} className="underline underline-offset-4">
           Commissary catalogue
@@ -199,10 +199,10 @@ function NewOrderForm({ choice, branchStoreId }: { choice: CommissaryChoice; bra
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
     <span className="text-sm font-medium">{choice.name}</span>
     <FormModal trigger={`New order from ${choice.name}`} title={`New order from ${choice.name}`} size="lg">
-    <CheckedForm rules={COMMISSARY_ORDER_NEW_RULES} action={createOrderAction} className="space-y-3">
+    <CheckedForm rules={COMMISSARY_ORDER_NEW_RULES} action={createOrderAction} className="space-y-4">
       <input type="hidden" name="branchStoreId" value={branchStoreId} />
       <input type="hidden" name="commissaryStoreId" value={choice.id} />
       <FormGrid>

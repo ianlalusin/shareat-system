@@ -81,21 +81,21 @@ export default async function ScorecardPage() {
         <table className="w-full text-sm">
           <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900 dark:text-neutral-400">
             <tr>
-              <th className="p-3">Store</th>
-              <th className="p-3 text-right">Raised</th>
-              <th className="p-3 text-right">Cleared</th>
-              <th className="p-3 text-right">Still open</th>
-              <th className="p-3 text-right">Pending</th>
-              <th className="p-3 text-right">Clear rate</th>
-              <th className="p-3 text-right">Avg days</th>
-              <th className="p-3 text-right">Score</th>
-              <th className="p-3 text-right">Accepted</th>
+              <th className="p-4">Store</th>
+              <th className="p-4 text-right">Raised</th>
+              <th className="p-4 text-right">Cleared</th>
+              <th className="p-4 text-right">Still open</th>
+              <th className="p-4 text-right">Pending</th>
+              <th className="p-4 text-right">Clear rate</th>
+              <th className="p-4 text-right">Avg days</th>
+              <th className="p-4 text-right">Score</th>
+              <th className="p-4 text-right">Accepted</th>
             </tr>
           </thead>
           <tbody>
             {card.stores.map((s) => (
               <tr key={s.storeId ?? 'org'} className="border-t border-neutral-200 dark:border-neutral-800">
-                <td className="p-3 font-medium">
+                <td className="p-4 font-medium">
                   {s.storeId == null ? (
                     // ⛔ Org-wide findings are their own row and never spread across stores — a
                     // trial balance belongs to no branch, and charging one for it would be a lie.
@@ -104,18 +104,18 @@ export default async function ScorecardPage() {
                     storeName.get(s.storeId) ?? s.storeId
                   )}
                 </td>
-                <td className="p-3 text-right tabular-nums">{s.raised}</td>
-                <td className="p-3 text-right tabular-nums">{s.cleared}</td>
-                <td className="p-3 text-right tabular-nums">{s.stillOpen}</td>
+                <td className="p-4 text-right tabular-nums">{s.raised}</td>
+                <td className="p-4 text-right tabular-nums">{s.cleared}</td>
+                <td className="p-4 text-right tabular-nums">{s.stillOpen}</td>
                 <td
-                  className="p-3 text-right tabular-nums text-neutral-500"
+                  className="p-4 text-right tabular-nums text-neutral-500"
                   title="Raised too recently to judge — not counted for or against"
                 >
                   {s.pending === 0 ? '—' : s.pending}
                 </td>
-                <td className="p-3 text-right tabular-nums">{pct(s.clearRate)}</td>
-                <td className="p-3 text-right tabular-nums">{num(s.avgDaysToClear)}</td>
-                <td className="p-3 text-right tabular-nums font-medium">
+                <td className="p-4 text-right tabular-nums">{pct(s.clearRate)}</td>
+                <td className="p-4 text-right tabular-nums">{num(s.avgDaysToClear)}</td>
+                <td className="p-4 text-right tabular-nums font-medium">
                   {/* ⚠️ Null, never 0. Zero says "responded badly"; a dash says "nothing to judge". */}
                   {s.score == null ? (
                     <span className="text-neutral-500 dark:text-neutral-400" title="Nothing cleared or raised — nothing to judge">
@@ -125,7 +125,7 @@ export default async function ScorecardPage() {
                     s.score
                   )}
                 </td>
-                <td className="p-3 text-right tabular-nums">
+                <td className="p-4 text-right tabular-nums">
                   {s.acknowledged === 0 ? (
                     '—'
                   ) : (

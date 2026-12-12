@@ -26,7 +26,7 @@ function Hidden({ storeId }: { storeId: string }) {
 function EditHours({ storeId, d }: { storeId: string; d: HourRow }) {
   return (
     <FormModal trigger="Edit" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Edit ${d.name} hours`} title={`Edit ${d.name}`} size="md">
-      <form action={updateDaypartAction} className="space-y-3">
+      <form action={updateDaypartAction} className="space-y-4">
         <Hidden storeId={storeId} />
         <input type="hidden" name="daypartId" value={d.id} />
         <DaypartFields d={{ ...d, status: 'active' }} />
@@ -54,7 +54,7 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
           {can && copyStores && <CopyFromStoreDialog kind="hours" currentStoreId={data.storeId} stores={copyStores} />}
           {can && (
             <FormModal trigger="Add hours" triggerIcon={null} triggerVariant="secondary" title="Add menu hours" size="md">
-              <form action={createDaypartAction} className="space-y-3">
+              <form action={createDaypartAction} className="space-y-4">
                 <Hidden storeId={data.storeId} />
                 <DaypartFields />
                 <DialogActions>

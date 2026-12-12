@@ -98,9 +98,9 @@ describe('T-640 /settings/ai-hub', () => {
     expect(page).toMatch(/lg:max-h-\[calc\(100dvh-6rem\)\][^"]*lg:overflow-y-auto/);
     expect(page).toContain('order-1 lg:order-none');
     expect(page).toContain('order-2 lg:order-none');
-    expect(page).toContain('order-3 space-y-3 lg:order-none');
-    expect(page).toContain('order-4 space-y-3 lg:order-none');
-    expect(page).toContain('order-5 space-y-3 lg:order-none');
+    expect(page).toContain('order-3 space-y-4 lg:order-none');
+    expect(page).toContain('order-4 space-y-4 lg:order-none');
+    expect(page).toContain('order-5 space-y-4 lg:order-none');
   });
 
   it('a refused key save keeps nothing for retyping: the key form is not a typed form, and the action never calls keepTyping for it [kills: a key in the one-minute flash]', () => {

@@ -40,15 +40,6 @@ export const ADMIN_ASSIGN_ROLE_RULES = defineFieldRules('admin.assignRole', {
   role: { label: 'The role', kind: 'text', requires: 'Pick a role.' },
 });
 
-/** Revoke a capability grant: a reason is mandatory. */
-export const ADMIN_GRANT_REVOKE_RULES = defineFieldRules('admin.revokeGrant', {
-  reason: {
-    label: 'The reason',
-    kind: 'text',
-    requires: 'Revoking a grant needs a reason — a revoked grant nobody can explain is not an audit trail.',
-  },
-});
-
 /** Unlink a sign-in account: a reason is mandatory. */
 export const ADMIN_UNLINK_RULES = defineFieldRules('admin.unlinkCredential', {
   reason: {
@@ -68,7 +59,3 @@ export const ADMIN_BLOCK_CAPABILITY_RULES = defineFieldRules('admin.blockCapabil
   reason: { label: 'The reason', kind: 'text', min: 8, max: 200 },
 });
 
-/** T-688: turn it back on. A reason is mandatory, the same as every other change to someone's access. */
-export const ADMIN_UNBLOCK_CAPABILITY_RULES = defineFieldRules('admin.unblockCapability', {
-  reason: { label: 'The reason', kind: 'text', max: 200 },
-});
