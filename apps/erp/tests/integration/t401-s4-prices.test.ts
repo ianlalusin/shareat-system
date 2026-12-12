@@ -105,6 +105,18 @@ describe('price form round trip', () => {
     expect(out.flash.error).toMatch(/depletion|stock|recipe|rule/i);
     expect(await offers(c.storeA, it.variantId)).toHaveLength(0);
   });
+
+  it('T-702: a first store price for an item with no kitchen at the store is refused in a sentence and writes nothing; with a kitchen it is saved', async () => {
+    const c = await cast('s4pr-nokitchen');
+    const it = await rawItem(c, 'a_la_carte', uid('Tea'));
+    await rawRule(c, it.variantId);
+    const out = await run(ACTIONS, 'setPriceAction', c.managerA, PRICE(c, it.variantId));
+    expectSentenceError(out.flash.error, 'no kitchen');
+    expect(out.flash.error).toMatch(/Pick a kitchen for .+ first/); // kills: the kitchen check removed from setPriceAction
+    expect(await offers(c.storeA, it.variantId)).toHaveLength(0);
+    await ensureRoute(c, c.storeA, it.itemId);
+    expect((await run(ACTIONS, 'setPriceAction', c.managerA, PRICE(c, it.variantId))).flash.ok).toBe('Price saved.');
+  });
 });
 
 describe('Manila time (a scheduled price is read as Asia/Manila and stored as an instant)', () => {
