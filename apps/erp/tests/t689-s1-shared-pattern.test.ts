@@ -193,7 +193,7 @@ describe('T8 - layout of the one form', () => {
   });
 
   it('the Edit button wraps under the name on a phone and goes full width; the dialog (shared) scrolls inside with Save and Cancel pinned. Mutant: the wrapper loses max-sm width', () => {
-    expect(page).toMatch(/flex flex-wrap items-start justify-between gap-3/);
+    expect(page).toMatch(/flex flex-wrap items-start justify-between gap-4/);
     // Only the TRIGGER goes full width: the selector is span > button, never every button under the wrapper (the dialog's own buttons live deeper).
     expect(page).toContain('max-sm:w-full max-sm:[&>span]:flex max-sm:[&>span>button]:w-full');
     expect(page).not.toContain('max-sm:[&_button]:w-full');

@@ -24,6 +24,6 @@ describe('T-494 the charge table shows what was credited', () => {
     const o = src.indexOf('{peso(c.outstanding)}</td>');
     expect(c, 'Credited cell is missing').toBeGreaterThan(w);
     expect(o).toBeGreaterThan(c);
-    expect(src).toContain('<td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.creditedAmount)}</td>');
+    expect(src).toContain('<td className="px-2 py-2 text-right font-mono tabular-nums">{peso(c.creditedAmount)}</td>');
   });
 });
