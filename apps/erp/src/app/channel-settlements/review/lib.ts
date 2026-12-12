@@ -46,9 +46,12 @@ export interface MissingFiles {
 export async function listMissingFileDays(actor: Actor): Promise<MissingFiles> {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     const queues: { storeName: string; channelId: string; channelName: string; days: string[] }[] = [];
-    for (const c of await settlementIntakeRepo.listPlatformChannels(tx, actor.orgId)) {
-      if (!(await can(tx, actor, 'record_ar_collection', { storeId: c.storeId }))) continue;
-      const days = await settlementIntakeRepo.daysWithRecordedSalesAndNoLine(tx, actor.orgId, c.id);
+    // T-699: one read for every permitted channel (it was one read per channel)
+    const permitted: Awaited<ReturnType<typeof settlementIntakeRepo.listPlatformChannels>> = [];
+    for (const c of await settlementIntakeRepo.listPlatformChannels(tx, actor.orgId)) if (await can(tx, actor, 'record_ar_collection', { storeId: c.storeId })) permitted.push(c);
+    const gaps = await settlementIntakeRepo.daysWithRecordedSalesAndNoLineMany(tx, actor.orgId, permitted.map((c) => c.id));
+    for (const c of permitted) {
+      const days = gaps.filter((g) => g.channelId === c.id).map((g) => g.date);
       if (days.length > 0) queues.push({ storeName: c.storeName, channelId: c.id, channelName: c.name, days });
     }
     const total = queues.reduce((n, q) => n + q.days.length, 0);

@@ -100,7 +100,7 @@ describe('T-511 S5b screen - the house conventions', () => {
       expect(text).not.toMatch(/\bsql`/);
       expect(text).not.toMatch(/Repo\b.*from '@shareat\/db'|import \{[^}]*Repo[^}]*\} from '@shareat\/db'/);
     }
-    expect(codeOnly(page())).toMatch(/\blistReviewDays\b/);
+    expect(codeOnly(page())).toMatch(/\blistActiveReviewDays\b/);
     expect(codeOnly([page(), detail()].join('\n'))).toMatch(/\bgetReviewDayDetail\b/);
   });
 });

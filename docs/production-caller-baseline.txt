@@ -62,6 +62,7 @@ listOrderMessages
 listPayRates
 listPosQuarantine
 listPunchesForDay
+listReviewDays
 listRoster
 listWriteOffsForCharge
 loadPosTablets
