@@ -69,3 +69,16 @@ export const PLATFORM_CORRECTION_RULES = defineFieldRules('channel-settlements.p
     requires: `Say why the correction is needed. The reason can be up to ${PLATFORM_CORRECTION_REASON_MAX} characters.`,
   },
 });
+
+/** T-705: the written reason for recording, or reversing, a loan-dock statement. Same length rule as the Admin bypass. */
+export const LOAN_DOCK_REASON_MIN = SETTLEMENT_ADMIN_BYPASS_REASON_MIN;
+export const LOAN_DOCK_STATEMENT_RULES = defineFieldRules('channel-settlements.loanDockStatement', {
+  reason: {
+    label: 'The reason',
+    kind: 'text',
+    plainText: true,
+    min: LOAN_DOCK_REASON_MIN,
+    max: SETTLEMENT_ADMIN_BYPASS_REASON_MAX,
+    requires: `Give a reason of at least ${LOAN_DOCK_REASON_MIN} characters. It can be up to ${SETTLEMENT_ADMIN_BYPASS_REASON_MAX}.`,
+  },
+});

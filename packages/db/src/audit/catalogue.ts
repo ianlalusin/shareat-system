@@ -213,6 +213,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('settlement_day.rejected', 'data', 'normal', 'store', 'settlement_day_lines', 'T-511'),
   def('settlement_day.reopened', 'data', 'normal', 'store', 'settlement_day_lines', 'T-511'),
   def('settlement_loan.allocation_overridden', 'data', 'normal', 'store', 'settlement_day_lines', 'T-511'),
+  // T-705: an administrator recorded that part of a store's loan payment was docked from ANOTHER store's payout (one entry posts, the loan check counts it), and reversed one; entity = the statement row (dotted: new).
+  def('settlement_loan.dock_statement_recorded', 'money', 'high', 'store', 'settlement_loan_statements', 'T-705'),
+  def('settlement_loan.dock_statement_reversed', 'money', 'high', 'store', 'settlement_loan_statements', 'T-705'),
   // T-511 S7a: a person approved a staged day and the books moved (correction + settlement in one transaction), and a void of that settlement returned the day to pending; entity = the staged day line (dotted: new).
   def('settlement_day.approved', 'money', 'high', 'store', 'settlement_day_lines', 'T-511'),
   def('settlement_day.unbooked', 'data', 'normal', 'store', 'settlement_day_lines', 'T-511'),

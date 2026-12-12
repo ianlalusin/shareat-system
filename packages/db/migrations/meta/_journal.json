@@ -1912,6 +1912,13 @@
       "when": 1813375907084,
       "tag": "0316_t693_licence_agreements",
       "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1813462307084,
+      "tag": "0317_t705_settlement_loan_statements",
+      "breakpoints": true
     }
   ]
 }

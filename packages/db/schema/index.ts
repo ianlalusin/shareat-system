@@ -170,6 +170,7 @@ export * from './inter-entity';
 
 // T-511 S2a - the staging tables of the Grab / Foodpanda settlement upload (migration 0228).
 export * from './settlement-intake';
+export * from './settlement-loan-statements';
 // T-519 S1 - staff deduction agreements and the recoveries taken under them (migration 0236).
 export * from './staff-deduction-agreements';
 export * from './salary-advances';

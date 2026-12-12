@@ -202,6 +202,8 @@ export { lineToSettlementInput } from './settlement-intake/settlement-input';
 export type { StagedSettlementInput } from './settlement-intake/settlement-input';
 export { checkLoanDay, loanCheckForViewer } from './settlement-intake/loan-check';
 export type { LoanCheckResult, LoanCheckStatus, LoanCheckViewerView } from './settlement-intake/loan-check';
+export { loanDockPanel, recordLoanDockStatement, reverseLoanDockStatement } from './settlement-intake/loan-dock';
+export type { LoanDockOffer, LoanDockRecorded, RecordLoanDockResult } from './settlement-intake/loan-dock';
 export { approveDay } from './settlement-intake/approve';
 export type { ApproveDayResult } from './settlement-intake/approve';
 export { dayBlockers } from './settlement-intake/day-checks';
