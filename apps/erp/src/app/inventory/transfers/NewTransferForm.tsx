@@ -20,10 +20,10 @@ export function NewTransferForm({
   items: readonly { id: string; name: string }[];
 }) {
   const fieldLabel = 'text-xs text-neutral-600 dark:text-neutral-400';
-  const fieldSelect = 'mt-1 block w-full min-h-11 rounded-[10px] border border-field-border bg-field px-2 py-1.5 text-sm';
+  const fieldSelect = 'mt-1 block w-full min-h-11 rounded-[10px] border border-field-border bg-field px-2 py-2 text-sm';
 
   return (
-    <CheckedForm rules={INVENTORY_TRANSFER_RULES} action={createTransferAction} className="mt-3 space-y-3">
+    <CheckedForm rules={INVENTORY_TRANSFER_RULES} action={createTransferAction} className="mt-4 space-y-4">
       <input type="hidden" name="storeId" value={storeId} />
       <input type="hidden" name="tab" value={tab} />
       <FormGrid>

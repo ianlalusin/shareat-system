@@ -60,7 +60,7 @@ export default async function RecipePage({
   const retired = recipe.status !== 'active';
 
   return (
-    <Page view="detail" sectioned density="table" className="space-y-6">
+    <Page view="detail" sectioned density="table" className="space-y-4">
       <PageHeader title={recipe.name} description={<>
             {`Makes ${fmtQty(recipe.outputQuantity)} ${recipe.outputUnit} of ${recipe.outputName}`} <Badge status={recipe.status} />
           </>} actions={
@@ -108,19 +108,19 @@ export default async function RecipePage({
       {!canManage ? (
         <section>
           <h2 className="text-lg font-medium">Ingredients</h2>
-          <div className="mt-3 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table className="w-full min-w-[320px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Ingredient</th>
-                  <th className="px-3 py-2 font-medium">Quantity</th>
+                  <th className="px-4 py-2 font-medium">Ingredient</th>
+                  <th className="px-4 py-2 font-medium">Quantity</th>
                 </tr>
               </thead>
               <tbody>
                 {recipe.lines.map((l) => (
                   <tr key={l.itemId} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">{l.itemName}</td>
-                    <td className="px-3 py-2">{`${fmtQty(l.quantity)} ${l.unit}`}</td>
+                    <td className="px-4 py-2">{l.itemName}</td>
+                    <td className="px-4 py-2">{`${fmtQty(l.quantity)} ${l.unit}`}</td>
                   </tr>
                 ))}
               </tbody>

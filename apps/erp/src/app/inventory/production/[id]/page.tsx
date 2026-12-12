@@ -57,7 +57,7 @@ export default async function ProductionRecordPage({
       {warnings.length > 0 && (
         <Banner tone="warning">
           <p className="font-medium">Soft warnings (posted anyway):</p>
-          <ul className="mt-1 list-disc pl-5">
+          <ul className="mt-1 list-disc pl-4">
             {warnings.map((w, i) => (
               <li key={i}>{w}</li>
             ))}
@@ -67,7 +67,7 @@ export default async function ProductionRecordPage({
 
       {labourNote && <p className="text-sm">{labourNote}</p>}
 
-      <section className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <h2 className="text-sm font-medium">Inputs (out)</h2>
           <LineTable lines={inputs} />
@@ -80,10 +80,10 @@ export default async function ProductionRecordPage({
 
       {/* T-635: who sliced it, which output lines are paid, and the second person's confirmation. */}
       {isSlice && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">Slicer pay</h2>
           {record.status === 'draft' ? (
-            <form action={updateSliceDraftAction} className="space-y-3">
+            <form action={updateSliceDraftAction} className="space-y-4">
               <input type="hidden" name="recordId" value={record.id} />
               <Field label={<span className="text-neutral-600 dark:text-neutral-400">Who sliced</span>} className="text-sm">
                 <Select name="performedByPersonId" defaultValue={record.performedByPersonId ?? ''} className="w-full sm:w-72">
@@ -108,7 +108,7 @@ export default async function ProductionRecordPage({
               </Button>
             </form>
           ) : (
-            <dl className="grid gap-x-5 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
+            <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
               <dt className="text-neutral-500">Slicer</dt>
               <dd>{slicerName ?? <span className="italic text-neutral-500">Not recorded: a manager can edit the record to name the slicer, then it can be paid.</span>}</dd>
               <dt className="text-neutral-500">Checked by</dt>
@@ -126,7 +126,7 @@ export default async function ProductionRecordPage({
             </dl>
           )}
           {record.status === 'posted' && record.performedByPersonId && !record.paidByPayRunId && (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-4">
               {!record.confirmedAt && record.performedByPersonId !== actor.personId && (
                 <form action={confirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
@@ -151,7 +151,7 @@ export default async function ProductionRecordPage({
         </section>
       )}
 
-      <section className="flex flex-wrap gap-3">
+      <section className="flex flex-wrap gap-4">
         {record.status === 'draft' && (
           <form action={postProductionAction}>
             <input type="hidden" name="recordId" value={record.id} />
@@ -192,9 +192,9 @@ function LineTable({
       <table className="w-full border-collapse text-sm">
         <thead>
           <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">Item</th>
-            <th className="px-3 py-2 text-right font-medium">Quantity</th>
-            <th className="px-3 py-2 font-medium">Unit</th>
+            <th className="px-4 py-2 font-medium">Item</th>
+            <th className="px-4 py-2 text-right font-medium">Quantity</th>
+            <th className="px-4 py-2 font-medium">Unit</th>
           </tr>
         </thead>
         <tbody>
@@ -203,12 +203,12 @@ function LineTable({
               key={l.id}
               className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${l.reversedAt ? 'opacity-50 line-through' : ''}`}
             >
-              <td className="px-3 py-2">
+              <td className="px-4 py-2">
                 {l.itemCode} — {l.itemName}
                 {markUnpaid && !l.isPaid && <span className="ml-2 text-xs text-neutral-500">not paid</span>}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">{l.quantity}</td>
-              <td className="px-3 py-2">{l.unit}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{l.quantity}</td>
+              <td className="px-4 py-2">{l.unit}</td>
             </tr>
           ))}
         </tbody>

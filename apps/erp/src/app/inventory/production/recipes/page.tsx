@@ -39,7 +39,7 @@ export default async function RecipesPage({ searchParams }: { searchParams: Prom
           </>}
         actions={
           canManage ? (
-            <Link href="/inventory/production/recipes/new" className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 py-2.5 font-semibold text-white">
+            <Link href="/inventory/production/recipes/new" className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 py-2 font-semibold text-white">
               New recipe
             </Link>
           ) : null

@@ -38,7 +38,7 @@ export default async function CookbookPage({ searchParams }: { searchParams: Pro
         description="How to cook the dishes we serve but do not stock, like the fishcake: ingredients and method. Every store can read it. A sale of the dish takes its ingredients out of stock when the menu item points at its recipe. Only an admin changes a recipe."
         actions={
           canManage ? (
-            <Link href="/inventory/cookbook/new" className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 py-2.5 font-semibold text-white">
+            <Link href="/inventory/cookbook/new" className="inline-flex min-h-11 items-center rounded-[12px] bg-brand px-4 py-2 font-semibold text-white">
               New cookbook recipe
             </Link>
           ) : null

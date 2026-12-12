@@ -105,12 +105,12 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
         </Banner>
       )}
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <h2 className="text-sm font-medium">
           {formatBusinessDayLong(periodStart)} to {formatBusinessDayLong(periodEnd)}
         </h2>
         {overview.rows.length === 0 ? (
-          <p className="rounded-[20px] border border-dashed border-surface-border p-6 text-center text-sm text-muted">
+          <p className="rounded-[20px] border border-dashed border-surface-border p-4 text-center text-sm text-muted">
             No posted slicing in these dates names a slicer.
           </p>
         ) : (
@@ -147,7 +147,7 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
         </p>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Slicer pay rates (per kg)</h2>
           {canSetRate && (

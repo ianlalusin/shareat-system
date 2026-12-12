@@ -22,7 +22,7 @@ export default async function NewRecipePage({ searchParams }: { searchParams: Pr
   const stores = canManage ? await listStores(actor.orgId) : [];
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <PageHeader title="New recipe" description={<>
             Every quantity is in the item&apos;s own unit (kg for a kg item). The most one quantity can be is 10,000.
           </>} actions={

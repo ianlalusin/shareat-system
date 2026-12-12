@@ -116,19 +116,19 @@ export default async function DeliveryPage({
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Item</th>
-                <th className="px-3 py-2 text-right font-medium">Ordered</th>
-                <th className="px-3 py-2 text-right font-medium">Unit cost</th>
+                <th className="px-4 py-2 font-medium">Item</th>
+                <th className="px-4 py-2 text-right font-medium">Ordered</th>
+                <th className="px-4 py-2 text-right font-medium">Unit cost</th>
                 {canReceive ? (
                   <>
-                    <th className="px-3 py-2 text-right font-medium">Received</th>
-                    <th className="px-3 py-2 font-medium">If short: why</th>
-                    <th className="px-3 py-2 font-medium">Room</th>
+                    <th className="px-4 py-2 text-right font-medium">Received</th>
+                    <th className="px-4 py-2 font-medium">If short: why</th>
+                    <th className="px-4 py-2 font-medium">Room</th>
                   </>
                 ) : (
                   <>
-                    <th className="px-3 py-2 text-right font-medium">Received</th>
-                    <th className="px-3 py-2 font-medium">Shortage reason</th>
+                    <th className="px-4 py-2 text-right font-medium">Received</th>
+                    <th className="px-4 py-2 font-medium">Shortage reason</th>
                   </>
                 )}
               </tr>
@@ -136,19 +136,19 @@ export default async function DeliveryPage({
             <tbody>
               {doc.lines.map((l) => (
                 <LinkRow key={l.id} className="border-b border-neutral-100 align-top last:border-0 dark:border-neutral-900">
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2">
                     <RowLink href={`/items/${l.itemId}`}>
                       {l.itemName}
                     </RowLink>
                     <span className="ml-2 font-mono text-xs text-neutral-500">{l.itemCode}</span>
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td className="px-4 py-2 text-right tabular-nums">
                     {l.orderedQuantity} {l.purchaseUnit}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(l.unitCost)}</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(l.unitCost)}</td>
                   {canReceive ? (
                     <>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-4 py-2 text-right tabular-nums">
                         <RowAction>
                           <input type="hidden" name="lineId" value={l.id} />
                           <Input
@@ -159,7 +159,7 @@ export default async function DeliveryPage({
                           />
                         </RowAction>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-4 py-2">
                         <RowAction>
                           <Select name="shortageReason" defaultValue="" className="text-xs">
                             <option value="">— only if short —</option>
@@ -171,7 +171,7 @@ export default async function DeliveryPage({
                           </Select>
                         </RowAction>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-4 py-2">
                         <RowAction>
                           <Select name="locationId" defaultValue="" className="text-xs">
                             <option value="">— keep as drafted —</option>
@@ -186,10 +186,10 @@ export default async function DeliveryPage({
                     </>
                   ) : (
                     <>
-                      <td className="px-3 py-2 text-right tabular-nums">
+                      <td className="px-4 py-2 text-right tabular-nums">
                         {l.receivedQuantity !== null ? `${l.receivedQuantity} ${l.purchaseUnit}` : '—'}
                       </td>
-                      <td className="px-3 py-2 text-neutral-600 dark:text-neutral-400">
+                      <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">
                         {l.shortageReason ? (REASON_LABEL[l.shortageReason] ?? l.shortageReason) : '—'}
                         {l.overReceiptAllowed && <span className="ml-1 text-warning-ink">(over-receipt approved)</span>}
                       </td>
@@ -200,10 +200,10 @@ export default async function DeliveryPage({
             </tbody>
             <tfoot>
               <tr className="border-t border-neutral-200 text-xs text-neutral-600 dark:border-neutral-800 dark:text-neutral-400">
-                <td className="px-3 py-2" colSpan={2}>
+                <td className="px-4 py-2" colSpan={2}>
                   As ordered
                 </td>
-                <td className="px-3 py-2 text-right font-mono tabular-nums" colSpan={canReceive ? 4 : 3}>
+                <td className="px-4 py-2 text-right font-mono tabular-nums" colSpan={canReceive ? 4 : 3}>
                   {peso(goods.toFixed(2))}
                 </td>
               </tr>
@@ -230,7 +230,7 @@ export default async function DeliveryPage({
       </form>
 
       {(doc.status === 'received' || doc.status === 'void') && (
-        <dl className="grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
+        <dl className="grid gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
           <dt className="text-neutral-500 dark:text-neutral-400">Received</dt>
           <dd>{when(doc.receivedAt)}</dd>
           {doc.status === 'void' && (
