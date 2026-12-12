@@ -350,7 +350,7 @@ export function DayDetail({
             <ul className="space-y-2">
               {dock.recorded.map((x) => (
                 <li key={x.id} className="space-y-2 rounded-[20px] border border-surface-border px-4 py-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+                  <div className="space-y-2">
                     <span className="min-w-0 font-medium">
                       {peso(x.amount)} taken from {x.payingStoreName}&apos;s payout{x.recordedByName ? `, recorded by ${x.recordedByName}` : ''}
                     </span>
@@ -361,7 +361,7 @@ export function DayDetail({
                         <FilterFields filters={filters} />
                         <FormGrid>
                           <Field label="Why are you reversing it?" size="L" rule={LOAN_DOCK_STATEMENT_RULES.reason}>
-                            <Textarea {...nativeAttrs(LOAN_DOCK_STATEMENT_RULES.reason)} className="w-full" />
+                            <Textarea {...nativeAttrs(LOAN_DOCK_STATEMENT_RULES.reason)} />
                           </Field>
                         </FormGrid>
                         <DialogActions>
@@ -398,7 +398,7 @@ export function DayDetail({
                       <FilterFields filters={filters} />
                       <FormGrid>
                         <Field label="Which store's payout took it?" size="L">
-                          <Select name="payingStoreId" defaultValue="" className="w-full">
+                          <Select name="payingStoreId" defaultValue="">
                             <option value="">Choose a store</option>
                             {o.stores.map((st) => (
                               <option key={st.storeId} value={st.storeId}>
@@ -408,7 +408,7 @@ export function DayDetail({
                           </Select>
                         </Field>
                         <Field label="Why is this being recorded?" size="L" rule={LOAN_DOCK_STATEMENT_RULES.reason}>
-                          <Textarea {...nativeAttrs(LOAN_DOCK_STATEMENT_RULES.reason)} className="w-full" />
+                          <Textarea {...nativeAttrs(LOAN_DOCK_STATEMENT_RULES.reason)} />
                         </Field>
                       </FormGrid>
                       <p className="text-xs text-muted">It is saved with your name. Only stores with no file for this day are listed.</p>
