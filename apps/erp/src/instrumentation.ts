@@ -56,7 +56,7 @@ export async function onRequestError(
 ): Promise<void> {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   if (context.routeType !== 'render' && context.routeType !== 'action') return;
-  const speed = await import('@shareat/core/speed');
-  if (!speed.speedEnabled()) return;
-  speed.noteRequestError(context.routeType === 'action' ? 'action' : 'page', context.routePath || request.path);
+  const { noteRequestError, speedEnabled } = await import('@shareat/core/speed');
+  if (!speedEnabled()) return;
+  noteRequestError(context.routeType === 'action' ? 'action' : 'page', context.routePath || request.path);
 }
