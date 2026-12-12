@@ -176,15 +176,28 @@ describe('Items tab - T-696 "Not on the menu yet" rows', () => {
     expect(text(host.querySelector('section[aria-label="Not on the menu yet"]'))).toContain('Pork belly');
     expect(host.querySelector('button[aria-label="Add Pork belly to the menu"]')).toBeNull();
   });
-  it('pressing Add sends the store and the STOCK item; a refusal is said under the button [kills: the wrong id sent / a silent refusal]', async () => {
+  it('T-702: pressing Add opens the kitchen picker; Confirm stays disabled until a station is picked, then sends the store, the STOCK item AND the station; a refusal is said in the picker [kills: the wrong id sent / a silent refusal / the station not required / the station not sent]', async () => {
     const host = await mount(h(ItemsTab, { data, rows: [virtualRow(true)] }));
     state.answer = { ok: false, error: 'It is already on the menu.' };
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Add Pork belly to the menu"]')!.click());
+    expect(calls).toHaveLength(0); // the first press only opens the picker
+    const dlg = host.querySelector('dialog')!;
+    const confirm = [...dlg.querySelectorAll<HTMLButtonElement>('button')].find((x) => text(x) === 'Add to the menu')!;
+    expect(confirm.disabled).toBe(true);
+    const sel = dlg.querySelector<HTMLSelectElement>('select[aria-label="Kitchen station"]')!;
+    expect([...sel.options].map((o) => o.textContent)).toEqual(['Pick a station', 'Bar']);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, 'st1');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(confirm.disabled).toBe(false);
+    await act(async () => confirm.click());
     expect(calls).toHaveLength(1);
     expect(calls[0]!.name).toBe('addToMenu');
     expect(calls[0]!.fd.get('storeId')).toBe(S);
     expect(calls[0]!.fd.get('itemId')).toBe(STOCK);
-    expect(text(host.querySelector('[role="alert"]'))).toBe('It is already on the menu.');
+    expect(calls[0]!.fd.get('stationId')).toBe('st1');
+    expect(text(dlg.querySelector('[role="alert"]'))).toBe('It is already on the menu.');
   });
 });
 

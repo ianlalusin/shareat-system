@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createDaypart, setMenuOffer } from '@shareat/domain';
 import { time12 } from '../../src/app/menu/daypart-text';
 import { captureRedirect, outcomeOf } from '../helpers/flash-jar';
-import { asOrg, cast, expectAccessRefused, expectSentenceError, fd, plain, rawItem, rawRule, render, run, sql, type Cast } from './t401-s4-common';
+import { asOrg, cast, ensureRoute, expectAccessRefused, expectSentenceError, fd, plain, rawItem, rawRule, render, run, sql, type Cast } from './t401-s4-common';
 
 /**
  * T-510 S3 - the ERP screens for menu dayparts: /menu/prices (When, Lunch and Dinner side by side, not offered now, fault flag, who sees
@@ -50,6 +50,7 @@ async function world(hint: string) {
 async function pkg(c: Cast, name: string) {
   const it = await rawItem(c, 'package', `${name} ${Math.random().toString(36).slice(2, 7)}`);
   await rawRule(c, it.variantId);
+  await ensureRoute(c, c.storeA, it.itemId); // T-702: a first store price needs a kitchen
   return it.variantId;
 }
 const price = (c: Cast, variantId: string, daypartId: string | null, amount: string) =>
@@ -62,6 +63,8 @@ describe('a store with no dayparts looks exactly as before', () => {
   it('shows the plain price and none of the lunch-and-dinner words or controls', async () => {
     const c = await cast('s3-plain');
     const v = await pkg(c, 'Plain');
+    const [vi] = await sql<{ menu_item_id: string }[]>`select menu_item_id from menu_item_variants where id = ${v}`;
+    await ensureRoute(c, c.storeB, vi!.menu_item_id); // T-702: this test prices at store B
     const out = await run(PRICES, 'setPriceAction', c.manager, fd({ storeId: c.storeB, variantId: v, channel: 'store', amount: '85.50' }));
     expect(out.flash.ok).toBe('Price saved.');
     for (const who of [c.manager, c.superAdmin]) {

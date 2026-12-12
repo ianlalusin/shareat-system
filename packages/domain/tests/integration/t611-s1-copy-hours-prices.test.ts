@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { copySettingsToStore, createDaypart, previewCopyToStore, setMenuOffer, setOptionOffer, type CopyKind } from '@shareat/domain';
 
-import { asOrg, attempt, auditCount, cast, expectSentence, rawItem, rawOption, rawRule, sql, uid, type Cast } from './_fixtures/t401-s2-menu';
+import { asOrg, attempt, auditCount, cast, ensureRoute, expectSentence, rawItem, rawOption, rawRule, sql, uid, type Cast } from './_fixtures/t401-s2-menu';
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });
@@ -26,9 +26,11 @@ const hour = (c: Cast, storeId: string, name: string, start: string, end: string
   asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId, name, days: DAYS, start, end }, tx)).then((r) => r.id);
 const price = (c: Cast, storeId: string, variantId: string, amount: string, o: { channel?: 'store' | 'online'; daypartId?: string } = {}) =>
   asOrg(c.orgId, (tx) => setMenuOffer(c.superAdmin, { storeId, variantId, channel: o.channel ?? 'store', amount, ...(o.daypartId ? { daypartId: o.daypartId } : {}) }, tx));
-const variant = async (c: Cast) => {
+// T-702: a store price switches the item on, which needs a kitchen at the target, so every variant here has one at each store unless the test says otherwise.
+const variant = async (c: World, kitchen = true) => {
   const v = await rawItem(c);
   await rawRule(c, v.variantId);
+  if (kitchen) for (const s of [c.storeA, c.storeB, c.storeC]) await ensureRoute(c, s, v.itemId);
   return v.variantId;
 };
 const copy = (c: Cast, who: Cast['admin'], kind: CopyKind, source: string, target: string, replace = false) =>
@@ -204,6 +206,27 @@ describe('T-611 S1: copy store prices', () => {
     const p = await preview(c, c.superAdmin, 'prices', c.storeA, c.storeB);
     expect(p.counts).toEqual({ added: 0, replaced: 0, skipped: 1, same: 0, kept: 0 });
     expect(p.lines[0]!.note).toBe('Batangas has an all-day price for this. Withdraw it first.');
+  });
+});
+
+describe('T-702: copying store prices never switches an item on without a kitchen', () => {
+  it('15: a price for an item with no route at the target is skipped with the reason and writes nothing; with a route it copies', async () => {
+    const c = await world('t702-copy');
+    const noKitchen = await variant(c, false);
+    const withKitchen = await variant(c);
+    await price(c, c.storeA, noKitchen, '120.00');
+    await price(c, c.storeA, withKitchen, '95.00');
+    const p = await preview(c, c.admin, 'prices', c.storeA, c.storeB);
+    expect(p.counts).toEqual({ added: 1, replaced: 0, skipped: 1, same: 0, kept: 0 });
+    expect(p.lines.find((l) => l.status === 'skip')!.note).toContain('Needs a kitchen at Batangas first.');
+    await copy(c, c.admin, 'prices', c.storeA, c.storeB);
+    expect(await offerRows(c.storeB, noKitchen)).toHaveLength(0); // kills: the kitchen check removed from planPrices
+    expect(await offerRows(c.storeB, withKitchen)).toHaveLength(1);
+    // once the target has a kitchen for it, the same copy switches it on
+    const [item] = await sql<{ menu_item_id: string }[]>`select menu_item_id from menu_item_variants where id = ${noKitchen}`;
+    await ensureRoute(c, c.storeB, item!.menu_item_id);
+    await copy(c, c.admin, 'prices', c.storeA, c.storeB);
+    expect(await offerRows(c.storeB, noKitchen)).toHaveLength(1);
   });
 });
 

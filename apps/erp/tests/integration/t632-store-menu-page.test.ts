@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { switchVariantOn } from '@shareat/domain';
-import { asOrg, cast, plain, rawItem, rawRule, render, sql, uid, type Cast } from './t401-s4-common';
+import { asOrg, cast, legacySwitchVariantOn, plain, rawItem, rawRule, render, sql, uid, type Cast } from './t401-s4-common';
 
 /**
  * T-632 - the /menu/stores/[storeId] page draws what the domain read says. MUTANT: drop the chip from page.tsx (or its `item.noStation` test)
@@ -28,7 +27,7 @@ async function item(c: Cast, name: string, routed: boolean, on: boolean) {
     const [s] = await sql<{ id: string }[]>`insert into kitchen_stations (org_id, store_id, name, created_by) values (${c.orgId}, ${c.storeA}, ${uid('Grill')}, ${c.admin.personId}) returning id`;
     await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${c.storeA}, ${it.itemId}, ${s!.id}, ${c.admin.personId})`;
   }
-  if (on) await asOrg(c.orgId, (tx) => switchVariantOn(c.admin, { storeId: c.storeA, variantId: it.variantId, prices: [{ amount: '75.00' }] }, tx));
+  if (on) await asOrg(c.orgId, (tx) => legacySwitchVariantOn(c.admin, { storeId: c.storeA, variantId: it.variantId, prices: [{ amount: '75.00' }] }, tx));
   return it;
 }
 

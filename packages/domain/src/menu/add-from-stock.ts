@@ -1,6 +1,6 @@
 /**
  * T-696 R4b - "Add to the menu": ONE ticked stock item becomes ONE a la carte menu item with ONE default variant and ONE direct
- * depletion rule (quantity 1). Nothing else: no price, no offer (the variant is NOT switched on), no recipe, no package.
+ * depletion rule (quantity 1). Plus (T-702) its kitchen route at the store, written in the same transaction. Nothing else: no price, no offer (the variant is NOT switched on), no recipe, no package.
  *
  * Gate: `set_menu_price` AT the store (super, admin, manager; `authorize()` also enforces the held store). It is NOT `add_menu_item`
  * (super admin only), which still guards every other way of creating a menu item (`createMenuItem`, unchanged).
@@ -10,6 +10,7 @@ import { itemsRepo, menuRepo, type Tx } from '@shareat/db';
 import { decimal } from '@shareat/core/money';
 import { gone, refuse } from '../shared/refusal';
 import { notActiveItemSentence } from '../items/not-active';
+import { setKitchenRoute } from '../kitchen';
 import { audit, inTx } from './shared';
 import { MENU_ORDER_STEP } from './order';
 
@@ -19,10 +20,11 @@ export const UNCATEGORISED = 'Uncategorised';
 export async function addStockItemToMenu(
   tx: Tx | undefined,
   actor: Actor,
-  input: { storeId: string; itemId: string },
+  input: { storeId: string; itemId: string; /** T-702: the kitchen station the item's orders go to at this store. Required. */ stationId: string },
 ): Promise<{ menuItemId: string; variantId: string }> {
   return inTx(tx, actor.orgId, async (trx) => {
     await authorize(trx, actor, 'set_menu_price', { storeId: input.storeId });
+    if (!input.stationId) throw refuse('addStockItemToMenu: no kitchen station given.', 'Pick a kitchen for it first, so its orders reach the kitchen screen.');
     const item = await itemsRepo.getItemById(trx, actor.orgId, input.itemId);
     if (!item) throw gone(`addStockItemToMenu: item ${input.itemId} does not exist.`, 'item');
     if (item.status !== 'active') {
@@ -72,6 +74,8 @@ export async function addStockItemToMenu(
       sortOrder: await menuRepo.nextSortOrder(trx, { kind: 'items', orgId: actor.orgId, categoryId: category.id }, MENU_ORDER_STEP),
       createdBy: actor.personId,
     });
+    // T-702 R3: the route is written in this same transaction, through the kitchen's own writer and its own gate (`manage_store_settings` at the store), so a refusal leaves neither.
+    await setKitchenRoute(trx, actor, { storeId: input.storeId, menuItemId: menuItem.id, stationId: input.stationId });
     const variant = await menuRepo.insertVariant(trx, { orgId: actor.orgId, menuItemId: menuItem.id, label: null, isDefault: true, createdBy: actor.personId });
     const rule = await menuRepo.insertRule(trx, {
       orgId: actor.orgId,

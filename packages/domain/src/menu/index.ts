@@ -15,6 +15,7 @@ export * from './online-price-rule';
 export { setOnlinePriceRuleBatch, ONLINE_BATCH_MAX, type OnlinePriceBatchInput } from './online-price-batch';
 export { loadStoreSells, switchOptionValue, switchVariantOff, switchVariantOn } from './store-menu';
 export type { SellsFlavour, SellsItem, SellsSlot, SellsVariant, StoreSells, SwitchPrice } from './store-menu';
+export { assertVariantHasKitchenToSwitchOn } from './kitchen-route';
 export { loadStoreMenu } from './load-store-menu';
 export { loadLiveStoreOffers, resolveStoreOffers } from './live-offers';
 export type { LiveOfferFault, LiveStoreOffers, NotOfferedNow } from './live-offers';

@@ -22,7 +22,7 @@ import { loadStoreSells, setItemTickAtStore, switchVariantOn } from '@shareat/do
 import { itemMatchesShow } from '../../src/app/menu/items-helpers';
 import { loadItems, type ItemRow } from '../../src/app/menu/items-data';
 import { needsSetupCount } from '../../src/app/menu/setup-helpers';
-import { asOrg, cast, rawItem, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
+import { asOrg, cast, ensureRoute, ensureStation, rawItem, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
 
 afterAll(async () => {
   await closeDb();
@@ -153,6 +153,7 @@ describe('T-696 S2 loader - unticked rows are hidden, and reachable under "Not s
     const v = await directVariant(c, s.id, s.name);
     const [dp] = await sql<{ id: string }[]>`
       insert into menu_dayparts (org_id, store_id, name, days, start_time, end_time, created_by) values (${c.orgId}, ${c.storeA}, 'All day', '{0,1,2,3,4,5,6}', '00:00', '23:59', ${c.admin.personId}) returning id`;
+    await ensureRoute(c, c.storeA, v.itemId); // T-702: no switch-on without a kitchen
     await asOrg(c.orgId, (tx) => switchVariantOn(c.superAdmin, { storeId: c.storeA, variantId: v.variantId, prices: [{ daypartId: dp!.id, amount: '50.00' }] }, tx));
     const before = await load(c, c.storeA);
     expect(before.items.find((r) => r.variantId === v.variantId)).toMatchObject({ on: true, notSoldHere: false });
@@ -172,11 +173,13 @@ describe('T-696 S2 loader - unticked rows are hidden, and reachable under "Not s
 
 describe('T-696 S2 action - addToMenuAction', () => {
   const ACTION = () => import('../../src/app/menu/item-actions');
-  async function add(who: Actor, storeId: string, itemId: string) {
+  async function add(c: Cast, who: Actor, storeId: string, itemId: string, stationId?: string) {
+    const station = stationId ?? (await ensureStation(c, storeId)); // T-702: "Add to the menu" asks the kitchen
     h.actor = who;
     const fd = new FormData();
     fd.set('storeId', storeId);
     fd.set('itemId', itemId);
+    fd.set('stationId', station);
     return (await ACTION()).addToMenuAction(fd);
   }
   const n = async (q: Promise<{ n: number }[]>): Promise<number> => Number((await q)[0]!.n);
@@ -190,7 +193,7 @@ describe('T-696 S2 action - addToMenuAction', () => {
   it('a manager at the store adds it: exactly one item, one variant, one direct rule, NO offer; the virtual row is then gone and the item is an Off row [kills: the action not calling the domain / an offer created / two items]', async () => {
     const c = await cast('s2-add');
     const s = await stockItem(c, { retail: true });
-    const r = await add(c.manager, c.storeA, s.id);
+    const r = await add(c, c.manager, c.storeA, s.id);
     expect(r.ok).toBe(true);
     expect(await counts(c, s.id)).toEqual({ items: 1, variants: 1, direct: 1, offers: 0 });
     const after = await load(c, c.storeA);
@@ -201,8 +204,8 @@ describe('T-696 S2 action - addToMenuAction', () => {
   it('a second press is refused in words and creates nothing more [kills: duplicate allowed]', async () => {
     const c = await cast('s2-twice');
     const s = await stockItem(c, { retail: true });
-    expect((await add(c.manager, c.storeA, s.id)).ok).toBe(true);
-    const again = await add(c.manager, c.storeA, s.id);
+    expect((await add(c, c.manager, c.storeA, s.id)).ok).toBe(true);
+    const again = await add(c, c.manager, c.storeA, s.id);
     expect(again.ok).toBe(false);
     expect((again as { error: string }).error).toContain('already on the menu');
     expect((await counts(c, s.id)).items).toBe(1);
@@ -211,16 +214,16 @@ describe('T-696 S2 action - addToMenuAction', () => {
   it('staff is refused by a direct call, and a manager who does not hold the store is refused: nothing is written [kills: set_menu_price check skipped / held-store skipped]', async () => {
     const c = await cast('s2-refused');
     const s = await stockItem(c, { retail: true });
-    expect((await add(c.staff, c.storeA, s.id)).ok).toBe(false);
-    expect((await add(c.managerA, c.storeB, s.id)).ok).toBe(false); // managerA works at Lipa only
+    expect((await add(c, c.staff, c.storeA, s.id)).ok).toBe(false);
+    expect((await add(c, c.managerA, c.storeB, s.id)).ok).toBe(false); // managerA works at Lipa only
     expect(await counts(c, s.id)).toEqual({ items: 0, variants: 0, direct: 0, offers: 0 });
-    expect((await add(c.managerA, c.storeA, s.id)).ok).toBe(true);
+    expect((await add(c, c.managerA, c.storeA, s.id)).ok).toBe(true);
   });
 
   it('an item that is not ticked at the store is refused and nothing is written [kills: the not-ticked check removed]', async () => {
     const c = await cast('s2-notticked');
     const s = await stockItem(c, { retail: false });
-    expect((await add(c.manager, c.storeA, s.id)).ok).toBe(false);
+    expect((await add(c, c.manager, c.storeA, s.id)).ok).toBe(false);
     expect(await counts(c, s.id)).toEqual({ items: 0, variants: 0, direct: 0, offers: 0 });
   });
 });

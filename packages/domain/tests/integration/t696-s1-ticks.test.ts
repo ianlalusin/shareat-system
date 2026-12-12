@@ -20,7 +20,7 @@ import {
   type TickFlag,
 } from '@shareat/domain';
 
-import { asOrg, attempt, auditCount, cast, expectSentence, rawItem, sql, uid, type Cast } from './_fixtures/t401-s2-menu';
+import { asOrg, attempt, auditCount, cast, ensureRoute, ensureStation, expectSentence, rawItem, sql, uid, type Cast } from './_fixtures/t401-s2-menu';
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });
@@ -58,6 +58,8 @@ async function onTheMenu(c: Cast, itemId: string, stores: string[], name?: strin
   return v;
 }
 async function switchOn(c: Cast, storeId: string, variantId: string) {
+  const [vi] = await sql<{ menu_item_id: string }[]>`select menu_item_id from menu_item_variants where id = ${variantId}`;
+  await ensureRoute(c, storeId, vi!.menu_item_id); // T-702: no switch-on without a kitchen
   let dp = (await sql<{ id: string }[]>`select id from menu_dayparts where store_id = ${storeId} limit 1`)[0]?.id;
   if (!dp) dp = (await asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId, name: uid('All day'), days: DAYS, start: '00:00', end: '23:59' }, tx))).id;
   await asOrg(c.orgId, (tx) => switchVariantOn(c.superAdmin, { storeId, variantId, prices: [{ daypartId: dp!, amount: '100.00' }] }, tx));
@@ -316,7 +318,10 @@ describe('T-696 S1 R9 and the gates: who may tick, and where', () => {
 });
 
 describe('T-696 S1 R4b: "Add to the menu" (addStockItemToMenu)', () => {
-  const add = (c: Cast, who: Cast['admin'], storeId: string, itemId: string) => asOrg(c.orgId, (tx) => addStockItemToMenu(tx, who, { storeId, itemId }));
+  const add = async (c: Cast, who: Cast['admin'], storeId: string, itemId: string) => {
+    const stationId = await ensureStation(c, storeId); // T-702: "Add to the menu" asks the kitchen
+    return asOrg(c.orgId, (tx) => addStockItemToMenu(tx, who, { storeId, itemId, stationId }));
+  };
   const menuRows = async (c: Cast, menuItemId: string) => ({
     variants: await sql<{ id: string; is_default: boolean }[]>`select id, is_default from menu_item_variants where menu_item_id = ${menuItemId}`,
     rules: await sql<{ mode: string; item_id: string; recipe_id: string | null; quantity_per_sale: string }[]>`

@@ -16,19 +16,26 @@ afterAll(async () => {
 const DAYS = [0, 1, 2, 3, 4, 5, 6];
 const hour = (c: Cast, storeId: string, name: string, start: string, end: string) =>
   asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId, name, days: DAYS, start, end }, tx)).then((r) => r.id);
-const variant = async (c: Cast, type: 'a_la_carte' | 'package' | 'refill' = 'a_la_carte') => {
-  const v = await rawItem(c, type);
-  await rawRule(c, v.variantId);
-  return v;
-};
-const on = (c: Cast, who: Cast['admin'], storeId: string, variantId: string, prices: Parameters<typeof switchVariantOn>[1]['prices']) =>
-  asOrg(c.orgId, (tx) => switchVariantOn(who, { storeId, variantId, prices }, tx));
-const off = (c: Cast, who: Cast['admin'], storeId: string, variantId: string) => asOrg(c.orgId, (tx) => switchVariantOff(who, { storeId, variantId }, tx));
-const sells = (c: Cast, storeId: string, others: { id: string; name: string }[] = []) => asOrg(c.orgId, (tx) => loadStoreSells(tx, c.orgId, storeId, others));
 const station = async (c: Cast, storeId: string, itemId: string) => {
   const [s] = await sql<{ id: string }[]>`insert into kitchen_stations (org_id, store_id, name, created_by) values (${c.orgId}, ${storeId}, ${uid('Grill')}, ${c.admin.personId}) returning id`;
   await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${storeId}, ${itemId}, ${s!.id}, ${c.admin.personId})`;
 };
+/** T-702: an item cannot be switched on without a kitchen, so every fixture item is routed at BOTH stores unless a test says otherwise. */
+const variant = async (c: Cast, type: 'a_la_carte' | 'package' | 'refill' = 'a_la_carte', routed = true) => {
+  const v = await rawItem(c, type);
+  await rawRule(c, v.variantId);
+  if (routed) {
+    await station(c, c.storeA, v.itemId);
+    await station(c, c.storeB, v.itemId);
+  }
+  return v;
+};
+/** An item that is already ON without a kitchen (T-702 R4: rows that were on before the rule are left as they are). */
+const unroute = (storeId: string, itemId: string) => sql`delete from kitchen_routes where store_id = ${storeId} and menu_item_id = ${itemId}`;
+const on = (c: Cast, who: Cast['admin'], storeId: string, variantId: string, prices: Parameters<typeof switchVariantOn>[1]['prices']) =>
+  asOrg(c.orgId, (tx) => switchVariantOn(who, { storeId, variantId, prices }, tx));
+const off = (c: Cast, who: Cast['admin'], storeId: string, variantId: string) => asOrg(c.orgId, (tx) => switchVariantOff(who, { storeId, variantId }, tx));
+const sells = (c: Cast, storeId: string, others: { id: string; name: string }[] = []) => asOrg(c.orgId, (tx) => loadStoreSells(tx, c.orgId, storeId, others));
 
 interface Row { channel: string; daypart_id: string | null; withdrawn: boolean; amount: string | null }
 const rows = (storeId: string, variantId: string) =>
@@ -133,8 +140,7 @@ describe('T-632: the read', () => {
     const unrouted = await variant(c, 'package');
     await on(c, c.superAdmin, c.storeA, routed.variantId, [{ daypartId: lunch, amount: '399.00' }, { daypartId: dinner, amount: '499.00' }]);
     await on(c, c.superAdmin, c.storeA, unrouted.variantId, [{ daypartId: lunch, amount: '299.00' }]);
-    await station(c, c.storeA, routed.itemId);
-    await station(c, c.storeB, unrouted.itemId); // a route at ANOTHER store does not count here
+    await unroute(c.storeA, unrouted.itemId); // it keeps its route at store B: a route at ANOTHER store does not count here
 
     const s = await sells(c, c.storeA);
     const by = (id: string) => s.items.find((i) => i.itemId === id)!;
@@ -187,7 +193,6 @@ describe('T-632: the POS menu', () => {
     const kept = await variant(c);
     const dropped = await variant(c);
     for (const v of [kept, dropped]) {
-      await station(c, c.storeA, v.itemId);
       await on(c, c.admin, c.storeA, v.variantId, [{ amount: '120.00' }]);
     }
     await off(c, c.admin, c.storeA, dropped.variantId);
@@ -255,8 +260,8 @@ describe('T-632 audit fixes', () => {
     const bare1 = await variant(c);
     const bare2 = await variant(c, 'package');
     await variant(c); // off: appears in neither
-    await station(c, c.storeA, routed.itemId);
     for (const v of [routed, bare1, bare2]) await on(c, c.admin, c.storeA, v.variantId, [{ amount: '60.00' }]);
+    for (const v of [bare1, bare2]) await unroute(c.storeA, v.itemId);
     const mine = (await sells(c, c.storeA)).items.filter((i) => i.noStation).map((i) => i.itemId).sort();
     const pos = (await asOrg(c.orgId, (tx) => loadStoreMenu(tx, c.orgId, c.storeA))).menu.notOnPos.map((n) => n.itemId).sort();
     expect(mine).toEqual([bare1.itemId, bare2.itemId].sort());

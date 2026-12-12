@@ -112,6 +112,12 @@ export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetup
   const notes: string[] = [];
   const has = (s: SetupSection): boolean => input.sections.includes(s);
 
+  // T-702: the kitchen is written BEFORE the price, so one save that picks a kitchen and a price switches the package on (it needs a kitchen).
+  // `done` keeps the screen order: price, then kitchen.
+  if (has('kitchen')) {
+    if (!input.stationId || !isUuid(input.stationId)) throw refuse('savePackageSetup: no station chosen.', 'Pick a kitchen station.');
+    await setKitchenRoute(tx, actor, { storeId: input.storeId, menuItemId: item.id, stationId: input.stationId });
+  }
   if (has('price')) {
     const prices = input.prices ?? [];
     await checkPricesAfterGate(tx, actor, input.storeId, prices);
@@ -119,11 +125,7 @@ export async function savePackageSetup(tx: Tx, actor: Actor, input: PackageSetup
     await switchVariantOn(actor, { storeId: input.storeId, variantId: input.mainVariantId, prices }, tx);
     done.push('price');
   }
-  if (has('kitchen')) {
-    if (!input.stationId || !isUuid(input.stationId)) throw refuse('savePackageSetup: no station chosen.', 'Pick a kitchen station.');
-    await setKitchenRoute(tx, actor, { storeId: input.storeId, menuItemId: item.id, stationId: input.stationId });
-    done.push('kitchen');
-  }
+  if (has('kitchen')) done.push('kitchen');
   if (has('sort')) {
     await editMenuItem(actor, { id: item.id, sortOrder: input.sortOrder ?? item.sortOrder }, tx);
     done.push('sort');
