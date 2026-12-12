@@ -90,8 +90,8 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
   const slice = pageSlice(activeDays, pageNumber(one(sp.page)));
   const pageFilters: ReviewFilterValues = { ...filters, page: slice.page, booked: bookedOpen, bpage: data.booked.page };
   const listHref = reviewHref(pageFilters);
-  // The Actions column exists only when someone can use it: an administrator, and a rejected day somewhere in the list (an empty column costs every row width).
-  const showActions = data.isAdminReopen && (data.list.days.some((r) => r.reviewState === 'rejected') || data.booked.days.some((r) => r.reviewState === 'rejected'));
+  // The Actions column exists only when someone can use it: an administrator, and a rejected day somewhere in the list (an empty column costs every row width). A booked day is never rejected.
+  const showActions = data.isAdminReopen && data.list.days.some((r) => r.reviewState === 'rejected');
   const columnCount = showActions ? 9 : 8;
   const filtered = filters.store !== undefined || filters.platform !== undefined || filters.period !== undefined || filters.needs;
 
@@ -173,7 +173,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
               </thead>
               <tbody>
                 {slice.items.map((r, i) => (
-                  <DayRows key={r.lineId} row={r} previous={slice.items[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} />
+                  <DayRows key={r.lineId} row={r} previous={slice.items[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} loanChecked />
                 ))}
               </tbody>
             </Table>
@@ -230,7 +230,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
                 </thead>
                 <tbody>
                   {data.booked.days.map((r, i) => (
-                    <DayRows key={r.lineId} row={r} previous={data.booked.days[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} />
+                    <DayRows key={r.lineId} row={r} previous={data.booked.days[i - 1]} filters={pageFilters} canReopen={data.isAdminReopen} showActions={showActions} columnCount={columnCount} loanChecked={false} />
                   ))}
                 </tbody>
               </Table>
@@ -326,6 +326,7 @@ function DayRows({
   canReopen,
   showActions,
   columnCount,
+  loanChecked,
 }: {
   readonly row: SettlementReviewRow;
   readonly previous: SettlementReviewRow | undefined;
@@ -333,6 +334,8 @@ function DayRows({
   readonly canReopen: boolean;
   readonly showActions: boolean;
   readonly columnCount: number;
+  /** false for a booked day: the loan check is not computed for it, so a missing check there is "not looked at", never "no loan used". */
+  readonly loanChecked: boolean;
 }) {
   const newInvoice = row.invoiceNumber !== null && (previous === undefined || previous.invoiceNumber !== row.invoiceNumber || previous.storeId !== row.storeId);
   const state = listStateWord(row.reviewState);
@@ -387,7 +390,18 @@ function DayRows({
             </div>
           ) : null}
         </Td>
-        <Td>{loan ? <Badge tone={loan.tone} label={loan.label} /> : 'Not used'}</Td>
+        <Td>
+          {loan ? (
+            <Badge tone={loan.tone} label={loan.label} />
+          ) : loanChecked ? (
+            'Not used'
+          ) : (
+            <span title="Open the day to see">
+              <span aria-hidden="true">—</span>
+              <span className="sr-only">Open the day to see</span>
+            </span>
+          )}
+        </Td>
         <Td>
           {attention.length === 0 ? (
             'Nothing'
