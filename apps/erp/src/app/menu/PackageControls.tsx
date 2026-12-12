@@ -124,12 +124,14 @@ export interface RowSwitchProps {
   lockedBecause: string | null;
   /** A refill: free, no price rows; switching on needs none. */
   free?: boolean;
+  /** T-702: the item has no route to an active kitchen station here. It cannot be switched ON (it can always be switched off). */
+  noKitchen?: boolean;
 }
 
-export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause, free = false }: RowSwitchProps) {
+export function RowSwitch({ storeId, name, variantId, on, slots, lockedBecause, free = false, noKitchen = false }: RowSwitchProps) {
   const { pending, error, run } = useAnswer();
   const unpriced = !free && !on && slots.some((s) => s.amount === null);
-  const blocked = lockedBecause ?? (unpriced ? 'Set a price first (Edit).' : null);
+  const blocked = lockedBecause ?? (!on && noKitchen ? 'Pick a kitchen first.' : unpriced ? 'Set a price first (Edit).' : null);
   const flip = (): void => {
     const fd = new FormData();
     fd.set('storeId', storeId);

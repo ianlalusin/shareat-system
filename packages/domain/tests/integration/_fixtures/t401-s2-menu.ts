@@ -172,3 +172,16 @@ export function expectSentence(r: { failed: boolean; message: string; error?: un
   expect(text, `${what}: database wording in the sentence`).not.toMatch(/violates|duplicate key|unique constraint|check constraint|trigger|\bmenu_[a-z_]+_key\b|relation "/i);
   expect(String(e?.userMessage).trim().length, `${what}: empty sentence`).toBeGreaterThan(10);
 }
+
+/** T-702: an item cannot be switched on without a kitchen. A route (raw) for the menu item at the store, on the store's first active station (made if there is none). Safe to call twice. */
+export async function ensureStation(c: Cast, storeId: string): Promise<string> {
+  let [st] = await sql<{ id: string }[]>`select id from kitchen_stations where store_id = ${storeId} and status = 'active' order by created_at, id limit 1`;
+  if (!st) [st] = await sql<{ id: string }[]>`insert into kitchen_stations (org_id, store_id, name, created_by) values (${c.orgId}, ${storeId}, ${uid('Grill')}, ${c.admin.personId}) returning id`;
+  return st!.id;
+}
+
+export async function ensureRoute(c: Cast, storeId: string, menuItemId: string): Promise<string> {
+  const stationId = await ensureStation(c, storeId);
+  await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${storeId}, ${menuItemId}, ${stationId}, ${c.admin.personId}) on conflict (store_id, menu_item_id) do nothing`;
+  return stationId;
+}
