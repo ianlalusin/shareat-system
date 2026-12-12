@@ -163,12 +163,12 @@ export default async function CountSessionPage({
           <table className="mt-4 w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-                <th className="py-2 pr-4 font-medium">Item</th>
-                <th className="py-2 pr-4 font-medium">Room</th>
-                <th className="py-2 pr-4 font-medium">Expected now</th>
-                <th className="py-2 pr-4 font-medium">Counted</th>
-                <th className="py-2 pr-4 font-medium">Expected at commit</th>
-                <th className="py-2 pr-4 font-medium">Variance</th>
+                <th className="py-2 pr-2 font-medium">Item</th>
+                <th className="py-2 pr-2 font-medium">Room</th>
+                <th className="py-2 pr-2 font-medium">Expected now</th>
+                <th className="py-2 pr-2 font-medium">Counted</th>
+                <th className="py-2 pr-2 font-medium">Expected at commit</th>
+                <th className="py-2 pr-2 font-medium">Variance</th>
                 <th className="py-2 font-medium">Movement</th>
               </tr>
             </thead>

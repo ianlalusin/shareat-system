@@ -282,15 +282,15 @@ export default async function CustomerDetailPage({
             <table aria-label="Charges" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-4 py-2 font-medium">Date</th>
-                  <th className="px-4 py-2 font-medium">Due</th>
-                  <th className="px-4 py-2 font-medium">Reference</th>
-                  <th className="px-4 py-2 text-right font-medium">Total</th>
-                  <th className="px-4 py-2 text-right font-medium">Settled</th>
-                  <th className="px-4 py-2 text-right font-medium">Written off</th>
-                  <th className="px-4 py-2 text-right font-medium">Credited</th>
-                  <th className="px-4 py-2 text-right font-medium">Outstanding</th>
-                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-2 py-2 font-medium">Date</th>
+                  <th className="px-2 py-2 font-medium">Due</th>
+                  <th className="px-2 py-2 font-medium">Reference</th>
+                  <th className="px-2 py-2 text-right font-medium">Total</th>
+                  <th className="px-2 py-2 text-right font-medium">Settled</th>
+                  <th className="px-2 py-2 text-right font-medium">Written off</th>
+                  <th className="px-2 py-2 text-right font-medium">Credited</th>
+                  <th className="px-2 py-2 text-right font-medium">Outstanding</th>
+                  <th className="px-2 py-2 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -307,12 +307,12 @@ export default async function CustomerDetailPage({
                         c.status === 'posted' ? '' : 'opacity-60'
                       } ${c.journalEntryId ? 'cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900/40' : ''}`}
                     >
-                      <td className="px-4 py-2">{formatBusinessDayLong(c.chargeDate)}</td>
-                      <td className={`px-4 py-2 ${overdue ? 'font-medium text-danger' : ''}`}>
+                      <td className="px-2 py-2">{formatBusinessDayLong(c.chargeDate)}</td>
+                      <td className={`px-2 py-2 ${overdue ? 'font-medium text-danger' : ''}`}>
                         {c.dueDate ? formatBusinessDayLong(c.dueDate) : '—'}
                         {overdue && <span className="ml-1 text-xs">overdue</span>}
                       </td>
-                      <td className="px-4 py-2">
+                      <td className="px-2 py-2">
                         {c.referenceNo ?? '—'}
                         {/* ⭐ Every figure walks back to the entry that produced it — the thing v1
                             structurally cannot do, because its "entry" was a single leg. */}
@@ -326,12 +326,12 @@ export default async function CustomerDetailPage({
                           </RowLink>
                         )}
                       </td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.totalAmount)}</td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.allocatedAmount)}</td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.writtenOffAmount)}</td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.creditedAmount)}</td>
-                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.outstanding)}</td>
-                      <td className="px-4 py-2 text-xs">{c.status}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{peso(c.totalAmount)}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{peso(c.allocatedAmount)}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{peso(c.writtenOffAmount)}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{peso(c.creditedAmount)}</td>
+                      <td className="px-2 py-2 text-right font-mono tabular-nums">{peso(c.outstanding)}</td>
+                      <td className="px-2 py-2 text-xs">{c.status}</td>
                     </LinkRow>
                   );
                 })}
