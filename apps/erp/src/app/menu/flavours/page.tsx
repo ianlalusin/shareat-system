@@ -49,7 +49,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
   const retired = values.filter((v) => v.status === 'retired');
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <PageHeader
         title="Flavours"
         description="One list of flavours for the whole menu. Each package and each refill then ticks the flavours it allows, on its own page. Retire a flavour here and it disappears from every package and refill."
@@ -64,7 +64,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
       {!group ? (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Start your flavour list</h2>
           <p className="text-sm">You have no flavour list yet. Start one, add your flavours, then tick the flavours each package and refill allows.</p>
           {canManage ? (
@@ -78,11 +78,11 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
           )}
         </section>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <section className="min-w-0 space-y-3 rounded-[14px] border border-surface-border p-4">
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className="min-w-0 space-y-4 rounded-[14px] border border-surface-border p-4">
             <h2 className="text-lg font-semibold">Your flavours</h2>
             {canManage && (
-              <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={addFlavourAction} className="space-y-3">
+              <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={addFlavourAction} className="space-y-4">
                 <FormGrid>
                   <Field label="New flavour" className="text-sm" rule={MENU_OPTION_VALUE_RULES.name}>
                     <Input {...nativeAttrs(MENU_OPTION_VALUE_RULES.name)} className="w-full" />
@@ -104,7 +104,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                 noun="flavour"
               />
             ) : (
-              <ol className="list-decimal pl-5 text-sm">
+              <ol className="list-decimal pl-4 text-sm">
                 {active.map((v) => (
                   <li key={v.id}>{v.name}</li>
                 ))}
@@ -134,8 +134,8 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
             <section className="min-w-0 space-y-4 rounded-[14px] border border-surface-border p-4">
               <h2 className="text-lg font-semibold">Rename or retire</h2>
               {active.map((v) => (
-                <div key={v.id} className="flex flex-wrap items-end gap-3 border-t border-surface-border pt-3 first:border-t-0 first:pt-0">
-                  <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={renameFlavourAction} className="flex flex-wrap items-end gap-3">
+                <div key={v.id} className="flex flex-wrap items-end gap-4 border-t border-surface-border pt-4 first:border-t-0 first:pt-0">
+                  <CheckedForm rules={MENU_OPTION_VALUE_RULES} action={renameFlavourAction} className="flex flex-wrap items-end gap-4">
                     <input type="hidden" name="id" value={v.id} />
                     <Field label={`Rename ${v.name}`} className="text-sm" rule={MENU_OPTION_VALUE_RULES.name}>
                       <Input {...nativeAttrs(MENU_OPTION_VALUE_RULES.name)} placeholder={v.name} className="w-full" />
@@ -154,10 +154,10 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                 </div>
               ))}
               {retired.length > 0 && (
-                <div className="space-y-2 border-t border-surface-border pt-3">
+                <div className="space-y-2 border-t border-surface-border pt-4">
                   <h3 className="font-medium">Retired</h3>
                   {retired.map((v) => (
-                    <form key={v.id} action={setFlavourStatusAction} className="flex flex-wrap items-center gap-3">
+                    <form key={v.id} action={setFlavourStatusAction} className="flex flex-wrap items-center gap-4">
                       <input type="hidden" name="id" value={v.id} />
                       <input type="hidden" name="status" value="active" />
                       <span className="text-sm">{v.name}</span>
@@ -175,7 +175,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
       )}
 
       {canManage && preview && (
-        <section className="space-y-3 rounded-[14px] border border-surface-border p-4">
+        <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Use these flavours</h2>
           <p className="text-sm">
             You already built flavour groups on individual items. This brings them into the one list. Nothing is deleted: the old groups are retired and keep their history. Each item keeps the same flavours it offers now, and each new flavour goes on sale at the same stores, with the same price change, as the old one is today.
@@ -184,7 +184,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
           {preview.clashes.length > 0 && (
             <Banner tone="error">
               <p className="font-medium">These flavours cannot be merged yet. Make the price change the same for each, then come back.</p>
-              <ul className="list-disc pl-5">
+              <ul className="list-disc pl-4">
                 {preview.clashes.map((c) => (
                   <li key={c.name}>{`${c.name}: different price changes at ${c.stores.join(', ')}`}</li>
                 ))}
@@ -193,7 +193,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
           )}
           <div className="space-y-1 text-sm">
             <p className="font-medium">{`Goes on your flavour list (${preview.names.length}${preview.hasList ? '' : ', a new list'})`}</p>
-            <ul className="list-disc pl-5">
+            <ul className="list-disc pl-4">
               {preview.names.map((n) => (
                 <li key={n.name}>{`${n.isNew ? n.name : `${n.name} (already there)`}: ${n.offeredAt.length > 0 ? `on sale at ${n.offeredAt.join(', ')}` : 'not on sale at any store'}`}</li>
               ))}
@@ -206,7 +206,7 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                 {g.targets.length === 0 ? (
                   <p className="text-muted">Not used by any item, so it is simply retired.</p>
                 ) : (
-                  <ul className="list-disc pl-5">
+                  <ul className="list-disc pl-4">
                     {g.targets.map((t) => (
                       <li key={`${t.kind}:${t.id}`}>{`${t.label}: guests pick ${t.min} to ${t.max}${t.skipped ? '. Already uses the flavour list, so it is left as it is.' : ''}`}</li>
                     ))}
