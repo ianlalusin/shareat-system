@@ -15,6 +15,7 @@
 
 import { sql as dsql } from 'drizzle-orm';
 import { transaction, type Tx } from '../client';
+import { noteTransaction } from '@shareat/core/speed';
 
 export type Principal =
   | { readonly kind: 'staff'; readonly orgId: string; readonly personId?: string }
@@ -197,7 +198,9 @@ async function openAs<T>(
   personId?: string,
 ): Promise<T> {
   const role = kind === 'lobby' ? LOBBY_ROLE : APP_ROLE;
-  return transaction(async (tx) => {
+  const t0 = performance.now(); // T-703 R3: time inside the transaction, added to the request's `dbMs`
+  try {
+  return await transaction(async (tx) => {
     if (personId === undefined) {
       await tx.execute(dsql`
         select set_config('role', ${role}, true),
@@ -212,4 +215,7 @@ async function openAs<T>(
     }
     return fn(tx);
   });
+  } finally {
+    noteTransaction(performance.now() - t0);
+  }
 }

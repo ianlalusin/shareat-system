@@ -13,6 +13,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { env } from '@shareat/core/env';
+import { noteStatement } from '@shareat/core/speed';
 import * as schema from '@shareat/db/schema';
 
 type Sql = ReturnType<typeof postgres>;
@@ -42,6 +43,8 @@ function createClient(): Sql {
     // postgres.js returns numeric as a string by default — keep it that way.
     // See PROJECT_BIBLE.md §6 and §12 landmine 25 (v1 used floats everywhere).
     onnotice: () => {},
+    // T-703 R3: count statements per request. The callback receives the SQL and params; it reads neither.
+    debug: () => noteStatement(),
   });
 }
 
@@ -101,6 +104,7 @@ function createSystemClient(): Sql {
     connect_timeout: 10,
     // TLS comes from the URL's own `sslmode` — DEF-344. See createClient() above.
     onnotice: () => {},
+    debug: () => noteStatement(),
   });
 }
 
