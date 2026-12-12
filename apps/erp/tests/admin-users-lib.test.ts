@@ -3,7 +3,6 @@ import {
   canRevokeHere,
   grantSourceLabel,
   grantSummaryLine,
-  requireRevokeReason,
 } from '../src/app/admin/users/lib';
 
 /**
@@ -74,19 +73,5 @@ describe('grantSummaryLine — T-291 §C4: counts honestly, split by source', ()
 
   it('both zero — no extra grants at all', () => {
     expect(grantSummaryLine([])).toBe('0 inherited from positions · 0 granted');
-  });
-});
-
-describe('requireRevokeReason — mirrors unlinkCredential\'s own trim-and-refuse', () => {
-  it('refuses an empty string', () => {
-    expect(() => requireRevokeReason('')).toThrow(/needs a reason/);
-  });
-
-  it('refuses a whitespace-only string', () => {
-    expect(() => requireRevokeReason('   ')).toThrow(/needs a reason/);
-  });
-
-  it('trims and returns a real reason', () => {
-    expect(requireRevokeReason('  because reasons  ')).toBe('because reasons');
   });
 });

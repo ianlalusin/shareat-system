@@ -197,7 +197,7 @@ export function positionProvenanceLine(source: PositionDefaultSource | null): st
  * T-291 §C2 — the pure predicate behind "a `'position'` row offers no revoke control here".
  * Revoking one on this page would be undone by the next `reconcilePositionGrants` — a control
  * that appears to work and silently does not, which is worse than no control at all. Kept here,
- * not inline in the page, for the same reason `grantSourceLabel` and `requireRevokeReason` are:
+ * not inline in the page, for the same reason `grantSourceLabel` is:
  * testable without rendering.
  */
 export function canRevokeHere(grant: Pick<GrantRow, 'grantSource'>): boolean {
@@ -285,19 +285,6 @@ export function foldActiveGrants(grants: readonly GrantWithSource[]): FoldedGran
     .map((p) => ({ grant: p, alsoVia: [] }));
 
   return [...otherLines, ...uncoveredPositionLines];
-}
-
-/**
- * T-256 / DEF-247 — mirrors `unlinkCredential`'s own check (`packages/auth/src/credentials-admin.ts`)
- * so the two revoke forms on this page read as one system. Grant writes are gated in THIS file's
- * layer, not `packages/auth` — see this module's own actions.ts header for why.
- */
-export function requireRevokeReason(raw: string): string {
-  const reason = raw.trim();
-  if (!reason) {
-    throw new Error('Revoking a grant needs a reason — a revoked grant nobody can explain is not an audit trail.');
-  }
-  return reason;
 }
 
 /**

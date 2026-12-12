@@ -32,7 +32,7 @@
   {
     "file": "apps/erp/src/app/admin/users/[personId]/page.tsx",
     "tables": 0,
-    "sharedTables": 5,
+    "sharedTables": 2,
     "headerless": 0
   },
   {

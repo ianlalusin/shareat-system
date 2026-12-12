@@ -157,22 +157,6 @@ describe('P1 — admin/users and access-defaults: the S2 userMessage wins, not t
   );
 
   it(
-    'admin/users — grant_capability',
-    async () => {
-      const S = 'S2 sentence for grant_capability.';
-      grantCapabilityAsActor.mockRejectedValueOnce(await authErr('grant_capability', S));
-      const { setCapabilityGrantAction } = await import('../src/app/admin/users/actions');
-      const fd = new FormData();
-      fd.set('personId', 'person-2');
-      fd.append('capability', 'post_journal_entry');
-      fd.set('granted', 'true');
-      const to = await expectRedirectTo(() => setCapabilityGrantAction(fd));
-      expect(errorOf(to)).toBe(S);
-    },
-    30000,
-  );
-
-  it(
     'access-defaults — grant_capability',
     async () => {
       const S = 'S2 sentence for grant_capability.';
@@ -267,26 +251,6 @@ describe('P3 — a presentable error beats a kept local branch, even when its ra
 // ===========================================================================================
 
 describe('P4 — admin/users: a recordGone-shaped presentable error (grant, then credential) renders goneSentence', () => {
-  it(
-    '(a) revokeGrantById: a grant already revoked renders goneSentence(\'grant\')',
-    async () => {
-      const { recordGone } = await import('../../../packages/db/src/repo/record-gone');
-      const { goneSentence } = await import('../../../packages/db/src/refusal');
-      const U = '0190a3b4-5c6d-7e8f-9a0b-1c2d3e4f5a6b';
-      revokeGrantById.mockRejectedValueOnce(recordGone(`revokeGrantById: grant ${U} does not exist or is already revoked`, 'grant'));
-      const { setCapabilityGrantAction } = await import('../src/app/admin/users/actions');
-      const fd = new FormData();
-      fd.set('personId', 'person-2');
-      fd.set('grantId', U);
-      fd.set('granted', 'false');
-      fd.set('reason', 'No longer needed.');
-      fd.set('confirmName', (await import('../../../packages/auth/src/capabilities')).capabilityTitle('void_expense'));
-      const to = await expectRedirectTo(() => setCapabilityGrantAction(fd));
-      expect(errorOf(to)).toBe(goneSentence('grant'));
-    },
-    30000,
-  );
-
   it(
     '(b) unlinkCredential: a credential already revoked renders goneSentence(\'sign-in account\')',
     async () => {
