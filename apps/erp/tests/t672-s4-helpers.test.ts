@@ -85,6 +85,16 @@ describe('S4 - the list\'s scope: wholesale never clutters it', () => {
   });
 });
 
+describe('S4 - Fix links never point at the page you are on', () => {
+  const ctx = { storeId: 'S1', storeName: 'Lipa', refills: new Map() };
+  const ALC: SetupRow = { itemId: 'm1', itemType: 'a_la_carte', on: true, onStoreChannel: true, hasStation: true, missingRule: false, categoryRetired: false, refillItemIds: [], flavoursTicked: 0, hoursWithoutPrice: [] };
+  it('an a-la-carte item without a station, a store price or an hour price is fixed on its own item page [kills: the link back to the items tab]', () => {
+    expect(needsSetup({ ...ALC, hasStation: false }, ctx)[0]!.fixHref).toBe('/menu/items/m1');
+    expect(needsSetup({ ...ALC, onStoreChannel: false }, ctx)[0]!.fixHref).toBe('/menu/items/m1');
+    expect(needsSetup({ ...ALC, hoursWithoutPrice: ['Dinner'] }, ctx)[0]!.fixHref).toBe('/menu/items/m1');
+  });
+});
+
 describe('S4 - chips', () => {
   const r = { on: true, isAddon: false, soldOut: false, status: 'ready' as const, notSoldHere: false, virtual: null as object | null };
   it('each chip keeps exactly its rows [kills: a chip that shows everything / the wrong field]', () => {
@@ -117,9 +127,10 @@ describe('S4 - chips', () => {
     expect(itemMatchesShow({ ...v, notSoldHere: true }, 'notsold')).toBe(false);
   });
   it('T-696 R4: no_menu_row makes an OFF row "Needs setup" and is counted by the tab badge [kills: needsSetupCount ignoring virtual rows / rowStatus saying Off]', () => {
-    const p = noMenuRowProblems('S1');
+    const p = noMenuRowProblems();
     expect(p.map((x) => x.code)).toEqual(['no_menu_row']);
     expect(p[0]!.words).toContain('Not on the menu yet');
+    expect(p[0]!.fixHref).toBeNull(); // the row carries its own Add button; a link to the tab you are on did nothing
     expect(rowStatus(false, p)).toBe('needs_setup');
     expect(rowStatus(false, [])).toBe('off');
     expect(needsSetupCount([{ on: false, problems: p }, { on: false, problems: [] }, { on: true, problems: [] }])).toBe(1);
