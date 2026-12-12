@@ -1655,6 +1655,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'Child of settlement_day_lines (the loan rows of a staged day); purges with it for the same reason.',
   },
+  settlement_loan_statements: {
+    class: 'purge',
+    reason: 'T-705: a statement points at journal entries (RESTRICT) of the pilot books the cutover opening balance replaces, and at loan payments docked from platform payouts that are purged too. Purged with them.',
+  },
   settlement_other_lines: {
     class: 'purge',
     reason: 'Child of settlement_uploads and settlement_day_lines (adjustments and charges read from a statement); purges with them.',
@@ -1870,6 +1874,8 @@ export const PURGE_ORDER_HINT: readonly string[] = [
   'expense_budgets',
   // T-511 S6a: a leg cites its settlement, so the legs go first.
   'channel_settlement_loan_legs',
+  // T-705: a statement cites journal entries and a loan, so it goes before them.
+  'settlement_loan_statements',
   // T-511 S6c: a link cites its settlement and its charge; a charge cites its other line, upload, channel and journal entry (all purged later in this list).
   'channel_settlement_charge_links',
   'channel_period_charges',

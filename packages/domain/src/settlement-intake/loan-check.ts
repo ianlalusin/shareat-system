@@ -14,12 +14,12 @@
  * pending (a booked day is already in the ledger). Nothing here books or posts.
  */
 import { can, type Actor } from '@shareat/auth';
-import { accessRepo, loansRepo, settlementIntakeRepo, storesRepo, type Tx } from '@shareat/db';
+import { accessRepo, loansRepo, settlementIntakeRepo, settlementLoanStatementsRepo, storesRepo, type Tx } from '@shareat/db';
 import { ZERO, compare, fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { buildRuleBook, type RuleBook } from '../business-rules/book';
 import { leftToPay, loanSchedule } from '../loans/interest';
 import { loadRuleBook } from '../business-rules/rules';
-import { groupedMoney } from './text';
+import { groupedMoney, plainDate } from './text';
 
 export type LoanCheckStatus = 'ok' | 'mismatch' | 'waiting_for_other_stores' | 'no_matching_loan';
 
@@ -43,12 +43,36 @@ export interface DeductionRow {
   loanId?: string | null;
 }
 
+/**
+ * T-705: an admin statement that part of a loan's payment on a date was taken from ANOTHER store's payout (that store has no file). It counts toward the loan's
+ * payment exactly like a file row pinned to the loan, but it is never a row of any store's day, so it makes no leg and no own line.
+ */
+export interface DockStatement {
+  id: string;
+  loanId: string;
+  payingStoreId: string;
+  payingStoreName: string;
+  salesDate: string;
+  amount: Money;
+}
+
+/** T-705 R6: the paying store's own file for the date has arrived while its statement is still in force: the same money would be taken twice. */
+export interface DockConflict {
+  statementId: string;
+  loanId: string;
+  storeId: string;
+  amount: Money;
+  salesDate: string;
+}
+
 export interface LoanCheckInput {
   salesDate: string;
   loans: readonly OpenLoan[];
   rows: readonly DeductionRow[];
   storesNeedingFile: readonly { storeId: string; storeName: string }[];
   storesWithFile: ReadonlySet<string>;
+  /** T-705: the unreversed statements (any date; the ones of `salesDate` count) */
+  statements?: readonly DockStatement[];
   /** T-512: the most a FINAL loan may be short and still match, in centavos (rule `settlement.loan_final_tolerance`, resolved on `salesDate`); omitted = the registry default */
   finalTolerance?: bigint;
 }
@@ -84,7 +108,14 @@ export interface LoanCheckResult {
   sentence: string;
   /** which store each row belongs to, so a viewer's own rows can be picked out without naming any store */
   rowStoreIds: Record<string, string>;
+  /** T-705: the statements of this date that were counted (their amounts are inside `total` and each loan's `allocated`) */
+  dockStatements: DockStatement[];
+  /** T-705 R6: statements whose paying store has a file of its own for this date. Not empty = the day is blocked. */
+  dockConflicts: DockConflict[];
 }
+
+/** The key a statement carries as a pinned virtual row inside the allocation. Never a real row key (those are uuids). */
+const DOCK_KEY = 'dock:';
 
 /** Grab shortens a loan's last payment by a centavo at times: the business rule `settlement.loan_final_tolerance` (default 0.01). */
 export const LOAN_RULE_KEYS = ['settlement.loan_final_tolerance'] as const;
@@ -175,20 +206,32 @@ export function checkLoanDay(input: LoanCheckInput): LoanCheckResult {
     .filter((l) => l.startDate.localeCompare(input.salesDate) < 0 && toCentavos(l.outstandingBefore) > 0n)
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.loanId.localeCompare(b.loanId));
 
-  const total = sumOf(input.rows.map((r) => toCentavos(r.amount)));
-  const finalTolerance = input.finalTolerance ?? DEFAULT_LOAN_TOLERANCE;
-  let run = allocate(open, input.rows, false, finalTolerance);
-  const expectedSum = sumOf(run.plan.map((p) => p.expected));
-  if (total < expectedSum && run.plan.some((p) => p.final)) run = allocate(open, input.rows, true, finalTolerance);
-  const { plan, allocations, leftover } = run;
+  const dock = (input.statements ?? []).filter((x) => x.salesDate === input.salesDate);
+  const dockRows: DeductionRow[] = dock.map((x) => ({ key: DOCK_KEY + x.id, storeId: x.payingStoreId, amount: x.amount, loanId: x.loanId }));
+  const rows = [...input.rows, ...dockRows];
+  const dockConflicts: DockConflict[] = dock
+    .filter((x) => input.rows.some((r) => r.storeId === x.payingStoreId))
+    .map((x) => ({ statementId: x.id, loanId: x.loanId, storeId: x.payingStoreId, amount: x.amount, salesDate: x.salesDate }));
 
-  const waitingOn = input.storesNeedingFile.filter((s) => !input.storesWithFile.has(s.storeId)).map((s) => ({ storeId: s.storeId, storeName: s.storeName }));
+  const total = sumOf(rows.map((r) => toCentavos(r.amount)));
+  const finalTolerance = input.finalTolerance ?? DEFAULT_LOAN_TOLERANCE;
+  let run = allocate(open, rows, false, finalTolerance);
+  const expectedSum = sumOf(run.plan.map((p) => p.expected));
+  if (total < expectedSum && run.plan.some((p) => p.final)) run = allocate(open, rows, true, finalTolerance);
+  const { plan, leftover } = run;
+  // a statement is a pinned virtual row for the arithmetic only: it is not a row of any store, so it is out of the allocations a store's legs and own lines are read from
+  const allocations = run.allocations.filter((a) => !a.rowKey.startsWith(DOCK_KEY));
+  const payers = new Set(dock.map((x) => x.payingStoreId));
+
+  // a store whose share a statement recorded is not waited on: it has no file by design
+  const waitingOn = input.storesNeedingFile.filter((s) => !input.storesWithFile.has(s.storeId) && !payers.has(s.storeId)).map((s) => ({ storeId: s.storeId, storeName: s.storeName }));
   const overLoans = plan.filter((p) => p.allocated > p.expected);
   // each loan on its own: no loan over, no ordinary loan short, a final loan at most one centavo short
   const offLoans = plan.filter((p) => p.allocated > p.expected || p.allocated < p.min);
 
   let status: LoanCheckStatus;
-  if (waitingOn.length > 0) status = 'waiting_for_other_stores';
+  if (dockConflicts.length > 0) status = 'mismatch';
+  else if (waitingOn.length > 0) status = 'waiting_for_other_stores';
   else if (leftover > 0n) status = 'no_matching_loan';
   else if (offLoans.length > 0) status = 'mismatch';
   else status = 'ok';
@@ -196,7 +239,9 @@ export function checkLoanDay(input: LoanCheckInput): LoanCheckResult {
   const finalTookPart = plan.some((p) => p.final && p.allocated > 0n);
   const finalFull = plan.some((p) => p.final && p.allocated >= p.expected);
   let sentence: string;
-  if (status === 'ok') {
+  if (dockConflicts.length > 0) {
+    sentence = dockConflicts.map((c) => `₱${groupedMoney(c.amount)} of this loan was already recorded by an admin statement on ${plainDate(c.salesDate)}. Reverse that statement before approving this file.`).join(' ');
+  } else if (status === 'ok') {
     sentence = total === 0n ? 'Grab loan check: no loan payment is expected on this day' : `Grab loan check, all stores together: ${groupedMoney(fromCentavos(total))} matches${finalTookPart ? ' (last payment, rounded by Grab)' : ''}`;
   } else if (status === 'waiting_for_other_stores') {
     sentence = `Waiting for other stores' files (${waitingOn.map((s) => s.storeName).join(', ')}).`;
@@ -225,6 +270,8 @@ export function checkLoanDay(input: LoanCheckInput): LoanCheckResult {
     waitingOn,
     sentence,
     rowStoreIds: Object.fromEntries(input.rows.map((r) => [r.key, r.storeId])),
+    dockStatements: dock,
+    dockConflicts,
   };
 }
 
@@ -278,6 +325,8 @@ export interface LoanCheckContext {
   outstanding: Map<string, Money>;
   storeNames: Map<string, string>;
   rows: settlementIntakeRepo.DeductionRowRecord[];
+  /** T-705: the unreversed loan-dock statements dated through `throughDate` */
+  statements?: DockStatement[];
   /** T-512: the rule book (loaded for `LOAN_RULE_KEYS`, ONE query per context); a context built without one uses the registry default */
   rules?: RuleBook;
   /** the answers already worked out, by sales date (a list asks for the same day more than once) */
@@ -308,15 +357,21 @@ export async function loadLoanCheckContext(tx: Tx, orgId: string, throughDate: s
   }));
   const storeNames = new Map((await storesRepo.listForOrg(tx, orgId)).map((s) => [s.id, s.name]));
   const rows = await settlementIntakeRepo.activeDeductionRows(tx, orgId, throughDate);
-  return { orgId, throughDate, loans, outstanding, storeNames, rows, rules: rules ?? (await loadRuleBook(tx, orgId, LOAN_RULE_KEYS)), answers: new Map() };
+  const statements = (await settlementLoanStatementsRepo.liveThrough(tx, orgId, throughDate)).map((x): DockStatement => ({
+    id: x.id, loanId: x.loanId, payingStoreId: x.payingStoreId, payingStoreName: x.payingStoreName, salesDate: x.settlementDate, amount: x.amount,
+  }));
+  return { orgId, throughDate, loans, outstanding, storeNames, rows, statements, rules: rules ?? (await loadRuleBook(tx, orgId, LOAN_RULE_KEYS)), answers: new Map() };
 }
 
 /** The final-payment tolerance in force on a sales date, in centavos. */
 const finalToleranceOn = (ctx: LoanCheckContext, salesDate: string): bigint | undefined => ctx.rules?.valueOn('settlement.loan_final_tolerance', salesDate).centavos();
 
-function openLoansOn(ctx: LoanCheckContext, pending: ReadonlyMap<string, bigint>): OpenLoan[] {
+function openLoansOn(ctx: LoanCheckContext, pending: ReadonlyMap<string, bigint>, salesDate: string): OpenLoan[] {
   return ctx.loans.map((l) => {
-    const left = toCentavos(ctx.outstanding.get(l.id) ?? ZERO) - (pending.get(l.id) ?? 0n);
+    // T-705: a statement posts the moment it is recorded, so the ledger already holds it. For the day it belongs to (and any earlier day) it is part of THAT day's payment, not of
+    // what was paid before, so it goes back on; it is counted again by `checkLoanDay` as part of the day.
+    const docked = (ctx.statements ?? []).filter((x) => x.loanId === l.id && x.salesDate.localeCompare(salesDate) >= 0).reduce((t, x) => t + toCentavos(x.amount), 0n);
+    const left = toCentavos(ctx.outstanding.get(l.id) ?? ZERO) - (pending.get(l.id) ?? 0n) + docked;
     return {
       loanId: l.id, name: l.name, ownerStoreId: l.storeId, ownerStoreName: ctx.storeNames.get(l.storeId) ?? 'a store', startDate: l.startDate,
       repaymentAmount: l.repaymentAmount === null ? null : money(l.repaymentAmount), outstandingBefore: fromCentavos(left < 0n ? 0n : left),
@@ -343,7 +398,7 @@ function timelineOf(ctx: LoanCheckContext): Timeline {
   for (const d of dates) {
     pendingBefore.push(pending);
     const rows = rowsByDate.get(d)!;
-    const r = checkLoanDay({ salesDate: d, loans: openLoansOn(ctx, pending), rows: rows.map(toRow), storesNeedingFile: [], storesWithFile: new Set(), finalTolerance: finalToleranceOn(ctx, d) });
+    const r = checkLoanDay({ salesDate: d, loans: openLoansOn(ctx, pending, d), rows: rows.map(toRow), storesNeedingFile: [], storesWithFile: new Set(), statements: ctx.statements ?? [], finalTolerance: finalToleranceOn(ctx, d) });
     const pendingKeys = new Set(rows.filter((x) => x.reviewState === 'pending').map((x) => x.key));
     const next = new Map(pending);
     for (const a of r.allocations) if (pendingKeys.has(a.rowKey)) next.set(a.loanId, (next.get(a.loanId) ?? 0n) + toCentavos(a.amount));
@@ -364,7 +419,7 @@ export function loanCheckFromContext(ctx: LoanCheckContext, salesDate: string, n
   let before = 0;
   while (before < t.dates.length && t.dates[before]!.localeCompare(salesDate) < 0) before++;
   const rows = (t.rowsByDate.get(salesDate) ?? []).map(toRow);
-  return checkLoanDay({ salesDate, loans: openLoansOn(ctx, t.pendingBefore[before]!), rows, storesNeedingFile: needing.storeIds, storesWithFile: needing.withFile, finalTolerance: finalToleranceOn(ctx, salesDate) });
+  return checkLoanDay({ salesDate, loans: openLoansOn(ctx, t.pendingBefore[before]!, salesDate), rows, storesNeedingFile: needing.storeIds, storesWithFile: needing.withFile, statements: ctx.statements ?? [], finalTolerance: finalToleranceOn(ctx, salesDate) });
 }
 
 const toRow = (r: settlementIntakeRepo.DeductionRowRecord): DeductionRow => ({ key: r.key, storeId: r.storeId, amount: r.amount, loanId: r.loanId });

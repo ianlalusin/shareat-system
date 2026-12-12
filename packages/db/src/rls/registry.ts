@@ -1340,6 +1340,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'The loan deduction and disbursal lines of a staged day, and which loan each was allocated to (T-511). Org-scoped like the loans they point at.',
   },
+  settlement_loan_statements: {
+    scope: 'org_column',
+    reason: 'T-705: an admin statement that part of one store’s loan payment was docked from another store’s payout, with the entries it posted. Org-scoped like the loans it points at.',
+  },
   settlement_other_lines: {
     scope: 'org_column',
     reason: 'Adjustments, charges and compensation read from a statement (T-511). Org-scoped like the statement they came from.',
