@@ -33,6 +33,7 @@ depreciationDrift
 discardQuarantinedEvent
 editPostedProductionAction
 elevateManager
+emitSpeedError
 endShift
 enhancePhoneTables
 expectedAccumulated
@@ -69,6 +70,7 @@ loadPosTablets
 lobbyPartiesAhead
 mintUniqueToken
 newCorrelationId
+onRequestError
 openFloatsForStore
 parseGrabDateTime
 pendingItemRequests
