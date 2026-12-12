@@ -24,6 +24,9 @@ const TOOL_PAGES: Readonly<Record<string, { page: string | null }>> = {
   unpaidLiabilities: { page: '/liabilities/unpaid' },
   balanceSheet: { page: '/reports/balance-sheet' },
   trialBalance: { page: '/reports/trial-balance' },
+  cashFlow: { page: '/reports/cash-flow' },
+  apAging: { page: '/reports/ap-aging' },
+  arAging: { page: '/reports/ar-aging' },
 };
 
 describe('T-706 R4: every Ask ERP tool is gated by exactly its page\'s capability', () => {

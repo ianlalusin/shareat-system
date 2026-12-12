@@ -275,6 +275,91 @@ export function shapeTrialBalance(r: TrialBalanceLike): Record<string, unknown> 
   };
 }
 
+// ---- cash flow and aging (T-706 R3) ---------------------------------------------------------------------------------------------------------------
+interface CashFlowLike {
+  netIncome: Money;
+  operatingLines: readonly { accountName: string; amount: Money }[];
+  operating: Money;
+  investingLines: readonly { accountName: string; amount: Money }[];
+  investing: Money;
+  financingLines: readonly { accountName: string; amount: Money }[];
+  financing: Money;
+  netChangeInCash: Money;
+  actualCashChange: Money;
+  reconciles: boolean;
+}
+
+export function shapeCashFlow(r: CashFlowLike): Record<string, unknown> {
+  const ops = top([...r.operatingLines].sort((a, b) => compare(magnitude(b.amount), magnitude(a.amount))), 8);
+  const lines = (ls: CashFlowLike['investingLines']) => ls.map((l) => ({ account: l.accountName, amount: peso(l.amount) }));
+  return {
+    netIncome: peso(r.netIncome),
+    operating: peso(r.operating),
+    investing: peso(r.investing),
+    financing: peso(r.financing),
+    netChangeInCash: peso(r.netChangeInCash),
+    actualChangeInCashBalances: peso(r.actualCashChange),
+    reconcilesWithCashBalances: r.reconciles,
+    biggestOperatingLines: ops.rows.map((l) => ({ account: l.accountName, amount: peso(l.amount) })),
+    operatingLinesNotShown: ops.more,
+    investingLines: lines(r.investingLines),
+    financingLines: lines(r.financingLines),
+  };
+}
+
+interface AgingTotalsLike {
+  current: Money;
+  d1to30: Money;
+  d31to60: Money;
+  d61to90: Money;
+  d90plus: Money;
+  total: Money;
+}
+const buckets = (t: AgingTotalsLike): Record<string, string> => ({ notYetDue: peso(t.current), days1to30: peso(t.d1to30), days31to60: peso(t.d31to60), days61to90: peso(t.d61to90), over90days: peso(t.d90plus), total: peso(t.total) });
+
+interface ApAgingLike {
+  rows: readonly (AgingTotalsLike & { supplierId: string })[];
+  totals: AgingTotalsLike;
+  controlBalance: Money;
+  reconciles: boolean;
+}
+
+/** What is owed to suppliers by how overdue it is, the biggest suppliers named (supplier names are on the screen), and whether the total agrees with the books. */
+export function shapeApAging(r: ApAgingLike, supplierName: (id: string) => string | null): Record<string, unknown> {
+  const cut = top([...r.rows].sort(byTotalDesc), 8);
+  return {
+    owedToSuppliers: buckets(r.totals),
+    booksSayOwed: peso(r.controlBalance),
+    agreesWithBooks: r.reconciles,
+    supplierCount: r.rows.length,
+    biggestSuppliers: cut.rows.map((s) => ({ supplier: supplierName(s.supplierId) ?? 'a supplier', ...buckets(s) })),
+    suppliersNotShown: cut.more,
+  };
+}
+
+interface ArAgingLike {
+  rows: readonly unknown[];
+  totals: AgingTotalsLike;
+  controlBalance: Money;
+  reconciles: boolean;
+  platform: { rows: readonly (AgingTotalsLike & { channelName: string })[]; totals: AgingTotalsLike; controlBalance: Money; reconciles: boolean; waitingForVerification: number };
+}
+
+/** What customers and delivery platforms owe, by how overdue. Customers are counted, never named: the screen names them only to someone who also collects receivables. */
+export function shapeArAging(r: ArAgingLike): Record<string, unknown> {
+  return {
+    owedByCustomers: buckets(r.totals),
+    booksSayCustomersOwe: peso(r.controlBalance),
+    customersAgreeWithBooks: r.reconciles,
+    customersWithBalance: r.rows.length,
+    owedByDeliveryPlatforms: buckets(r.platform.totals),
+    booksSayPlatformsOwe: peso(r.platform.controlBalance),
+    platformsAgreeWithBooks: r.platform.reconciles,
+    platforms: r.platform.rows.map((p) => ({ platform: p.channelName, ...buckets(p) })),
+    salesDaysWaitingForVerification: r.platform.waitingForVerification,
+  };
+}
+
 // ---- knowledge -------------------------------------------------------------------------------------------------------------------------------------
 export function shapeKnowledge(hits: readonly { title: string; source: string; text: string }[]): Record<string, unknown> {
   return hits.length === 0

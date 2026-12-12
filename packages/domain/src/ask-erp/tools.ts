@@ -12,7 +12,7 @@
  *   5. No tool writes. No tool writes SQL: each calls an existing report function or repo read, and shapes its answer with a narrow projection (shape.ts).
  */
 import { AuthorizationError, authorize, can, isAdministrative, CAPABILITY_SCOPE, type Actor, type Capability } from '@shareat/auth';
-import { accessRepo, aiHubRepo, budgetsRepo, lowStockRepo, storesRepo, type Tx } from '@shareat/db';
+import { accessRepo, aiHubRepo, apRepo, budgetsRepo, lowStockRepo, storesRepo, type Tx } from '@shareat/db';
 import type { ToolCall, ToolDef } from '@shareat/ai';
 import { RefusalError, refuse } from '../shared/refusal';
 import { getIncomeStatement } from '../reports/income-statement';
@@ -22,13 +22,16 @@ import { expenseItemsReport } from '../reports/expense-items';
 import { getUnpaidLiabilities } from '../reports/unpaid-liabilities';
 import { getBalanceSheet } from '../reports/balance-sheet';
 import { getTrialBalance } from '../reports/trial-balance';
+import { getCashFlow } from '../reports/cash-flow';
+import { getApAgingReport } from '../reports/ap-aging';
+import { getArAgingReport } from '../reports/ar-aging';
 import { listFindings } from '../findings';
 import { lastCompletedPeriod } from '../scheduler';
 import type { TxRunner } from '../ai/shared';
 import { searchKnowledge } from './knowledge';
 import { budgetPeriodKey, resolvePeriod, type ResolvedPeriod } from './period';
 import { findStore, type Picked, type StoreRef, type Visible } from './scope';
-import { periodOut, shapeBalanceSheet, shapeBudgets, shapeCostDrivers, shapeFindings, shapeIncomeStatement, shapeKnowledge, shapeLowStock, shapeSalesRollup, shapeStoreComparison, shapeTrialBalance, shapeUnpaid, storesOut } from './shape';
+import { periodOut, shapeApAging, shapeArAging, shapeBalanceSheet, shapeBudgets, shapeCashFlow, shapeCostDrivers, shapeFindings, shapeIncomeStatement, shapeKnowledge, shapeLowStock, shapeSalesRollup, shapeStoreComparison, shapeTrialBalance, shapeUnpaid, storesOut } from './shape';
 
 export interface AskSource {
   label: string;
@@ -63,6 +66,7 @@ interface Tool {
 
 const VIEW_REPORTS: Capability = 'view_financial_reports';
 const TRIAL_BALANCE: Capability = 'view_trial_balance';
+const COLLECT_AR: Capability = 'record_ar_collection';
 const MANAGE_BUDGETS: Capability = 'manage_expense_budgets';
 const STOCK: Capability = 'record_stock_movement';
 /** Most stores one answer fans out over (each is a report run). A technical ceiling on one tool's work. */
@@ -156,6 +160,13 @@ function shapedScope<T>(picked: Picked, period: ResolvedPeriod | null, r: { whol
     ...(r.leftOut > 0 ? { storesNotShown: r.leftOut } : {}),
   };
 }
+
+/** The day a balance is read on: the one the model named (a real calendar date, or a plain refusal), else today. */
+const asOfDate = (args: Readonly<Record<string, unknown>>, today: string): string => {
+  const d = text(args.asOf) ?? today;
+  return resolvePeriod({ from: d, to: d }, today).from;
+};
+const AS_OF_PARAM = { type: 'string', description: 'The date, YYYY-MM-DD. Default today.' };
 
 const singleStoreId = (picked: Picked): string | undefined => (picked.stores.length === 1 && !picked.wholeOrg ? picked.stores[0]?.id : undefined);
 
@@ -312,12 +323,12 @@ const TOOLS: readonly Tool[] = [
       'balanceSheet',
       'What the business owns and owes on one date: total assets, liabilities and equity, whether assets equal liabilities plus equity, and the difference if not, with the biggest lines. Use it for "does the balance sheet tie".',
       {
-        asOf: { type: 'string', description: 'The date, YYYY-MM-DD. Default today.' },
+        asOf: AS_OF_PARAM,
         store: STORE_PARAM,
       },
     ),
     exec: async (tx, ctx, args) => {
-      const asOf = resolvePeriod({ from: text(args.asOf) ?? ctx.today, to: text(args.asOf) ?? ctx.today }, ctx.today).from;
+      const asOf = asOfDate(args, ctx.today);
       const picked = await pickStores(tx, ctx.actor, ctx.v, TRIAL_BALANCE, args.store);
       const r = await scoped(picked, (storeId) => getBalanceSheet(tx, { orgId: ctx.actor.orgId, storeId, asOfDate: asOf }));
       return {
@@ -339,6 +350,48 @@ const TOOLS: readonly Tool[] = [
       return {
         data: shapedScope(picked, period, r, shapeTrialBalance),
         source: link('Trial balance', '/reports/trial-balance', { from: period.from, to: period.to, store: singleStoreId(picked) }),
+      };
+    },
+  },
+  {
+    cap: VIEW_REPORTS,
+    def: def('cashFlow', 'Where cash came from and went in a period: operating, investing and financing, the net change in cash, and whether it agrees with the cash balances. Use it for "what happened to our cash".', { ...PERIOD_PARAMS, store: STORE_PARAM }),
+    exec: async (tx, ctx, args) => {
+      const period = resolvePeriod(args, ctx.today);
+      const picked = await pickStores(tx, ctx.actor, ctx.v, VIEW_REPORTS, args.store);
+      const r = await scoped(picked, (storeId) => getCashFlow(tx, { orgId: ctx.actor.orgId, storeId, fromDate: period.from, toDate: period.to }));
+      return {
+        data: shapedScope(picked, period, r, shapeCashFlow),
+        source: link('Cash flow', '/reports/cash-flow', { from: period.from, to: period.to, store: singleStoreId(picked) }),
+      };
+    },
+  },
+  {
+    cap: VIEW_REPORTS,
+    def: def('apAging', 'What is owed to suppliers, by how overdue it is, with the biggest suppliers and whether the total agrees with the books. Use it for "which supplier bills are overdue".', { asOf: AS_OF_PARAM, store: STORE_PARAM }),
+    exec: async (tx, ctx, args) => {
+      const asOf = asOfDate(args, ctx.today);
+      const picked = await pickStores(tx, ctx.actor, ctx.v, VIEW_REPORTS, args.store);
+      const names = new Map((await apRepo.listSuppliers(tx, ctx.actor.orgId, { includeInactive: true })).map((s) => [s.id, s.name] as const));
+      const r = await scoped(picked, (storeId) => getApAgingReport(tx, { orgId: ctx.actor.orgId, storeId, asOfDate: asOf }));
+      return {
+        data: { asOf, ...shapedScope(picked, null, r, (a) => shapeApAging(a, (id) => names.get(id) ?? null)) },
+        source: link('AP aging', '/reports/ap-aging', { asOf, store: singleStoreId(picked) }),
+      };
+    },
+  },
+  {
+    cap: VIEW_REPORTS,
+    def: def('arAging', 'What customers and delivery platforms (Grab, Foodpanda) still owe, by how overdue it is, and whether the totals agree with the books. Customers are counted, not named.', { asOf: AS_OF_PARAM, store: STORE_PARAM }),
+    exec: async (tx, ctx, args) => {
+      const asOf = asOfDate(args, ctx.today);
+      const picked = await pickStores(tx, ctx.actor, ctx.v, VIEW_REPORTS, args.store);
+      // the screen's second gate (T-435): customer balances need record_ar_collection at every store reported on
+      for (const s of picked.stores) await authorize(tx, ctx.actor, COLLECT_AR, { storeId: s.id });
+      const r = await scoped(picked, (storeId) => getArAgingReport(tx, { orgId: ctx.actor.orgId, storeId, asOfDate: asOf }));
+      return {
+        data: { asOf, ...shapedScope(picked, null, r, shapeArAging) },
+        source: link('AR aging', '/reports/ar-aging', { asOf, store: singleStoreId(picked) }),
       };
     },
   },

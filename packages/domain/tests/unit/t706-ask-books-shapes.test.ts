@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { money, type Money } from '@shareat/core/money';
-import { shapeBalanceSheet, shapeTrialBalance } from '../../src/ask-erp/shape';
+import { shapeApAging, shapeArAging, shapeBalanceSheet, shapeCashFlow, shapeTrialBalance } from '../../src/ask-erp/shape';
 import { systemPrompt } from '../../src/ask-erp/index';
 
 /** T-706 R2 (the pure half): the books are narrow projections, an unbalanced ledger shows its difference, and the prompt tells the model to look at findings when it does not tie. */
@@ -48,5 +48,33 @@ describe('T-706 the prompt', () => {
     expect(p).toMatch(/balance sheet or the trial balance does not tie/);
     expect(p).toMatch(/openFindings/);
     for (const k of ['trial balance drift', 'due-from and due-to', 'unposted sales days', 'POS feed drift']) expect(p).toContain(k);
+  });
+});
+
+describe('T-706 cash flow and aging shapes', () => {
+  const t = (cur: string, d1: string, d31: string, d61: string, d90: string, total: string) => ({ current: m(cur), d1to30: m(d1), d31to60: m(d31), d61to90: m(d61), d90plus: m(d90), total: m(total) });
+
+  it('cash flow: a gap between the change in cash and the cash balances is shown, not hidden [kills: reconciles always true]', () => {
+    const out = shapeCashFlow({ netIncome: m('10.00'), operatingLines: [line('A', '5.00'), line('B', '-9.00')], operating: m('-4.00'), investingLines: [line('Equipment', '-2.00')], investing: m('-2.00'), financingLines: [], financing: m('0'), netChangeInCash: m('-6.00'), actualCashChange: m('-5.00'), reconciles: false });
+    expect(out).toMatchObject({ netChangeInCash: '-₱6.00', actualChangeInCashBalances: '-₱5.00', reconcilesWithCashBalances: false, investingLines: [{ account: 'Equipment', amount: '-₱2.00' }] });
+    expect((out.biggestOperatingLines as { account: string }[])[0]?.account).toBe('B');
+  });
+
+  it('AP aging names the biggest suppliers by total, an unknown supplier is "a supplier", and the cut is counted [kills: unnamed or unbounded suppliers]', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({ supplierId: `s${i}`, ...t('0', '0', '0', '0', '0', `${(i + 1) * 100}.00`) }));
+    const out = shapeApAging({ rows, totals: t('0', '0', '0', '0', '0', '5500.00'), controlBalance: m('5400.00'), reconciles: false }, (id) => (id === 's9' ? 'Meat Co' : null));
+    expect(out).toMatchObject({ agreesWithBooks: false, booksSayOwed: '₱5,400.00', supplierCount: 10, suppliersNotShown: 2, owedToSuppliers: { total: '₱5,500.00' } });
+    const top = out.biggestSuppliers as { supplier: string; total: string }[];
+    expect(top[0]).toMatchObject({ supplier: 'Meat Co', total: '₱1,000.00' });
+    expect(top[1]?.supplier).toBe('a supplier');
+  });
+
+  it('AR aging counts customers and never names or lists them; delivery platforms are named [kills: customer names or ids in the answer]', () => {
+    const rows = [{ customerId: 'c-secret-1', customerName: 'Juan Dela Cruz', ...t('0', '0', '0', '0', '0', '70.00') }];
+    const out = shapeArAging({ rows, totals: t('70.00', '0', '0', '0', '0', '70.00'), controlBalance: m('70.00'), reconciles: true, platform: { rows: [{ channelName: 'Grab', ...t('5.00', '0', '0', '0', '1.00', '6.00') }], totals: t('5.00', '0', '0', '0', '1.00', '6.00'), controlBalance: m('6.00'), reconciles: true, waitingForVerification: 2 } });
+    const json = JSON.stringify(out);
+    expect(json).not.toContain('c-secret-1');
+    expect(json).not.toContain('Juan');
+    expect(out).toMatchObject({ customersWithBalance: 1, owedByCustomers: { total: '₱70.00' }, platforms: [{ platform: 'Grab', over90days: '₱1.00', total: '₱6.00' }], salesDaysWaitingForVerification: 2 });
   });
 });
