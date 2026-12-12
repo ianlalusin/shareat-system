@@ -9,7 +9,7 @@ interface Mod {
   report(r: unknown[], top?: number): Record<'pagesByP95' | 'pagesByTotal' | 'actionsByP95' | 'actionsByTotal' | 'pagesByStatements', Row[]> & { requests: number };
 }
 const load = async (): Promise<Mod> => (await import(/* @vite-ignore */ '../../../scripts/speed-report.mjs' as string)) as Mod;
-const fixture = () => readFileSync(new URL('../../../scripts/fixtures/speed-sample.log', import.meta.url), 'utf8').split('\n');
+const fixture = () => readFileSync(new URL('../../../scripts/fixtures/speed-sample.jsonl', import.meta.url), 'utf8').split('\n');
 
 describe('T-703 speed-report', () => {
   it('ranks pages and actions by p95 and by total, with count, p50, p95, max', async () => {
