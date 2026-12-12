@@ -298,3 +298,30 @@ export async function describeSources(tx: Tx, refIds: string[]): Promise<Positio
     .innerJoin(stores, eq(stores.id, positionCapabilityDefaults.storeId))
     .where(inArray(positionCapabilityDefaults.id, refIds));
 }
+
+/** T-695. One job a person holds at a store (open employment, active position), with the capabilities that job's ACTIVE defaults give there. */
+export interface PersonJobRow {
+  storeId: string;
+  positionId: string;
+  positionName: string;
+  capabilities: string[];
+}
+
+/** T-695. Every active job of one person across stores with its active defaults: two reads, no per-row query. */
+export async function jobsForPerson(tx: Tx, personId: string): Promise<PersonJobRow[]> {
+  const jobs = await tx
+    .selectDistinct({ storeId: employments.storeId, positionId: positions.id, positionName: positions.name })
+    .from(employments)
+    .innerJoin(employmentPositions, eq(employmentPositions.employmentId, employments.id))
+    .innerJoin(positions, eq(positions.id, employmentPositions.positionId))
+    .where(and(eq(employments.personId, personId), isNull(employments.endedOn), eq(positions.isActive, true)));
+  if (jobs.length === 0) return [];
+  const defaults = await tx
+    .select({ storeId: positionCapabilityDefaults.storeId, positionId: positionCapabilityDefaults.positionId, capability: positionCapabilityDefaults.capability })
+    .from(positionCapabilityDefaults)
+    .where(and(inArray(positionCapabilityDefaults.positionId, jobs.map((j) => j.positionId)), isNull(positionCapabilityDefaults.revokedAt)));
+  return jobs.map((j) => ({
+    ...j,
+    capabilities: defaults.filter((d) => d.positionId === j.positionId && d.storeId === j.storeId).map((d) => d.capability),
+  }));
+}

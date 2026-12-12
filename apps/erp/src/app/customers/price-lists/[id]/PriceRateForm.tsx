@@ -51,21 +51,15 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
                 <option value="percent_markup">Delivery cost + a percent</option>
               </Select>
             </Field>
-            <div hidden={mode !== 'fixed'}>
-              <Field label="Rate (₱)" width="short" hint="Zero is allowed: a sample is genuinely free." rule={PRICE_SET_RULES.rate}>
-                <Input {...nativeAttrs(PRICE_SET_RULES.rate)} inputMode="decimal" className="w-full" />
-              </Field>
-            </div>
-            <div hidden={mode !== 'fixed_markup'}>
-              <Field label="Amount over the cost (₱)" width="short" rule={PRICE_SET_RULES.markupAmount}>
-                <Input {...nativeAttrs(PRICE_SET_RULES.markupAmount)} inputMode="decimal" className="w-full" />
-              </Field>
-            </div>
-            <div hidden={mode !== 'percent_markup'}>
-              <Field label="Percent over the cost (%)" width="short" rule={PRICE_SET_RULES.markupPercent}>
-                <Input {...nativeAttrs(PRICE_SET_RULES.markupPercent)} inputMode="decimal" className="w-full" />
-              </Field>
-            </div>
+            <Field hidden={mode !== 'fixed'} label="Rate (₱)" width="short" hint="Zero is allowed: a sample is genuinely free." rule={PRICE_SET_RULES.rate}>
+              <Input {...nativeAttrs(PRICE_SET_RULES.rate)} inputMode="decimal" className="w-full" />
+            </Field>
+            <Field hidden={mode !== 'fixed_markup'} label="Amount over the cost (₱)" width="short" rule={PRICE_SET_RULES.markupAmount}>
+              <Input {...nativeAttrs(PRICE_SET_RULES.markupAmount)} inputMode="decimal" className="w-full" />
+            </Field>
+            <Field hidden={mode !== 'percent_markup'} label="Percent over the cost (%)" width="short" rule={PRICE_SET_RULES.markupPercent}>
+              <Input {...nativeAttrs(PRICE_SET_RULES.markupPercent)} inputMode="decimal" className="w-full" />
+            </Field>
             <Field label="Unit" width="short" hint="Optional.">
               <Input name="unit" placeholder="kg" className="w-full" />
             </Field>

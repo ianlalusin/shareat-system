@@ -17,8 +17,9 @@
  * (`tests/unit/no-client-supplied-actor.test.ts`, bible §7.1).
  */
 import { accessRepo, type Tx } from '@shareat/db';
-import { assertFieldRules, retireStorePosition, setPositionDefault } from '@shareat/domain';
-import { ADMIN_COPY_DEFAULTS_RULES } from '@shareat/domain/field-rules';
+import { applyPermissionReset, assertFieldRules, retireStorePosition, setPositionDefault, setPositionDefaultAllStores } from '@shareat/domain';
+import { parseResetItems } from '../permissions/parse';
+import { ADMIN_BLOCK_CAPABILITY_RULES, ADMIN_COPY_DEFAULTS_RULES } from '@shareat/domain/field-rules';
 import { can, type Capability } from '@shareat/auth';
 import { requireActor } from '../../../lib/session';
 import { activeDefaultsAtStore, bannerMessage, bulkBannerMessage, copyableDefaults, withOrgPrincipal } from './lib';
@@ -235,4 +236,45 @@ export async function retireStorePositionAction(formData: FormData): Promise<voi
     { store: storeId },
     { ok: 'Position retired. Its defaults were revoked and every holder reconciled.' },
   );
+}
+
+/**
+ * T-695 - the job table's "All stores" switch: the same default at every active store, every store through `setPositionDefault` inside ONE transaction (`setPositionDefaultAllStores`),
+ * so it is all or nothing and each store's holders are reconciled exactly as a single switch does. Standard positions only; the domain refuses a store-made one.
+ */
+export async function setDefaultAllStoresAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/admin/access-defaults');
+  const storeId = str(formData, 'storeId');
+  const positionId = str(formData, 'positionId');
+  const capability = str(formData, 'capability') as Capability;
+  const on = str(formData, 'on') === 'true';
+  let message = '';
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx: Tx) => {
+      const r = await setPositionDefaultAllStores(tx, actor, { positionId, capability, on });
+      message = r.wroteDefault ? `${bannerMessage(r.affected, r.skippedSelf)} Set at ${r.storesWritten} store${r.storesWritten === 1 ? '' : 's'}.` : 'Nothing changed.';
+    });
+  } catch (err) {
+    return await redirectWithFlash('/admin/access-defaults', { store: storeId, pos: positionId }, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash('/admin/access-defaults', { store: storeId, pos: positionId }, { ok: message });
+}
+
+/** T-695 - "Apply to everyone in this job": the ticked personal exceptions put back to the job's setting, one reason, all or nothing (`applyPermissionReset`). */
+export async function applyToEveryoneAction(formData: FormData): Promise<void> {
+  const actor = await requireActor('/admin/access-defaults');
+  const storeId = str(formData, 'storeId');
+  const positionId = str(formData, 'positionId');
+  let message = '';
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx: Tx) => {
+      // judged only once the actor holds the gate (T-440 S9 iii); capability copied from applyPermissionReset's authorize().
+      if (await can(tx, actor, 'grant_capability', {})) assertFieldRules(ADMIN_BLOCK_CAPABILITY_RULES, formData);
+      const r = await applyPermissionReset(tx, actor, { storeId, items: parseResetItems(formData), reason: str(formData, 'reason') });
+      message = `${r.applied} permission${r.applied === 1 ? '' : 's'} put back to the job's setting.`;
+    });
+  } catch (err) {
+    return await redirectWithFlash('/admin/access-defaults', { store: storeId, pos: positionId }, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash('/admin/access-defaults', { store: storeId, pos: positionId }, { ok: message });
 }

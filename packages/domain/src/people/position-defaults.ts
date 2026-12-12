@@ -13,14 +13,14 @@
  * `authorize()` — it is a decision recorded as ROWS, applied by the ordinary grant mechanism
  * `authorize()` already understands.
  */
-import { authorize, type Actor, type Capability } from '@shareat/auth';
+import { assertMayGiveCapability, authorize, type Actor, type Capability } from '@shareat/auth';
 import {
   CAPABILITIES,
   CAPABILITY_SCOPE,
   SUPER_ADMIN_ONLY_CAPABILITIES,
   grantsConfer,
 } from '@shareat/auth';
-import { accessRepo, employmentRepo, personsRepo, positionDefaultsRepo, type Tx } from '@shareat/db';
+import { accessRepo, auditLogRepo, employmentRepo, personsRepo, positionDefaultsRepo, type Tx } from '@shareat/db';
 import { CANONICAL_POSITIONS } from '@shareat/db/schema';
 
 export class PositionDefaultError extends Error {
@@ -357,6 +357,8 @@ export async function setPositionDefault(
   // nobody today is a real change, and "Nothing changed" over it would be a lie about the rows.
   let wroteDefault = false;
   if (input.on) {
+    // T-695 fix ruling 1: switching a job default ON gives that permission to every holder of the job, so the actor must hold it AT this store (and any super-admin-only rule) - before any write.
+    await assertMayGiveCapability(tx, actor, input.capability, input.storeId);
     const existing = await positionDefaultsRepo.findActiveDefault(tx, {
       positionId: input.positionId,
       storeId: input.storeId,
@@ -386,9 +388,49 @@ export async function setPositionDefault(
     }
   }
 
+  // T-695 - the change itself is one audit row (who set which job default at which store, on or off).
+  if (wroteDefault) {
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'position_default.set',
+      storeId: null,
+      entityId: input.positionId,
+      before: { on: !input.on, capability: input.capability, atStoreId: input.storeId },
+      after: { on: input.on, capability: input.capability, atStoreId: input.storeId, position: position.name },
+      source: 'web',
+    });
+  }
+
   // 6 — reconcile every person with an open employment at this store holding this position.
   const fanout = await reconcileHolders(tx, actor, input.storeId, input.positionId);
   return { ...fanout, wroteDefault };
+}
+
+/**
+ * T-695 - the job table's "All stores" switch: the same default at EVERY active store, one `setPositionDefault` per store inside the caller's transaction (so each store's holders are
+ * reconciled and audited exactly as a single switch). Standard (canonical) positions only: a position made for one store has no "all stores".
+ */
+export async function setPositionDefaultAllStores(
+  tx: Tx,
+  actor: Actor,
+  input: { positionId: string; capability: Capability; on: boolean; reason?: string },
+): Promise<{ affected: number; skippedSelf: boolean; wroteDefault: boolean; storesWritten: number }> {
+  await authorize(tx, actor, 'grant_capability', {});
+  const [position] = await employmentRepo.getPositionsByIds(tx, actor.orgId, [input.positionId]);
+  if (!position) throw new PositionDefaultError(`Position ${input.positionId} does not exist in this organisation.`);
+  if (position.storeId !== null) throw new PositionDefaultError(`'${position.name}' belongs to one store, so it has no all-stores setting.`);
+  // T-695 fix ruling 1 (all-stores form): turning ON needs the permission at EVERY active store, checked once before the first write.
+  if (input.on) await assertMayGiveCapability(tx, actor, input.capability, null);
+  let affected = 0;
+  let skippedSelf = false;
+  let storesWritten = 0;
+  for (const storeId of await accessRepo.activeStoreIdsForOrg(tx, actor.orgId)) {
+    const r = await setPositionDefault(tx, actor, { positionId: input.positionId, storeId, capability: input.capability, on: input.on, ...(input.reason ? { reason: input.reason } : {}) });
+    affected += r.affected;
+    skippedSelf ||= r.skippedSelf;
+    if (r.wroteDefault) storesWritten++;
+  }
+  return { affected, skippedSelf, wroteDefault: storesWritten > 0, storesWritten };
 }
 
 /**

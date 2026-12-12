@@ -536,6 +536,8 @@
   min-width: 0;
   max-width: none;
 }
+/* `display: grid` / `.block` above beat the UA `[hidden]` rule, so a field hidden by a choice says so here: it takes no track and no margin. */
+.erp-form-tracks .erp-form-field[hidden] { display: none; }
 /* Every item of the grid (a shared Field, a page's own Field, a table) leaves 1rem below it; a live rule line leaves 0.5rem when it speaks. */
 .erp-form-tracks > :not(.erp-form-section, .erp-field-group, [data-rule-check], legend),
 .erp-form-tracks > .erp-form-section > :not(.erp-field-group, [data-rule-check], legend),
