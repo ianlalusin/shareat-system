@@ -178,7 +178,7 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
   // T-696 R4: stock items ticked "Sold à la carte" HERE that no variant depletes yet. The repo read applies the store override and skips services and inactive items.
   const unplaced = await menuRepo.retailItemsWithoutDirectVariant(tx, orgId, store.id);
   const notYet: ItemRow[] = unplaced.map((s) => {
-    const problems = noMenuRowProblems(store.id);
+    const problems = noMenuRowProblems();
     return {
       key: `stock:${s.id}`,
       itemId: s.id,

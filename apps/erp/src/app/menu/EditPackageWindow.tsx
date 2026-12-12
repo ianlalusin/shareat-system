@@ -339,15 +339,15 @@ export function NeedsSetupBox({ problems, onFix }: { problems: readonly SetupPro
           return (
             <li key={`${p.code}-${i}`}>
               {p.words}{' '}
-              {here && p.fixHref.includes('&edit=') ? (
+              {here && p.fixHref?.includes('&edit=') ? (
                 <button type="button" className={NAV_LINK} onClick={() => onFix?.(here.target)}>
                   {here.label}
                 </button>
-              ) : (
+              ) : p.fixHref ? (
                 <Link href={p.fixHref} className={NAV_LINK}>
                   Fix it
                 </Link>
-              )}
+              ) : null}
             </li>
           );
         })}
