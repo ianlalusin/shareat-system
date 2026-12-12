@@ -6,7 +6,7 @@
  * it. Wages are left out of the unpaid-liabilities shape altogether. A finding's own sentence is kept ONLY for the unusual-spending detectors, whose text names a store, a category, a supplier
  * and amounts; every other finding is named by its kind (some detectors' sentences name a person).
  */
-import { compare, add, money, ZERO, type Money } from '@shareat/core/money';
+import { compare, add, subtract, negate, money, ZERO, type Money } from '@shareat/core/money';
 import { peso, plainKind, top } from './format';
 import type { ResolvedPeriod } from './period';
 import type { StoreRef } from './scope';
@@ -212,6 +212,151 @@ export function shapeUnpaid(r: UnpaidLike): Record<string, unknown> {
     kinds: shown.map((k) => k.out),
     totalUnpaidExcludingWages: peso(shown.reduce((t, k) => add(t, k.subtotal), ZERO)),
     aboutThisList: 'Wages and payroll are not covered here.',
+  };
+}
+
+// ---- balance sheet and trial balance (T-706) ---------------------------------------------------------------------------------------------------------
+interface BalanceSheetLike {
+  assetLines: readonly { accountName: string; amount: Money }[];
+  assets: Money;
+  liabilityLines: readonly { accountName: string; amount: Money }[];
+  liabilities: Money;
+  equityLines: readonly { accountName: string; amount: Money }[];
+  equity: Money;
+  ties: boolean;
+}
+const magnitude = (m: Money): Money => (compare(m, ZERO) < 0 ? negate(m) : m);
+
+/** Assets against liabilities plus equity, the difference between them (zero when the sheet ties), and the biggest lines of each side. */
+export function shapeBalanceSheet(r: BalanceSheetLike, asOf: string): Record<string, unknown> {
+  const side = (lines: BalanceSheetLike['assetLines'], n: number) => {
+    const cut = top([...lines].sort((a, b) => compare(magnitude(b.amount), magnitude(a.amount))), n);
+    return { rows: cut.rows.map((l) => ({ account: l.accountName, amount: peso(l.amount) })), notShown: cut.more };
+  };
+  const rightSide = add(r.liabilities, r.equity);
+  const assets = side(r.assetLines, 8);
+  const liabilities = side(r.liabilityLines, 8);
+  const equity = side(r.equityLines, 6);
+  return {
+    asOf,
+    totalAssets: peso(r.assets),
+    totalLiabilities: peso(r.liabilities),
+    totalEquity: peso(r.equity),
+    liabilitiesPlusEquity: peso(rightSide),
+    difference: peso(subtract(r.assets, rightSide)),
+    ties: r.ties,
+    biggestAssets: assets.rows,
+    assetLinesNotShown: assets.notShown,
+    biggestLiabilities: liabilities.rows,
+    liabilityLinesNotShown: liabilities.notShown,
+    equityLines: equity.rows,
+    equityLinesNotShown: equity.notShown,
+  };
+}
+
+interface TrialBalanceLike {
+  lines: readonly { accountCode: string; accountName: string; accountType: string; debit: Money; credit: Money; balance: Money }[];
+  totalDebit: Money;
+  totalCredit: Money;
+  ties: boolean;
+}
+
+/** Total debit against total credit, the difference, and the accounts with the largest balances. */
+export function shapeTrialBalance(r: TrialBalanceLike): Record<string, unknown> {
+  const cut = top([...r.lines].sort((a, b) => compare(magnitude(b.balance), magnitude(a.balance))), 12);
+  return {
+    totalDebit: peso(r.totalDebit),
+    totalCredit: peso(r.totalCredit),
+    difference: peso(subtract(r.totalDebit, r.totalCredit)),
+    ties: r.ties,
+    accountCount: r.lines.length,
+    largestBalances: cut.rows.map((l) => ({ code: l.accountCode, account: l.accountName, type: l.accountType, debit: peso(l.debit), credit: peso(l.credit), balance: peso(l.balance) })),
+    accountsNotShown: cut.more,
+  };
+}
+
+// ---- cash flow and aging (T-706 R3) ---------------------------------------------------------------------------------------------------------------
+interface CashFlowLike {
+  netIncome: Money;
+  operatingLines: readonly { accountName: string; amount: Money }[];
+  operating: Money;
+  investingLines: readonly { accountName: string; amount: Money }[];
+  investing: Money;
+  financingLines: readonly { accountName: string; amount: Money }[];
+  financing: Money;
+  netChangeInCash: Money;
+  actualCashChange: Money;
+  reconciles: boolean;
+}
+
+export function shapeCashFlow(r: CashFlowLike): Record<string, unknown> {
+  const ops = top([...r.operatingLines].sort((a, b) => compare(magnitude(b.amount), magnitude(a.amount))), 8);
+  const lines = (ls: CashFlowLike['investingLines']) => ls.map((l) => ({ account: l.accountName, amount: peso(l.amount) }));
+  return {
+    netIncome: peso(r.netIncome),
+    operating: peso(r.operating),
+    investing: peso(r.investing),
+    financing: peso(r.financing),
+    netChangeInCash: peso(r.netChangeInCash),
+    actualChangeInCashBalances: peso(r.actualCashChange),
+    reconcilesWithCashBalances: r.reconciles,
+    biggestOperatingLines: ops.rows.map((l) => ({ account: l.accountName, amount: peso(l.amount) })),
+    operatingLinesNotShown: ops.more,
+    investingLines: lines(r.investingLines),
+    financingLines: lines(r.financingLines),
+  };
+}
+
+interface AgingTotalsLike {
+  current: Money;
+  d1to30: Money;
+  d31to60: Money;
+  d61to90: Money;
+  d90plus: Money;
+  total: Money;
+}
+const buckets = (t: AgingTotalsLike): Record<string, string> => ({ notYetDue: peso(t.current), days1to30: peso(t.d1to30), days31to60: peso(t.d31to60), days61to90: peso(t.d61to90), over90days: peso(t.d90plus), total: peso(t.total) });
+
+interface ApAgingLike {
+  rows: readonly (AgingTotalsLike & { supplierId: string })[];
+  totals: AgingTotalsLike;
+  controlBalance: Money;
+  reconciles: boolean;
+}
+
+/** What is owed to suppliers by how overdue it is, the biggest suppliers named (supplier names are on the screen), and whether the total agrees with the books. */
+export function shapeApAging(r: ApAgingLike, supplierName: (id: string) => string | null): Record<string, unknown> {
+  const cut = top([...r.rows].sort(byTotalDesc), 8);
+  return {
+    owedToSuppliers: buckets(r.totals),
+    booksSayOwed: peso(r.controlBalance),
+    agreesWithBooks: r.reconciles,
+    supplierCount: r.rows.length,
+    biggestSuppliers: cut.rows.map((s) => ({ supplier: supplierName(s.supplierId) ?? 'a supplier', ...buckets(s) })),
+    suppliersNotShown: cut.more,
+  };
+}
+
+interface ArAgingLike {
+  rows: readonly unknown[];
+  totals: AgingTotalsLike;
+  controlBalance: Money;
+  reconciles: boolean;
+  platform: { rows: readonly (AgingTotalsLike & { channelName: string })[]; totals: AgingTotalsLike; controlBalance: Money; reconciles: boolean; waitingForVerification: number };
+}
+
+/** What customers and delivery platforms owe, by how overdue. Customers are counted, never named: the screen names them only to someone who also collects receivables. */
+export function shapeArAging(r: ArAgingLike): Record<string, unknown> {
+  return {
+    owedByCustomers: buckets(r.totals),
+    booksSayCustomersOwe: peso(r.controlBalance),
+    customersAgreeWithBooks: r.reconciles,
+    customersWithBalance: r.rows.length,
+    owedByDeliveryPlatforms: buckets(r.platform.totals),
+    booksSayPlatformsOwe: peso(r.platform.controlBalance),
+    platformsAgreeWithBooks: r.platform.reconciles,
+    platforms: r.platform.rows.map((p) => ({ platform: p.channelName, ...buckets(p) })),
+    salesDaysWaitingForVerification: r.platform.waitingForVerification,
   };
 }
 

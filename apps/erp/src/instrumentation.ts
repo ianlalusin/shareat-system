@@ -43,3 +43,20 @@ export async function register(): Promise<void> {
   // from one that never ran.
   console.log(`[storage] Firebase driver installed for bucket ${config.bucket}.`);
 }
+
+/**
+ * T-703 R2: a render or an action that THREW is marked `error` on its own probe, so the one `after()` line says error (a request with no
+ * probe yet gets a bare error line). Route and kind only: the error text, the request headers and the cookie are never read, so none can reach the log.
+ * `routeType` is 'render' | 'route' | 'action' | 'proxy'; routes and proxies are not pages or actions, so they are skipped.
+ */
+export async function onRequestError(
+  _err: unknown,
+  request: { path: string },
+  context: { routeType: string; routePath: string },
+): Promise<void> {
+  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
+  if (context.routeType !== 'render' && context.routeType !== 'action') return;
+  const { noteRequestError, speedEnabled } = await import('@shareat/core/speed');
+  if (!speedEnabled()) return;
+  noteRequestError(context.routeType === 'action' ? 'action' : 'page', context.routePath || request.path);
+}

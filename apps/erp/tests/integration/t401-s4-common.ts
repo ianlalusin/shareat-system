@@ -100,7 +100,7 @@ import { sql as dsql } from 'drizzle-orm';
 import { CAPABILITY_LABEL, type Actor, type Capability } from '@shareat/auth';
 import { captureRedirect, outcomeOf, pageParamsOf, resetJar, type Outcome } from '../helpers/flash-jar';
 
-export { cast, rawItem, rawRule, rawOption, asOrg, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
+export { cast, rawItem, rawRule, rawOption, asOrg, sql, uid, ensureRoute, legacySwitchVariantOn, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
 export { dsql };
 
 /**

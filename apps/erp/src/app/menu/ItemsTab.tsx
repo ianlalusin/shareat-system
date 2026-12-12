@@ -57,7 +57,7 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
       phoneClass: 'ml-auto',
       node: (
         <div className={`ml-auto md:ml-0 ${cell(10)}`}>
-          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={r.slots} lockedBecause={onLock} />
+          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={r.slots} lockedBecause={onLock} noKitchen={r.stationId === null} />
         </div>
       ),
     },
@@ -124,7 +124,7 @@ function NotOnMenuYet({ data, rows }: { data: OnePageData; rows: ItemRow[] }) {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge lines={r.problems.filter((p) => !p.info)} />
-              {r.virtual?.canAdd && <AddToMenuButton storeId={data.storeId} stockItemId={r.itemId} name={r.name} />}
+              {r.virtual?.canAdd && <AddToMenuButton storeId={data.storeId} stockItemId={r.itemId} name={r.name} stations={data.stations} />}
             </div>
           </li>
         ))}

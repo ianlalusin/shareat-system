@@ -1,8 +1,8 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { addFlavour, setAllowedFlavours, setPackageRefills, startFlavourList, switchVariantOn } from '@shareat/domain';
+import { addFlavour, setAllowedFlavours, setPackageRefills, startFlavourList } from '@shareat/domain';
 import { packageAllows } from '../../../../packages/domain/src/pos/refill-flavours';
-import { asOrg, cast, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
+import { asOrg, cast, ensureRoute, legacySwitchVariantOn, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
 
 /**
  * T-672 audit fixes (3 Dec 2026): flavour wording, a link with no value rows, gate before field check, retired refills, "Customers will see" = what the tablet shows,
@@ -30,7 +30,7 @@ async function route(c: Cast, itemId: string, stationId: string) {
   await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${c.storeA}, ${itemId}, ${stationId}, ${c.admin.personId})`;
 }
 async function offer(c: Cast, variantId: string, amount?: string) {
-  await asOrg(c.orgId, (tx) => switchVariantOn(c.admin, { storeId: c.storeA, variantId, prices: [amount === undefined ? {} : { amount }] }, tx));
+  await asOrg(c.orgId, (tx) => legacySwitchVariantOn(c.admin, { storeId: c.storeA, variantId, prices: [amount === undefined ? {} : { amount }] }, tx));
 }
 async function refill(c: Cast, name: string, sortOrder: number, side: boolean) {
   const r = await rawItem(c, 'refill', name);
@@ -188,6 +188,8 @@ describe('T-672 audit fix 8 - the row menu', () => {
     const { copyPriceToStoreAction } = await ACTIONS();
     const form = { storeId: w.c.storeB, variantId: w.ready.variantId, slot: 'all', amount: '349.00', bundle: '', extra: '' };
     session.actor = w.c.staff;
+    // T-702: the copy switches the package on at the other store, so it needs a kitchen there.
+    await ensureRoute(w.c, w.c.storeB, w.ready.itemId);
     expect((await copyPriceToStoreAction(fd(form))).ok).toBe(false);
     expect(await livePrice(w.ready.variantId, w.c.storeB)).toBeNull();
     session.actor = w.c.admin;

@@ -147,6 +147,16 @@ describe('RowSwitch', () => {
     expect(b.disabled).toBe(true);
     expect(b.title).toContain('price');
   });
+  it('T-702: a row with no kitchen cannot be switched on and says "Pick a kitchen first."; with a kitchen it can; an ON row can always be switched off [kills: UI disable removed]', async () => {
+    const none = await mount(h(RowSwitch, { storeId: S, name: 'Seafood', variantId: V, on: false, slots, lockedBecause: null, noKitchen: true }));
+    const b = none.querySelector('button')!;
+    expect(b.disabled).toBe(true);
+    expect(b.title).toBe('Pick a kitchen first.');
+    const has = await mount(h(RowSwitch, { storeId: S, name: 'Seafood', variantId: V, on: false, slots, lockedBecause: null, noKitchen: false }));
+    expect(has.querySelector('button')!.disabled).toBe(false);
+    const onNoKitchen = await mount(h(RowSwitch, { storeId: S, name: 'Seafood', variantId: V, on: true, slots, lockedBecause: null, noKitchen: true }));
+    expect(onNoKitchen.querySelector('button')!.disabled).toBe(false);
+  });
   it('a locked switch is disabled with the reason [kills: lock ignored]', async () => {
     const host = await mount(h(RowSwitch, { storeId: S, name: 'Pork Unli', variantId: V, on: true, slots, lockedBecause: 'Only a super admin can.' }));
     expect(host.querySelector('button')!.disabled).toBe(true);

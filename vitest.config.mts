@@ -27,6 +27,7 @@ const alias = {
   '@shareat/core/money': `${root}packages/core/src/money.ts`,
   '@shareat/core/datetime': `${root}packages/core/src/datetime.ts`,
   '@shareat/core/logger': `${root}packages/core/src/logger.ts`,
+  '@shareat/core/speed': `${root}packages/core/src/speed.ts`,
   '@shareat/core/env': `${root}packages/core/src/env.ts`,
   '@shareat/core/exif': `${root}packages/core/src/exif.ts`,
   '@shareat/core/sentence': `${root}packages/core/src/sentence.ts`,

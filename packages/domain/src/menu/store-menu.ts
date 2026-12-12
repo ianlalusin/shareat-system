@@ -11,6 +11,8 @@ import { daypartsRepo, kitchenRepo, menuRepo, type Tx } from '@shareat/db';
 import { refuse, gone } from '../shared/refusal';
 import { inTx, parseMenuAmount } from './shared';
 import { compareMenuOrder, compareVariantOrder } from './order';
+import { assertItemHasKitchen } from './kitchen-route';
+import { routedItemIds } from './routed-items';
 import { cancelScheduledOffer, cancelScheduledOptionOffer, setMenuOffer, setOptionOffer, withdrawMenuOffer } from './pricing';
 
 export interface SwitchPrice {
@@ -45,6 +47,9 @@ export async function switchVariantOn(
     // A blank price on a priced item means "not sold at that time of day": left out, but at least one must be given.
     const isBlank = (p: SwitchPrice) => p.amount == null || p.amount.trim() === '';
     if (!isRefill && input.prices.every(isBlank)) throw refuse('switchVariantOn: no price given.', 'Enter the price.');
+    // T-702: an item is not switched on without a kitchen, so its orders reach the kitchen screen. Every item type; before any write.
+    // A variant that is already live here is being re-priced, not switched on: rows that were on before the rule are left as they are (R4).
+    if (live.length === 0) await assertItemHasKitchen(trx, actor.orgId, { storeId: input.storeId, menuItemId: variant.menuItemId, itemName: item?.name ?? 'this item' });
     let written = 0;
     for (const p of input.prices) {
       const blank = isBlank(p);
@@ -203,8 +208,7 @@ export async function loadStoreSells(tx: Tx, orgId: string, storeId: string, oth
       })),
   );
 
-  const activeStations = new Set(stations.map((s) => s.id)); // listStations: active only
-  const routed = new Set(routes.filter((r) => activeStations.has(r.stationId)).map((r) => r.menuItemId));
+  const routed = routedItemIds(stations.map((s) => s.id), routes); // listStations: active only
   const categories = catalog.categories.filter((c) => c.status === 'active').sort(compareMenuOrder);
   const activeCategory = new Set(categories.map((c) => c.id));
 
