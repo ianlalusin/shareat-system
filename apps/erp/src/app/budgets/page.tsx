@@ -175,7 +175,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                   return (
                     <div
                       key={b.id}
-                      className="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800"
+                      className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
                         <span className="font-medium">
@@ -369,7 +369,7 @@ function CapForm({
         </Field>
       </FormGrid>
 
-      <SubmitButton className="mt-3" variant="secondary" pendingLabel="Saving…">
+      <SubmitButton className="mt-4" variant="secondary" pendingLabel="Saving…">
         Save
       </SubmitButton>
     </CheckedForm>

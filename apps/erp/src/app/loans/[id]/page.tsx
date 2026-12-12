@@ -71,11 +71,11 @@ export default async function LoanPage({
       <DetailLayout
         summary={
           /* ── The figures ────────────────────────────────────────────────────────────── */
-          <section className="space-y-3">
+          <section className="space-y-4">
             {/* ⚠️ `min-[1440px]:grid-cols-1`: `sm` is a VIEWPORT query, so without it these four
                 tiles stay four-across inside a 320px rail — 74px each, nothing overflowing, every
                 DOM assertion green. T-240 §3.5. */}
-            <div className="grid gap-3 sm:grid-cols-4 min-[1440px]:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-4 min-[1440px]:grid-cols-1">
               <Figure label="Agreed" value={peso(loan.principalAmount)} />
               <Figure label="Drawn" value={peso(loan.position.disbursed)} />
               <Figure label="Principal repaid" value={peso(loan.position.principalPaid)} />
@@ -109,7 +109,7 @@ export default async function LoanPage({
             </p>
           </div>
 
-          <div className="rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+          <div className="rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800">
             <span className="text-neutral-600 dark:text-neutral-400">
               Interest owed since {formatBusinessDayLong(loan.runStart)}
             </span>{' '}
@@ -169,11 +169,11 @@ export default async function LoanPage({
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 text-right font-medium">Interest</th>
-                  <th className="px-3 py-2 text-right font-medium">Principal</th>
-                  <th className="px-3 py-2 text-right font-medium">Total</th>
-                  <th className="px-3 py-2" />
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 text-right font-medium">Interest</th>
+                  <th className="px-4 py-2 text-right font-medium">Principal</th>
+                  <th className="px-4 py-2 text-right font-medium">Total</th>
+                  <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody>
@@ -182,15 +182,15 @@ export default async function LoanPage({
                     key={p.entryId}
                     className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                   >
-                    <td className="px-3 py-2 whitespace-nowrap">{formatBusinessDayLong(p.paidOn)}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 whitespace-nowrap">{formatBusinessDayLong(p.paidOn)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(p.interest)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(p.principal)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(p.total)}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(p.total)}</td>
+                    <td className="px-4 py-2 text-right">
                       <CheckedForm rules={LOAN_REVERSE_RULES} action={reverseEntryAction} className="flex justify-end gap-1">
                         <input type="hidden" name="loanId" value={loan.id} />
                         <input type="hidden" name="entryId" value={p.entryId} />
@@ -265,7 +265,7 @@ export default async function LoanPage({
 
       {/* ── Expected daily repayment (admin only) ─────────────────────────────────────── */}
       {repayment.canEdit && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <div>
             <h2 className="font-medium">Expected repayment per day</h2>
             <p className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -279,7 +279,7 @@ export default async function LoanPage({
               Used to check what a delivery platform takes off its payouts against this loan. Empty clears it.
             </p>
           </div>
-          <CheckedForm rules={LOAN_REPAYMENT_RULES} action={updateLoanRepaymentAmountAction} className="flex flex-wrap items-end gap-3">
+          <CheckedForm rules={LOAN_REPAYMENT_RULES} action={updateLoanRepaymentAmountAction} className="flex flex-wrap items-end gap-4">
             <input type="hidden" name="loanId" value={loan.id} />
             <Field label="Amount per day" rule={LOAN_REPAYMENT_RULES.repaymentAmount}>
               <input
@@ -303,11 +303,11 @@ export default async function LoanPage({
 }
 
 const INPUT =
-  'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 
 function Figure({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
       <div className={`font-mono tabular-nums ${emphasis ? 'text-lg font-medium' : 'text-lg'}`}>
         {value}

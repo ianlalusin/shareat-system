@@ -101,12 +101,12 @@ export default async function ServiceChargePage({
             size="md"
             description="Pay only what is available. A distribution exceeding this store's own float is refused, never negative."
           >
-          <CheckedForm rules={SERVICE_CHARGE_DISTRIBUTE_RULES} action={distributeAction} className="space-y-3">
+          <CheckedForm rules={SERVICE_CHARGE_DISTRIBUTE_RULES} action={distributeAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <Field label="Amount" hint={`Up to ${peso(balance)} available.`} rule={SERVICE_CHARGE_DISTRIBUTE_RULES.amount}>
               <input
                 {...nativeAttrs(SERVICE_CHARGE_DISTRIBUTE_RULES.amount)}
-                className="w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink"
+                className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
               />
             </Field>
             <Field label="From" hint="Each balance is what that account holds now." rule={SERVICE_CHARGE_DISTRIBUTE_RULES.moneyAccountId}>

@@ -160,7 +160,7 @@ export default async function MoneyTransfersPage({
 
       {/* ── What is where ────────────────────────────────────────────────────────────── */}
       {accounts.length > 0 && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-semibold">What is where, right now</h2>
             <span className="text-xs text-muted">
@@ -223,7 +223,7 @@ export default async function MoneyTransfersPage({
             </Table>
           </div>
 
-          <ul className="space-y-3 md:hidden">
+          <ul className="space-y-2 md:hidden">
             {balanceStores.map(({ store, rows }) => {
               const total = rows.reduce((sum, a) => add(sum, money(a.balance)), ZERO);
               return (
@@ -232,12 +232,12 @@ export default async function MoneyTransfersPage({
                     <span className="font-semibold">{store.name}</span>
                     <span className="font-mono text-xs text-muted">{store.code}</span>
                   </div>
-                  <dl className="mt-3 space-y-2 text-sm">
+                  <dl className="mt-4 space-y-2 text-sm">
                     {accountNames.map((name) => {
                       if (!rows.some((a) => a.name === name)) return null;
                       const balance = balanceFor(rows, name);
                       return (
-                        <div key={name} className="flex items-baseline justify-between gap-3">
+                        <div key={name} className="flex items-baseline justify-between gap-2">
                           <dt className="text-muted">{name}</dt>
                           <dd
                             className={`font-mono tabular-nums ${
@@ -250,7 +250,7 @@ export default async function MoneyTransfersPage({
                       );
                     })}
                   </dl>
-                  <div className="mt-3 flex items-baseline justify-between border-t border-surface-border pt-2 text-sm font-semibold">
+                  <div className="mt-4 flex items-baseline justify-between border-t border-surface-border pt-2 text-sm font-semibold">
                     <span>Store total</span>
                     <span className="font-mono tabular-nums">{peso(total)}</span>
                   </div>
@@ -296,7 +296,7 @@ export default async function MoneyTransfersPage({
             </>
           }
         >
-          <div className="space-y-3">
+          <div className="space-y-4">
             <SettleBetweenStoresForm
               pairs={settleOptions}
               settlementId={settlementId}
@@ -325,13 +325,13 @@ export default async function MoneyTransfersPage({
             <table className="w-full min-w-[820px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">From</th>
-                  <th className="px-3 py-2 font-medium">To</th>
-                  <th className="px-3 py-2 text-right font-medium">Left</th>
-                  <th className="px-3 py-2 text-right font-medium">Arrived</th>
-                  <th className="px-3 py-2 text-right font-medium">Fee</th>
-                  <th className="px-3 py-2" />
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 font-medium">From</th>
+                  <th className="px-4 py-2 font-medium">To</th>
+                  <th className="px-4 py-2 text-right font-medium">Left</th>
+                  <th className="px-4 py-2 text-right font-medium">Arrived</th>
+                  <th className="px-4 py-2 text-right font-medium">Fee</th>
+                  <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody>
@@ -342,9 +342,9 @@ export default async function MoneyTransfersPage({
                       t.status === 'voided' ? 'opacity-50' : ''
                     }`}
                   >
-                    <td className="px-3 py-2 whitespace-nowrap">{formatBusinessDayLong(t.transferDate)}</td>
-                    <td className="px-3 py-2">{t.fromName}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2 whitespace-nowrap">{formatBusinessDayLong(t.transferDate)}</td>
+                    <td className="px-4 py-2">{t.fromName}</td>
+                    <td className="px-4 py-2">
                       {t.toName}
                       {t.settles && (
                         <Badge tone="info" label="Settlement" className="ml-2" />
@@ -358,20 +358,20 @@ export default async function MoneyTransfersPage({
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(t.amountOut)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(t.amountIn)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {compare(money(t.fee), ZERO) > 0 ? (
                         <span className="text-warning-ink">{peso(t.fee)}</span>
                       ) : (
                         <span className="text-neutral-500 dark:text-neutral-400">—</span>
                       )}
                     </td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-4 py-2 text-right">
                       {t.status === 'posted' && t.inRemittance && (
                         // DEF-875: a handover's transfer is undone by reversing the handover, never on its own.
                         <span className="text-xs text-neutral-500 dark:text-neutral-400">Part of a remittance. Reverse the remittance instead.</span>

@@ -77,7 +77,7 @@ export default async function CutoverPage({
         tenth supplier is a typo; the same imbalance found after the last one is an investigation.
       */}
       <section
-        className={`rounded-lg border p-4 sm:p-5 ${
+        className={`rounded-lg border p-4 sm:p-4 ${
           balanced
             ? 'border-success bg-success-soft'
             : 'border-warning-ink bg-warning-soft'
@@ -124,7 +124,7 @@ export default async function CutoverPage({
 
       {nextStep && (
         <Banner tone="info">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <span>
               <strong>Next:</strong> {stepTitle(nextStep)}
             </span>
@@ -140,7 +140,7 @@ export default async function CutoverPage({
 
       {/* ── Gaps: what is still needed, computed rather than listed ──────────────────── */}
       {(gaps.countsWithoutCost.length > 0 || gaps.doubleCounted.length > 0) && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="text-sm font-medium">Still needed</h2>
           {/* ⭐ A checklist says "enter opening balances". A guide says which ones, by name. */}
           {gaps.countsWithoutCost.length > 0 && (
@@ -175,11 +175,11 @@ export default async function CutoverPage({
 
       {/* ── The steps ────────────────────────────────────────────────────────────────── */}
       {(['A', 'B', 'C'] as const).map((phase) => (
-        <section key={phase} className="space-y-3">
+        <section key={phase} className="space-y-4">
           <h2 className="text-sm font-medium text-neutral-700 dark:text-neutral-300">
             {PHASE_TITLE[phase]}
           </h2>
-          <div className="space-y-3">
+          <div className="space-y-4">
             {progress.steps
               .filter((s) => s.def.phase === phase)
               .map((s) => (
