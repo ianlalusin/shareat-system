@@ -32,6 +32,30 @@ describe('T-703 onRequestError', () => {
     expect(info.mock.calls[0]![0]).toMatchObject({ kind: 'action', outcome: 'error' });
   });
 
+  it('a dynamic segment with any name matches the probe (folded to [id]): one line, outcome error, no bare line', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const p = newProbe('page', '/staff/[id]', 's1', 'pin');
+    trackProbe(p);
+    await onRequestError(new Error('x'), { path: '/staff/3f2b8c1e-1111-4222-8333-444455556666' }, { routeType: 'render', routePath: '/staff/[personId]' });
+    expect(info).not.toHaveBeenCalled();
+    emitSpeed(p);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0]![0]).toMatchObject({ name: '/staff/[id]', outcome: 'error' });
+  });
+
+  it('two open probes on one route + two errors mark both (an errored probe is skipped)', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    const a = newProbe('page', '/ledger/[id]', null, null);
+    const b = newProbe('page', '/ledger/[id]', null, null);
+    trackProbe(a);
+    trackProbe(b);
+    const c = { routeType: 'render', routePath: '/ledger/[entryId]' };
+    await onRequestError(new Error('1'), req, c);
+    await onRequestError(new Error('2'), req, c);
+    expect(info).not.toHaveBeenCalled();
+    expect([a.outcome, b.outcome]).toEqual(['error', 'error']);
+  });
+
   it('a request that threw before any probe: one bare error line', async () => {
     const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
     await onRequestError(new Error('x'), req, { routeType: 'render', routePath: '/never-seen' });

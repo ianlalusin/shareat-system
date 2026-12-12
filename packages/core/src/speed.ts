@@ -132,15 +132,19 @@ export function emitSpeed(p: SpeedProbe): void {
  * the session gate, so no line is coming) gets the bare error line.
  */
 export function noteRequestError(kind: SpeedKind, name: string): void {
-  const shape = routeShape(name);
+  // Next hands us the route PATTERN (`/staff/[employmentId]`); probe names are built from the actual path, whose ids fold to `[id]`.
+  const folded = name.replace(/\[\[?[^\]]+\]\]?/g, '[id]');
+  const shape = routeShape(folded);
   const p =
     currentProbe() ??
-    [...openProbes()].reverse().find((q) => q.kind === kind && (q.name === shape || q.name.startsWith(`${shape}#`)));
+    [...openProbes()]
+      .reverse()
+      .find((q) => q.kind === kind && q.outcome !== 'error' && (q.name === shape || q.name.startsWith(`${shape}#`)));
   if (p && !p.emitted) {
     p.outcome = 'error';
     return;
   }
-  emitSpeedError(kind, name);
+  emitSpeedError(kind, folded);
 }
 
 export function emitSpeedError(kind: SpeedKind, name: string): void {
