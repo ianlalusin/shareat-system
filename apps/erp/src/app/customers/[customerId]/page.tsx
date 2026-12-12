@@ -226,8 +226,8 @@ export default async function CustomerDetailPage({
                 href={`/customers/${customerId}?store=${s.storeId}`}
                 className={
                   s.storeId === storeId
-                    ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-3 py-1.5 text-sm text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
-                    : 'rounded-lg border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900'
+                    ? 'rounded-lg border border-neutral-900 bg-neutral-900 px-4 py-2 text-sm text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-900'
+                    : 'rounded-lg border border-neutral-300 px-4 py-2 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-900'
                 }
               >
                 {s.storeName} &mdash; {peso(s.outstanding)} <span className="opacity-60">({s.count})</span>
@@ -282,15 +282,15 @@ export default async function CustomerDetailPage({
             <table aria-label="Charges" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 font-medium">Due</th>
-                  <th className="px-3 py-2 font-medium">Reference</th>
-                  <th className="px-3 py-2 text-right font-medium">Total</th>
-                  <th className="px-3 py-2 text-right font-medium">Settled</th>
-                  <th className="px-3 py-2 text-right font-medium">Written off</th>
-                  <th className="px-3 py-2 text-right font-medium">Credited</th>
-                  <th className="px-3 py-2 text-right font-medium">Outstanding</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 font-medium">Due</th>
+                  <th className="px-4 py-2 font-medium">Reference</th>
+                  <th className="px-4 py-2 text-right font-medium">Total</th>
+                  <th className="px-4 py-2 text-right font-medium">Settled</th>
+                  <th className="px-4 py-2 text-right font-medium">Written off</th>
+                  <th className="px-4 py-2 text-right font-medium">Credited</th>
+                  <th className="px-4 py-2 text-right font-medium">Outstanding</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -307,12 +307,12 @@ export default async function CustomerDetailPage({
                         c.status === 'posted' ? '' : 'opacity-60'
                       } ${c.journalEntryId ? 'cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900/40' : ''}`}
                     >
-                      <td className="px-3 py-3">{formatBusinessDayLong(c.chargeDate)}</td>
-                      <td className={`px-3 py-3 ${overdue ? 'font-medium text-danger' : ''}`}>
+                      <td className="px-4 py-2">{formatBusinessDayLong(c.chargeDate)}</td>
+                      <td className={`px-4 py-2 ${overdue ? 'font-medium text-danger' : ''}`}>
                         {c.dueDate ? formatBusinessDayLong(c.dueDate) : '—'}
                         {overdue && <span className="ml-1 text-xs">overdue</span>}
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="px-4 py-2">
                         {c.referenceNo ?? '—'}
                         {/* ⭐ Every figure walks back to the entry that produced it — the thing v1
                             structurally cannot do, because its "entry" was a single leg. */}
@@ -326,12 +326,12 @@ export default async function CustomerDetailPage({
                           </RowLink>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.totalAmount)}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.allocatedAmount)}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.writtenOffAmount)}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.creditedAmount)}</td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.outstanding)}</td>
-                      <td className="px-3 py-3 text-xs">{c.status}</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.totalAmount)}</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.allocatedAmount)}</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.writtenOffAmount)}</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.creditedAmount)}</td>
+                      <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.outstanding)}</td>
+                      <td className="px-4 py-2 text-xs">{c.status}</td>
                     </LinkRow>
                   );
                 })}
@@ -348,7 +348,7 @@ export default async function CustomerDetailPage({
 
       {/* --------------------------------------------------------- Write off / void a charge */}
       {charges.some((c) => c.status === 'posted' && canActOnCharge(c)) && (
-        <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           <h2 className="font-medium">Write off or void a charge</h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             <strong>A write-off takes two people.</strong> Whoever recorded the charge cannot
@@ -361,7 +361,7 @@ export default async function CustomerDetailPage({
             .map((c) => (
               <div
                 key={c.chargeId}
-                className="space-y-2 rounded border border-neutral-200 p-3 text-sm dark:border-neutral-800"
+                className="space-y-2 rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800"
               >
                 <p className="font-medium">
                   {c.referenceNo ?? formatBusinessDayLong(c.chargeDate)} &mdash; {peso(c.outstanding)} outstanding of{' '}
@@ -418,12 +418,12 @@ export default async function CustomerDetailPage({
             <table aria-label="Collections" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Date</th>
-                  <th className="px-3 py-2 text-right font-medium">Gross</th>
-                  <th className="px-3 py-2 text-right font-medium">Fee</th>
-                  <th className="px-3 py-2 font-medium">Into</th>
-                  <th className="px-3 py-2 font-medium">Settled</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Date</th>
+                  <th className="px-4 py-2 text-right font-medium">Gross</th>
+                  <th className="px-4 py-2 text-right font-medium">Fee</th>
+                  <th className="px-4 py-2 font-medium">Into</th>
+                  <th className="px-4 py-2 font-medium">Settled</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -438,7 +438,7 @@ export default async function CustomerDetailPage({
                       c.status === 'posted' ? '' : 'opacity-60'
                     } ${c.journalEntryId ? 'cursor-pointer hover:bg-neutral-50 dark:hover:bg-neutral-900/40' : ''}`}
                   >
-                    <td className="px-3 py-3">
+                    <td className="px-4 py-2">
                       {formatBusinessDayLong(c.collectionDate)}
                       {c.journalEntryId && (
                         <RowLink
@@ -450,9 +450,9 @@ export default async function CustomerDetailPage({
                         </RowLink>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.amount)}</td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums">{peso(c.platformFee)}</td>
-                    <td className="px-3 py-3 text-xs">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.amount)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.platformFee)}</td>
+                    <td className="px-4 py-2 text-xs">
                       {c.moneyAccountName ?? '—'}
                       {c.referenceNo && <div className="text-neutral-500 dark:text-neutral-400">{c.referenceNo}</div>}
                       {c.receiptFileId && viewableReceipts.has(c.receiptFileId) && (
@@ -463,7 +463,7 @@ export default async function CustomerDetailPage({
                     </td>
                     {/* ⭐ WHAT it settled, not merely how much came in. A list of amounts cannot
                         answer the only question a disputed payment ever raises. */}
-                    <td className="px-3 py-3 text-xs">
+                    <td className="px-4 py-2 text-xs">
                       {c.allocations.length === 0 ? (
                         <span className="text-neutral-500 dark:text-neutral-400">—</span>
                       ) : (
@@ -474,7 +474,7 @@ export default async function CustomerDetailPage({
                         ))
                       )}
                     </td>
-                    <td className="px-3 py-3 text-xs">
+                    <td className="px-4 py-2 text-xs">
                       {c.status}
                       {c.status === 'posted' && (
                         <RowAction className="mt-1 flex">

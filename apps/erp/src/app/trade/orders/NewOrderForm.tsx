@@ -79,7 +79,7 @@ export function NewOrderForm({
 
   if (customers.length === 0 || items.length === 0) {
     return (
-      <p className="mt-3 text-sm text-warning-ink">
+      <p className="mt-2 text-sm text-warning-ink">
         {customers.length === 0
           ? 'No active customers yet — record one under Trade › Customers first.'
           : 'No active items yet — add one under Inventory › Items first.'}
@@ -88,7 +88,7 @@ export function NewOrderForm({
   }
 
   return (
-    <CheckedForm rules={TRADE_ORDER_RULES} action={createOrderAction} className="mt-3 space-y-4">
+    <CheckedForm rules={TRADE_ORDER_RULES} action={createOrderAction} className="mt-4 space-y-4">
       <FormSection title="Document">
         <FormGrid layout="fields">
           <Field label="Selling store" rule={TRADE_ORDER_RULES.storeId} className={`${label} erp-field-code`}>

@@ -48,7 +48,7 @@ export function SalesLookForm({ choices, selected, from, to }: { choices: Franch
   const [result, onSubmit, pending] = useLook(viewFranchiseSalesAction);
   const name = choices.find((c) => c.id === selected)?.name ?? 'The franchise';
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <form method="post" onSubmit={onSubmit} className="space-y-4">
         <FormGrid>
           <FranchiseePick choices={choices} selected={selected} />
@@ -76,7 +76,7 @@ export function StockLookForm({ choices, selected }: { choices: FranchiseeChoice
   const [result, onSubmit, pending] = useLook(viewFranchiseStockAction);
   const name = choices.find((c) => c.id === selected)?.name ?? 'The franchise';
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <form method="post" onSubmit={onSubmit} className="space-y-4">
         <FormGrid>
           <FranchiseePick choices={choices} selected={selected} />
