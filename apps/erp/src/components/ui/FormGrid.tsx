@@ -71,6 +71,11 @@ export interface FieldProps {
    * control spread from `nativeAttrs(rule)`, its native attributes. No rule = exactly the bare `<label>` it always was.
    */
   readonly rule?: FieldRule;
+  /**
+   * A field shown only for one choice (a pricing mode) is hidden HERE, never in a wrapper `<div hidden>`: a wrapper is a one-row grid item,
+   * so it stops the field being a 3-row subgrid and pushes its neighbour's control a row down. The inputs stay in the DOM (they still submit).
+   */
+  readonly hidden?: boolean;
   readonly children?: ReactNode;
 }
 
@@ -115,7 +120,7 @@ function inferredWidth(children: ReactNode): FieldProps['width'] {
   return undefined;
 }
 
-export function Field({ label, hint, span, width, size, tiny, className, rule, children }: FieldProps) {
+export function Field({ label, hint, span, width, size, tiny, className, rule, hidden, children }: FieldProps) {
   const resolvedWidth = width ?? (span || size ? undefined : inferredWidth(children));
   const resolvedSize: FieldSize = size ?? (span === 'full' ? 'L' : span === 'wide' ? 'M' : resolvedWidth ? SIZE_OF_WIDTH[resolvedWidth] : 'S');
   const outer = `erp-form-field erp-fs-${resolvedSize} min-w-0${resolvedWidth ? ` erp-field-${resolvedWidth}` : ''}${className ? ` ${className}` : ''}`;
@@ -133,9 +138,9 @@ export function Field({ label, hint, span, width, size, tiny, className, rule, c
       <span className="erp-field-control mt-1 block min-w-0">{children}</span>
     </>
   );
-  if (!rule) return <label className={`block ${outer}`} data-tiny={tiny ? '' : undefined}>{inner}</label>;
+  if (!rule) return <label className={`block ${outer}`} data-tiny={tiny ? '' : undefined} hidden={hidden}>{inner}</label>;
   return (
-    <div className={outer} data-tiny={tiny ? '' : undefined}>
+    <div className={outer} data-tiny={tiny ? '' : undefined} hidden={hidden}>
       <label className="block">{inner}</label>
       <FieldCheck rule={rule} />
     </div>

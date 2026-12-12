@@ -51,21 +51,15 @@ export function ItemPricingFields(p: ItemPricingFieldsProps) {
                 <option value="fixed">A fixed price</option>
               </Select>
             </Field>
-            <div hidden={mode !== 'fixed'}>
-              <Field label="Fixed price (₱)" width="short" rule={ITEMS_PRICING_RULES.fixedAmount}>
-                <Input {...nativeAttrs(ITEMS_PRICING_RULES.fixedAmount)} defaultValue={p.fixedAmount} className="w-full" />
-              </Field>
-            </div>
-            <div hidden={mode !== 'fixed_markup'}>
-              <Field label="Markup (₱)" width="short" rule={ITEMS_PRICING_RULES.fixedMarkupAmount}>
-                <Input {...nativeAttrs(ITEMS_PRICING_RULES.fixedMarkupAmount)} defaultValue={p.fixedMarkupAmount} className="w-full" />
-              </Field>
-            </div>
-            <div hidden={mode !== 'percent_markup'}>
-              <Field label="Markup (%)" width="short" rule={ITEMS_PRICING_RULES.markupPercent}>
-                <Input {...nativeAttrs(ITEMS_PRICING_RULES.markupPercent)} defaultValue={p.markupPercent} className="w-full" />
-              </Field>
-            </div>
+            <Field hidden={mode !== 'fixed'} label="Fixed price (₱)" width="short" rule={ITEMS_PRICING_RULES.fixedAmount}>
+              <Input {...nativeAttrs(ITEMS_PRICING_RULES.fixedAmount)} defaultValue={p.fixedAmount} className="w-full" />
+            </Field>
+            <Field hidden={mode !== 'fixed_markup'} label="Markup (₱)" width="short" rule={ITEMS_PRICING_RULES.fixedMarkupAmount}>
+              <Input {...nativeAttrs(ITEMS_PRICING_RULES.fixedMarkupAmount)} defaultValue={p.fixedMarkupAmount} className="w-full" />
+            </Field>
+            <Field hidden={mode !== 'percent_markup'} label="Markup (%)" width="short" rule={ITEMS_PRICING_RULES.markupPercent}>
+              <Input {...nativeAttrs(ITEMS_PRICING_RULES.markupPercent)} defaultValue={p.markupPercent} className="w-full" />
+            </Field>
             <Field label="Margin alert (%), optional" width="short" rule={ITEMS_PRICING_RULES.marginAlertThresholdPct}>
               <Input {...nativeAttrs(ITEMS_PRICING_RULES.marginAlertThresholdPct)} defaultValue={p.marginAlertThresholdPct} className="w-full" />
             </Field>
