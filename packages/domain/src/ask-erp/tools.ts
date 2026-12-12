@@ -397,12 +397,12 @@ const TOOLS: readonly Tool[] = [
   },
 ];
 
-/** Every capability a tool may name: the kit looks each up once per question. A tool whose cap is missing here would never be offered (a test fails on that). */
-// every capability a tool is gated on, plus VIEW_REPORTS (ctx.manager), so no tool can be silently never offered
-const HELD_CAPS: readonly Capability[] = [...new Set<Capability>([VIEW_REPORTS, ...TOOLS.flatMap((t) => (t.cap ? [t.cap] : []))])];
-
 /** Each tool's name and the capability that gates it, for the guard test that ties every tool to the page it mirrors (T-706 R4). */
 export const toolCapabilities = (): { name: string; cap: Capability | null }[] => TOOLS.map((t) => ({ name: t.def.name, cap: t.cap }));
+
+/** Every capability a tool may name: the kit looks each up once per question. A tool whose cap is missing here would never be offered (a test fails on that). */
+// every capability a tool is gated on, plus VIEW_REPORTS (ctx.manager), so no tool can be silently never offered
+const HELD_CAPS: readonly Capability[] = [...new Set<Capability>([VIEW_REPORTS, ...toolCapabilities().flatMap((t) => (t.cap ? [t.cap] : []))])];
 
 /** Does the asker hold `cap` at any store they may see? (non-logging) */
 async function holdsAnywhere(tx: Tx, actor: Actor, v: Visible, cap: Capability): Promise<boolean> {
