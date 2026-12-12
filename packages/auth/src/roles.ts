@@ -748,9 +748,9 @@ export async function grantCapabilityAsActor(
     );
   }
 
-  // T-695 ruling 1 - the escalation guard. For a position-grant hold the store is the position row's; checked org-wide there (the broader, stricter reading is not needed: the grant already exists).
-  // A named store is validated first (a foreign store or an org-level permission is refused in its own words), then the guard runs at that store.
-  if (input.atStoreId === undefined) await assertMayGiveCapability(tx, actor, input.capability, null);
+  // T-695 ruling 1 - the escalation guard. A named store is validated first (a foreign store or an org-level permission is refused in its own words), then the guard runs at that store.
+  // A position-grant hold is guarded below, at the position row's own store, once that row is read back; every other all-stores give is guarded here.
+  if (input.atStoreId === undefined && input.positionGrantId === undefined) await assertMayGiveCapability(tx, actor, input.capability, null);
 
   // T-695 - a hand grant at one store. The store is validated here: a store-scoped capability only, a store of this org only.
   if (input.atStoreId !== undefined) {
@@ -791,6 +791,9 @@ export async function grantCapabilityAsActor(
         'That permission no longer comes from their job there. Reload the page to see what they hold now.',
       );
     }
+
+    // T-695 - the escalation guard at the position row's own store (an org-scoped permission has no store, so null).
+    await assertMayGiveCapability(tx, actor, input.capability, CAPABILITY_SCOPE[input.capability] === 'store' ? row.storeId : null);
 
     // T-349 §3.2 item 9 (orchestrator ruling, 2026-09-27) — a position DEFAULT for an org-scoped
     // capability (`CAPABILITY_SCOPE[c] !== 'store'`) already carries org-wide authority; `authorize`

@@ -16,7 +16,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - name must contain "_test".`);
 
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
-import { assertMayGiveCapability, AuthorizationError, CAPABILITIES, CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantsConfer, type Actor, type Capability } from '@shareat/auth';
+import { assertMayGiveCapability, AuthorizationError, CAPABILITIES, CAPABILITY_MATRIX, CAPABILITY_SCOPE, grantCapabilityAsActor, grantsConfer, type Actor, type Capability } from '@shareat/auth';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
@@ -59,7 +59,21 @@ async function fixture(hint: string) {
         throw e;
       },
     );
-  return { A, B, superId, mgrId, grant, block, give };
+  // A job that gives CAP at the named stores, and a staff target holding it from that job ('position' rows) - raw rows, the way t336 seeds them.
+  const targetWithJob = async (stores: string[]) => {
+    const tgtId = await person('Tgt', 'staff', [A, B]);
+    const [pos] = await sql<{ id: string }[]>`insert into positions (org_id, store_id, name, is_canonical, is_active) values (${orgId}, null, ${uid('Job')}, true, true) returning id`;
+    const rows: Record<string, string> = {};
+    for (const storeId of stores) {
+      const [def] = await sql<{ id: string }[]>`insert into position_capability_defaults (org_id, position_id, store_id, capability, set_by) values (${orgId}, ${pos!.id}, ${storeId}, ${CAP}, ${superId}) returning id`;
+      const [pg] = await sql<{ id: string }[]>`insert into person_grants (person_id, grant_name, granted_by, grant_source, source_ref, store_id) values (${tgtId}, ${CAP}, ${superId}, 'position', ${def!.id}, ${storeId}) returning id`;
+      rows[storeId] = pg!.id;
+    }
+    return { tgtId, rows };
+  };
+  const holdOwnRight = (who: string, personId: string, positionGrantId: string) =>
+    asOrg(orgId, (tx) => grantCapabilityAsActor(tx, { personId: who, orgId } as Actor, { personId, capability: CAP, positionGrantId }));
+  return { A, B, superId, mgrId, grant, block, give, targetWithJob, holdOwnRight };
 }
 
 describe('assertMayGiveCapability is store-true (ruling 2)', () => {
@@ -90,5 +104,24 @@ describe('assertMayGiveCapability is store-true (ruling 2)', () => {
     const f = await fixture('d');
     expect(await f.give(f.superId, f.A)).toBe(true);
     expect(await f.give(f.superId, null)).toBe(true);
+  }, 120000);
+
+  it('holds X at every store but one - whichever one it is - giving X for all stores is refused', async () => {
+    const onlyA = await fixture('e1');
+    await onlyA.grant(onlyA.mgrId, onlyA.A);
+    expect(await onlyA.give(onlyA.mgrId, null)).toBe(false);
+    const onlyB = await fixture('e2');
+    await onlyB.grant(onlyB.mgrId, onlyB.B);
+    expect(await onlyB.give(onlyB.mgrId, null)).toBe(false);
+  }, 120000);
+
+  it('hold in their own right is checked at the position row\'s store: holds X at A only - pinning the job\'s grant at A is allowed, at B is refused', async () => {
+    const f = await fixture('f');
+    await sql`insert into person_grants (person_id, grant_name, granted_by, grant_source) values (${f.mgrId}, 'grant_capability', ${f.superId}, 'grant')`;
+    await f.grant(f.mgrId, f.A);
+    const t = await f.targetWithJob([f.A, f.B]);
+    await expect(f.holdOwnRight(f.mgrId, t.tgtId, t.rows[f.B]!)).rejects.toBeInstanceOf(AuthorizationError);
+    const ok = await f.holdOwnRight(f.mgrId, t.tgtId, t.rows[f.A]!);
+    expect(ok.wrote).toBe(true);
   }, 120000);
 });
