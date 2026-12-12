@@ -9,6 +9,7 @@
     "./money": "./src/money.ts",
     "./datetime": "./src/datetime.ts",
     "./logger": "./src/logger.ts",
+    "./speed": "./src/speed.ts",
     "./env": "./src/env.ts",
     "./exif": "./src/exif.ts",
     "./sentence": "./src/sentence.ts",

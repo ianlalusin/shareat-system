@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { flashCookieName } from '@/lib/flash';
 import { requestMemo } from './request-memo';
+import { beginSpeed, markOutcome, speedWho } from './speed';
 import { POS_PROMOTE_COOKIE } from '@/app/pos/_shell/constants';
 import { transaction } from '@shareat/db';
 import {
@@ -132,11 +133,14 @@ export async function actorForToken(token: string): Promise<ResolvedSession['act
  * is a caller that will one day forget, and forgetting here means acting as nobody.
  */
 export async function requireSession(returnTo?: string): Promise<ResolvedSession> {
+  const probe = await beginSpeed(returnTo); // T-703: first thing, so the session lookup is inside the timing
   const session = await currentSession();
   if (!session) {
+    markOutcome('refused');
     const qs = returnTo ? `?next=${encodeURIComponent(returnTo)}` : '';
     redirect(`/sign-in${qs}`);
   }
+  speedWho(probe, { storeId: session.storeId, cred: session.credentialKind });
   return session;
 }
 

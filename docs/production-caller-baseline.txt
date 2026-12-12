@@ -69,6 +69,8 @@ loadPosTablets
 lobbyPartiesAhead
 mintUniqueToken
 newCorrelationId
+noteRequestError
+onRequestError
 openFloatsForStore
 parseGrabDateTime
 pendingItemRequests
