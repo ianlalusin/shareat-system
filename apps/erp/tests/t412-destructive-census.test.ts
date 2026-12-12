@@ -392,6 +392,8 @@ describe('DEF-654: no destructive SERVER ACTION hides behind a non-danger button
     'app/attendance/leave/actions.ts#voidLeaveAction': 'T-436: voids a leave day; a day frozen to a pay run is refused (LEAVE_DAY_PAID), so no posted money moves',
     // 5 Nov 2026 (BOSS pre-approved census entry, T-511 S5b): puts a rejected settlement day back to waiting for a decision; administrator only, audited, posts nothing.
     'app/channel-settlements/review/actions.ts#reopenDayAction': 'T-511 S5b: moves a rejected staged day back to waiting for a decision; nothing is posted, nothing is paid',
+    // T-705 (builder, 12 Dec 2026, needs BOSS sign-off): an administrator reverses a loan-dock statement; reason required, audited, refused while the loan store's day is booked on it, and a new statement can be recorded again.
+    'app/channel-settlements/review/actions.ts#reverseLoanDockAction': 'T-705: reverses an admin-recorded loan-dock statement with the exact opposite entry; admin only, reason required, audited, refused while the day is booked on it, re-recordable',
     // T-668 (approved by BOSS 1 Dec 2026 — Ian's ruling: kitchen staff, reason required): the kitchen takes what is still to serve on a line off the bill; the table is unpaid (a paid or voided table refuses it, in the domain and in the database), so nothing is posted yet.
     'app/pos/kitchen/actions.ts#cancelLineAction': 'T-668, approved by BOSS 1 Dec 2026 (Ian ruled: kitchen staff, reason required): cancels what is still to serve on a line of an UNPAID table (paid or voided is refused by the domain and the guard trigger); POS v2 posts at payment, so no posted money moves',
   };

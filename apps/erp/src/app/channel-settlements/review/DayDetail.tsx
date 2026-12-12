@@ -398,8 +398,8 @@ export function DayDetail({
                       <FilterFields filters={filters} />
                       <FormGrid>
                         <Field label="Which store's payout took it?" size="L">
-                          <Select name="payingStoreId" defaultValue={o.stores.length === 1 ? o.stores[0]!.storeId : ''} className="w-full">
-                            {o.stores.length === 1 ? null : <option value="">Choose a store</option>}
+                          <Select name="payingStoreId" defaultValue="" className="w-full">
+                            <option value="">Choose a store</option>
                             {o.stores.map((st) => (
                               <option key={st.storeId} value={st.storeId}>
                                 {st.storeName}
@@ -414,7 +414,7 @@ export function DayDetail({
                       <p className="text-xs text-muted">It is saved with your name. Only stores with no file for this day are listed.</p>
                       <DialogActions>
                         <SubmitButton pendingLabel="Recording…" icon={null}>
-                          Record {peso(o.amount)}
+                          Record
                         </SubmitButton>
                       </DialogActions>
                     </CheckedForm>

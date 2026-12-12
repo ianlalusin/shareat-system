@@ -71,6 +71,8 @@ const EXEMPT: Record<string, string> = {
 // `<button>` labels written in app/ - they are the `label=` prop of <ConfirmDestructive>, whose own submit button is the one
 // control (apps/erp/tests/t412-destructive-census.test.ts is the guard for those). Their entries left this list with them.
 const COMMANDS: Record<string, string> = {
+  'Record': 'T-705 (NEEDS BOSS APPROVAL; Ian, 12 Dec 2026: "build B"): an administrator records that the rest of a loan payment was taken from another stores payout (one entry; the amount is computed, never typed; audited settlement_loan.dock_statement_recorded)',
+  'Reverse': 'T-705 (NEEDS BOSS APPROVAL): reverses that record with the exact opposite entry (reason required; refused while the loan stores day is booked on it; audited settlement_loan.dock_statement_reversed)',
   'Book this day now': 'T-698 (Ian, 10 Dec 2026; BOSS rulings R1-R8): the modal of the Admin bypass on a channel-settlement day books it before the earlier days are decided; admin only (override_period_lock), only for a day that balances to exactly 0.00, with a written reason; audited settlement_day.booked_out_of_order',
   'Publish notice': 'T-659 S4 (NEEDS BOSS APPROVAL): publishes the face clock-in privacy notice as the next immutable version (staff then agree to that version before enrolment; earlier versions and consents are kept; admin only; audited attendance.face_notice_published)',
   'Record advance': 'T-678 (NEEDS BOSS APPROVAL; Ian, 5 Dec 2026: no approval step, the cashier or manager records it as the cash leaves): pays a colleague a salary advance from the till (money out of the drawer) and posts salary_advance.disbursement with its deduction agreement in one transaction; a double tap pays once; audited',

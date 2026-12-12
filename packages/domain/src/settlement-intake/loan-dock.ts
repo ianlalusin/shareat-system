@@ -10,9 +10,9 @@
  * ⚠️ The amount is NEVER typed. It is exactly what the loan expects that day minus what the files take, worked out here from the loan check.
  */
 import { randomUUID } from 'node:crypto';
-import { AuthorizationError, type Actor } from '@shareat/auth';
+import { can, type Actor } from '@shareat/auth';
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
-import { advisoryLocksRepo, auditLogRepo, loansRepo, manilaToday, moneyTransfersRepo, settlementLoanStatementsRepo, storesRepo, type Tx } from '@shareat/db';
+import { advisoryLocksRepo, auditLogRepo, channelSettlementsRepo, loansRepo, manilaToday, moneyTransfersRepo, settlementLoanStatementsRepo, storesRepo, type Tx } from '@shareat/db';
 import { LOAN_DOCK_STATEMENT_RULES } from '../field-rules/channel-settlements';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
@@ -63,13 +63,7 @@ async function shortfallOf(tx: Tx, actor: Actor, loanId: string, date: string): 
 
 /** Does the actor hold the capability at this store? A panel hides what its viewer cannot do, it never throws for it. */
 async function mayAt(tx: Tx, actor: Actor, storeId: string): Promise<boolean> {
-  try {
-    await authorizeWith(tx, actor, 'edit_loan_repayment_amount', storeId, NOT_ADMIN);
-    return true;
-  } catch (e) {
-    if (e instanceof AuthorizationError) return false;
-    throw e;
-  }
+  return can(tx, actor, 'edit_loan_repayment_amount', { storeId });
 }
 
 /**
@@ -184,9 +178,9 @@ export async function recordLoanDockStatement(
     lines: [
       ...(split.principal > 0n ? [{ accountCode: loansRepo.LOAN_LIABILITY_CODE, storeId: loan.storeId, debit: fromCentavos(split.principal), partyType: 'loan', partyId: loan.id, lineMemo: `Loan repayment — ${memo}` }] : []),
       ...(split.interest > 0n ? [{ accountCode: loansRepo.INTEREST_EXPENSE_CODE, storeId: loan.storeId, debit: fromCentavos(split.interest), partyType: 'loan', partyId: loan.id, lineMemo: `Loan interest — ${memo}` }] : []),
-      { accountCode: '2150', storeId: loan.storeId, credit: amount, partyType: 'store', partyId: payingCode, lineMemo: `Due to ${payingCode} — they paid our loan` },
-      { accountCode: '1250', storeId: paying.id, debit: amount, partyType: 'store', partyId: loanStoreCode, lineMemo: `Due from ${loanStoreCode} — their loan repaid out of this payout` },
-      { accountCode: '1220', storeId: paying.id, credit: amount, partyType: 'channel', partyId: channel.id, lineMemo: memo },
+      { accountCode: channelSettlementsRepo.DUE_TO_STORE_CODE, storeId: loan.storeId, credit: amount, partyType: 'store', partyId: payingCode, lineMemo: `Due to ${payingCode} — they paid our loan` },
+      { accountCode: channelSettlementsRepo.DUE_FROM_STORE_CODE, storeId: paying.id, debit: amount, partyType: 'store', partyId: loanStoreCode, lineMemo: `Due from ${loanStoreCode} — their loan repaid out of this payout` },
+      { accountCode: channelSettlementsRepo.CHANNEL_RECEIVABLE_CODE, storeId: paying.id, credit: amount, partyType: 'channel', partyId: channel.id, lineMemo: memo },
     ],
   });
   await settlementLoanStatementsRepo.insert(tx, orgId, { id, loanId: loan.id, payingStoreId: paying.id, settlementDate: input.date, amount, reason, journalEntryId: posted.entryId, createdBy: actor.personId });

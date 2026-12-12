@@ -326,7 +326,7 @@ export interface LoanCheckContext {
   storeNames: Map<string, string>;
   rows: settlementIntakeRepo.DeductionRowRecord[];
   /** T-705: the unreversed loan-dock statements dated through `throughDate` */
-  statements: DockStatement[];
+  statements?: DockStatement[];
   /** T-512: the rule book (loaded for `LOAN_RULE_KEYS`, ONE query per context); a context built without one uses the registry default */
   rules?: RuleBook;
   /** the answers already worked out, by sales date (a list asks for the same day more than once) */
@@ -370,7 +370,7 @@ function openLoansOn(ctx: LoanCheckContext, pending: ReadonlyMap<string, bigint>
   return ctx.loans.map((l) => {
     // T-705: a statement posts the moment it is recorded, so the ledger already holds it. For the day it belongs to (and any earlier day) it is part of THAT day's payment, not of
     // what was paid before, so it goes back on; it is counted again by `checkLoanDay` as part of the day.
-    const docked = ctx.statements.filter((x) => x.loanId === l.id && x.salesDate.localeCompare(salesDate) >= 0).reduce((t, x) => t + toCentavos(x.amount), 0n);
+    const docked = (ctx.statements ?? []).filter((x) => x.loanId === l.id && x.salesDate.localeCompare(salesDate) >= 0).reduce((t, x) => t + toCentavos(x.amount), 0n);
     const left = toCentavos(ctx.outstanding.get(l.id) ?? ZERO) - (pending.get(l.id) ?? 0n) + docked;
     return {
       loanId: l.id, name: l.name, ownerStoreId: l.storeId, ownerStoreName: ctx.storeNames.get(l.storeId) ?? 'a store', startDate: l.startDate,
@@ -398,7 +398,7 @@ function timelineOf(ctx: LoanCheckContext): Timeline {
   for (const d of dates) {
     pendingBefore.push(pending);
     const rows = rowsByDate.get(d)!;
-    const r = checkLoanDay({ salesDate: d, loans: openLoansOn(ctx, pending, d), rows: rows.map(toRow), storesNeedingFile: [], storesWithFile: new Set(), statements: ctx.statements, finalTolerance: finalToleranceOn(ctx, d) });
+    const r = checkLoanDay({ salesDate: d, loans: openLoansOn(ctx, pending, d), rows: rows.map(toRow), storesNeedingFile: [], storesWithFile: new Set(), statements: ctx.statements ?? [], finalTolerance: finalToleranceOn(ctx, d) });
     const pendingKeys = new Set(rows.filter((x) => x.reviewState === 'pending').map((x) => x.key));
     const next = new Map(pending);
     for (const a of r.allocations) if (pendingKeys.has(a.rowKey)) next.set(a.loanId, (next.get(a.loanId) ?? 0n) + toCentavos(a.amount));
@@ -419,7 +419,7 @@ export function loanCheckFromContext(ctx: LoanCheckContext, salesDate: string, n
   let before = 0;
   while (before < t.dates.length && t.dates[before]!.localeCompare(salesDate) < 0) before++;
   const rows = (t.rowsByDate.get(salesDate) ?? []).map(toRow);
-  return checkLoanDay({ salesDate, loans: openLoansOn(ctx, t.pendingBefore[before]!, salesDate), rows, storesNeedingFile: needing.storeIds, storesWithFile: needing.withFile, statements: ctx.statements, finalTolerance: finalToleranceOn(ctx, salesDate) });
+  return checkLoanDay({ salesDate, loans: openLoansOn(ctx, t.pendingBefore[before]!, salesDate), rows, storesNeedingFile: needing.storeIds, storesWithFile: needing.withFile, statements: ctx.statements ?? [], finalTolerance: finalToleranceOn(ctx, salesDate) });
 }
 
 const toRow = (r: settlementIntakeRepo.DeductionRowRecord): DeductionRow => ({ key: r.key, storeId: r.storeId, amount: r.amount, loanId: r.loanId });
