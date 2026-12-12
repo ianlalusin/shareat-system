@@ -1349,7 +1349,7 @@ Grab docks ₱1,771.88 a day on the Lipa loan: ₱1,388.25 from Lipa's payout an
 | 1220 Channel receivable | Malvar | | 383.63 | channel (Grab) |
 
 **Trap:** never post the Lipa side alone. Invariant 6 (1250 = 2150) is a hard finding that blocks month close. All five lines post in one entry, balanced per store. The amount is never typed (expected minus files).
-Malvar's 1220 shows a credit balance until Malvar goes live: Grab kept Malvar money that v2 has not recorded yet. Idempotency key `loan_dock_statement:<id>:post`; reversing posts the exact opposite.
+Malvar's 1220 shows a credit balance until Malvar goes live: Grab kept Malvar money that v2 has not recorded yet. The idempotency key `loan_dock_statement:<id>:post` is per statement (one id, one post). A duplicate statement is stopped by the loan and store-pair locks, the open-statement check, and the partial unique index `settlement_loan_statements_live_key`, not by the key. Reversing posts the exact opposite.
 
 ### `channel_settlement.shortfall_acknowledged` — a shortfall past tolerance, accepted by a person with a reason
 

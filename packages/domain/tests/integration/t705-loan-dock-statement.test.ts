@@ -227,6 +227,21 @@ describe('T-705 (4) every refusal fires, and nothing is written [kills: gate ski
     expect(await stored(e.w.orgId)).toEqual([]);
   });
 
+  it('the loan\'s own store must have its Grab file for the day first [kills: own-file check dropped]', async () => {
+    const w = await s7World(sql, 't705-ownfile');
+    const loanId = await mkLoan(sql, w, { storeId: w.storeA, name: 'Grab Quick Cash', startDate: '2026-10-01', principal: '150000.00', repayment: '1771.88', termPeriods: 90 });
+    await setDestination(sql, w, w.grabA);
+    const d = { w, loanId, lineId: '' } as Dw;
+    expect(await refusal(record(d, w.admin))).toBe("Load Lipa's Grab file for 15 Oct 2026 first.");
+    expect(await stored(w.orgId)).toEqual([]);
+  });
+
+  it('a confirm figure that is not a number is a refusal, not a crash [kills: bare money() parse]', async () => {
+    const d = await dockWorld('t705-junk');
+    expect(await refusal(record(d, d.w.admin, { confirmedAmount: 'abc' }))).toMatch(/not a valid figure/);
+    expect(await stored(d.w.orgId)).toEqual([]);
+  });
+
   it('a store with no Grab channel cannot be recorded against (STOP: the 1220 party needs Malvar\'s channel)', async () => {
     const d = await dockWorld('t705-nochan');
     await sql`update sales_channels set is_active = false where id = ${d.w.grabB}`;
@@ -319,6 +334,16 @@ describe('T-705 (7) reversal [kills: reversal not stamped; refusal on a booked d
     expect((await lineFull(sql, d.lineId)).review_state).toBe('pending');
     await reverse(d, d.w.admin, r.statementId);
     expect(await loanPaid(d)).toBe(0n);
+  });
+
+  it('is refused when a THIRD store has the booked Grab day with a deduction on that date (the check is company-wide) [kills: reversal check filtered to the loan store]', async () => {
+    const d = await dockWorld('t705-third');
+    const r = await record(d, d.w.admin);
+    await approve(d.w, d.w.admin, d.lineId);
+    // the booked day belongs to Banay-banay, not to the loan's store: the old store-filtered check would have let the reversal through
+    await sql`update settlement_day_lines set store_id = ${d.w.storeC}, channel_id = ${d.w.grabC} where id = ${d.lineId}`;
+    expect(await refusal(reverse(d, d.w.admin, r.statementId))).toBe("Banay-banay's day is already booked on this statement. Reverse the day first.");
+    expect((await stored(d.w.orgId))[0]!.reversal_entry_id).toBeNull();
   });
 });
 

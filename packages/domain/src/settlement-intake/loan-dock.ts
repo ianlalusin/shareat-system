@@ -29,6 +29,15 @@ const SOURCE_TYPE = 'loan_dock_statement';
 const NOT_ADMIN = 'Only an administrator can record, or reverse, a loan payment taken from another store.';
 const refused = (sentence: string) => intakeRefusal('LOAN_OVERRIDE_REFUSED', sentence);
 
+/** A unique violation (23505) on the one-live-statement-per-loan/store/day index, however deep the driver wrapped it. */
+function isLiveKeyRace(err: unknown): boolean {
+  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) {
+    const x = e as { code?: string; constraint_name?: string };
+    if (x.code === '23505' && x.constraint_name === 'settlement_loan_statements_live_key') return true;
+  }
+  return false;
+}
+
 export interface LoanDockOffer {
   loanId: string;
   loanName: string;
@@ -144,12 +153,25 @@ export async function recordLoanDockStatement(
   if ((await settlementLoanStatementsRepo.liveOnDate(tx, orgId, input.date)).some((x) => x.loanId === loan.id && x.payingStoreId === paying.id)) {
     throw refused(`A statement for ${paying.name} on this loan and day is already recorded. Reverse it first to record another.`);
   }
+  // the loan's own store must have its Grab file for the day, or the whole expected amount would look short and be docked from the other store
+  if (!(await settlementLoanStatementsRepo.storeHasGrabFileForDate(tx, orgId, loan.storeId, input.date))) {
+    const ownerName = (await storesRepo.getById(tx, orgId, loan.storeId))?.name ?? 'The loan store';
+    throw refused(`Load ${ownerName}'s Grab file for ${plainDate(input.date)} first.`);
+  }
   // R2 (a), and the amount: expected minus files, never typed
   const short = await shortfallOf(tx, actor, loan.id, input.date);
   if ('problem' in short) throw refused(short.problem);
   const amount = short.amount;
-  if (input.confirmedAmount !== undefined && toCentavos(money(input.confirmedAmount)) !== toCentavos(amount)) {
-    throw refused(`The amount to record is now ₱${groupedMoney(amount)}, not ₱${groupedMoney(input.confirmedAmount)}. Look at the day again.`);
+  if (input.confirmedAmount !== undefined) {
+    let shown: Money;
+    try {
+      shown = money(input.confirmedAmount);
+    } catch {
+      throw refused('The amount shown is not a valid figure. Look at the day again.');
+    }
+    if (toCentavos(shown) !== toCentavos(amount)) {
+      throw refused(`The amount to record is now ₱${groupedMoney(amount)}, not ₱${groupedMoney(shown)}. Look at the day again.`);
+    }
   }
 
   const channel = await settlementLoanStatementsRepo.grabChannelOfStore(tx, orgId, paying.id);
@@ -183,7 +205,12 @@ export async function recordLoanDockStatement(
       { accountCode: channelSettlementsRepo.CHANNEL_RECEIVABLE_CODE, storeId: paying.id, credit: amount, partyType: 'channel', partyId: channel.id, lineMemo: memo },
     ],
   });
-  await settlementLoanStatementsRepo.insert(tx, orgId, { id, loanId: loan.id, payingStoreId: paying.id, settlementDate: input.date, amount, reason, journalEntryId: posted.entryId, createdBy: actor.personId });
+  try {
+    await settlementLoanStatementsRepo.insert(tx, orgId, { id, loanId: loan.id, payingStoreId: paying.id, settlementDate: input.date, amount, reason, journalEntryId: posted.entryId, createdBy: actor.personId });
+  } catch (err) {
+    if (isLiveKeyRace(err)) throw refused('Already recorded for this loan, store and date.');
+    throw err;
+  }
   await auditLogRepo.append(tx, orgId, {
     actorPersonId: actor.personId,
     action: 'settlement_loan.dock_statement_recorded',
@@ -197,8 +224,8 @@ export async function recordLoanDockStatement(
 }
 
 /**
- * Reverses a statement: the exact opposite entry, and the statement stops counting. Refused while the loan's own store has a BOOKED Grab day on that date that docks
- * a loan: that day matched the check only because of this statement, and a booked day cannot be reopened from here (it is voided from the settlements screen first).
+ * Reverses a statement: the exact opposite entry, and the statement stops counting. Refused while ANY store has a BOOKED Grab day on that date that docks
+ * a loan (the check is company-wide): that day matched the check only because of this statement, and a booked day cannot be reopened from here (it is voided from the settlements screen first).
  */
 export async function reverseLoanDockStatement(tx: Tx, actor: Actor, input: { id: string; reason: string }): Promise<{ reversalEntryId: string }> {
   const orgId = actor.orgId;
@@ -217,9 +244,10 @@ export async function reverseLoanDockStatement(tx: Tx, actor: Actor, input: { id
   await loansRepo.lockForPayment(tx, orgId, loan.id);
   const statement = await settlementLoanStatementsRepo.getById(tx, orgId, seen.id, { forUpdate: true });
   if (!statement || statement.reversalEntryId !== null) throw refused('This statement was already reversed.');
-  if ((await settlementLoanStatementsRepo.bookedLoanDaysOf(tx, orgId, loan.storeId, statement.settlementDate)).length > 0) {
-    const ownerName = (await storesRepo.getById(tx, orgId, loan.storeId))?.name ?? 'The loan store';
-    throw refused(`${ownerName}'s day is already booked on this statement. Reverse the day first.`);
+  // the loan check is company-wide, so ANY store's booked Grab day with a loan deduction on this date may have leaned on the statement
+  const booked = [...new Set((await settlementLoanStatementsRepo.bookedLoanDaysOn(tx, orgId, statement.settlementDate)).map((d) => d.storeName))];
+  if (booked.length > 0) {
+    throw refused(booked.length === 1 ? `${booked[0]}'s day is already booked on this statement. Reverse the day first.` : `The days of ${booked.join(' and ')} are already booked on this statement. Reverse those days first.`);
   }
   const reversed = await reverseEntry(tx, {
     entryId: statement.journalEntryId,

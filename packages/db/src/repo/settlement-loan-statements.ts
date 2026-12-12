@@ -94,12 +94,14 @@ export async function storeHasGrabFileForDate(tx: Tx, orgId: string, storeId: st
   return rows.length > 0;
 }
 
-/** BOOKED current Grab days of the loan's own store on this date that dock a loan (the day a reversal would unbalance). */
-export async function bookedLoanDaysOf(tx: Tx, orgId: string, storeId: string, salesDate: string): Promise<{ lineId: string }[]> {
+/** BOOKED current Grab days of ANY store of the org on this date that dock a loan: the loan check is company-wide, so every one of them leaned on the statement. */
+export async function bookedLoanDaysOn(tx: Tx, orgId: string, salesDate: string): Promise<{ lineId: string; storeId: string; storeName: string }[]> {
   const rows = (await tx.execute(sql`
-    select id::text as line_id from settlement_day_lines
-     where org_id = ${orgId} and store_id = ${storeId} and sales_date = ${salesDate} and is_current and platform = 'grab'
-       and review_state = 'booked' and loan_deduction > 0
-  `)) as unknown as { line_id: string }[];
-  return rows.map((r) => ({ lineId: r.line_id }));
+    select l.id::text as line_id, l.store_id::text as store_id, st.name as store_name
+      from settlement_day_lines l join stores st on st.org_id = l.org_id and st.id = l.store_id
+     where l.org_id = ${orgId} and l.sales_date = ${salesDate} and l.is_current and l.platform = 'grab'
+       and l.review_state = 'booked' and l.loan_deduction > 0
+     order by st.name, l.id
+  `)) as unknown as { line_id: string; store_id: string; store_name: string }[];
+  return rows.map((r) => ({ lineId: r.line_id, storeId: r.store_id, storeName: r.store_name }));
 }
