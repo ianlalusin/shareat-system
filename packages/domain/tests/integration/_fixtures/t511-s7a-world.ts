@@ -17,7 +17,7 @@ import { ingestSettlementFile } from '../../../src/settlement-intake/ingest';
 import { GRAB_TRANSACTION_HEADERS } from '../../../src/settlement-intake/grab-transactions';
 import { GRAB_TRANSFER_HEADERS } from '../../../src/settlement-intake/grab-transfers';
 import { linesOf } from './t511-s6b-world';
-import { LIPA_FP, LIPA_GRAB_ID, asOrg, lineOn, mkLoan, setDestination, world3, type World3 } from './t511-s5-world';
+import { LIPA_FP, LIPA_GRAB_ID, MALVAR_GRAB_ID, asOrg, lineOn, mkLoan, setDestination, world3, type World3 } from './t511-s5-world';
 import { mkSubmitter, submitThenVerify } from './sales-day-flow';
 import { day as isoDay, fp34Order, fpChargeRow, fpWorkbook, toCsv, zipBytes } from '../../unit/t511-s3-helpers';
 
@@ -126,6 +126,8 @@ export interface GrabFigures {
   /** the Transfers file's Net Total (must equal the rows' total or the day is flagged unexplained) */
   net: string;
   tag?: string;
+  /** T-705: whose file it is (default Lipa; Malvar's own Grab Store ID and name) */
+  store?: 'lipa' | 'malvar';
 }
 
 const money2 = (cents: bigint): string => `${cents / 100n}.${String(cents % 100n).padStart(2, '0')}`;
@@ -136,6 +138,8 @@ export function grabPair(f: GrabFigures): { settlementId: string; transactions: 
   const t = f.tag ?? tag('g');
   const settlementId = f.settlementId ?? `SPH${t.replace(/[^0-9]/g, '').slice(-9).padStart(9, '0')}`;
   const day = f.salesDate ?? GRAB_DAY;
+  const storeName = f.store === 'malvar' ? 'SharEat Malvar' : 'SharEat Lipa - San Carlos';
+  const storeGrabId = f.store === 'malvar' ? MALVAR_GRAB_ID : LIPA_GRAB_ID;
   const [yy, mm, dd] = day.split('-').map(Number) as [number, number, number];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const printed = (d: number, time: string): string => `${d} ${MONTHS[mm - 1]} ${yy} ${time}`;
@@ -143,8 +147,8 @@ export function grabPair(f: GrabFigures): { settlementId: string; transactions: 
   const row = (over: Record<string, string>): string[] => {
     const r = txHeaders.map(() => '');
     const put = (h: string, v: string): void => void (r[txHeaders.indexOf(h)] = v);
-    put('Store Name', 'SharEat Lipa - San Carlos');
-    put('Store ID', LIPA_GRAB_ID);
+    put('Store Name', storeName);
+    put('Store ID', storeGrabId);
     put('Updated On', printed(dd, '11:00 PM'));
     put('Created On', printed(dd, '12:30 PM'));
     put('Status', 'Completed');
@@ -164,8 +168,8 @@ export function grabPair(f: GrabFigures): { settlementId: string; transactions: 
   const tr = trHeaders.map(() => '');
   const putT = (h: string, v: string): void => void (tr[trHeaders.indexOf(h)] = v);
   putT('Date', printed(dd + 1, '1:48 AM'));
-  putT('Store Name', 'SharEat Lipa - San Carlos');
-  putT('Store ID', LIPA_GRAB_ID);
+  putT('Store Name', storeName);
+  putT('Store ID', storeGrabId);
   putT('Settlement ID', settlementId);
   putT('Net Total', f.net);
   putT('Status', 'Completed');
