@@ -23,7 +23,7 @@ vi.mock('@/components/shell/Page', async (importOriginal) => ({
 
 import { closeDb } from '@shareat/db';
 import { createCustomer, createDaypart, createTradeOrder, switchVariantOn } from '@shareat/domain';
-import { asOrg, attempt, cast, rawItem, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
+import { asOrg, attempt, cast, ensureRoute, rawItem, sql, uid, type Cast } from '../../../../packages/domain/tests/integration/_fixtures/t401-s2-menu';
 
 import { setItemTickAction, type TickActionResult } from '../../src/app/items/at-store/actions';
 import { loadItemsAtStore } from '../../src/app/items/at-store/lib';
@@ -187,6 +187,7 @@ describe('T-696 S3 action - what the ticks call', () => {
     const v = await rawItem(c, 'a_la_carte', uid('Direct'));
     await sql`insert into menu_depletion_rules (org_id, variant_id, mode, item_id, quantity_per_sale, created_by) values (${c.orgId}, ${v.variantId}, 'direct', ${s.id}, 1, ${c.admin.personId})`;
     const dp = await asOrg(c.orgId, (tx) => createDaypart(c.admin, { storeId: c.storeA, name: uid('All day'), days: [0, 1, 2, 3, 4, 5, 6], start: '00:00', end: '23:59' }, tx));
+    await ensureRoute(c, c.storeA, v.itemId); // T-702: no switch-on without a kitchen
     await asOrg(c.orgId, (tx) => switchVariantOn(c.superAdmin, { storeId: c.storeA, variantId: v.variantId, prices: [{ daypartId: dp.id, amount: '100.00' }] }, tx));
     as(c.superAdmin);
     expect(await tick(c.storeA, s.id, 'retail', false)).toMatchObject({ ok: true, switchedOff: 1 });

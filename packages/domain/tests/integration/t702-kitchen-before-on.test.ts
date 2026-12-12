@@ -94,6 +94,8 @@ describe('T-702 R4: existing rows are not touched', () => {
     await ensureRoute(c, c.storeA, v.itemId);
     await turnOn(c, c.storeA, v.variantId);
     await noRoute(c.storeA, v.itemId);
+    // re-pricing a row that is already live here is not a switch-on: it needs no kitchen
+    expect((await asOrg(c.orgId, (tx) => switchVariantOn(c.superAdmin, { storeId: c.storeA, variantId: v.variantId, prices: [{ amount: '120.00' }] }, tx))).written).toBe(1);
     expect((await asOrg(c.orgId, (tx) => switchVariantOff(c.superAdmin, { storeId: c.storeA, variantId: v.variantId }, tx))).withdrawn).toBe(1);
     expect(said(await attempt(() => turnOn(c, c.storeA, v.variantId)))).toMatch(NO_KITCHEN);
     await ensureRoute(c, c.storeA, v.itemId);

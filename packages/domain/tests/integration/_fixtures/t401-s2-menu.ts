@@ -14,6 +14,7 @@ import { sql as dsql } from 'drizzle-orm';
 import { expect } from 'vitest';
 
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
+import { switchVariantOn } from '@shareat/domain';
 import type { Actor, Capability } from '@shareat/auth';
 import { grantEverydayPositionAccess } from './staff-everyday-access';
 
@@ -173,7 +174,7 @@ export function expectSentence(r: { failed: boolean; message: string; error?: un
   expect(String(e?.userMessage).trim().length, `${what}: empty sentence`).toBeGreaterThan(10);
 }
 
-/** T-702: an item cannot be switched on without a kitchen. A route (raw) for the menu item at the store, on the store's first active station (made if there is none). Safe to call twice. */
+/** A station of the store to route to: its first active one, made if there is none. */
 export async function ensureStation(c: Cast, storeId: string): Promise<string> {
   let [st] = await sql<{ id: string }[]>`select id from kitchen_stations where store_id = ${storeId} and status = 'active' order by created_at, id limit 1`;
   if (!st) [st] = await sql<{ id: string }[]>`insert into kitchen_stations (org_id, store_id, name, created_by) values (${c.orgId}, ${storeId}, ${uid('Grill')}, ${c.admin.personId}) returning id`;
@@ -184,4 +185,25 @@ export async function ensureRoute(c: Cast, storeId: string, menuItemId: string):
   const stationId = await ensureStation(c, storeId);
   await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${c.orgId}, ${storeId}, ${menuItemId}, ${stationId}, ${c.admin.personId}) on conflict (store_id, menu_item_id) do nothing`;
   return stationId;
+}
+
+/**
+ * T-702 R4: builds an item that is ON without a kitchen, as every row switched on before the rule is. The domain now refuses that switch-on, so the fixture lends the
+ * item a route for the one call and takes it away again (a route the item already had is left alone). Same arguments as `switchVariantOn`.
+ */
+export async function legacySwitchVariantOn(actor: Actor, input: Parameters<typeof switchVariantOn>[1], tx?: Tx) {
+  const [v] = await sql<{ menu_item_id: string }[]>`select menu_item_id from menu_item_variants where id = ${input.variantId}`;
+  const had = v ? (await sql`select 1 from kitchen_routes where store_id = ${input.storeId} and menu_item_id = ${v.menu_item_id}`).length > 0 : true;
+  let lent = false;
+  if (v && !had) {
+    let [st] = await sql<{ id: string }[]>`select id from kitchen_stations where store_id = ${input.storeId} and status = 'active' order by created_at, id limit 1`;
+    if (!st) [st] = await sql<{ id: string }[]>`insert into kitchen_stations (org_id, store_id, name, created_by) values (${actor.orgId}, ${input.storeId}, ${uid('Lent')}, ${actor.personId}) returning id`;
+    await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${actor.orgId}, ${input.storeId}, ${v.menu_item_id}, ${st!.id}, ${actor.personId})`;
+    lent = true;
+  }
+  try {
+    return await switchVariantOn(actor, input, tx);
+  } finally {
+    if (lent) await sql`delete from kitchen_routes where store_id = ${input.storeId} and menu_item_id = ${v!.menu_item_id}`;
+  }
 }

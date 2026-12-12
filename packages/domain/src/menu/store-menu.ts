@@ -48,7 +48,8 @@ export async function switchVariantOn(
     const isBlank = (p: SwitchPrice) => p.amount == null || p.amount.trim() === '';
     if (!isRefill && input.prices.every(isBlank)) throw refuse('switchVariantOn: no price given.', 'Enter the price.');
     // T-702: an item is not switched on without a kitchen, so its orders reach the kitchen screen. Every item type; before any write.
-    await assertItemHasKitchen(trx, actor.orgId, { storeId: input.storeId, menuItemId: variant.menuItemId, itemName: item?.name ?? 'this item' });
+    // A variant that is already live here is being re-priced, not switched on: rows that were on before the rule are left as they are (R4).
+    if (live.length === 0) await assertItemHasKitchen(trx, actor.orgId, { storeId: input.storeId, menuItemId: variant.menuItemId, itemName: item?.name ?? 'this item' });
     let written = 0;
     for (const p of input.prices) {
       const blank = isBlank(p);

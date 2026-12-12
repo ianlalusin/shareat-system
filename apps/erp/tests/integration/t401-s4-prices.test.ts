@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
 import { setMenuOffer } from '@shareat/domain';
-import { asOrg, cast, expectSentenceError, fd, plain, rawItem, rawOption, rawRule, render, run, sql, uid, type Cast } from './t401-s4-common';
+import { asOrg, cast, ensureRoute, expectSentenceError, fd, plain, rawItem, rawOption, rawRule, render, run, sql, uid, type Cast } from './t401-s4-common';
 
 /**
  * T-401 S4 (TESTER) - /menu/prices: the price form round trip, the Manila-midnight case, the online % rule, the store picker.
@@ -50,6 +50,7 @@ async function world(hint: string, itemType: 'a_la_carte' | 'package' | 'refill'
   const c = await cast(`s4pr-${hint}`);
   const it = await rawItem(c, itemType, uid('Pork Belly'));
   await rawRule(c, it.variantId);
+  await ensureRoute(c, c.storeA, it.itemId); // T-702: a first store price switches the item on, which needs a kitchen
   return { c, ...it };
 }
 
@@ -98,6 +99,7 @@ describe('price form round trip', () => {
   it('a variant with no depletion rule cannot be priced: a sentence that mentions the stock rule, not a database error', async () => {
     const c = await cast('s4pr-norule');
     const it = await rawItem(c, 'a_la_carte', uid('Tea'));
+    await ensureRoute(c, c.storeA, it.itemId); // T-702: so the refusal under test is the missing stock rule, not the missing kitchen
     const out = await run(ACTIONS, 'setPriceAction', c.managerA, PRICE(c, it.variantId));
     expectSentenceError(out.flash.error, 'no rule');
     expect(out.flash.error).toMatch(/depletion|stock|recipe|rule/i);
