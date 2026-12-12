@@ -38,7 +38,7 @@ function controls(data: OnePageData, r: RefillRow, defaultOpen: boolean): RowCon
       key: 'on',
       node: (
         <div className={`ml-auto md:ml-0 ${cell(7)}`}>
-          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={[]} free lockedBecause={data.canPrice ? null : 'You can see this but not change it.'} />
+          <RowSwitch storeId={data.storeId} name={r.name} variantId={r.variantId} on={r.on} slots={[]} free noKitchen={r.stationId === null} lockedBecause={data.canPrice ? null : 'You can see this but not change it.'} />
         </div>
       ),
     },

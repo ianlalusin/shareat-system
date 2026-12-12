@@ -104,11 +104,12 @@ export async function addToMenuAction(fd: FormData): Promise<RowResult> {
   try {
     const storeId = needId(field(fd, 'storeId'));
     const itemId = needId(field(fd, 'itemId'));
-    await withOrgPrincipal(actor.orgId, (tx) => addStockItemToMenu(tx, actor, { storeId, itemId }));
+    const stationId = needId(field(fd, 'stationId')); // T-702: the kitchen is required
+    await withOrgPrincipal(actor.orgId, (tx) => addStockItemToMenu(tx, actor, { storeId, itemId, stationId }));
   } catch (err) {
     return fail(err);
   }
-  return done('Added to the menu. Now set its price and kitchen station, then switch it on.');
+  return done('Added to the menu. Now set its price, then switch it on.');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

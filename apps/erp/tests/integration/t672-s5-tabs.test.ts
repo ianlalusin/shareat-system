@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
-import { createDaypart, setMenuOffer, switchVariantOn } from '@shareat/domain';
-import { asOrg, cast, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
+import { createDaypart, setMenuOffer } from '@shareat/domain';
+import { asOrg, cast, legacySwitchVariantOn, fd, plain, rawItem, rawRule, render, session, sql, uid, type Cast } from './t401-s4-common';
 
 /**
  * T-672 S5 - the Hours and Kitchen stations tabs of /menu, and the bulk "Move N items to a station" action. Real page, real action, real domain, real database.
@@ -35,7 +35,7 @@ async function routeOf(c: Cast, itemId: string): Promise<string | null> {
 async function dish(c: Cast, name: string) {
   const d = await rawItem(c, 'a_la_carte', uid(name));
   await rawRule(c, d.variantId);
-  await asOrg(c.orgId, (tx) => switchVariantOn(c.admin, { storeId: c.storeA, variantId: d.variantId, prices: [{ amount: '120.00' }] }, tx));
+  await asOrg(c.orgId, (tx) => legacySwitchVariantOn(c.admin, { storeId: c.storeA, variantId: d.variantId, prices: [{ amount: '120.00' }] }, tx));
   return d;
 }
 const bulk = async (who: Cast['admin'], f: Record<string, string | string[]>) => {

@@ -19,6 +19,7 @@ import { upsertPosDiscountPreset } from './pos/store-setup';
 import { createDaypart, updateDaypart } from './menu/dayparts';
 import { setMenuOffer, setOptionOffer } from './menu/pricing';
 import { audit } from './menu/shared';
+import { routedItemIds } from './menu/routed-items';
 
 /** T-634: no 'charges' kind any more: charges are one org-wide list (`pos/charge-options.ts`), so there is nothing to copy between stores. */
 export type CopyKind = 'hours' | 'prices' | 'kitchen' | 'presets';
@@ -148,6 +149,8 @@ async function planPrices(trx: Tx, actor: Actor, source: string, target: string,
   const slot = (v: string, c: string, d: string | null) => `${v}|${c}|${d ?? ''}`;
   const theirSlots = new Map(theirs.map((o) => [slot(o.variantId, o.channel, o.daypartId), o]));
   const canPair = await can(trx, actor, 'pair_menu_dayparts', {});
+  // T-702: a store price for a variant not yet on at the target would switch it ON, and an item is not switched on without a kitchen there.
+  const routedAtTarget = routedItemIds((await kitchenRepo.listStations(trx, orgId, target)).map((s) => s.id), await kitchenRepo.listRoutes(trx, orgId, target));
 
   const ops: Op[] = [];
   const lines: CopyLine[] = [];
@@ -177,6 +180,10 @@ async function planPrices(trx: Tx, actor: Actor, source: string, target: string,
       }
       if (to !== null && !canPair) {
         lines.push({ status: 'skip', what, note: 'Only a super admin can set a new price by time of day.' });
+        continue;
+      }
+      if (o.channel === 'store' && !theirs.some((x) => x.variantId === o.variantId && x.channel === 'store') && !routedAtTarget.has(variants.get(o.variantId)!.menuItemId)) {
+        lines.push({ status: 'skip', what, note: `Needs a kitchen at ${targetName} first. Pick one for this item there, then copy again.` });
         continue;
       }
       ops.push({ op: 'offer', variantId: o.variantId, channel: o.channel, daypartId: to, row: o });
