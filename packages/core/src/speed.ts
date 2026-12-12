@@ -29,7 +29,22 @@ export interface SpeedProbe {
   emitted: boolean;
 }
 
-const G = globalThis as unknown as { __shareat_speed_resolver?: () => SpeedProbe | undefined };
+const G = globalThis as unknown as {
+  __shareat_speed_resolver?: () => SpeedProbe | undefined;
+  __shareat_speed_open?: SpeedProbe[];
+};
+
+/** Probes whose line has not been written yet, so `onRequestError` (which runs outside the request's React scope) can find its request's probe. Capped. */
+const OPEN_MAX = 500;
+function openProbes(): SpeedProbe[] {
+  return (G.__shareat_speed_open ??= []);
+}
+/** Register a probe whose line `emitSpeed` will write later (the app's `after()`). */
+export function trackProbe(p: SpeedProbe): void {
+  const open = openProbes();
+  open.push(p);
+  if (open.length > OPEN_MAX) open.splice(0, open.length - OPEN_MAX);
+}
 
 export function setSpeedResolver(fn: (() => SpeedProbe | undefined) | undefined): void {
   G.__shareat_speed_resolver = fn;
@@ -104,10 +119,30 @@ export function speedLine(p: SpeedProbe, ms: number): Record<string, string | nu
 export function emitSpeed(p: SpeedProbe): void {
   if (p.emitted) return;
   p.emitted = true;
+  const open = openProbes();
+  const at = open.indexOf(p);
+  if (at >= 0) open.splice(at, 1);
   logger.info(speedLine(p, performance.now() - p.start), 'speed');
 }
 
 /** A request that threw (from `onRequestError`): no probe is reachable there, so a bare line with no timing. */
+/**
+ * A request threw (`onRequestError`). ONE line per request: if its probe can be found (the current one, or the open probe for this route
+ * and kind), mark it `error` and let the `after()` line carry it, with the real timing. Only a request with no probe (it threw before
+ * the session gate, so no line is coming) gets the bare error line.
+ */
+export function noteRequestError(kind: SpeedKind, name: string): void {
+  const shape = routeShape(name);
+  const p =
+    currentProbe() ??
+    [...openProbes()].reverse().find((q) => q.kind === kind && (q.name === shape || q.name.startsWith(`${shape}#`)));
+  if (p && !p.emitted) {
+    p.outcome = 'error';
+    return;
+  }
+  emitSpeedError(kind, name);
+}
+
 export function emitSpeedError(kind: SpeedKind, name: string): void {
   logger.info(
     { speed: 1, kind, name: routeShape(name), ms: null, store: null, cred: null, outcome: 'error', stmts: 0, dbMs: 0 },

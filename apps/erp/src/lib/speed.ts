@@ -14,7 +14,7 @@ import { after } from 'next/server';
 import { headers } from 'next/headers';
 import { logger } from '@shareat/core/logger';
 import {
-  emitSpeed, markOutcome, newProbe, routeShape, setSpeedResolver, speedEnabled,
+  emitSpeed, markOutcome, newProbe, routeShape, setSpeedResolver, speedEnabled, trackProbe,
   type SpeedKind, type SpeedProbe,
 } from '@shareat/core/speed';
 import { requestMemo } from './request-memo';
@@ -46,6 +46,7 @@ export async function beginSpeed(returnTo?: string): Promise<SpeedProbe | null> 
     const name = actionId ? `${where}#${actionId.slice(0, 12)}` : where;
     const probe = newProbe(kind, name, null, null);
     slot.probe = probe;
+    trackProbe(probe);
     after(() => emitSpeed(probe));
     return probe;
   } catch (err) {

@@ -45,8 +45,8 @@ export async function register(): Promise<void> {
 }
 
 /**
- * T-703 R2: a render or an action that THREW gets one `speed` line with outcome `error` (no timing - the probe is not reachable
- * from here). Route and kind only: the error text, the request headers and the cookie are never read, so none can reach the log.
+ * T-703 R2: a render or an action that THREW is marked `error` on its own probe, so the one `after()` line says error (a request with no
+ * probe yet gets a bare error line). Route and kind only: the error text, the request headers and the cookie are never read, so none can reach the log.
  * `routeType` is 'render' | 'route' | 'action' | 'proxy'; routes and proxies are not pages or actions, so they are skipped.
  */
 export async function onRequestError(
@@ -58,5 +58,5 @@ export async function onRequestError(
   if (context.routeType !== 'render' && context.routeType !== 'action') return;
   const speed = await import('@shareat/core/speed');
   if (!speed.speedEnabled()) return;
-  speed.emitSpeedError(context.routeType === 'action' ? 'action' : 'page', context.routePath || request.path);
+  speed.noteRequestError(context.routeType === 'action' ? 'action' : 'page', context.routePath || request.path);
 }
