@@ -13,11 +13,11 @@ import { nextFreeTillNo, type loadTills } from './lib';
 export function TillsSection({ store, tills, returnTo }: { store: { id: string; name: string }; tills: Awaited<ReturnType<typeof loadTills>>; returnTo: string }) {
   const nextTillNo = nextFreeTillNo(tills.terminals.map((t) => t.terminalNo));
   return (
-    <section data-tills className="space-y-3 rounded-lg border border-surface-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section data-tills className="space-y-4 rounded-lg border border-surface-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-medium">Cash registers</h2>
         <FormModal trigger="+ Add cash register" title="Add a cash register" size="md">
-          <CheckedForm rules={POS_TILL_ADD_RULES} action={createTillAction} className="space-y-3 text-sm">
+          <CheckedForm rules={POS_TILL_ADD_RULES} action={createTillAction} className="space-y-4 text-sm">
             <input type="hidden" name="storeId" value={store.id} />
             <input type="hidden" name="returnTo" value={returnTo} />
             <FormGrid layout="fields">
@@ -44,7 +44,7 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {tills.terminals.map((t) => (
             <li key={t.id} className="flex flex-col gap-4 rounded-[20px] border border-surface-border bg-surface p-4">
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start justify-between gap-2">
                 <h3 className="text-base font-semibold text-ink">Cash register {t.terminalNo}</h3>
                 {t.pairingId ? <Badge tone="success" label="Tablet set" className="whitespace-nowrap shrink-0" /> : <Badge tone="warning" label="No tablet" className="whitespace-nowrap shrink-0" />}
               </div>
@@ -66,7 +66,7 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                   <Button type="submit" icon={null}>Set tablet</Button>
                 </form>
               </div>
-              <div className="space-y-2 border-t border-surface-border pt-3">
+              <div className="space-y-2 border-t border-surface-border pt-4">
                 <p className="text-xs font-medium text-muted">Receipt printer</p>
                 <div role="radiogroup" aria-label={`Paper for cash register ${t.terminalNo}`} className="flex flex-wrap gap-x-4">
                   {([58, 80] as const).map((mm) => (

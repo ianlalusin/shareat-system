@@ -59,7 +59,7 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
           <div className="order-2 lg:order-none">
             <Order view={view} sync={sp.ok ?? sp.error ?? ''} />
           </div>
-          <section className="order-4 space-y-3 lg:order-none" aria-labelledby="limits-h">
+          <section className="order-4 space-y-4 lg:order-none" aria-labelledby="limits-h">
             <h2 id="limits-h" className="text-lg font-semibold">
               Spending cap and limits
             </h2>
@@ -104,26 +104,26 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
           </section>
         </div>
         <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-8">
-          <section className="order-3 space-y-3 lg:order-none" aria-labelledby="providers-h">
+          <section className="order-3 space-y-4 lg:order-none" aria-labelledby="providers-h">
             <h2 id="providers-h" className="text-lg font-semibold">
               Providers and keys
             </h2>
             <p className="text-sm text-muted">Paste a key from the provider. It is encrypted before it is saved and never shown again: only its last 4 characters. To change a key, press Edit and paste a new one.</p>
-            <div className="space-y-3">
+            <div className="space-y-4">
               {view.providers.map((p) => (
                 <ProviderCard key={`${p.provider}:${p.updatedAt?.getTime() ?? 0}`} p={p} />
               ))}
             </div>
           </section>
 
-          <section className="order-5 space-y-3 lg:order-none" aria-labelledby="stores-h">
+          <section className="order-5 space-y-4 lg:order-none" aria-labelledby="stores-h">
             <h2 id="stores-h" className="text-lg font-semibold">
               Stores
             </h2>
             <p className="text-sm text-muted">Switch AI features off for one store. A store with no choice made is on.</p>
             <ul className="divide-y divide-surface-border rounded-2xl border border-surface-border">
               {view.stores.map((s) => (
-                <li key={s.storeId} className="flex flex-wrap items-center gap-3 p-3">
+                <li key={s.storeId} className="flex flex-wrap items-center gap-4 p-4">
                   <span className="min-w-0 flex-1 font-medium">{s.name}</span>
                   <Badge tone={s.enabled ? 'success' : 'closed'} label={s.enabled ? 'AI on' : 'AI off'} />
                   <form action={storeSwitchAction}>
@@ -147,12 +147,12 @@ function Usage({ view }: { view: AiHubView }) {
   const u = view.usage;
   const bar = Math.min(u.percent, 100);
   return (
-    <section className="space-y-3" aria-labelledby="usage-h">
+    <section className="space-y-4" aria-labelledby="usage-h">
       <h2 id="usage-h" className="text-lg font-semibold">
         This month
       </h2>
-      <Card className="space-y-3">
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <Card className="space-y-4">
+        <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
           <span className="text-2xl font-semibold tabular-nums">{peso(u.spentText)}</span>
           <span className="text-muted">
             of the {peso(u.capText)} cap ({u.percent}%)
@@ -183,7 +183,7 @@ function UsageList({ title, lines }: { title: string; lines: AiHubView['usage'][
       <h3 className="text-sm font-medium">{title}</h3>
       <ul className="mt-1 divide-y divide-surface-border text-sm">
         {lines.map((l) => (
-          <li key={l.label} className="flex flex-wrap items-baseline justify-between gap-x-3 py-1.5">
+          <li key={l.label} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2">
             <span className="min-w-0 break-words">{l.label}</span>
             <span className="tabular-nums text-muted">
               {l.calls} {l.calls === 1 ? 'call' : 'calls'} · {peso(l.costText)}
@@ -197,7 +197,7 @@ function UsageList({ title, lines }: { title: string; lines: AiHubView['usage'][
 
 function ProviderCard({ p }: { p: AiProviderView }) {
   return (
-    <Card className="space-y-3">
+    <Card className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-base font-medium">{p.label}</h3>
         {p.hasKey ? <Badge tone="success" label="Key saved" /> : <Badge tone="closed" label="No key yet" />}
@@ -233,7 +233,7 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
   const idle = view.models.filter((m) => !m.active && m.hasKey);
   const keyless = view.providers.filter((p) => !p.hasKey).map((p) => p.label);
   return (
-    <section className="space-y-3" aria-labelledby="order-h">
+    <section className="space-y-4" aria-labelledby="order-h">
       <h2 id="order-h" className="text-lg font-semibold">
         Fallback order
       </h2>
@@ -254,7 +254,7 @@ function Order({ view, sync }: { view: AiHubView; sync: string }) {
           ) : (
             <ul className="divide-y divide-surface-border">
               {idle.map((m) => (
-                <li key={`${m.provider}/${m.model}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+                <li key={`${m.provider}/${m.model}`} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
                   <div className="min-w-0 flex-1 basis-48">
                     <p className="font-medium">{m.label}</p>
                     <p className="text-sm text-muted">

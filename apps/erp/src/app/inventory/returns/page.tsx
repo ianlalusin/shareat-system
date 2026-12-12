@@ -156,7 +156,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
           <h2 className="text-sm font-medium">Spendable supplier credit</h2>
           <ul className="mt-2 text-sm">
             {[...credits.entries()].map(([supplierId, balance]) => (
-              <li key={supplierId} className="flex items-center justify-between gap-3 py-1">
+              <li key={supplierId} className="flex items-center justify-between gap-2 py-1">
                 <span>{supplierName.get(supplierId) ?? supplierId}: ₱{balance}</span>
                 <CheckedForm rules={INVENTORY_REFUND_RULES} action={refundCreditAction} className="flex min-w-0 flex-1 items-center justify-end gap-2">
                   <input type="hidden" name="storeId" value={storeId} />
@@ -205,7 +205,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
             cell: (l) =>
               l.location_id ? (
                 <FormModal trigger="Return" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Return ${l.item_name}`} title={`Return ${l.item_name} to ${l.supplier_name}`} size="sm">
-                  <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-3">
+                  <CheckedForm rules={INVENTORY_RETURN_RULES} action={recordReturnAction} className="space-y-4">
                     <input type="hidden" name="storeId" value={storeId} />
                     <input type="hidden" name="supplierId" value={l.supplier_id} />
                     <input type="hidden" name="deliveryId" value={l.delivery_id} />

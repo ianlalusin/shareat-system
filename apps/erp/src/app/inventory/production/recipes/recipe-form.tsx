@@ -71,7 +71,7 @@ export function RecipeFields({
         <fieldset>
           <legend className="block text-sm font-medium text-neutral-700 dark:text-neutral-300">Made at</legend>
           <p className="text-sm text-neutral-600 dark:text-neutral-400">Leave empty to let every store make it.</p>
-          <div className="mt-1 flex flex-wrap gap-x-6">
+          <div className="mt-1 flex flex-wrap gap-x-4">
             {stores.map((s) => (
               <Checkbox key={s.id} name="storeId" value={s.id} defaultChecked={storeIds.includes(s.id)} label={s.name} />
             ))}

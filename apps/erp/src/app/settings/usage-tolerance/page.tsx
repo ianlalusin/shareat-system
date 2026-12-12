@@ -27,7 +27,7 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
   return (
     <Page
       density="table"
-      className="space-y-6"
+      className="space-y-4"
       title="Usage tolerance"
       description={
         <>
@@ -41,7 +41,7 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
 
       <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 className="text-sm font-medium">Whole business: {percentOf(view.org)}</h2>
-        <CheckedForm rules={SETTINGS_ORG_TOLERANCE_RULES} action={setOrgUsageToleranceAction} className="mt-3 flex flex-col items-start gap-3">
+        <CheckedForm rules={SETTINGS_ORG_TOLERANCE_RULES} action={setOrgUsageToleranceAction} className="mt-4 flex flex-col items-start gap-4">
           <Field label="Allowed difference (type 0.10 for 10%)" rule={SETTINGS_ORG_TOLERANCE_RULES.tolerance} className="w-full text-sm sm:max-w-sm">
             <Input
               {...nativeAttrs(SETTINGS_ORG_TOLERANCE_RULES.tolerance)}
@@ -57,7 +57,7 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
       </section>
 
       <section className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-sm font-medium">One item&apos;s own tolerance</h2>
           </div>
@@ -68,7 +68,7 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
             size="md"
           >
             <CheckedForm rules={SETTINGS_ITEM_TOLERANCE_RULES} action={setItemUsageToleranceAction}>
-              <div className="flex flex-wrap items-end gap-3">
+              <div className="flex flex-wrap items-end gap-4">
                 <label className="text-sm">
                   <span className="block text-neutral-600 dark:text-neutral-400">Item</span>
                   <Select name="itemId" defaultValue={view.items[0]?.id}>
@@ -97,7 +97,7 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
           </FormModal>
         </div>
         {overridden.length > 0 && (
-          <ul className="mt-3 space-y-1 text-sm text-neutral-700 dark:text-neutral-300">
+          <ul className="mt-4 space-y-1 text-sm text-neutral-700 dark:text-neutral-300">
             {overridden.map((i) => (
               <li key={i.id}>
                 {i.name}: {percentOf(i.override!)}

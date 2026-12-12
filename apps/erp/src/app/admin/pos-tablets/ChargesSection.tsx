@@ -11,8 +11,8 @@ import { chargeText, type ChargeOptionView } from './lib';
 export function ChargesSection({ store, rows, canManage }: { store: { id: string; name: string }; rows: { option: ChargeOptionView; on: boolean }[]; canManage: boolean }) {
   const onCount = rows.filter((r) => r.on).length;
   return (
-    <section data-charges className="space-y-3 rounded-lg border border-surface-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section data-charges className="space-y-4 rounded-lg border border-surface-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-medium">
           Charges at {store.name}{' '}
           <span className="ml-1 inline-flex rounded-full bg-canvas px-2 py-0.5 text-xs font-normal text-muted">

@@ -29,7 +29,7 @@ export default async function PriceListsPage({
 
   return (
     <Page density="table">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1 basis-[16rem]">
           <Link data-screen-return href="/customers" className={NAV_LINK}>
             Customers
@@ -44,7 +44,7 @@ export default async function PriceListsPage({
         </div>
         {/* T-448: the add form opens from the header instead of sitting under the list. */}
         <FormModal trigger="+ New price list" title="New price list" size="sm">
-          <CheckedForm rules={PRICE_LIST_ADD_RULES} action={createPriceListAction} className="space-y-3">
+          <CheckedForm rules={PRICE_LIST_ADD_RULES} action={createPriceListAction} className="space-y-4">
             <FormGrid layout="fields">
               <Field width="name" label="Name" rule={PRICE_LIST_ADD_RULES.name}>
                 <Input {...nativeAttrs(PRICE_LIST_ADD_RULES.name)} placeholder="Wholesale — meat" className="w-full" />
@@ -67,7 +67,7 @@ export default async function PriceListsPage({
       {lists.length > 0 ? (
         <CardGrid min="sm">
           {lists.map((l) => (
-            <div key={l.id} className="rounded-lg border border-neutral-200 px-4 py-3 dark:border-neutral-800">
+            <div key={l.id} className="rounded-lg border border-neutral-200 px-4 py-4 dark:border-neutral-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                   href={`/customers/price-lists/${l.id}`}

@@ -66,8 +66,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const view = setupView(identity);
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-6 sm:p-8">
-      <div className="space-y-6">
+    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-4 sm:p-8">
+      <div className="space-y-4">
         <div>
           <h1 className="text-2xl font-semibold">Set up Shareat System</h1>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
@@ -137,7 +137,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
               placeholder="••••••"
               // Touch-first, and copied from `sign-in/page.tsx:79-90` on purpose: this is the same
               // credential, typed on the same tablet, and it should not look like a different one.
-              className="rounded-[10px] border border-field-border bg-field px-3 py-3 text-center text-2xl tracking-[0.5em] tabular-nums text-ink"
+              className="rounded-[10px] border border-field-border bg-field px-4 py-4 text-center text-2xl tracking-[0.5em] tabular-nums text-ink"
             />
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
               Choose it now — this is what signs you in at the store terminal. It is never shown

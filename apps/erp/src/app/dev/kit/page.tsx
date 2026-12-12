@@ -12,7 +12,7 @@ export default async function DevKitPage() {
   const { refusal } = await requirePageAccess('/dev/kit');
   if (refusal) return refusal;
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <KitDemo />
     </Page>
   );

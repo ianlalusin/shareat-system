@@ -75,13 +75,13 @@ export function ArAgingReconciliationIndicator({
 function Row({ row }: { row: ArAgingTableRow }) {
   return (
     <tr className="border-t border-neutral-200 dark:border-neutral-800">
-      <td className="px-3 py-1.5">{row.customerName}</td>
-      <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.current)}</td>
-      <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d1to30)}</td>
-      <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d31to60)}</td>
-      <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d61to90)}</td>
-      <td className="px-3 py-1.5 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d90plus)}</td>
-      <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{formatMoney(row.total)}</td>
+      <td className="px-2 py-2">{row.customerName}</td>
+      <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.current)}</td>
+      <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d1to30)}</td>
+      <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d31to60)}</td>
+      <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d61to90)}</td>
+      <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">{formatMoney(row.d90plus)}</td>
+      <td className="px-2 py-2 text-right font-semibold tabular-nums">{formatMoney(row.total)}</td>
     </tr>
   );
 }
@@ -92,13 +92,13 @@ export function ArAgingTable({ rows, totals }: { rows: ArAgingTableRow[]; totals
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500 dark:bg-neutral-900">
-            <th className="px-3 py-2 font-medium">Customer</th>
-            <th className="px-3 py-2 text-right font-medium">Current</th>
-            <th className="px-3 py-2 text-right font-medium">1-30 days</th>
-            <th className="px-3 py-2 text-right font-medium">31-60 days</th>
-            <th className="px-3 py-2 text-right font-medium">61-90 days</th>
-            <th className="px-3 py-2 text-right font-medium">90+ days</th>
-            <th className="px-3 py-2 text-right font-medium">Total</th>
+            <th className="px-2 py-2 font-medium">Customer</th>
+            <th className="px-2 py-2 text-right font-medium">Current</th>
+            <th className="px-2 py-2 text-right font-medium">1-30 days</th>
+            <th className="px-2 py-2 text-right font-medium">31-60 days</th>
+            <th className="px-2 py-2 text-right font-medium">61-90 days</th>
+            <th className="px-2 py-2 text-right font-medium">90+ days</th>
+            <th className="px-2 py-2 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -106,13 +106,13 @@ export function ArAgingTable({ rows, totals }: { rows: ArAgingTableRow[]; totals
             <Row key={row.customerId} row={row} />
           ))}
           <tr className="border-t-2 border-neutral-300 bg-neutral-50 font-semibold dark:border-neutral-700 dark:bg-neutral-900">
-            <td className="px-3 py-2">Total</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totals.current)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totals.d1to30)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totals.d31to60)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totals.d61to90)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totals.d90plus)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{formatMoney(totals.total)}</td>
+            <td className="px-2 py-2">Total</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totals.current)}</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totals.d1to30)}</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totals.d31to60)}</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totals.d61to90)}</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totals.d90plus)}</td>
+            <td className="px-2 py-2 text-right tabular-nums">{formatMoney(totals.total)}</td>
           </tr>
         </tbody>
       </table>

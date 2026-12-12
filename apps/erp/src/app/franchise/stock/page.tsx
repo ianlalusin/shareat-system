@@ -26,7 +26,7 @@ export default async function FranchiseStockPage({ searchParams }: { searchParam
   const chosen = franchisees.find((f) => f.franchiseeOrgId === asked) ?? franchisees[0];
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div>
         <h1 className="text-2xl font-semibold">Franchise stock</h1>
         <PageDescription className="mt-1">

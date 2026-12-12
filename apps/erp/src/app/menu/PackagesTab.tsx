@@ -37,7 +37,7 @@ function controls(data: OnePageData, p: PackageRow, flipLock: string | null, def
     {
       key: 'price',
       node: (
-        <div className={`flex flex-wrap items-start gap-x-3 gap-y-1 ${cell(2)}`}>
+        <div className={`flex flex-wrap items-start gap-x-4 gap-y-1 ${cell(2)}`}>
           {p.slots.map((s, i) => (
             <PriceCell key={s.daypartId ?? 'all'} storeId={data.storeId} variantId={p.variantId} slots={p.slots} slotIndex={i} lockedBecause={priceLock(data, p) ?? (p.isBundle ? 'A bundle is priced in Edit.' : p.on ? null : 'It is off here. Switch it on, or open Edit to price it.')} />
           ))}

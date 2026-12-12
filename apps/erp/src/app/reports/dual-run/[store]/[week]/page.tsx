@@ -141,7 +141,7 @@ export default async function DualRunWeekPage({
       {view.lines.length === 0 ? <EmptyState message="This report has no lines." /> : null}
 
       {[...groups.entries()].map(([kind, lines]) => (
-        <section key={kind} className="flex flex-col gap-3">
+        <section key={kind} className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">{KIND_TITLE[kind] ?? kind}</h2>
           {lines.map((l) => (
             <article key={`${l.kind}|${l.lineKey}`} className="rounded-lg border border-surface-border bg-surface p-4 text-sm">
@@ -172,7 +172,7 @@ export default async function DualRunWeekPage({
               <p className="mt-2 text-xs text-muted">{l.autoReason ?? l.meaning}</p>
 
               {l.reCheck ? (
-                <p className="mt-2 rounded-md bg-warning-soft px-3 py-2 text-xs text-warning-ink">
+                <p className="mt-2 rounded-md bg-warning-soft px-2 py-2 text-xs text-warning-ink">
                   Re-check: the amount changed since the last disposition, so it no longer applies.
                 </p>
               ) : null}
@@ -205,7 +205,7 @@ export default async function DualRunWeekPage({
               ) : null}
 
               {canRecord && view.report.isCurrent && l.dispositionable ? (
-                <CheckedForm rules={REPORTS_DUAL_RUN_DISPOSITION_RULES} action={recordDualRunDispositionAction} className="mt-3 flex flex-col gap-2 border-t border-surface-border pt-3">
+                <CheckedForm rules={REPORTS_DUAL_RUN_DISPOSITION_RULES} action={recordDualRunDispositionAction} className="mt-4 flex flex-col gap-2 border-t border-surface-border pt-4">
                   <input type="hidden" name="storeId" value={view.store.id} />
                   <input type="hidden" name="weekStart" value={view.report.weekStart} />
                   <input type="hidden" name="kind" value={l.kind} />

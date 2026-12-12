@@ -46,7 +46,7 @@ export const metadata = { title: 'Branch order — Shareat System' };
 export const dynamic = 'force-dynamic';
 
 const LABEL = 'flex flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400';
-const PANEL = 'space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
+const PANEL = 'space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800';
 
 const REASON_LABEL: Record<string, string> = {
   not_received: 'Not received',
@@ -200,7 +200,7 @@ export default async function BranchOrderPage({
       </StatusHero>
 
       {/* ---- The lines ------------------------------------------------------------------------ */}
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div className="flex items-baseline justify-between">
           <h2 className="font-medium">Lines</h2>
           <span className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -211,12 +211,12 @@ export default async function BranchOrderPage({
         {lines.length === 0 && <p className="text-sm text-neutral-500">Nothing on this order yet.</p>}
 
         {receiving ? (
-          <CheckedForm id="receive-order-form" rules={COMMISSARY_RECEIVE_RULES} action={receiveOrderAction} className="space-y-3">
+          <CheckedForm id="receive-order-form" rules={COMMISSARY_RECEIVE_RULES} action={receiveOrderAction} className="space-y-4">
             <input type="hidden" name="orderId" value={order.id} />
             {lines.map((l) => (
               <LineCard key={l.id} line={l} view={view} branchSide={branchSide} commissarySide={commissarySide} receiving typedUpdate={typedFor(sp, COMMISSARY_LINE_UPDATE, l.id, actor.personId)} typedFulfil={typedFor(sp, COMMISSARY_LINE_FULFIL, l.id, actor.personId)} />
             ))}
-            <div className="flex flex-wrap items-end gap-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+            <div className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
               <div className="grow">
                 <h3 className="font-medium">Confirm receipt</h3>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -251,7 +251,7 @@ export default async function BranchOrderPage({
       {/* ---- The ordering store's controls ------------------------------------------------------------ */}
       {draft && branchSide && (
         <section className={PANEL}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <h2 className="font-medium">Add a line</h2>
             <FormModal trigger="+ Add line" title="Add a line to this order" size="lg">
           <CheckedForm rules={COMMISSARY_ORDER_LINE_RULES} action={addLineAction} className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_7rem_auto] sm:items-end">
@@ -278,7 +278,7 @@ export default async function BranchOrderPage({
           </CheckedForm>
             </FormModal>
           </div>
-          <div className="flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
+          <div className="flex flex-wrap items-end gap-4 border-t border-neutral-200 pt-4 dark:border-neutral-800">
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
               A line that is not mapped, or has no expense category, blocks submitting. Fix those under{' '}
               <Link href={`/commissary/catalogue?commissary=${commissary.id}&branch=${branch.id}`} className="underline underline-offset-4">
@@ -297,7 +297,7 @@ export default async function BranchOrderPage({
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Accepting copies every asked quantity into the packing list; you adjust from there. Nothing posts.
           </p>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-4">
             <RejectForm orderId={order.id} />
           </div>
         </section>
@@ -370,7 +370,7 @@ export default async function BranchOrderPage({
 
       {packing && commissarySide && (
         <section className={PANEL}>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-wrap items-end gap-4">
             <span className="text-xs text-neutral-500 dark:text-neutral-400">
               {stage === 'accepted'
                 ? 'Ready means the list is final — after it the order can only be dispatched or rejected.'
@@ -383,7 +383,7 @@ export default async function BranchOrderPage({
 
       {/* ---- Withdraw / void ------------------------------------------------------------------ */}
       {((draft || stage === 'submitted' || packing) && (branchSide || commissarySide)) && (
-        <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-3">
+        <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
           <Field label={branchSide ? 'Withdraw this order — say why' : 'Cancel this order — say why'} className={`${LABEL} min-w-[14rem] flex-1`} rule={COMMISSARY_WITHDRAW_RULES.reason}>
             <Input {...nativeAttrs(COMMISSARY_WITHDRAW_RULES.reason)} placeholder="reason" className="w-full" />
@@ -395,7 +395,7 @@ export default async function BranchOrderPage({
         </CheckedForm>
       )}
       {stage === 'dispatched' && commissarySide && !receiving && (
-        <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-3">
+        <CheckedForm rules={COMMISSARY_WITHDRAW_RULES} action={withdrawOrderAction} className="flex flex-wrap items-end gap-4">
           <input type="hidden" name="orderId" value={order.id} />
           <Field label="Void the dispatch — say why" className={`${LABEL} min-w-[14rem] flex-1`} rule={COMMISSARY_WITHDRAW_RULES.reason}>
             <Input {...nativeAttrs(COMMISSARY_WITHDRAW_RULES.reason)} placeholder="truck never left" className="w-full" />
@@ -413,7 +413,7 @@ export default async function BranchOrderPage({
 
       {/* ---- The facts ------------------------------------------------------------------------ */}
       {(stage === 'dispatched' || stage === 'received' || stage === 'rejected' || stage === 'cancelled' || order.acceptedAt) && (
-        <dl className="grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
+        <dl className="grid gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
           <dt className="text-neutral-500 dark:text-neutral-400">Accepted</dt>
           <dd>{when(order.acceptedAt)}</dd>
           <dt className="text-neutral-500 dark:text-neutral-400">Ready</dt>
@@ -453,10 +453,10 @@ export default async function BranchOrderPage({
         <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
           Proposals, decisions and rejections are written here automatically. Nothing on the thread can be edited.
         </p>
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 space-y-2">
           {messages.length === 0 && <li className="text-sm text-neutral-500">Nothing said about this order yet.</li>}
           {messages.map((m) => (
-            <li key={m.id} className="rounded-lg border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+            <li key={m.id} className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
               <div className="text-xs text-neutral-500">
                 {authors.get(m.authorId) ?? 'Someone'} · {when(m.createdAt)}
               </div>
@@ -524,7 +524,7 @@ function LineCard({
 
   return (
     <div
-      className={`rounded-lg border p-3 text-sm ${
+      className={`rounded-lg border p-4 text-sm ${
         declined
           ? 'border-neutral-200 opacity-60 dark:border-neutral-800'
           : pending
@@ -538,7 +538,7 @@ function LineCard({
         </Link>
         <span className="font-mono text-xs text-neutral-500">{l.itemCode}</span>
         {l.origin === 'commissary_added' && (
-          <span className="rounded bg-warning-soft px-1.5 py-0.5 text-xs text-warning-ink">
+          <span className="rounded bg-warning-soft px-2 py-0.5 text-xs text-warning-ink">
             proposed by the commissary ·{' '}
             {pending ? 'awaiting the ordering store' : l.approval === 'approved' ? 'approved' : 'declined'}
           </span>
@@ -573,7 +573,7 @@ function LineCard({
       </dl>
 
       {editAsk && (
-        <div className="mt-3 flex flex-wrap items-end gap-2">
+        <div className="mt-4 flex flex-wrap items-end gap-2">
           <div className="min-w-[14rem] flex-1">
             <EditableRecord action={updateLineAction} rules={COMMISSARY_LINE_EDIT_RULES} label={`${l.itemName} line`} hidden={{ orderId: order.id, lineId: l.id }} typed={typedUpdate}>
               <FormGrid>
@@ -594,7 +594,7 @@ function LineCard({
       )}
 
       {editPack && (
-        <div className="mt-3">
+        <div className="mt-4">
           {packed !== null ? (
             <EditableRecord action={fulfilLineAction} rules={COMMISSARY_LINE_EDIT_RULES} label={`${l.itemName} packing`} hidden={{ orderId: order.id, lineId: l.id }} typed={typedFulfil}>
               <FormGrid>
@@ -640,7 +640,7 @@ function LineCard({
                 </Select>
               </label>
             </FormGrid>
-              <Button type="submit" variant="secondary" className="mt-3">
+              <Button type="submit" variant="secondary" className="mt-4">
                 Save
               </Button>
             </CheckedForm>
@@ -649,7 +649,7 @@ function LineCard({
       )}
 
       {pending && (stage === 'accepted' || stage === 'ready') && branchSide && (
-        <form action={decideLineAction} className="mt-3 flex flex-wrap items-center gap-2">
+        <form action={decideLineAction} className="mt-4 flex flex-wrap items-center gap-2">
           <input type="hidden" name="orderId" value={order.id} />
           <input type="hidden" name="lineId" value={l.id} />
           <span className="text-xs text-neutral-600 dark:text-neutral-400">The commissary proposes this. Your answer:</span>
@@ -663,7 +663,7 @@ function LineCard({
       )}
 
       {receiving && !declined && packed !== null && compareQuantity(quantity(packed), ZERO_QUANTITY) > 0 && !l.isLedgerOnly && (
-        <div className="mt-3 flex flex-wrap items-end gap-2">
+        <div className="mt-4 flex flex-wrap items-end gap-2">
           <input type="hidden" name="lineId" value={l.id} />
           <label className={`${LABEL} min-w-[7rem] flex-1`}>
             Signed for ({l.unit})

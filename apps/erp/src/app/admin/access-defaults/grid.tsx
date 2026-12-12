@@ -169,9 +169,9 @@ export function DesktopGrid({
         <GridColgroup positionCount={positions.length} />
         <thead className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
           <tr>
-            <th className="px-3 py-2 font-medium">Capability</th>
+            <th className="px-4 py-2 font-medium">Capability</th>
             {positions.map((p) => (
-              <th key={p.id} className="px-3 py-2 font-medium">
+              <th key={p.id} className="px-4 py-2 font-medium">
                 {p.name}
                 {!p.isCanonical && <span className="ml-1 text-xs text-neutral-500 dark:text-neutral-400">(this store)</span>}
                 <span className="block text-xs font-normal text-neutral-500 dark:text-neutral-400">
@@ -202,7 +202,7 @@ export function DesktopGrid({
         (group) =>
           group.areas.length > 0 && (
             <details key={group.scope} open className="border-t border-surface-border bg-surface">
-              <summary className="cursor-pointer px-3 py-1.5 text-xs text-ink">
+              <summary className="cursor-pointer px-4 py-2 text-xs text-ink">
                 <span className="font-medium uppercase tracking-wide">{SCOPE_TITLE[group.scope] ?? group.scope}</span> ·{' '}
                 {group.areas.reduce((n, a) => n + a.capabilities.length, 0)} · {group.note}
               </summary>
@@ -212,7 +212,7 @@ export function DesktopGrid({
                   open={openCapability != null && area.capabilities.some((c) => c.capability === openCapability)}
                   className="border-t border-surface-border"
                 >
-                  <summary className="cursor-pointer px-3 py-1.5 text-xs text-ink">
+                  <summary className="cursor-pointer px-4 py-2 text-xs text-ink">
                     <span className="font-medium">{area.label}</span> · {area.capabilities.length}
                     <OnByPosition positions={positions} capabilities={area.capabilities} activeDefaults={activeDefaults} />
                   </summary>
@@ -220,9 +220,9 @@ export function DesktopGrid({
                     <GridColgroup positionCount={positions.length} />
                     <thead className="border-b border-surface-border bg-surface text-left text-ink">
                       <tr>
-                        <th className="px-3 py-2 font-medium">Capability</th>
+                        <th className="px-4 py-2 font-medium">Capability</th>
                         {positions.map((p) => (
-                          <th key={p.id} className="px-3 py-2 font-medium">
+                          <th key={p.id} className="px-4 py-2 font-medium">
                             {p.name}
                             {!p.isCanonical && <span className="ml-1 text-xs text-ink/60">(this store)</span>}
                           </th>
@@ -232,13 +232,13 @@ export function DesktopGrid({
                     <tbody>
                       {area.capabilities.map((cell) => (
                         <tr key={cell.capability} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                          <td className="px-3 py-2 text-xs">
+                          <td className="px-4 py-2 text-xs">
                             <span>{capabilityTitle(cell.capability)}</span>
                             <span className="block font-mono text-xs text-neutral-500 dark:text-neutral-400">
                               {cell.capability}
                             </span>
                             {cell.inherited && (
-                              <span className="ml-2 rounded bg-neutral-100 px-1.5 py-0.5 text-xs font-sans text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
+                              <span className="ml-2 rounded bg-neutral-100 px-2 py-0.5 text-xs font-sans text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
                                 inherited
                               </span>
                             )}
@@ -247,7 +247,7 @@ export function DesktopGrid({
                             const active = activeDefaults.get(p.id)?.has(cell.capability) ?? false;
                             const disclosure = active ? null : overlapDisclosure(overlapCounts.get(p.id)?.get(cell.capability) ?? 0);
                             return (
-                              <td key={p.id} className="px-2 py-1.5">
+                              <td key={p.id} className="px-2 py-2">
                                 {cell.inherited ? (
                                   <InheritedBadge />
                                 ) : (
@@ -304,29 +304,29 @@ export function MobileSections({
   openPositionId?: string;
 }) {
   return (
-    <div className="space-y-3 md:hidden">
+    <div className="space-y-4 md:hidden">
       {positions.map((p, i) => (
         <details
           key={p.id}
           open={openPositionId != null ? p.id === openPositionId : i === 0}
           className="rounded-lg border border-neutral-200 dark:border-neutral-800"
         >
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+          <summary className="cursor-pointer px-4 py-4 text-sm font-medium">
             {p.name}
             {!p.isCanonical && <span className="ml-1 text-xs text-neutral-500 dark:text-neutral-400">(this store)</span>}
             <span className="ml-2 text-xs font-normal text-neutral-500 dark:text-neutral-400">
               {p.holderCount} holder{p.holderCount === 1 ? '' : 's'}
             </span>
           </summary>
-          <div className="space-y-2 border-t border-neutral-200 p-3 dark:border-neutral-800">
+          <div className="space-y-2 border-t border-neutral-200 p-4 dark:border-neutral-800">
             {groups.map(
               (group) =>
                 group.areas.length > 0 && (
                   <details key={group.scope} open className="rounded-lg border border-surface-border bg-surface">
-                    <summary className="cursor-pointer px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink">
+                    <summary className="cursor-pointer px-4 py-2 text-xs font-medium uppercase tracking-wide text-ink">
                       {SCOPE_TITLE[group.scope] ?? group.scope}
                     </summary>
-                    <p className="px-3 pb-2 text-xs text-ink/70">{group.note}</p>
+                    <p className="px-4 pb-2 text-xs text-ink/70">{group.note}</p>
                     <div className="space-y-2 border-t border-surface-border p-2">
                       {group.areas.map((area) => {
                         const on = areaOnCount(area.capabilities, activeDefaults.get(p.id));
@@ -336,7 +336,7 @@ export function MobileSections({
                           area.capabilities.some((c) => c.capability === openCapability);
                         return (
                           <details key={area.area} open={isOpenArea} className="rounded-lg border border-surface-border">
-                            <summary className="cursor-pointer px-3 py-2 text-xs text-ink">
+                            <summary className="cursor-pointer px-4 py-2 text-xs text-ink">
                               <span className="font-medium">{area.label}</span> · {on}/{area.capabilities.length} on
                             </summary>
                             <div className="space-y-2 border-t border-surface-border p-2">
@@ -344,8 +344,8 @@ export function MobileSections({
                                 const active = activeDefaults.get(p.id)?.has(cell.capability) ?? false;
                                 const disclosure = active ? null : overlapDisclosure(overlapCounts.get(p.id)?.get(cell.capability) ?? 0);
                                 return (
-                                  <div key={cell.capability} className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
-                                    <div className="flex items-center justify-between gap-3">
+                                  <div key={cell.capability} className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+                                    <div className="flex items-center justify-between gap-2">
                                       <span className="min-w-0 text-xs">
                                         <span>{capabilityTitle(cell.capability)}</span>
                                         {cell.inherited && (

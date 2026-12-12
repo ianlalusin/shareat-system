@@ -99,7 +99,7 @@ export default async function ExpenseCategoriesSettingsPage({
       title="Expense categories"
       actions={
       <FormModal trigger="+ Add category" title="Add a category" size="md">
-        <CheckedForm rules={SETTINGS_EXPENSE_CATEGORY_RULES} action={createCategoryAction} className="space-y-3 text-sm">
+        <CheckedForm rules={SETTINGS_EXPENSE_CATEGORY_RULES} action={createCategoryAction} className="space-y-4 text-sm">
           <FormGrid layout="fields">
             <Field label="Name" width="name" rule={SETTINGS_EXPENSE_CATEGORY_RULES.category}>
               <Input {...nativeAttrs(SETTINGS_EXPENSE_CATEGORY_RULES.category)} placeholder="Scooter rental" className="w-full" />
@@ -212,7 +212,7 @@ export default async function ExpenseCategoriesSettingsPage({
                     {subs.length > 0 && (
                     <details className="text-xs" open={subs.some((x) => typedFor(sp, EXPENSE_SUBCATEGORY_RENAME, x.id, actor.personId) !== null)}>
                       <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted md:min-h-8">{subs.length} {subs.length === 1 ? 'sub-category' : 'sub-categories'}</summary>
-                      <div className="space-y-1 border-l border-surface-border pb-2 pl-3">
+                      <div className="space-y-1 border-l border-surface-border pb-2 pl-4">
                         {subs.map((s) => (
                           <div key={s.id} className={`flex flex-wrap items-center gap-2 text-xs ${s.isActive ? '' : 'opacity-60'}`}>
                             <span>{s.name}{!s.isActive ? ' (retired)' : ''}</span>
@@ -233,7 +233,7 @@ export default async function ExpenseCategoriesSettingsPage({
                           </div>
                         ))}
                         <FormModal trigger="+ Sub-category" triggerIcon={null} triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
-                          <form action={createSubcategoryAction} className="space-y-3">
+                          <form action={createSubcategoryAction} className="space-y-4">
                             <input type="hidden" name="categoryId" value={c.id} />
                             <FormGrid layout="fields">
                               <Field label="Name" width="name">
@@ -348,7 +348,7 @@ export default async function ExpenseCategoriesSettingsPage({
                     key: 'account',
                     node: (
                       <FormModal trigger="Set account" triggerLabel={`Set account for ${c.category}`} title={`Set account for ${c.category}`} size="sm">
-                        <form action={setCategoryAccountAction} className="space-y-3">
+                        <form action={setCategoryAccountAction} className="space-y-4">
                           <input type="hidden" name="categoryId" value={c.id} />
                           <input type="hidden" name="categoryLabel" value={c.category} />
                           <FormGrid layout="fields">
@@ -385,7 +385,7 @@ export default async function ExpenseCategoriesSettingsPage({
                     key: 'sub',
                     node: (
                       <FormModal trigger="+ Sub-category" triggerIcon={null} triggerVariant="ghost" title={`Add a sub-category to ${c.category}`} size="sm">
-                        <form action={createSubcategoryAction} className="space-y-3">
+                        <form action={createSubcategoryAction} className="space-y-4">
                           <input type="hidden" name="categoryId" value={c.id} />
                           <FormGrid layout="fields">
                             <Field label="Name" width="name">

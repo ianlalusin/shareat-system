@@ -83,10 +83,10 @@ export default async function PrepaidItemPage({
       <DetailLayout
         summary={
           /* ── The three figures ──────────────────────────────────────────────────────── */
-          <section className="space-y-3">
+          <section className="space-y-4">
             {/* ⚠️ `min-[1440px]:grid-cols-1`: `sm` is a VIEWPORT query, so without it these tiles
                 stay three-across inside a 320px rail. T-240 §3.5. */}
-            <div className="grid gap-3 sm:grid-cols-3 min-[1440px]:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-3 min-[1440px]:grid-cols-1">
               <Figure label="Cost" value={peso(item.totalCost)} />
               <Figure label="Released so far" value={peso(item.amortised)} />
               <Figure label="Still unused" value={peso(item.remaining)} emphasis />
@@ -98,7 +98,7 @@ export default async function PrepaidItemPage({
       {/* ── The review, when the term was guessed ────────────────────────────────────── */}
       {item.needsReview && active && (
         <Banner tone="warning">
-        <section className="space-y-3">
+        <section className="space-y-4">
           <div className="text-sm">
             <strong className="font-medium">This term was a guess.</strong> The amount and date came
             off the invoice — only a person can say how long the cover actually runs. Confirm it or
@@ -117,9 +117,9 @@ export default async function PrepaidItemPage({
             )}
           </div>
           <FormModal trigger="Confirm term" title="Confirm the term" size="md">
-          <CheckedForm rules={PREPAID_TERM_RULES} action={confirmTermAction} className="space-y-3">
+          <CheckedForm rules={PREPAID_TERM_RULES} action={confirmTermAction} className="space-y-4">
             <input type="hidden" name="prepaidItemId" value={item.id} />
-            <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-wrap items-end gap-4">
             <Field label="Starts" rule={PREPAID_TERM_RULES.coverageStartDate} tone="warning">
               <Input
                 type="date"
@@ -148,8 +148,8 @@ export default async function PrepaidItemPage({
       )}
 
       {/* ── The schedule ─────────────────────────────────────────────────────────────── */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Schedule</h2>
           {active && (
             <CheckedForm rules={PREPAID_RELEASE_RULES} action={amortiseAction} className="flex flex-wrap items-end gap-2 gap-y-2">
@@ -181,11 +181,11 @@ export default async function PrepaidItemPage({
           <table className="w-full min-w-[560px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Month</th>
-                <th className="px-3 py-2 font-medium">Posts on</th>
-                <th className="px-3 py-2 text-right font-medium">Amount</th>
-                <th className="px-3 py-2 font-medium">State</th>
-                <th className="px-3 py-2" />
+                <th className="px-4 py-2 font-medium">Month</th>
+                <th className="px-4 py-2 font-medium">Posts on</th>
+                <th className="px-4 py-2 text-right font-medium">Amount</th>
+                <th className="px-4 py-2 font-medium">State</th>
+                <th className="px-4 py-2" />
               </tr>
             </thead>
             <tbody>
@@ -194,17 +194,17 @@ export default async function PrepaidItemPage({
                   key={p.period}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                 >
-                  <td className="px-3 py-2">{monthName(p.period)}</td>
-                  <td className="px-3 py-2 text-neutral-500 dark:text-neutral-400">{formatBusinessDayLong(p.entryDate)}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(p.amount)}</td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className="px-4 py-2">{monthName(p.period)}</td>
+                  <td className="px-4 py-2 text-neutral-500 dark:text-neutral-400">{formatBusinessDayLong(p.entryDate)}</td>
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(p.amount)}</td>
+                  <td className="px-4 py-2 text-xs">
                     {p.posted ? (
                       <span className="text-success">Released</span>
                     ) : (
                       <span className="text-neutral-500 dark:text-neutral-400">Not yet</span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-4 py-2 text-right">
                     {/*
                       ⭐ REVERSING ONE MONTH — v1 cannot do this at all.
 
@@ -318,7 +318,7 @@ export default async function PrepaidItemPage({
 
 // Kept raw: t343-s5-5w-number-boxes.test.ts reads this box's `<input` source text.
 const INPUT =
-  'w-full rounded-[10px] border border-field-border bg-field px-3 py-2 min-h-11 text-sm text-ink';
+  'w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink';
 
 function Figure({
   label,
@@ -330,7 +330,7 @@ function Figure({
   emphasis?: boolean;
 }) {
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
       <div
         className={`font-mono tabular-nums ${emphasis ? 'text-lg font-medium' : 'text-lg'}`}

@@ -14,7 +14,7 @@ import { pendingSalesSentence } from './pending-sales';
 export function FenceView({ count, children }: { count: number | null; children: ReactNode }) {
   const blocked = count !== null && count > 0;
   return (
-    <fieldset disabled={blocked} className="m-0 min-w-0 space-y-3 border-0 p-0">
+    <fieldset disabled={blocked} className="m-0 min-w-0 space-y-4 border-0 p-0">
       {blocked ? (
         <p role="alert" className="text-sm text-warning-ink">
           {pendingSalesSentence(count)}

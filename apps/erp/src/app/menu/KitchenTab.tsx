@@ -57,7 +57,7 @@ function EditStation({ storeId, s, typed }: { storeId: string; s: StationRow; ty
           <Input name="sortOrder" inputMode="numeric" defaultValue={String(s.sortOrder)} className="mt-1 w-full tabular-nums" />
         </Field>
       </FormGrid>
-      <p className="mt-3 text-xs text-neutral-500">Retire is refused while any item still cooks at this station. Move those items first.</p>
+      <p className="mt-2 text-xs text-neutral-500">Retire is refused while any item still cooks at this station. Move those items first.</p>
     </EditableRecord>
   );
 }
@@ -70,7 +70,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
         <h2 className="text-xs font-semibold uppercase text-muted">Stations · where an item is cooked</h2>
         {can && (
           <FormModal trigger="Add station" triggerIcon={null} triggerVariant="secondary" title="Add a kitchen station" size="md">
-            <form action={createKitchenStationAction} className="space-y-3 text-sm">
+            <form action={createKitchenStationAction} className="space-y-4 text-sm">
               <input type="hidden" name="storeId" value={data.storeId} />
               <FormGrid>
                 <Field label="Station name">
@@ -90,7 +90,7 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
         )}
       </div>
       {data.stationRows.length === 0 ? (
-        <p className="py-3 text-sm text-muted">No kitchen station yet. Add one, then choose which items cook there.</p>
+        <p className="py-4 text-sm text-muted">No kitchen station yet. Add one, then choose which items cook there.</p>
       ) : (
         <ul className="divide-y divide-surface-border">
           {data.stationRows.map((s) => {
@@ -157,7 +157,7 @@ function Group({ title, ids, rows, data, select }: { title: string; ids: string[
   if (rows.length === 0) return null;
   return (
     <section aria-label={title} className="space-y-0">
-      <h3 className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-1 pt-3 text-xs font-semibold uppercase text-muted">
+      <h3 className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border pb-1 pt-4 text-xs font-semibold uppercase text-muted">
         <span>{title}</span>
         {data.canKitchen && select && <SelectCategory ids={ids} category={select} />}
       </h3>
@@ -208,9 +208,9 @@ export function KitchenTab({
             <span>Status</span>
           </div>
           {data.routing.length === 0 ? (
-            <p className="py-3 text-sm text-muted">No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</p>
+            <p className="py-4 text-sm text-muted">No item has a price at this store yet. Set prices on the other tabs, then come back to choose stations.</p>
           ) : data.stations.length === 0 ? (
-            <p className="py-3 text-sm text-muted">Add a kitchen station first.</p>
+            <p className="py-4 text-sm text-muted">Add a kitchen station first.</p>
           ) : (
             <>
               <Group title={`Needs a station · ${missing.length}`} ids={missing.map((r) => r.itemId)} rows={missing} data={data} select="items without a station" />
@@ -218,7 +218,7 @@ export function KitchenTab({
                 const inCat = routed.filter((r) => r.categoryId === id);
                 return <Group key={id} title={name} ids={inCat.map((r) => r.itemId)} rows={inCat} data={data} select={name} />;
               })}
-              {rows.length === 0 && <p className="py-3 text-sm text-muted">No item matches.</p>}
+              {rows.length === 0 && <p className="py-4 text-sm text-muted">No item matches.</p>}
             </>
           )}
         </section>

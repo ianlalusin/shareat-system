@@ -11,7 +11,7 @@ const ROWS = [
   { id: 'c', group: 'Sides', name: 'Garlic rice', price: '30.00', on: true },
 ];
 const H2 = 'text-sm font-semibold uppercase tracking-wide text-muted';
-const GRID = 'md:grid md:grid-cols-[1fr_9rem_8rem_6rem_auto] md:items-center md:gap-3';
+const GRID = 'md:grid md:grid-cols-[1fr_9rem_8rem_6rem_auto] md:items-center md:gap-4';
 const ROW_BTN = 'inline-flex min-h-11 items-center rounded-full border border-surface-border px-4 text-sm font-semibold hover:bg-canvas';
 const EDIT_BTN = 'inline-flex min-h-11 items-center rounded-full border border-surface-border px-4 text-sm font-semibold hover:bg-canvas md:order-5';
 
@@ -42,7 +42,7 @@ export function KitDemo() {
 
       <section className="space-y-2">
         <h2 className={H2}>Row: name, status, inline price, switch, Edit and the more menu</h2>
-        <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface px-3">
+        <ul className="divide-y divide-surface-border rounded-[20px] border border-surface-border bg-surface px-4">
           <MenuRow grid={GRID}>
             <RowHead>
               <span className={`font-semibold ${cell(1)}`}>Pork belly</span>
@@ -143,7 +143,7 @@ export function KitDemo() {
       <EditDialog open={editOpen} onClose={() => setEditOpen(false)} title="Edit Pork belly" attention={['No kitchen station yet.']} onSave={() => setEditOpen(false)}>
         <label className="block text-sm">
           <span className="text-muted">Name</span>
-          <input defaultValue="Pork belly" className="mt-1 min-h-11 w-full rounded-[12px] border border-field-border bg-field px-3" />
+          <input defaultValue="Pork belly" className="mt-1 min-h-11 w-full rounded-[12px] border border-field-border bg-field px-4" />
         </label>
       </EditDialog>
     </>

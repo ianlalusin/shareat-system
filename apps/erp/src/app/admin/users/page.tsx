@@ -51,7 +51,7 @@ export default async function UsersPage() {
         <tbody>
           {users.length === 0 && (
             <tr>
-              <Td colSpan={5} className="py-6 text-muted">
+              <Td colSpan={5} className="py-4 text-muted">
                 Nobody in this organisation yet. People are created by hiring them on{' '}
                 <a href="/staff" className="underline underline-offset-4">
                   Staff
@@ -79,7 +79,7 @@ export default async function UsersPage() {
               </Td>
               <NumTd className="text-muted">{u.storeScopeCount}</NumTd>
               <NumTd className="text-muted">{u.activeGrantCount}</NumTd>
-              <td data-card-action="" className="border-t border-surface-border px-3 py-2 text-right">
+              <td data-card-action="" className="border-t border-surface-border px-4 py-2 text-right">
                 <RowLink href={`/admin/users/${u.id}`}>Manage</RowLink>
               </td>
             </LinkRow>

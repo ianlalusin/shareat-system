@@ -45,7 +45,7 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
     list.map((r) => ({ id: r.id, label: r.label, href: href(r.id), selected: r.id === selected }));
 
   return (
-    <Page density="table" className="space-y-6">
+    <Page density="table" className="space-y-4">
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Arrange order</h1>
@@ -62,8 +62,8 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
 
-      <div className="grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">
-        <section className="min-w-0 space-y-3 rounded-[14px] border border-surface-border p-4">
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+        <section className="min-w-0 space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Categories</h2>
           <ArrangeList
             key={`c:${categories.map((c) => c.id).join()}`}
@@ -76,7 +76,7 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
         </section>
 
         {category ? (
-          <section className="min-w-0 space-y-3 rounded-[14px] border border-surface-border p-4">
+          <section className="min-w-0 space-y-4 rounded-[14px] border border-surface-border p-4">
             <h2 className="text-lg font-semibold">{`Items in ${category.label}`}</h2>
             <ArrangeList
               key={`i:${items.map((i) => i.id).join()}`}
@@ -90,8 +90,8 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
         ) : null}
 
         {category && item ? (
-          <section className="min-w-0 space-y-6 rounded-[14px] border border-surface-border p-4">
-            <div className="space-y-3">
+          <section className="min-w-0 space-y-4 rounded-[14px] border border-surface-border p-4">
+            <div className="space-y-4">
               <h2 className="text-lg font-semibold">{`Sizes of ${item.label}`}</h2>
               <ArrangeList
                 key={`v:${variants.map((v) => v.id).join()}`}
@@ -103,7 +103,7 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
               />
             </div>
             {groupValues.map((g) => (
-              <div key={g.id} className="space-y-3">
+              <div key={g.id} className="space-y-4">
                 <h2 className="text-lg font-semibold">{`Options in ${g.name}`}</h2>
                 <ArrangeList
                   key={`o:${g.values.map((v) => v.id).join()}`}

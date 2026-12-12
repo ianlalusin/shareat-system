@@ -160,15 +160,15 @@ export default async function CountSessionPage({
         {rows.length === 0 ? (
           <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">This room currently holds no tracked stock.</p>
         ) : (
-          <table className="mt-3 w-full min-w-[640px] border-collapse text-sm">
+          <table className="mt-4 w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
-                <th className="py-2 pr-4 font-medium">Item</th>
-                <th className="py-2 pr-4 font-medium">Room</th>
-                <th className="py-2 pr-4 font-medium">Expected now</th>
-                <th className="py-2 pr-4 font-medium">Counted</th>
-                <th className="py-2 pr-4 font-medium">Expected at commit</th>
-                <th className="py-2 pr-4 font-medium">Variance</th>
+                <th className="py-2 pr-2 font-medium">Item</th>
+                <th className="py-2 pr-2 font-medium">Room</th>
+                <th className="py-2 pr-2 font-medium">Expected now</th>
+                <th className="py-2 pr-2 font-medium">Counted</th>
+                <th className="py-2 pr-2 font-medium">Expected at commit</th>
+                <th className="py-2 pr-2 font-medium">Variance</th>
                 <th className="py-2 font-medium">Movement</th>
               </tr>
             </thead>
@@ -194,9 +194,9 @@ export default async function CountSessionPage({
             Found something the books have no record of in this room? Add it. It is recorded as extra stock
             when the count is committed.
           </p>
-          <div className="mt-3">
+          <div className="mt-4">
           <FormModal trigger="+ Add item not on sheet" title="Add an item that is not on the sheet" size="md">
-          <CheckedForm rules={INVENTORY_COUNT_LINE_RULES} action={recordCountAction} className="space-y-3">
+          <CheckedForm rules={INVENTORY_COUNT_LINE_RULES} action={recordCountAction} className="space-y-4">
             <input type="hidden" name="sessionId" value={detail.id} />
             <FormGrid>
               <Field label="Item" rule={INVENTORY_COUNT_LINE_RULES.itemId}>
@@ -236,7 +236,7 @@ export default async function CountSessionPage({
       )}
 
       {(canAdvance || canCommit || canCancel) && (
-        <section className="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <section className="flex flex-wrap items-center gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
           {canAdvance && (
             <form action={advanceCountAction}>
               <input type="hidden" name="sessionId" value={detail.id} />
@@ -270,7 +270,7 @@ export default async function CountSessionPage({
       )}
 
       {(detail.status === 'closed' || detail.status === 'cancelled') && (
-        <dl className="grid gap-x-6 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
+        <dl className="grid gap-x-4 gap-y-1 text-xs text-neutral-600 sm:grid-cols-2 dark:text-neutral-400">
           <dt className="text-neutral-500 dark:text-neutral-400">Opened by</dt>
           <dd>
             {detail.openedByName} · {when(detail.openedAt)}

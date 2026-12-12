@@ -307,7 +307,7 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
     for (const m of list.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
     expect(list).toMatch(/const BTN = 'min-h-11'/);
     expect(list).toContain('triggerClassName={BTN}');
-    expect(list).toContain("inline-flex min-h-11 items-center gap-1 rounded-full border px-3"); // the filter chips
+    expect(list).toContain("inline-flex min-h-11 items-center gap-1 rounded-full border px-2"); // the filter chips
     expect(list).toMatch(/<Input\s[^>]*type="search"/); // Input carries min-h-11 itself
   });
   it('the staff list is read through the staff loader (its own gate), and a refusal there means "not drawn", never a thrown page', () => {

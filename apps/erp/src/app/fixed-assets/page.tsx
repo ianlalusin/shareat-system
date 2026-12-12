@@ -189,15 +189,15 @@ export default async function FixedAssetsPage({
           <table className="w-full min-w-[860px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Asset</th>
-                <th className="px-3 py-2 font-medium">Category</th>
-                <th className="px-3 py-2 font-medium">Store</th>
-                <th className="px-3 py-2 font-medium">Acquired</th>
-                <th className="px-3 py-2 text-right font-medium">Cost</th>
-                <th className="px-3 py-2 text-right font-medium">Accumulated</th>
-                <th className="px-3 py-2 text-right font-medium">Book value</th>
-                <th className="px-3 py-2 font-medium">Life</th>
-                <th className="px-3 py-2 font-medium">Status</th>
+                <th className="px-2 py-2 font-medium">Asset</th>
+                <th className="px-2 py-2 font-medium">Category</th>
+                <th className="px-2 py-2 font-medium">Store</th>
+                <th className="px-2 py-2 font-medium">Acquired</th>
+                <th className="px-2 py-2 text-right font-medium">Cost</th>
+                <th className="px-2 py-2 text-right font-medium">Accumulated</th>
+                <th className="px-2 py-2 text-right font-medium">Book value</th>
+                <th className="px-2 py-2 font-medium">Life</th>
+                <th className="px-2 py-2 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -206,7 +206,7 @@ export default async function FixedAssetsPage({
                   key={r.id}
                   className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                 >
-                  <td className="px-3 py-2">
+                  <td className="px-2 py-2">
                     <RowLink href={`/fixed-assets/${r.id}?${carry.toString()}`}>
                       {r.name}
                     </RowLink>
@@ -215,22 +215,22 @@ export default async function FixedAssetsPage({
                       <Badge tone="warning" label="Not yet in service" className="ml-2" />
                     )}
                   </td>
-                  <td className="px-3 py-2">{CATEGORY_LABEL[r.category] ?? r.category}</td>
-                  <td className="px-3 py-2">{storeById.get(r.storeId)?.code ?? '—'}</td>
-                  <td className="px-3 py-2 text-xs">{r.acquiredOn ? formatBusinessDayLong(r.acquiredOn) : '—'}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2">{CATEGORY_LABEL[r.category] ?? r.category}</td>
+                  <td className="px-2 py-2">{storeById.get(r.storeId)?.code ?? '—'}</td>
+                  <td className="px-2 py-2 text-xs">{r.acquiredOn ? formatBusinessDayLong(r.acquiredOn) : '—'}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">
                     {r.cost ? formatMoney(money(r.cost)) : '—'}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
+                  <td className="px-2 py-2 text-right tabular-nums text-neutral-600 dark:text-neutral-400">
                     {formatMoney(money(r.accumulated))}
                   </td>
-                  <td className="px-3 py-2 text-right font-medium tabular-nums">
+                  <td className="px-2 py-2 text-right font-medium tabular-nums">
                     {formatMoney(money(r.bookValue))}
                   </td>
-                  <td className="px-3 py-2 text-xs text-neutral-500 dark:text-neutral-400">
+                  <td className="px-2 py-2 text-xs text-neutral-500 dark:text-neutral-400">
                     {r.usefulLifeMonths} mo · {INTERVAL_LABEL[r.interval] ?? r.interval}
                   </td>
-                  <td className="px-3 py-2">
+                  <td className="px-2 py-2">
                     <Badge status={r.status} />
                   </td>
                 </LinkRow>
@@ -239,29 +239,29 @@ export default async function FixedAssetsPage({
             <tfoot>
               {heldRows.length > 0 && (
                 <tr className="border-t border-neutral-200 bg-warning-soft text-warning-ink dark:border-neutral-800">
-                  <td className="px-3 py-2" colSpan={4}>
+                  <td className="px-2 py-2" colSpan={4}>
                     Not yet in service — {heldRows.length} asset{heldRows.length === 1 ? '' : 's'}
                   </td>
-                  <td className="px-3 py-2 text-right tabular-nums">
+                  <td className="px-2 py-2 text-right tabular-nums">
                     {formatMoney(money(heldCost.toFixed(2)))}
                   </td>
-                  <td className="px-3 py-2" colSpan={4} />
+                  <td className="px-2 py-2" colSpan={4} />
                 </tr>
               )}
               <tr className="border-t border-neutral-200 bg-neutral-50 font-medium dark:border-neutral-800 dark:bg-neutral-900">
-                <td className="px-3 py-2" colSpan={4}>
+                <td className="px-2 py-2" colSpan={4}>
                   {rows.length} asset{rows.length === 1 ? '' : 's'}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                <td className="px-2 py-2 text-right tabular-nums">
                   {formatMoney(money(totalCost.toFixed(2)))}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                <td className="px-2 py-2 text-right tabular-nums">
                   {formatMoney(money(totalAccumulated.toFixed(2)))}
                 </td>
-                <td className="px-3 py-2 text-right tabular-nums">
+                <td className="px-2 py-2 text-right tabular-nums">
                   {formatMoney(money(totalBook.toFixed(2)))}
                 </td>
-                <td className="px-3 py-2" colSpan={2} />
+                <td className="px-2 py-2" colSpan={2} />
               </tr>
             </tfoot>
           </table>

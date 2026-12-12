@@ -64,9 +64,9 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
         </p>
         {stores.length > 0 && (
           // T-589 B8 G3: the way out sits in the empty state itself. Here no commissary exists to be pre-chosen, so the person names both stores.
-          <div className="mt-3">
+          <div className="mt-4">
           <FormModal trigger="+ Link store" title="Link a store to a commissary" size="md">
-            <CheckedForm rules={COMMISSARY_FIRST_LINK_RULES} action={upsertLinkAction} className="flex flex-wrap items-end gap-3">
+            <CheckedForm rules={COMMISSARY_FIRST_LINK_RULES} action={upsertLinkAction} className="flex flex-wrap items-end gap-4">
               <Field label={<span className="text-neutral-600 dark:text-neutral-400">Commissary</span>} className="text-sm" rule={COMMISSARY_FIRST_LINK_RULES.commissaryStoreId}>
                 <Select {...nativeAttrs(COMMISSARY_FIRST_LINK_RULES.commissaryStoreId)} defaultValue="">
                   <option value="" disabled>
@@ -147,14 +147,14 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       </FilterRow>
 
       {/* ---- Links ---------------------------------------------------------------------- */}
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Stores linked to this commissary</h2>
           <FormModal trigger="+ Link store" title="Link a store to this commissary" size="md">
 <CheckedForm
           rules={COMMISSARY_LINK_RULES}
           action={upsertLinkAction}
-          className="flex flex-wrap items-end gap-3"
+          className="flex flex-wrap items-end gap-4"
         >
           <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />
           <Field label={<span className="text-neutral-600 dark:text-neutral-400">Store</span>} className="text-sm" rule={COMMISSARY_LINK_RULES.branchStoreId}>
@@ -194,19 +194,19 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
             <table aria-label="Linked stores" className="w-full min-w-[480px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Store</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Item map</th>
+                  <th className="px-4 py-2 font-medium">Store</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Item map</th>
                 </tr>
               </thead>
               <tbody>
                 {links.map((l) => (
                   <LinkRow key={l.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       {l.branchName} <span className="ml-1 font-mono text-xs text-neutral-500">{l.branchCode}</span>
                     </td>
-                    <td className="px-3 py-2">{statusLabel(l.status)}</td>
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">{statusLabel(l.status)}</td>
+                    <td className="px-4 py-2">
                       <RowLink href={`/commissary/catalogue?commissary=${commissaryStoreId}&branch=${l.branchStoreId}`}>
                         Map items
                       </RowLink>
@@ -222,14 +222,14 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       </section>
 
       {/* ---- Offerings ------------------------------------------------------------------ */}
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">What this commissary offers</h2>
           <FormModal trigger="+ Offer item" title="Offer an item from this commissary" size="md">
 <CheckedForm
           rules={COMMISSARY_OFFERING_RULES}
           action={upsertOfferingAction}
-          className="flex flex-wrap items-end gap-3"
+          className="flex flex-wrap items-end gap-4"
         >
           <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />
           <Field label={<span className="text-neutral-600 dark:text-neutral-400">Item</span>} className="text-sm" rule={COMMISSARY_OFFERING_RULES.itemId}>
@@ -270,32 +270,32 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
             <table aria-label="What this commissary offers" className="w-full min-w-[720px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Item</th>
-                  <th className="px-3 py-2 font-medium">Unit</th>
-                  <th className="px-3 py-2 text-right font-medium">Manual cost</th>
-                  <th className="px-3 py-2 font-medium">Price to stores</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2"></th>
+                  <th className="px-4 py-2 font-medium">Item</th>
+                  <th className="px-4 py-2 font-medium">Unit</th>
+                  <th className="px-4 py-2 text-right font-medium">Manual cost</th>
+                  <th className="px-4 py-2 font-medium">Price to stores</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2"></th>
                 </tr>
               </thead>
               <tbody>
                 {offeringsShown.map((o) => (
                   <LinkRow key={o.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       {o.itemName} <span className="ml-1 font-mono text-xs text-neutral-500">{o.itemCode}</span>
                     </td>
-                    <td className="px-3 py-2">{o.baseUnit}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2">{o.baseUnit}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {o.manualCost ? peso(o.manualCost) : '—'}
                     </td>
                     {/* T-638: read-only; the price is set on the item page (Wholesale row), so each one links there. */}
-                    <td className="px-3 py-2">
+                    <td className="px-4 py-2">
                       <RowLink href={`/items/${o.itemId}#price-to-stores`}>
                         <PriceToStoresText view={prices[o.itemId]!} />
                       </RowLink>
                     </td>
-                    <td className="px-3 py-2">{statusLabel(o.status)}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="px-4 py-2">{statusLabel(o.status)}</td>
+                    <td className="px-4 py-2 text-right">
                       <RowAction>
                       <form action={upsertOfferingAction}>
                         <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />
@@ -319,15 +319,15 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
       </section>
 
       {/* ---- Item map --------------------------------------------------------------------- */}
-      <section className="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <section className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-medium">Item map</h2>
           {branchStoreId && mapSection ? (
           <FormModal trigger="+ Map item" title="Map a commissary item to a store item" size="md">
 <CheckedForm
               rules={COMMISSARY_MAP_RULES}
               action={upsertMapAction}
-              className="space-y-3"
+              className="space-y-4"
             >
               <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />
               <input type="hidden" name="branchStoreId" value={branchStoreId} />
@@ -425,30 +425,30 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                 <table aria-label="Item map" className="w-full min-w-[720px] border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                      <th className="px-3 py-2 font-medium">Commissary item</th>
-                      <th className="px-3 py-2 font-medium">Store item</th>
-                      <th className="px-3 py-2 font-medium">Ledger only</th>
-                      <th className="px-3 py-2 font-medium">Expense category</th>
-                      <th className="px-3 py-2"></th>
+                      <th className="px-4 py-2 font-medium">Commissary item</th>
+                      <th className="px-4 py-2 font-medium">Store item</th>
+                      <th className="px-4 py-2 font-medium">Ledger only</th>
+                      <th className="px-4 py-2 font-medium">Expense category</th>
+                      <th className="px-4 py-2"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {mapSection.map.map((m) => (
                       <tr key={m.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-2">
                           {m.commissaryItemName}{' '}
                           <span className="text-xs text-neutral-500">({m.commissaryItemUnit})</span>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-2">
                           {m.branchItemName} <span className="text-xs text-neutral-500">({m.branchItemUnit})</span>
                         </td>
-                        <td className="px-3 py-2">{m.isLedgerOnly ? 'Yes' : 'No'}</td>
-                        <td className="px-3 py-2">
+                        <td className="px-4 py-2">{m.isLedgerOnly ? 'Yes' : 'No'}</td>
+                        <td className="px-4 py-2">
                           {m.expenseGroup
                             ? `${m.expenseGroup} — ${m.expenseCategory}`
                             : '—'}
                         </td>
-                        <td className="px-3 py-2 text-right">
+                        <td className="px-4 py-2 text-right">
                           <form action={removeMapAction}>
                             <input type="hidden" name="id" value={m.id} />
                             <input type="hidden" name="commissaryStoreId" value={commissaryStoreId} />

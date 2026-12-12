@@ -87,11 +87,11 @@ export default async function CustomersPage({
           <table aria-label="Customers" className="w-full min-w-[900px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-3 py-2 font-medium">Customer</th>
-                <th className="px-3 py-2 font-medium">Treatment</th>
-                <th className="px-3 py-2 font-medium">Price list</th>
-                <th className="px-3 py-2 text-right font-medium">Owes</th>
-                <th className="px-3 py-2 font-medium">Confirmed owing nothing</th>
+                <th className="px-4 py-2 font-medium">Customer</th>
+                <th className="px-4 py-2 font-medium">Treatment</th>
+                <th className="px-4 py-2 font-medium">Price list</th>
+                <th className="px-4 py-2 text-right font-medium">Owes</th>
+                <th className="px-4 py-2 font-medium">Confirmed owing nothing</th>
               </tr>
             </thead>
             <tbody>
@@ -102,7 +102,7 @@ export default async function CustomersPage({
                     c.status === 'active' ? '' : 'opacity-60'
                   }`}
                 >
-                  <td className="px-3 py-2">
+                  <td className="px-4 py-2">
                     {/* ⭐ T-226 — the register listed a balance and led nowhere, so `1210` could be
                         raised and never cleared (DEF-190). This link is the whole entry point. */}
                     <RowLink href={`/customers/${c.id}`} className="hover:no-underline">
@@ -114,7 +114,7 @@ export default async function CustomersPage({
                       {c.creditTermsDays !== null && ` · ${c.creditTermsDays} days to pay`}
                     </div>
                   </td>
-                  <td className={`px-3 py-2 text-xs ${TREATMENT_TONE[c.treatment] ?? ''}`}>
+                  <td className={`px-4 py-2 text-xs ${TREATMENT_TONE[c.treatment] ?? ''}`}>
                     {TREATMENT_LABEL[c.treatment]}
                     {/* ⭐ Show WHICH counterparty, because "internal" without a name is unverifiable. */}
                     {c.counterpartyStoreId && (
@@ -128,7 +128,7 @@ export default async function CustomersPage({
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className="px-4 py-2 text-xs">
                     {c.treatment === 'internal'
                       ? 'Charged at branch price'
                       : c.priceListId
@@ -137,8 +137,8 @@ export default async function CustomersPage({
                         ? `Uses the default list: ${defaultList.name}`
                         : 'No price list: rates are typed per order'}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{peso(c.balance)}</td>
-                  <td className="px-3 py-2 text-xs">
+                  <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.balance)}</td>
+                  <td className="px-4 py-2 text-xs">
                     {c.reconciledAsOf ? (
                       formatBusinessDayLong(c.reconciledAsOf)
                     ) : (

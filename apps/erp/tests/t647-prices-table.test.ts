@@ -15,9 +15,9 @@ const src = (rel: string) => readFileSync(resolve(APP, rel), 'utf8').replace(/\r
 const s = src('menu/prices/page.tsx');
 
 /** The wide-screen block: from the `hidden lg:block` wrapper to the `lg:hidden` cards. */
-const tableBlock = (source: string): string => source.match(/<div className="hidden lg:block">[\s\S]*?<div className="space-y-3 lg:hidden">/)?.[0] ?? '';
+const tableBlock = (source: string): string => source.match(/<div className="hidden lg:block">[\s\S]*?<div className="space-y-4 lg:hidden">/)?.[0] ?? '';
 /** The card block: from the `lg:hidden` wrapper to the end of the category section. */
-const cardBlock = (source: string): string => source.match(/<div className="space-y-3 lg:hidden">[\s\S]*?<\/section>/)?.[0] ?? '';
+const cardBlock = (source: string): string => source.match(/<div className="space-y-4 lg:hidden">[\s\S]*?<\/section>/)?.[0] ?? '';
 /** The links row: the flex wrapper holding the store link, the hours link and the copy dialog. */
 const linksRow = (source: string): string => source.match(/<div className="flex[^"]*">\s*<Link href=\{`\/menu\/stores\/[\s\S]*?<CopyFromStoreDialog[^>]*\/>\s*\}?\s*<\/div>/)?.[0] ?? '';
 
@@ -126,7 +126,7 @@ describe('T-647 menu prices table', () => {
   it('the card layout is hidden from lg up and still draws a Panel per channel', () => {
     expect(cardsOk(s)).toBe(true);
     // mutant: cards left visible on wide screens beside the table
-    expect(cardsOk(s.replace('space-y-3 lg:hidden', 'space-y-3'))).toBe(false);
+    expect(cardsOk(s.replace('space-y-4 lg:hidden', 'space-y-4'))).toBe(false);
     // mutant: the cards draw the cell layout
     expect(cardsOk(s.replace('<Panel key={ch} label', '<Panel cell key={ch} label'))).toBe(false);
   });
@@ -225,7 +225,7 @@ describe('T-647 menu prices table', () => {
   it('the links row has a gap, so the links are not run together', () => {
     expect(gapOk(s)).toBe(true);
     // mutant: the gap removed
-    expect(gapOk(s.replace('flex flex-wrap items-center gap-x-6 gap-y-2', 'flex flex-wrap items-center'))).toBe(false);
+    expect(gapOk(s.replace('flex flex-wrap items-center gap-x-4 gap-y-2', 'flex flex-wrap items-center'))).toBe(false);
     // mutant: the hours link falls out of the row
     expect(gapOk(s.replace('Change the menu hours', 'Hours'))).toBe(false);
   });

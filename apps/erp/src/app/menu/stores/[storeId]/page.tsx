@@ -107,7 +107,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
           <p className="text-sm text-muted">Marked on the POS for today only. Tomorrow they are on sale again by themselves; press Available again to put one back sooner.</p>
           <ul className="divide-y divide-surface-border rounded-[14px] border border-surface-border">
             {soldOut.map((s) => (
-              <li key={`${s.menuItemId}:${s.variantId ?? 'all'}`} className="flex flex-wrap items-center gap-3 p-3">
+              <li key={`${s.menuItemId}:${s.variantId ?? 'all'}`} className="flex flex-wrap items-center gap-4 p-4">
                 <span className="min-w-0 flex-1 font-medium">{s.variantLabel ? `${s.itemName} (${s.variantLabel} size only)` : s.itemName}</span>
                 <form action={clearSoldOutAction}>
                   <input type="hidden" name="storeId" value={s.storeId} />
@@ -178,8 +178,8 @@ function ItemRow({ item, storeId, canPrice, canPair, hasDayparts, canKitchen }: 
   const solo = item.variants.length === 1 && !item.variants[0]?.label;
   const controls = (v: SellsVariant) => <VariantControls item={item} variant={v} storeId={storeId} canPrice={canPrice} canPair={canPair} hasDayparts={hasDayparts} />;
   return (
-    <li className="space-y-2 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <li className="space-y-2 p-4 sm:p-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link href={`/menu/items/${item.itemId}`} className="inline-flex min-h-6 items-center font-medium underline underline-offset-4">
           {item.name}
         </Link>
@@ -194,14 +194,14 @@ function ItemRow({ item, storeId, canPrice, canPair, hasDayparts, canKitchen }: 
             )}
           </span>
         )}
-        {solo && item.variants[0] && <div className="flex flex-wrap items-center gap-3 sm:ml-auto">{controls(item.variants[0])}</div>}
+        {solo && item.variants[0] && <div className="flex flex-wrap items-center gap-4 sm:ml-auto">{controls(item.variants[0])}</div>}
       </div>
       {!solo && (
         <ul className="space-y-2">
           {item.variants.map((v) => (
-            <li key={v.variantId} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-surface-border pt-2 sm:pl-4">
+            <li key={v.variantId} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-surface-border pt-2 sm:pl-4">
               <span className="font-medium">{v.label ?? item.name}</span>
-              <div className="flex flex-wrap items-center gap-3 sm:ml-auto">{controls(v)}</div>
+              <div className="flex flex-wrap items-center gap-4 sm:ml-auto">{controls(v)}</div>
             </li>
           ))}
         </ul>
@@ -231,7 +231,7 @@ function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayp
       {v.on && prices && <span className="text-sm tabular-nums">{prices}</span>}
       {v.on && mayFlip && (
         <FormModal trigger="Switch off" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Switch off ${name}`} title={`Switch off ${name}?`} size="sm">
-          <form action={switchOffAction} className="space-y-3">
+          <form action={switchOffAction} className="space-y-4">
             {hidden}
             <p className="text-sm">Guests and cashiers can no longer order it here, on the counter or online. Every sale already made is kept. You can switch it on again later.</p>
             <DialogActions>
@@ -260,7 +260,7 @@ function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayp
 function PriceForm({ item, variant: v, hidden, changing }: { item: SellsItem; variant: SellsVariant; hidden: ReactNode; changing?: boolean }) {
   const isRefill = item.itemType === 'refill';
   return (
-    <CheckedForm rules={MENU_PRICE_RULES} action={switchOnAction} className="space-y-3">
+    <CheckedForm rules={MENU_PRICE_RULES} action={switchOnAction} className="space-y-4">
       {hidden}
       {changing && <input type="hidden" name="changing" value="1" />}
       {isRefill ? (
@@ -305,7 +305,7 @@ function Flavours({ item, storeId, canPrice }: { item: SellsItem; storeId: strin
   return (
     <details className="text-sm">
       <summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-4">{`Flavours and options (${all.filter((x) => x.on).length} of ${all.length} on)`}</summary>
-      <div className="space-y-3 pb-2">
+      <div className="space-y-4 pb-2">
         {flavoursOffEverywhere(all) && <p role="status" className="rounded-lg bg-warning-soft px-4 py-2 text-warning-ink">{FLAVOURS_OFF_WARNING}</p>}
         {item.flavourGroups.map((g) => (
           <div key={g.groupId}>
@@ -313,7 +313,7 @@ function Flavours({ item, storeId, canPrice }: { item: SellsItem; storeId: strin
             <ul className="divide-y divide-surface-border">
               {g.values.map((f) => (
                 <li key={f.optionValueId} className="py-1">
-                  <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={flavourAction} className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                  <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={flavourAction} className="flex flex-wrap items-end gap-x-4 gap-y-2">
                     <input type="hidden" name="storeId" value={storeId} />
                     <input type="hidden" name="optionValueId" value={f.optionValueId} />
                     <input type="hidden" name="mode" value="on" />

@@ -74,7 +74,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
             Ticked rooms are frozen as soon as you open the count. Nothing can be used, wasted, transferred or
             received into them until the count is committed or cancelled.
           </p>
-          <CheckedForm rules={INVENTORY_COUNT_OPEN_RULES} action={openCountSessionAction} className="mt-3 space-y-3">
+          <CheckedForm rules={INVENTORY_COUNT_OPEN_RULES} action={openCountSessionAction} className="mt-4 space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <input type="hidden" name="tab" value={tab} />
             <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -83,7 +83,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
                   <input type="checkbox" name="locationIds" value={l.id} disabled={l.frozen} />
                   <span>{l.name}</span>
                   {l.frozen && (
-                    <span className="rounded bg-warning-soft px-1.5 py-0.5 text-xs text-warning-ink">
+                    <span className="rounded bg-warning-soft px-2 py-0.5 text-xs text-warning-ink">
                       frozen — already counting
                     </span>
                   )}

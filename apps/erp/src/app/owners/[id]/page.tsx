@@ -92,10 +92,10 @@ export default async function OwnerPage({
       <DetailLayout
         summary={
           /* ── The position ───────────────────────────────────────────────────────────── */
-          <section className="space-y-3">
+          <section className="space-y-4">
             {/* ⚠️ `min-[1440px]:grid-cols-1`: `sm` is a VIEWPORT query, so without it these four
                 tiles stay four-across inside a 320px rail. T-240 §3.5. */}
-            <div className="grid gap-3 sm:grid-cols-4 min-[1440px]:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-4 min-[1440px]:grid-cols-1">
               <Figure label="Contributed" value={peso(owner.position.contributed)} />
               <Figure label="Drawn" value={peso(owner.position.drawn)} />
               <Figure label="Net equity" value={peso(owner.position.net)} emphasis />
@@ -156,7 +156,7 @@ export default async function OwnerPage({
             </p>
           </div>
           <FormModal trigger="Drawing out" title="Record a drawing" size="md">
-            <CheckedForm rules={OWNERS_DRAWING_RULES} action={drawingAction} className="space-y-3">
+            <CheckedForm rules={OWNERS_DRAWING_RULES} action={drawingAction} className="space-y-4">
               <input type="hidden" name="ownerId" value={owner.id} />
               <input type="hidden" name="requestId" value={requestId} />
               <Field label="Amount" rule={OWNERS_DRAWING_RULES.amount}>
@@ -194,7 +194,7 @@ export default async function OwnerPage({
             </p>
           </div>
           <FormModal trigger="Capital in" title="Record capital in" size="md">
-            <CheckedForm rules={OWNERS_CONTRIBUTION_RULES} action={contributionAction} className="space-y-3">
+            <CheckedForm rules={OWNERS_CONTRIBUTION_RULES} action={contributionAction} className="space-y-4">
               <input type="hidden" name="ownerId" value={owner.id} />
               <input type="hidden" name="requestId" value={requestId} />
               <Field label="Amount" rule={OWNERS_CONTRIBUTION_RULES.amount}>
@@ -289,20 +289,20 @@ export default async function OwnerPage({
             <table className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th className="px-3 py-2 font-medium">Month</th>
-                  <th className="px-3 py-2 text-right font-medium">Agreed</th>
-                  <th className="px-3 py-2 text-right font-medium">Adjustment</th>
-                  <th className="px-3 py-2 font-medium">Closed</th>
+                  <th className="px-4 py-2 font-medium">Month</th>
+                  <th className="px-4 py-2 text-right font-medium">Agreed</th>
+                  <th className="px-4 py-2 text-right font-medium">Adjustment</th>
+                  <th className="px-4 py-2 font-medium">Closed</th>
                 </tr>
               </thead>
               <tbody>
                 {owner.closes.map((c) => (
                   <tr key={c.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
-                    <td className="px-3 py-2 font-mono">{monthName(c.periodMonth)}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 font-mono">{monthName(c.periodMonth)}</td>
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {peso(c.acknowledgedAmount)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums">
+                    <td className="px-4 py-2 text-right font-mono tabular-nums">
                       {c.adjustmentAmount ? (
                         <>
                           {peso(c.adjustmentAmount)}
@@ -314,7 +314,7 @@ export default async function OwnerPage({
                         '—'
                       )}
                     </td>
-                    <td className="px-3 py-2 text-xs">{formatBusinessDayLong(c.closedOn)}</td>
+                    <td className="px-4 py-2 text-xs">{formatBusinessDayLong(c.closedOn)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -329,7 +329,7 @@ export default async function OwnerPage({
 
 function Figure({ label, value, emphasis }: { label: string; value: string; emphasis?: boolean }) {
   return (
-    <div className="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
       <div className="text-xs text-neutral-500 dark:text-neutral-400">{label}</div>
       <div className={`font-mono tabular-nums ${emphasis ? 'text-lg font-medium' : 'text-lg'}`}>
         {value}
