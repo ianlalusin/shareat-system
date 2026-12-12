@@ -398,7 +398,8 @@ const TOOLS: readonly Tool[] = [
 ];
 
 /** Every capability a tool may name: the kit looks each up once per question. A tool whose cap is missing here would never be offered (a test fails on that). */
-const HELD_CAPS: readonly Capability[] = [VIEW_REPORTS, TRIAL_BALANCE, MANAGE_BUDGETS, STOCK];
+// every capability a tool is gated on, plus VIEW_REPORTS (ctx.manager), so no tool can be silently never offered
+const HELD_CAPS: readonly Capability[] = [...new Set<Capability>([VIEW_REPORTS, ...TOOLS.flatMap((t) => (t.cap ? [t.cap] : []))])];
 
 /** Each tool's name and the capability that gates it, for the guard test that ties every tool to the page it mirrors (T-706 R4). */
 export const toolCapabilities = (): { name: string; cap: Capability | null }[] => TOOLS.map((t) => ({ name: t.def.name, cap: t.cap }));
@@ -414,9 +415,6 @@ async function holdsAnywhere(tx: Tx, actor: Actor, v: Visible, cap: Capability):
  * The returned `run` authorizes again on every call (see the file header, point 3).
  */
 export async function buildKit(run: TxRunner, actor: Actor, today: string): Promise<AskKit> {
-  // a tool whose capability is never looked up would silently never be offered: fail loudly instead
-  const unlooked = toolCapabilities().filter((t) => t.cap !== null && !HELD_CAPS.includes(t.cap));
-  if (unlooked.length > 0) throw new Error(`ask erp: capability of ${unlooked.map((t) => t.name).join(', ')} is not in HELD_CAPS`);
   const { v, held } = await run(async (tx) => {
     const visible = await visibleStores(tx, actor);
     const held = new Map<Capability, boolean>();
