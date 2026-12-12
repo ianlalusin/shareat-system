@@ -88,9 +88,11 @@ function ctx(): Promise<Ctx> {
     const item = await rawItem(c, 'a_la_carte', uid('Pork Belly'));
     await rawRule(c, item.variantId);
     await ensureRoute(c, c.storeA, item.itemId); // T-702: a first store price switches the item on, which needs a kitchen
+    await ensureRoute(c, c.storeB, item.itemId); // T-702: admin and granted staff price this item at B
     const second = await rawItem(c, 'a_la_carte', uid('Chicken'));
     await rawRule(c, second.variantId);
     await ensureRoute(c, c.storeA, second.itemId); // T-702: the granted-staff control prices this item at A
+    await ensureRoute(c, c.storeB, second.itemId); // T-702: same route at B, matching the A calls
     const noRule = await rawItem(c, 'a_la_carte', uid('Tea'));
     const catEmptyName = uid('Empty');
     const [cat] = await sql<{ id: string }[]>`insert into menu_categories (org_id, name, status, created_by) values (${c.orgId}, ${catEmptyName}, 'active', ${c.admin.personId}) returning id`;
