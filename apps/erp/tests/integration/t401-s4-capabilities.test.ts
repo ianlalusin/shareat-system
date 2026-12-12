@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 
 import type { Actor } from '@shareat/auth';
-import { cast, expectSentenceError, fd, rawItem, rawOption, rawRule, run, sql, uid, type Cast } from './t401-s4-common';
+import { cast, ensureRoute, expectSentenceError, fd, rawItem, rawOption, rawRule, run, sql, uid, type Cast } from './t401-s4-common';
 
 /**
  * T-401 S4 (TESTER) - every server action refuses an actor who lacks its capability, WRITES NOTHING, and shows a sentence;
@@ -87,8 +87,10 @@ function ctx(): Promise<Ctx> {
     const c = await cast('s4cap');
     const item = await rawItem(c, 'a_la_carte', uid('Pork Belly'));
     await rawRule(c, item.variantId);
+    await ensureRoute(c, c.storeA, item.itemId); // T-702: a first store price switches the item on, which needs a kitchen
     const second = await rawItem(c, 'a_la_carte', uid('Chicken'));
     await rawRule(c, second.variantId);
+    await ensureRoute(c, c.storeA, second.itemId); // T-702: the granted-staff control prices this item at A
     const noRule = await rawItem(c, 'a_la_carte', uid('Tea'));
     const catEmptyName = uid('Empty');
     const [cat] = await sql<{ id: string }[]>`insert into menu_categories (org_id, name, status, created_by) values (${c.orgId}, ${catEmptyName}, 'active', ${c.admin.personId}) returning id`;
