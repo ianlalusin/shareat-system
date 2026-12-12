@@ -48,14 +48,23 @@ export function newProbe(kind: SpeedKind, name: string, storeId: string | null, 
   return { kind, name, storeId, cred, start: performance.now(), stmts: 0, dbMs: 0, outcome: 'ok', emitted: false };
 }
 
+/** Measuring must never break a query or replace a committed result: neither of these can throw. */
 export function noteStatement(): void {
-  const p = currentProbe();
-  if (p) p.stmts += 1;
+  try {
+    const p = currentProbe();
+    if (p) p.stmts += 1;
+  } catch (err) {
+    logger.debug({ err: err instanceof Error ? err.name : 'unknown' }, 'speed: noteStatement failed');
+  }
 }
 
 export function noteTransaction(ms: number): void {
-  const p = currentProbe();
-  if (p) p.dbMs += ms;
+  try {
+    const p = currentProbe();
+    if (p) p.dbMs += ms;
+  } catch (err) {
+    logger.debug({ err: err instanceof Error ? err.name : 'unknown' }, 'speed: noteTransaction failed');
+  }
 }
 
 /** Mark the outcome of the request in flight. `error` is never downgraded; `refused` beats `ok`. */

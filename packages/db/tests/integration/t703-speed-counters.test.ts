@@ -53,6 +53,11 @@ describe('T-703 db counters', () => {
     expect(b.stmts).toBe(4); // principal + three selects
   });
 
+  it('a throwing probe cannot replace the result of a committed transaction', async () => {
+    setSpeedResolver(() => { throw new Error('probe broke'); });
+    await expect(withOrgPrincipal(ORG, async (tx) => { await tx.execute(dsql`select 1`); return 'committed'; })).resolves.toBe('committed');
+  });
+
   it('a database error carries no SQL text and no bound values, so logging { err } cannot leak personal data (DEF: debug option)', async () => {
     let caught: unknown;
     try {

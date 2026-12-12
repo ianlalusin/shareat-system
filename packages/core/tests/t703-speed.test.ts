@@ -85,4 +85,10 @@ describe('T-703 speed line', () => {
     expect(line).toMatchObject({ kind: 'action', name: '/admin/stores', outcome: 'error', ms: null });
     expect(Object.keys(line).sort()).toEqual(FIELDS);
   });
+
+  it('a speed-probe error can never escape the counters (a throwing resolver must not kill a query or replace a result)', () => {
+    setSpeedResolver(() => { throw new Error('probe broke'); });
+    expect(() => noteStatement()).not.toThrow();
+    expect(() => noteTransaction(5)).not.toThrow();
+  });
 });

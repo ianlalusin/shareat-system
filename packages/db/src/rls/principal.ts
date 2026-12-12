@@ -200,21 +200,21 @@ async function openAs<T>(
   const role = kind === 'lobby' ? LOBBY_ROLE : APP_ROLE;
   const t0 = performance.now(); // T-703 R3: time inside the transaction, added to the request's `dbMs`
   try {
-  return await transaction(async (tx) => {
-    if (personId === undefined) {
-      await tx.execute(dsql`
-        select set_config('role', ${role}, true),
-               set_config('app.principal_kind', ${kind}, true),
-               set_config('app.org_id', ${orgId}, true)`);
-    } else {
-      await tx.execute(dsql`
-        select set_config('role', ${role}, true),
-               set_config('app.principal_kind', ${kind}, true),
-               set_config('app.org_id', ${orgId}, true),
-               set_config('app.person_id', ${personId}, true)`);
-    }
-    return fn(tx);
-  });
+    return await transaction(async (tx) => {
+      if (personId === undefined) {
+        await tx.execute(dsql`
+          select set_config('role', ${role}, true),
+                 set_config('app.principal_kind', ${kind}, true),
+                 set_config('app.org_id', ${orgId}, true)`);
+      } else {
+        await tx.execute(dsql`
+          select set_config('role', ${role}, true),
+                 set_config('app.principal_kind', ${kind}, true),
+                 set_config('app.org_id', ${orgId}, true),
+                 set_config('app.person_id', ${personId}, true)`);
+      }
+      return fn(tx);
+    });
   } finally {
     noteTransaction(performance.now() - t0);
   }
