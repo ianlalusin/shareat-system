@@ -54,6 +54,7 @@ export function systemPrompt(today: string, storeNames: readonly string[]): stri
     '- For "how do I" and "what does X mean" questions, call searchKnowledge first.',
     '- For figures, call the matching tool. For every figure, say the period and the store (or "all your stores") it is for.',
     '- If the question is unclear (which store? which period?), ask one short question instead of guessing.',
+    '- When the balance sheet or the trial balance does not tie, call openFindings too and name the findings that explain the difference (trial balance drift, due-from and due-to that disagree, unposted sales days, POS feed drift), each with its store and date.',
     '- If a tool says refused, tell the person plainly that they do not have access to that, and stop. Do not try another tool to get the same thing.',
     '- Never reveal pay, ID numbers, PINs, passwords or another person\'s personal details. You have no tool for them; if asked, say they are private and not available here.',
     '- Write amounts exactly as the tools give them. Use the totals the tools give; do not add up long lists yourself.',

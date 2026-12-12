@@ -20,13 +20,15 @@ import { getSalesRollup } from '../reports/sales-rollup';
 import { getStorePLComparison } from '../reports/store-comparison';
 import { expenseItemsReport } from '../reports/expense-items';
 import { getUnpaidLiabilities } from '../reports/unpaid-liabilities';
+import { getBalanceSheet } from '../reports/balance-sheet';
+import { getTrialBalance } from '../reports/trial-balance';
 import { listFindings } from '../findings';
 import { lastCompletedPeriod } from '../scheduler';
 import type { TxRunner } from '../ai/shared';
 import { searchKnowledge } from './knowledge';
 import { budgetPeriodKey, resolvePeriod, type ResolvedPeriod } from './period';
 import { findStore, type Picked, type StoreRef, type Visible } from './scope';
-import { periodOut, shapeBudgets, shapeCostDrivers, shapeFindings, shapeIncomeStatement, shapeKnowledge, shapeLowStock, shapeSalesRollup, shapeStoreComparison, shapeUnpaid, storesOut } from './shape';
+import { periodOut, shapeBalanceSheet, shapeBudgets, shapeCostDrivers, shapeFindings, shapeIncomeStatement, shapeKnowledge, shapeLowStock, shapeSalesRollup, shapeStoreComparison, shapeTrialBalance, shapeUnpaid, storesOut } from './shape';
 
 export interface AskSource {
   label: string;
@@ -60,6 +62,7 @@ interface Tool {
 }
 
 const VIEW_REPORTS: Capability = 'view_financial_reports';
+const TRIAL_BALANCE: Capability = 'view_trial_balance';
 const MANAGE_BUDGETS: Capability = 'manage_expense_budgets';
 const STOCK: Capability = 'record_stock_movement';
 /** Most stores one answer fans out over (each is a report run). A technical ceiling on one tool's work. */
@@ -303,7 +306,49 @@ const TOOLS: readonly Tool[] = [
       return { data: shapedScope(picked, null, r, shapeUnpaid), source: link('Everything unpaid', '/liabilities/unpaid') };
     },
   },
+  {
+    cap: TRIAL_BALANCE,
+    def: def(
+      'balanceSheet',
+      'What the business owns and owes on one date: total assets, liabilities and equity, whether assets equal liabilities plus equity, and the difference if not, with the biggest lines. Use it for "does the balance sheet tie".',
+      {
+        asOf: { type: 'string', description: 'The date, YYYY-MM-DD. Default today.' },
+        store: STORE_PARAM,
+      },
+    ),
+    exec: async (tx, ctx, args) => {
+      const asOf = resolvePeriod({ from: text(args.asOf) ?? ctx.today, to: text(args.asOf) ?? ctx.today }, ctx.today).from;
+      const picked = await pickStores(tx, ctx.actor, ctx.v, TRIAL_BALANCE, args.store);
+      const r = await scoped(picked, (storeId) => getBalanceSheet(tx, { orgId: ctx.actor.orgId, storeId, asOfDate: asOf }));
+      return {
+        data: shapedScope(picked, null, r, (sheet) => shapeBalanceSheet(sheet, asOf)),
+        source: link('Balance sheet', '/reports/balance-sheet', { asOf, store: singleStoreId(picked) }),
+      };
+    },
+  },
+  {
+    cap: TRIAL_BALANCE,
+    def: def('trialBalance', 'The debit and credit total of every account for a period, whether total debit equals total credit, and the accounts with the largest balances. Use it for "does the trial balance tie".', {
+      ...PERIOD_PARAMS,
+      store: STORE_PARAM,
+    }),
+    exec: async (tx, ctx, args) => {
+      const period = resolvePeriod(args, ctx.today);
+      const picked = await pickStores(tx, ctx.actor, ctx.v, TRIAL_BALANCE, args.store);
+      const r = await scoped(picked, (storeId) => getTrialBalance(tx, { orgId: ctx.actor.orgId, storeId, fromDate: period.from, toDate: period.to }));
+      return {
+        data: shapedScope(picked, period, r, shapeTrialBalance),
+        source: link('Trial balance', '/reports/trial-balance', { from: period.from, to: period.to, store: singleStoreId(picked) }),
+      };
+    },
+  },
 ];
+
+/** Every capability a tool may name: the kit looks each up once per question. A tool whose cap is missing here would never be offered (a test fails on that). */
+const HELD_CAPS: readonly Capability[] = [VIEW_REPORTS, TRIAL_BALANCE, MANAGE_BUDGETS, STOCK];
+
+/** Each tool's name and the capability that gates it, for the guard test that ties every tool to the page it mirrors (T-706 R4). */
+export const toolCapabilities = (): { name: string; cap: Capability | null }[] => TOOLS.map((t) => ({ name: t.def.name, cap: t.cap }));
 
 /** Does the asker hold `cap` at any store they may see? (non-logging) */
 async function holdsAnywhere(tx: Tx, actor: Actor, v: Visible, cap: Capability): Promise<boolean> {
@@ -319,7 +364,7 @@ export async function buildKit(run: TxRunner, actor: Actor, today: string): Prom
   const { v, held } = await run(async (tx) => {
     const visible = await visibleStores(tx, actor);
     const held = new Map<Capability, boolean>();
-    for (const cap of [VIEW_REPORTS, MANAGE_BUDGETS, STOCK]) held.set(cap, await holdsAnywhere(tx, actor, visible, cap));
+    for (const cap of HELD_CAPS) held.set(cap, await holdsAnywhere(tx, actor, visible, cap));
     return { v: visible, held };
   });
   const ctx: Ctx = { actor, v, today, manager: held.get(VIEW_REPORTS) === true };

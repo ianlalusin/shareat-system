@@ -30,7 +30,7 @@ afterAll(async () => {
 const TODAY = toBusinessDate();
 const MONTH_START = `${TODAY.slice(0, 7)}-01`;
 const NOT_YOURS = /not one of the stores you have access to/;
-const FINANCIAL = ['costDrivers', 'incomeStatement', 'storeComparison', 'salesRollup', 'budgetVsActual', 'openFindings', 'lowStock', 'unpaidLiabilities'] as const;
+const FINANCIAL = ['costDrivers', 'incomeStatement', 'storeComparison', 'salesRollup', 'budgetVsActual', 'openFindings', 'lowStock', 'unpaidLiabilities', 'balanceSheet', 'trialBalance'] as const;
 
 async function world(tag: string): Promise<World & { grant: (a: Actor) => Promise<void> }> {
   const w = await makeWorld(sql, tag);
@@ -57,11 +57,11 @@ async function refusalOf(p: Promise<unknown>): Promise<string> {
 }
 
 describe('T-641 test 1: every tool authorizes as the asker', () => {
-  it('a super admin is offered every tool; a manager the same ten; staff with only the door gets the knowledge tools and nothing that reads figures [kills: tools offered to people who may not use them]', async () => {
+  it('a super admin is offered every tool (the books too); a manager the ten that need no trial-balance right; staff with only the door gets the knowledge tools and nothing that reads figures [kills: tools offered to people who may not use them]', async () => {
     const w = await world('offered');
     const names = async (a: Actor) => (await buildKit(runnerFor(w.orgId), a, TODAY)).defs.map((d) => d.name).sort();
     const all = ['costDrivers', 'incomeStatement', 'storeComparison', 'salesRollup', 'budgetVsActual', 'openFindings', 'lowStock', 'unpaidLiabilities', 'searchKnowledge', 'listMyStores'].sort();
-    expect(await names(w.sup)).toEqual(all);
+    expect(await names(w.sup)).toEqual([...all, 'balanceSheet', 'trialBalance'].sort());
     expect(await names(w.manager)).toEqual(all);
     expect(await names(w.staff)).toEqual(['listMyStores', 'searchKnowledge']);
   });
@@ -103,7 +103,7 @@ describe('T-641 test 1: every tool authorizes as the asker', () => {
   it('the tool definitions name no personal field, and take only the argument names the layer reads [kills: a tool that asks the model for an org, a person or an ID number]', async () => {
     const w = await world('defs');
     const kit = await buildKit(runnerFor(w.orgId), w.sup, TODAY);
-    const allowed = new Set(['query', 'period', 'from', 'to', 'store', 'groupBy']);
+    const allowed = new Set(['query', 'period', 'from', 'to', 'store', 'groupBy', 'asOf']);
     for (const d of kit.defs) {
       const props = Object.keys((d.parameters as { properties?: Record<string, unknown> }).properties ?? {});
       for (const p of props) expect(allowed.has(p), `${d.name} takes "${p}"`).toBe(true);
