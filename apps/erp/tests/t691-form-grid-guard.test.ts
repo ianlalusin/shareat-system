@@ -9,7 +9,8 @@
  * THE ESCAPE: a line with `form-grid-ok: <reason>`; a bare `form-grid-ok` fails. Allowlist: print documents, the clock kiosk. POS escapes with `v1 copy`.
  * The real-layout (browser) half lives in `apps/erp/browser-tests/t691-form-layout.mjs`.
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -142,8 +143,30 @@ describe('T-691: the component contract', () => {
     const out = html(createElement(Field, { label: 'Delivery fee', hint: 'Optional.' }, createElement(Input, { name: 'deliveryFee' })));
     expect(out).toMatch(/class="erp-field-label block[^"]*">Delivery fee<span class="erp-help-tip-wrap/);
   });
+  it('a field shown by a choice hides ITSELF: the visible Markup and the Margin alert are both direct grid items with the same subgrid root', () => {
+    const mk = (label: string, name: string, hidden?: boolean) => createElement(Field, { label, width: 'short', hidden }, createElement(Input, { name }));
+    const out = html(createElement(FormGrid, null,
+      mk('Fixed price', 'fixedAmount', true), mk('Markup (%)', 'markupPercent', false), mk('Margin alert (%), optional', 'marginAlertThresholdPct')));
+    const roots = [...out.matchAll(/<label class="block (erp-form-field[^"]*)"([^>]*)>/g)];
+    expect(roots).toHaveLength(3);
+    expect(roots.map((r) => r[2]!.includes('hidden=""'))).toEqual([true, false, false]);
+    expect(new Set(roots.map((r) => r[1])).size).toBe(1); // identical classes: one structure for hidden, visible and neighbour
+    expect(out).toMatch(/<div class="erp-form-tracks"><label/); // the first field is a direct child of the grid, no wrapper
+    expect(out).not.toMatch(/<div hidden/);
+  });
   it('a section is still a native fieldset with a legend', () => {
     expect(html(createElement(FormSection, { title: 'Tax details' }, 'x'))).toMatch(/<fieldset[^>]*><legend[^>]*>Tax details<\/legend>/);
+  });
+});
+
+describe('T-691: a wrapper <div hidden> inside a FormGrid is a one-row grid item and breaks the row alignment', () => {
+  const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
+    const p = join(dir, n);
+    return statSync(p).isDirectory() ? walk(p) : /\.tsx$/.test(n) ? [p] : [];
+  });
+  it('no file that uses FormGrid wraps a Field in <div hidden=...>; use <Field hidden={...}>', () => {
+    const bad = walk('apps/erp/src').filter((f) => { const t = readFileSync(f, 'utf8'); return t.includes('<FormGrid') && /<div hidden=/.test(t); });
+    expect(bad).toEqual([]);
   });
 });
 
@@ -162,6 +185,9 @@ describe('T-691: the CSS contract (sizes are rem; the grid answers its own conta
     expect(block).toContain('.erp-field-group { display: contents; }');
     expect(block).toContain('@container (min-width: 17rem) and (max-width: 39.999rem)');
     expect(block).toContain('@container (min-width: 18.5rem) and (max-width: 39.999rem)');
+  });
+  it('a hidden field takes no track: the subgrid display is overridden for [hidden]', () => {
+    expect(block).toContain('.erp-form-tracks .erp-form-field[hidden] { display: none; }');
   });
   it('no px width and no viewport media query inside the T-691 block', () => {
     expect(block).not.toMatch(/\b(?!1px)\d+px\b/);
