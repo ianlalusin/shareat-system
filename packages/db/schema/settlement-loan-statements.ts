@@ -46,7 +46,7 @@ export const settlementLoanStatements = pgTable(
     // NOTE: partial unique - hand-added in migration 0317 as well; this mirror is what Drizzle can say.
     uniqueIndex('settlement_loan_statements_live_key').on(t.loanId, t.payingStoreId, t.settlementDate).where(sql`${t.reversalEntryId} is null`),
     check('settlement_loan_statements_amount_positive_check', sql`${t.amount} > 0`),
-    check('settlement_loan_statements_amount_finite_check', sql`${t.amount} < 'Infinity'::numeric`),
+    check('settlement_loan_statements_amount_finite_check', sql`${t.amount} > '-Infinity'::numeric and ${t.amount} < 'Infinity'::numeric`),
     check('settlement_loan_statements_reason_check', sql`length(btrim(${t.reason})) > 0`),
     foreignKey({ columns: [t.orgId, t.loanId], foreignColumns: [loans.orgId, loans.id], name: 'settlement_loan_statements_loan_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.payingStoreId], foreignColumns: [stores.orgId, stores.id], name: 'settlement_loan_statements_paying_store_id_same_org_fk' }).onDelete('restrict'),

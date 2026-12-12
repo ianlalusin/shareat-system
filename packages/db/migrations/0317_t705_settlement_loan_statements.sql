@@ -23,7 +23,7 @@ CREATE TABLE "settlement_loan_statements" (
 	"created_by" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "settlement_loan_statements_amount_positive_check" CHECK ("amount" > 0),
-	CONSTRAINT "settlement_loan_statements_amount_finite_check" CHECK ("amount" < 'Infinity'::numeric),
+	CONSTRAINT "settlement_loan_statements_amount_finite_check" CHECK ("amount" > '-Infinity'::numeric AND "amount" < 'Infinity'::numeric),
 	CONSTRAINT "settlement_loan_statements_reason_check" CHECK (length(btrim("reason")) > 0),
 	CONSTRAINT "settlement_loan_statements_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "organizations" ("id") ON DELETE RESTRICT,
 	CONSTRAINT "settlement_loan_statements_loan_id_same_org_fk" FOREIGN KEY ("org_id", "loan_id") REFERENCES "loans" ("org_id", "id") ON DELETE RESTRICT,

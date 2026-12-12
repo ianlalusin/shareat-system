@@ -2,9 +2,10 @@
  * The only place SQL is written for the loan-dock statement (T-705, migration 0317). A statement is append-style: inserted once, and the only
  * thing that ever changes is `reversal_entry_id` (the reversal). Money columns are never updated.
  */
-import { sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { money, type Money } from '@shareat/core/money';
 import type { Tx } from '../client';
+import { settlementLoanStatements } from '../../schema/settlement-loan-statements';
 
 export interface LoanStatementRow {
   id: string;
@@ -43,14 +44,10 @@ const toRow = (r: Raw): LoanStatementRow => ({
 export async function insert(
   tx: Tx,
   orgId: string,
-  row: { id: string; loanId: string; payingStoreId: string; settlementDate: string; amount: string; reason: string; journalEntryId: string; createdBy: string },
+  row: { id: string; loanId: string; payingStoreId: string; settlementDate: string; amount: Money; reason: string; journalEntryId: string; createdBy: string },
 ): Promise<string> {
-  const rows = (await tx.execute(sql`
-    insert into settlement_loan_statements (id, org_id, loan_id, paying_store_id, settlement_date, amount, reason, journal_entry_id, created_by)
-    values (${row.id}, ${orgId}, ${row.loanId}, ${row.payingStoreId}, ${row.settlementDate}, ${row.amount}, ${row.reason}, ${row.journalEntryId}, ${row.createdBy})
-    returning id::text as id
-  `)) as unknown as { id: string }[];
-  return rows[0]!.id;
+  await tx.insert(settlementLoanStatements).values({ ...row, orgId });
+  return row.id;
 }
 
 export async function getById(tx: Tx, orgId: string, id: string, opts: { forUpdate?: boolean } = {}): Promise<LoanStatementRow | undefined> {
@@ -72,9 +69,11 @@ export async function liveOnDate(tx: Tx, orgId: string, settlementDate: string):
 
 /** Stamps the reversal. Only an unreversed statement moves; false = it was reversed already. */
 export async function markReversed(tx: Tx, orgId: string, id: string, reversalEntryId: string): Promise<boolean> {
-  const rows = (await tx.execute(sql`
-    update settlement_loan_statements set reversal_entry_id = ${reversalEntryId} where org_id = ${orgId} and id = ${id} and reversal_entry_id is null returning id
-  `)) as unknown as { id: string }[];
+  const rows = await tx
+    .update(settlementLoanStatements)
+    .set({ reversalEntryId })
+    .where(and(eq(settlementLoanStatements.orgId, orgId), eq(settlementLoanStatements.id, id), isNull(settlementLoanStatements.reversalEntryId)))
+    .returning({ id: settlementLoanStatements.id });
   return rows.length === 1;
 }
 
