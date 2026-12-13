@@ -17,6 +17,7 @@ import postgres from 'postgres';
  *  P4  Voiding that settlement reopens exactly the wastages it resolved, each to the status it had (open or disputed); a `platform_paid` a person set before the rule is left alone.
  *  P5  No person can set `platform_paid`: `resolveOrderWastage` and `recordOrderWastage` (instant channel) both refuse it, nothing written.
  *  P6  A wastage recorded WITH an order reference after the settlement was approved resolves against it in the recorder's transaction; a second one that overspends the order stays open.
+ *  P6b A ref-less wastage the day rule resolved already spent the compensation line: a later wastage naming that line's order stays open (one compensation never pays two wastages).
  *  P7  Foodpanda: a Customer Refund (Wastage)=Y order stages a `cancelled_order` line with its Order Code (negative, booked as nothing, day totals unchanged). It resolves only a wastage that
  *      names that code; it does NOT resolve an unrelated ref-less (item-removal) wastage.
  */
@@ -202,6 +203,22 @@ describe('T-716 a wastage recorded after its settlement was approved', () => {
     expect(over.status).toBe('open');
     const noRef = await record('10.00', null);
     expect(noRef.status).toBe('open');
+  });
+});
+
+describe('T-716 one compensation never pays two wastages', () => {
+  it('P6b a ref-less wastage resolved by the day rule, then a late wastage naming the compensation line\'s order stays open [kills: the same compensation spent by the ref-less day rule and again by a ref match]', async () => {
+    const g = await world('p6b', { compensation: '300.00', compensationRef: 'GF-746', wastages: ['300.00'] });
+    const r = await approve(g.w, g.w.managerA2, g.lineId);
+    const first = await wastageRow(g.wastageIds[0]!);
+    expect([first.status, first.settlement_id, first.resolved_by_settlement]).toEqual(['resolved', r.settlementId, true]);
+    await sql`update sales_channels set receivable_account_code = coalesce(receivable_account_code, '1220') where id = ${g.w.grabA}`;
+    const late = await asOrg(g.w.orgId, (tx) =>
+      D.recordOrderWastage(tx, g.w.admin, { storeId: g.w.storeA, salesDayId: g.dayId, channel: 'Grab', orderRef: 'GF-746', amount: '300.00', reason: 'item removed', openedOn: GRAB_DAY }),
+    );
+    expect(late.status).toBe('open');
+    const row = await wastageRow(late.id);
+    expect([row.status, row.settlement_id, row.resolved_by_settlement]).toEqual(['open', null, false]);
   });
 });
 

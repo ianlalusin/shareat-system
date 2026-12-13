@@ -153,9 +153,9 @@ export const orderWastages = pgTable(
       'order_wastages_disposition_check',
       sql`${t.disposition} is null or ${t.disposition} in ('platform_paid', 'absorbed', 'charged')`,
     ),
+    check('order_wastages_status_before_settlement_check', sql`${t.statusBeforeSettlement} is null or ${t.statusBeforeSettlement} in ('open', 'disputed')`),
     /** ⛔ Resolved without saying WHAT it was is the state the trade_discrepancies precedent
      *  (T-174) already refuses, and this table refuses it the same way. */
-    check('order_wastages_status_before_settlement_check', sql`${t.statusBeforeSettlement} is null or ${t.statusBeforeSettlement} in ('open', 'disputed')`),
     check('order_wastages_resolved_shape_check', sql`${t.status} <> 'resolved' or ${t.disposition} is not null`),
     index('order_wastages_org_store_status_idx').on(t.orgId, t.storeId, t.status),
     index('order_wastages_sales_day_idx').on(t.salesDayId),
