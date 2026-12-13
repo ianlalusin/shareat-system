@@ -10,7 +10,7 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, RowActions } from '@/components/ui';
-import { LinkRowBar, StoreBar } from '../ui';
+import { LinkRowBar } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_REFUND_RULES, INVENTORY_RETURN_RULES, INVENTORY_RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -30,7 +30,7 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/returns', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
   // T-488: minted per render and submitted back, so a double click is a replay of ONE posting and a second genuine
   // transaction on the same day carries its own id (the entry is keyed on it, never on the figures).
   const requestId = crypto.randomUUID();
@@ -149,7 +149,6 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
 
       <FlashBanner flash={sp} />
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/returns" />
 
       {credits.size > 0 && (
         <section className="rounded-[20px] border border-warning-ink bg-warning-soft p-4">

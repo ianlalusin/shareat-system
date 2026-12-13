@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { authorize } from '@shareat/auth';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { apRepo } from '@shareat/db';
@@ -6,7 +7,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { listStores, peso, withOrgPrincipal } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Button, Input, LinkRow, RowLink } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Invoices by VAT type and official receipt — Shareat System' };
@@ -29,7 +30,7 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
   const stores = await listStores(actor.orgId);
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? '') ? sp.month! : toBusinessDate().slice(0, 7);
   // Only a store of this org is ever queried: a garbage or foreign id is treated as "no store chosen" (T-408 audit #2).
-  const storeId = stores.find((s) => s.id === sp.store)?.id ?? '';
+  const storeId = (await viewingStoreId(sp.store, stores)) ?? ''; // T-711: ?store= or the top bar's store
 
   // The gate is the verifier's capability at the chosen store: the manager who checks bills against the paper.
   const data = storeId
@@ -54,15 +55,7 @@ export default async function VatListPage({ searchParams }: { searchParams: Prom
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-4">
-        <label className="flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-          Store
-          <Select name="store" defaultValue={storeId} className="w-full">
-            <option value="" disabled>Choose…</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <label className="flex flex-col gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
           Month
           <Input type="month" name="month" defaultValue={month} />

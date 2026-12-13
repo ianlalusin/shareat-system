@@ -1,4 +1,5 @@
 import { toBusinessDate } from '@shareat/core/datetime';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '../../../lib/page-access';
 import { payReimbursementAction } from './actions';
 import { canOverrideClosedMonth, listOwedAtStore, listPayFromAccounts, listPayableStores, peso } from './lib';
@@ -7,7 +8,6 @@ import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { EXPENSE_REIMBURSEMENT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { Button, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
@@ -39,7 +39,8 @@ export default async function ReimbursementsPage({
   if (refusal) return refusal;
 
   const stores = await listPayableStores(actor);
-  const store = stores.find((s) => s.id === sp.store) ?? stores[0];
+  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  const store = stores.find((s) => s.id === viewing);
 
   const [owed, accounts] = store
     ? await Promise.all([listOwedAtStore(actor.orgId, store.id), listPayFromAccounts(actor.orgId, store.id)])
@@ -64,19 +65,6 @@ export default async function ReimbursementsPage({
         </p>
       ) : (
         <>
-          <FilterRow>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Store</span>
-              <Select name="store" defaultValue={store.id}>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </FilterRow>
-
           {owed.length === 0 ? (
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
               Nobody is owed a reimbursement at this store.

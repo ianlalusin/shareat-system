@@ -10,7 +10,7 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 import { Badge, Banner, DataTable, EmptyState, FlashBanner, FormModal, Input, Tabs } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
+import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 
 export const metadata = { title: 'Usage & wastage — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -43,7 +43,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/usage', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -125,7 +125,6 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </Banner>
       ) : null}
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/usage" params={{ ...dateParam, tab }} />
       <FilterRow>
         <input type="hidden" name="store" value={storeId} />
         <input type="hidden" name="tab" value={tab} />

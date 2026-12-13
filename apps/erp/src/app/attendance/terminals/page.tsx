@@ -1,13 +1,13 @@
 import { requirePageAccess } from '@/lib/page-access';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { mintTerminalTokenAction, provisionTerminalAction, revokeTerminalAction } from './actions';
 import { isReady, listStores, terminalsForStore, type ClockTerminalRow } from './lib';
 import { ProvisionForm } from './ProvisionForm';
 import { RepairButton } from './RepairButton';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { ConfirmDestructive, Field, FlashBanner, Input, Select } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Input } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_TERMINAL_REVOKE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -60,7 +60,7 @@ export default async function TerminalsPage({
   // T-587 S2: the READ gate (`manage_attendance`), same map the sidebar filters by.
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -87,19 +87,6 @@ export default async function TerminalsPage({
       </div>
 
       <FlashBanner flash={sp} />
-
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
 
       <section className="space-y-4 rounded-lg border border-surface-border p-4">
         <h2 className="font-medium">Set up a new terminal</h2>

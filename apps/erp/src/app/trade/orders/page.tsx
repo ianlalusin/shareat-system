@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '../../../lib/page-access';
 import { createOrderAction } from './actions';
 import { NewOrderForm } from './NewOrderForm';
@@ -10,7 +11,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, FlashBanner, FormModal, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, FlashBanner, FormModal, LinkRow, RowLink } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -32,7 +33,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
   // T-435 / bible row 353 - only the viewer's own stores; a forged ?store= is one sentence, never a quiet fallback.
   const stores = await tradeStoresFor(actor);
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -66,16 +67,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
       <FlashBanner flash={sp} />
 
       <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <SearchBox q={q} placeholder="Customer, reference, store…" />
       </FilterRow>
       <SearchCount q={q} shown={shown.length} total={orders.length} />

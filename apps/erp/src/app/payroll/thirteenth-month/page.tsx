@@ -1,4 +1,5 @@
 import { toBusinessDate } from '@shareat/core/datetime';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
 import { compare, money, ZERO } from '@shareat/core/money';
 import { post13thMonthRunAction, void13thMonthRunAction } from './actions';
@@ -39,7 +40,7 @@ export default async function ThirteenthMonthPage({
   if (stores.length === 0) return <StoreNotAvailable />;
   // T-435: a requested store the actor does not hold is one sentence — never a fallback to another store.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
   const parsedYear = parseYearParam(sp.year, Number(toBusinessDate().slice(0, 4)));
   if ('error' in parsedYear) {
     return (
@@ -82,16 +83,7 @@ export default async function ThirteenthMonthPage({
       </div>
 
       <form method="get" className="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <span className={LABEL}>Store</span>
-          <Select name="store" defaultValue={storeId} className="w-full">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <label className="flex min-w-0 flex-1 basis-28 flex-col gap-1">
           <span className={LABEL}>Year</span>
           <input name="year" type="number" step={1} defaultValue={year} className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink" />

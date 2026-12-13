@@ -6,10 +6,11 @@ import { ResetModal } from '../permissions/ResetModal';
 import { jobResetRows } from '../permissions/job-reset';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, ConfirmDestructive, Field, FlashBanner, Select, StorePicker } from '@/components/ui';
+import { Button, ConfirmDestructive, Field, FlashBanner, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_COPY_DEFAULTS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
+import { viewingStoreId } from '@/lib/viewing-store';
 
 export const metadata = { title: 'Position access defaults — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -73,7 +74,7 @@ export default async function AccessDefaultsPage({
     );
   }
 
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]!.id;
+  const storeId = (await viewingStoreId(sp.store, stores))!; // T-711: ?store= or the top bar's store
   const otherStores = stores.filter((s) => s.id !== storeId);
 
   const { positions, activeDefaults, overlapCounts, blockedPeople } = await gridDataForStore(actor, storeId);
@@ -95,14 +96,11 @@ export default async function AccessDefaultsPage({
       <div>
         <h1 className="text-2xl font-semibold">Position access defaults</h1>
         <PageDescription>
-          What can a Cashier do here? Choose a store and a job, then switch on what everyone in that job can do on top of their role. This only adds access. It cannot take away anything the
+          What can a Cashier do here? Pick the store in the top bar and a job, then switch on what everyone in that job can do on top of their role. This only adds access. It cannot take away anything the
           role already gives.
         </PageDescription>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4">
-        <StorePicker stores={stores.map((s) => ({ id: s.id, name: s.name }))} currentId={storeId} basePath="/admin/access-defaults" params={job?.isCanonical ? { pos: job.id } : {}} />
-      </div>
       {positions.length > 0 && (
         <nav aria-label="Job" className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted">Job</span>

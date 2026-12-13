@@ -352,16 +352,15 @@ describe('payReimbursementAction', () => {
 // -----------------------------------------------------------------------------------------------
 
 describe("C — a Lipa-only manager is never shown Malvar's stores or rows", () => {
-  it("the store picker lists Lipa only, and ?store=<Malvar id> shows no Malvar rows — control: the admin (both stores) sees Malvar's row at ?store=Malvar", async () => {
+  it("no Malvar anywhere, and ?store=<Malvar id> shows no Malvar rows — control: the admin (both stores) sees Malvar's row at ?store=Malvar", async () => {
     const f = await fixture('auditC');
     await owe(f, f.malvarId, f.anaId, '100.00'); // Ana is owed at MALVAR ONLY — nothing at Lipa
 
     const plain = await renderPage(f.manager);
-    const select = plain.match(/<select[^>]*name="store"[\s\S]*?<\/select>/);
-    expect(select, 'a store picker').not.toBeNull();
-    expect(select![0]).toContain(f.lipaId);
-    expect(select![0], "Malvar's id is not offered").not.toContain(f.malvarId);
-    expect(select![0], "Malvar's name is not offered").not.toMatch(/Malvar/);
+    // T-711: the store is the top bar's; the page draws no store select, and Malvar is never named to a Lipa-only manager.
+    expect(plain, 'no on-page store picker').not.toMatch(/<select[^>]*name="store"/);
+    expect(plain, "Malvar's id is not offered").not.toContain(f.malvarId);
+    expect(plain, "Malvar's name is not offered").not.toMatch(/Malvar/);
 
     const forged = await renderPage(f.manager, { store: f.malvarId });
     expect(forged, "a forged ?store=<Malvar> must not render Malvar's row").not.toMatch(/Ana Reyes/);

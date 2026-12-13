@@ -43,7 +43,7 @@ export default async function TillPage({
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/till', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -75,20 +75,6 @@ export default async function TillPage({
           shortage is charged to a named person.
         </PageDescription>
       </div>
-
-      <form className="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="w-full">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <Button type="submit">Show</Button>
-      </form>
 
       <FlashBanner flash={sp} />
 

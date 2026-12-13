@@ -15,7 +15,7 @@ import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_LOCATION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, RowActions, Select, SwitchField, Tabs, statusLabel } from '@/components/ui';
-import { LinkRowBar, StoreBar, pickTab } from '../ui';
+import { LinkRowBar, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { LOCATION_EDIT } from './typed-forms';
@@ -42,7 +42,7 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/locations', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -134,7 +134,6 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
 
       <FlashBanner flash={sp} />
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/locations" params={{ tab }} />
 
       <section className="rounded-[20px] border border-surface-border bg-surface px-4 py-4">
         <p className="text-sm">

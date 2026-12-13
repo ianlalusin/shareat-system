@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { can } from '@shareat/auth';
 import { listSoldOutToday, loadStoreSells, type SellsItem, type SellsSlot, type SellsVariant, type SoldOutLine } from '@shareat/domain';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -22,6 +22,7 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   show?: string;
+  store?: string;
 }
 
 type Show = 'all' | 'on' | 'off' | 'station';
@@ -46,6 +47,8 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
   const { actor, refusal } = await requirePageAccess(`/menu/stores/${storeId}`);
   if (refusal) return refusal;
   if (!isUuid(storeId)) notFound();
+  // T-711: the top bar is the only store switcher. It sends ?store=<id>; this page keeps its store in the path, so follow the top bar's choice.
+  if (sp.store && sp.store !== storeId && isUuid(sp.store)) redirect(`/menu/stores/${sp.store}`);
 
   const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
     const stores = await storesInScope(tx, actor);
@@ -62,7 +65,7 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
     return { stores, store, data, canPrice, canPair, canKitchen, soldOut };
   });
   if (!loaded) notFound();
-  const { stores, store, data, canPrice, canPair, canKitchen, soldOut } = loaded;
+  const { store, data, canPrice, canPair, canKitchen, soldOut } = loaded;
 
   const show: Show = SHOWS.find((s) => s === sp.show) ?? 'all';
   const on = data.items.filter((i) => i.on).length;
@@ -82,22 +85,6 @@ export default async function StoreSellsPage({ params, searchParams }: { params:
     >
       <FlashBanner flash={sp} />
       {sp.ok && <Banner tone="success">{sp.ok}</Banner>}
-
-      {stores.length > 1 && (
-        <nav aria-label="Store" className="flex flex-wrap gap-x-4">
-          {stores.map((s) =>
-            s.id === store.id ? (
-              <span key={s.id} aria-current="page" className="inline-flex min-h-11 items-center text-sm font-semibold">
-                {s.name}
-              </span>
-            ) : (
-              <Link key={s.id} href={`/menu/stores/${s.id}`} className={NAV_LINK}>
-                {s.name}
-              </Link>
-            ),
-          )}
-        </nav>
-      )}
 
       {soldOut.length > 0 && (
         <section className="space-y-2" aria-labelledby="sold-out-h">

@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1871` 13. Decision log
-- `1872–1891` 14. Amendment protocol
-- `1892–1896` 15. Engineering standards — the industry practices this project follows
-  - `1897–1902` 15.1 Build order: walking skeleton first
-  - `1903–1914` 15.2 Golden-master testing — the most important practice here
-  - `1915–1923` 15.3 Strangler Fig, not big-bang cutover
-  - `1924–1928` 15.4 No dual-write
-  - `1929–1937` 15.5 Expand/contract migrations
-  - `1938–1946` 15.6 Observability from day zero, not later
-  - `1947–1951` 15.7 CI gates
-  - `1952–1956` 15.8 Backups and a tested restore
-  - `1957–1961` 15.9 Twelve-Factor config
-  - `1962–1969` 15.10 Append-only ledgers — but not event sourcing
-  - `1970–1974` 15.11 Defence in depth
-  - `1975–2003` 15.12 Skills are lenses, not assurance
-  - `2004–2010` 15.13 Reconciliation is a permanent feature
-- `2011–2015` 16. The accounting spine
-  - `2016–2047` 16.0 What we are actually fixing — the diagnosis
-  - `2048–2091` 16.1 The ten invariants — non-negotiable
-  - `2092–2106` 16.2 The oracle: how "correct" is tested
-  - `2107–2128` 16.3 The model — header + lines, not legs
-  - `2129–2148` 16.4 Deliberately simpler than ERPNext
-  - `2149–2218` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2219–2243` 16.6 What v1 already gets right — preserve the intent
-  - `2244–2265` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2266–2280` 16.8 What v1's accounting already gets right
-  - `2281–2324` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2325–2375` 16.10 Posting patterns — one canonical pattern per business event
-  - `2376–2408` 16.11 Inventory's accounting integration
+- `1350–1872` 13. Decision log
+- `1873–1892` 14. Amendment protocol
+- `1893–1897` 15. Engineering standards — the industry practices this project follows
+  - `1898–1903` 15.1 Build order: walking skeleton first
+  - `1904–1915` 15.2 Golden-master testing — the most important practice here
+  - `1916–1924` 15.3 Strangler Fig, not big-bang cutover
+  - `1925–1929` 15.4 No dual-write
+  - `1930–1938` 15.5 Expand/contract migrations
+  - `1939–1947` 15.6 Observability from day zero, not later
+  - `1948–1952` 15.7 CI gates
+  - `1953–1957` 15.8 Backups and a tested restore
+  - `1958–1962` 15.9 Twelve-Factor config
+  - `1963–1970` 15.10 Append-only ledgers — but not event sourcing
+  - `1971–1975` 15.11 Defence in depth
+  - `1976–2004` 15.12 Skills are lenses, not assurance
+  - `2005–2011` 15.13 Reconciliation is a permanent feature
+- `2012–2016` 16. The accounting spine
+  - `2017–2048` 16.0 What we are actually fixing — the diagnosis
+  - `2049–2092` 16.1 The ten invariants — non-negotiable
+  - `2093–2107` 16.2 The oracle: how "correct" is tested
+  - `2108–2129` 16.3 The model — header + lines, not legs
+  - `2130–2149` 16.4 Deliberately simpler than ERPNext
+  - `2150–2219` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2220–2244` 16.6 What v1 already gets right — preserve the intent
+  - `2245–2266` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2267–2281` 16.8 What v1's accounting already gets right
+  - `2282–2325` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2326–2376` 16.10 Posting patterns — one canonical pattern per business event
+  - `2377–2409` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1868,6 +1868,7 @@ just a patch.**
 | 535 | 2026-12-12 | **ASK ERP READS WHATEVER THE ASKING PERSON CAN OPEN, AND NOTHING MORE (T-706; row number is next-free at writing, renumber on merge if taken).** The assistant may read any report the asking user can open in the ERP, and nothing more. Every tool is gated by EXACTLY the capability, at the same scope, that gates the page it mirrors; it reads through the same domain function the page uses; it never takes a shortcut (no system principal, no raw SQL, no wider query); its answer is filtered to the user's stores as the page is. Where a page adds a second gate (AR aging also needs `record_ar_collection`), the tool asks for it too. No new capability, no change to who may open which page: managers still do not see the balance sheet or trial balance (`view_trial_balance` is admin and super admin). First tools under the rule: `balanceSheet`, `trialBalance`, `cashFlow`, `apAging`, `arAging`; the system prompt sends a book that does not tie to `openFindings`. | Ian, 12 Dec 2026, after the assistant answered "I can't see a balance sheet report or a tie-out check with my tools": the assistant uses the permission of the person asking, so everything it can reach is filtered by that person's rights. Kept true by the guard `tests/unit/t706-ask-tools-match-pages.test.ts`, which maps every tool to its page route and fails when a tool's capability differs from its page's or a tool has no mapping. | Yes: remove a tool and its guard row; no schema, no capability and no page access changed. |
 | 536 | 2026-12-13 | **EVERY ON/OFF IS THE ONE SWITCH: RED WHEN ON, GRAY WHEN OFF; SELECTION CHECKBOXES ARE EXEMPT (T-709, no migration; row number is next-free at writing, renumber on merge if taken).** | Ian, 2026-12-13, verbatim: *"i want every on and off switch in the entire app to be toggle with red when on and gray when off"*. `components/ui/Switch.tsx` is the one switch (brand red track when on, gray when off, white knob, 44px tap, the words On/Off; it submits its form when given no `onToggle`), and `SwitchField` is its form twin: a native checkbox drawn as the same switch, so every server action, `form.reset()`, the dirty check and keep-what-I-typed behave exactly as before. Every control whose meaning is on or off became one of them: the access-defaults grid and job table, the per-store charge and payment-option switches, AI features (cap and per store), Freeze table headers, Sell online, Sold à la carte / Bought / Wholesale, Other refill, Bundle, per-unit charges, deduct SSS / PhilHealth / Pag-IBIG, the show-inactive and show-voided filters, and the like. **Exempt, and kept as checkboxes:** picking which rows, stores, days, people or positions (selection and multi-select lists) and the legal or confirmation ticks ("I have checked…"). `apps/erp/tests/t709-one-switch.test.ts` lists every remaining checkbox file with its reason, so a new on/off checkbox fails the build; use `SwitchField`. | Yes - recolour or revert the component. |
 | 537 | 2026-12-13 | **ONE PERSON AT TWO STORES: A DEBT FOLLOWS THE STORE THAT LENT IT, ONE CALENDAR DAY HAS ONE STORE, ONE PERSON HAS ONE CODE, A STORE DOES NOT SEE ANOTHER'S DEBT (T-710; row 537 after the merge with T-709).** Ian, 13 Dec 2026 ("1a and 2a, fix 3 and 4 too"), after the T-708 behaviour test found four things when one person holds open employments at Lipa and Malvar. **F1:** when a store collects (cash repayment, payroll, 13th-month or separation recovery) against a salary advance, or any charge on 1230, LENT by another store, the credit goes to the LENDING store's 1230 and the existing inter-store pair records the rest (1250 due-from at the lender, 2150 due-to at the collector, partner = the other store's code, the same shape as `ar_collection.cross-store`); neither store's 1230 can go negative and every entry nets to zero per store. When a person owes at several stores the OLDEST advance is cleared first (FIFO by the deduction agreement's `recorded_at`), which decides the lender; the plan is made before posting (`planDeductionRecovery`) and the recovery rows are written from the same plan. Posting pattern `salary_advance.repayment-cross-store`. **F2:** the same person cannot be credited at two stores over the same hours of one shift day: a manager entering or approving the day is refused in words that name neither the other store nor its times (that store may be outside the manager's access; the detail stays in the log); the clock-in ingestor, the sweep and a face review cannot turn a punch away, so they compute the day and FLAG it (`overlaps_other_store`, needs review, never paid until a manager voids one of the two or fixes the times); a split shift with no shared minute (Lipa 09-13, Malvar 17-21) is allowed; existing days are not rewritten. **F3:** staff codes (SE-nnn) are issued org-wide, so two different people never share one; hiring an existing person at another store reuses the code they already hold when it is free at that store, else the next org-wide number (legacy only); the per-store unique index stays, no migration. **F4:** a store's payroll preview shows only that store's own lent balance and what its run will take; a debt lent at other stores appears as "Also owes at another store" with no amount and no store name unless the viewer holds `run_payroll` at that store, as the history screen already narrows. | One person working at two stores must read as one person in the books and on the clock, while one store must not be able to read another store's debt; T-708 measured all four gaps and Ian ruled each. Kept true by `packages/domain/tests/integration/t708-shared-staff.test.ts`. | Yes: the allocation, the overlap check and the code rule are domain code with no schema change; reverting the commits restores the T-708 behaviour, but entries already posted with a cross-store pair stay as posted. |
+| 538 | 2026-12-13 | **THE TOP BAR IS THE ONLY VIEWING-STORE SWITCHER (T-711).** Ian, 13 Dec 2026: "since we have store switcher at the nav bar delete the on page store switchers so they wont conflict". The top bar sets the store a screen shows: it sends `?store=<id>` and remembers the choice in the `shareat_store` cookie; a page reads `?store=`, then that cookie, then the first store (`storePageScope`, or `viewingStoreId` for pages that do not use it). **Removed:** the on-page store tabs, chips, pickers and "Store" selects on Menu, Items at this store, Remittance, Sales channels, Position access defaults, all Inventory lists, Opening stock count, Menu prices, Refill rules, Staff, Payroll, Till, Wastage, Attendance, Budgets, Service charge, Trade, Commissary and the other single-store screens; New sales day and New expense now take the top bar's store too. The top bar now lists closed stores and, for an org-wide role, every store, so no store a page could show is out of its reach. `/menu/stores/[storeId]` keeps its store in the path and follows a `?store=` from the top bar by redirecting. **Kept, because they choose a DIFFERENT store or show all stores at once:** a copy's source and targets, a transfer's other end, a hire's store, the store a new record is filed under, the store that receives a shipment, store-scoped capability grants on a person, the stores list, and every filter whose first choice is All stores (reports, expenses, money accounts, documents, sales days, fixed assets, statutory payments, the dashboard range). `apps/erp/tests/t711-one-store-switcher.test.ts` fails the build if a page draws a viewing-store tab, chip or select again; each kept file is listed there with its reason. | A second switcher beside the top bar can disagree with it: the page says one store while the top bar says another, and a person works on the wrong store's money or stock. One switcher means the store you see is the store you are working in. | Yes - re-add the on-page control and drop the guard entry. |
 
 ## 14. Amendment protocol
 

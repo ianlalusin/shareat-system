@@ -7,7 +7,7 @@ import { SERVICE_CHARGE_DISTRIBUTE_RULES, nativeAttrs, type FieldRule } from '@s
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, Input, Select, FormModal, DialogActions } from '@/components/ui';
+import { FlashBanner, Input, Select, FormModal, DialogActions } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Service charge — Shareat System' };
@@ -60,25 +60,6 @@ export default async function ServiceChargePage({
       </div>
 
       <FlashBanner flash={sp} />
-
-      {/* ── Store picker ─────────────────────────────────────────────────────────────── */}
-      {stores.length > 1 && (
-        <form className="flex flex-wrap items-end gap-2 gap-y-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">
-              Store
-            </span>
-            <Select name="store" defaultValue={storeId} className="w-full">
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </label>
-          <Button type="submit">Show</Button>
-        </form>
-      )}
 
       <div className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div className="text-xs text-neutral-500 dark:text-neutral-400">

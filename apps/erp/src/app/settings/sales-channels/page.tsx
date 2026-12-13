@@ -1,5 +1,6 @@
 import { requirePageAccess } from '../../../lib/page-access';
 import { listStores } from '../../expenses/lib';
+import { viewingStoreId } from '../../../lib/viewing-store';
 import {
   createSalesChannelAction,
   moveChannelReceivableAction,
@@ -11,7 +12,7 @@ import { canEditPlatformCode, canMoveChannelReceivable, channelsForStore, moneyA
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_PLATFORM_CODE_RULES, SETTINGS_SALES_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, StorePicker } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SALES_CHANNEL_EDIT } from './typed-forms';
@@ -95,7 +96,7 @@ export default async function SalesChannelsSettingsPage({
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -149,8 +150,6 @@ export default async function SalesChannelsSettingsPage({
         </FormModal>
       }
     >
-      <StorePicker stores={stores.map((s) => ({ id: s.id, name: `${s.name} (${s.code})` }))} currentId={storeId} basePath="/settings/sales-channels" />
-
       <FlashBanner flash={sp} />
 
       {active.length === 0 && (

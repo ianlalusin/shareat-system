@@ -21,7 +21,6 @@ import {
 } from './lib';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { Banner, Button, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -145,19 +144,6 @@ export default async function RecurringExpensesPage({
         </p>
       ) : (
         <>
-          <FilterRow>
-            <label className="flex flex-col gap-1">
-              <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Store</span>
-              <select name="store" defaultValue={storeId} className={INPUT}>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </FilterRow>
-
           <section className="space-y-2">
             <h2 className="font-medium">Templates</h2>
             {templates.length === 0 ? (

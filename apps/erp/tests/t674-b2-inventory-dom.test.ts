@@ -41,17 +41,11 @@ describe('the twelve list pages wear the one look', () => {
     expect(s).not.toContain('<Table ');
   });
 
-  it.each(STORE_PAGES)('%s: the store is picked with the kit StorePicker, not a bare select [kills: <Select name="store"> back]', (file) => {
+  it.each(STORE_PAGES)('%s: no on-page store switcher; the top bar is the only one (T-711) [kills: <StoreBar>, <StorePicker>, <Select name="store"> back]', (file) => {
     const s = src(file);
-    expect(s).toContain('<StoreBar');
+    expect(s).not.toContain('<StoreBar');
+    expect(s).not.toContain('<StorePicker');
     expect(s).not.toContain('<Select name="store"');
-  });
-
-  it('StoreBar is the kit StorePicker with the page path and the other query values kept [kills: wrong component, params dropped]', () => {
-    const ui = src('ui.tsx');
-    expect(ui).toContain('<StorePicker');
-    expect(ui).toContain('basePath={basePath}');
-    expect(src('usage/page.tsx')).toContain('params={{ ...dateParam, tab }}');
   });
 });
 
