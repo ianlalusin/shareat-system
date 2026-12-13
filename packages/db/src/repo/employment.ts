@@ -8,6 +8,7 @@
  */
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
+import { refuse } from '../refusal';
 import {
   CANONICAL_POSITIONS,
   employmentPositions,
@@ -199,13 +200,29 @@ export async function getPositionsByIds(tx: Tx, orgId: string, ids: string[]): P
  * ⚠️ The lock is on the STORE row, not on `employments` — a store's first hire has no employment
  * rows to lock, and `for update` over an empty set locks nothing at all.
  */
-export async function allocateStaffCode(tx: Tx, storeId: string): Promise<string> {
-  await tx.execute(sql`select 1 from stores where id = ${storeId} for update`);
+export async function allocateStaffCode(tx: Tx, storeId: string, personId?: string): Promise<string> {
+  const [store] = (await tx.execute(sql`select org_id from stores where id = ${storeId} for update`)) as unknown as { org_id: string }[];
+  if (!store) throw refuse(`allocateStaffCode: no store ${storeId}`, 'That store could not be found.');
+  const orgId = store.org_id;
+  // ⭐ T-710 F3: ONE PERSON, ONE CODE. The number is issued across the WHOLE ORG, so two different people never hold the same SE-nnn at two stores (a payslip or
+  // a badge reading SE-001 must name one person). That needs an org-wide lock on top of the store's: two concurrent hires at two stores would otherwise both read the same max.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'staff_code:' + orgId}, 0))`);
+  if (personId) {
+    // A person hired at a second store keeps the code they already have (any of their employments, oldest first) when it is free here. The per-store unique index
+    // counts EVERY employment at the store, ended ones too, so "free" means no row at all carries that number. Legacy data can collide: then fall through to a new number.
+    const mine = (await tx.execute(sql`
+      select e.staff_code from employments e
+       where e.org_id = ${orgId} and e.person_id = ${personId} and e.staff_code ~ '^SE-[0-9]+$'
+         and not exists (select 1 from employments t where t.store_id = ${storeId} and t.staff_code ~ '^SE-[0-9]+$'
+                           and ltrim(substring(t.staff_code from 4), '0') = ltrim(substring(e.staff_code from 4), '0'))
+       order by e.created_at, e.id limit 1`)) as unknown as { staff_code: string }[];
+    if (mine[0]) return mine[0].staff_code;
+  }
   // DEF-725 (T-464): read ONLY codes shaped `SE-` + digits, and take their digits as numeric. The old form stripped every non-digit
   // from every code and cast to int, so one digit-heavy code overflowed int and blocked every later hire at the store.
   const result = await tx.execute<{ next: string }>(sql`
     select (coalesce(max(substring(staff_code from 4)::numeric), 0) + 1)::text as next
-    from employments where store_id = ${storeId} and staff_code ~ '^SE-[0-9]+$'`);
+    from employments where org_id = ${orgId} and staff_code ~ '^SE-[0-9]+$'`);
   const next = String((result as unknown as { next: string }[])[0]?.next ?? '1');
   return `SE-${next.padStart(3, '0')}`;
 }

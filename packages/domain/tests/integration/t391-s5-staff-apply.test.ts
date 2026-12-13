@@ -253,13 +253,13 @@ describe('S5 apply - staff codes are ALWAYS allocated, never typed (T-464; the S
   );
 
   it(
-    'two people can never hold one number at a store, and the same number at ANOTHER store is fine (each store counts from 001)',
+    'two different people never hold one number, at a store or across stores (T-710 F3: codes are issued org-wide, so the other store continues the count)',
     async () => {
       const e = await env('TK');
       const first = await hire(e, e.superA, await newPerson(e, 'First Holder'), 'LIPA');
       const second = await hire(e, e.superA, await newPerson(e, 'Second Claimant'), 'LIPA');
       const other = await hire(e, e.superA, await newPerson(e, 'Other Store'), 'MLVR');
-      expect([first.staffCode, second.staffCode, other.staffCode]).toEqual(['SE-001', 'SE-002', 'SE-001']);
+      expect([first.staffCode, second.staffCode, other.staffCode]).toEqual(['SE-001', 'SE-002', 'SE-003']);
     },
     60_000,
   );
@@ -304,7 +304,7 @@ describe('S5 apply - persons, employments, positions, links, audit', () => {
       expect(ana).toMatchObject({ staff_code: 'SE-001', started_on: '2026-03-02', store_code: 'LIPA', employment_status: 'regular' });
       expect(got.find((x) => x.display_name === 'Ben Cruz')).toMatchObject({ employment_status: 'part-time' });
       const malvar = got.filter((x) => x.store_code === 'MLVR');
-      expect(malvar.map((x) => x.staff_code).sort()).toEqual(['SE-001', 'SE-002']); // T-464: v1's duplicate SE-003 is not carried over; v2 numbers fresh
+      expect(malvar.map((x) => x.staff_code).sort()).toEqual(['SE-003', 'SE-004']); // T-710 F3: org-wide numbering continues after Lipa's SE-001/002; // T-464: v1's duplicate SE-003 is not carried over; v2 numbers fresh
       expect((await empPositions(ana.id)).map((x) => x.name)).toEqual(['Cashier']);
       const ben = await empPositions(got.find((x) => x.display_name === 'Ben Cruz')!.id);
       expect(ben.map((x) => x.name)).toEqual(['Kitchen Staff', 'Server']);

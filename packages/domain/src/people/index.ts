@@ -141,7 +141,7 @@ export async function createEmployment(
   }
 
   // T-464: the code is ALWAYS allocated (never typed): two people can never be handed one number, and the tablet's Employee ID is unambiguous.
-  const staffCode = await employmentRepo.allocateStaffCode(tx, input.storeId);
+  const staffCode = await employmentRepo.allocateStaffCode(tx, input.storeId, input.personId);
   const employment = await employmentRepo.insertEmployment(tx, {
     orgId: actor.orgId,
     storeId: input.storeId,
