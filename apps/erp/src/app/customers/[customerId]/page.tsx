@@ -282,7 +282,7 @@ export default async function CustomerDetailPage({
         </div>
       )}
 
-      {canEditPriceList && (
+      {canEditPriceList && customer.treatment !== 'internal' && (
         <div className="flex flex-wrap items-center gap-4">
           {retired ? (
             <>

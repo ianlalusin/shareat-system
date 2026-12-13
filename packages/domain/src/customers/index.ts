@@ -224,6 +224,15 @@ async function setRetired(tx: Tx, actor: Actor, customerId: string, retire: bool
 }
 
 export async function retireCustomer(tx: Tx, actor: Actor, input: { customerId: string }): Promise<void> {
+  // Gate first, then judge the record (T-364 order). setRetired repeats the gate, which is harmless.
+  await authorize(tx, actor, 'manage_chart_of_accounts', {});
+  const customer = await customersRepo.getById(tx, actor.orgId, input.customerId);
+  if (customer && customersRepo.treatmentOf(customer) === 'internal') {
+    throw refuse(
+      `retireCustomer: ${customer.name} is one of our own stores' customer records (counterpartyStoreId is set).`,
+      "This is one of our own stores' customer records. It cannot be retired; close the store instead.",
+    );
+  }
   return setRetired(tx, actor, input.customerId, true);
 }
 

@@ -40,6 +40,10 @@ describe('T-715 retire a customer', () => {
     expect(read('customers/actions.ts')).not.toContain('billsExistingOrder');
   });
 
+  it('1e. the profile hides Retire and Reactivate for one of our own stores\' customer records', () => {
+    expect(read('customers/[customerId]/page.tsx')).toContain("!== 'internal'");
+  });
+
   it('2a. the AR aging report does not drop retired customers', () => {
     for (const f of ['reports/ar-aging/page.tsx', 'reports/ar-aging/export/route.ts']) {
       expect(read(f), f).not.toMatch(/status === 'active'|status !== 'inactive'/);
