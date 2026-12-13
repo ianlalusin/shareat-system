@@ -175,3 +175,45 @@ describe('pin_attempt_throttle - the Employee ID bucket', () => {
     expect(e3!.message).toMatch(/staff_code_needs_store_check/);
   });
 });
+
+describe('allocateStaffCode lock order (T-712 C)', () => {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it('one transaction allocating at TWO stores while another allocates at ONE both complete: the org staff-code lock is taken before any store row, so no deadlock cycle exists', async () => {
+    const f = await fixture();
+    let xHoldsFirstStore!: () => void;
+    const xReady = new Promise<void>((r) => (xHoldsFirstStore = r));
+    // X: store A, a pause, then store B. Y: store B only, started while X is paused. With the OLD order (store row, then org lock) Y took B's row and queued on
+    // X's org lock while X wanted B's row: a deadlock Postgres broke by killing one of them. With the org lock first, Y queues before touching any row.
+    const x = asOrg(f.orgId, async (tx) => {
+      const a = await employmentRepo.allocateStaffCode(tx, f.storeA);
+      xHoldsFirstStore();
+      await sleep(400);
+      const b = await employmentRepo.allocateStaffCode(tx, f.storeB);
+      return [a, b];
+    });
+    const y = xReady.then(() => asOrg(f.orgId, (tx) => employmentRepo.allocateStaffCode(tx, f.storeB)));
+    const [xr, yr] = await Promise.all([x, y]);
+    expect(xr).toHaveLength(2);
+    expect(yr).toMatch(/^SE-\d{3,}$/);
+  }, 20_000);
+
+  it('and the reverse nesting (X: A then B, Y: B then A) completes too', async () => {
+    const f = await fixture();
+    let ready!: () => void;
+    const xReady = new Promise<void>((r) => (ready = r));
+    const x = asOrg(f.orgId, async (tx) => {
+      await employmentRepo.allocateStaffCode(tx, f.storeA);
+      ready();
+      await sleep(400);
+      await employmentRepo.allocateStaffCode(tx, f.storeB);
+    });
+    const y = xReady.then(() =>
+      asOrg(f.orgId, async (tx) => {
+        await employmentRepo.allocateStaffCode(tx, f.storeB);
+        await employmentRepo.allocateStaffCode(tx, f.storeA);
+      }),
+    );
+    await expect(Promise.all([x, y])).resolves.toBeDefined();
+  }, 20_000);
+});

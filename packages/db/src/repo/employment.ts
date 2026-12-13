@@ -201,12 +201,16 @@ export async function getPositionsByIds(tx: Tx, orgId: string, ids: string[]): P
  * rows to lock, and `for update` over an empty set locks nothing at all.
  */
 export async function allocateStaffCode(tx: Tx, storeId: string, personId?: string): Promise<string> {
-  const [store] = (await tx.execute(sql`select org_id from stores where id = ${storeId} for update`)) as unknown as { org_id: string }[];
+  // ⭐ T-712 C: LOCK ORDER is the ORG staff-code lock FIRST, then the store row. Store-then-org deadlocks: tx X allocates at store A then B while tx Y allocates at B then A
+  // (X holds A's row and waits for Y's org lock... Y holds the org lock and waits for A's row). With the org lock first, every allocator queues on ONE lock before it
+  // touches any store row, so no cycle can form. The org id is read WITHOUT a lock (a store's org never changes), then the locks are taken in that fixed order.
+  const [store] = (await tx.execute(sql`select org_id from stores where id = ${storeId}`)) as unknown as { org_id: string }[];
   if (!store) throw refuse(`allocateStaffCode: no store ${storeId}`, 'That store could not be found.');
   const orgId = store.org_id;
   // ⭐ T-710 F3: ONE PERSON, ONE CODE. The number is issued across the WHOLE ORG, so two different people never hold the same SE-nnn at two stores (a payslip or
   // a badge reading SE-001 must name one person). That needs an org-wide lock on top of the store's: two concurrent hires at two stores would otherwise both read the same max.
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${'staff_code:' + orgId}, 0))`);
+  await tx.execute(sql`select 1 from stores where id = ${storeId} for update`);
   if (personId) {
     // A person hired at a second store keeps the code they already have (any of their employments, oldest first) when it is free here. The per-store unique index
     // counts EVERY employment at the store, ended ones too, so "free" means no row at all carries that number. Legacy data can collide: then fall through to a new number.

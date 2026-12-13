@@ -22,6 +22,7 @@
  *     575001 (one senior/PWD card at one store, keyed on org:store:normalised card number), 584001 (issued-document numbering, keyed on org:year).
  *   - Migration 0211: namespace 443001 (item family structure, keyed on org id).
  *   - `employment.ts` `allocateStaffCode` (T-710 F3): `pg_advisory_xact_lock(hashtextextended('staff_code:' || org_id, 0))` (single bigint; org-wide staff-code numbering).
+ *   - Namespace 712001 (T-712 B): one person's one shift day across stores (attendance adjudication), keyed on org:person:shiftDay.
  *   - A `hashtext(storeId)` collision only serialises two stores for a moment; it never gives a
  *     wrong answer (the same reasoning as `access.ts` `lockOrgAccess`).
  *
@@ -189,4 +190,17 @@ const DOCUMENT_NUMBER_LOCK_NAMESPACE = 584001;
  *  (org_id, number) index is the backstop. Keyed on org:year. */
 export async function lockDocumentNumbering(tx: Tx, orgId: string, year: number): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(${DOCUMENT_NUMBER_LOCK_NAMESPACE}::int4, hashtext(${orgId}::text || ':' || ${String(year)}::text))`);
+}
+
+/** Namespace (first int4) for the per-person, per-shift-day attendance lock. T-712 B. */
+const PERSON_SHIFT_DAY_LOCK_NAMESPACE = 712001;
+
+/** Serialises attendance adjudication of ONE person's ONE shift day across every store, taken BEFORE the other-store overlap read in `adjudicateDay`: two days for the
+ *  same person at two stores, adjudicated at the same instant, otherwise each miss the other's uncommitted row. The later caller queues, then reads the earlier one's
+ *  committed day. Keyed on org:person:shiftDay. ⚠️ Lock order in the adjudicate path: THIS lock first, then the leave lock (436001) inside reconcileLeaveWithWorkedDay;
+ *  a caller adjudicating several days of one person in one transaction must take them in ascending shift-day order. */
+export async function lockPersonShiftDay(tx: Tx, orgId: string, personId: string, shiftDay: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(${PERSON_SHIFT_DAY_LOCK_NAMESPACE}::int4, hashtext(${orgId}::text || ':' || ${personId}::text || ':' || ${shiftDay}::text))`,
+  );
 }
