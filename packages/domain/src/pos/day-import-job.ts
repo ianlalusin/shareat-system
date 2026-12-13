@@ -264,6 +264,8 @@ async function importForOrg(
         } else {
           posted += 1;
           imported.push(date);
+          // T-707: the POS part saved; a Grab/Foodpanda pull that did not work is said, never a failure of the day.
+          if (answer.platform?.status === 'failed') failures.push(line(`${when}: ${answer.platform.message}`, 'notice'));
           if (dryRun) wouldImport.push(`${link.storeName} ${date}`);
         }
       } catch (e) {
