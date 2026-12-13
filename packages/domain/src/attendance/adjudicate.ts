@@ -199,8 +199,8 @@ export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<Att
     if (clash) {
       if ((input.onOverlap ?? 'refuse') === 'refuse') {
         throw refuse(
-          `adjudicateDay: employment ${employment.id} overlaps the same person at ${clash.storeName} on ${input.shiftDay}`,
-          `This person is already credited at ${clash.storeName} from ${clash.from} to ${clash.to} on ${input.shiftDay}. One person cannot work two stores at the same time — void one of the two days or correct the times first.`,
+          `adjudicateDay: employment ${employment.id} overlaps the same person at ${clash.storeName} (${clash.from}-${clash.to}) on ${input.shiftDay}`,
+          `This person is already credited at another store over the same hours on ${input.shiftDay}. One person cannot work two stores at the same time. Ask that store's manager to void or correct their day first.`,
         );
       }
       overlapFlag = true;

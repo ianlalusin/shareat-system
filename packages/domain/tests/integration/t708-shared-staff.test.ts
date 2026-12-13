@@ -317,12 +317,12 @@ describe('T-708 Q2: attendance - day 1 at Lipa, day 2 at Malvar, and a same-day 
     expect(p!.store_id).toBe(w.malvar);
   });
 
-  it('T-710 F2: SAME-DAY OVERLAP is REFUSED - Lipa is credited 09:00-18:00, so a Malvar day over the same hours is refused with a sentence naming Lipa and its times, and writes no day', async () => {
+  it('T-710 F2: SAME-DAY OVERLAP is REFUSED - Lipa is credited 09:00-18:00, so a Malvar day over the same hours is refused with a sentence that names no other store or times, and writes no day', async () => {
     const d1 = await workDay(w.p1Lipa, DAY3);
     expect(d1.computedMinutes).toBe(540);
     const err = await thrown(workDay(w.p1Malvar, DAY3));
     expect(err?.userMessage).toBe(
-      `This person is already credited at Lipa from 09:00 to 18:00 on ${DAY3}. One person cannot work two stores at the same time — void one of the two days or correct the times first.`,
+      `This person is already credited at another store over the same hours on ${DAY3}. One person cannot work two stores at the same time. Ask that store's manager to void or correct their day first.`,
     );
     const days = await sql<{ n: number }[]>`select count(*)::int as n from attendance_days where person_id = ${w.p1} and shift_day = ${DAY3}`;
     expect(days[0]!.n).toBe(1); // Lipa's only: 9 hours for one person in one calendar day, not 18
