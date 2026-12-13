@@ -12,8 +12,10 @@ import { CheckedForm } from '@/components/forms';
  * sees "no default" before the server refuses the line.
  */
 import { useState } from 'react';
+import Link from 'next/link';
 import { Button, DialogActions, FormGrid, FormSection, Input, Select , Field } from '@/components/ui';
-import type { CustomerOption, ItemOption, StoreOption } from './lib';
+import { NAV_LINK } from '@/components/action-link';
+import type { AppliedPriceList, CustomerOption, ItemOption, StoreOption } from './lib';
 
 interface LineDraft {
   key: number;
@@ -38,6 +40,8 @@ export function NewOrderForm({
   items,
   wholesaleItemIds,
   quotes,
+  appliedLists,
+  canEditPriceList = false,
   branchPrices,
   today,
 }: {
@@ -52,6 +56,13 @@ export function NewOrderForm({
   /** T-713: per selling store, the ids of the items it sells wholesale (the item flag with the store override). Absent = no filtering. */
   wholesaleItemIds?: Record<string, readonly string[]>;
   quotes: Record<string, Record<string, string>>;
+  /**
+   * T-719: customerId -> the price list that prices them (own, else the default; null = none). Present = a SALE lists only items that have a price on it (`quotes`);
+   * absent = no price filtering (the older callers and tests).
+   */
+  appliedLists?: Record<string, AppliedPriceList | null>;
+  /** T-719: the viewer holds manage_chart_of_accounts, so the "item missing" footer links to the price list; otherwise it says to ask a manager. */
+  canEditPriceList?: boolean;
   branchPrices: Record<string, string>;
   today: string;
 }) {
@@ -66,7 +77,11 @@ export function NewOrderForm({
   // T-713 (Ian: "always show only items available for sold to customer tag on"): a SALE lists only what the selling store sells wholesale;
   // `createTradeOrder` refuses any other line, so the list and the server agree. An internal transfer keeps every item.
   const sellable = new Set(wholesaleItemIds?.[sellingStoreId] ?? []);
-  const visibleItems = treatment === 'internal' || !wholesaleItemIds ? items : items.filter((i) => sellable.has(i.id));
+  const wholesaleItems = treatment === 'internal' || !wholesaleItemIds ? items : items.filter((i) => sellable.has(i.id));
+  // T-719 (Ian: "dont show on any order screen dropdown the items that dont have price yet"): a SALE also needs a price on the customer's list; it follows the customer.
+  const priceFiltered = treatment !== 'internal' && appliedLists !== undefined;
+  const appliedList = appliedLists?.[customerId] ?? null;
+  const visibleItems = priceFiltered ? wholesaleItems.filter((i) => quotes[customerId]?.[i.id] !== undefined) : wholesaleItems;
   const sellingStoreName = stores.find((s) => s.id === sellingStoreId)?.name ?? 'this store';
   const effectiveItemId = (itemId: string) => (visibleItems.some((i) => i.id === itemId) ? itemId : (visibleItems[0]?.id ?? ''));
 
@@ -87,7 +102,19 @@ export function NewOrderForm({
     setLines((prev) => (prev.length === 1 ? prev : prev.filter((l) => l.key !== key)));
   }
 
-  const label = 'flex min-w-0 flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400';
+  // T-719: the door for an item that is not listed. Native selects have no footer slot, so it sits right under the lines.
+  const missingDoor = !priceFiltered ? null : canEditPriceList ? (
+    <p className="text-xs">
+      Item missing?{' '}
+      <Link href={appliedList ? `/customers/price-lists/${appliedList.id}` : '/customers/price-lists'} className={NAV_LINK}>
+        Set up its price here
+      </Link>
+    </p>
+  ) : (
+    <p className="text-xs text-neutral-600 dark:text-neutral-400">Item missing? Ask a manager to set its price.</p>
+  );
+
+  const label = 'flex min-w-0 flex-col gap-2 text-xs text-neutral-600 dark:text-neutral-400';
 
   if (customers.length === 0 || items.length === 0) {
     return (
@@ -162,9 +189,16 @@ export function NewOrderForm({
             + Add line
           </Button>
         </div>
-        {visibleItems.length === 0 && (
+        {wholesaleItems.length === 0 && (
           <p className="text-sm text-warning-ink">
             No item is sold wholesale at {sellingStoreName} yet. Switch it on on the item&rsquo;s page.
+          </p>
+        )}
+        {wholesaleItems.length > 0 && visibleItems.length === 0 && (
+          <p className="text-sm text-warning-ink">
+            {appliedList
+              ? `No item has a price on ${appliedList.name} yet.`
+              : `No price list applies to ${customer?.name ?? 'this customer'} yet, so no item has a price.`}
           </p>
         )}
         {visibleItems.length > 0 && lines.map((l, idx) => {
@@ -229,6 +263,7 @@ export function NewOrderForm({
             </div>
           );
         })}
+        {missingDoor}
         <p className="text-xs text-neutral-500 dark:text-neutral-500">
           The rate you use is <strong>saved</strong> on the line, so a later price-list change does not alter it. An amber rate box
           means nothing can price that line by default.

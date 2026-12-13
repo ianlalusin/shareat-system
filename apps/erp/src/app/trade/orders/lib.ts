@@ -59,6 +59,12 @@ export interface CustomerOption {
   counterpartyOrgName?: string | null;
 }
 
+/** T-719: the price list that prices a customer (their own, else the org default). */
+export interface AppliedPriceList {
+  id: string;
+  name: string;
+}
+
 export interface ItemOption {
   id: string;
   code: string;
@@ -77,6 +83,8 @@ export interface OrderFormData {
    * from the customer's price list. The domain reads the same source when the rate is omitted.
    */
   quotes: Record<string, Record<string, string>>;
+  /** T-719: customerId -> the list that prices them (null: an internal customer, or no list applies). The form lists only items quoted on it. */
+  appliedLists: Record<string, AppliedPriceList | null>;
   /** The branch price per item, for the items that carry a pricing rule — an INTERNAL order's default. */
   branchPrices: Record<string, string>;
 }
@@ -84,12 +92,14 @@ export interface OrderFormData {
 /** Everything the "New order" form needs, in one org-scoped transaction. */
 export async function orderFormData(orgId: string, storeIds: readonly string[] = []): Promise<OrderFormData> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const [customerRows, itemRows, defaultList, rules] = await Promise.all([
+    const [customerRows, itemRows, defaultList, rules, allLists] = await Promise.all([
       customersRepo.listCustomers(tx, orgId),
       itemsRepo.listItems(tx, orgId, { includeInactive: false, stockedOnly: true }),
       customersRepo.getDefaultPriceList(tx, orgId),
       itemsRepo.listItemPricing(tx, orgId),
+      customersRepo.listPriceLists(tx, orgId, { includeRetired: true }),
     ]);
+    const listName = new Map(allLists.map((l) => [l.id, l.name]));
 
     // T-649: a price per item for each list an OUTSIDE customer can be priced from (its own, else the default list), through the same row pricing the order
     // line uses (`priceOfRow`). Computed once per list, not per customer. A markup row works off the item's delivery cost; an item with none yet has no entry.
@@ -126,10 +136,12 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
     );
 
     const quotes: Record<string, Record<string, string>> = {};
+    const appliedLists: Record<string, AppliedPriceList | null> = {};
     for (const c of customers) {
       // An internal customer is charged the branch price below, never a list.
       const listId = c.treatment === 'internal' ? null : (c.priceListId ?? defaultList?.id ?? null);
       if (listId) quotes[c.id] = await ratesOf(listId);
+      appliedLists[c.id] = listId ? { id: listId, name: listName.get(listId) ?? 'its price list' } : null;
     }
 
     // ⚠️ Only the RULED items are priced — `branchPriceFor` is several queries per item (the rule, the production-cost read, the linked and own delivery reads: T-650 S1 added the first), and the
@@ -152,6 +164,7 @@ export async function orderFormData(orgId: string, storeIds: readonly string[] =
       items: itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit })),
       wholesaleItemIds,
       quotes,
+      appliedLists,
       branchPrices,
     };
   });
