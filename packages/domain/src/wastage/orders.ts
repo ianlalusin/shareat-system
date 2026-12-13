@@ -35,6 +35,7 @@ import { authorize, type Actor } from '@shareat/auth';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import type { Outcome } from '../commissary/outcome';
+import { resolveLateWastage } from './settlement-resolve';
 
 /** T-164/T-174's account for a real cost, straight against the channel receivable. */
 export const WASTAGE_ABSORBED_ACCOUNT = '5300';
@@ -405,6 +406,8 @@ export async function recordOrderWastage(
       return { id, status: 'resolved', journalEntryId };
     }
 
+    // T-716: recorded late, after its channel-day's settlement was approved: the same per-order check the approve runs (`settlement-resolve.ts`), in this transaction.
+    if (input.orderRef && (await resolveLateWastage(trx, actor, id))) return { id, status: 'resolved', journalEntryId: null };
     return { id, status: 'open', journalEntryId: null };
   };
   return run(tx);

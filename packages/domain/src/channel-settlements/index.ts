@@ -22,7 +22,7 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_RECORD_RULES, SETTLEMENT_DIFFERENCE_RULES } from '../field-rules/channel-settlements';
 import { refuse } from '../shared/refusal';
 import { lockLiveSalesDay } from '../sales-days/live-day';
-import { reopenWastagesOfVoidedSettlement } from '../wastage/settlement-resolve';
+import { reopenWastagesOfVoidedSettlement, type PlatformLine } from '../wastage/settlement-resolve';
 import { loadRuleBook } from '../business-rules/rules';
 import type { BusinessRuleKey } from '../business-rules/registry';
 import type { RuleBook } from '../business-rules/book';
@@ -1189,8 +1189,8 @@ export interface PostedSettlementSummary {
   deductions: SettlementDeductions;
   variance: string;
   settlementGain: string;
-  /** T-716: the order compensation in this settlement's payout file (positive); absent/'0.00' when it carries none. Filled by `listPostedSettlementsForStore`. */
-  compensation?: string;
+  /** T-716: the compensation, cancelled-order and chargeback lines of this settlement's payout file, each with its order reference; empty when it carries none. Filled by `listPostedSettlementsForStore`. */
+  platformLines?: PlatformLine[];
 }
 
 function toSummary(row: {
@@ -1255,12 +1255,15 @@ export async function listPostedSettlementsForStore(
     await authorize(trx, actor, 'record_ar_collection', { storeId: input.storeId });
     const listed = await R.listSettlements(trx, actor.orgId, { storeId: input.storeId, limit: input.limit ?? 100 });
     const posted = listed.filter((s) => s.status === 'posted');
-    const compensation = await settlementIntakeRepo.compensationBySettlement(trx, actor.orgId, posted.map((s) => s.id));
+    const platformLines = await settlementIntakeRepo.platformOrderLinesBySettlement(trx, actor.orgId, posted.map((s) => s.id));
     const out: PostedSettlementSummary[] = [];
     for (const s of posted) {
       const row = await R.getById(trx, actor.orgId, s.id);
       if (!row) continue;
-      out.push({ ...toSummary({ ...row, channelName: s.channelName, businessDate: row.businessDate }), compensation: compensation.get(s.id) ?? '0.00' });
+      out.push({
+        ...toSummary({ ...row, channelName: s.channelName, businessDate: row.businessDate }),
+        platformLines: platformLines.filter((l) => l.settlementId === s.id).map(({ kind, amount, orderRef }) => ({ kind, amount, orderRef })),
+      });
     }
     return out;
   };

@@ -14,6 +14,7 @@ import { deductionFor, type DeductionKind } from './deduction-mapping';
 import type { FoodpandaCharge, FoodpandaInvoice, FoodpandaOrder } from './foodpanda-workbook';
 import type { GrabPayout, GrabPayoutTie } from './grab-payouts';
 import type { GrabTransactionRow, GrabTransactionsFile } from './grab-transactions';
+import { ORDER_REF_MAX } from './order-ref';
 import { intakeRefusal, shown } from './refusal';
 import type { MatchedChannel } from './store-match';
 
@@ -46,6 +47,8 @@ export interface StagedOtherLine {
   vat?: Money;
   /** T-511 S8b: the Official Document Number printed on the Appendix B row this line was staged from (Foodpanda charges); absent when the row printed none and for every other line */
   officialDocument?: string;
+  /** T-716: the platform's reference of the order a compensation or chargeback line is about (normalised); absent on every other line and when the file printed none */
+  orderRef?: string;
 }
 
 export interface StagedDay {
@@ -180,6 +183,7 @@ function grabDay(p: GrabPayout): StagedDay {
             amount,
             lineDate: row.createdOn.date,
             description: row.description ? row.description.slice(0, DESCRIPTION_MAX) : null,
+            ...(row.orderRef ? { orderRef: row.orderRef } : {}),
           });
           break;
         }
@@ -275,8 +279,8 @@ interface FoodpandaAcc {
   orderFees: Money;
   /** sum of (Appendix B net in centavos x VAT percent) on this day: x100 of the exact VAT in centavos */
   vatNumerator: bigint;
-  /** T-716: sum of 'Cancelled Orders (Wastage)' on this day: what foodpanda pays back for refunded (wastage) orders. Already inside `balance`; staged as a visibility line only. */
-  wastagePaid: Money;
+  /** T-716: one line per order with a non-zero 'Cancelled Orders (Wastage)' (what foodpanda paid back, or took back, for that whole order). Already inside `balance`; booked as nothing. */
+  wastageLines: StagedOtherLine[];
   otherLines: StagedOtherLine[];
   feeMonthNote: string | null;
 }
@@ -286,7 +290,18 @@ function addOrder(day: FoodpandaAcc, o: FoodpandaOrder): void {
   day.grossInfo = add(day.grossInfo, o.gross);
   day.vendorDiscount = add(day.vendorDiscount, o.vendorVoucher, o.vendorDiscount, o.pandaboxVoucher);
   day.balance = add(day.balance, o.balance);
-  day.wastagePaid = add(day.wastagePaid, o.cancelledWastage);
+  if (compare(o.cancelledWastage, ZERO) !== 0) {
+    // kind `cancelled_order`, never `compensation`: this pays a WHOLE refunded order, so it matches a wastage only by order reference, never as "the day's compensation".
+    const paid = compare(o.cancelledWastage, ZERO) > 0;
+    day.wastageLines.push({
+      kind: paid ? 'cancelled_order' : 'chargeback',
+      bookedAs: 'none',
+      amount: negate(o.cancelledWastage),
+      lineDate: o.orderDate,
+      description: 'Cancelled Orders (Wastage)',
+      ...(o.orderRef ? { orderRef: o.orderRef } : {}),
+    });
+  }
   for (const [field, header] of FOODPANDA_ORDER_COLUMNS) {
     const value = o[field];
     if (value === null) continue; // the 32-column layout has no Surcharge Fee or Cancellation Fee
@@ -392,7 +407,7 @@ export function stageFoodpandaDays(invoice: FoodpandaInvoice, _matched: Omit<Mat
   for (const o of invoice.orders) {
     let day = byDate.get(o.orderDate);
     if (!day) {
-      day = { salesDate: o.orderDate, orderValue: ZERO, grossInfo: ZERO, vendorDiscount: ZERO, balance: ZERO, buckets: emptyBuckets(), orderFees: ZERO, vatNumerator: 0n, wastagePaid: ZERO, otherLines: [], feeMonthNote: null };
+      day = { salesDate: o.orderDate, orderValue: ZERO, grossInfo: ZERO, vendorDiscount: ZERO, balance: ZERO, buckets: emptyBuckets(), orderFees: ZERO, vatNumerator: 0n, wastageLines: [], otherLines: [], feeMonthNote: null };
       byDate.set(o.orderDate, day);
     }
     figured(o.orderDate, () => addOrder(day, o));
@@ -464,11 +479,8 @@ export function stageFoodpandaDays(invoice: FoodpandaInvoice, _matched: Omit<Mat
 
   const days = ordered.map((d) => {
     const date = d.salesDate;
-    // T-716: the wastage orders foodpanda paid are a `compensation` line (credit, so negative, as Grab's), booked as nothing: the money is already in the day's balance, so no total moves.
-    // The settlement approve reads it to resolve the channel-day's open platform wastages.
-    if (compare(d.wastagePaid, ZERO) > 0) {
-      d.otherLines.push({ kind: 'compensation', bookedAs: 'none', amount: negate(d.wastagePaid), lineDate: date, description: 'Wastage orders paid by foodpanda (Cancelled Orders (Wastage))' });
-    }
+    // T-716: the wastage orders foodpanda paid (a credit, so negative, as Grab's) or took back, one line each with its order reference, booked as nothing: the money is already in the day's balance, so no total moves.
+    d.otherLines.push(...d.wastageLines);
     // The invoice's balance already has the order-column fees taken off; the ads, the weekly fee, the VAT on them and the rounding line come off the payout separately.
     const netPayout = figured(date, () => subtract(subtract(d.balance, d.buckets.marketing), subtract(d.buckets.platformFee, d.orderFees)));
     return finishDay({
@@ -538,6 +550,7 @@ function checkOtherLines(lines: readonly StagedOtherLine[], on: string): void {
     checkedMoney(l.amount, `${l.kind} amount on ${on}`);
     if (l.kind === 'pandago' && l.bookedAs !== 'none') throw bad(`A PandaGO line on ${on} cannot be booked.`);
     if (l.description !== null && l.description.length > DESCRIPTION_MAX) throw bad(`A line description on ${on} is over ${DESCRIPTION_MAX} characters.`);
+    if (l.orderRef !== undefined && (l.orderRef.length < 1 || l.orderRef.length > ORDER_REF_MAX)) throw bad(`A ${l.kind} line on ${on} has an order reference that is empty or over ${ORDER_REF_MAX} characters.`);
     if (l.lineDate !== null && !ISO_DATE.test(l.lineDate)) throw bad(`A ${l.kind} line on ${on} has a date that is not a real date.`);
   }
 }

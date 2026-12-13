@@ -120,7 +120,7 @@ export default async function WastageDetailPage({
             : row.status === 'disputed'
               ? 'Disputed — the 15-day clock is unaffected (it runs from opened_at, uniformly).'
               : row.typeMode === 'tracked'
-                ? "Waiting for the platform's payout. It is marked paid automatically if the payout file shows the platform's compensation; otherwise decide it below."
+                ? "Waiting for the platform's payout. It is marked paid automatically if the payout file shows the platform paid this order (matched on its order number); otherwise decide it below."
                 : 'Open, awaiting a disposition.'}
         </p>
         {allocations.length > 0 && (

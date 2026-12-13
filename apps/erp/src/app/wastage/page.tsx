@@ -192,7 +192,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
         <section className="text-sm">
           <h2 className="font-medium">{matches.length} wastage{matches.length === 1 ? '' : 's'} still open after the platform&apos;s payout</h2>
           <p className="mt-1">
-            The channel settlement for these days is booked, but its payout file shows no compensation that covers them, so they were not marked paid by the platform.
+            The channel settlement for these days is booked, but its payout file does not prove the platform paid these orders, so they were not marked paid by the platform. A wastage is matched to the platform's own order number, so add it on the wastage.
             That is only ever done automatically from the payout file, never by hand. Decide each as store absorbs or charge staff, or wait for a later payout.
           </p>
           <ul className="mt-4 space-y-1">

@@ -13,6 +13,7 @@ import { parseGrabDateTime, readGrabTransactions } from '../../src/settlement-in
 import { readGrabTransfers } from '../../src/settlement-intake/grab-transfers';
 import {
   GRAB_BANNED_KEYS,
+  GRAB_ORDER_REF_SUBCATEGORIES,
   STORE_B,
   assertNoLeak,
   fixture,
@@ -56,6 +57,7 @@ interface Row {
   channelCommission: Money | null;
   total: Money | null;
   description?: string;
+  orderRef?: string;
 }
 
 function kindCounts(rows: { kind: string }[]): Record<string, number> {
@@ -140,7 +142,7 @@ describe('readGrabTransactions: the five real Transaction files', () => {
     const cancelled = (out.rows as Row[]).find((r) => r.status === 'Cancelled') as Row;
     expect(cancelled).toMatchObject({ kind: 'cancelled', settlementId: null, createdOn: { date: '2026-10-27', time: '13:03' }, total: '0.00', amount: null, netSales: null, channelCommission: null });
     const comp = (out.rows as Row[]).find((r) => r.subcategory === 'Compensation - Orders') as Row;
-    expect(comp).toMatchObject({ kind: 'adjustment', total: '130.50', createdOn: { date: '2026-10-25', time: '21:14' }, description: 'Canceled Order Compensation' });
+    expect(comp).toMatchObject({ kind: 'adjustment', total: '130.50', createdOn: { date: '2026-10-25', time: '21:14' }, description: 'Canceled Order Compensation', orderRef: 'GF-746' });
     const wht = (out.rows as Row[]).find((r) => r.subcategory === 'Withholding Tax Remittance (non-taxable)') as Row;
     expect(wht).toMatchObject({ kind: 'adjustment', total: '-71.48', createdOn: { date: '2026-10-07', time: '11:00' }, description: 'Withholding Tax on Gross Remittance Sep 16-30, 2026' });
   });
@@ -165,7 +167,9 @@ describe('readGrabTransactions: the five real Transaction files', () => {
     const rows = readGrabTransactions(fixture('grab-banay-oct-transactions.csv')).rows as Row[];
     for (const r of rows) {
       const keys = Object.keys(plain(r)).sort();
-      expect(keys).toEqual(r.kind === 'adjustment' ? [...ROW_KEYS, 'description'].sort() : ROW_KEYS);
+      // T-716: a Compensation - Orders / Deduction - Eater Compensation row also keeps its Short Order ID as `orderRef` (pinned in its own test below)
+      const hasRef = r.kind === 'adjustment' && GRAB_ORDER_REF_SUBCATEGORIES.has(r.subcategory ?? '') && 'orderRef' in r;
+      expect(keys).toEqual(r.kind === 'adjustment' ? [...ROW_KEYS, 'description', ...(hasRef ? ['orderRef'] : [])].sort() : ROW_KEYS);
       if (r.kind === 'adjustment') {
         expect((r.description as string).length).toBeGreaterThan(0);
         expect((r.description as string).length).toBeLessThanOrEqual(200);
@@ -198,7 +202,23 @@ describe('readGrabTransactions: nothing identifying leaves the reader', () => {
     const bytes = fixture(file);
     const sensitive = grabTransactionSensitive(bytes);
     expect(sensitive.size).toBeGreaterThan(50); // the scan has something to look for
-    expect(assertNoLeak(readGrabTransactions(bytes), sensitive, GRAB_BANNED_KEYS)).toEqual([]);
+    // T-716: the one kept order id is `orderRef` (below); the scan runs on the rows without it, and `grabTransactionSensitive` leaves those rows' Short Order IDs out of the set
+    const rows = readGrabTransactions(bytes).rows.map(({ orderRef: _ref, ...r }) => r);
+    expect(assertNoLeak(rows, sensitive, GRAB_BANNED_KEYS)).toEqual([]);
+  });
+
+  it.each(TX_FILES)('$file: `orderRef` is the normalised Short Order ID on a Compensation - Orders / Deduction - Eater Compensation row, and on no other row [kills: a ref on every row; a ref dropped; an un-normalised ref]', ({ file }) => {
+    const g = parseGrab(fixture(file));
+    const rows = readGrabTransactions(fixture(file)).rows as Row[];
+    expect(rows).toHaveLength(g.rows.length);
+    let kept = 0;
+    rows.forEach((r, i) => {
+      const raw = getCell(g, i, 'Short Order ID').replace(/\s+/g, '').toUpperCase();
+      const wanted = r.kind === 'adjustment' && GRAB_ORDER_REF_SUBCATEGORIES.has(r.subcategory ?? '') && raw !== '' ? raw : undefined;
+      expect(r.orderRef, `line ${r.line}`).toBe(wanted);
+      if (wanted) kept += 1;
+    });
+    expect(kept).toBe(rows.filter((r) => r.kind === 'adjustment' && GRAB_ORDER_REF_SUBCATEGORIES.has(r.subcategory ?? '')).length);
   });
 });
 

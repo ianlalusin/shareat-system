@@ -2,9 +2,9 @@
  * T-716 - `platform_paid` is set only by the channel settlement (Ian, 13 Dec 2026: "manager must not be able to do it it must be automatically marked as paid from
  * channel settlement"). A source guard, so the rule cannot be undone by a screen:
  *  G1  nothing under apps/ offers `platform_paid` to a person (no option value, no `disposition: 'platform_paid'`, no `as 'platform_paid'`);
- *  G2  nothing under apps/ imports or names the settlement-only writers (`resolveWastagesBySettlement`, `reopenWastagesOfVoidedSettlement`, `resolveBySettlement`);
+ *  G2  nothing under apps/ imports or names the settlement-only writers (`resolveWastagesBySettlement`, `resolveLateWastage`, `reopenWastagesOfVoidedSettlement`, `resolveBySettlement`);
  *  G3  the package barrel does not export `wastage/settlement-resolve`, so an app cannot reach it;
- *  G4  in packages/ only `settlement-resolve.ts` calls `orderWastageRepo.resolveBySettlement`, and the two domain callers are the approve and the void.
+ *  G4  in packages/ only `settlement-resolve.ts` calls `orderWastageRepo.resolveBySettlement`, and its domain callers are the approve, a late wastage (`recordOrderWastage`) and the void.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -22,7 +22,7 @@ describe('T-716 platform_paid is never set by a person', () => {
   });
 
   it('G2 no app file names the settlement-only writers', () => {
-    const offending = appFiles.filter((f) => /resolveWastagesBySettlement|reopenWastagesOfVoidedSettlement|resolveBySettlement|settlement-resolve/.test(read(f)));
+    const offending = appFiles.filter((f) => /resolveWastagesBySettlement|resolveLateWastage|reopenWastagesOfVoidedSettlement|resolveBySettlement|settlement-resolve/.test(read(f)));
     expect(offending).toEqual([]);
   });
 
@@ -30,10 +30,10 @@ describe('T-716 platform_paid is never set by a person', () => {
     expect(read('packages/domain/src/index.ts')).not.toMatch(/settlement-resolve/);
   });
 
-  it('G4 only settlement-resolve.ts writes the settlement resolution, and the approve and the void are its callers', () => {
+  it('G4 only settlement-resolve.ts writes the settlement resolution; the approve, a late wastage and the void are its callers', () => {
     const writers = files.filter((f) => f.startsWith('packages/') && /orderWastageRepo\.resolveBySettlement\(/.test(read(f)));
     expect(writers).toEqual(['packages/domain/src/wastage/settlement-resolve.ts']);
-    const callers = files.filter((f) => f.startsWith('packages/') && /resolveWastagesBySettlement\(|reopenWastagesOfVoidedSettlement\(/.test(read(f)) && !f.endsWith('settlement-resolve.ts'));
-    expect(callers.sort()).toEqual(['packages/domain/src/channel-settlements/index.ts', 'packages/domain/src/settlement-intake/approve.ts']);
+    const callers = files.filter((f) => f.startsWith('packages/') && /resolveWastagesBySettlement\(|resolveLateWastage\(|reopenWastagesOfVoidedSettlement\(/.test(read(f)) && !f.endsWith('settlement-resolve.ts'));
+    expect(callers.sort()).toEqual(['packages/domain/src/channel-settlements/index.ts', 'packages/domain/src/settlement-intake/approve.ts', 'packages/domain/src/wastage/orders.ts']);
   });
 });

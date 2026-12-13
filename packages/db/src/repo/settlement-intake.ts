@@ -5,7 +5,7 @@
  * and no money column is ever updated (the app role has UPDATE only on `superseded_by`, `is_current` and the review columns).
  * Every function takes the org and filters by it; RLS backstops (bible section 15.11). Nothing here posts to the books.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { money, type Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import {
@@ -101,6 +101,8 @@ export interface InsertOtherLineInput {
   vat?: Money | null;
   /** T-511 S8b: the Official Document Number of the Appendix B row; absent or null is stored NULL. */
   officialDocument?: string | null;
+  /** T-716: the order reference of a compensation, cancelled_order or chargeback line (normalised, 1 to 40 characters); absent or null is stored NULL. */
+  orderRef?: string | null;
 }
 
 async function uploadById(tx: Tx, orgId: string, id: string): Promise<UploadRow> {
@@ -455,28 +457,41 @@ export async function otherLinesOf(tx: Tx, orgId: string, dayLineId: string): Pr
     .orderBy(asc(settlementOtherLines.id));
 }
 
+export interface PlatformOrderLine {
+  settlementId: string;
+  kind: 'compensation' | 'cancelled_order' | 'chargeback';
+  /** the staged cost sign: money the platform paid the store is NEGATIVE, money it took back is POSITIVE */
+  amount: string;
+  /** the platform's order reference (normalised); null when the file printed none */
+  orderRef: string | null;
+}
+
 /**
- * T-716: the order compensation the platform paid, per booked settlement: the CURRENT `compensation` other lines of the settlement's day line, summed as a positive
- * amount. A staged compensation keeps the cost sign (a credit to the store is negative), so only a negative line counts. A settlement with none is absent from the map.
- * Read by the settlement approve (to resolve platform wastages) and by the wastage page (to show the difference).
+ * T-716: the CURRENT compensation, cancelled-order and chargeback lines of the settlements' day lines (what the platform paid the store for an order, or took back), one row per
+ * line, with each line's order reference. NEVER summed here: the match is per order (domain `wastage/settlement-resolve.ts`), because a day's total can pay one order's wastage
+ * with another order's money, or ignore a chargeback of the same day. Read by the settlement approve and by the wastage page.
  */
-export async function compensationBySettlement(tx: Tx, orgId: string, settlementIds: readonly string[]): Promise<Map<string, string>> {
-  if (settlementIds.length === 0) return new Map();
+export async function platformOrderLinesBySettlement(tx: Tx, orgId: string, settlementIds: readonly string[]): Promise<PlatformOrderLine[]> {
+  if (settlementIds.length === 0) return [];
   const rows = await tx
-    .select({ settlementId: settlementDayLines.settlementId, total: sql<string>`sum(-${settlementOtherLines.amount})::text` })
+    .select({
+      settlementId: settlementDayLines.settlementId,
+      kind: settlementOtherLines.kind,
+      amount: settlementOtherLines.amount,
+      orderRef: settlementOtherLines.orderRef,
+    })
     .from(settlementOtherLines)
     .innerJoin(settlementDayLines, and(eq(settlementDayLines.orgId, settlementOtherLines.orgId), eq(settlementDayLines.id, settlementOtherLines.dayLineId)))
     .where(
       and(
         eq(settlementOtherLines.orgId, orgId),
         inArray(settlementDayLines.settlementId, [...settlementIds]),
-        eq(settlementOtherLines.kind, 'compensation'),
+        inArray(settlementOtherLines.kind, ['compensation', 'cancelled_order', 'chargeback']),
         eq(settlementOtherLines.isCurrent, true),
-        lt(settlementOtherLines.amount, '0'),
       ),
     )
-    .groupBy(settlementDayLines.settlementId);
-  return new Map(rows.flatMap((r) => (r.settlementId ? [[r.settlementId, r.total] as const] : [])));
+    .orderBy(asc(settlementOtherLines.id));
+  return rows.flatMap((r) => (r.settlementId ? [{ ...r, settlementId: r.settlementId } as PlatformOrderLine] : []));
 }
 
 export interface DeductionRowRecord {

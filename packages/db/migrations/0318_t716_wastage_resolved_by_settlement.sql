@@ -9,9 +9,22 @@
 -- WHAT IT ADDS
 --   order_wastages.resolved_by_settlement   true = the settlement approve resolved this row (and a void of that settlement reopens it); false = a person
 --                                           (every row that exists today, platform_paid or not). NOT NULL DEFAULT false: no backfill, nothing rewritten.
+--   order_wastages.status_before_settlement  the status ('open' or 'disputed') the row had when the settlement resolved it, so a void restores THAT, not always 'open'.
+--                                            NULL for every row that exists today and for a row no settlement resolved.
+--   settlement_other_lines.order_ref          the platform's order reference (Grab Short Order ID, Foodpanda Order Code; normalised: no spaces, upper case), kept ONLY on a
+--                                            compensation / cancelled_order / chargeback line. The match is per order: a day's compensation total can pay one order's wastage
+--                                            with another order's money, or ignore a same-day chargeback. NULL = no reference (every line staged before this, and every other kind).
 -- GRANTS: none needed; order_wastages predates 0169 and holds the table-wide UPDATE the app already uses.
--- LOCK BUDGET: lock_timeout 5s first; ADD COLUMN with a constant default is metadata-only on PostgreSQL 11+.
+-- LOCK BUDGET: lock_timeout 5s first; ADD COLUMN with a constant default (or none) is metadata-only on PostgreSQL 11+; the two CHECKs scan small tables once (every new column is NULL).
 
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
 ALTER TABLE "order_wastages" ADD COLUMN "resolved_by_settlement" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "order_wastages" ADD COLUMN "status_before_settlement" text;
+--> statement-breakpoint
+ALTER TABLE "order_wastages" ADD CONSTRAINT "order_wastages_status_before_settlement_check" CHECK ("status_before_settlement" IS NULL OR "status_before_settlement" IN ('open', 'disputed'));
+--> statement-breakpoint
+ALTER TABLE "settlement_other_lines" ADD COLUMN "order_ref" text;
+--> statement-breakpoint
+ALTER TABLE "settlement_other_lines" ADD CONSTRAINT "settlement_other_lines_order_ref_check" CHECK ("order_ref" IS NULL OR char_length("order_ref") BETWEEN 1 AND 40);

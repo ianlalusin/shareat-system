@@ -118,6 +118,17 @@ describe('matchWastagesToSettlement — proposes only, at channel-day granularit
     expect(candidates.every((c) => c.settlementId === 's1')).toBe(true);
   });
 
+  it('T-716: the rationale carries the payout file\'s figures for the wastage\'s own order, or says why a ref-less one is not matched [kills: a proposal with no figures; the day total shown as if it paid this order]', () => {
+    const s = settlement({ settlementId: 's1', platformLines: [{ kind: 'compensation', amount: '-130.50', orderRef: 'GF-746' }, { kind: 'chargeback', amount: '45.00', orderRef: 'GF-746' }] });
+    const [byRef] = matchWastagesToSettlement([wastage({ wastageId: 'w1', amount: '130.50', orderRef: 'gf-746' })], [s]);
+    expect(byRef!.rationale).toContain('GF-746');
+    expect(byRef!.rationale).toContain('took back 45.00');
+    expect(byRef!.rationale).toContain('does not cover 130.50');
+    const [refless] = matchWastagesToSettlement([wastage({ wastageId: 'w2', amount: '130.50', orderRef: null }), wastage({ wastageId: 'w3', amount: '10.00', orderRef: null })], [s]);
+    expect(refless!.rationale).toContain('130.50 paid');
+    expect(refless!.rationale).toContain('order number');
+  });
+
   it('the rationale surfaces a shortfall already swept to expense, when the settlement carries one', () => {
     const w = wastage({ wastageId: 'w1' });
     const s = settlement({ settlementId: 's1', variance: '40.00' });

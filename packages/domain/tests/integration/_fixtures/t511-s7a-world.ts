@@ -89,6 +89,8 @@ export interface FpDay {
   fees: number;
   /** T-716: a Customer Refund (Wastage) = Y order: column AG "Cancelled Orders (Wastage)" carries the balance Foodpanda pays back */
   wastage?: boolean;
+  /** T-716: the Order Code of this day's order (default: a generated one) */
+  code?: string;
 }
 export interface FpOptions {
   invoice?: string;
@@ -103,7 +105,7 @@ export function fpInvoice(days: FpDay[], o: FpOptions = {}): Buffer {
   const invoice = o.invoice ?? '200777000001';
   const t = o.tag ?? tag('fp');
   const orders = days.map((d, i) =>
-    fp34Order(`${LIPA_FP.toLowerCase()}-${String(i).padStart(4, '0')}-${t}`, { 7: isoDay(d.date), 10: d.gross, 17: d.gross, 19: 0, 22: d.gross, 24: d.fees, 29: 0, 33: Number((d.gross - d.fees).toFixed(2)), ...(d.wastage ? { 9: 'Y', 32: Number((d.gross - d.fees).toFixed(2)) } : {}) }, invoice, LIPA_FP),
+    fp34Order(d.code ?? `${LIPA_FP.toLowerCase()}-${String(i).padStart(4, '0')}-${t}`, { 7: isoDay(d.date), 10: d.gross, 17: d.gross, 19: 0, 22: d.gross, 24: d.fees, 29: 0, 33: Number((d.gross - d.fees).toFixed(2)), ...(d.wastage ? { 9: 'Y', 32: Number((d.gross - d.fees).toFixed(2)) } : {}) }, invoice, LIPA_FP),
   );
   const charge = o.periodChargeNet === undefined ? [] : [fpChargeRow('Admin Adjustment Fee', 'Admin Adjustment Fee', o.periodChargeNet, '12%', LIPA_FP.toLowerCase())];
   for (const c of charge) c[1] = invoice;
@@ -127,6 +129,12 @@ export interface GrabFigures {
   loan?: string;
   /** T-716: a magnitude: one "Compensation - Orders" adjustment row (money IN, so the Total is positive; staged as a `compensation` other line) */
   compensation?: string;
+  /** T-716: the Short Order ID printed on that compensation row (default none) */
+  compensationRef?: string;
+  /** T-716: a magnitude: one "Deduction - Eater Compensation" row (money OUT, so the Total is negative; staged as a `chargeback` other line) */
+  chargeback?: string;
+  /** T-716: the Short Order ID printed on that chargeback row (default none) */
+  chargebackRef?: string;
   /** the Transfers file's Net Total (must equal the rows' total or the day is flagged unexplained) */
   net: string;
   tag?: string;
@@ -167,7 +175,10 @@ export function grabPair(f: GrabFigures): { settlementId: string; transactions: 
     rows.push(row({ Type: 'GrabFood', Category: 'Adjustment ', Subcategory: 'Withholding Tax Remittance (non-taxable)', Total: `-${f.platformFee}`, Description: 'Withholding Tax on Gross Remittance' }));
   }
   if (f.compensation) {
-    rows.push(row({ Type: 'GrabFood', Category: 'Adjustment ', Subcategory: 'Compensation - Orders', Total: f.compensation, Description: 'Compensation for orders' }));
+    rows.push(row({ Type: 'GrabFood', Category: 'Adjustment ', Subcategory: 'Compensation - Orders', Total: f.compensation, Description: 'Compensation for orders', 'Short Order ID': f.compensationRef ?? '' }));
+  }
+  if (f.chargeback) {
+    rows.push(row({ Type: 'GrabFood', Category: 'Adjustment ', Subcategory: 'Deduction - Eater Compensation', Total: `-${f.chargeback}`, Description: 'Eater compensation deducted', 'Short Order ID': f.chargebackRef ?? '' }));
   }
   if (f.loan) rows.push(row({ Type: 'GrabFinance', Category: 'Loans', Subcategory: 'Loan Deduction', Total: `-${f.loan}` }));
   const transactions = toCsv({ headers: txHeaders, rows }, { bom: true });
