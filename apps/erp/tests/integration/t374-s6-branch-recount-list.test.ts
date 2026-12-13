@@ -259,7 +259,7 @@ describe('T2 — the definition: the customer\'s counterparty store, not request
 });
 
 describe('Page — the second section, the Return form, and nothing else', () => {
-  it('as the branch store: heading "Counted over at {store} — recount and return", one Return form (hidden id, storeId = branch, disposition = return), a REQUIRED note, no other disposition, no defer, filter relabelled "Store"', async () => {
+  it('as the branch store: heading "Counted over at {store} — recount and return", one Return form (hidden id, storeId = branch, disposition = return), a REQUIRED note, no other disposition, no defer, the store rides as a hidden field (T-711)', async () => {
     const f = await fixture('page');
     const over = await overTo(f, f.branchId);
     const html = decode(await renderPage(f.branchManager, f.branchId));
@@ -282,7 +282,7 @@ describe('Page — the second section, the Return form, and nothing else', () =>
     expect(form).not.toContain('<select');
     expect(html, 'no defer for the branch').not.toContain('name="deferredTo"');
     expect(html).not.toContain('Dispatching store');
-    expect(html).toMatch(/>\s*Store\s*</);
+    expect(html).toContain(`name="store" value="${f.branchId}"`);
   });
 
   it('control: the commissary\'s view of the same row keeps its full form (extra_dispatch offered) and has NO "Counted over at" section', async () => {

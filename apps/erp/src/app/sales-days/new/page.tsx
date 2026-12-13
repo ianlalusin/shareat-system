@@ -2,13 +2,13 @@ import { notFound } from 'next/navigation';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { isAfterV1DayFeed, V1_DAY_FEED_LAST_DATE, V1_DAY_FEED_STOPPED_SENTENCE } from '@shareat/domain';
 import { listStores, listChannels, listStoreMoneyAccounts, getStoreLink } from '../lib';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '@/lib/page-access';
 import { createSalesDayAction, importSalesDayAction } from '../actions';
 import { SalesDayForm } from '../SalesDayForm';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SALES_DAY_CREATE_RULES, SALES_DAY_IMPORT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { Button, FlashBanner, Input } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
@@ -31,7 +31,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
   if (refusal) return refusal;
   const orgId = actor.orgId;
   const stores = await listStores(orgId);
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   // T-375 S3 (R13): the store's link is its switch. Linked: Import from POS, no figure is typed. Unlinked: the typed form.
   const link = storeId ? await getStoreLink(orgId, storeId) : null;
@@ -82,46 +82,15 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
         </p>
       ) : (
         <>
-          {stores.length > 1 && (
-            <FilterRow submitLabel="Switch store">
-              <label className="flex flex-col gap-1">
-                <span className={LABEL}>Store</span>
-                {/* text-sm is load-bearing: it used to inherit from the POST form's ancestor
-                    className; FilterRow hides that ancestry from the touch-target census, so
-                    removing this changes the modelled control size. */}
-                <select
-                  id="store"
-                  name="store"
-                  defaultValue={storeId}
-                  aria-invalid={sp.field === 'store' ? 'true' : undefined}
-                  className="min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm aria-invalid:border-2 aria-invalid:border-danger"
-                >
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.code})
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </FilterRow>
-          )}
-
           {link ? (
             <CheckedForm rules={SALES_DAY_IMPORT_RULES} action={importSalesDayAction} className="space-y-4 text-sm">
               <input type="hidden" name="storeId" value={storeId} />
               <section className="grid gap-4 sm:grid-cols-2">
                 <div className="flex flex-col gap-1">
-                  {/* T-589 B8 G6: with the store switcher above, the store is named once; this field then only names the POS store. */}
-                  <span className={LABEL}>{stores.length > 1 ? 'POS store' : 'Store'}</span>
+                  {/* T-711: the store is the top bar's, so this names it once, with the POS store it reads from. */}
+                  <span className={LABEL}>Store</span>
                   <p className="rounded border border-neutral-300 bg-neutral-50 px-2 py-1 dark:border-neutral-700 dark:bg-neutral-900">
-                    {stores.length > 1 ? (
-                      link.posStoreName
-                    ) : (
-                      <>
-                        {stores.find((s) => s.id === storeId)?.name} ({stores.find((s) => s.id === storeId)?.code}) · POS:{' '}
-                        {link.posStoreName}
-                      </>
-                    )}
+                    {stores.find((s) => s.id === storeId)?.name} ({stores.find((s) => s.id === storeId)?.code}) · POS: {link.posStoreName}
                   </p>
                 </div>
                 <Field label="Business date" rule={SALES_DAY_IMPORT_RULES.businessDate}>
@@ -149,7 +118,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
                 {/* ⭐ No orgId and no "acting as" — both come from the session now (T-138). */}
                 <input type="hidden" name="storeId" value={storeId} />
                 <SalesDayForm
-                  storeLabel={stores.length > 1 ? undefined : `${stores.find((s) => s.id === storeId)?.name} (${stores.find((s) => s.id === storeId)?.code})`}
+                  storeLabel={`${stores.find((s) => s.id === storeId)?.name} (${stores.find((s) => s.id === storeId)?.code})`}
                   businessDate={toBusinessDate()}
                   dateEditable
                   dateField={

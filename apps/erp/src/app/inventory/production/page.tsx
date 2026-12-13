@@ -7,7 +7,7 @@ import { cookbookShortcut } from './recipes/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { Badge, Banner, Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Tabs } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
+import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -35,7 +35,7 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/production', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -169,7 +169,6 @@ export default async function ProductionPage({ searchParams }: { searchParams: P
 
       <FlashBanner flash={sp} />
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/production" params={{ kind, tab }} />
 
       {locations.length === 0 ? (
         <Banner tone="warning">

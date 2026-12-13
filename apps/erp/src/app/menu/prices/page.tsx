@@ -1,5 +1,6 @@
 // busiest-first: exempt (peer panels, one identical card per channel). (T-683)
 import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
 import type { ReactNode } from 'react';
 import { can, type Actor } from '@shareat/auth';
 import type { Tx } from '@shareat/db';
@@ -108,7 +109,8 @@ export default async function MenuPricesPage({ searchParams }: { searchParams: P
   const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
     const stores = await storesInScope(tx, actor);
     // A store outside the person's scope is never drawn: an unknown or foreign ?store= falls back to their first store.
-    const store = stores.find((s) => s.id === sp.store) ?? stores[0] ?? null;
+    const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+    const store = stores.find((s) => s.id === viewing) ?? null;
     if (!store) return { stores, store: null, data: null, canPrice: false, canPair: false, canHours: false, copyStores: null };
     const data = await loadPricesPage(tx, actor.orgId, store.id);
     const canPrice = await mayPrice(tx, actor, store.id);
@@ -141,16 +143,7 @@ export default async function MenuPricesPage({ searchParams }: { searchParams: P
       ) : (
         <>
           <FilterRow>
-            <label className="text-sm">
-              <span className="block text-muted">Store</span>
-              <Select name="store" defaultValue={store.id}>
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <input type="hidden" name="store" value={store.id} />
             <SearchBox q={q} placeholder="Item or variant…" />
           </FilterRow>
           {!canPrice && <p className="text-sm text-muted">You can read these prices but not change them at this store.</p>}

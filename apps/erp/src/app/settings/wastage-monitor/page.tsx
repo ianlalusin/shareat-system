@@ -1,8 +1,8 @@
 import { requirePageAccess } from '../../../lib/page-access';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { setWastageMonitorAction } from './actions';
 import { listActivePersons, listStores, monitorView } from './lib';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { EditableRecord } from '@/components/forms';
 import { Banner, Button, EmptyState, Field, FlashBanner, FormGrid, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
@@ -63,7 +63,7 @@ export default async function WastageMonitorSettingsPage({
   // ⭐ T-288 — the READ gate. Ian, 2026-09-12: "do both hide the menu and gate the reads."
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -80,19 +80,6 @@ export default async function WastageMonitorSettingsPage({
 
   return (
     <Page density="table" title="Wastage Monitor" description={DESCRIPTION}>
-
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
 
       <FlashBanner flash={sp} />
 

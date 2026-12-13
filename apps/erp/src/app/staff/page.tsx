@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess, StoreNotAvailable } from '../../lib/page-access';
 import { issueAdminPinAction, upsertStorePositionAction } from './actions';
 import { positionHolders } from './role-title';
@@ -32,9 +33,6 @@ interface SearchParams {
   q?: string;
 }
 
-const INPUT =
-  'rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950';
-
 export default async function StaffPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await withFlash(searchParams);
   // T-435 / bible row 353 - enrol_staff OR manage_attendance (Ian Q2), for the viewer's own stores only.
@@ -44,7 +42,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   if (stores.length === 0) return <StoreNotAvailable />;
   // A requested store the viewer does not hold is one sentence - never a quiet fallback to another store.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -136,20 +134,6 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <FlashBanner flash={sp} />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <FilterRow>
-          <input type="hidden" name="view" value={view} />
-          {view !== 'positions' && q && <input type="hidden" name="q" value={q} />}
-          <label className="text-sm">
-            <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-            <select name="store" defaultValue={storeId} className={INPUT}>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </select>
-          </label>
-        </FilterRow>
         <ViewSwitch view={view} storeId={storeId} />
       </div>
 

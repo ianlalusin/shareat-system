@@ -12,7 +12,7 @@ import { sql as dsql } from 'drizzle-orm';
  * Ian's open question (does a store switch keep typing?) is built as the RECOMMENDED option: switching reloads and clears typing.
  *
  *   I1   `?store=B` shows B's floats, not A's.            Mutant M1: page uses `storeRows[0]` and ignores `?store=`.
- *   I1b  the store picker is a GET filter ("Use this store") outside the expense form; the form holds a hidden `storeId`.
+ *   I1b  (T-711) no store switcher on the page: the top bar is the only one; the form holds a hidden `storeId`.
  *   I2   the list the page offered === the list the action accepts. M2: the action loads sources for `storeRows[0]`, not the posted store.
  *   I11  the invoice picker shows only the chosen store's invoices.   M11: drop the `storeId` filter.
  *   I1c  switching the store reloads with the store in the URL and carries nothing typed (no particulars/amount in any link or hidden field).
@@ -184,22 +184,15 @@ describe('I1 - ?store= decides the float list', () => {
   });
 });
 
-describe('I1b / I1c - the store is picked first, by a GET filter row outside the form', () => {
-  it('a GET form with a "store" select and a "Use this store" button; the expense form carries a hidden storeId and has no store select of its own', async () => {
+describe('I1b / I1c - the store comes from the top bar, not from a switcher on the page (T-711)', () => {
+  it('no store select or "Use this store" button on the page; the expense form carries a hidden storeId and has no store select of its own', async () => {
     const f = await world();
     const html = await renderNew(f, f.bravoId);
-    // The filter row: a method=get form containing a select named `store` and the button.
-    const getForm = html.match(/<form[^>]*method="get"[^>]*>[\s\S]*?<\/form>/);
-    expect(getForm, 'a method="get" filter form must exist').not.toBeNull();
-    expect(getForm![0]).toMatch(/<select[^>]*name="store"/);
-    expect(getForm![0]).toContain('Use this store');
-    // The currently chosen store is the selected option of that picker.
-    expect(getForm![0]).toMatch(new RegExp(`<option[^>]*value="${f.bravoId}"[^>]*selected`));
+    expect(html).not.toMatch(/<select[^>]*name="store"/);
+    expect(html).not.toContain('Use this store');
     // The expense form: hidden storeId = the chosen store, and NO <select name="storeId">.
     expect(html).toMatch(new RegExp(`<input[^>]*type="hidden"[^>]*name="storeId"[^>]*value="${f.bravoId}"|<input[^>]*name="storeId"[^>]*type="hidden"[^>]*value="${f.bravoId}"|<input[^>]*name="storeId"[^>]*value="${f.bravoId}"[^>]*type="hidden"`));
     expect(html).not.toMatch(/<select[^>]*name="storeId"/);
-    // No typed value rides along in the picker (T-380: typed values never go in the URL; a switch clears typing).
-    expect(getForm![0]).not.toMatch(/name="(particulars|lineAmount_|supplierInvoiceId|categoryId)/);
   });
 });
 

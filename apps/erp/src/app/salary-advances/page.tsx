@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { listAdvanceablePeople, listSalaryAdvanceHistory, listStoreSalaryAdvances, readSalaryAdvancePolicy, type AdvanceHistoryRow } from '@shareat/domain';
 import { ZERO, compare, formatMoney } from '@shareat/core/money';
 import { toBusinessDate } from '@shareat/core/datetime';
@@ -6,7 +7,6 @@ import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { FilterRow } from '@/components/FilterRow';
 import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, Select, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
@@ -34,7 +34,8 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
 
   const stores = await advanceStoresFor(actor);
   if (stores.length === 0) return <StoreNotAvailable />;
-  const store = sp.store ? stores.find((s) => s.id === sp.store) : stores[0];
+  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  const store = stores.find((s) => s.id === viewing);
   if (!store) return <StoreNotAvailable />;
 
   const data = await withOrgPrincipal(actor.orgId, async (tx) => ({
@@ -98,21 +99,6 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
       </div>
 
       <FlashBanner flash={sp} />
-
-      {stores.length > 1 && (
-        <FilterRow>
-          <label className="text-sm">
-            <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-            <Select name="store" defaultValue={store.id}>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </label>
-        </FilterRow>
-      )}
 
       {store.canRecord && (
         <CheckedForm rules={SALARY_ADVANCE_RECORD_RULES} action={recordAdvanceAction} className={CARD} data-record-advance>

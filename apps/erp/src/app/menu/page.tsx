@@ -6,10 +6,11 @@ import { Page } from '@/components/shell/Page';
 import { heldCapabilities } from '@shareat/auth';
 import { MENU_CATEGORY_RULES, MENU_ITEM_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, RememberStore, Select, StorePicker, Tabs, Toolbar } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, Select, Tabs, Toolbar } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
+import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
 import { KITCHEN_STATION_EDIT } from '../admin/stores/typed-forms';
 import { MENU_CATEGORY } from './typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
@@ -17,8 +18,6 @@ import { countPackageRefillVariantsNeedingNoStock, isUuid, listCategories, listO
 import { createCategoryAction, createItemAction, setNoStockForPackagesAndRefillsAction } from './actions';
 import { CAT_SHOWS, CAT_SHOW_LABEL, CategoriesTab, itemsForShow, type CatShow } from './CategoriesTab';
 
-/** The cookie that remembers the last store looked at on the menu. */
-const LAST_STORE_COOKIE = 'menu_store';
 const BAR_CLEARANCE = 'max-sm:pb-20'; // spacing-ok: clearance above the phone bottom bar
 import { loadOnePage, readTab, TABS, TAB_LABEL, type MenuTab } from './one-page-data';
 import { FlavoursTab } from './FlavoursTab';
@@ -57,7 +56,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
   const sp = await withFlash(searchParams);
   const { actor, refusal } = await requirePageAccess('/menu');
   if (refusal) return refusal;
-  const remembered = (await cookies()).get(LAST_STORE_COOKIE)?.value;
+  const remembered = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
 
   const loaded = await withOrgPrincipal(actor.orgId, async (tx) => {
     const stores = await storesInScope(tx, actor);
@@ -74,7 +73,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
     const needNoStock = held.has('set_menu_depletion') ? await countPackageRefillVariantsNeedingNoStock(tx, actor.orgId) : 0;
     return { stores, data, copyStores, extra: { held, categories, overview, needNoStock } };
   });
-  const { stores, data, copyStores, extra } = loaded;
+  const { data, copyStores, extra } = loaded;
   const tab = readTab(sp.tab);
 
   if (!data || !extra) {
@@ -137,7 +136,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
 
   return (
     <Page density="table" className={`space-y-4 ${BAR_CLEARANCE}`}>
-      <RememberStore storeId={data.storeId} cookie={LAST_STORE_COOKIE} path="/menu" />
       <PageHeader
         wrapActions
         title="Menu"
@@ -233,7 +231,6 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
           />
         </form>
       )}
-      <StorePicker stores={stores} currentId={data.storeId} basePath="/menu" params={{ tab }} />
       <SaleStockNotice status={data.saleStock} storeId={data.storeId} storeName={data.storeName} canManageStores={data.canManageStores} />
 
       <Tabs basePath="/menu" params={{ store: data.storeId }} items={tabItems} current={tab} label="Menu sections" />

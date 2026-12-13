@@ -4,7 +4,6 @@ import { recordInScope, storePageScope } from '../../lib/store-scope';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { NoMatches, SearchCount } from '@/components/SearchBox';
 import { TabsStrip } from '@/components/ui/TabsStrip';
-import { StoreBar } from './ui';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { Card, DataTable, EmptyState, Toolbar } from '@/components/ui';
 
@@ -36,7 +35,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
   // fails the build if that ever stops being true.
   const scope = await storePageScope('/inventory', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
   if (!storeId) {
     return (
       <Page density="table" className="">
@@ -73,7 +72,6 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         ))}
       </TabsStrip>
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory" {...(q ? { params: { q } } : {})} />
       <Toolbar hidden={{ store: storeId }} q={q} noun="items" show="all" chips={[]} />
       <SearchCount q={q} shown={rows.length} total={summary.rows.length} />
 

@@ -17,7 +17,6 @@ import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Banner, FlashBanner, FormGrid, Select } from '@/components/ui';
-import { FilterRow } from '@/components/FilterRow';
 
 export const metadata = { title: 'New expense — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -84,21 +83,7 @@ export default async function NewExpensePage({ searchParams }: { searchParams: P
         </Banner>
       ) : (
         <>
-        {/* ⭐ T-414 (ruling 1): the store is the FIRST decision, a GET filter row (the app's standing pattern). The
-            expense form below carries it as a hidden input, so the page, the action and the lists all read one store.
-            Nothing typed travels in this URL (T-380); switching store reloads and clears the form. */}
-        <FilterRow submitLabel="Use this store">
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Store</span>
-            <Select id="store" name="store" defaultValue={storeId} invalid={sp.field === 'store'}>
-              {storeRows.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </label>
-        </FilterRow>
+        {/* T-711: the store is the top bar's (the only store switcher). The expense form below carries it as a hidden input, so the page, the action and the lists all read one store. */}
         <CheckedForm rules={EXPENSE_CREATE_RULES} action={createExpenseAction} className="space-y-4">
           <input type="hidden" name="storeId" value={storeId} />
           {/* ⭐ T-215. The cap matters at the moment of spending — a report at month end is a

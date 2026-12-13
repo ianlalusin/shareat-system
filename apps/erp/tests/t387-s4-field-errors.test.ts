@@ -14,8 +14,7 @@ import { FlashBanner } from '../src/components/ui/FlashBanner';
  *       "Go to <label>" anchor to `#<field>`. No label -> no link (never a dangling "Go to undefined").
  *   Pilot field ids (kebab, they must satisfy ^[a-z0-9-]{1,40}$, so the camelCase input NAMES cannot be the ids):
  *     /cash-requests (list page carries the new form):  store, requested-for
- *     /sales-days/new:                                  store
- *     /expenses/new:                                    store
+ *     /sales-days/new, /expenses/new:                   none (T-711: the store field left the page; the top bar picks the store)
  *   The control keeps its `name` (the action reads it unchanged); only `id` is added.
  *
  * Page assertions are SOURCE PINS: the pages need a session and a database to render.
@@ -95,8 +94,8 @@ describe('pilot: /sales-days/new', () => {
 
   it('the page id, invalid and labelled banner', () => {
     const p = read('sales-days/new/page.tsx');
-    expect(p).toMatch(/id="store"/);
-    expect(p).toMatch(/invalid=\{[^}]*store[^}]*\}/);
+    // T-711: the store is the top bar's, so the page has no store control (no id="store", nothing to mark invalid); it carries it hidden.
+    expect(p).toMatch(/name="storeId"/);
     expect(p).toMatch(/<FlashBanner\b[^>]*fieldLabels=/);
   });
 });
@@ -115,8 +114,8 @@ describe('pilot: /expenses/new', () => {
 
   it('the page id, invalid and labelled banner', () => {
     const p = read('expenses/new/page.tsx');
-    expect(p).toMatch(/id="store"/);
-    expect(p).toMatch(/invalid=\{[^}]*store[^}]*\}/);
+    // T-711: no store control on the page any more (the top bar picks it); it carries it hidden.
+    expect(p).toMatch(/name="storeId"/);
     expect(p).toMatch(/<FlashBanner\b[^>]*fieldLabels=/);
   });
 });

@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { RememberStore, Select, StorePicker } from '@/components/ui';
+import { Select } from '@/components/ui';
 import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
 import { clearSearchHref, readQ } from '@/lib/search';
 import { storePageScope } from '@/lib/store-scope';
@@ -47,14 +47,12 @@ export default async function ItemsAtStorePage({ searchParams }: { searchParams:
 
   return (
     <Page density="table" title={TITLE} description={DESCRIPTION}>
-      {/* busiest-first: the table is the page; the store picker and filters are one thin row above it. */}
+      {/* busiest-first: the table is the page; the filters are one thin row above it (the store is the top bar's, T-711). */}
       <div className="min-w-0 space-y-4">
-        <StorePicker stores={stores} currentId={storeId} basePath={ROUTE} params={{ ...(show !== 'all' ? { show } : {}), ...(status !== 'active' ? { status } : {}) }} />
         {!data.held ? (
           <p className="rounded-lg border border-surface-border bg-surface p-4 text-sm" role="alert">{NOT_YOUR_STORE}</p>
         ) : (
           <>
-            <RememberStore storeId={storeId} cookie={ACTIVE_STORE_COOKIE} path="/" />
             <nav aria-label="Show" className="flex flex-wrap gap-2 text-sm">
               {SHOWS.map((s) => (
                 <Link

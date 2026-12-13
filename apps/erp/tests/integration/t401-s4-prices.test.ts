@@ -313,21 +313,16 @@ describe('option-value prices (deltas)', () => {
   });
 });
 
-describe("a manager's store picker lists only their stores (Q1)", () => {
-  const options = (html: string): string[] => {
-    const m = /<select\b[^>]*\sname="store"[^>]*>([\s\S]*?)<\/select>/.exec(html);
-    expect(m, 'a <select name="store"> is drawn').not.toBeNull();
-    return [...m![1]!.matchAll(/<option\b[^>]*\svalue="([^"]*)"/g)].map((x) => x[1]!);
-  };
-
-  it('a manager scoped to store A sees A and not B; an admin sees both', async () => {
+describe("a manager only ever sees their own stores' prices (Q1; T-711: the store is the top bar's, so the page has no store select)", () => {
+  it('a manager scoped to store A sees A and not B; an admin renders too; neither page draws a store select', async () => {
     const w = await world('pick');
     const mgr = await render(PAGE, w.c.managerA, {});
-    expect(options(mgr)).toEqual([w.c.storeA]);
-    expect(plain(mgr)).toContain('Lipa');
+    expect(mgr).not.toMatch(/<select\b[^>]*\sname="store"/);
+    expect(mgr).toContain(`name="store" value="${w.c.storeA}"`); // the store rides as a hidden field
+    expect(mgr).not.toContain(w.c.storeB);
     expect(plain(mgr)).not.toContain('Batangas');
     const adm = await render(PAGE, w.c.admin, {});
-    expect([...options(adm)].sort()).toEqual([w.c.storeA, w.c.storeB].sort());
+    expect(adm).not.toMatch(/<select\b[^>]*\sname="store"/);
   });
 
   it('?store= another store: nothing of store B is drawn to a manager scoped to A (a redirect or not-found is also fine)', async () => {

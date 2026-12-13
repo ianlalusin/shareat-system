@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '../../../lib/page-access';
 import { createOrderAction } from './actions';
 import { NewOrderForm } from './NewOrderForm';
@@ -10,7 +11,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, FlashBanner, FormModal, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, FlashBanner, FormModal, LinkRow, RowLink } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -23,6 +24,10 @@ interface SearchParams {
   error?: string;
   ok?: string;
   q?: string;
+  /** T-713: open the New trade order modal on arrival (the customer profile's door). */
+  new?: string;
+  /** T-713: preselect this customer in the modal; an id not in the list is ignored. */
+  customer?: string;
 }
 
 export default async function TradeOrdersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -32,7 +37,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
   // T-435 / bible row 353 - only the viewer's own stores; a forged ?store= is one sentence, never a quiet fallback.
   const stores = await tradeStoresFor(actor);
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -43,7 +48,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
     );
   }
 
-  const [orders, form] = await Promise.all([orderRegister(actor.orgId, storeId), orderFormData(actor.orgId)]);
+  const [orders, form] = await Promise.all([orderRegister(actor.orgId, storeId), orderFormData(actor.orgId, stores.map((s) => s.id))]);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   // T-645: customer, document reference, and both ends of the route.
   const q = readQ(sp.q);
@@ -66,16 +71,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
       <FlashBanner flash={sp} />
 
       <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <SearchBox q={q} placeholder="Customer, reference, store…" />
       </FilterRow>
       <SearchCount q={q} shown={shown.length} total={orders.length} />
@@ -86,13 +82,16 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
           title="New trade order"
           description={<>Saved as a <strong>draft</strong> — nothing posts until it is dispatched from the order&rsquo;s page. A wholesale line needs an item the selling store sells wholesale (set on the item&rsquo;s page); an internal transfer needs no such flag.</>}
           size="lg"
+          defaultOpen={sp.new === '1'}
         >
           <NewOrderForm
             action={createOrderAction}
             stores={stores}
             storeId={storeId}
             customers={form.customers}
+            initialCustomerId={sp.customer}
             items={form.items}
+            wholesaleItemIds={form.wholesaleItemIds}
             quotes={form.quotes}
             branchPrices={form.branchPrices}
             today={today()}

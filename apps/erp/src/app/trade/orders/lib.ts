@@ -69,6 +69,8 @@ export interface ItemOption {
 export interface OrderFormData {
   customers: CustomerOption[];
   items: ItemOption[];
+  /** T-713: storeId -> ids of the items sold wholesale there (`sellabilityAtMany`: the item flag, with the store's override). */
+  wholesaleItemIds: Record<string, string[]>;
   /**
    * ⭐ What the rate will DEFAULT to when left blank — shown as the input's placeholder so the
    * person sees the agreed price before the line is captured. Keyed customerId → itemId → rate,
@@ -80,7 +82,7 @@ export interface OrderFormData {
 }
 
 /** Everything the "New order" form needs, in one org-scoped transaction. */
-export async function orderFormData(orgId: string): Promise<OrderFormData> {
+export async function orderFormData(orgId: string, storeIds: readonly string[] = []): Promise<OrderFormData> {
   return withOrgPrincipal(orgId, async (tx) => {
     const [customerRows, itemRows, defaultList, rules] = await Promise.all([
       customersRepo.listCustomers(tx, orgId),
@@ -138,9 +140,17 @@ export async function orderFormData(orgId: string): Promise<OrderFormData> {
       if (bp) branchPrices[rule.itemId] = bp.price;
     }
 
+    // The same resolver `createTradeOrder` refuses with (`sellabilityAt`), in bulk: one query per store.
+    const wholesaleItemIds: Record<string, string[]> = {};
+    for (const storeId of storeIds) {
+      const at = await itemsRepo.sellabilityAtMany(tx, orgId, itemRows.map((i) => i.id), storeId);
+      wholesaleItemIds[storeId] = itemRows.filter((i) => at.get(i.id)?.sellableWholesale).map((i) => i.id);
+    }
+
     return {
       customers,
       items: itemRows.map((i) => ({ id: i.id, code: i.code, name: i.name, baseUnit: i.baseUnit })),
+      wholesaleItemIds,
       quotes,
       branchPrices,
     };

@@ -33,7 +33,7 @@ export interface SalesDayDefaults {
 }
 
 export interface SalesDayFormProps {
-  /** Left out when the page already shows the store (the New page's store switcher): the field would say it twice. */
+  /** Left out when the page already shows the store: the field would say it twice. */
   storeLabel?: string;
   /** New: an editable date defaulting to this. Edit: shown as text, never an input (R1). */
   businessDate: string;

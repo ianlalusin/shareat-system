@@ -7,8 +7,7 @@ import { recordReturnAction, voidReturnAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, Select, SwitchField, statusLabel } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, SwitchField, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { RETURN_RECORD_RULES, RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -134,19 +133,6 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
       } />
 
       <FlashBanner flash={sp} />
-
-      <FilterRow className="mt-4">
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
 
       {credits.size > 0 && (
         <section className="mt-8 rounded-lg border border-warning-ink bg-warning-soft p-4">

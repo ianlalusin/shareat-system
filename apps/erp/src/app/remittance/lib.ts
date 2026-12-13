@@ -6,10 +6,8 @@
  * already counted.
  */
 import { toBusinessDate } from '@shareat/core/datetime';
-import { eq } from 'drizzle-orm';
-import { moneyAccountsRepo, remittanceRepo, schema, storesRepo, type EndDayReport } from '@shareat/db';
+import { moneyAccountsRepo, remittanceRepo, storesRepo, type EndDayReport } from '@shareat/db';
 import { listCashCustodyFindings, remittanceStateOf } from '@shareat/domain';
-import { heldCapabilities, type Actor, can } from '@shareat/auth';
 import { withOrgPrincipal } from '../expenses/lib';
 
 export { peso } from '../../lib/format';
@@ -18,33 +16,6 @@ export type { StoreOption } from '../expenses/lib';
 
 export interface DayRow extends EndDayReport {
   state: 'nothing_owed' | 'unremitted' | 'partially_remitted' | 'remitted';
-}
-
-/**
- * T-366 S3 audit round 3 finding 4 — which store to land on when the URL names none.
- * `listStores` (above) is every store in the ORG, unfiltered, ordered by name; picking its first
- * entry put a manager scoped only to store B onto store A's empty screen. This picks, in order:
- * the first candidate the viewer holds `accept_remittance` at (can act), else the first they are
- * merely scoped to (is scoped — they should still land on their own store's read-only view), else
- * `undefined` so the caller falls back to the org's first store (nothing better to prefer — an
- * org-wide admin with no explicit scope row, or an org with no scope rows at all).
- */
-export async function defaultStoreFor(actor: Actor, candidateStoreIds: string[]): Promise<string | undefined> {
-  if (candidateStoreIds.length === 0) return undefined;
-  return withOrgPrincipal(actor.orgId, async (tx) => {
-    const held = await heldCapabilities(tx, actor);
-    if (held.has('accept_remittance')) {
-      for (const storeId of candidateStoreIds) {
-        if (await can(tx, actor, 'accept_remittance', { storeId })) return storeId;
-      }
-    }
-    const scoped = await tx
-      .select({ storeId: schema.personStoreScope.storeId })
-      .from(schema.personStoreScope)
-      .where(eq(schema.personStoreScope.personId, actor.personId));
-    const scopedIds = new Set(scoped.map((r) => r.storeId));
-    return candidateStoreIds.find((id) => scopedIds.has(id));
-  });
 }
 
 export async function endDays(orgId: string, storeId: string, upTo: string): Promise<DayRow[]> {

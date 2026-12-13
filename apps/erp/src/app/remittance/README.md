@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/remittance`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `DayRow`, `defaultStoreFor`, `endDays`, `cashierAccounts`, `officeAccounts`, `recentRemittances`, `openVariances`, `openVarianceCountForOrg`, `STATE_LABEL`, `today`, `cashCustodyFindings`, `storeCashPolicy`, `CADENCE_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`.
+- [lib.ts](./lib.ts) — `DayRow`, `endDays`, `cashierAccounts`, `officeAccounts`, `recentRemittances`, `openVariances`, `openVarianceCountForOrg`, `STATE_LABEL`, `today`, `cashCustodyFindings`, `storeCashPolicy`, `CADENCE_LABEL`, `peso`, `listStores`, `withOrgPrincipal`, `StoreOption`.
 - [actions.ts](./actions.ts) — `createRemittanceAction`, `reverseRemittanceAction`, `resolveVarianceAction`, `setCashPolicyAction`.
 - [page.tsx](./page.tsx) — `RemittancePage`.
 - [typed-forms.ts](./typed-forms.ts) — `CASH_POLICY_EDIT`.

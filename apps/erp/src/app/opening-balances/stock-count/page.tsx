@@ -8,6 +8,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { CUTOVER_COUNT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CUTOVER_COUNT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -38,7 +39,7 @@ export default async function CountPage({
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
 
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
   if (!storeId) {
     return (
       <Page density="table" className="">
@@ -112,15 +113,7 @@ export default async function CountPage({
         </Banner>
       )}
 
-      {/* Switching stores. ⭐ Four stores, four counts — a single tick would hide the one nobody
-          visited, so each is entered and shown on its own. */}
-      {stores.length > 1 && (
-        <SectionTabs
-          label="Stores"
-          current={`/opening-balances/stock-count?store=${storeId}`}
-          items={stores.map((s) => ({ href: `/opening-balances/stock-count?store=${s.id}`, label: s.name }))}
-        />
-      )}
+      {/* The store is the top bar's (T-711). Four stores, four counts: each is entered and shown on its own, and the Opening balances page shows every store's progress. */}
 
       {/* A count belongs to a ROOM. Each room is counted and edited on its own: a store total is never a form. */}
       {rooms.length > 1 && (
