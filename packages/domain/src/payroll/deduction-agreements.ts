@@ -105,18 +105,23 @@ export async function agreedRecoverableSplit(
  * T-678 R7: what the person still owes on SALARY ADVANCES under live agreements signed on or before `on`, and the suggestion the run's amount box is pre-filled with:
  * the lower of that and 20% of the person's gross in the run (the same percent every other deduction uses). The suggestion is a starting point, never a rule: the manager's typed figure replaces it.
  */
-export async function advanceOwedAndSuggested(tx: Tx, orgId: string, personId: string, runGross: Money, on: string): Promise<{ owed: Money; suggested: Money }> {
+export async function advanceOwedAndSuggested(tx: Tx, orgId: string, personId: string, runGross: Money, on: string): Promise<{ owed: Money; suggested: Money; byStore: Map<string, Money> }> {
   const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, false, on);
   let owed = ZERO;
+  /** T-710 F4: what is still owed, split by the store that LENT it (the agreement's store). */
+  const byStore = new Map<string, Money>();
   for (const a of active) {
     if (!a.chargeLive || a.sourceType !== 'salary_advance') continue;
     const left = subtract(money(a.amount), money(a.recovered));
-    if (compare(left, ZERO) > 0) owed = add(owed, left);
+    if (compare(left, ZERO) > 0) {
+      owed = add(owed, left);
+      byStore.set(a.storeId, add(byStore.get(a.storeId) ?? ZERO, left));
+    }
   }
   const room = money(await deductionAgreementsRepo.balanceOn1230(tx, orgId, personId));
-  if (compare(room, ZERO) <= 0) return { owed: ZERO, suggested: ZERO };
+  if (compare(room, ZERO) <= 0) return { owed: ZERO, suggested: ZERO, byStore: new Map() };
   const owedNow = minMoney(owed, room);
-  return { owed: owedNow, suggested: minMoney(owedNow, wageCap(runGross, await deductionCapPercent(tx, orgId, on))) };
+  return { owed: owedNow, suggested: minMoney(owedNow, wageCap(runGross, await deductionCapPercent(tx, orgId, on))), byStore };
 }
 
 /**
@@ -137,15 +142,10 @@ export async function applyDeductionRecovery(
   runTaken?: Map<string, Money>,
   /** T-678 H2/H3: when given, `advance` is spent ONLY on salary_advance agreements and the rest ONLY on the others (recovered must equal their sum). Omitted = oldest first across all (13th month, separation). */
   split?: { advance: Money; other: Money },
-): Promise<void> {
-  if (compare(recovered, ZERO) <= 0) return;
-  const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, true, on);
-  if (split && compare(add(split.advance, split.other), recovered) !== 0) {
-    throw refuse('applyDeductionRecovery: the split does not add up to the amount recovered', 'The recovery could not be divided between the agreements. Reload and post again.');
   /** T-710 F1: the plan the caller already posted its 1230 lines from (`planDeductionRecovery`), so the lines and the recovery rows can never disagree. Omitted = planned here. */
   plan?: readonly RecoveryTake[],
-  }
-  let left = recovered;
+): Promise<void> {
+  if (compare(recovered, ZERO) <= 0) return;
   const takes = plan ?? (await planDeductionRecovery(tx, orgId, personId, recovered, on, runTaken, split));
   for (const t of takes) {
     await deductionAgreementsRepo.insertRecovery(tx, { orgId, agreementId: t.agreementId, journalEntryId: entryId, amount: t.amount });
@@ -177,14 +177,19 @@ export async function planDeductionRecovery(
   split?: { advance: Money; other: Money },
 ): Promise<RecoveryTake[]> {
   if (compare(recovered, ZERO) <= 0) return [];
+  const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, true, on);
+  if (split && compare(add(split.advance, split.other), recovered) !== 0) {
+    throw refuse('applyDeductionRecovery: the split does not add up to the amount recovered', 'The recovery could not be divided between the agreements. Reload and post again.');
+  }
+  let left = recovered;
   let leftAdvance = split?.advance ?? ZERO;
   let leftOther = split?.other ?? ZERO;
+  const takes: RecoveryTake[] = [];
   for (const a of active) {
     if (compare(left, ZERO) <= 0) break;
     if (!a.chargeLive) continue;
     const isAdv = a.sourceType === 'salary_advance';
     if (split && compare(isAdv ? leftAdvance : leftOther, ZERO) <= 0) continue;
-  const takes: RecoveryTake[] = [];
     const room = subtract(money(a.amount), money(a.recovered));
     if (compare(room, ZERO) <= 0) continue;
     const limitLeft = runTaken ? subtract(money(a.perPayrollLimit), runTaken.get(a.id) ?? ZERO) : room;
@@ -204,7 +209,18 @@ export async function planDeductionRecovery(
       'The signed agreements for this person changed while the payroll was being posted. Reload and post again.',
     );
   }
-  await deductionAgreementsRepo.syncStatuses(tx, orgId, personId);
+  return takes;
+}
+
+/**
+ * T-710 F1 - the `Cr 1230` line(s) of a recovery: ONE line per lending store, each at the store whose charge it clears, party = the person.
+ * A recovery that clears only the collecting store's own charges is the single same-store line it always was. Pass the entry's lines through
+ * `withInterStoreLegs` (owing store = the collecting store) so a line at ANOTHER store gets its 1250/2150 pair.
+ */
+export function recoveryCreditLines(plan: readonly RecoveryTake[], personId: string): PostEntryLine[] {
+  const byStore = new Map<string, Money>();
+  for (const t of plan) byStore.set(t.storeId, add(byStore.get(t.storeId) ?? ZERO, t.amount));
+  return [...byStore].map(([storeId, amount]) => ({ accountCode: '1230', storeId, credit: amount, partyType: 'employee', partyId: personId }));
 }
 
 /** R6: a void reversed these payroll entries; reopen any agreement they had completed. Call AFTER the reversals. */

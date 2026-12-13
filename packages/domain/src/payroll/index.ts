@@ -10,8 +10,8 @@
  */
 import { sql } from 'drizzle-orm';
 import { ZERO, add, compare, decimal, divideMoney, formatMoney, money, subtract, type Money, type Quantity } from '@shareat/core/money';
-import { attendanceConfigRepo, moneyAccountsRepo, payrollRepo, statutoryPaymentsRepo, statutoryRepo, type Tx } from '@shareat/db';
-import { authorize, type Actor } from '@shareat/auth';
+import { attendanceConfigRepo, moneyAccountsRepo, payrollRepo, statutoryPaymentsRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
+import { authorize, can, type Actor } from '@shareat/auth';
 import { parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { PAYROLL_PAY_RATE_RULES } from '../field-rules/payroll';
@@ -203,8 +203,18 @@ export interface PayslipDraft {
 export interface AdvanceBox {
   personId: string;
   personName: string;
-  /** What the person still owes on salary advances (signed on or before the run's last day). */
+  /**
+   * What the person still owes on salary advances at EVERY store (signed on or before the run's last day). ⚠️ This is the clamp the server judges a typed figure against and what the run
+   * saves and audits; it is NOT for display — a store's payroll screen shows `owedHere` and `elsewhere` (T-710 F4), because a debt lent at another store is that store's business.
+   */
   owed: Money;
+  /** T-710 F4: the part of `owed` this run's own store lent. */
+  owedHere: Money;
+  /**
+   * T-710 F4: the part lent at OTHER stores. One row per other store the viewer holds `run_payroll` at (name and amount); every other store is folded into ONE row with
+   * `storeName: null, amount: null` (the screen says only "Also owes at another store"). Empty when nothing is owed elsewhere.
+   */
+  elsewhere: { storeName: string | null; amount: Money | null }[];
   /** min(owed, 20% of the person's gross in this run): the figure the box is pre-filled with. */
   suggested: Money;
   /** What the manager typed (0 up to owed); null when nothing was typed (the suggestion applies). */
@@ -618,10 +628,29 @@ async function applyStatutory(
         if (typed !== null && (compare(typed, ZERO) < 0 || compare(typed, adv.owed) > 0)) {
           throw refuse(
             `previewPayRun: the advance typed for ${b.personName} (${typed}) is outside 0 to ${adv.owed}`,
-            `The advance to take from ${b.personName} has to be between 0 and ${formatMoney(adv.owed)}, which is what they still owe.`,
+            `The advance to take from ${b.personName} has to be between 0 and ${[...adv.byStore.keys()].every((k) => k === input.storeId) ? `${formatMoney(adv.owed)}, which is` : 'the most'} what they still owe.`,
           );
         }
-        boxOf.set(b.personId, { personId: b.personId, personName: b.personName, owed: adv.owed, suggested: adv.suggested, typed, taken: ZERO });
+        // T-710 F4: the debt lent at OTHER stores is shown to a viewer only where they run payroll; elsewhere it is one nameless, amountless row.
+        const elsewhere: AdvanceBox['elsewhere'] = [];
+        let hidden = false;
+        for (const [lenderId, amount] of adv.byStore) {
+          if (lenderId === input.storeId) continue;
+          if (await can(trx, actor, 'run_payroll', { storeId: lenderId })) {
+            elsewhere.push({ storeName: (await storesRepo.getById(trx, actor.orgId, lenderId))?.name ?? 'another store', amount });
+          } else hidden = true;
+        }
+        if (hidden) elsewhere.push({ storeName: null, amount: null });
+        boxOf.set(b.personId, {
+          personId: b.personId,
+          personName: b.personName,
+          owed: adv.owed,
+          owedHere: adv.byStore.get(input.storeId) ?? ZERO,
+          elsewhere,
+          suggested: adv.suggested,
+          typed,
+          taken: ZERO,
+        });
         // A hurried manager still recovers something: nothing typed means the suggestion applies.
         typedFor = typed ?? adv.suggested;
       }
@@ -877,6 +906,9 @@ export async function postPayRun(
 
       // ⛔ The §16.7 double-count trap: the EMPLOYEE share is already inside 6100 gross, so only the EMPLOYER share is debited to
       // 6110-6130. Expense = gross + employer share, never more. The payable (2210-2240) holds both sides until T-193 remits.
+      const recoverySplit = { advance: slip.advancePart, other: subtract(slip.advanceRecovered, slip.advancePart) };
+      const recoveryPlan = await planDeductionRecovery(trx, actor.orgId, slip.personId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun, recoverySplit);
+      const recoveryLines = recoveryCreditLines(recoveryPlan, slip.personId);
       const lines = [
         {
           accountCode: SALARIES_ACCOUNT,
@@ -897,9 +929,6 @@ export async function postPayRun(
               {
                 accountCode: account.glAccountCode,
                 storeId: input.storeId,
-      const recoverySplit = { advance: slip.advancePart, other: subtract(slip.advanceRecovered, slip.advancePart) };
-      const recoveryPlan = await planDeductionRecovery(trx, actor.orgId, slip.personId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun, recoverySplit);
-      const recoveryLines = recoveryCreditLines(recoveryPlan, slip.personId);
                 credit: slip.netPay,
                 ...payrollMoneyParty(account),
               },
@@ -907,6 +936,7 @@ export async function postPayRun(
           : []),
       ];
 
+      const memo = `Payroll ${input.periodStart} to ${input.periodEnd} — ${slip.personName}`;
       const posted = await postEntry(trx, {
         orgId: actor.orgId,
         entryDate,
@@ -933,7 +963,6 @@ export async function postPayRun(
     const ok = await payrollRepo.markPayRunPosted(trx, actor.orgId, runId, actor.personId);
     if (!ok) throw new Error('postPayRun: the run was posted by someone else first.');
 
-      const memo = `Payroll ${input.periodStart} to ${input.periodEnd} — ${slip.personName}`;
     return {
       runId,
       payslips: preview.slips.length,
