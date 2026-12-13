@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1874` 13. Decision log
-- `1875–1894` 14. Amendment protocol
-- `1895–1899` 15. Engineering standards — the industry practices this project follows
-  - `1900–1905` 15.1 Build order: walking skeleton first
-  - `1906–1917` 15.2 Golden-master testing — the most important practice here
-  - `1918–1926` 15.3 Strangler Fig, not big-bang cutover
-  - `1927–1931` 15.4 No dual-write
-  - `1932–1940` 15.5 Expand/contract migrations
-  - `1941–1949` 15.6 Observability from day zero, not later
-  - `1950–1954` 15.7 CI gates
-  - `1955–1959` 15.8 Backups and a tested restore
-  - `1960–1964` 15.9 Twelve-Factor config
-  - `1965–1972` 15.10 Append-only ledgers — but not event sourcing
-  - `1973–1977` 15.11 Defence in depth
-  - `1978–2006` 15.12 Skills are lenses, not assurance
-  - `2007–2013` 15.13 Reconciliation is a permanent feature
-- `2014–2018` 16. The accounting spine
-  - `2019–2050` 16.0 What we are actually fixing — the diagnosis
-  - `2051–2094` 16.1 The ten invariants — non-negotiable
-  - `2095–2109` 16.2 The oracle: how "correct" is tested
-  - `2110–2131` 16.3 The model — header + lines, not legs
-  - `2132–2151` 16.4 Deliberately simpler than ERPNext
-  - `2152–2221` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2222–2246` 16.6 What v1 already gets right — preserve the intent
-  - `2247–2268` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2269–2283` 16.8 What v1's accounting already gets right
-  - `2284–2327` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2328–2378` 16.10 Posting patterns — one canonical pattern per business event
-  - `2379–2411` 16.11 Inventory's accounting integration
+- `1350–1875` 13. Decision log
+- `1876–1895` 14. Amendment protocol
+- `1896–1900` 15. Engineering standards — the industry practices this project follows
+  - `1901–1906` 15.1 Build order: walking skeleton first
+  - `1907–1918` 15.2 Golden-master testing — the most important practice here
+  - `1919–1927` 15.3 Strangler Fig, not big-bang cutover
+  - `1928–1932` 15.4 No dual-write
+  - `1933–1941` 15.5 Expand/contract migrations
+  - `1942–1950` 15.6 Observability from day zero, not later
+  - `1951–1955` 15.7 CI gates
+  - `1956–1960` 15.8 Backups and a tested restore
+  - `1961–1965` 15.9 Twelve-Factor config
+  - `1966–1973` 15.10 Append-only ledgers — but not event sourcing
+  - `1974–1978` 15.11 Defence in depth
+  - `1979–2007` 15.12 Skills are lenses, not assurance
+  - `2008–2014` 15.13 Reconciliation is a permanent feature
+- `2015–2019` 16. The accounting spine
+  - `2020–2051` 16.0 What we are actually fixing — the diagnosis
+  - `2052–2095` 16.1 The ten invariants — non-negotiable
+  - `2096–2110` 16.2 The oracle: how "correct" is tested
+  - `2111–2132` 16.3 The model — header + lines, not legs
+  - `2133–2152` 16.4 Deliberately simpler than ERPNext
+  - `2153–2222` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2223–2247` 16.6 What v1 already gets right — preserve the intent
+  - `2248–2269` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2270–2284` 16.8 What v1's accounting already gets right
+  - `2285–2328` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2329–2379` 16.10 Posting patterns — one canonical pattern per business event
+  - `2380–2412` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 

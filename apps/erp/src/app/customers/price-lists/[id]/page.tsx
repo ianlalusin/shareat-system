@@ -49,7 +49,7 @@ export default async function PriceListPage({
         <Link data-screen-return href="/customers/price-lists" className={NAV_LINK}>
           Price lists
         </Link>
-        <div className="mt-2 flex items-center gap-3">
+        <div className="mt-2 flex items-center gap-2">
           <h1 className="text-2xl font-semibold">{list.name}</h1>
           {canEdit && (
             <EditableRecord
