@@ -114,7 +114,7 @@ export function NewOrderForm({
     <p className="text-xs text-neutral-600 dark:text-neutral-400">Item missing? Ask a manager to set its price.</p>
   );
 
-  const label = 'flex min-w-0 flex-col gap-1 text-xs text-neutral-600 dark:text-neutral-400';
+  const label = 'flex min-w-0 flex-col gap-2 text-xs text-neutral-600 dark:text-neutral-400';
 
   if (customers.length === 0 || items.length === 0) {
     return (

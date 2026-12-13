@@ -309,6 +309,37 @@ export async function createPriceList(
   return run(tx);
 }
 
+/**
+ * T-718 (Ian, 13 Dec 2026: "i want to rename a pricelist"). Change a price list's name. Same gate and same name rule as `createPriceList`; a name another
+ * list of the org already holds is refused with a sentence (the unique index would otherwise throw a raw error). A retired list may be renamed. One
+ * `audit_log` row (`price_list.renamed`), only when the name really changes.
+ */
+export async function renamePriceList(tx: Tx, actor: Actor, input: { priceListId: string; name: string }): Promise<void> {
+  const run = async (trx: Tx) => {
+    await authorize(trx, actor, 'manage_chart_of_accounts', {});
+    assertFieldRules(PRICE_LIST_ADD_RULES, { name: input.name });
+    const name = input.name.trim();
+    if (!name) throw refuse('renamePriceList: a price list needs a name.', 'A price list needs a name.');
+    const list = await customersRepo.getPriceList(trx, actor.orgId, input.priceListId);
+    if (!list) throw gone(`renamePriceList: price list ${input.priceListId} does not exist.`, 'price list');
+    if (list.name === name) return; // nothing to change
+    if (await customersRepo.priceListNameTaken(trx, actor.orgId, name, list.id)) {
+      throw refuse(`renamePriceList: the name ${name} is taken.`, `Another price list is already called ${name}. Pick a different name.`);
+    }
+    await customersRepo.renamePriceList(trx, actor.orgId, list.id, name);
+    await auditLogRepo.append(trx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'price_list.renamed',
+      storeId: null,
+      entityId: list.id,
+      before: { name: list.name },
+      after: { name },
+      source: 'web',
+    });
+  };
+  return run(tx);
+}
+
 /** ⭐ Re-quoting an item REPLACES its rate. A price list holds one rate per item, not a history. */
 export async function setPrice(
   tx: Tx,

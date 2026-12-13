@@ -5,7 +5,7 @@
  * and another on `ApSupplierPlain` (DEF-075). Here it is summed from `1210` by party from day one,
  * so there is never a column for T-131 (AR) to have to remove.
  */
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Decimal, Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert } from './numeric-input';
@@ -336,6 +336,17 @@ export async function insertPriceList(
 ): Promise<{ id: string }> {
   const [row] = await tx.insert(priceLists).values(input).returning({ id: priceLists.id });
   return row!;
+}
+
+/** T-718. A list of this org holding exactly this name (any state), other than `exceptId` - the `price_lists_org_name_key` unique index, asked first so the refusal can be a sentence. */
+export async function priceListNameTaken(tx: Tx, orgId: string, name: string, exceptId: string): Promise<boolean> {
+  const rows = await tx.select({ id: priceLists.id }).from(priceLists).where(and(eq(priceLists.orgId, orgId), eq(priceLists.name, name), ne(priceLists.id, exceptId))).limit(1);
+  return rows.length > 0;
+}
+
+/** T-718. Change a price list's name. The caller has already read the list and checked the name. */
+export async function renamePriceList(tx: Tx, orgId: string, id: string, name: string): Promise<void> {
+  await tx.update(priceLists).set({ name, updatedAt: sql`now()` }).where(and(eq(priceLists.orgId, orgId), eq(priceLists.id, id)));
 }
 
 export async function listPriceLists(

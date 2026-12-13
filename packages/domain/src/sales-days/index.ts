@@ -6,5 +6,6 @@ export * from './edit';
 export * from './verify';
 export * from './live-day';
 export * from './import';
+export * from './v1-platform-pull';
 export * from './compose';
 export * from './correction';

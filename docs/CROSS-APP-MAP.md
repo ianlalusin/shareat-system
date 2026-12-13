@@ -128,6 +128,10 @@ indexes, or storage on either side.** Ironically the legacy app is the best-fenc
 | Source of truth | POS doc `stores/{storeId}/analytics/{yyyymmdd}` (`POS/src/app/api/external/sales/route.ts:25`) |
 | Lands in | ERP `salesDays/{YYYY-MM-DD}`, recognised only at `status='verified'` |
 
+### ⭐ T-707 (13 Dec 2026): a SECOND read, from the v1 ERP's Firestore, beside the POS one
+
+The same day import now also reads the **v1 ERP's** typed Grab/Foodpanda totals — **read-only**, with a Datastore-Viewer service-account key whose path is `V1_ERP_FIRESTORE_KEY_PATH`, against the v1 ERP's own Firebase project (`studio-7300228488-a394e`, not the POS project). Source: `stores/{v1ErpStoreId}/salesDays/{YYYY-MM-DD}` — `salesChannelBreakdown` (typed pesos per v1 channel id) and `noSalesChannelIds`; the store doc `stores/{v1ErpStoreId}` lists `salesChannels` (the not-remitted-daily ones are Grab/Foodpanda). The legacy `grabSales`/`foodpandaSales` are always null: ignored. Consumer: `packages/domain/src/pos/v1-erp-feed.ts` + `sales-days/v1-platform-pull.ts`; the mapping is on Settings › POS link. Never written to v1; never overwrites a platform row typed in v2. Same status as the POS feed: a testing aid until go-live (row 523), bible row 539.
+
 ### Fields returned
 
 `totalSales` · `totalSessions` · `dineInSales` · `takeOutSales` · `cashPayments` ·
