@@ -344,7 +344,7 @@ function V1ErpSection({ storeId, storeName, v, flash, actorId }: { storeId: stri
       >
         <FormGrid>
           <Field label="Old ERP store id" rule={SETTINGS_V1_ERP_LINK_RULES.v1ErpStoreId} hint="Copied from the old ERP. Leave it blank to stop pulling Grab and Foodpanda totals. Save it first, then its channels are listed here.">
-            <Input {...nativeAttrs(SETTINGS_V1_ERP_LINK_RULES.v1ErpStoreId)} defaultValue={v.v1ErpStoreId ?? ''} autoComplete="off" className="mt-1 w-full" />
+            <Input {...nativeAttrs(SETTINGS_V1_ERP_LINK_RULES.v1ErpStoreId)} defaultValue={v.v1ErpStoreId ?? ''} autoComplete="off" className="w-full" />
           </Field>
         </FormGrid>
         {v.note && <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">{v.note}</p>}
