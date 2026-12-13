@@ -66,7 +66,7 @@ export async function copyFromStoreAction(fd: FormData): Promise<void> {
   let approval: { approverPersonId: string };
   try {
     // T-412 Tier P: an administrator's PIN, verified against the first target store as loaded from the database (never a form field).
-    const target = await loadDestructiveTarget(actor, 'store', targets[0]!, [capability]);
+    const target = await loadDestructiveTarget(actor, 'target_store', targets[0]!, [capability]);
     approval = await verifyAdminApproval(null, { actor, storeId: target.storeId, pin: str(fd, 'adminPin'), capability });
   } catch (err) {
     return await redirectWithFlash(here, nav, { error: menuErrorMessage(err) });

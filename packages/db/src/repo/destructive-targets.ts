@@ -72,6 +72,8 @@ export const DESTRUCTIVE_TARGETS = {
   production_recipe: { table: 'production_recipes', store: null, name: sql`t.name` },
   money_account: { table: 'money_accounts', store: null, name: sql`t.name` },
   store: { table: 'stores', store: null, name: sql`t.name` },
+  // A store that IS the place the action happens (copy settings TO it): its own id is its store, so a store-scoped capability (manage_store_settings, set_menu_price) is checked there. `store` above is for org-scoped actions on a store record.
+  target_store: { table: 'stores', store: sql`t.id`, name: sql`t.name` },
   person: { table: 'persons', store: null, name: sql`t.display_name` },
   tender: { table: 'tenders', store: sql`t.store_id`, name: sql`t.name` },
   attendance_credential: {
