@@ -15,6 +15,8 @@ import postgres from 'postgres';
  *  P3  Voiding that settlement reopens exactly the wastages it resolved (settlement_id and the marker cleared, one audit row); a `platform_paid` a person set before the
  *      rule (marker false, same settlement_id) is left alone.
  *  P4  No person can set `platform_paid`: `resolveOrderWastage` and `recordOrderWastage` (instant channel) both refuse it, nothing written.
+ *  P6  A Foodpanda day with a Customer Refund (Wastage)=Y order stages that order's "Cancelled Orders (Wastage)" as a `compensation` line (negative, booked as nothing, the
+ *      day's payout and unexplained unchanged) and its approve resolves the matching open Foodpanda wastage the same way as P1; a Foodpanda day with no such order leaves it open.
  *  P5  The compensation covers the day's wastages TOGETHER: two wastages whose sum exceeds the compensation stay open (never a guess about which order was paid).
  */
 config({ path: '.env.local' });
@@ -30,7 +32,7 @@ import * as D from '@shareat/domain';
 import { inMemoryDriver, setStorageDriver } from '@shareat/domain';
 import { compensationCovers } from '../../src/wastage/settlement-resolve';
 import { money } from '@shareat/core/money';
-import { GRAB_DAY, approve, asOrg, auditRows, postedDay, s7World, setDestination, stageGrab, lineOn, type S7World } from './_fixtures/t511-s7a-world';
+import { D1, GRAB_DAY, approve, asOrg, auditRows, fpInvoice, ingest, postedDay, s7World, setDestination, stageGrab, lineOn, zip, type S7World } from './_fixtures/t511-s7a-world';
 
 const sql = postgres(url, { max: 10 });
 beforeEach(() => setStorageDriver(inMemoryDriver()));
@@ -54,10 +56,10 @@ async function world(hint: string, o: { compensation?: string; wastages: string[
   return { w, dayId, lineId: line.id, wastageIds };
 }
 
-async function openWastage(w: S7World, dayId: string, amount: string): Promise<string> {
+async function openWastage(w: S7World, dayId: string, amount: string, channel: { id: string; name: string } = { id: w.grabA, name: 'Grab' }): Promise<string> {
   const [row] = await sql<{ id: string }[]>`
     insert into order_wastages (org_id, store_id, sales_day_id, channel_id, channel, type_mode, amount, reason, created_by)
-    values (${w.orgId}, ${w.storeA}, ${dayId}, ${w.grabA}, 'Grab', 'tracked', ${amount}, 'refunded order', ${w.managerA.personId}) returning id`;
+    values (${w.orgId}, ${w.storeA}, ${dayId}, ${channel.id}, ${channel.name}, 'tracked', ${amount}, 'refunded order', ${w.managerA.personId}) returning id`;
   return row!.id;
 }
 
@@ -153,5 +155,42 @@ describe('T-716 no person can set platform_paid', () => {
     ).rejects.toThrow(/channel settlement/);
     const [n] = await sql<{ n: string }[]>`select count(*)::text n from order_wastages where org_id = ${g.w.orgId}`;
     expect(n!.n).toBe('0');
+  });
+});
+
+describe('T-716 a Foodpanda wastage order resolves the Foodpanda wastage', () => {
+  /** Lipa Foodpanda day D1: staff 9,000.00, file 9,000.00 / commission 1,800.00 (net 7,200.00); `wastage` marks that order Customer Refund = Y; one open tracked Foodpanda wastage of 5,000.00. */
+  async function fpWorld(hint: string, wastage: boolean) {
+    const w = await s7World(sql, `t716-${hint}`);
+    await setDestination(sql, w, w.fpA);
+    const dayId = await postedDay(w, w.fpA, D1, '9000.00');
+    await ingest(w, w.managerA, zip(fpInvoice([{ date: D1, gross: 9000, fees: 1800, wastage }])));
+    const line = await lineOn(sql, w.orgId, w.fpA, D1);
+    const wastageId = await openWastage(w, dayId, '5000.00', { id: w.fpA, name: 'Foodpanda' });
+    return { w, lineId: line.id, wastageId };
+  }
+
+  it('P6 the wastage order is a compensation line booked as nothing (day totals unchanged); approve resolves the open wastage platform_paid [kills: Foodpanda never resolves; the line booked into the fee buckets]', async () => {
+    const g = await fpWorld('p6a', true);
+    const lines = await sql<{ kind: string; booked_as: string; amount: string }[]>`
+      select o.kind, o.booked_as, o.amount::text from settlement_other_lines o join settlement_day_lines d on d.org_id = o.org_id and d.id = o.day_line_id where d.id = ${g.lineId}`;
+    expect(lines).toEqual([{ kind: 'compensation', booked_as: 'none', amount: '-7200.00' }]);
+    const [day] = await sql<{ net_payout: string; platform_fee: string; commission: string; unexplained: string }[]>`
+      select net_payout::text, platform_fee::text, commission::text, unexplained::text from settlement_day_lines where id = ${g.lineId}`;
+    expect(day).toEqual({ net_payout: '7200.00', platform_fee: '0.00', commission: '1800.00', unexplained: '0.00' });
+    const r = await approve(g.w, g.w.managerA2, g.lineId);
+    const row = await wastageRow(g.wastageId);
+    expect([row.status, row.disposition, row.settlement_id, row.resolved_by, row.resolved_by_settlement, row.journal_entry_id]).toEqual([
+      'resolved', 'platform_paid', r.settlementId, g.w.managerA2.personId, true, null,
+    ]);
+    expect(await auditRows(sql, g.w.orgId, 'order_wastage.resolved_by_settlement')).toHaveLength(1);
+  });
+
+  it('P6 a Foodpanda day with no wastage order stages no compensation line and leaves the wastage open [kills: a line made for every day]', async () => {
+    const g = await fpWorld('p6b', false);
+    const [n] = await sql<{ n: string }[]>`select count(*)::text n from settlement_other_lines where org_id = ${g.w.orgId} and kind = 'compensation'`;
+    expect(n!.n).toBe('0');
+    await approve(g.w, g.w.managerA2, g.lineId);
+    expect((await wastageRow(g.wastageId)).status).toBe('open');
   });
 });

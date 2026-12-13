@@ -11,8 +11,9 @@
  * `compensation` other lines (Grab "Compensation - Orders"). So the match is the existing `settlement-match` key (store, channel, business date) plus one
  * figure: the day's compensation must COVER the day's unresolved tracked wastages together (sum of the wastages <= compensation). Not enough = nothing is
  * resolved and the wastages stay open (partial cover is never split: a wastage has three dispositions and its allocations sum to 100, so there is no
- * "part paid"; the page shows the difference instead). Foodpanda stages no compensation line today (its per-order refund/wastage columns are read and dropped), so a
- * Foodpanda day never resolves anything here.
+ * "part paid"; the page shows the difference instead). Foodpanda's day carries the same line: the sum of its "Cancelled Orders (Wastage)" column (the balance paid on
+ * each Customer-Refund=Y order), staged as a `compensation` line booked as nothing (stage.ts). It is the net balance, after Foodpanda's own fees, so it can be below the
+ * order value a wastage was recorded at; a recorded figure above it is not covered and stays open.
  *
  * `platform_paid` posts nothing: the settlement already clears the channel receivable for the day (POSTING-PATTERNS, wastage section; nothing new posts).
  */

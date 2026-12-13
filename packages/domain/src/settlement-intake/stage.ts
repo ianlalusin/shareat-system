@@ -275,6 +275,8 @@ interface FoodpandaAcc {
   orderFees: Money;
   /** sum of (Appendix B net in centavos x VAT percent) on this day: x100 of the exact VAT in centavos */
   vatNumerator: bigint;
+  /** T-716: sum of 'Cancelled Orders (Wastage)' on this day: what foodpanda pays back for refunded (wastage) orders. Already inside `balance`; staged as a visibility line only. */
+  wastagePaid: Money;
   otherLines: StagedOtherLine[];
   feeMonthNote: string | null;
 }
@@ -284,6 +286,7 @@ function addOrder(day: FoodpandaAcc, o: FoodpandaOrder): void {
   day.grossInfo = add(day.grossInfo, o.gross);
   day.vendorDiscount = add(day.vendorDiscount, o.vendorVoucher, o.vendorDiscount, o.pandaboxVoucher);
   day.balance = add(day.balance, o.balance);
+  day.wastagePaid = add(day.wastagePaid, o.cancelledWastage);
   for (const [field, header] of FOODPANDA_ORDER_COLUMNS) {
     const value = o[field];
     if (value === null) continue; // the 32-column layout has no Surcharge Fee or Cancellation Fee
@@ -389,7 +392,7 @@ export function stageFoodpandaDays(invoice: FoodpandaInvoice, _matched: Omit<Mat
   for (const o of invoice.orders) {
     let day = byDate.get(o.orderDate);
     if (!day) {
-      day = { salesDate: o.orderDate, orderValue: ZERO, grossInfo: ZERO, vendorDiscount: ZERO, balance: ZERO, buckets: emptyBuckets(), orderFees: ZERO, vatNumerator: 0n, otherLines: [], feeMonthNote: null };
+      day = { salesDate: o.orderDate, orderValue: ZERO, grossInfo: ZERO, vendorDiscount: ZERO, balance: ZERO, buckets: emptyBuckets(), orderFees: ZERO, vatNumerator: 0n, wastagePaid: ZERO, otherLines: [], feeMonthNote: null };
       byDate.set(o.orderDate, day);
     }
     figured(o.orderDate, () => addOrder(day, o));
@@ -461,6 +464,11 @@ export function stageFoodpandaDays(invoice: FoodpandaInvoice, _matched: Omit<Mat
 
   const days = ordered.map((d) => {
     const date = d.salesDate;
+    // T-716: the wastage orders foodpanda paid are a `compensation` line (credit, so negative, as Grab's), booked as nothing: the money is already in the day's balance, so no total moves.
+    // The settlement approve reads it to resolve the channel-day's open platform wastages.
+    if (compare(d.wastagePaid, ZERO) > 0) {
+      d.otherLines.push({ kind: 'compensation', bookedAs: 'none', amount: negate(d.wastagePaid), lineDate: date, description: 'Wastage orders paid by foodpanda (Cancelled Orders (Wastage))' });
+    }
     // The invoice's balance already has the order-column fees taken off; the ads, the weekly fee, the VAT on them and the rounding line come off the payout separately.
     const netPayout = figured(date, () => subtract(subtract(d.balance, d.buckets.marketing), subtract(d.buckets.platformFee, d.orderFees)));
     return finishDay({

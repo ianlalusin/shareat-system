@@ -87,6 +87,8 @@ export interface FpDay {
   gross: number;
   /** column Y: the commission, the only fee of the day (so staged commission = fees and the net is gross - fees) */
   fees: number;
+  /** T-716: a Customer Refund (Wastage) = Y order: column AG "Cancelled Orders (Wastage)" carries the balance Foodpanda pays back */
+  wastage?: boolean;
 }
 export interface FpOptions {
   invoice?: string;
@@ -101,7 +103,7 @@ export function fpInvoice(days: FpDay[], o: FpOptions = {}): Buffer {
   const invoice = o.invoice ?? '200777000001';
   const t = o.tag ?? tag('fp');
   const orders = days.map((d, i) =>
-    fp34Order(`${LIPA_FP.toLowerCase()}-${String(i).padStart(4, '0')}-${t}`, { 7: isoDay(d.date), 10: d.gross, 17: d.gross, 19: 0, 22: d.gross, 24: d.fees, 29: 0, 33: Number((d.gross - d.fees).toFixed(2)) }, invoice, LIPA_FP),
+    fp34Order(`${LIPA_FP.toLowerCase()}-${String(i).padStart(4, '0')}-${t}`, { 7: isoDay(d.date), 10: d.gross, 17: d.gross, 19: 0, 22: d.gross, 24: d.fees, 29: 0, 33: Number((d.gross - d.fees).toFixed(2)), ...(d.wastage ? { 9: 'Y', 32: Number((d.gross - d.fees).toFixed(2)) } : {}) }, invoice, LIPA_FP),
   );
   const charge = o.periodChargeNet === undefined ? [] : [fpChargeRow('Admin Adjustment Fee', 'Admin Adjustment Fee', o.periodChargeNet, '12%', LIPA_FP.toLowerCase())];
   for (const c of charge) c[1] = invoice;
