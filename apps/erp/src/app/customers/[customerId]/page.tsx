@@ -6,10 +6,13 @@ import { authorize, heldCapabilities, can } from '@shareat/auth';
 import { canReadFiles } from '@shareat/domain';
 import { photoKinds } from '../../../lib/photo-link';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
-import { ACTION_LINK } from '@/components/action-link';
+import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
+import { viewingStoreId } from '@/lib/viewing-store';
+import { tradeStoresFor } from '../../trade/orders/lib';
 import {
   recordCollectionAction,
+  setCustomerPriceListAction,
   autoAllocateCollectionAction,
   voidChargeAction,
   voidCollectionAction,
@@ -30,13 +33,17 @@ import {
   moneyAccountsFor,
   openItemsFor,
   peso,
+  priceListChoicesFor,
   storesWithOpenItems,
   today,
   withOrgPrincipal,
 } from '../lib';
 import { Page } from '@/components/shell/Page';
+import { EditableRecord } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, RowAction, RowLink, FormModal } from '@/components/ui';
+import { typedFor } from '@/lib/keep-typing';
+import { CUSTOMER_PRICE_LIST } from '../typed-forms';
+import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, RowAction, RowLink, FormModal, Select } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   CHARGE_VOID_RULES,
@@ -164,6 +171,18 @@ export default async function CustomerDetailPage({
   const canVoidAt = (id: string) => canVoidAtStore.has(id);
   const canActOnCharge = (c: { storeId: string }) => canWriteOffAt(c.storeId) || canVoidAt(c.storeId);
 
+  // T-713 - the door to a wholesale invoice: a trade order for THIS customer. createTradeOrder needs `approve_buyer` at the selling store,
+  // so the buttons show only when the viewer holds it at the store the top bar is viewing (the store /trade/orders will open on).
+  const tradeStores = await tradeStoresFor(actor);
+  const tradeStoreId = await viewingStoreId(undefined, tradeStores);
+  const canStartTradeOrder = tradeStoreId
+    ? await withOrgPrincipal(orgId, (tx) => can(tx, actor, 'approve_buyer', { storeId: tradeStoreId }))
+    : false;
+
+  // T-713 - which price list prices this customer: their own, else the org's default list, else none (rates are typed on each order).
+  const { lists, own: ownList, dflt: defaultList } = await priceListChoicesFor(orgId, customer.priceListId);
+  const canEditPriceList = await withOrgPrincipal(orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {}));
+
   return (
     <Page view="detail" sectioned density="table">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -210,6 +229,47 @@ export default async function CustomerDetailPage({
       </div>
 
       <FlashBanner flash={sp} />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="font-medium">Price list</span>
+        {ownList ? (
+          <Link href={`/customers/price-lists/${ownList.id}`} className={NAV_LINK}>{ownList.name}</Link>
+        ) : defaultList ? (
+          <span>
+            Default list:{' '}
+            <Link href={`/customers/price-lists/${defaultList.id}`} className={NAV_LINK}>{defaultList.name}</Link>
+          </span>
+        ) : (
+          <span className="text-neutral-600 dark:text-neutral-400">No price list &mdash; rates are typed on each order</span>
+        )}
+        {canEditPriceList && (
+          <EditableRecord action={setCustomerPriceListAction} label={`price list of ${customer.name}`} hidden={{ customerId }} typed={typedFor(sp, CUSTOMER_PRICE_LIST, customerId, actor.personId)}>
+            <Select name="priceListId" defaultValue={customer.priceListId ?? ''} aria-label="Price list" className="w-full">
+              <option value="">Use the default list{defaultList ? ` (${defaultList.name})` : ''}</option>
+              {ownList && !lists.some((l) => l.id === ownList.id) && (
+                <option value={ownList.id}>{ownList.name} (retired)</option>
+              )}
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </Select>
+          </EditableRecord>
+        )}
+      </div>
+
+      {canStartTradeOrder && (
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href={`/trade/orders?new=1&customer=${customerId}`}
+            className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
+          >
+            New wholesale order
+          </Link>
+          <Link href={`/trade/orders?q=${encodeURIComponent(customer.name)}`} className={NAV_LINK}>
+            See this customer&rsquo;s orders
+          </Link>
+        </div>
+      )}
 
       {storeOptions.length > 1 && (
         <section className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">

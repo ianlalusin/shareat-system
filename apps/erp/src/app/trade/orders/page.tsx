@@ -24,6 +24,10 @@ interface SearchParams {
   error?: string;
   ok?: string;
   q?: string;
+  /** T-713: open the New trade order modal on arrival (the customer profile's door). */
+  new?: string;
+  /** T-713: preselect this customer in the modal; an id not in the list is ignored. */
+  customer?: string;
 }
 
 export default async function TradeOrdersPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -44,7 +48,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
     );
   }
 
-  const [orders, form] = await Promise.all([orderRegister(actor.orgId, storeId), orderFormData(actor.orgId)]);
+  const [orders, form] = await Promise.all([orderRegister(actor.orgId, storeId), orderFormData(actor.orgId, stores.map((s) => s.id))]);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   // T-645: customer, document reference, and both ends of the route.
   const q = readQ(sp.q);
@@ -78,13 +82,16 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
           title="New trade order"
           description={<>Saved as a <strong>draft</strong> — nothing posts until it is dispatched from the order&rsquo;s page. A wholesale line needs an item the selling store sells wholesale (set on the item&rsquo;s page); an internal transfer needs no such flag.</>}
           size="lg"
+          defaultOpen={sp.new === '1'}
         >
           <NewOrderForm
             action={createOrderAction}
             stores={stores}
             storeId={storeId}
             customers={form.customers}
+            initialCustomerId={sp.customer}
             items={form.items}
+            wholesaleItemIds={form.wholesaleItemIds}
             quotes={form.quotes}
             branchPrices={form.branchPrices}
             today={today()}

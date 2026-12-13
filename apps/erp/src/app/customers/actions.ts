@@ -16,6 +16,7 @@ import {
   createPriceList,
   reconcileCustomer,
   recordCollection,
+  setCustomerPriceList,
   setDefaultPriceList,
   setPrice,
   computeBranchPrice,
@@ -29,6 +30,8 @@ import type { CustomerGroup, PricingMode } from '@shareat/db/schema';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
+import { keepTyping } from '@/lib/keep-typing';
+import { CUSTOMER_PRICE_LIST } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -394,6 +397,21 @@ export async function setDefaultPriceListAction(formData: FormData): Promise<voi
       ? 'Default list set. Customers with no list of their own are now priced from it.'
       : 'No default list now. A customer with no list of their own has rates typed on each order.',
   });
+}
+
+/**
+ * T-713. The customer profile's one Edit for the price list that prices this customer; blank = "use the default list".
+ * `setCustomerPriceList` authorizes and owns the rules (same org, not retired) and the audit row.
+ */
+export async function setCustomerPriceListAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const customerId = str(formData, 'customerId');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => setCustomerPriceList(tx, actor, { customerId, priceListId: str(formData, 'priceListId') || null }));
+  } catch (err) {
+    return await redirectWithFlash(`/customers/${customerId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, CUSTOMER_PRICE_LIST, customerId, { actorId: actor.personId }) });
+  }
+  return await redirectWithFlash(`/customers/${customerId}`, {}, { ok: 'Price list saved. New trade orders for this customer use it for their default rates.' });
 }
 
 /**

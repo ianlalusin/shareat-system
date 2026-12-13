@@ -34,7 +34,9 @@ export function NewOrderForm({
   stores,
   storeId,
   customers,
+  initialCustomerId,
   items,
+  wholesaleItemIds,
   quotes,
   branchPrices,
   today,
@@ -44,12 +46,16 @@ export function NewOrderForm({
   /** The store the register is showing — the default SELLING store. */
   storeId: string;
   customers: readonly CustomerOption[];
+  /** T-713: a customer to start on (the profile's door); ignored unless it is one of `customers`. */
+  initialCustomerId?: string;
   items: readonly ItemOption[];
+  /** T-713: per selling store, the ids of the items it sells wholesale (the item flag with the store override). Absent = no filtering. */
+  wholesaleItemIds?: Record<string, readonly string[]>;
   quotes: Record<string, Record<string, string>>;
   branchPrices: Record<string, string>;
   today: string;
 }) {
-  const [customerId, setCustomerId] = useState(customers[0]?.id ?? '');
+  const [customerId, setCustomerId] = useState(customers.find((c) => c.id === initialCustomerId)?.id ?? customers[0]?.id ?? '');
   const [sellingStoreId, setSellingStoreId] = useState(storeId);
   const [lines, setLines] = useState<LineDraft[]>([{ key: 1, itemId: items[0]?.id ?? '', quantity: '', rate: '' }]);
   const [nextKey, setNextKey] = useState(2);
@@ -57,6 +63,12 @@ export function NewOrderForm({
   const customer = customers.find((c) => c.id === customerId);
   const treatment = customer?.treatment ?? 'external';
   const itemById = new Map(items.map((i) => [i.id, i]));
+  // T-713 (Ian: "always show only items available for sold to customer tag on"): a SALE lists only what the selling store sells wholesale;
+  // `createTradeOrder` refuses any other line, so the list and the server agree. An internal transfer keeps every item.
+  const sellable = new Set(wholesaleItemIds?.[sellingStoreId] ?? []);
+  const visibleItems = treatment === 'internal' || !wholesaleItemIds ? items : items.filter((i) => sellable.has(i.id));
+  const sellingStoreName = stores.find((s) => s.id === sellingStoreId)?.name ?? 'this store';
+  const effectiveItemId = (itemId: string) => (visibleItems.some((i) => i.id === itemId) ? itemId : (visibleItems[0]?.id ?? ''));
 
   function defaultRate(itemId: string): string | null {
     if (!itemId) return null;
@@ -123,10 +135,9 @@ export function NewOrderForm({
           <Field label="Order date" rule={TRADE_ORDER_RULES.orderDate} className={`${label} erp-field-date`}>
             <Input {...nativeAttrs(TRADE_ORDER_RULES.orderDate)}  type="date"  defaultValue={today} />
           </Field>
-          <label className={`${label} erp-field-code`}>
-            Reference (optional)
+          <Field label="Reference (optional)" className="erp-field-code">
             <Input name="referenceNo" placeholder="DR-0001" />
-          </label>
+          </Field>
         </FormGrid>
       </FormSection>
 
@@ -151,9 +162,15 @@ export function NewOrderForm({
             + Add line
           </Button>
         </div>
-        {lines.map((l, idx) => {
-          const item = itemById.get(l.itemId);
-          const dflt = defaultRate(l.itemId);
+        {visibleItems.length === 0 && (
+          <p className="text-sm text-warning-ink">
+            No item is sold wholesale at {sellingStoreName} yet. Switch it on on the item&rsquo;s page.
+          </p>
+        )}
+        {visibleItems.length > 0 && lines.map((l, idx) => {
+          const itemId = effectiveItemId(l.itemId);
+          const item = itemById.get(itemId);
+          const dflt = defaultRate(itemId);
           return (
             <div
               key={l.key}
@@ -167,10 +184,10 @@ export function NewOrderForm({
                 <Select
                   name="itemId"
                   required
-                  value={l.itemId}
+                  value={itemId}
                   onChange={(e) => update(l.key, { itemId: e.target.value })}
                 >
-                  {items.map((i) => (
+                  {visibleItems.map((i) => (
                     <option key={i.id} value={i.id}>
                       {i.name} ({i.baseUnit})
                     </option>
