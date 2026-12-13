@@ -14,7 +14,7 @@ import { AI_SETTINGS_EDIT } from './typed-forms';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Badge, Banner, Card, Field, FlashBanner, FormGrid, Input, Switch, SwitchField } from '@/components/ui';
 
 export const metadata = { title: 'AI hub — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -78,12 +78,9 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
               rules={AI_SETTINGS_RULES}
             >
               <FormGrid className="text-sm">
-                <Field label="AI features">
-                  <Select name="enabled" defaultValue={view.settings.enabled ? '1' : '0'} className="w-full">
-                    <option value="1">On</option>
-                    <option value="0">Off</option>
-                  </Select>
-                </Field>
+                <div className="erp-form-field erp-fs-S min-w-0">
+                  <SwitchField name="enabled" value="1" defaultOn={view.settings.enabled} label="AI features" />
+                </div>
                 <Field label="Monthly cap (pesos)" rule={AI_SETTINGS_RULES.monthlyCapPesos}>
                   <Input {...nativeAttrs(AI_SETTINGS_RULES.monthlyCapPesos)} defaultValue={String(view.settings.monthlyCapPesos)} className="w-full text-right" />
                 </Field>
@@ -125,13 +122,10 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
               {view.stores.map((s) => (
                 <li key={s.storeId} className="flex flex-wrap items-center gap-4 p-4">
                   <span className="min-w-0 flex-1 font-medium">{s.name}</span>
-                  <Badge tone={s.enabled ? 'success' : 'closed'} label={s.enabled ? 'AI on' : 'AI off'} />
                   <form action={storeSwitchAction}>
                     <input type="hidden" name="storeId" value={s.storeId} />
                     <input type="hidden" name="enabled" value={s.enabled ? '0' : '1'} />
-                    <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
-                      {s.enabled ? 'Switch off' : 'Switch on'}
-                    </SubmitButton>
+                    <Switch on={s.enabled} label={`AI features at ${s.name}`} />
                   </form>
                 </li>
               ))}

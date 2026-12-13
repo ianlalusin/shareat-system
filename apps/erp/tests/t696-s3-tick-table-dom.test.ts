@@ -50,7 +50,9 @@ afterEach(() => {
 });
 
 const render = (rows: TickTableRow[] = ROWS) => act(() => root.render(createElement(TickTable, { storeId: STORE, rows })));
-const box = (flag: string, name: string) => host.querySelector<HTMLInputElement>(`input[aria-label="${flag}: ${name}"]`)!;
+const box = (flag: string, name: string) => host.querySelector<HTMLButtonElement>(`button[role="switch"][aria-label="${flag}: ${name}"]`)!;
+// T-709: the ticks are switches now (red on, gray off): "ticked" is aria-checked.
+const on = (b: HTMLButtonElement) => b.getAttribute('aria-checked') === 'true';
 const click = async (el: HTMLElement) => {
   await act(async () => {
     el.click();
@@ -62,19 +64,19 @@ describe('T-696 S3 TickTable', () => {
     render();
     let release: (v: unknown) => void = () => undefined;
     h.next = () => new Promise((r) => { release = r; });
-    expect(box('Sold à la carte', 'Pork belly').checked).toBe(false);
+    expect(on(box('Sold à la carte', 'Pork belly'))).toBe(false);
     await click(box('Sold à la carte', 'Pork belly'));
-    expect(box('Sold à la carte', 'Pork belly').checked).toBe(true); // optimistic: the server has not answered yet
+    expect(on(box('Sold à la carte', 'Pork belly'))).toBe(true); // optimistic: the server has not answered yet
     expect(h.calls).toEqual([{ storeId: STORE, itemId: 'item-pork', flag: 'retail', on: true }]);
     await act(async () => release({ ok: true, changed: true, message: null, switchedOff: 0 }));
-    expect(box('Sold à la carte', 'Pork belly').checked).toBe(true);
+    expect(on(box('Sold à la carte', 'Pork belly'))).toBe(true);
   });
 
   it('a refused tick flips back and the sentence is in the row [kills: optimistic tick not reverted on failure]', async () => {
     render();
     h.next = () => Promise.resolve({ ok: false, sentence: "You don't work at this store." });
     await click(box('Bought from supplier', 'Pork belly')); // currently ticked: this unticks it
-    expect(box('Bought from supplier', 'Pork belly').checked).toBe(true);
+    expect(on(box('Bought from supplier', 'Pork belly'))).toBe(true);
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("You don't work at this store.");
     expect(host.textContent).not.toMatch(/internet/i);
   });
@@ -85,7 +87,7 @@ describe('T-696 S3 TickTable', () => {
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
     await click(box('Sold à la carte', 'Pork belly'));
     expect(host.querySelector('[role="alert"]')?.textContent).not.toMatch(/internet/i);
-    expect(box('Sold à la carte', 'Pork belly').checked).toBe(false);
+    expect(on(box('Sold à la carte', 'Pork belly'))).toBe(false);
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     await click(box('Sold à la carte', 'Pork belly'));
     expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/Check the internet/);
@@ -106,13 +108,13 @@ describe('T-696 S3 TickTable', () => {
     for (const f of ['Sold à la carte', 'Sold to other stores']) {
       const b = box(f, 'Shop rent');
       expect(b.disabled).toBe(true);
-      expect(b.checked).toBe(false);
-      expect(b.title).toBe('Services are never sold');
+      expect(on(b)).toBe(false);
+      expect(host.textContent).toContain('Services are never sold');
     }
     const buy = box('Bought from supplier', 'Shop rent');
     expect(buy.disabled).toBe(true);
-    expect(buy.checked).toBe(true);
-    expect(buy.title).toBe('Services are always bought');
+    expect(on(buy)).toBe(true);
+    expect(host.textContent).toContain('Services are always bought');
     expect(box('Sold à la carte', 'Pork belly').disabled).toBe(false);
   });
 

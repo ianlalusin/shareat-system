@@ -13,7 +13,7 @@ import {
 } from './lib';
 import { selectDefaultCommissaryStoreId } from './default-store';
 import { Page } from '@/components/shell/Page';
-import { Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, statusLabel } from '@/components/ui';
+import { Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_FIRST_LINK_RULES, COMMISSARY_LINK_RULES, COMMISSARY_MAP_RULES, COMMISSARY_OFFERING_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -356,10 +356,7 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                   ))}
                 </Select>
               </Field>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" name="isLedgerOnly" />
-                Books only (no stock moves at the store)
-              </label>
+              <SwitchField name="isLedgerOnly" label="Books only (no stock moves at the store)" />
               <label className="min-w-0 text-sm">
                 <span className="block text-neutral-600 dark:text-neutral-400">Expense category (optional)</span>
                 <Select name="expenseCategoryId" defaultValue="" className="w-full">

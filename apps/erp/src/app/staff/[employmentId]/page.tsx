@@ -27,7 +27,7 @@ import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { staffRoleTitle } from '../role-title';
 import { STAFF_END_RULES, STAFF_GOV_ID_RULES, STAFF_PIN_RULES, STAFF_RENAME_RULES, STAFF_SUSPEND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SwitchField } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -371,14 +371,14 @@ export default async function EmploymentDetailPage({
                     <Input {...nativeAttrs(STAFF_GOV_ID_RULES.tin)} defaultValue={govIds.tin ?? ''} className="w-full font-mono" />
                   </Field>
                 </FormGrid>
-                {/* T-636: tick each contribution on or off. Default ticked; unticked = that agency is not deducted (employee and employer share). */}
+                {/* T-636: switch each contribution on or off. Default on; off = that agency is not deducted (employee and employer share). */}
                 <fieldset className="mt-3 space-y-1">
                   <legend className="text-sm font-medium">Deduct from this person&rsquo;s pay</legend>
                   <input type="hidden" name="statutoryTicks" value="1" />
-                  <Checkbox name="deductSss" defaultChecked={govIds.deductSss} label="Deduct SSS" />
-                  <Checkbox name="deductPhilhealth" defaultChecked={govIds.deductPhilhealth} label="Deduct PhilHealth" />
-                  <Checkbox name="deductPagibig" defaultChecked={govIds.deductPagibig} label="Deduct Pag-IBIG" />
-                  <p className="text-xs text-muted">Untick only for staff who are not covered, such as on-call staff. Check with your accountant.</p>
+                  <SwitchField name="deductSss" defaultOn={govIds.deductSss} label="Deduct SSS" />
+                  <SwitchField name="deductPhilhealth" defaultOn={govIds.deductPhilhealth} label="Deduct PhilHealth" />
+                  <SwitchField name="deductPagibig" defaultOn={govIds.deductPagibig} label="Deduct Pag-IBIG" />
+                  <p className="text-xs text-muted">Switch off only for staff who are not covered, such as on-call staff. Check with your accountant.</p>
                 </fieldset>
               </EditableRecord>
             </section>

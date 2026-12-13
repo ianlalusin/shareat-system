@@ -11,7 +11,7 @@ import { CheckedForm, FieldCheck } from '@/components/forms';
 import { STATUTORY_DISCOUNT_RECORD_RULES, STATUTORY_DISCOUNT_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, FormModal, Input, Select, FormSection, type FieldProps, DialogActions, Field, SwitchField } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'SC/PWD register — Shareat System' };
@@ -183,10 +183,9 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
         </Field>
         <div className="erp-form-field erp-fs-S min-w-0">
           <span className="erp-field-label block text-sm font-medium leading-5 text-ink">Voided records</span>
-          <label className="erp-field-control mt-1 flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" name="showVoided" value="1" defaultChecked={includeVoided} className="h-5 w-5" />
-            <span>Show voided</span>
-          </label>
+          <div className="erp-field-control mt-1">
+            <SwitchField name="showVoided" value="1" defaultOn={includeVoided} label="Show voided" />
+          </div>
         </div>
         </FormGrid>
         <DialogActions>

@@ -112,7 +112,8 @@ describe('T-634 the store Charges section: on/off switches', () => {
     expect(leftover).toContain('Leftover');
     expect(leftover).toMatch(/>On<\/span>/);
     expect(leftover).toMatch(/name="on"[^>]*value="0"/);
-    expect(leftover).toContain('Off');
+    // T-709: the ON row is the red switch; turning it off still asks first (the Off confirm button opens with the panel).
+    expect(leftover).toMatch(/role="switch"[^>]*aria-checked="true"[^>]*aria-label="Switch Leftover off at SharEat Lipa"|aria-label="Switch Leftover off at SharEat Lipa"[^>]*role="switch"/);
     expect(griller).toMatch(/>Off<\/span>/);
     expect(griller).toMatch(/name="on"[^>]*value="1"/);
     expect(griller).toMatch(/aria-label="Switch Extra griller on at SharEat Lipa"/);

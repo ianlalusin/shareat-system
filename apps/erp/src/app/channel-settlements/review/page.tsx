@@ -4,7 +4,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { ACTION_LINK } from '@/components/action-link';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Banner, Button, Checkbox, Field, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, Field, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { listActiveLoans, withOrgPrincipal, type LoanOption } from '../lib';
@@ -137,7 +137,7 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
         <Field label="Month of the sales day">
           <Input name="period" type="month" defaultValue={filters.period ?? ''} className="w-full" />
         </Field>
-        <Checkbox name="needs" value="1" defaultChecked={filters.needs} label="Only days that need attention" />
+        <SwitchField name="needs" value="1" defaultOn={filters.needs} label="Only days that need attention" />
         <Button type="submit" variant="secondary">
           Show
         </Button>

@@ -13,7 +13,7 @@
 import type { ReactNode } from 'react';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { peso } from '@/lib/format';
-import { Button, HelpTip, Input, SaveBar } from '@/components/ui';
+import { Button, HelpTip, Input, SaveBar, SwitchField } from '@/components/ui';
 import { RuleCheck } from '@/components/forms';
 import { DraftMemory } from './DraftMemory';
 import { accountLabel } from '@/lib/account-label';
@@ -140,10 +140,9 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
                         defaultValue={prior && !prior.noSales ? prior.amount : undefined}
                         className={FIELD}
                       />
-                      <label className="col-span-2 flex min-h-11 items-center justify-end gap-2 text-xs text-neutral-600 dark:text-neutral-400">
-                        <input type="checkbox" name={`nosales_${c.id}`} defaultChecked={prior?.noSales ?? false} />
-                        No sales
-                      </label>
+                      <div className="col-span-2 flex justify-end text-xs text-neutral-600 dark:text-neutral-400">
+                        <SwitchField name={`nosales_${c.id}`} defaultOn={prior?.noSales ?? false} label={`No sales: ${c.name}`} text="No sales" />
+                      </div>
                     </li>
                   );
                 })}

@@ -6,7 +6,7 @@
  * Phone: each row stacks (name, the two switches on one line, the sentence).
  */
 import { useState, useTransition } from 'react';
-import { Button, ConfirmDestructive, Field, FormGrid, Input, Switch } from '@/components/ui';
+import { Button, ConfirmDestructive, Field, FormGrid, Input, Switch, SwitchTrack } from '@/components/ui';
 import { setPersonPermissionAction } from '@/app/admin/users/actions';
 
 export interface PersonTableRow {
@@ -146,7 +146,7 @@ export function PersonTable({
                               tier="confirm"
                               label="Turn off for all stores"
                               consequence={`This takes ${r.label} away from this person at every store. It was given to them by hand, so turning it back on means giving it again.`}
-                              toggle={{ name: `${r.label} at all stores`, face: <span className="text-xs font-semibold">On</span>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full border border-success bg-success px-4' }}
+                              toggle={{ name: `${r.label} at all stores`, face: <><SwitchTrack on /><span className="text-xs font-semibold max-sm:sr-only">On</span></>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full !px-0' }}
                             />
                           </form>
                         ) : (

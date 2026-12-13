@@ -5,6 +5,7 @@
  * Nothing here decides who may change a default - the domain does (`setPositionDefault` authorizes every call).
  */
 import { capabilityTitle, type Capability } from '@shareat/auth';
+import { Switch } from '@/components/ui';
 import { areaTitle } from '../capability-list';
 import { setDefaultAllStoresAction, toggleDefaultAction } from './actions';
 import { blockedCellKey, overlapDisclosure, type ActiveDefaultsByPosition, type BlockedPeopleByCell, type GridScopeGroup, type OverlapCountsByPosition } from './lib';
@@ -18,18 +19,7 @@ function JobSwitch({ on, label, action, fields }: { on: boolean; label: string; 
         <input key={k} type="hidden" name={k} value={v} />
       ))}
       <input type="hidden" name="on" value={on ? 'false' : 'true'} />
-      <button
-        type="submit"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-      >
-        <span aria-hidden="true" className={`relative inline-block h-6 w-11 rounded-full border transition-colors ${on ? 'border-success bg-success' : 'border-field-border bg-canvas'}`}>
-          <span className={`absolute top-0.5 rounded-full bg-surface shadow transition-all ${on ? 'left-5' : 'left-0.5'}`} style={{ height: '1.125rem', width: '1.125rem' }} />
-        </span>
-        <span className="text-xs font-semibold max-sm:sr-only">{on ? 'On' : 'Off'}</span>
-      </button>
+      <Switch on={on} label={label} />
     </form>
   );
 }

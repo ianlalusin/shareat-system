@@ -11,7 +11,7 @@ import {
 } from '../lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions } from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions, SwitchField } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { SUPPLIER_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -104,10 +104,9 @@ export default async function SuppliersPage({
           <span className={LABEL}>Search</span>
           <Input name="q" defaultValue={q} placeholder="Name, TIN, contact, bank…" className="w-full" />
         </label>
-        <label className="flex items-center gap-2 pb-2 text-sm">
-          <input type="checkbox" name="show" value="all" defaultChecked={includeInactive} />
-          Include inactive ({inactiveCount})
-        </label>
+        <span className="pb-2">
+          <SwitchField name="show" value="all" defaultOn={includeInactive} label={`Include inactive (${inactiveCount})`} />
+        </span>
         <Button type="submit" variant="primary">
           Search
         </Button>

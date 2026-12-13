@@ -8,7 +8,7 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Badge, Button, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, Select, SwitchField, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { RETURN_RECORD_RULES, RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -206,13 +206,13 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                       <Input {...nativeAttrs(RETURN_RECORD_RULES.reason)} placeholder="reason" className="w-32 text-xs" />
                     </Field>
                     {!l.isInternal && (
-                      <Checkbox name="saleable" value="false" label="unsellable" />
+                      <SwitchField name="saleable" value="false" label="Unsellable" />
                     )}
                     {!l.isInternal && moneyAccountId && (
-                      <label className="flex items-center gap-1 text-xs text-neutral-600 dark:text-neutral-400">
-                        <input type="checkbox" name="refund" value="true" /> cash refund
+                      <span className="text-xs text-neutral-600 dark:text-neutral-400">
+                        <SwitchField name="refund" value="true" label="Cash refund" />
                         <input type="hidden" name="moneyAccountId" value={moneyAccountId} />
-                      </label>
+                      </span>
                     )}
                     <Button type="submit" variant="secondary">
                       Return

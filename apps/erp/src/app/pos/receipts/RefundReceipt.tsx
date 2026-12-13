@@ -9,7 +9,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { Banner, Dialog } from '@/components/ui';
+import { Banner, Dialog, Switch } from '@/components/ui';
 import { formatRefundSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { money } from '@shareat/core/money';
@@ -214,20 +214,21 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
               })}
             </div>
             {chargesCents > 0n ? (
-              <button
-                type="button"
-                data-erp-size="free"
-                aria-pressed={withCharges}
-                disabled={busy}
-                className={`${withCharges ? ROW_ACTIVE : ROW}`}
-                onClick={() => {
-                  setWithCharges(!withCharges);
-                  spread(qtys, !withCharges);
-                }}
-              >
-                <span className="text-base">Also refund the charges</span>
-                <span className="text-base font-semibold tabular-nums">{withCharges ? 'Yes' : 'No'} · {peso(chargesLeft ?? '0')}</span>
-              </button>
+              <div className="flex min-h-12 w-full items-center justify-between gap-4 rounded-2xl border border-field-border bg-field px-4 text-base text-ink">
+                <span>Also refund the charges</span>
+                <span className="flex items-center gap-4">
+                  <span className="font-semibold tabular-nums">{peso(chargesLeft ?? '0')}</span>
+                  <Switch
+                    on={withCharges}
+                    label="Also refund the charges"
+                    busy={busy}
+                    onToggle={() => {
+                      setWithCharges(!withCharges);
+                      spread(qtys, !withCharges);
+                    }}
+                  />
+                </span>
+              </div>
             ) : null}
             <p className="text-lg font-semibold tabular-nums text-ink">Refund total {peso(centsToText(totalCents))}</p>
             <div className="space-y-2" role="group" aria-label="Money back">

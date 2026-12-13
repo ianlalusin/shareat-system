@@ -105,11 +105,11 @@ describe('RowActions phone contract', () => {
 });
 
 describe('the sheet runs the same actions as the row', () => {
-  it('Refills: Other refill tick inside the sheet sends the same kind action [kills: sheet control not wired]', async () => {
+  it('Refills: Other refill switch inside the sheet sends the same kind action [kills: sheet control not wired]', async () => {
     const items = [{ key: 'kind', label: 'Other refill', value: 'No (meat)', node: h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }) }];
     const host = await mount(h(RowActions, { controls: FIVE, more: { name: 'Pork', items } }));
     await act(async () => dots(host).click());
-    const side = document.querySelector('dialog input[type="checkbox"]') as HTMLInputElement;
+    const side = document.querySelector('dialog button[role="switch"]') as HTMLButtonElement;
     await act(async () => side.click());
     expect(calls.map((c) => [c.name, c.fd.get('kind'), c.fd.get('itemId')])).toEqual([['kind', 'side', S]]);
   });

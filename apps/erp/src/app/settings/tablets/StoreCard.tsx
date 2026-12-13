@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, SwitchField } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { setTillPrinterAction } from '../../admin/pos-tablets/actions';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
@@ -111,13 +111,10 @@ function PaperFields({ paperMm, copies, autoPrint }: { paperMm: number; copies: 
           ))}
         </Select>
       </label>
-      <label className="inline-flex items-center gap-2 text-sm text-ink">
-        Print automatically at payment
-        <Select name="autoPrintReceipt" defaultValue={autoPrint ? 'on' : 'off'} aria-label="Print automatically at payment">
-          <option value="off">No</option>
-          <option value="on">Yes</option>
-        </Select>
-      </label>
+      <span className="inline-flex items-center">
+        <input type="hidden" name="autoPrintReceiptSent" value="1" />
+        <SwitchField name="autoPrintReceipt" defaultOn={autoPrint} label="Print automatically at payment" />
+      </span>
     </>
   );
 }

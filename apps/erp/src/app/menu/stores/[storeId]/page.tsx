@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
@@ -226,11 +226,25 @@ function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayp
   );
   return (
     <>
-      {v.on ? <Badge tone="success" label="On" /> : <Badge tone="closed" label="Off" />}
+      {!mayFlip && (v.on ? <Badge tone="success" label="On" /> : <Badge tone="closed" label="Off" />)}
       {v.onlineOnly && <span className="text-sm text-muted">Online only</span>}
       {v.on && prices && <span className="text-sm tabular-nums">{prices}</span>}
       {v.on && mayFlip && (
-        <FormModal trigger="Switch off" triggerIcon={null} triggerVariant="secondary" triggerLabel={`Switch off ${name}`} title={`Switch off ${name}?`} size="sm">
+        <FormModal
+          trigger={
+            <>
+              <SwitchTrack on />
+              <span className="text-xs font-semibold">On</span>
+            </>
+          }
+          triggerIcon={null}
+          triggerVariant="ghost"
+          triggerClassName="!min-h-11 !gap-2 !rounded-full !px-0"
+          triggerAttrs={{ role: 'switch', 'aria-checked': true }}
+          triggerLabel={`Switch off ${name}`}
+          title={`Switch off ${name}?`}
+          size="sm"
+        >
           <form action={switchOffAction} className="space-y-4">
             {hidden}
             <p className="text-sm">Guests and cashiers can no longer order it here, on the counter or online. Every sale already made is kept. You can switch it on again later.</p>
@@ -248,7 +262,21 @@ function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayp
         </FormModal>
       )}
       {!v.on && mayFlip && (
-        <FormModal trigger="Switch on" triggerIcon={null} triggerVariant="primary" triggerLabel={`Switch on ${name}`} title={`Switch on ${name}`} size="md">
+        <FormModal
+          trigger={
+            <>
+              <SwitchTrack on={false} />
+              <span className="text-xs font-semibold">Off</span>
+            </>
+          }
+          triggerIcon={null}
+          triggerVariant="ghost"
+          triggerClassName="!min-h-11 !gap-2 !rounded-full !px-0"
+          triggerAttrs={{ role: 'switch', 'aria-checked': false }}
+          triggerLabel={`Switch on ${name}`}
+          title={`Switch on ${name}`}
+          size="md"
+        >
           <PriceForm item={item} variant={v} hidden={hidden} />
         </FormModal>
       )}

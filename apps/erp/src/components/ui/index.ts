@@ -52,7 +52,9 @@ export type { SectionTabsProps, SectionTabItem } from './SectionTabs';
 export { SaveBar } from './SaveBar';
 
 // T-672 S3 -> T-674 S0: the one-look kit (compact list rows, tabs, store picker, toolbar, table, inline edit, switch, row actions, status, edit window, bulk bar).
-export { Switch } from './Switch';
+export { Switch, SwitchTrack } from './Switch';
+export { SwitchField } from './SwitchField';
+export type { SwitchFieldProps } from './SwitchField';
 export type { SwitchProps } from './Switch';
 export { Segmented } from './Segmented';
 export type { SegmentedProps } from './Segmented';

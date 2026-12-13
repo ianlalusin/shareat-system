@@ -55,7 +55,7 @@ describe('T-446 plain white content, existing sidebar', () => {
     expect(page).toContain('className="erp-item-identity"');
     expect(page).toContain('width="name"');
     expect(page).toContain('className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm"');
-    expect(page).toContain('label="Buy"');
-    expect(page).toContain('aria-label="Bought from suppliers"');
+    expect(page).toContain('text="Buy"');
+    expect(page).toContain('label="Bought from suppliers"');
   });
 });
