@@ -287,8 +287,8 @@ function WhenSelect({ choices, initial }: { choices: DaypartView[]; initial: str
 function SwitchFace({ on, text }: { on: boolean; text: string }) {
   return (
     <>
-      <span aria-hidden="true" className={`relative inline-block h-5 w-9 shrink-0 rounded-full border border-surface-border ${on ? 'bg-brand' : 'bg-canvas'}`}>
-        <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full transition-all ${on ? 'left-[1.125rem] bg-surface' : 'left-0.5 bg-muted'}`} />
+      <span aria-hidden="true" className={`relative inline-block h-5 w-9 shrink-0 rounded-full border ${on ? 'border-brand bg-brand' : 'border-ink/40 bg-ink/40'}`}>
+        <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-all ${on ? 'left-[1.125rem]' : 'left-0.5'}`} />
       </span>
       <span>{text}</span>
     </>

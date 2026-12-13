@@ -16,7 +16,7 @@ import {
   MENU_VARIANT_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Banner, Button, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th } from '@/components/ui';
 import {
   addOptionValueAction,
   addVariantAction,
@@ -155,7 +155,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               {item.itemType === 'refill' && (
                 <div className="text-sm">
                   <input type="hidden" name="refillIsSideSent" value="1" />
-                  <Checkbox name="refillIsSide" defaultChecked={item.refillIsSide} label="Other refill (rice, cheese): can be ordered in quantity. Leave unticked for a meat: one per request." />
+                  <SwitchField name="refillIsSide" defaultOn={item.refillIsSide} label="Other refill" text="Other refill (rice, cheese): can be ordered in quantity. Leave off for a meat: one per request." />
                 </div>
               )}
             </FormGrid>

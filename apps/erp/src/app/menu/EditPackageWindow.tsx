@@ -7,7 +7,7 @@
  */
 import { useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select } from '@/components/ui';
+import { Button, Checkbox, Dialog, Field, FormGrid, Input, Select, Switch } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { savePackageSetupAction } from './package-actions';
 import { clampLimits, customersWillSee, hiddenLine, NO_FLAVOURS_HINT, PAIR_WORDS, willSeeLines, type HiddenRefill, type SetupProblem } from './setup-helpers';
@@ -189,7 +189,7 @@ function Window({ storeId, storeName, pkg, stations, refillChoices, flavourChoic
             <p className="text-sm font-semibold">Bundle package</p>
             <p className="text-xs text-muted">Bills as one flat price covering the first few guests.</p>
           </div>
-          <Checkbox label="Bundle" checked={bundle} disabled={!mayPrice} onChange={() => setBundle(!bundle)} />
+          <Switch on={bundle} label="Bundle" busy={!mayPrice} onToggle={() => setBundle(!bundle)} />
         </div>
 
         <fieldset className="space-y-1" disabled={!mayPrice}>

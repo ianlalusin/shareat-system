@@ -35,7 +35,7 @@ import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, Checkbox, DialogActions, FlashBanner, Input, LinkRow, RowLink, Select, FormGrid, FormSection, Field, FormModal, statusLabel } from '@/components/ui';
+import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
@@ -183,9 +183,9 @@ export default async function ItemsPage({
                   Buying and selling
                 </legend>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  <Checkbox name="isPurchasable" defaultChecked label="Buy" aria-label="Bought from suppliers" />
-                  <Checkbox name="sellableRetail" label="Retail" aria-label="Sold à la carte (retail)" />
-                  <Checkbox name="sellableWholesale" label="Wholesale" aria-label="Sold to other stores or buyers (wholesale)" />
+                  <SwitchField name="isPurchasable" defaultOn label="Bought from suppliers" text="Buy" />
+                  <SwitchField name="sellableRetail" label="Sold à la carte (retail)" text="Retail" />
+                  <SwitchField name="sellableWholesale" label="Sold to other stores or buyers (wholesale)" text="Wholesale" />
                 </div>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">
                   Buy = bought from suppliers. Retail = sold à la carte. Wholesale = sold to our stores, franchisees or outside buyers like Xlice. These are independent choices; a store can override them on the item&rsquo;s page.
@@ -475,9 +475,9 @@ export default async function ItemsPage({
                         />
                       </Field>
                     )}
-                    <Checkbox name="isPurchasable" defaultChecked={r.isPurchasable} label="Bought" />
-                    <Checkbox name="sellableRetail" defaultChecked={r.sellableRetail} label="Sold à la carte" />
-                    <Checkbox name="sellableWholesale" defaultChecked={r.sellableWholesale} label="Sold to other stores/buyers" />
+                    <SwitchField name="isPurchasable" defaultOn={r.isPurchasable} label="Bought" />
+                    <SwitchField name="sellableRetail" defaultOn={r.sellableRetail} label="Sold à la carte" />
+                    <SwitchField name="sellableWholesale" defaultOn={r.sellableWholesale} label="Sold to other stores/buyers" />
                     <Button type="submit" variant="secondary">Approve</Button>
                   </CheckedForm>
                   <CheckedForm rules={ITEMS_REJECT_RULES} action={rejectItemRequestAction} className="flex flex-wrap items-end gap-2 gap-y-2">

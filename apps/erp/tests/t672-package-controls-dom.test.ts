@@ -279,7 +279,11 @@ describe('EditPackageWindow', () => {
   });
 });
 
-const box = (name: string) => [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === name) as HTMLInputElement;
+const box = (name: string) =>
+  // T-709: Bundle is the one red/gray Switch (a role=switch button), every other tick is still a checkbox.
+  (name === 'Bundle'
+    ? document.querySelector('button[role="switch"][aria-label="Bundle"]')
+    : [...document.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent === name)) as HTMLInputElement;
 
 describe('EditPackageWindow - audit fixes', () => {
   it('"Customers will see" leaves out a refill the tablet hides here, and names it under the preview [kills: blocked refill shown as served / hidden line dropped]', async () => {

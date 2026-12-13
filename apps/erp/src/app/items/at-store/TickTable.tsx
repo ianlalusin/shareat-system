@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import Link from 'next/link';
-import { Checkbox } from '@/components/ui';
+import { Switch } from '@/components/ui';
 import { setItemTickAction } from './actions';
 import { TICK_FLAGS, type TickFlag, type TickItem, type Ticks } from './rows';
 
@@ -131,14 +131,8 @@ function TickCell({ item, flag, checked, busy, onToggle }: { item: TickItem; fla
   const label = COLUMN[flag];
   return (
     <div role="cell" className="flex items-center gap-2">
-      <Checkbox
-        checked={checked}
-        disabled={service || busy}
-        onChange={(e) => onToggle(e.target.checked)}
-        title={service ? serviceWords : undefined}
-        aria-label={`${label.full}: ${item.name}`}
-        label={<span className="md:sr-only">{label.short}</span>}
-      />
+      <Switch on={checked} busy={service || busy} onToggle={() => onToggle(!checked)} label={`${label.full}: ${item.name}`} />
+      <span className="text-xs md:sr-only">{label.short}</span>
       {differs && (
         <span title={`Set for this store; the company default is ${defaultWord(item.orgDefault, flag)}`} className="rounded-full border border-surface-border px-2 text-xs text-muted">
           store

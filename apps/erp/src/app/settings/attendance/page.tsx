@@ -5,7 +5,7 @@ import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_ATTENDANCE_POLICY_RULES, SETTINGS_LEAVE_CAP_RULES, SETTINGS_LEAVE_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, Checkbox, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { Button, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -407,7 +407,7 @@ export default async function AttendanceSettingsPage({
                 </Select>
               </Field>
             </FormGrid>
-            <Checkbox name="needsProof" label="Needs a certificate" />
+            <SwitchField name="needsProof" label="Needs a certificate" />
             <DialogActions>
               <Button type="submit" variant="primary">
                 Add kind
@@ -533,13 +533,19 @@ function CheckField({
   hint?: string;
 }) {
   return (
-    <label className="flex items-start gap-2 rounded border border-neutral-200 px-2 py-2 dark:border-neutral-800">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="mt-0.5" />
-      <span>
-        <span className="block text-xs font-medium">{label}</span>
-        {hint && <span className="block text-xs text-neutral-500">{hint}</span>}
-      </span>
-    </label>
+    <div className="rounded border border-neutral-200 px-2 py-2 dark:border-neutral-800">
+      <SwitchField
+        name={name}
+        defaultOn={defaultChecked}
+        label={label}
+        text={
+          <span>
+            <span className="block text-xs font-medium">{label}</span>
+            {hint && <span className="block text-xs text-neutral-500">{hint}</span>}
+          </span>
+        }
+      />
+    </div>
   );
 }
 

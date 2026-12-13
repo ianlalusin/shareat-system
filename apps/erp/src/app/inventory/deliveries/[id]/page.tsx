@@ -17,6 +17,7 @@ import {
   RowLink,
   Select,
   StatusHero,
+  SwitchField,
   deliverySteps,
   simpleStepIndexFor,
   statusLabel,
@@ -219,11 +220,17 @@ export default async function DeliveryPage({
                 Receiving adds the stock to the room and puts its cost on the books. A line left short needs a
                 reason above; a line answered 0 counts as not received.
               </p>
-              <label className="mt-2 flex items-center gap-2 text-xs text-neutral-700 dark:text-neutral-300">
-                <input type="checkbox" name="overReceiptOk" />
-                Allow receiving over what was ordered
-                <span className="text-neutral-500">(needs a manager or admin)</span>
-              </label>
+              <div className="mt-2 text-xs text-neutral-700 dark:text-neutral-300">
+                <SwitchField
+                  name="overReceiptOk"
+                  label="Allow receiving over what was ordered"
+                  text={
+                    <>
+                      Allow receiving over what was ordered <span className="text-neutral-500">(needs a manager or admin)</span>
+                    </>
+                  }
+                />
+              </div>
             </div>
           </div>
         )}

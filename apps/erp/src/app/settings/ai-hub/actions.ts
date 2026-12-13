@@ -130,7 +130,7 @@ export async function saveSettingsAction(fd: FormData): Promise<void> {
   try {
     ({ changed } = await withOrgPrincipal(actor.orgId, (tx) =>
       saveAiSettings(tx, actor, {
-        enabled: str(fd, 'enabled'),
+        enabled: str(fd, 'enabled') === '1' ? '1' : '0', // a switch that is off sends nothing
         monthlyCapPesos: str(fd, 'monthlyCapPesos'),
         dailyLimitPerPerson: str(fd, 'dailyLimitPerPerson'),
         pesosPerUsd: str(fd, 'pesosPerUsd'),

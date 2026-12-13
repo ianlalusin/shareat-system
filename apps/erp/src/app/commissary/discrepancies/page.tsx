@@ -9,7 +9,7 @@ import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { ACTION_LINK } from '@/components/action-link';
-import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, Input, Select, SwitchField } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -88,10 +88,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
             ))}
           </Select>
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="all" value="1" defaultChecked={includeResolved} />
-          Include resolved
-        </label>
+        <SwitchField name="all" value="1" defaultOn={includeResolved} label="Include resolved" />
       </FilterRow>
 
       {/*

@@ -21,7 +21,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_PRICING, ITEM_STORE_SELLABILITY } from '../typed-forms';
 import { Page } from '@/components/shell/Page';
 import { ChipListField, EditableRecord, RecordSummary } from '@/components/forms';
-import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, statusLabel } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel } from '@/components/ui';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -186,12 +186,12 @@ export default async function ItemDetailPage({
                       <div>
                         <h2 id="edit-flags" className="text-sm font-medium">Bought and sold as</h2>
                         <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                          Tick what applies to this item everywhere. A store can answer differently on the item page. An item with nothing ticked can be neither bought nor sold.
+                          Switch on what applies to this item everywhere. A store can answer differently on the item page. An item with nothing switched on can be neither bought nor sold.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                         {FLAGS.map((f, i) => (
-                          <Checkbox key={f.key} id={i === 0 ? ITEM_EDIT_FIELD_IDS.flags : undefined} name={f.key} defaultChecked={f.org} label={f.label} />
+                          <SwitchField key={f.key} {...(i === 0 ? { id: ITEM_EDIT_FIELD_IDS.flags } : {})} name={f.key} defaultOn={f.org} label={f.label} />
                         ))}
                       </div>
                     </section>

@@ -1,5 +1,5 @@
 import { peso } from '@/lib/format';
-import { Button, ConfirmDestructive, Table, Td, Th } from '@/components/ui';
+import { ConfirmDestructive, Switch, SwitchTrack, Table, Td, Th } from '@/components/ui';
 import { setStoreChargeAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 
@@ -58,14 +58,12 @@ export function ChargesSection({ store, rows, canManage }: { store: { id: string
                         {on ? (
                           <ConfirmDestructive
                             tier="confirm"
-                            quiet
                             label="Off"
                             consequence={`Switch ${option.name} off at ${store.name}? Cashiers stop seeing it after the tablet's next refresh. Past bills keep it.`}
+                            toggle={{ name: `Switch ${option.name} off at ${store.name}`, face: <><SwitchTrack on /><span className="text-xs font-semibold max-sm:sr-only">On</span></>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full !px-0' }}
                           />
                         ) : (
-                          <Button type="submit" variant="secondary" aria-label={`Switch ${option.name} on at ${store.name}`}>
-                            On
-                          </Button>
+                          <Switch on={false} label={`Switch ${option.name} on at ${store.name}`} />
                         )}
                       </form>
                     </div>

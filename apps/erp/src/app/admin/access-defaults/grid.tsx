@@ -11,7 +11,7 @@ import {
   type OverlapCountsByPosition,
 } from './lib';
 import { capabilityTitle, type Capability } from '@shareat/auth';
-import { ConfirmDestructive } from '@/components/ui';
+import { ConfirmDestructive, Switch } from '@/components/ui';
 
 /**
  * T-688 R5 - "1 person blocked" under a default that has people blocked from it. One person: the words are the link to that person's Permissions. Several: the count opens the list.
@@ -46,11 +46,13 @@ function ToggleButton({
   positionId,
   capability,
   active,
+  label,
 }: {
   storeId: string;
   positionId: string;
   capability: string;
   active: boolean;
+  label: string;
 }) {
   return (
     <form action={toggleDefaultAction}>
@@ -58,17 +60,7 @@ function ToggleButton({
       <input type="hidden" name="positionId" value={positionId} />
       <input type="hidden" name="capability" value={capability} />
       <input type="hidden" name="on" value={active ? 'false' : 'true'} />
-      <button
-        type="submit"
-        aria-pressed={active}
-        className={`w-full rounded-md border px-2 py-2 text-xs font-medium ${
-          active
-            ? 'border-success bg-success-soft text-success'
-            : 'border-neutral-300 bg-surface text-neutral-500 hover:bg-neutral-50'
-        }`}
-      >
-        {active ? 'On' : 'Off'}
-      </button>
+      <Switch on={active} label={label} />
     </form>
   );
 }
@@ -251,7 +243,7 @@ export function DesktopGrid({
                                 {cell.inherited ? (
                                   <InheritedBadge />
                                 ) : (
-                                  <ToggleButton storeId={storeId} positionId={p.id} capability={cell.capability} active={active} />
+                                  <ToggleButton storeId={storeId} positionId={p.id} capability={cell.capability} active={active} label={`${capabilityTitle(cell.capability)} for ${p.name}`} />
                                 )}
                                 {disclosure && (
                                   <p className="mt-1 text-xs font-medium text-warning-ink">{disclosure}</p>
@@ -361,7 +353,7 @@ export function MobileSections({
                                         {cell.inherited ? (
                                           <InheritedBadge />
                                         ) : (
-                                          <ToggleButton storeId={storeId} positionId={p.id} capability={cell.capability} active={active} />
+                                          <ToggleButton storeId={storeId} positionId={p.id} capability={cell.capability} active={active} label={`${capabilityTitle(cell.capability)} for ${p.name}`} />
                                         )}
                                       </div>
                                     </div>

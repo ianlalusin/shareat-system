@@ -7,7 +7,7 @@
  * the gate and the PIN check are all the server's.
  */
 import { useState, useTransition } from 'react';
-import { Banner, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Select } from '@/components/ui';
+import { Banner, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Select, SwitchField } from '@/components/ui';
 import { copyFromStoreAction, previewCopyAction, type CopyKindName, type CopyPreviewResult } from './actions';
 import type { CopyStoreChoice } from './lib';
 
@@ -78,11 +78,12 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
             ))}
           </div>
         </fieldset>
-        <Checkbox
+        <SwitchField
           name="replace"
-          checked={replace}
-          onChange={(e) => changed(() => setReplace(e.target.checked))}
-          label={`Replace what a store already has (${w.noun} that differ)`}
+          defaultOn={replace}
+          onChange={(on) => changed(() => setReplace(on))}
+          label="Replace what a store already has"
+          text={`Replace what a store already has (${w.noun} that differ)`}
         />
         {preview && (
           <div className="space-y-4">

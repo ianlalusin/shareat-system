@@ -24,7 +24,7 @@ import { DraftMark, DraftMemory, DraftSettle } from '../DraftMemory';
 import { CheckedForm, EditableRecord, FieldCheck, RuleCheck } from '@/components/forms';
 import { SALES_DAY_CORRECTION_RULES, SALES_DAY_EDIT_RULES, SALES_DAY_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField } from '@/components/ui';
 
 export const metadata = { title: 'Sales day — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -454,10 +454,9 @@ export default async function SalesDayDetailPage({
                           defaultValue={row && !row.noSales ? row.amount : ''}
                           className="w-full text-right tabular-nums"
                         />
-                        <label className="flex items-center gap-1 text-neutral-600 dark:text-neutral-400">
-                          <input type="checkbox" name={`nosales_${c.id}`} defaultChecked={row?.noSales ?? false} />
-                          no sales
-                        </label>
+                        <span className="text-neutral-600 dark:text-neutral-400">
+                          <SwitchField name={`nosales_${c.id}`} defaultOn={row?.noSales ?? false} label={`No sales: ${c.name}`} text="No sales" />
+                        </span>
                       </div>
                     );
                   })}
