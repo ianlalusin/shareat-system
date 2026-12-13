@@ -237,7 +237,7 @@ export interface CustomerStats {
  * Void orders are left out. The date is the order date, not the day it was typed in.
  */
 export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<Map<string, CustomerStats>> {
-  const inStores = (col: ReturnType<typeof sql.raw>) => (storeIds.length === 0 ? sql`false` : sql`${col} in (${storeList(storeIds)})`);
+  const inStores = (col: ReturnType<typeof sql>) => (storeIds.length === 0 ? sql`false` : sql`${col} in (${storeList(storeIds)})`);
   const rows = (await tx.execute(sql`
     select c.id as customer_id,
            coalesce(b.balance, 0)::text as balance,
@@ -253,7 +253,7 @@ export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly 
         and jl.party_type = ${PARTY_TYPE}
         and a.code = ${AR_CONTROL_CODE}
         and je.status <> 'draft'
-        and ${inStores(sql.raw('jl.store_id'))}
+        and ${inStores(sql`jl.store_id`)}
       group by jl.party_id
     ) b on b.party_id = c.id::text
     left join (
@@ -261,7 +261,7 @@ export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly 
       from trade_orders t
       where t.org_id = ${orgId}
         and t.status <> 'void'
-        and ${inStores(sql.raw('t.store_id'))}
+        and ${inStores(sql`t.store_id`)}
       group by t.customer_id
     ) o on o.customer_id = c.id
     where c.org_id = ${orgId}
@@ -285,7 +285,7 @@ export function sortRegister<T extends { name: string; createdAt: Date } & Custo
   const byName = (a: T, b: T) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
   const cents = (r: T) => Math.round(Number(r.balance) * 100);
   const lastOrder = (a: T, b: T) =>
-    a.lastOrderDate === b.lastOrderDate ? 0 : !a.lastOrderDate ? 1 : !b.lastOrderDate ? -1 : a.lastOrderDate < b.lastOrderDate ? 1 : -1;
+    !a.lastOrderDate ? (b.lastOrderDate ? 1 : 0) : !b.lastOrderDate ? -1 : b.lastOrderDate.localeCompare(a.lastOrderDate); // ISO dates: text order is date order
   const key: Record<CustomerSort, (a: T, b: T) => number> = {
     name: byName,
     owed: (a, b) => cents(b) - cents(a),
