@@ -100,6 +100,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('set_channel_payout', 'money', 'high', 'store', 'sales_channels', 'T-350'),
   def('set_customer_status', 'customer', 'normal', 'org', 'customers', 'T-391'),
   def('customer.price_list_set', 'customer', 'normal', 'org', 'customers', 'T-713'),
+  def('customer.retired', 'customer', 'normal', 'org', 'customers', 'T-715'),
+  def('customer.reactivated', 'customer', 'normal', 'org', 'customers', 'T-715'),
   def('change_item_base_unit', 'stock', 'normal', 'org', 'items', 'T-391'),
   def('set_item_purchase_unit', 'stock', 'normal', 'org', 'items', 'T-391'),
   def('rename_item', 'stock', 'normal', 'org', 'items', 'T-391'),

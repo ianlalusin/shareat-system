@@ -27,9 +27,25 @@ export { peso } from '../../lib/format';
 export { listStores, withOrgPrincipal } from '../expenses/lib';
 export type { StoreOption } from '../expenses/lib';
 
+export const CUSTOMER_SORTS = customersRepo.CUSTOMER_SORTS;
+export const sortRegister = customersRepo.sortRegister;
+export type CustomerSort = customersRepo.CustomerSort;
+/** T-715. The words on the Sort by box, in the order they are offered. */
+export const CUSTOMER_SORT_LABEL: Record<CustomerSort, string> = {
+  name: 'Name (A to Z)',
+  owed: 'Owed, highest first',
+  orders: 'Orders, most first',
+  last_order: 'Last order, most recent first',
+  newest: 'Newest added',
+};
+
 export interface CustomerListRow extends CustomerRow {
   treatment: CustomerTreatment;
   balance: string;
+  /** T-715: trade orders that are not void, at the viewer's stores. */
+  orderCount: number;
+  /** T-715: date of the latest such order, or null. */
+  lastOrderDate: string | null;
 }
 
 // ⛔ T-435 / bible row 353 — every reader of customer data takes the FULL Actor and is limited to the stores the actor may
@@ -57,16 +73,24 @@ export async function listRegister(actor: Actor): Promise<CustomerListRow[]> {
   const orgId = actor.orgId;
   return withOrgPrincipal(orgId, async (tx) => {
     const storeIds = (await heldArStores(tx, actor)).map((s) => s.id);
-    const [rows, balances] = await Promise.all([
+    // T-715: owed, order count and last order date come from ONE grouped query (statsByCustomer), not one per customer.
+    const [rows, stats] = await Promise.all([
       customersRepo.listCustomersInScope(tx, orgId, storeIds),
-      customersRepo.balancesByCustomer(tx, orgId, storeIds),
+      customersRepo.statsByCustomer(tx, orgId, storeIds),
     ]);
     return rows.map((c) => ({
       ...c,
       treatment: treatmentOf(c),
-      balance: balances.get(c.id) ?? '0.00',
+      balance: stats.get(c.id)?.balance ?? '0.00',
+      orderCount: stats.get(c.id)?.orderCount ?? 0,
+      lastOrderDate: stats.get(c.id)?.lastOrderDate ?? null,
     }));
   });
+}
+
+/** T-715. Draft trade orders still open for one customer, for the retire confirm. The page only calls this once it has already shown the customer. */
+export async function draftOrdersFor(actor: Actor, customerId: string): Promise<number> {
+  return withOrgPrincipal(actor.orgId, (tx) => customersRepo.draftOrderCount(tx, actor.orgId, customerId));
 }
 
 /** T-713. What prices one customer: their own list (any, even retired, so the line is true), the org's default list, and every live list to pick from. */

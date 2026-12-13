@@ -13,6 +13,7 @@ import { tradeStoresFor } from '../../trade/orders/lib';
 import {
   recordCollectionAction,
   setCustomerPriceListAction,
+  setCustomerRetiredAction,
   autoAllocateCollectionAction,
   voidChargeAction,
   voidCollectionAction,
@@ -23,6 +24,7 @@ import {
   TREATMENT_LABEL,
   TREATMENT_TONE,
   creditBalance,
+  draftOrdersFor,
   spendableCreditAt,
   arStoresFor,
   getCustomer,
@@ -182,6 +184,15 @@ export default async function CustomerDetailPage({
   // T-713 - which price list prices this customer: their own, else the org's default list, else none (rates are typed on each order).
   const { lists, own: ownList, dflt: defaultList } = await priceListChoicesFor(orgId, customer.priceListId);
   const canEditPriceList = await withOrgPrincipal(orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {}));
+  // T-715 - retire / reactivate is gated like editing the customer (`manage_chart_of_accounts`). The confirm says what is still owed and how many drafts stay open.
+  const retired = customer.status !== 'active';
+  const draftOrders = canEditPriceList && !retired ? await draftOrdersFor(actor, customerId) : 0;
+  const stillOwed = compare(money(owedOverall), ZERO) > 0;
+  const retireConsequence =
+    `${customer.name} drops out of new orders. ` +
+    (stillOwed ? `They still owe ${peso(owedOverall)}: collecting it keeps working. ` : '') +
+    (draftOrders > 0 ? `${draftOrders} draft ${draftOrders === 1 ? 'order stays' : 'orders stay'} open, and nothing new can be started. ` : '') +
+    'You can reactivate them later.';
 
   return (
     <Page view="detail" sectioned density="table">
@@ -196,9 +207,7 @@ export default async function CustomerDetailPage({
           <h1 className="mt-1 text-2xl font-semibold">{customer.name}</h1>
           <p className={`text-xs ${TREATMENT_TONE[customer.treatment] ?? ''}`}>
             {TREATMENT_LABEL[customer.treatment]}
-            {customer.status !== 'active' && (
-              <Badge status={customer.status} className="ml-2" />
-            )}
+            {retired && <Badge tone="closed" label="Retired" className="ml-2" />}
           </p>
         </div>
         <div className="text-right">
@@ -259,15 +268,39 @@ export default async function CustomerDetailPage({
 
       {canStartTradeOrder && (
         <div className="flex flex-wrap items-center gap-4">
-          <Link
-            href={`/trade/orders?new=1&customer=${customerId}`}
-            className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
-          >
-            New wholesale order
-          </Link>
+          {!retired && (
+            <Link
+              href={`/trade/orders?new=1&customer=${customerId}`}
+              className="inline-flex min-h-11 items-center rounded-full border border-transparent bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover"
+            >
+              New wholesale order
+            </Link>
+          )}
           <Link href={`/trade/orders?q=${encodeURIComponent(customer.name)}`} className={NAV_LINK}>
             See this customer&rsquo;s orders
           </Link>
+        </div>
+      )}
+
+      {canEditPriceList && (
+        <div className="flex flex-wrap items-center gap-4">
+          {retired ? (
+            <>
+              <p className="text-sm text-neutral-600 dark:text-neutral-400">
+                No new orders can be started for a retired customer. What they owe can still be collected.
+              </p>
+              <form action={setCustomerRetiredAction}>
+                <input type="hidden" name="customerId" value={customerId} />
+                <input type="hidden" name="reactivate" value="1" />
+                <Button type="submit" icon={null}>Reactivate</Button>
+              </form>
+            </>
+          ) : (
+            <form action={setCustomerRetiredAction}>
+              <input type="hidden" name="customerId" value={customerId} />
+              <ConfirmDestructive tier="confirm" quiet label="Retire customer" consequence={retireConsequence} />
+            </form>
+          )}
         </div>
       )}
 

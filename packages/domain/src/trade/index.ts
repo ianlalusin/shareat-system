@@ -187,7 +187,11 @@ export async function createTradeOrder(
     const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
     if (!customer) throw new Error(`createTradeOrder: customer ${input.customerId} does not exist.`);
     if (customer.status !== 'active') {
-      throw new Error(`createTradeOrder: ${customer.name} is ${customer.status}, not active.`);
+      // T-715: a retired customer is not sold to. Collections on what they already owe still work.
+      throw refuse(
+        `createTradeOrder: ${customer.name} is ${customer.status}, not active.`,
+        `${customer.name} is retired, so a new order cannot be started for them. Reactivate the customer first.`,
+      );
     }
 
     // ⭐ T-133. The treatment is DERIVED from the counterparty links, never from the group label
@@ -635,6 +639,7 @@ export async function dispatchTradeOrder(
       referenceNo: order.referenceNo,
       notes: `Wholesale order ${order.referenceNo ?? order.id}`,
       creditOverrideReason: input.creditOverrideReason,
+      billsExistingOrder: true, // T-715: a customer retired after the order was made still gets billed for it
     };
     const billed: Awaited<ReturnType<typeof recordCharge>> & { collectionId?: string } = input.payNow
       ? await recordChargeWithCollection(trx, actor, { ...chargeInput, payNow: input.payNow })
