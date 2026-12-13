@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1874` 13. Decision log
-- `1875–1894` 14. Amendment protocol
-- `1895–1899` 15. Engineering standards — the industry practices this project follows
-  - `1900–1905` 15.1 Build order: walking skeleton first
-  - `1906–1917` 15.2 Golden-master testing — the most important practice here
-  - `1918–1926` 15.3 Strangler Fig, not big-bang cutover
-  - `1927–1931` 15.4 No dual-write
-  - `1932–1940` 15.5 Expand/contract migrations
-  - `1941–1949` 15.6 Observability from day zero, not later
-  - `1950–1954` 15.7 CI gates
-  - `1955–1959` 15.8 Backups and a tested restore
-  - `1960–1964` 15.9 Twelve-Factor config
-  - `1965–1972` 15.10 Append-only ledgers — but not event sourcing
-  - `1973–1977` 15.11 Defence in depth
-  - `1978–2006` 15.12 Skills are lenses, not assurance
-  - `2007–2013` 15.13 Reconciliation is a permanent feature
-- `2014–2018` 16. The accounting spine
-  - `2019–2050` 16.0 What we are actually fixing — the diagnosis
-  - `2051–2094` 16.1 The ten invariants — non-negotiable
-  - `2095–2109` 16.2 The oracle: how "correct" is tested
-  - `2110–2131` 16.3 The model — header + lines, not legs
-  - `2132–2151` 16.4 Deliberately simpler than ERPNext
-  - `2152–2221` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2222–2246` 16.6 What v1 already gets right — preserve the intent
-  - `2247–2268` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2269–2283` 16.8 What v1's accounting already gets right
-  - `2284–2327` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2328–2378` 16.10 Posting patterns — one canonical pattern per business event
-  - `2379–2411` 16.11 Inventory's accounting integration
+- `1350–1875` 13. Decision log
+- `1876–1895` 14. Amendment protocol
+- `1896–1900` 15. Engineering standards — the industry practices this project follows
+  - `1901–1906` 15.1 Build order: walking skeleton first
+  - `1907–1918` 15.2 Golden-master testing — the most important practice here
+  - `1919–1927` 15.3 Strangler Fig, not big-bang cutover
+  - `1928–1932` 15.4 No dual-write
+  - `1933–1941` 15.5 Expand/contract migrations
+  - `1942–1950` 15.6 Observability from day zero, not later
+  - `1951–1955` 15.7 CI gates
+  - `1956–1960` 15.8 Backups and a tested restore
+  - `1961–1965` 15.9 Twelve-Factor config
+  - `1966–1973` 15.10 Append-only ledgers — but not event sourcing
+  - `1974–1978` 15.11 Defence in depth
+  - `1979–2007` 15.12 Skills are lenses, not assurance
+  - `2008–2014` 15.13 Reconciliation is a permanent feature
+- `2015–2019` 16. The accounting spine
+  - `2020–2051` 16.0 What we are actually fixing — the diagnosis
+  - `2052–2095` 16.1 The ten invariants — non-negotiable
+  - `2096–2110` 16.2 The oracle: how "correct" is tested
+  - `2111–2132` 16.3 The model — header + lines, not legs
+  - `2133–2152` 16.4 Deliberately simpler than ERPNext
+  - `2153–2222` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2223–2247` 16.6 What v1 already gets right — preserve the intent
+  - `2248–2269` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2270–2284` 16.8 What v1's accounting already gets right
+  - `2285–2328` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2329–2379` 16.10 Posting patterns — one canonical pattern per business event
+  - `2380–2412` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1871,6 +1871,7 @@ just a patch.**
 | 538 | 2026-12-13 | **THE TOP BAR IS THE ONLY VIEWING-STORE SWITCHER (T-711).** Ian, 13 Dec 2026: "since we have store switcher at the nav bar delete the on page store switchers so they wont conflict". The top bar sets the store a screen shows: it sends `?store=<id>` and remembers the choice in the `shareat_store` cookie; a page reads `?store=`, then that cookie, then the first store (`storePageScope`, or `viewingStoreId` for pages that do not use it). **Removed:** the on-page store tabs, chips, pickers and "Store" selects on Menu, Items at this store, Remittance, Sales channels, Position access defaults, all Inventory lists, Opening stock count, Menu prices, Refill rules, Staff, Payroll, Till, Wastage, Attendance, Budgets, Service charge, Trade, Commissary and the other single-store screens; New sales day and New expense now take the top bar's store too. The top bar now lists closed stores and, for an org-wide role, every store, so no store a page could show is out of its reach. `/menu/stores/[storeId]` keeps its store in the path and follows a `?store=` from the top bar by redirecting. **Kept, because they choose a DIFFERENT store or show all stores at once:** a copy's source and targets, a transfer's other end, a hire's store, the store a new record is filed under, the store that receives a shipment, store-scoped capability grants on a person, the stores list, and every filter whose first choice is All stores (reports, expenses, money accounts, documents, sales days, fixed assets, statutory payments, the dashboard range). `apps/erp/tests/t711-one-store-switcher.test.ts` fails the build if a page draws a viewing-store tab, chip or select again; each kept file is listed there with its reason. | A second switcher beside the top bar can disagree with it: the page says one store while the top bar says another, and a person works on the wrong store's money or stock. One switcher means the store you see is the store you are working in. | Yes - re-add the on-page control and drop the guard entry. |
 | 539 | 2026-12-13 | **A CUSTOMER CAN BE RETIRED, AND THE REGISTER CAN BE SORTED (T-715).** Ian, 13 Dec 2026: "add a way to archive disable or retire a customer and add how customer can be sorted, by balance, number of order, recently used etc". **Retire** sets the customer's existing `status` to `inactive` (no migration) and the screens say **Retired**, never deleted. `retireCustomer` / `reactivateCustomer` use the same gate as creating or editing a customer (`manage_chart_of_accounts`) and write `customer.retired` / `customer.reactivated` (one row per real change). Retiring is allowed with a balance and with open draft orders; the confirm on the customer profile says how much is still owed and how many drafts stay open. A retired customer is left out of the trade-order picker, the profile shows a Retired badge and Reactivate instead of New wholesale order, and `createTradeOrder` refuses them with a plain sentence; collections, write-offs and the AR aging report still include them, because what they already owe is still owed. **The register** (`/customers`) shows Active (default), Retired or All, and sorts by Name (default), Owed (highest first), Orders (most first), Last order (most recent first) or Newest added, both held in the URL beside the search. Owed, order count (void orders excluded) and last order date come from ONE grouped query, `customersRepo.statsByCustomer`, limited to the viewer's stores like the profile's "Owed at your stores". | Stopping sales to a customer should not mean losing them or the debt they owe; and a list of customers is only useful if the biggest balances and the busiest buyers can be found without scrolling. | Yes - drop the two controls and the sort; the data (`status`) already existed. |
 | 540 | 2026-12-13 | **THE DAY IMPORT ALSO PULLS THE v1 ERP'S TYPED GRAB AND FOODPANDA TOTALS, READ-ONLY, AND NEVER OVERWRITES WHAT WAS TYPED HERE (T-707, migration 0318; row number is next-free at writing, renumber on merge if taken).** Ian, 13 Dec 2026, verbatim: *"grab and foodpanda sales goes to erpv1 how can that be copied too by same button? So we can replay all sales from v1 apps to v2"*. Ruling, option A: the live ERP reads the v1 ERP's Firestore (project `studio-7300228488-a394e`, NOT the POS project) with a service-account key whose PATH is `V1_ERP_FIRESTORE_KEY_PATH` (Datastore Viewer role only, read-only calls only; unset = the feature is off and the POS import is unchanged). v1 keeps the typed totals per store per day in `stores/{v1StoreId}/salesDays/{date}` (`salesChannelBreakdown`, `noSalesChannelIds`); the legacy `grabSales`/`foodpandaSales` are always null and ignored. Mapping is configuration an admin sets on the POS link screen under the same capability that edits the link (`manage_chart_of_accounts`), audited `v1_erp_link.saved`: `pos_v1_store_links.v1_erp_store_id` and table `v1_erp_channel_links` (v1 channel id to a NON-remitted v2 channel of the same store); no id is hard-coded. `runImport` reads v1 before taking any lock, writes after the POS part through the one platform writer `writePlatformRows`, and ONLY for channels with no row yet: a channel staff already typed (an amount or no sales) is kept and said. A verified, voided or typed-in day takes no pull; a missing v1 day writes nothing ("No v1 ERP day"); a reader failure never fails the POS import, the result says "Grab/Foodpanda totals not pulled: <plain reason>" on the import flash and as a notice in the 06:00 sweep. The raw error and the key are never shown. | v1 is where Grab and Foodpanda are typed today, and Ian wants every v1 sale replayed into v2 with the one import button. Read-only access cannot damage v1; skipping rows already typed here means a person's figure is never silently replaced; a failed read must not cost the POS day it travels with. | Yes - unset `V1_ERP_FIRESTORE_KEY_PATH` and the pull stops; rows already pulled stay as ordinary platform rows (a person edits them like any typed row). |
+| 541 | 2026-12-13 | **A PRICE LIST CAN BE RENAMED FROM ITS OWN PAGE (T-718).** Ian, 13 Dec 2026: "where can i edit pricelist like the name of it i want to rename a pricelist". There was no rename. The price list page (`/customers/price-lists/[id]`) now has one Edit beside its name (`EditableRecord`, all-or-nothing Save, a refused save reopens holding what was typed). `renamePriceList` uses the same gate as `createPriceList` (`manage_chart_of_accounts`) and the same name rule (trimmed, required); a name another list of the org already holds (retired lists included, the `price_lists_org_name_key` index covers them) is refused with a sentence instead of a raw database error; a retired list may be renamed; it writes `price_list.renamed` (before/after name, one row per real change). No migration. | A list is picked by its name on the customer profile and in the order form, so a wrong or outdated name has to be fixable without recreating the list and re-entering every rate. | Yes - drop the Edit and the function; names already written stay as they are. |
 
 ## 14. Amendment protocol
 

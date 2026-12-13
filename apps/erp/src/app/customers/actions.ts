@@ -14,6 +14,7 @@ import {
   assertFieldRules,
   createCustomer,
   createPriceList,
+  renamePriceList,
   reactivateCustomer,
   reconcileCustomer,
   recordCollection,
@@ -33,7 +34,7 @@ import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { CUSTOMER_PRICE_LIST } from './typed-forms';
+import { CUSTOMER_PRICE_LIST, PRICE_LIST_RENAME } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -352,6 +353,18 @@ export async function createPriceListAction(formData: FormData): Promise<void> {
     return await redirectWithFlash('/customers/price-lists', {}, { error: errorMessage(err) });
   }
   return await redirectWithFlash(`/customers/price-lists/${id}`, {}, { ok: 'Created. Add rates to it below.' });
+}
+
+/** T-718. Rename a price list. `renamePriceList` authorizes and owns the name rule, the duplicate check and the audit row; a refusal reopens the Edit holding what was typed. */
+export async function renamePriceListAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const priceListId = str(formData, 'priceListId');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => renamePriceList(tx, actor, { priceListId, name: str(formData, 'name') }));
+  } catch (err) {
+    return await redirectWithFlash(`/customers/price-lists/${priceListId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, PRICE_LIST_RENAME, priceListId, { actorId: actor.personId }) });
+  }
+  return await redirectWithFlash(`/customers/price-lists/${priceListId}`, {}, { ok: 'Price list renamed.' });
 }
 
 export async function setPriceAction(formData: FormData): Promise<void> {

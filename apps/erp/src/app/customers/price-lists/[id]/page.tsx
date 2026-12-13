@@ -2,12 +2,18 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireSession } from '../../../../lib/session';
 import { PriceRateForm } from './PriceRateForm';
-import { getListDetail, peso, type PriceListItemView } from '../../lib';
+import { getListDetail, peso, withOrgPrincipal, type PriceListItemView } from '../../lib';
+import { renamePriceListAction } from '../../actions';
+import { PRICE_LIST_RENAME } from '../../typed-forms';
+import { can } from '@shareat/auth';
+import { PRICE_LIST_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { listItems } from '../../../items/lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { FlashBanner, FormModal } from '@/components/ui';
+import { FlashBanner, FormModal, Field, Input } from '@/components/ui';
+import { EditableRecord } from '@/components/forms';
+import { typedFor } from '@/lib/keep-typing';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Price list — Shareat System' };
@@ -29,10 +35,11 @@ export default async function PriceListPage({
   const sp = await withFlash(searchParams);
   const { actor } = await requireSession(`/customers/price-lists/${id}`);
 
-  const [list, allItems] = await Promise.all([
+  const [list, allItems, canEdit] = await Promise.all([
     getListDetail(actor.orgId, id),
     // T-502 S1: a service (rent, power...) is never sold, so it never gets a rate.
     listItems(actor.orgId, false, undefined, true),
+    withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {})),
   ]);
   if (!list) notFound();
 
@@ -42,7 +49,23 @@ export default async function PriceListPage({
         <Link data-screen-return href="/customers/price-lists" className={NAV_LINK}>
           Price lists
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold">{list.name}</h1>
+        <div className="mt-2 flex items-center gap-2">
+          <h1 className="text-2xl font-semibold">{list.name}</h1>
+          {canEdit && (
+            <EditableRecord
+              action={renamePriceListAction}
+              label={list.name}
+              hidden={{ priceListId: list.id }}
+              typed={typedFor(sp, PRICE_LIST_RENAME, list.id, actor.personId)}
+              rules={PRICE_LIST_ADD_RULES}
+              errorText={sp.error}
+            >
+              <Field size="M" label="Name" rule={PRICE_LIST_ADD_RULES.name}>
+                <Input {...nativeAttrs(PRICE_LIST_ADD_RULES.name)} defaultValue={list.name} className="w-full" />
+              </Field>
+            </EditableRecord>
+          )}
+        </div>
         {list.description && (
           <PageDescription>{list.description}</PageDescription>
         )}
