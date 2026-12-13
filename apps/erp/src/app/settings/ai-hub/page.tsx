@@ -78,9 +78,9 @@ export default async function AiHubPage({ searchParams }: { searchParams: Promis
               rules={AI_SETTINGS_RULES}
             >
               <FormGrid className="text-sm">
-                <Field label="AI features">
-                  <SwitchField name="enabled" value="1" defaultOn={view.settings.enabled} label="AI features" text={false} />
-                </Field>
+                <div className="erp-form-field erp-fs-S min-w-0">
+                  <SwitchField name="enabled" value="1" defaultOn={view.settings.enabled} label="AI features" />
+                </div>
                 <Field label="Monthly cap (pesos)" rule={AI_SETTINGS_RULES.monthlyCapPesos}>
                   <Input {...nativeAttrs(AI_SETTINGS_RULES.monthlyCapPesos)} defaultValue={String(view.settings.monthlyCapPesos)} className="w-full text-right" />
                 </Field>

@@ -20,12 +20,14 @@ export interface SwitchFieldProps {
   readonly disabled?: boolean;
   readonly onChange?: (on: boolean) => void;
   readonly id?: string;
+  /** The id of a form elsewhere on the page that this switch belongs to. */
+  readonly form?: string;
 }
 
 const TRACK =
   'relative inline-block h-6 w-11 shrink-0 rounded-full border border-ink/40 bg-ink/40 transition-colors peer-checked:border-brand peer-checked:bg-brand peer-focus-visible:ring-2 peer-focus-visible:ring-ink peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-surface peer-checked:[&>span]:left-5';
 
-export function SwitchField({ name, label, text, defaultOn = false, value = 'on', disabled = false, onChange, id }: SwitchFieldProps) {
+export function SwitchField({ name, label, text, defaultOn = false, value = 'on', disabled = false, onChange, id, form }: SwitchFieldProps) {
   const shown = text === undefined ? label : text;
   return (
     <label className={`relative inline-flex min-h-11 items-center gap-2 text-sm text-ink ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
@@ -39,6 +41,7 @@ export function SwitchField({ name, label, text, defaultOn = false, value = 'on'
         defaultChecked={defaultOn}
         disabled={disabled}
         {...(id ? { id } : {})}
+        {...(form ? { form } : {})}
         {...(onChange ? { onChange: (e: ChangeEvent<HTMLInputElement>) => onChange(e.target.checked) } : {})}
       />
       <span aria-hidden="true" className={TRACK}>

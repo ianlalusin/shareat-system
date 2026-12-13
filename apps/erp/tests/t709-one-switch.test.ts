@@ -113,7 +113,7 @@ describe('T-709: one switch, red on, gray off', () => {
   });
 
   it('no hand-drawn switch track outside the two switch files', () => {
-    const offenders = ALL.filter((f) => /h-6 w-11 [^'"`]*rounded-full/.test(f.text) && !['components/ui/Switch.tsx', 'components/ui/SwitchField.tsx'].includes(f.rel)).map((f) => f.rel);
+    const offenders = ALL.filter((f) => /inline-block h-\d+ w-\d+ [^'"`]*rounded-full/.test(f.text) && !['components/ui/Switch.tsx', 'components/ui/SwitchField.tsx'].includes(f.rel)).map((f) => f.rel);
     expect(offenders).toEqual([]);
   });
 
@@ -145,5 +145,9 @@ describe('T-709: one switch, red on, gray off', () => {
     expect(read('app/admin/pos-tablets/ChargeOptionsSection.tsx')).toContain('<SwitchField name="perUnit"');
     expect(read('components/shell/FreezeHeaderToggle.tsx')).toContain('<Switch');
     expect(read('app/copy-from-store/CopyFromStoreDialog.tsx')).toContain('<SwitchField');
+    expect(read('app/menu/prices/page.tsx')).toContain('<SwitchTrack on={on} />');
+    expect(read('app/menu/KitchenTab.tsx')).toContain('<SwitchField name="printOnOutage"');
+    expect(read('app/settings/tablets/StoreCard.tsx')).toContain('<SwitchField name="autoPrintReceipt"');
+    expect(read('app/admin/pos-tablets/TillsSection.tsx')).toContain('<SwitchField name="autoPrintReceipt"');
   });
 });

@@ -14,7 +14,7 @@ import { ChevronIcon } from '@/components/shell/icons';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -287,9 +287,7 @@ function WhenSelect({ choices, initial }: { choices: DaypartView[]; initial: str
 function SwitchFace({ on, text }: { on: boolean; text: string }) {
   return (
     <>
-      <span aria-hidden="true" className={`relative inline-block h-5 w-9 shrink-0 rounded-full border ${on ? 'border-brand bg-brand' : 'border-ink/40 bg-ink/40'}`}>
-        <span className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-white transition-all ${on ? 'left-[1.125rem]' : 'left-0.5'}`} />
-      </span>
+      <SwitchTrack on={on} />
       <span>{text}</span>
     </>
   );
