@@ -19,7 +19,7 @@ import { GRAB_TRANSFER_HEADERS } from '../../../src/settlement-intake/grab-trans
 import { linesOf } from './t511-s6b-world';
 import { LIPA_FP, LIPA_GRAB_ID, MALVAR_GRAB_ID, asOrg, lineOn, mkLoan, setDestination, world3, type World3 } from './t511-s5-world';
 import { mkSubmitter, submitThenVerify } from './sales-day-flow';
-import { day as isoDay, fp34Order, fpChargeRow, fpWorkbook, toCsv, zipBytes } from '../../unit/t511-s3-helpers';
+import { day as isoDay, fp34Order, fpChargeRow, fpWorkbook, toCsv, zipBytes, type Cell } from '../../unit/t511-s3-helpers';
 
 export * from './t511-s5-world';
 export { corrections, entriesOf, linesOf, lineText, netDebit, sentenceOf } from './t511-s6b-world';
@@ -104,9 +104,14 @@ export interface FpOptions {
 export function fpInvoice(days: FpDay[], o: FpOptions = {}): Buffer {
   const invoice = o.invoice ?? '200777000001';
   const t = o.tag ?? tag('fp');
-  const orders = days.map((d, i) =>
-    fp34Order(d.code ?? `${LIPA_FP.toLowerCase()}-${String(i).padStart(4, '0')}-${t}`, { 7: isoDay(d.date), 10: d.gross, 17: d.gross, 19: 0, 22: d.gross, 24: d.fees, 29: 0, 33: Number((d.gross - d.fees).toFixed(2)), ...(d.wastage ? { 9: 'Y', 32: Number((d.gross - d.fees).toFixed(2)) } : {}) }, invoice, LIPA_FP),
-  );
+  const orders = days.map((d, i) => {
+    const cells: Record<number, Cell> = { 7: isoDay(d.date), 10: d.gross, 17: d.gross, 19: 0, 22: d.gross, 24: d.fees, 29: 0, 33: Number((d.gross - d.fees).toFixed(2)) };
+    if (d.wastage) {
+      cells[9] = 'Y';
+      cells[32] = Number((d.gross - d.fees).toFixed(2));
+    }
+    return fp34Order(d.code ?? `${LIPA_FP.toLowerCase()}-${String(i).padStart(4, '0')}-${t}`, cells, invoice, LIPA_FP);
+  });
   const charge = o.periodChargeNet === undefined ? [] : [fpChargeRow('Admin Adjustment Fee', 'Admin Adjustment Fee', o.periodChargeNet, '12%', LIPA_FP.toLowerCase())];
   for (const c of charge) c[1] = invoice;
   const book = fpWorkbook({ orderRows: orders, chargeRows: charge });
