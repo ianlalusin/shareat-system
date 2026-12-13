@@ -52,6 +52,7 @@ export { reconcileInterEntity, raiseShortageDiscrepancies, shipmentGapDetail, ba
 export { postFranchiseShortageCredit, type FranchiseShortageCreditResult } from './trade/franchise-credit';
 export * from './channel-settlements';
 export * from './findings';
+export * from './daily-review';
 export * from './fiscal-periods';
 export * from './cutover';
 export * from './missed-months';

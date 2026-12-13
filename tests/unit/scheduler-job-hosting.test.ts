@@ -63,6 +63,8 @@ const JOB_SCRIPT: Record<SchedulerJob, string> = {
   inter_entity_reconcile: 'inter-entity-reconcile',
   // T-673 S2: the 04:05 Manila business-day-start sweep that marks already-zero à-la-carte items sold out.
   sold_out_day_start: 'sold-out-day-start',
+  // T-717 S1: the 06:45 Manila daily review of yesterday's records.
+  daily_review: 'daily-review',
 };
 
 /** The unique scripts `JOB_SCRIPT` names — `docs/ops/shareat-<name>.{service,timer}` basenames. */

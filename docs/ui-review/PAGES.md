@@ -77,6 +77,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /expenses/new | apps/erp/src/app/expenses/new/page.tsx | 2026-11-15 | fix | G4 | T-589 B3d, #289, #288 | good: Form reads top to bottom; Save draft disabled with a clear count of missing fields. |
 | /expenses/recurring | apps/erp/src/app/expenses/recurring/page.tsx | 2026-11-15 | fix | G4 | T-589 B3d, #288, T-589 B4b, #294, T-589 B7, #299 | could improve: Long add-a-template form crowds the empty template list; Store select text cut off. |
 | /expenses/reimbursements | apps/erp/src/app/expenses/reimbursements/page.tsx | 2026-11-15 | OK | G4 |  | good: Clear store picker and plain empty message at both widths. |
+| /daily-review | apps/erp/src/app/daily-review/page.tsx | 2026-12-14 | not reviewed | G4 | T-717 S1 | not reviewed: new page; table on desktop, stacked rows on a phone (the shared DataTable). |
 | /findings | apps/erp/src/app/findings/page.tsx | 2026-11-15 | fix | G4 | T-589 B3d, #289, #288, T-589 B4b, #294 | good: Four summary tiles and clear cards; phone layout stacks cleanly. |
 | /findings/scorecard | apps/erp/src/app/findings/scorecard/page.tsx | 2026-11-15 | minor | G4 | T-589 B3d, #288, T-589 B4b, #294 | good: Clear empty-state notice and explanation panel at both widths. |
 | /fixed-assets | apps/erp/src/app/fixed-assets/page.tsx | 2026-11-15 | fix | G4 | T-589 B3d, #289, #288, T-589 B8, #301 | could improve: Phone asset card cramped; "Ask whoever looks after the server" is developer wording. |

@@ -129,6 +129,11 @@ export const SCHEDULER_JOBS = [
    * as sold out for the new day (`stock/auto-sold-out.ts`). Needs migration 0309's widening of `scheduler_runs_job_check`.
    */
   'sold_out_day_start',
+  /**
+   * `daily_review` - T-717 S1, DAILY (after the day import). Reviews yesterday's records at every store with the deterministic `daily_*` rules and stores the hits in
+   * `daily_reviews` (one row per org and day, replaced on a re-run). Reads and reports only: posts, changes and voids nothing. Needs migration 0320's widening of `scheduler_runs_job_check`.
+   */
+  'daily_review',
 ] as const;
 export type SchedulerJob = (typeof SCHEDULER_JOBS)[number];
 
@@ -198,8 +203,8 @@ export const schedulerRuns = pgTable(
       // build the database and this file does not — but the NEXT widening migration is written by
       // copying this list, and copying the short one would silently drop a job from the constraint
       // and break it at its next run. Both are corrected together in 0136; keep them together.
-      // NOTE: migration 0309 (T-673 S2) restates the list and adds 'sold_out_day_start'. Migration 0218 (T-398 S5) restated this list and adds 'inter_entity_reconcile' (T-398 S5e: migration + this list + SCHEDULER_JOBS together).
-      sql`${t.job} in ('depreciation', 'amortisation', 'attendance_sweep', 'mirror_publish', 'inbox_relay', 'order_wastage_backstop', 'finding_observation', 'budget_reissue', 'recurring_expenses', 'orphan_file_sweep', 'fiscal_period_seed', 'usage_auto_post', 'pos_day_import', 'pos_receipt_bridge', 'inter_entity_reconcile', 'sold_out_day_start')`,
+      // NOTE: migration 0320 (T-717 S1) restates the list and adds 'daily_review'. Migration 0309 (T-673 S2) restates the list and adds 'sold_out_day_start'. Migration 0218 (T-398 S5) restated this list and adds 'inter_entity_reconcile' (T-398 S5e: migration + this list + SCHEDULER_JOBS together).
+      sql`${t.job} in ('depreciation', 'amortisation', 'attendance_sweep', 'mirror_publish', 'inbox_relay', 'order_wastage_backstop', 'finding_observation', 'budget_reissue', 'recurring_expenses', 'orphan_file_sweep', 'fiscal_period_seed', 'usage_auto_post', 'pos_day_import', 'pos_receipt_bridge', 'inter_entity_reconcile', 'sold_out_day_start', 'daily_review')`,
     ),
     check('scheduler_runs_outcome_check', sql`${t.outcome} in ('ok', 'partial', 'failed')`),
     check('scheduler_runs_period_shape_check', sql`${t.period} ~ '^[0-9]{4}-[0-9]{2}$'`),

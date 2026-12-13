@@ -1348,6 +1348,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-705: an admin statement that part of one store’s loan payment was docked from another store’s payout, with the entries it posted. Org-scoped like the loans it points at.',
   },
+  daily_reviews: {
+    scope: 'org_column',
+    reason: 'T-717: the nightly digest of what one organisation’s stores recorded on a day. Org-scoped; the page filters the hits again to the viewer’s own stores.',
+  },
   settlement_other_lines: {
     scope: 'org_column',
     reason: 'Adjustments, charges and compensation read from a statement (T-511). Org-scoped like the statement they came from.',

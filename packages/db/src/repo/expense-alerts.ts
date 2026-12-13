@@ -147,7 +147,7 @@ const humanDay = (businessDate: string): string => mediumBusinessDate(parseBusin
 const todayOf = (asOf?: string) => (asOf ? sql`${asOf}::date` : MANILA_TODAY);
 
 /** One place for "is this a statistical subject": operating spend only, never voided. */
-const OPERATING = sql`e.status <> 'voided' and c."group" in ('OPEX', 'COGS')`;
+export const OPERATING = sql`e.status <> 'voided' and c."group" in ('OPEX', 'COGS')`;
 
 /**
  * Detectors 1 and 3, from ONE query: a category's spend in a week against its usual week (Ian's example: meat is ordinarily 100k a

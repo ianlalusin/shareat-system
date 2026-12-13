@@ -191,6 +191,8 @@ export type Capability =
   // Books and reporting
   | 'view_financial_reports'
   | 'view_trial_balance'
+  /** T-717 S1. Read the daily review: yesterday's flagged records at the stores you can open. Admin yes, manager and staff no by default; a store grant can give it to one manager for their own store. */
+  | 'view_daily_review'
   | 'reverse_entry'
   | 'close_period'
   /**
@@ -437,6 +439,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'dispatch_wholesale_order',
   'view_financial_reports',
   'view_trial_balance',
+  'view_daily_review',
   'reverse_entry',
   'close_period',
   'override_period_lock',
@@ -635,6 +638,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
 
   view_financial_reports: 'store',
   view_trial_balance: 'org',
+  view_daily_review: 'store',
   reverse_entry: 'store',
   close_period: 'org', // OPEN — Ian to confirm (§Open 2); manager also needs org-wide STORE scope, see authorize.ts
   // ORG, like close_period and for the same reason: a fiscal period is org-wide, so there is no
@@ -885,6 +889,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   run_cutover: 'books',
   view_financial_reports: 'books',
   view_trial_balance: 'books',
+  view_daily_review: 'books', // T-717
   reverse_entry: 'books',
   close_period: 'books',
   override_period_lock: 'books',
@@ -1090,6 +1095,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
 
   view_financial_reports: { super_admin: true, admin: true, manager: true, staff: false },
   view_trial_balance: { super_admin: true, admin: true, manager: false, staff: false },
+  // T-717 S1: the daily review. Admin by default; a store-scoped grant can give it to a manager for that store only.
+  view_daily_review: { super_admin: true, admin: true, manager: false, staff: false },
   reverse_entry: { super_admin: true, admin: true, manager: true, staff: false },
   // DECIDED — Ian 2026-08-25 (bible row 123): grantable, but subject to store scope. `true`
   // here is the BASELINE decision (bible row 101: "admin and manager may close");
@@ -1414,6 +1421,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   dispatch_wholesale_order: 'dispatch a wholesale order',
   view_financial_reports: 'view financial reports',
   view_trial_balance: 'view the trial balance',
+  view_daily_review: 'read the daily review of flagged records',
   reverse_entry: 'reverse a journal entry',
   close_period: 'close an accounting period',
   override_period_lock: 'post into a closed period',

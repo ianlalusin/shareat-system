@@ -49,6 +49,7 @@ import { sweepStore } from '../attendance/sweep';
 import { createPhotoLedger } from '../attendance/face-clock';
 import { drainOutbox, ingestEvents, type IngestReport, type InboxDriver, type MirrorDriver } from '../sync';
 import { recordFindingObservations } from '../findings';
+import { dailyReviewDay, isReviewDay, storeDailyReview } from '../daily-review';
 import { hasGap, raiseShortageDiscrepancies, reconcileInterEntity } from '../trade/inter-entity-reconcile';
 import { budgetsRepo, expensesRepo } from '@shareat/db';
 import { nextPeriodKey, resetWindowDays } from '../budgets';
@@ -841,6 +842,37 @@ export async function runInterEntityReconcile(
           failures: [],
           detail: `compared ${done.found.shipments.length} shipment(s) and ${done.found.pairs.length} pair(s) · ${gapped} shipment gap(s) · ${pairsOff} balance gap(s) · raised ${done.raised}`,
         };
+      }),
+    );
+  }
+
+  return { outcomes, hadFailures: outcomes.some((o) => o.failed > 0 || o.error) };
+}
+
+/**
+ * `daily_review` - T-717 S1, DAILY after the day import. Reviews ONE business day (yesterday in Manila unless `day` is given) at every store of the organisation with the five
+ * `daily_*` rules and STORES the hits in `daily_reviews`, replacing that (org, day) row on a re-run, so running it twice never doubles anything. It reads the books and writes only
+ * that digest: it posts, changes, approves and voids nothing, and S1 calls no AI and sends no email (summary stays null, status `rules_only`).
+ *
+ * Same shape as `runInterEntityReconcile`: one org at a time, each in its own transaction under that org's own system principal, one org failing never stops the next, one
+ * `scheduler_runs` row each. The Manila month it RAN in is the period (a daily job has no month); the day reviewed is in the run's detail.
+ */
+export async function runDailyReview(
+  options: { orgId?: string; trigger?: 'cron' | 'manual'; nowMs?: number; day?: string } = {},
+): Promise<SweepResult> {
+  const trigger = options.trigger ?? 'cron';
+  const nowMs = options.nowMs ?? Date.now();
+  const period = toBusinessDate(new Date(nowMs)).slice(0, 7);
+  const day = options.day ?? dailyReviewDay(new Date(nowMs));
+  const orgs = await listOrgsToRun(options.orgId);
+  const outcomes: JobOutcome[] = [];
+
+  for (const org of orgs) {
+    outcomes.push(
+      await runJobForOrg(org, 'daily_review', period, trigger, async () => {
+        if (!isReviewDay(day)) return { posted: 0, skipped: 0, failures: [{ subjectId: org.id, subjectName: org.name, reason: `${day} is not a date` }] };
+        const done = await asSystem(org.id, (tx) => storeDailyReview(tx, org.id, day));
+        return { posted: done.hits, skipped: 0, failures: [], detail: `reviewed ${day} · ${done.hits} line(s) to look at` };
       }),
     );
   }
