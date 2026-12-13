@@ -796,6 +796,6 @@ describe('OW1 — a recent platform_paid row shows "Platform paid"; a null-dispo
     const recordSelectBlock = /<select name="disposition"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1];
     expect(recordSelectBlock, 'expected the "Record a wastage" disposition <select>').toBeTruthy();
     const recordOptionValues = [...recordSelectBlock!.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]!);
-    expect(recordOptionValues).toEqual(['', 'platform_paid', 'absorbed']);
+    expect(recordOptionValues).toEqual(['', 'absorbed']); // T-716: platform_paid is never offered
   });
 });

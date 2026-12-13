@@ -22,6 +22,7 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_RECORD_RULES, SETTLEMENT_DIFFERENCE_RULES } from '../field-rules/channel-settlements';
 import { refuse } from '../shared/refusal';
 import { lockLiveSalesDay } from '../sales-days/live-day';
+import { reopenWastagesOfVoidedSettlement } from '../wastage/settlement-resolve';
 import { loadRuleBook } from '../business-rules/rules';
 import type { BusinessRuleKey } from '../business-rules/registry';
 import type { RuleBook } from '../business-rules/book';
@@ -1146,6 +1147,8 @@ export async function voidChannelSettlement(
     }
     // T-511 S7a: a staged day this settlement booked goes back to pending in the same transaction (a plain void is not a dead end). Only the CURRENT line returns; a line a
     // newer file replaced stays booked as history. A hand-recorded settlement carries no line, so nothing happens.
+    // T-716: the platform wastages this settlement resolved `platform_paid` go back to open (nothing was posted for them, so there is nothing to reverse).
+    await reopenWastagesOfVoidedSettlement(trx, actor, s.id);
     const returned = await settlementIntakeRepo.markUnbooked(trx, actor.orgId, s.id);
     if (returned) {
       await auditLogRepo.append(trx, actor.orgId, {
@@ -1186,6 +1189,8 @@ export interface PostedSettlementSummary {
   deductions: SettlementDeductions;
   variance: string;
   settlementGain: string;
+  /** T-716: the order compensation in this settlement's payout file (positive); absent/'0.00' when it carries none. Filled by `listPostedSettlementsForStore`. */
+  compensation?: string;
 }
 
 function toSummary(row: {
@@ -1250,11 +1255,12 @@ export async function listPostedSettlementsForStore(
     await authorize(trx, actor, 'record_ar_collection', { storeId: input.storeId });
     const listed = await R.listSettlements(trx, actor.orgId, { storeId: input.storeId, limit: input.limit ?? 100 });
     const posted = listed.filter((s) => s.status === 'posted');
+    const compensation = await settlementIntakeRepo.compensationBySettlement(trx, actor.orgId, posted.map((s) => s.id));
     const out: PostedSettlementSummary[] = [];
     for (const s of posted) {
       const row = await R.getById(trx, actor.orgId, s.id);
       if (!row) continue;
-      out.push(toSummary({ ...row, channelName: s.channelName, businessDate: row.businessDate }));
+      out.push({ ...toSummary({ ...row, channelName: s.channelName, businessDate: row.businessDate }), compensation: compensation.get(s.id) ?? '0.00' });
     }
     return out;
   };

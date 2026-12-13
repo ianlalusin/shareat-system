@@ -1,8 +1,9 @@
 /**
  * Settlement-match — reconciling open order wastages against T-150's channel settlement. T-178
  * §4/§9. ⛔ **This module is PURE: it takes no `Tx`, reads nothing, writes nothing** (invariant
- * 9). It PROPOSES; a manager disposes by calling `resolveOrderWastage` with `platform_paid` (or
- * whatever disposition they actually decide on) after reading the proposal (invariant 7).
+ * 9). It only SHOWS: a wastage that shares a channel-day with a posted settlement, next to that settlement's figures. ⛔ T-716: it no longer leads to a
+ * button. `platform_paid` is set by the settlement's own approve (`settlement-resolve.ts`) when the payout file's compensation covers the day's wastages; a
+ * person can only decide `absorbed` or `charged`. A proposal shown here is one the approve did NOT resolve.
  *
  * ## ⚠️ Why the match is at CHANNEL-DAY granularity, not per order
  *
@@ -108,7 +109,7 @@ export function matchWastagesToSettlement(
         `net deposited ${settlement.netDeposited}` +
         (compare(money(settlement.variance), ZERO) > 0 ? `, a ${settlement.variance} shortfall was already swept to expense` : '') +
         (compare(money(settlement.settlementGain), ZERO) > 0 ? `, a ${settlement.settlementGain} gain was already recognised` : '') +
-        `. Review against this wastage's ${w.amount} before marking it paid.`,
+        `. Platform compensation in its payout file: ${settlement.compensation ?? '0.00'} (this wastage: ${w.amount}). It is marked paid automatically only when that covers the day's wastages; otherwise decide it as store absorbs or charge staff.`,
     });
   }
   return candidates;

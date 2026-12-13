@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { can } from '@shareat/auth';
 import { asc, eq } from 'drizzle-orm';
-import { orderWastageDispositionLabel, orderWastageRepo, schema } from '@shareat/db';
+import { channelSettlementsRepo, orderWastageDispositionLabel, orderWastageRepo, schema } from '@shareat/db';
 import { listPostedSettlementsForStore, matchWastagesToSettlement, type SettleableOrderWastage } from '@shareat/domain';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { peso } from '../../../lib/format';
@@ -10,7 +10,6 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { canReadAtStore } from '@/lib/can-read-at-store';
 import { withOrgPrincipal } from '../../expenses/lib';
 import {
-  confirmSettlementMatchAction,
   disputeOrderWastageAction,
   resolveOrderWastageAction,
   reverseAutoChargeAction,
@@ -63,11 +62,16 @@ export default async function WastageDetailPage({
       row.typeMode === 'tracked' && row.status !== 'resolved' && (await can(tx, actor, 'record_ar_collection', { storeId: row.storeId }))
         ? await listPostedSettlementsForStore(tx, actor, { storeId: row.storeId })
         : [];
-    return { row, allocations, businessDate: salesDay?.businessDate ?? null, people, settlements };
+    // T-716: the settlement that resolved it, to name it. Readable by anyone who can see this record: the reference is not money.
+    const settlementRef =
+      row.resolvedBySettlement && row.settlementId
+        ? ((await channelSettlementsRepo.getById(tx, actor.orgId, row.settlementId))?.reference?.trim() || row.settlementId.slice(0, 8))
+        : null;
+    return { row, allocations, businessDate: salesDay?.businessDate ?? null, people, settlements, settlementRef };
   });
 
   if (!data) notFound();
-  const { row, allocations, businessDate, people, settlements } = data;
+  const { row, allocations, businessDate, people, settlements, settlementRef } = data;
 
   const match =
     businessDate && row.status !== 'resolved'
@@ -110,10 +114,14 @@ export default async function WastageDetailPage({
         <h2 className="font-medium">Status</h2>
         <p className="mt-1">
           {row.status === 'resolved'
-            ? `Resolved as ${row.disposition ? orderWastageDispositionLabel(row.disposition) : ''}${row.autoCharged ? ' — automatically, after 15 days' : ''}.`
+            ? row.resolvedBySettlement
+              ? `Resolved as ${row.disposition ? orderWastageDispositionLabel(row.disposition) : ''} by channel settlement ${settlementRef ?? ''}.`
+              : `Resolved as ${row.disposition ? orderWastageDispositionLabel(row.disposition) : ''}${row.autoCharged ? ' — automatically, after 15 days' : ''}.${row.disposition === 'platform_paid' ? ` Marked by ${personName(nameById, row.resolvedBy)}, before automatic matching.` : ''}`
             : row.status === 'disputed'
               ? 'Disputed — the 15-day clock is unaffected (it runs from opened_at, uniformly).'
-              : 'Open, awaiting a disposition.'}
+              : row.typeMode === 'tracked'
+                ? "Waiting for the platform's payout. It is marked paid automatically if the payout file shows the platform's compensation; otherwise decide it below."
+                : 'Open, awaiting a disposition.'}
         </p>
         {allocations.length > 0 && (
           <div className="mt-2">
@@ -126,16 +134,8 @@ export default async function WastageDetailPage({
       {match && (
         <Banner tone="warning">
         <section className="text-sm">
-          <h2 className="font-medium">Possible settlement match</h2>
+          <h2 className="font-medium">The platform&apos;s payout for this day is booked</h2>
           <p className="mt-1">{match.rationale}</p>
-          <form action={confirmSettlementMatchAction} className="mt-4">
-            <input type="hidden" name="id" value={row.id} />
-            <input type="hidden" name="storeId" value={row.storeId} />
-            <input type="hidden" name="settlementId" value={match.settlementId} />
-            <Button type="submit" variant="secondary">
-              Mark paid by the platform — posts nothing
-            </Button>
-          </form>
         </section>
         </Banner>
       )}
@@ -150,7 +150,6 @@ export default async function WastageDetailPage({
             <label className="flex flex-col gap-1">
               <span className="text-neutral-600 dark:text-neutral-400">Disposition</span>
               <select name="disposition" defaultValue="absorbed" className="min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink">
-                <option value="platform_paid">Platform paid — posts nothing</option>
                 <option value="absorbed">Store absorbs — booked as wastage</option>
                 <option value="charged">Charge staff — split by allocation, as staff advances</option>
               </select>

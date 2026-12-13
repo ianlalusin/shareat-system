@@ -156,6 +156,13 @@ interface PostDispositionParams {
   memoSuffix: string;
 }
 
+/**
+ * T-716 (Ian, 13 Dec 2026): `platform_paid` is set only by the channel settlement (`settlement-resolve.ts`), never by a person. Both entry points a person can
+ * reach refuse it, so no screen, action or script can mark a wastage paid by the platform by hand.
+ */
+const PLATFORM_PAID_BY_SETTLEMENT =
+  "A wastage is marked paid by the platform automatically, when the channel's payout file shows the platform's compensation for it. It can't be set by hand. If the platform won't pay it, choose store absorbs or charge staff.";
+
 /** DEF-925 (T-618): a channel paid daily has no receivable, so a wastage credit would sit on 1220 with nothing to ever clear it. */
 const NOTHING_OWED = "This channel is paid daily, so there's nothing owed to adjust. Record the loss as an expense instead.";
 
@@ -274,6 +281,7 @@ export async function recordOrderWastage(
 ): Promise<RecordOrderWastageResult> {
   const run = async (trx: Tx): Promise<RecordOrderWastageResult> => {
     await authorize(trx, actor, 'record_order_wastage', { storeId: input.storeId });
+    if (input.disposition === 'platform_paid') throw refuse('recordOrderWastage: platform_paid is set only by a channel settlement.', PLATFORM_PAID_BY_SETTLEMENT);
     if (input.disposition === 'charged') {
       await authorize(trx, actor, 'charge_staff_for_wastage', { storeId: input.storeId });
     }
@@ -370,24 +378,22 @@ export async function recordOrderWastage(
     }
 
     if (typeMode === 'instant') {
-      let journalEntryId: string | null = null;
-      if (input.disposition !== 'platform_paid') {
-        const posted = await postDisposition(trx, {
-          orgId: actor.orgId,
-          storeId: input.storeId,
-          channelId: channelRow.id,
-          channel: channelRow.name,
-          amount,
-          disposition: input.disposition as 'absorbed' | 'charged',
-          allocations,
-          entryDate: day.businessDate,
-          sourceId: id,
-          postedBy: actor.personId,
-          idempotencySuffix: 'create',
-          memoSuffix: reason,
-        });
-        journalEntryId = posted.journalEntryId;
-      }
+      // T-716: `platform_paid` was refused above, so an instant wastage always posts (absorbed or charged).
+      const posted = await postDisposition(trx, {
+        orgId: actor.orgId,
+        storeId: input.storeId,
+        channelId: channelRow.id,
+        channel: channelRow.name,
+        amount,
+        disposition: input.disposition as 'absorbed' | 'charged',
+        allocations,
+        entryDate: day.businessDate,
+        sourceId: id,
+        postedBy: actor.personId,
+        idempotencySuffix: 'create',
+        memoSuffix: reason,
+      });
+      const journalEntryId: string = posted.journalEntryId;
       await orderWastageRepo.resolve(trx, {
         id,
         disposition: input.disposition!,
@@ -449,10 +455,8 @@ export interface ResolveOrderWastageResult {
 }
 
 /**
- * A human's decision. Invariant 7/9: the settlement matcher only PROPOSES (see
- * `settlement-match.ts`) — this is the one function that actually disposes, always by a person
- * (never called by the backstop, which posts through its own path below so `auto_charged` is set
- * truthfully).
+ * A human's decision: `absorbed` or `charged`. ⛔ T-716: NOT `platform_paid` — that is refused here; only the channel settlement sets it
+ * (`settlement-resolve.ts`). Never called by the backstop, which posts through its own path below so `auto_charged` is set truthfully.
  */
 export async function resolveOrderWastage(
   tx: Tx,
@@ -461,6 +465,7 @@ export async function resolveOrderWastage(
 ): Promise<Outcome<ResolveOrderWastageResult>> {
   const run = async (trx: Tx): Promise<Outcome<ResolveOrderWastageResult>> => {
     await authorize(trx, actor, 'resolve_order_wastage', { storeId: input.storeId });
+    if (input.disposition === 'platform_paid') throw refuse('resolveOrderWastage: platform_paid is set only by a channel settlement.', PLATFORM_PAID_BY_SETTLEMENT);
     if (input.disposition === 'charged') {
       await authorize(trx, actor, 'charge_staff_for_wastage', { storeId: input.storeId });
     }
@@ -483,27 +488,24 @@ export async function resolveOrderWastage(
       allocations = storedAllocations(await orderWastageRepo.listAllocations(trx, row.id));
     }
 
-    let journalEntryId: string | null = null;
-    if (input.disposition !== 'platform_paid') {
-      // A wastage opened before this rule on a channel with no receivable: refused here (the 15-day backstop is left alone so it can still close such a row).
-      const channel = await orderWastageRepo.channelById(trx, actor.orgId, row.channelId);
-      if (channel && channel.receivableAccountCode === null) return { ok: false, reason: NOTHING_OWED };
-      const posted = await postDisposition(trx, {
-        orgId: actor.orgId,
-        storeId: row.storeId,
-        channelId: row.channelId,
-        channel: row.channel,
-        amount: money(row.amount),
-        disposition: input.disposition,
-        allocations: allocations ?? [],
-        entryDate: input.resolvedOn,
-        sourceId: row.id,
-        postedBy: actor.personId,
-        idempotencySuffix: 'resolve',
-        memoSuffix: row.reason,
-      });
-      journalEntryId = posted.journalEntryId;
-    }
+    // A wastage opened before this rule on a channel with no receivable: refused here (the 15-day backstop is left alone so it can still close such a row).
+    const channel = await orderWastageRepo.channelById(trx, actor.orgId, row.channelId);
+    if (channel && channel.receivableAccountCode === null) return { ok: false, reason: NOTHING_OWED };
+    const posted = await postDisposition(trx, {
+      orgId: actor.orgId,
+      storeId: row.storeId,
+      channelId: row.channelId,
+      channel: row.channel,
+      amount: money(row.amount),
+      disposition: input.disposition,
+      allocations: allocations ?? [],
+      entryDate: input.resolvedOn,
+      sourceId: row.id,
+      postedBy: actor.personId,
+      idempotencySuffix: 'resolve',
+      memoSuffix: row.reason,
+    });
+    const journalEntryId: string = posted.journalEntryId;
 
     await orderWastageRepo.resolve(trx, {
       id: row.id,

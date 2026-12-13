@@ -124,6 +124,11 @@ export const orderWastages = pgTable(
     disposition: text('disposition', { enum: ORDER_WASTAGE_DISPOSITIONS }),
     /** ⭐ Set the moment the 15-day backstop decides instead of a human — invariant 6. */
     autoCharged: boolean('auto_charged').notNull().default(false),
+    /**
+     * T-716 (migration 0318). true = the channel-settlement approve resolved this row `platform_paid`; a void of that settlement reopens it.
+     * false = a person decided it (every row from before the rule, whatever `settlement_id` says).
+     */
+    resolvedBySettlement: boolean('resolved_by_settlement').notNull().default(false),
     /** T-150's settlement this was matched and confirmed against, if any (§4). Provenance only —
      *  set regardless of which disposition the human ultimately chose. */
     settlementId: uuid('settlement_id').references(() => channelSettlements.id, { onDelete: 'restrict' }),

@@ -89,6 +89,10 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  resolveWastagesBySettlement:
+    'INTERNAL — T-716: `approveDay` (packages/domain/src/settlement-intake/approve.ts) calls it right after the day is booked, in the same transaction; the settlement review screen (/channel-settlements/review) calls `approveDay`. Deliberately not in the domain barrel, so no screen can mark a wastage paid by the platform (guard: tests/unit/t716-platform-paid-only-by-settlement.test.ts).',
+  reopenWastagesOfVoidedSettlement:
+    'INTERNAL — T-716: `voidChannelSettlement` (packages/domain/src/channel-settlements/index.ts) calls it in the void transaction; the settlement screen calls `voidChannelSettlement`. Not in the domain barrel.',
   assertHoldsStore:
     'INTERNAL — T-696 R9: the guard setItemTickAtStore and the other tick writers (packages/domain/src/items/ticks.ts) call inside their own transaction; the screen /items/at-store calls setItemTickAction, so it is not a screen action of its own.',
   recordSalaryAdvanceAgreement:

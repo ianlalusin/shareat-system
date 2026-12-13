@@ -5,7 +5,7 @@
  * and no money column is ever updated (the app role has UPDATE only on `superseded_by`, `is_current` and the review columns).
  * Every function takes the org and filters by it; RLS backstops (bible section 15.11). Nothing here posts to the books.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { money, type Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import {
@@ -453,6 +453,30 @@ export async function otherLinesOf(tx: Tx, orgId: string, dayLineId: string): Pr
     .from(settlementOtherLines)
     .where(and(eq(settlementOtherLines.orgId, orgId), eq(settlementOtherLines.dayLineId, dayLineId)))
     .orderBy(asc(settlementOtherLines.id));
+}
+
+/**
+ * T-716: the order compensation the platform paid, per booked settlement: the CURRENT `compensation` other lines of the settlement's day line, summed as a positive
+ * amount. A staged compensation keeps the cost sign (a credit to the store is negative), so only a negative line counts. A settlement with none is absent from the map.
+ * Read by the settlement approve (to resolve platform wastages) and by the wastage page (to show the difference).
+ */
+export async function compensationBySettlement(tx: Tx, orgId: string, settlementIds: readonly string[]): Promise<Map<string, string>> {
+  if (settlementIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ settlementId: settlementDayLines.settlementId, total: sql<string>`sum(-${settlementOtherLines.amount})::text` })
+    .from(settlementOtherLines)
+    .innerJoin(settlementDayLines, and(eq(settlementDayLines.orgId, settlementOtherLines.orgId), eq(settlementDayLines.id, settlementOtherLines.dayLineId)))
+    .where(
+      and(
+        eq(settlementOtherLines.orgId, orgId),
+        inArray(settlementDayLines.settlementId, [...settlementIds]),
+        eq(settlementOtherLines.kind, 'compensation'),
+        eq(settlementOtherLines.isCurrent, true),
+        lt(settlementOtherLines.amount, '0'),
+      ),
+    )
+    .groupBy(settlementDayLines.settlementId);
+  return new Map(rows.flatMap((r) => (r.settlementId ? [[r.settlementId, r.total] as const] : [])));
 }
 
 export interface DeductionRowRecord {

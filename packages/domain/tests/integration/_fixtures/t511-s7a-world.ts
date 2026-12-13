@@ -123,6 +123,8 @@ export interface GrabFigures {
   platformFee?: string;
   /** a magnitude: one Loan Deduction row */
   loan?: string;
+  /** T-716: a magnitude: one "Compensation - Orders" adjustment row (money IN, so the Total is positive; staged as a `compensation` other line) */
+  compensation?: string;
   /** the Transfers file's Net Total (must equal the rows' total or the day is flagged unexplained) */
   net: string;
   tag?: string;
@@ -161,6 +163,9 @@ export function grabPair(f: GrabFigures): { settlementId: string; transactions: 
   ];
   if (f.platformFee) {
     rows.push(row({ Type: 'GrabFood', Category: 'Adjustment ', Subcategory: 'Withholding Tax Remittance (non-taxable)', Total: `-${f.platformFee}`, Description: 'Withholding Tax on Gross Remittance' }));
+  }
+  if (f.compensation) {
+    rows.push(row({ Type: 'GrabFood', Category: 'Adjustment ', Subcategory: 'Compensation - Orders', Total: f.compensation, Description: 'Compensation for orders' }));
   }
   if (f.loan) rows.push(row({ Type: 'GrabFinance', Category: 'Loans', Subcategory: 'Loan Deduction', Total: `-${f.loan}` }));
   const transactions = toCsv({ headers: txHeaders, rows }, { bom: true });

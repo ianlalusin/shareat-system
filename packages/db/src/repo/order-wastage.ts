@@ -8,6 +8,7 @@
  */
 import { and, asc, eq, lt, ne, or, sql } from 'drizzle-orm';
 import { orderWastageAllocations, orderWastages } from '../../schema/order-wastage';
+import { salesDays } from '../../schema/sales-days';
 import { stores } from '../../schema/stores';
 import type { Tx } from '../client';
 import type { Decimal, Money } from '@shareat/core/money';
@@ -28,6 +29,8 @@ export interface OrderWastageRow {
   readonly status: 'open' | 'disputed' | 'resolved';
   readonly disposition: 'platform_paid' | 'absorbed' | 'charged' | null;
   readonly autoCharged: boolean;
+  /** T-716: resolved `platform_paid` by the settlement approve (false = a person decided it). */
+  readonly resolvedBySettlement: boolean;
   readonly settlementId: string | null;
   readonly journalEntryId: string | null;
   readonly openedAt: Date;
@@ -57,6 +60,7 @@ const COLUMNS = {
   status: orderWastages.status,
   disposition: orderWastages.disposition,
   autoCharged: orderWastages.autoCharged,
+  resolvedBySettlement: orderWastages.resolvedBySettlement,
   settlementId: orderWastages.settlementId,
   journalEntryId: orderWastages.journalEntryId,
   openedAt: orderWastages.openedAt,
@@ -199,6 +203,67 @@ export async function reopenAfterReversal(tx: Tx, id: string): Promise<void> {
       updatedAt: sql`now()`,
     })
     .where(eq(orderWastages.id, id));
+}
+
+/**
+ * T-716: the unresolved TRACKED wastages of one store, channel and business date, locked FOR UPDATE, oldest first. The settlement approve
+ * (domain `wastage/settlement-resolve.ts`) is the one caller; the date is the sales day's, the same key `settlement-match` uses.
+ */
+export async function openForChannelDay(tx: Tx, orgId: string, storeId: string, channelId: string, businessDate: string): Promise<OrderWastageRow[]> {
+  return (await tx
+    .select(COLUMNS)
+    .from(orderWastages)
+    .innerJoin(salesDays, eq(salesDays.id, orderWastages.salesDayId))
+    .where(
+      and(
+        eq(orderWastages.orgId, orgId),
+        eq(orderWastages.storeId, storeId),
+        eq(orderWastages.channelId, channelId),
+        eq(orderWastages.typeMode, 'tracked'),
+        ne(orderWastages.status, 'resolved'),
+        eq(salesDays.businessDate, businessDate),
+      ),
+    )
+    .orderBy(asc(orderWastages.openedAt), asc(orderWastages.id))
+    .for('update', { of: orderWastages })) as unknown as OrderWastageRow[];
+}
+
+/** T-716: the settlement approve resolves a wastage `platform_paid`, stamped with the settlement and the person who recorded it. Posts nothing. */
+export async function resolveBySettlement(tx: Tx, input: { id: string; settlementId: string; resolvedBy: string }): Promise<void> {
+  await tx
+    .update(orderWastages)
+    .set({
+      status: 'resolved',
+      disposition: 'platform_paid',
+      journalEntryId: null,
+      settlementId: input.settlementId,
+      autoCharged: false,
+      resolvedBySettlement: true,
+      resolvedAt: sql`now()`,
+      resolvedBy: input.resolvedBy,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(orderWastages.id, input.id));
+}
+
+/**
+ * T-716: a void of a settlement reopens ONLY the wastages that settlement resolved (`resolved_by_settlement`); a row a person marked before the rule keeps its
+ * settlement_id and stays resolved. Returns the reopened ids. `opened_at` is untouched, so the 15-day clock keeps running from the original date.
+ */
+export async function reopenBySettlement(tx: Tx, orgId: string, settlementId: string): Promise<{ id: string; storeId: string }[]> {
+  return tx
+    .update(orderWastages)
+    .set({
+      status: 'open',
+      disposition: null,
+      settlementId: null,
+      resolvedBySettlement: false,
+      resolvedAt: null,
+      resolvedBy: null,
+      updatedAt: sql`now()`,
+    })
+    .where(and(eq(orderWastages.orgId, orgId), eq(orderWastages.settlementId, settlementId), eq(orderWastages.resolvedBySettlement, true), eq(orderWastages.status, 'resolved')))
+    .returning({ id: orderWastages.id, storeId: orderWastages.storeId });
 }
 
 /**

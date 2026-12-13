@@ -163,33 +163,6 @@ export async function resolveOrderWastageAction(fd: FormData): Promise<void> {
   }
 }
 
-/** The settlement-match panel's "Mark paid" button — resolves `platform_paid`, posts nothing. */
-export async function confirmSettlementMatchAction(fd: FormData): Promise<void> {
-  const actor = await requireActor('/wastage');
-  const id = str(fd, 'id');
-  const storeId = str(fd, 'storeId');
-  const settlementId = str(fd, 'settlementId');
-
-  try {
-    const result = await withOrgPrincipal(actor.orgId, (tx) =>
-      resolveOrderWastage(tx, actor, {
-        wastageId: id,
-        storeId,
-        disposition: 'platform_paid',
-        settlementId,
-        resolvedOn: toBusinessDate(),
-      }),
-    );
-    if (!result.ok) return await redirectWithFlash(`/wastage/${id}`, {}, { error: result.reason });
-    revalidatePath('/wastage');
-    revalidatePath(`/wastage/${id}`);
-    return await redirectWithFlash(`/wastage/${id}`, {}, { ok: 'Marked paid by the platform. Nothing further posts here.' });
-  } catch (err) {
-    if (isRedirectSignal(err)) throw err;
-    return await redirectWithFlash(`/wastage/${id}`, {}, { error: errorMessageOf(err) });
-  }
-}
-
 export async function reverseAutoChargeAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/wastage');
   const id = str(fd, 'id');

@@ -143,7 +143,6 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             >
               <select name="disposition" defaultValue="" className="mt-1 block w-full min-h-11 rounded-[10px] border border-field-border bg-field px-4 py-2 text-sm text-ink">
                 <option value="">(reviewed channel — leave blank)</option>
-                <option value="platform_paid">Platform paid — posts nothing</option>
                 <option value="absorbed">Store absorbs — booked as wastage</option>
               </select>
             </Field>
@@ -191,10 +190,10 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
       {matches.length > 0 && (
         <Banner tone="warning">
         <section className="text-sm">
-          <h2 className="font-medium">{matches.length} possible settlement match{matches.length === 1 ? '' : 'es'}</h2>
+          <h2 className="font-medium">{matches.length} wastage{matches.length === 1 ? '' : 's'} still open after the platform&apos;s payout</h2>
           <p className="mt-1">
-            A posted channel settlement exists for the same store, channel and date as these open wastages.
-            Review each one before deciding. Nothing here is posted on its own.
+            The channel settlement for these days is booked, but its payout file shows no compensation that covers them, so they were not marked paid by the platform.
+            That is only ever done automatically from the payout file, never by hand. Decide each as store absorbs or charge staff, or wait for a later payout.
           </p>
           <ul className="mt-4 space-y-1">
             {matches.map((m) => (
@@ -235,7 +234,10 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
                   <td className="px-4 py-2">{w.channel}</td>
                   <td className="px-4 py-2 text-neutral-600 dark:text-neutral-400">{w.orderRef ?? '—'}</td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(w.amount)}</td>
-                  <td className="px-4 py-2"><Badge status={w.status} /></td>
+                  <td className="px-4 py-2">
+                    <Badge status={w.status} />
+                    {w.typeMode === 'tracked' && <span className="ml-2 text-neutral-600 dark:text-neutral-400">Waiting for the platform&apos;s payout</span>}
+                  </td>
                 </LinkRow>
               ))}
             </tbody>

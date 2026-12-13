@@ -417,7 +417,7 @@ describe('T-178 test 6 — the postings: absorbed / charged (split) / platform_p
     expect(Number(legs.find((l) => l.code === '1220')!.credit)).toBe(100);
   });
 
-  it('platform_paid posts nothing', async () => {
+  it('T-716: platform_paid is refused for a person, and nothing is written', async () => {
     const f = await fixture('post-paid');
     await raiseReceivable(f, '50.00');
     const rec = await asOrg(f.orgId, (tx) =>
@@ -426,12 +426,13 @@ describe('T-178 test 6 — the postings: absorbed / charged (split) / platform_p
         amount: '50.00', reason: 'platform actually paid', openedOn: '2026-01-10',
       }),
     );
-    const res = await asOrg(f.orgId, (tx) =>
-      resolveOrderWastage(tx, f.manager, { wastageId: rec.id, storeId: f.storeId, disposition: 'platform_paid', resolvedOn: '2026-01-11' }),
-    );
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.journalEntryId).toBeNull();
+    await expect(
+      asOrg(f.orgId, (tx) =>
+        resolveOrderWastage(tx, f.manager, { wastageId: rec.id, storeId: f.storeId, disposition: 'platform_paid', resolvedOn: '2026-01-11' }),
+      ),
+    ).rejects.toThrow(/channel settlement/);
+    const [row] = await sql<{ status: string; journal_entry_id: string | null }[]>`select status, journal_entry_id from order_wastages where id = ${rec.id}`;
+    expect([row!.status, row!.journal_entry_id]).toEqual(['open', null]);
   });
 });
 
@@ -481,7 +482,7 @@ describe('T-178 test 7 — a settlement match proposes and posts nothing until a
 // =====================================================================================
 
 describe('T-178 test 8 — end to end: settlement clears 1220, the wastage adds nothing on top', () => {
-  it('resolves platform_paid, posts nothing, and 1220 is exactly zero after the settlement alone', async () => {
+  it('T-716: a hand-recorded settlement (no payout file) clears 1220 alone and leaves the wastage open; it cannot be marked paid by hand', async () => {
     const f = await fixture('e2e-paid');
     await raiseReceivable(f, '1000.00');
     const rec = await asOrg(f.orgId, (tx) =>
@@ -499,29 +500,24 @@ describe('T-178 test 8 — end to end: settlement clears 1220, the wastage adds 
       }),
     );
 
-    const res = await asOrg(f.orgId, (tx) =>
-      resolveOrderWastage(tx, f.manager, {
-        wastageId: rec.id, storeId: f.storeId, disposition: 'platform_paid',
-        settlementId: settlement.settlementId, resolvedOn: '2026-01-13',
-      }),
-    );
-    expect(res.ok).toBe(true);
-    if (!res.ok) return;
-    expect(res.journalEntryId).toBeNull();
+    await expect(
+      asOrg(f.orgId, (tx) =>
+        resolveOrderWastage(tx, f.manager, {
+          wastageId: rec.id, storeId: f.storeId, disposition: 'platform_paid',
+          settlementId: settlement.settlementId, resolvedOn: '2026-01-13',
+        }),
+      ),
+    ).rejects.toThrow(/channel settlement/);
 
-    // ⭐ The proof: T-150's own settlement already cleared the FULL 1000 gross, and the wastage
-    // resolution added no further 1220 leg — so the channel's receivable reads exactly zero, not
-    // 1000 minus 150 minus something.
+    // ⭐ T-150's own settlement cleared the FULL 1000 gross; the wastage added no 1220 leg, so the receivable reads exactly zero.
     const [row] = await sql<{ balance: string }[]>`
       select coalesce(sum(jl.debit - jl.credit), 0)::text as balance
       from journal_lines jl join accounts a on a.id = jl.account_id
       where a.code = '1220' and jl.party_type = 'channel' and jl.party_id = ${f.channelId}`;
     expect(Number(row!.balance)).toBe(0);
 
-    const [wrow] = await sql<{ settlement_id: string; disposition: string }[]>`
-      select settlement_id, disposition from order_wastages where id = ${rec.id}`;
-    expect(wrow!.settlement_id).toBe(settlement.settlementId);
-    expect(wrow!.disposition).toBe('platform_paid');
+    const [wrow] = await sql<{ status: string; disposition: string | null }[]>`select status, disposition from order_wastages where id = ${rec.id}`;
+    expect([wrow!.status, wrow!.disposition]).toEqual(['open', null]);
   });
 });
 

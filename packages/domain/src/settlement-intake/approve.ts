@@ -24,6 +24,7 @@ import { SETTLEMENT_ADMIN_BYPASS_REASON_MIN, SETTLEMENT_ADMIN_BYPASS_RULES } fro
 import { capAuditText } from '../shared/audit-text';
 import { advisoryLocksRepo, auditLogRepo, channelSettlementsRepo, manilaToday, salesDaysRepo, settlementIntakeRepo, type Tx } from '@shareat/db';
 import { correctPlatformSales, previewChannelSettlement, recordChannelSettlement } from '../channel-settlements';
+import { resolveWastagesBySettlement } from '../wastage/settlement-resolve';
 import { carrierOfLine, dayBlockers } from './day-checks';
 import { loanCheckForDay, loanCheckViewerOf } from './loan-check';
 import { intakeRefusal, needsReasonSentence } from './refusal';
@@ -131,6 +132,9 @@ export async function approveDay(
     throw intakeRefusal('LINE_ALREADY_DECIDED', 'This day was already decided by someone else. Reload the page to see what they decided.');
   }
 
+  // T-716: the platform's compensation in this day's file resolves the channel-day's open platform wastages `platform_paid` (never a person), in this transaction.
+  const wastagesResolved = await resolveWastagesBySettlement(tx, actor, { settlementId: settled.settlementId, storeId: line.storeId, channelId: line.channelId, businessDate: line.salesDate });
+
   const stored = await channelSettlementsRepo.getById(tx, orgId, settled.settlementId);
   const source = await settlementIntakeRepo.findUploadById(tx, orgId, line.sourceUploadId);
   const chargeIds = carrier.charges?.ids ?? [];
@@ -150,6 +154,7 @@ export async function approveDay(
       readerVersion: source?.readerVersion ?? null,
       // whether a difference reason was kept on the settlement, never its text
       differenceReasonGiven: Boolean(stored?.differenceReason),
+      wastagesResolved,
     },
     source: 'web',
   });

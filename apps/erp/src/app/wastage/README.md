@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/wastage`; dynamic route segments are supplied through App Router params.
-- [actions.ts](./actions.ts) — `recordOrderWastageAction`, `disputeOrderWastageAction`, `resolveOrderWastageAction`, `confirmSettlementMatchAction`, `reverseAutoChargeAction`.
+- [actions.ts](./actions.ts) — `recordOrderWastageAction`, `disputeOrderWastageAction`, `resolveOrderWastageAction`, `reverseAutoChargeAction`. There is no action that marks a wastage paid by the platform: only the channel settlement does (T-716).
 - [page.tsx](./page.tsx) — `WastagePage`.
 - [[id]](./[id]/README.md) — Order wastage at `/wastage/[id]`. Order/channel wastage recording, dispute, settlement matching and charge reversal.
 
