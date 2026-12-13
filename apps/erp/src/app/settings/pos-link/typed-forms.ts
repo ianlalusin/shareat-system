@@ -22,3 +22,9 @@ export const POS_LINK_EDIT = defineTypedForm({
   form: 'posLink.edit',
   fields: ['posStoreId', 'posStoreName', 'salesChannelId', 'posTaxType'],
 });
+
+/** T-707: a linked store's v1 ERP settings. The record is the store id. Only the id is kept: the channel selects follow the live v1 list. */
+export const V1_ERP_EDIT = defineTypedForm({
+  form: 'v1ErpLink.edit',
+  fields: ['v1ErpStoreId'],
+});

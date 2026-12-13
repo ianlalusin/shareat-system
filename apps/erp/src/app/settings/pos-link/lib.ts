@@ -6,7 +6,7 @@
  * `/settings/sales-channels/lib.ts`.
  */
 import { moneyAccountsRepo, personsRepo, posV1Repo } from '@shareat/db';
-import { fetchPosV1PaymentMethods, fetchPosV1Stores, normalizePosV1Alias, type PosV1StoreOption } from '@shareat/domain';
+import { fetchPosV1PaymentMethods, fetchPosV1Stores, liveV1ErpReader, normalizePosV1Alias, type PosV1StoreOption } from '@shareat/domain';
 import { authorize, type Actor, can } from '@shareat/auth';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { channelsForStore, type SalesChannelAdminRow } from '../sales-channels/lib';
@@ -21,6 +21,8 @@ export interface PosLinkStoreRow {
     readonly posStoreName: string;
     readonly salesChannelId: string;
     readonly posTaxType: 'vat_inclusive' | 'vat_exclusive' | 'non_vat';
+    /** T-707: the v1 ERP's store id (Grab/Foodpanda totals are read from it), or null. */
+    readonly v1ErpStoreId: string | null;
   } | null;
   /** T-382: set when the store WAS linked and was unlinked (it is typed again; `link` is null). Who, when, why. */
   readonly unlinked: { readonly at: Date; readonly byName: string | null; readonly reason: string } | null;
@@ -57,7 +59,7 @@ export async function posLinkRows(actor: Actor, stores: readonly { id: string; n
       storeId: s.id,
       storeName: s.name,
       link: live
-        ? { posStoreId: live.posStoreId, posStoreName: live.posStoreName, salesChannelId: live.salesChannelId, posTaxType: live.posTaxType }
+        ? { posStoreId: live.posStoreId, posStoreName: live.posStoreName, salesChannelId: live.salesChannelId, posTaxType: live.posTaxType, v1ErpStoreId: live.v1ErpStoreId }
         : null,
       unlinked: l && l.unlinkedAt ? { at: l.unlinkedAt, byName: extra.byName, reason: l.unlinkReason ?? '' } : null,
       importedDays: extra.importedDays,
@@ -233,4 +235,64 @@ export async function paymentOptionRows(actor: Actor): Promise<PaymentOptionAdmi
     }
     return out;
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// T-707: the v1 ERP link - the v1 store id and which v1 channel is which v2 platform channel
+// ---------------------------------------------------------------------------------------------
+export interface V1ErpMappingRow {
+  readonly v1ChannelId: string;
+  readonly v1Name: string;
+  /** The saved v2 channel, or null. */
+  readonly saved: string | null;
+  /** What the screen pre-selects when nothing is saved: the v2 channel whose platform or name matches. Applied only on Save. */
+  readonly suggested: string | null;
+}
+
+export interface V1ErpLinkView {
+  readonly v1ErpStoreId: string | null;
+  /** The store's active NON-remitted channels: the only kind a v1 channel may map to. */
+  readonly platformChannels: readonly { id: string; name: string }[];
+  /** The v1 store's non-remitted channels (live), or the saved ones by id when v1 can't be read. Empty without a store id. */
+  readonly rows: readonly V1ErpMappingRow[];
+  /** Why the live list is missing (not set up, can't be reached), in plain words; null when it was read. */
+  readonly note: string | null;
+}
+
+const norm = (v: string | null | undefined): string => (v ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+export async function v1ErpLinkView(actor: Actor, storeId: string, v1ErpStoreId: string | null): Promise<V1ErpLinkView> {
+  const [channels, saved] = await Promise.all([
+    channelsForStore(actor, storeId),
+    withOrgPrincipal(actor.orgId, (tx) => posV1Repo.listV1ErpChannelLinks(tx, actor.orgId, storeId)),
+  ]);
+  const platformChannels = channels.filter((c) => c.isActive && !c.isRemittedDaily);
+  const savedBy = new Map(saved.map((s) => [s.v1ChannelId, s.salesChannelId]));
+  const suggest = (v1Name: string): string | null => {
+    const n = norm(v1Name);
+    if (n === '') return null;
+    const hit = platformChannels.find((c) => norm(c.platform) !== '' && n.includes(norm(c.platform))) ?? platformChannels.find((c) => norm(c.name) === n);
+    return hit?.id ?? null;
+  };
+  if (!v1ErpStoreId) return { v1ErpStoreId: null, platformChannels: platformChannels.map((c) => ({ id: c.id, name: c.name })), rows: [], note: null };
+  const asView = (rows: V1ErpMappingRow[], note: string | null): V1ErpLinkView => ({
+    v1ErpStoreId,
+    platformChannels: platformChannels.map((c) => ({ id: c.id, name: c.name })),
+    rows,
+    note,
+  });
+  const savedOnly = (): V1ErpMappingRow[] => saved.map((s) => ({ v1ChannelId: s.v1ChannelId, v1Name: s.v1ChannelId, saved: s.salesChannelId, suggested: null }));
+  const reader = liveV1ErpReader();
+  if (!reader) return asView(savedOnly(), "The v1 ERP connection isn't set up on this server, so its channels can't be listed.");
+  try {
+    const live = (await reader.storeChannels(v1ErpStoreId)).filter((c) => !c.isRemittedDaily && (c.isActive || savedBy.has(c.channelId)));
+    if (live.length === 0) return asView(savedOnly(), 'The v1 ERP store has no platform channels (check the store id).');
+    return asView(
+      live.map((c) => ({ v1ChannelId: c.channelId, v1Name: c.name, saved: savedBy.get(c.channelId) ?? null, suggested: suggest(c.name) })),
+      null,
+    );
+  } catch (err) {
+    const reason = (err as { userMessage?: unknown } | null)?.userMessage;
+    return asView(savedOnly(), `The v1 ERP channels couldn't be listed: ${typeof reason === 'string' ? reason : "it couldn't be read"}.`);
+  }
 }

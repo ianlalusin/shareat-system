@@ -8,6 +8,7 @@ import { listStores } from '../../expenses/lib';
 import {
   createPaymentOptionAction,
   linkStoreToPosAction,
+  saveV1ErpLinkAction,
   setPaymentOptionStatusAction,
   setTenderActiveAction,
   switchOnPaymentOptionAction,
@@ -15,7 +16,7 @@ import {
   updatePaymentOptionAction,
   updateTenderAction,
 } from './actions';
-import { PAYMENT_OPTION_EDIT, POS_LINK_EDIT, TENDER_EDIT } from './typed-forms';
+import { PAYMENT_OPTION_EDIT, POS_LINK_EDIT, TENDER_EDIT, V1_ERP_EDIT } from './typed-forms';
 import {
   canUnlink,
   paymentOptionRows,
@@ -23,15 +24,17 @@ import {
   posStoreOptions,
   storeTenders,
   tenderMapping,
+  v1ErpLinkView,
   type PaymentOptionAdminRow,
   type PosLinkStoreRow,
   type StoreTenders,
   type TenderAdminRow,
+  type V1ErpLinkView,
 } from './lib';
 import { Page } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, SETTINGS_V1_ERP_LINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -100,6 +103,7 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
             options={options}
             canUnlink={mayUnlink}
             tenders={await storeTenders(actor, r.storeId, r.link?.posStoreId ?? null)}
+            v1Erp={r.link ? await v1ErpLinkView(actor, r.storeId, r.link.v1ErpStoreId) : null}
             payOptions={payOptions}
             feedback={sp.store === r.storeId ? { error: sp.error, ok: sp.ok } : null}
             flash={sp}
@@ -115,6 +119,7 @@ function StoreCard({
   row,
   options,
   tenders,
+  v1Erp,
   payOptions,
   canUnlink,
   feedback,
@@ -124,6 +129,8 @@ function StoreCard({
   row: PosLinkStoreRow;
   options: { id: string; name: string }[] | null;
   tenders: StoreTenders;
+  /** T-707: the v1 ERP link of a LINKED store; null when the store is not linked. */
+  v1Erp: V1ErpLinkView | null;
   payOptions: readonly PaymentOptionAdminRow[];
   canUnlink: boolean;
   feedback: { error?: string; ok?: string } | null;
@@ -293,6 +300,8 @@ function StoreCard({
           </div>
         )}
 
+      {v1Erp && <V1ErpSection storeId={row.storeId} storeName={row.storeName} v={v1Erp} flash={flash} actorId={actorId} />}
+
       {row.unlinked && !link && (
         <p className="text-xs text-neutral-500 dark:text-neutral-400">
           Unlinked on {formatBusinessDateTime(row.unlinked.at, { dateStyle: 'long' })} by {row.unlinked.byName ?? 'someone'}: {row.unlinked.reason}
@@ -308,6 +317,67 @@ function StoreCard({
       <TendersSection storeId={row.storeId} storeName={row.storeName} linked={!!link} t={tenders} options={payOptions} flash={flash} actorId={actorId} />
       </div>
     </details>
+  );
+}
+
+/**
+ * T-707: a linked store's v1 ERP settings - where its typed Grab/Foodpanda daily totals are read from (read-only) when its day is imported.
+ * One record, one Edit, one Save. The v1 ERP store id comes first; once it is saved, a table lists that v1 store's platform channels, each with a
+ * select of this store's platform channels (the likely match is pre-selected, but nothing is saved until Save). Same capability as the POS link.
+ */
+function V1ErpSection({ storeId, storeName, v, flash, actorId }: { storeId: string; storeName: string; v: V1ErpLinkView; flash: FlashFields; actorId: string }) {
+  const nameOf = new Map(v.platformChannels.map((c) => [c.id, c.name]));
+  const summary = [
+    { label: 'v1 ERP store id', value: v.v1ErpStoreId ?? '' },
+    ...v.rows.filter((r) => r.saved).map((r) => ({ label: r.v1Name, value: nameOf.get(r.saved ?? '') ?? 'A retired channel' })),
+  ];
+  return (
+    <div className="space-y-2">
+      <h3 className="font-medium">Grab and Foodpanda totals from the old ERP</h3>
+      <EditableRecord
+        action={saveV1ErpLinkAction}
+        label={`${storeName} old ERP link`}
+        hidden={{ storeId, storeName, currentV1ErpStoreId: v.v1ErpStoreId ?? '' }}
+        typed={typedFor(flash, V1_ERP_EDIT, storeId, actorId)}
+        summary={summary}
+        rules={SETTINGS_V1_ERP_LINK_RULES}
+      >
+        <FormGrid>
+          <Field label="Old ERP store id" rule={SETTINGS_V1_ERP_LINK_RULES.v1ErpStoreId} hint="Copied from the old ERP. Leave it blank to stop pulling Grab and Foodpanda totals. Save it first, then its channels are listed here.">
+            <Input {...nativeAttrs(SETTINGS_V1_ERP_LINK_RULES.v1ErpStoreId)} defaultValue={v.v1ErpStoreId ?? ''} autoComplete="off" className="w-full" />
+          </Field>
+        </FormGrid>
+        {v.note && <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">{v.note}</p>}
+        {v.rows.length > 0 && (
+          <Table label="Old ERP channels" card={{ title: 'Old ERP channel', subtitle: 'Channel here', keys: [] }}>
+            <thead>
+              <tr>
+                <Th>Old ERP channel</Th>
+                <Th>Channel here</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {v.rows.map((r) => (
+                <tr key={r.v1ChannelId}>
+                  <Td className="font-medium">{r.v1Name}</Td>
+                  <Td>
+                    <input type="hidden" name="v1ChannelId" value={r.v1ChannelId} />
+                    <Select name="salesChannelId" defaultValue={r.saved ?? r.suggested ?? ''} aria-label={`${r.v1Name} goes to`} className="w-full">
+                      <option value="">Not pulled</option>
+                      {v.platformChannels.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+      </EditableRecord>
+    </div>
   );
 }
 
