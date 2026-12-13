@@ -100,6 +100,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('set_channel_payout', 'money', 'high', 'store', 'sales_channels', 'T-350'),
   def('set_customer_status', 'customer', 'normal', 'org', 'customers', 'T-391'),
   def('customer.price_list_set', 'customer', 'normal', 'org', 'customers', 'T-713'),
+  def('customer.retired', 'customer', 'normal', 'org', 'customers', 'T-715'),
+  def('customer.reactivated', 'customer', 'normal', 'org', 'customers', 'T-715'),
   def('change_item_base_unit', 'stock', 'normal', 'org', 'items', 'T-391'),
   def('set_item_purchase_unit', 'stock', 'normal', 'org', 'items', 'T-391'),
   def('rename_item', 'stock', 'normal', 'org', 'items', 'T-391'),
@@ -113,6 +115,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('item.merged', 'stock', 'normal', 'org', 'items', 'T-502'),
   def('item_pricing.set', 'stock', 'normal', 'org', 'item_pricing', 'T-638'),
   def('price_list.default_set', 'settings', 'normal', 'org', 'price_lists', 'T-649'),
+  def('price_list.renamed', 'settings', 'normal', 'org', 'price_lists', 'T-718'),
   def('item.imported', 'stock', 'normal', 'org', 'items', 'T-502'),
   def('expense_subcategory.created', 'settings', 'normal', 'org', 'expense_subcategories', 'T-502'),
   def('expense_subcategory.renamed', 'settings', 'normal', 'org', 'expense_subcategories', 'T-502'),
@@ -126,6 +129,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-464: retired writer - every staff code is allocated now, none is typed - so it is reserved (no caller); rows already logged keep their labels.
   def('set_staff_code', 'security', 'high', 'store', 'employments', 'T-391', { viewers: 'admin', reserved: true }),
   def('link_store_to_pos', 'settings', 'normal', 'store', 'pos_v1_store_links', 'T-375'),
+  // T-707: an admin saved a store's v1 ERP store id and its channel mapping (dotted: new). Entity = the store's POS link row.
+  def('v1_erp_link.saved', 'settings', 'normal', 'store', 'pos_v1_store_links', 'T-707'),
   def('unlink_store_from_pos', 'settings', 'normal', 'store', 'pos_v1_store_links', 'T-382'),
   // T-424 S5: registering a POS v2 tablet as an ERP terminal person (dotted: new, never in 0197's copy list).
   def('pos_terminal_link.provision', 'settings', 'high', 'store', 'pos_terminal_links', 'T-424'),

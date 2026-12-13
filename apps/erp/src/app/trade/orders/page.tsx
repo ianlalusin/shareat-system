@@ -3,7 +3,8 @@ import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '../../../lib/page-access';
 import { createOrderAction } from './actions';
 import { NewOrderForm } from './NewOrderForm';
-import { orderFormData, orderRegister, peso, today, tradeStoresFor } from './lib';
+import { orderFormData, orderRegister, peso, today, tradeStoresFor, withOrgPrincipal } from './lib';
+import { can } from '@shareat/auth';
 import { StoreNotAvailable } from '../../../lib/page-access';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
@@ -48,7 +49,12 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
     );
   }
 
-  const [orders, form] = await Promise.all([orderRegister(actor.orgId, storeId), orderFormData(actor.orgId, stores.map((s) => s.id))]);
+  const [orders, form, canEditPriceList] = await Promise.all([
+    orderRegister(actor.orgId, storeId),
+    orderFormData(actor.orgId, stores.map((s) => s.id)),
+    // T-719: the "item missing" footer links to the price list only for someone who can edit it (the same gate as the customer profile's list picker).
+    withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {})),
+  ]);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   // T-645: customer, document reference, and both ends of the route.
   const q = readQ(sp.q);
@@ -93,6 +99,8 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
             items={form.items}
             wholesaleItemIds={form.wholesaleItemIds}
             quotes={form.quotes}
+            appliedLists={form.appliedLists}
+            canEditPriceList={canEditPriceList}
             branchPrices={form.branchPrices}
             today={today()}
           />

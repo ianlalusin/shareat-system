@@ -5,7 +5,7 @@
  * and another on `ApSupplierPlain` (DEF-075). Here it is summed from `1210` by party from day one,
  * so there is never a column for T-131 (AR) to have to remove.
  */
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import type { Decimal, Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { SafeInsert } from './numeric-input';
@@ -209,30 +209,91 @@ export async function balanceOf(tx: Tx, orgId: string, customerId: string): Prom
   return Number(row?.balance ?? 0).toFixed(2);
 }
 
-/** Every customer's balance in one query — the register's N+1 guard. */
-export async function balancesByCustomer(
-  tx: Tx,
-  orgId: string,
-  /** T-435: only these stores' lines. Omitted = org-wide (the posting paths); the register always passes it. */
-  storeIds?: readonly string[],
-): Promise<Map<string, string>> {
+/** T-715. Draft trade orders still open for one customer (the retire confirm says how many remain). All stores: a draft belongs to whoever holds it. */
+export async function draftOrderCount(tx: Tx, orgId: string, customerId: string): Promise<number> {
+  const [row] = (await tx.execute(sql`
+    select count(*)::int as n from trade_orders where org_id = ${orgId} and customer_id = ${customerId} and status = 'draft'
+  `)) as unknown as { n: number }[];
+  return Number(row?.n ?? 0);
+}
+
+/** T-715. How the customers register can be ordered. `name` is the default. */
+export const CUSTOMER_SORTS = ['name', 'owed', 'orders', 'last_order', 'newest'] as const;
+export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
+
+/** What the register shows beside a customer, at the viewer's own stores. */
+export interface CustomerStats {
+  /** What the customer owes (1210), summed from the ledger. */
+  balance: string;
+  /** Trade orders that are not void. A draft counts: it is an order somebody started. */
+  orderCount: number;
+  /** Date of the latest such order (YYYY-MM-DD), or null when there is none. */
+  lastOrderDate: string | null;
+}
+
+/**
+ * T-715. Owed, order count and last order date for EVERY customer in ONE query, limited to the viewer's stores the way `balancesByCustomer` is
+ * (a stats row exists for every customer, zero where nothing is booked). Two grouped sub-selects joined to `customers`: no per-customer query.
+ * Void orders are left out. The date is the order date, not the day it was typed in.
+ */
+export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<Map<string, CustomerStats>> {
+  const inStores = (col: ReturnType<typeof sql>) => (storeIds.length === 0 ? sql`false` : sql`${col} in (${storeList(storeIds)})`);
   const rows = (await tx.execute(sql`
-    select jl.party_id as customer_id, coalesce(sum(jl.debit - jl.credit), 0)::text as balance
-    from journal_lines jl
-    join journal_entries je on je.id = jl.entry_id
-    join accounts a on a.id = jl.account_id
-    where je.org_id = ${orgId}
-      and jl.party_type = ${PARTY_TYPE}
-      and a.code = ${AR_CONTROL_CODE}
-      and je.status <> 'draft'
-      ${storeIds ? sql`and ${(storeIds.length === 0 ? sql`false` : sql`jl.store_id in (${storeList(storeIds)})`)}` : sql``}
-    group by jl.party_id
-  `)) as unknown as Record<string, string>[];
-  const map = new Map<string, string>();
+    select c.id as customer_id,
+           coalesce(b.balance, 0)::text as balance,
+           coalesce(o.orders, 0)::int as orders,
+           o.last_order::text as last_order
+    from customers c
+    left join (
+      select jl.party_id, sum(jl.debit - jl.credit) as balance
+      from journal_lines jl
+      join journal_entries je on je.id = jl.entry_id
+      join accounts a on a.id = jl.account_id
+      where je.org_id = ${orgId}
+        and jl.party_type = ${PARTY_TYPE}
+        and a.code = ${AR_CONTROL_CODE}
+        and je.status <> 'draft'
+        and ${inStores(sql`jl.store_id`)}
+      group by jl.party_id
+    ) b on b.party_id = c.id::text
+    left join (
+      select t.customer_id, count(*) as orders, max(t.order_date) as last_order
+      from trade_orders t
+      where t.org_id = ${orgId}
+        and t.status <> 'void'
+        and ${inStores(sql`t.store_id`)}
+      group by t.customer_id
+    ) o on o.customer_id = c.id
+    where c.org_id = ${orgId}
+  `)) as unknown as Record<string, string | number | null>[];
+  const map = new Map<string, CustomerStats>();
   for (const r of rows) {
-    map.set(String(r.customer_id ?? r.customerId), Number(r.balance ?? 0).toFixed(2));
+    map.set(String(r.customer_id), {
+      balance: Number(r.balance ?? 0).toFixed(2),
+      orderCount: Number(r.orders ?? 0),
+      lastOrderDate: r.last_order ? String(r.last_order) : null,
+    });
   }
   return map;
+}
+
+/**
+ * T-715. Order a register. A pure function so one definition serves the page and the test. Ties always fall back to the name, so the order is stable.
+ * `owed`: most first. `orders`: most first. `last_order`: newest first, customers with no order last. `newest`: most recently added first.
+ */
+export function sortRegister<T extends { name: string; createdAt: Date } & CustomerStats>(rows: readonly T[], sort: CustomerSort): T[] {
+  const byName = (a: T, b: T) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
+  const cents = (r: T) => Math.round(Number(r.balance) * 100);
+  const lastOrder = (a: T, b: T) =>
+    !a.lastOrderDate ? (b.lastOrderDate ? 1 : 0) : !b.lastOrderDate ? -1 : b.lastOrderDate.localeCompare(a.lastOrderDate); // ISO dates: text order is date order
+  const key: Record<CustomerSort, (a: T, b: T) => number> = {
+    name: byName,
+    owed: (a, b) => cents(b) - cents(a),
+    orders: (a, b) => b.orderCount - a.orderCount,
+    last_order: lastOrder,
+    newest: (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  };
+  return [...rows].sort((a, b) => key[sort](a, b) || byName(a, b));
 }
 
 // -------------------------------------------------------------------------------------
@@ -275,6 +336,17 @@ export async function insertPriceList(
 ): Promise<{ id: string }> {
   const [row] = await tx.insert(priceLists).values(input).returning({ id: priceLists.id });
   return row!;
+}
+
+/** T-718. A list of this org holding exactly this name (any state), other than `exceptId` - the `price_lists_org_name_key` unique index, asked first so the refusal can be a sentence. */
+export async function priceListNameTaken(tx: Tx, orgId: string, name: string, exceptId: string): Promise<boolean> {
+  const rows = await tx.select({ id: priceLists.id }).from(priceLists).where(and(eq(priceLists.orgId, orgId), eq(priceLists.name, name), ne(priceLists.id, exceptId))).limit(1);
+  return rows.length > 0;
+}
+
+/** T-718. Change a price list's name. The caller has already read the list and checked the name. */
+export async function renamePriceList(tx: Tx, orgId: string, id: string, name: string): Promise<void> {
+  await tx.update(priceLists).set({ name, updatedAt: sql`now()` }).where(and(eq(priceLists.orgId, orgId), eq(priceLists.id, id)));
 }
 
 export async function listPriceLists(

@@ -6,6 +6,8 @@ import { CUSTOMER_GROUPS } from '@shareat/db/schema';
 import { requirePageAccess, StoreNotAvailable } from '../../lib/page-access';
 import { createCustomerAction, reconcileCustomerAction } from './actions';
 import {
+  CUSTOMER_SORTS,
+  CUSTOMER_SORT_LABEL,
   GROUP_LABEL,
   TREATMENT_LABEL,
   TREATMENT_TONE,
@@ -14,15 +16,18 @@ import {
   arStoresFor,
   otherOrgs,
   peso,
+  sortRegister,
   today,
+  type CustomerSort,
 } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
+import { FILTER_CHIP, FILTER_CHIP_ON } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { matchesQuery, readQ } from '@/lib/search';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
+import { Badge, Button, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
 
 export const metadata = { title: 'Customers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -31,6 +36,10 @@ interface SearchParams {
   error?: string;
   ok?: string;
   q?: string;
+  /** T-715: `active` (default), `retired` or `all`. */
+  status?: string;
+  /** T-715: one of CUSTOMER_SORTS; `name` when absent or unknown. */
+  sort?: string;
 }
 
 export default async function CustomersPage({
@@ -56,8 +65,28 @@ export default async function CustomersPage({
   const defaultList = priceLists.find((l) => l.isDefault); // T-649: a customer with no list is priced from this one
   // T-645: the customer record carries no email, TIN or code, so: name, contact no., address, group.
   const q = readQ(sp.q);
-  const all = customers;
-  const shown = all.filter((c) => matchesQuery(q, c.name, c.contactNo, c.address, GROUP_LABEL[c.customerGroup] ?? c.customerGroup));
+  // T-715: the URL holds the choice; an unknown word falls back to the default rather than erroring.
+  const status = sp.status === 'retired' || sp.status === 'all' ? sp.status : 'active';
+  const sort: CustomerSort = (CUSTOMER_SORTS as readonly string[]).includes(sp.sort ?? '') ? (sp.sort as CustomerSort) : 'name';
+  const isRetired = (c: { status: string }) => c.status !== 'active';
+  const counts = { active: customers.filter((c) => !isRetired(c)).length, retired: customers.filter(isRetired).length, all: customers.length };
+  const all = customers.filter((c) => (status === 'all' ? true : status === 'retired' ? isRetired(c) : !isRetired(c)));
+  const shown = sortRegister(
+    all.filter((c) => matchesQuery(q, c.name, c.contactNo, c.address, GROUP_LABEL[c.customerGroup] ?? c.customerGroup)),
+    sort,
+  );
+  /** A link to this page with some of the choices changed (the others, and the search, are kept). */
+  const hrefWith = (over: { status?: string; sort?: string; q?: string }) => {
+    const u = new URLSearchParams();
+    const st = over.status ?? status;
+    const so = over.sort ?? sort;
+    if (st !== 'active') u.set('status', st);
+    if (so !== 'name') u.set('sort', so);
+    const sq = over.q ?? q;
+    if (sq) u.set('q', sq);
+    const qs = u.toString();
+    return qs ? `/customers?${qs}` : '/customers';
+  };
 
   return (
     <Page density="table">
@@ -75,22 +104,49 @@ export default async function CustomersPage({
 
       <FlashBanner flash={sp} />
 
-      <FilterRow submitLabel="Search">
+      <nav aria-label="Which customers" className="flex flex-wrap gap-2 text-sm">
+        {(
+          [
+            ['active', 'Active'],
+            ['retired', 'Retired'],
+            ['all', 'All'],
+          ] as const
+        ).map(([value, label]) => (
+          <Link key={value} href={hrefWith({ status: value })} aria-current={status === value ? 'page' : undefined} className={status === value ? FILTER_CHIP_ON : FILTER_CHIP}>
+            {label} ({counts[value]})
+          </Link>
+        ))}
+      </nav>
+
+      <FilterRow submitLabel="Apply">
+        <input type="hidden" name="status" value={status} />
         <SearchBox q={q} placeholder="Name, contact no., address…" />
+        <label className="flex min-w-0 flex-col gap-2">
+          <span className="text-sm text-neutral-600 dark:text-neutral-400">Sort by</span>
+          <Select name="sort" defaultValue={sort} aria-label="Sort by">
+            {CUSTOMER_SORTS.map((k) => (
+              <option key={k} value={k}>
+                {CUSTOMER_SORT_LABEL[k]}
+              </option>
+            ))}
+          </Select>
+        </label>
       </FilterRow>
       <SearchCount q={q} shown={shown.length} total={all.length} />
 
       {q && all.length > 0 && shown.length === 0 ? (
-        <NoMatches q={q} clearHref="/customers" />
+        <NoMatches q={q} clearHref={hrefWith({ q: '' })} />
       ) : shown.length > 0 ? (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <table aria-label="Customers" className="w-full min-w-[900px] border-collapse text-sm">
+          <table aria-label="Customers" className="w-full min-w-[1000px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                <th className="px-4 py-2 font-medium">Customer</th>
-                <th className="px-4 py-2 font-medium">Treatment</th>
+                <th className="px-4 py-2 font-medium">Name</th>
+                <th className="px-4 py-2 font-medium">Type</th>
                 <th className="px-4 py-2 font-medium">Price list</th>
-                <th className="px-4 py-2 text-right font-medium">Owes</th>
+                <th className="px-4 py-2 text-right font-medium">Owed</th>
+                <th className="px-4 py-2 text-right font-medium">Orders</th>
+                <th className="px-4 py-2 font-medium">Last order</th>
                 <th className="px-4 py-2 font-medium">Confirmed owing nothing</th>
               </tr>
             </thead>
@@ -98,9 +154,7 @@ export default async function CustomersPage({
               {shown.map((c) => (
                 <LinkRow
                   key={c.id}
-                  className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${
-                    c.status === 'active' ? '' : 'opacity-60'
-                  }`}
+                  className="border-b border-neutral-100 last:border-0 dark:border-neutral-900"
                 >
                   <td className="px-4 py-2">
                     {/* ⭐ T-226 — the register listed a balance and led nowhere, so `1210` could be
@@ -108,6 +162,7 @@ export default async function CustomersPage({
                     <RowLink href={`/customers/${c.id}`} className="hover:no-underline">
                       {c.name}
                     </RowLink>
+                    {c.status !== 'active' && <Badge tone="closed" label="Retired" className="ml-2" />}
                     <div className="text-xs text-neutral-500 dark:text-neutral-400">
                       {GROUP_LABEL[c.customerGroup] ?? c.customerGroup}
                       {c.contactNo && ` · ${c.contactNo}`}
@@ -138,6 +193,8 @@ export default async function CustomersPage({
                         : 'No price list: rates are typed per order'}
                   </td>
                   <td className="px-4 py-2 text-right font-mono tabular-nums">{peso(c.balance)}</td>
+                  <td className="px-4 py-2 text-right tabular-nums">{c.orderCount}</td>
+                  <td className="px-4 py-2 text-xs">{c.lastOrderDate ? formatBusinessDayLong(c.lastOrderDate) : 'No orders yet'}</td>
                   <td className="px-4 py-2 text-xs">
                     {c.reconciledAsOf ? (
                       formatBusinessDayLong(c.reconciledAsOf)
@@ -164,7 +221,7 @@ export default async function CustomersPage({
           </table>
         </div>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No customers recorded.</p>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">{status === 'retired' ? 'No retired customers.' : 'No customers recorded.'}</p>
       )}
 
       <p className="text-xs text-neutral-500 dark:text-neutral-500">

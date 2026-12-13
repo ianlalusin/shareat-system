@@ -27,6 +27,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { journalEntries } from './journal';
@@ -74,6 +75,8 @@ export const posV1StoreLinks = pgTable(
       .references(() => salesChannels.id, { onDelete: 'restrict' }),
     /** Copied by the admin from POS's store settings (V9). `vat_exclusive` is refused at import. */
     posTaxType: text('pos_tax_type', { enum: POS_V1_TAX_TYPES }).notNull(),
+    /** T-707 (0318): the v1 ERP's own store id (not the POS id), where the typed Grab/Foodpanda totals are read from. NULL = no pull. */
+    v1ErpStoreId: text('v1_erp_store_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by')
       .notNull()
@@ -93,6 +96,7 @@ export const posV1StoreLinks = pgTable(
     unique('pos_v1_store_links_pos_store_id_unique').on(t.posStoreId),
     index('pos_v1_store_links_org_idx').on(t.orgId),
     check('pos_v1_store_links_pos_tax_type_check', sql`${t.posTaxType} in ('vat_inclusive', 'vat_exclusive', 'non_vat')`),
+    // T-707 (0318): partial unique index pos_v1_store_links_v1_erp_store_id_unique (v1_erp_store_id) WHERE NOT NULL, and a not-blank check, hand-added.
     check('pos_v1_store_links_pos_store_id_not_blank_check', sql`btrim(${t.posStoreId}) <> ''`),
     check('pos_v1_store_links_pos_store_name_not_blank_check', sql`btrim(${t.posStoreName}) <> ''`),
     check(
@@ -370,5 +374,33 @@ export const salesDayPosCorrections = pgTable(
       foreignColumns: [posV1DayFeeds.orgId, posV1DayFeeds.id],
       name: 'sales_day_pos_corrections_to_feed_id_same_org_fk',
     }).onDelete('restrict'),
+  ],
+);
+
+/**
+ * T-707 (migration 0318) - which v1 ERP sales channel is which v2 NON-remitted channel of a store. The day import reads the v1 ERP's
+ * `salesChannelBreakdown[v1_channel_id]` and writes it as the v2 platform row. Configuration only. Same-org composite FKs, RLS and the
+ * grants (SELECT, INSERT, DELETE: a save replaces the store's set) are hand-added in 0318; unique (store_id, v1_channel_id).
+ */
+export const v1ErpChannelLinks = pgTable(
+  'v1_erp_channel_links',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    storeId: uuid('store_id').notNull(),
+    v1ChannelId: text('v1_channel_id').notNull(),
+    salesChannelId: uuid('sales_channel_id').notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('v1_erp_channel_links_store_v1_channel_unique').on(t.storeId, t.v1ChannelId),
+    index('v1_erp_channel_links_org_idx').on(t.orgId),
+    check('v1_erp_channel_links_v1_channel_id_not_blank_check', sql`btrim(${t.v1ChannelId}) <> ''`),
+    foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'v1_erp_channel_links_store_id_same_org_fk' }).onDelete('restrict'),
+    foreignKey({ columns: [t.orgId, t.salesChannelId], foreignColumns: [salesChannels.orgId, salesChannels.id], name: 'v1_erp_channel_links_sales_channel_id_same_org_fk' }).onDelete('restrict'),
+    foreignKey({ columns: [t.orgId, t.createdBy], foreignColumns: [persons.orgId, persons.id], name: 'v1_erp_channel_links_created_by_same_org_fk' }).onDelete('restrict'),
   ],
 );

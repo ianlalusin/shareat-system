@@ -81,6 +81,8 @@ const ROWS: Record<string, Row> = {
   'settings.linkStoreToPos.salesChannelId': { ok: 'chan-1', bad: [[BLANK, POS_CHANNEL]], blank: POS_CHANNEL },
   'settings.linkStoreToPos.posTaxType': { ok: 'vat', bad: [[BLANK, POS_TAX]], blank: POS_TAX },
   'settings.unlinkStoreFromPos.reason': { ok: 'Moved to a new POS', bad: [[BLANK, UNLINK], ['q'.repeat(501), UNLINK]], blank: UNLINK },
+  // T-707: optional (blank stops the pull); only the length is judged here, saveV1ErpLink judges the rest.
+  'settings.saveV1ErpLink.v1ErpStoreId': { ok: 'b9DzsnPbr1BUnY88lyT4', bad: [['x'.repeat(201), 'The old ERP store id must be at most 200 characters.']] },
   'settings.setSalesChannelPlatformCode.platform': { ok: 'grab', bad: [['amazon', 'Choose Grab, Foodpanda, or none.']] },
   'settings.setSalesChannelPlatformCode.code': { ok: 'AB12', bad: [['--', PCODE], ['not a code!', PCODE]] },
   // T-512 (T-511 S5c, 6 Nov 2026): the business-rule change form. The value's bounds are per rule (the registry) and are judged by setBusinessRule, not here.

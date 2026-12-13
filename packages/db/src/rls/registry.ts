@@ -1181,6 +1181,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'Which store is which POS store is an org’s own configuration; a franchisee must not see another’s POS ids.',
   },
+  v1_erp_channel_links: {
+    scope: 'org_column',
+    reason: 'Which v1 ERP channel is which v2 platform channel of an org’s own store (T-707); one franchisee must not see another’s mapping.',
+  },
   pos_terminal_links: {
     scope: 'org_column',
     reason: 'Which POS v2 tablet is which terminal person at an org’s own store; one franchisee must not see another’s tablets.',

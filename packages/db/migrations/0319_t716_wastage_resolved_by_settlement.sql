@@ -1,4 +1,4 @@
--- 0318 - T-716: a platform-paid wastage is resolved ONLY by the channel settlement. Hand-authored per ADR-012 s5.
+-- 0319 - T-716: a platform-paid wastage is resolved ONLY by the channel settlement. Hand-authored per ADR-012 s5.
 -- Journal idx 318; `when` = 0317's (1813462307084) + 1 x 86400000 = 1813548707084.
 --
 -- WHY. Ian, 13 Dec 2026, after a manager marked a Foodpanda wastage "paid by platform" by hand: "manager must not be able to do it it must be

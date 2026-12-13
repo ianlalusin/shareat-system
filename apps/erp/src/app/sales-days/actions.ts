@@ -13,7 +13,7 @@
  * could claim to be anyone. **The segregation only became real when this line changed.**
  */
 import {
-  assertFieldRules, createSalesDay, editSalesDay, importSalesDay, postPosCorrection, recheckPosDay, recheckRecentDays, reimportSalesDay,
+  assertFieldRules, createSalesDay, type PlatformPullResult, editSalesDay, importSalesDay, postPosCorrection, recheckPosDay, recheckRecentDays, reimportSalesDay,
   submitSalesDay, verifySalesDay, voidSalesDay,
 } from '@shareat/domain';
 import { logger } from '@shareat/core/logger';
@@ -137,12 +137,20 @@ export async function createSalesDayAction(formData: FormData): Promise<void> {
  * a refusal back to the new-day page with its sentence. Everything else (the link, the fetch, the derivation, the
  * block) is `importSalesDay`'s.
  */
+/** T-707: the line about the v1 ERP's Grab/Foodpanda totals, shown beside the POS import's own result. Nothing when the pull is off for the store. */
+function platformFlash(platform: PlatformPullResult | undefined): { ok: string } | undefined {
+  if (!platform) return undefined;
+  // Always an ok banner: the POS import saved. A pull that did not work is said in it, not as a refused action.
+  return { ok: platform.status === 'failed' ? `The day was imported from POS. ${platform.message}` : platform.message };
+}
+
 export async function importSalesDayAction(formData: FormData): Promise<void> {
   const actor = await requireActor();
   const storeId = str(formData, 'storeId');
   const nav = carryNav(formData);
 
   let dayId: string;
+  let platform: PlatformPullResult | undefined;
   try {
     if (!storeId) throw new Error('Choose a store.');
     const result = await withOrgPrincipal(actor.orgId, async (tx) => {
@@ -152,6 +160,7 @@ export async function importSalesDayAction(formData: FormData): Promise<void> {
       return importSalesDay(tx, actor, { storeId, businessDate: str(formData, 'businessDate') });
     });
     dayId = result.id;
+    platform = result.platform;
   } catch (err) {
     return await redirectWithFlash('/sales-days/new', nav, { error: errorMessage(err) });
   }
@@ -162,7 +171,7 @@ export async function importSalesDayAction(formData: FormData): Promise<void> {
   } catch (err) {
     logger.error({ storeId, businessDate: str(formData, 'businessDate'), err: err instanceof Error ? err.message : String(err) }, 'importSalesDayAction: the prior-days recheck failed');
   }
-  return await redirectWithFlash(`/sales-days/${dayId}`, nav);
+  return await redirectWithFlash(`/sales-days/${dayId}`, nav, platformFlash(platform));
 }
 
 /**
@@ -218,12 +227,13 @@ export async function reimportSalesDayAction(formData: FormData): Promise<void> 
   const actor = await requireActor();
   const id = str(formData, 'salesDayId');
   const nav = carryNav(formData);
+  let platform: PlatformPullResult | undefined;
   try {
-    await withOrgPrincipal(actor.orgId, (tx) => reimportSalesDay(tx, actor, { salesDayId: id }));
+    platform = (await withOrgPrincipal(actor.orgId, (tx) => reimportSalesDay(tx, actor, { salesDayId: id }))).platform;
   } catch (err) {
     return await redirectWithFlash(`/sales-days/${id}`, nav, { error: errorMessage(err) });
   }
-  return await redirectWithFlash(`/sales-days/${id}`, nav);
+  return await redirectWithFlash(`/sales-days/${id}`, nav, platformFlash(platform));
 }
 
 /**

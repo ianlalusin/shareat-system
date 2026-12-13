@@ -136,6 +136,11 @@ export const SETTINGS_POS_UNLINK_RULES = defineFieldRules('settings.unlinkStoreF
   reason: { label: 'The reason', kind: 'text', max: 500, requires: 'Say why this store is being unlinked, in under 500 characters.' },
 });
 
+/** /settings/pos-link (T-707), a linked store's v1 ERP store id: optional (blank stops the Grab/Foodpanda pull), at most 200 characters; `saveV1ErpLink` judges the rest. */
+export const SETTINGS_V1_ERP_LINK_RULES = defineFieldRules('settings.saveV1ErpLink', {
+  v1ErpStoreId: { label: 'The old ERP store id', optional: true, kind: 'text', plainText: true, max: 200 },
+});
+
 /** /settings/payment-options (T-629): the master list's name (1-40) and cash-or-wallet choice. The same set the form shows live and `createPaymentOption` judges. */
 export const SETTINGS_PAYMENT_OPTION_RULES = defineFieldRules('settings.paymentOption', {
   name: { label: 'The payment option name', kind: 'text', plainText: true, max: 40, requires: 'Give the payment option a name of at most 40 characters.' },

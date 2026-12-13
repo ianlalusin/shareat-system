@@ -287,8 +287,8 @@ export const settlementOtherLines = pgTable(
      */
     officialDocument: text('official_document'),
     /**
-     * T-716 (0318): the platform's reference of the order this line is about (Grab Short Order ID, Foodpanda Order Code; normalised). Kept ONLY on a compensation, cancelled_order or
-     * chargeback line: it is how a platform-paid wastage is matched per order. NULL for every other line and for a line staged before 0318. 1 to 40 characters when present.
+     * T-716 (0319): the platform's reference of the order this line is about (Grab Short Order ID, Foodpanda Order Code; normalised). Kept ONLY on a compensation, cancelled_order or
+     * chargeback line: it is how a platform-paid wastage is matched per order. NULL for every other line and for a line staged before 0319. 1 to 40 characters when present.
      */
     orderRef: text('order_ref'),
     isCurrent: boolean('is_current').notNull().default(true),

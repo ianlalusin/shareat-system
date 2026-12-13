@@ -55,6 +55,11 @@ export interface RecordChargeInput {
   notes?: string | null;
   /** DEF-158: the reason for going over the customer's credit limit, if it applies. */
   creditOverrideReason?: string | null;
+  /**
+   * T-715. Set ONLY by `dispatchTradeOrder`: the order was started while the customer was active, and retiring a customer must not strand it.
+   * A new sale to a retired customer is stopped earlier, by `createTradeOrder`. Absent = a retired customer cannot be charged.
+   */
+  billsExistingOrder?: boolean;
 }
 
 /**
@@ -138,7 +143,7 @@ async function loadChargeSubject(
 ): Promise<{ customer: CustomerRow; totalAmount: Money }> {
   const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
   if (!customer) throw new Error(`recordCharge: customer ${input.customerId} does not exist.`);
-  if (customer.status !== 'active') {
+  if (customer.status !== 'active' && !input.billsExistingOrder) {
     throw new Error(`recordCharge: ${customer.name} is ${customer.status}, not active.`);
   }
   const totalAmount = parseMoneyInput(input.totalAmount, 'recordCharge: the charge amount', 'The charge amount');

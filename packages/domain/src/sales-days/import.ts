@@ -31,6 +31,8 @@ import {
 } from '../pos/v1-feed';
 import { deriveSalesDay, POS_V1_VAT_EXCLUSIVE_SENTENCE } from '../pos/v1-derive';
 import { assertCanOpenDay, safeHumanDate } from './create-block';
+import { liveV1ErpReader, type V1ErpReader } from '../pos/v1-erp-feed';
+import { applyV1Platform, loadV1PullSetup, readV1Day, type PlatformPullResult } from './v1-platform-pull';
 
 /** The last business date the v1 day feed may book into this ERP. Fixed by Ian's ruling, bible row 452 (b): not a business setting. */
 export const V1_DAY_FEED_LAST_DATE = '2026-12-31';
@@ -48,6 +50,11 @@ export const V1_DAY_FEED_STOPPED_SENTENCE =
 export interface ImportFetchers {
   readonly sales: PosV1DayFetcher;
   readonly soldItems: PosV1DayFetcher;
+  /**
+   * T-707: the v1 ERP reader for the typed Grab/Foodpanda totals. `undefined` = the live reader (null when its key path is unset, so the pull is off);
+   * `null` = off. A test injects a fake.
+   */
+  readonly v1Erp?: V1ErpReader | null;
 }
 
 const LIVE_FETCHERS: ImportFetchers = { sales: fetchPosV1Day, soldItems: fetchPosV1Day };
@@ -68,7 +75,7 @@ export interface ImportSalesDayInput {
 }
 
 /** What an `ifAbsent` import answers: the day it made, the day that was already there, or POS having no sales for the date. */
-export type ImportSalesDayOutcome = { id: string; skipped?: true } | { notFound: true };
+export type ImportSalesDayOutcome = { id: string; skipped?: true; platform?: PlatformPullResult } | { notFound: true };
 
 export function importSalesDay(
   tx: Tx,
@@ -81,7 +88,7 @@ export function importSalesDay(
   actor: Actor,
   input: ImportSalesDayInput & { readonly ifAbsent?: false },
   fetchers?: ImportFetchers,
-): Promise<{ id: string }>;
+): Promise<{ id: string; platform?: PlatformPullResult }>;
 /** A non-literal `ifAbsent: boolean` may answer either shape. */
 export function importSalesDay(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetchers?: ImportFetchers): Promise<ImportSalesDayOutcome>;
 export async function importSalesDay(
@@ -105,7 +112,7 @@ export async function reimportSalesDay(
   actor: Actor,
   input: { readonly salesDayId: string },
   fetchers: ImportFetchers = LIVE_FETCHERS,
-): Promise<{ id: string }> {
+): Promise<{ id: string; platform?: PlatformPullResult }> {
   const day = await salesDaysRepo.getById(tx, actor.orgId, input.salesDayId);
   if (!day) {
     const raw = 'reimportSalesDay: no such sales day in this org';
@@ -115,7 +122,7 @@ export async function reimportSalesDay(
   // A denied actor gets the very same sentence as a missing day (DEF-546's pattern).
   try {
     // No `ifAbsent` here, so the answer is always a day id.
-    return (await runImport(tx, actor, { storeId: day.storeId, businessDate: day.businessDate }, fetchers)) as { id: string };
+    return (await runImport(tx, actor, { storeId: day.storeId, businessDate: day.businessDate }, fetchers)) as { id: string; platform?: PlatformPullResult };
   } catch (err) {
     if (err instanceof AuthorizationError) {
       const uniform = new AuthorizationError(`reimportSalesDay: ${err.message}`, 'submit_sales_day', DAY_OUT_OF_REACH);
@@ -224,6 +231,9 @@ async function runImport(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetch
 
   // The fetch: no row lock is held across HTTP (T-373 R2). Both kinds, captured together (R1).
   const fetched = await fetchBoth(fetchers, link.posStoreId, input.businessDate, when);
+  // T-707: the v1 ERP's typed platform totals, read now (holding no lock) and written below after the POS part. Never fails the import.
+  const v1Setup = await loadV1PullSetup(tx, orgId, link, input.storeId, fetchers.v1Erp === undefined ? liveV1ErpReader() : fetchers.v1Erp);
+  const v1Read = v1Setup ? await readV1Day(v1Setup.reader, v1Setup.v1StoreId, input.businessDate) : null;
   // One instant, taken as the responses arrive: the feed rows' `fetched_at` and the day's `pos_sourced_at`.
 
   // T-382 R5: lock order is store, then day. The store `FOR KEY SHARE` conflicts with a link or unlink (`FOR UPDATE`),
@@ -345,7 +355,8 @@ async function runImport(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetch
         source: input.source,
       });
     }
-    return { id };
+    const platform = v1Setup && v1Read ? await applyV1Platform(tx, actor, { id, storeId: input.storeId, businessDate: input.businessDate, status: 'open', source: 'pos_v1_day_feed' }, v1Setup.channels, v1Read) : undefined;
+    return platform ? { id, platform } : { id };
   }
 
   // Re-import of an open or submitted feed day: the figures, the REMITTED channel row and the tender rows follow
@@ -384,7 +395,8 @@ async function runImport(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetch
     // The ERP screen is this function's only caller today (the `editSalesDay` precedent).
     source: 'web',
   });
-  return { id: liveDay.id };
+  const platform = v1Setup && v1Read ? await applyV1Platform(tx, actor, { id: liveDay.id, storeId: input.storeId, businessDate: input.businessDate, status: liveDay.status, source: liveDay.source }, v1Setup.channels, v1Read) : undefined;
+  return platform ? { id: liveDay.id, platform } : { id: liveDay.id };
 }
 
 /** True when POS's sales answer says it has sales for the date (`found: true`). */

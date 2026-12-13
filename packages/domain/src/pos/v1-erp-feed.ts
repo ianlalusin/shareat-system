@@ -1,0 +1,144 @@
+/**
+ * T-707 - the v1 ERP's typed platform totals (Grab, Foodpanda), read READ-ONLY from the v1 ERP's Firestore.
+ *
+ * Ian (13 Dec 2026): "grab and foodpanda sales goes to erpv1 how can that be copied too by same button? So we can replay all sales from v1 apps
+ * to v2". Ruling, option A: the live ERP reads the v1 ERP's Firestore with a service-account key (Datastore Viewer role only) whose PATH is
+ * `V1_ERP_FIRESTORE_KEY_PATH`. Absent = the feature is off and the POS import is exactly what it was.
+ *
+ * What v1 keeps (verified in the v1 ERP): per store per day `stores/{v1StoreId}/salesDays/{YYYY-MM-DD}` with `salesChannelBreakdown` (typed
+ * pesos per v1 channel id, or null) and `noSalesChannelIds` (channels marked "no sales" that day); the store doc `stores/{v1StoreId}` lists
+ * `salesChannels: [{channelId, name, isActive, isRemittedDaily?}]`. The legacy `grabSales` / `foodpandaSales` fields are always null: ignored.
+ *
+ * ⛔ Read-only: this file only ever calls `.get()`. ⛔ The key file's contents are never logged, thrown or returned.
+ * The interface exists so every test injects a fake reader; no test touches Firestore.
+ */
+import { readFileSync } from 'node:fs';
+import { env } from '@shareat/core/env';
+import { RefusalError } from '../shared/refusal';
+
+/** One v1 channel of a v1 store. */
+export interface V1ErpChannel {
+  readonly channelId: string;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly isRemittedDaily: boolean;
+}
+
+/** One v1 day's typed platform figures. `breakdown` is keyed by v1 channel id; `noSales` lists the channels marked "no sales". */
+export interface V1ErpSalesDay {
+  readonly breakdown: Record<string, number | null>;
+  readonly noSales: string[];
+}
+
+export interface V1ErpReader {
+  /** The v1 day, or null when v1 has no document for that store and date. Throws `V1ErpUnavailableError` when v1 cannot be read. */
+  salesDay(v1StoreId: string, businessDate: string): Promise<V1ErpSalesDay | null>;
+  /** The v1 store's channels (empty when the store doc has none). Throws `V1ErpUnavailableError` when v1 cannot be read. */
+  storeChannels(v1StoreId: string): Promise<V1ErpChannel[]>;
+}
+
+/** v1 could not be read: not set up, the key was refused, or the network failed. `userMessage` is a plain reason for the screen. */
+export class V1ErpUnavailableError extends RefusalError {
+  constructor(raw: string, reason: string) {
+    super(raw, reason);
+    this.name = 'V1ErpUnavailableError';
+  }
+}
+
+/** v1's Firebase project (NOT the POS project). The id is public; the key is not. */
+const V1_ERP_PROJECT_ID = 'studio-7300228488-a394e';
+const APP_NAME = 'v1-erp-reader';
+const READ_TIMEOUT_MS = 15_000;
+
+/** Why a read failed, in words a person can act on. Never includes a message that could carry the key. */
+function plainReason(err: unknown): string {
+  const code = String((err as { code?: unknown } | null)?.code ?? '');
+  if (code === '7' || /permission/i.test(code) || /PERMISSION_DENIED/.test(String((err as Error | null)?.message ?? ''))) {
+    return 'the v1 ERP refused the read (permission)';
+  }
+  if (err instanceof V1ErpUnavailableError) return err.userMessage;
+  return "the v1 ERP couldn't be reached";
+}
+
+function withTimeout<T>(p: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new V1ErpUnavailableError('v1 ERP read timed out', 'the v1 ERP did not answer in time')), READ_TIMEOUT_MS);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
+}
+
+type FirestoreLike = {
+  doc(path: string): { get(): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }> };
+};
+
+let cached: { path: string; db: FirestoreLike } | null = null;
+
+async function firestore(keyPath: string): Promise<FirestoreLike> {
+  if (cached && cached.path === keyPath) return cached.db;
+  const { getApps, initializeApp, cert, getApp } = await import('firebase-admin/app');
+  const { getFirestore } = await import('firebase-admin/firestore');
+  let app = getApps().find((a) => a.name === APP_NAME);
+  if (!app) {
+    let json: Record<string, unknown>;
+    try {
+      json = JSON.parse(readFileSync(keyPath, 'utf8')) as Record<string, unknown>;
+    } catch {
+      // Never echo the file's content or the parse error (it can quote the file).
+      throw new V1ErpUnavailableError('v1 ERP key file unreadable', "the v1 ERP key file can't be read on this server");
+    }
+    app = initializeApp({ credential: cert(json as never), projectId: V1_ERP_PROJECT_ID }, APP_NAME);
+  } else {
+    app = getApp(APP_NAME);
+  }
+  const db = getFirestore(app) as unknown as FirestoreLike;
+  cached = { path: keyPath, db };
+  return db;
+}
+
+function asNumberOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** The live reader, or null when `V1_ERP_FIRESTORE_KEY_PATH` is unset (the feature is off). */
+export function liveV1ErpReader(): V1ErpReader | null {
+  const keyPath = env().V1_ERP_FIRESTORE_KEY_PATH;
+  if (!keyPath) return null;
+  const read = async (path: string) => {
+    try {
+      const db = await firestore(keyPath);
+      return await withTimeout(db.doc(path).get());
+    } catch (err) {
+      if (err instanceof V1ErpUnavailableError) throw err;
+      throw new V1ErpUnavailableError(`v1 ERP read of ${path} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
+    }
+  };
+  return {
+    async salesDay(v1StoreId, businessDate) {
+      const snap = await read(`stores/${v1StoreId}/salesDays/${businessDate}`);
+      if (!snap.exists) return null;
+      const data = snap.data() ?? {};
+      const raw = (data.salesChannelBreakdown ?? {}) as Record<string, unknown>;
+      const breakdown: Record<string, number | null> = {};
+      for (const [k, v] of Object.entries(raw)) breakdown[k] = asNumberOrNull(v);
+      const noSales = Array.isArray(data.noSalesChannelIds) ? data.noSalesChannelIds.filter((x): x is string => typeof x === 'string') : [];
+      return { breakdown, noSales };
+    },
+    async storeChannels(v1StoreId) {
+      const snap = await read(`stores/${v1StoreId}`);
+      const list = snap.exists ? (snap.data()?.salesChannels as unknown) : undefined;
+      if (!Array.isArray(list)) return [];
+      const out: V1ErpChannel[] = [];
+      for (const c of list as Record<string, unknown>[]) {
+        if (typeof c?.channelId !== 'string' || c.channelId === '') continue;
+        out.push({
+          channelId: c.channelId,
+          name: typeof c.name === 'string' ? c.name : c.channelId,
+          isActive: c.isActive !== false,
+          isRemittedDaily: c.isRemittedDaily === true,
+        });
+      }
+      return out;
+    },
+  };
+}
