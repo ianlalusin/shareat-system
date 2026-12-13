@@ -117,6 +117,11 @@ const serverSchema = z.object({
    */
   POS_API_URL: blankAsAbsent(),
   POS_API_KEY: blankAsAbsent(),
+  /**
+   * T-707. PATH to a Firebase service-account JSON for the v1 ERP's Firestore project (read-only role: Datastore Viewer). The day import reads the
+   * v1 ERP's typed Grab/Foodpanda daily totals with it. A PATH, never the key itself. Absent = the pull is off and the POS import is unchanged.
+   */
+  V1_ERP_FIRESTORE_KEY_PATH: blankAsAbsent(),
 
   /**
    * T-640. The MASTER KEY that encrypts the AI provider keys a super admin types on Settings > AI hub (AES-256-GCM): 32 random bytes as 64 hex characters or as

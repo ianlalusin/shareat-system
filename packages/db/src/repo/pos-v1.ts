@@ -16,6 +16,7 @@ import {
   paymentOptions,
   posV1StoreLinks,
   salesDayPosCorrections,
+  v1ErpChannelLinks,
   tenders,
   type PaymentOptionStatus,
   type PosV1FeedKind,
@@ -37,6 +38,8 @@ export interface PosV1StoreLinkRow {
   readonly posStoreName: string;
   readonly salesChannelId: string;
   readonly posTaxType: PosV1TaxType;
+  /** T-707: the v1 ERP's own store id, or null (no Grab/Foodpanda pull). */
+  readonly v1ErpStoreId: string | null;
   readonly createdAt: Date;
   readonly createdBy: string;
   readonly updatedAt: Date | null;
@@ -55,6 +58,7 @@ const linkColumns = {
   posStoreName: posV1StoreLinks.posStoreName,
   salesChannelId: posV1StoreLinks.salesChannelId,
   posTaxType: posV1StoreLinks.posTaxType,
+  v1ErpStoreId: posV1StoreLinks.v1ErpStoreId,
   createdAt: posV1StoreLinks.createdAt,
   createdBy: posV1StoreLinks.createdBy,
   updatedAt: posV1StoreLinks.updatedAt,
@@ -833,4 +837,61 @@ export async function countTendersOfOption(tx: Tx, orgId: string, paymentOptionI
     .from(tenders)
     .where(and(eq(tenders.orgId, orgId), eq(tenders.paymentOptionId, paymentOptionId)));
   return { total: row?.total ?? 0, active: row?.active ?? 0 };
+}
+
+// ---------------------------------------------------------------------------------------------
+// T-707 (0318): the v1 ERP store id on the link, and the v1 ERP channel -> v2 platform channel mapping
+// ---------------------------------------------------------------------------------------------
+/**
+ * Sets (or clears, with null) the LIVE link's v1 ERP store id. Deliberately leaves `updated_at` alone: that stamp is what an import
+ * compares to see "the link changed during the fetch", and this setting changes nothing the POS import reads.
+ */
+export async function setV1ErpStoreId(tx: Tx, orgId: string, storeId: string, v1ErpStoreId: string | null): Promise<void> {
+  await tx
+    .update(posV1StoreLinks)
+    .set({ v1ErpStoreId })
+    .where(and(eq(posV1StoreLinks.orgId, orgId), eq(posV1StoreLinks.storeId, storeId), isNull(posV1StoreLinks.unlinkedAt)));
+}
+
+/** Who else holds this v1 ERP store id (the partial unique index sees it across orgs; RLS shows only this org's). */
+export async function getLinkByV1ErpStoreId(tx: Tx, orgId: string, v1ErpStoreId: string): Promise<PosV1StoreLinkRow | undefined> {
+  const [row] = await tx
+    .select(linkColumns)
+    .from(posV1StoreLinks)
+    .where(and(eq(posV1StoreLinks.orgId, orgId), eq(posV1StoreLinks.v1ErpStoreId, v1ErpStoreId)))
+    .limit(1);
+  return row;
+}
+
+export interface V1ErpChannelLinkRow {
+  readonly id: string;
+  readonly storeId: string;
+  readonly v1ChannelId: string;
+  readonly salesChannelId: string;
+}
+
+export async function listV1ErpChannelLinks(tx: Tx, orgId: string, storeId: string): Promise<V1ErpChannelLinkRow[]> {
+  return tx
+    .select({
+      id: v1ErpChannelLinks.id,
+      storeId: v1ErpChannelLinks.storeId,
+      v1ChannelId: v1ErpChannelLinks.v1ChannelId,
+      salesChannelId: v1ErpChannelLinks.salesChannelId,
+    })
+    .from(v1ErpChannelLinks)
+    .where(and(eq(v1ErpChannelLinks.orgId, orgId), eq(v1ErpChannelLinks.storeId, storeId)))
+    .orderBy(asc(v1ErpChannelLinks.v1ChannelId));
+}
+
+/** A save replaces the store's whole mapping: delete the store's rows, insert the given ones. */
+export async function replaceV1ErpChannelLinks(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  createdBy: string,
+  rows: readonly { readonly v1ChannelId: string; readonly salesChannelId: string }[],
+): Promise<void> {
+  await tx.delete(v1ErpChannelLinks).where(and(eq(v1ErpChannelLinks.orgId, orgId), eq(v1ErpChannelLinks.storeId, storeId)));
+  if (rows.length === 0) return;
+  await tx.insert(v1ErpChannelLinks).values(rows.map((r) => ({ orgId, storeId, v1ChannelId: r.v1ChannelId, salesChannelId: r.salesChannelId, createdBy })));
 }

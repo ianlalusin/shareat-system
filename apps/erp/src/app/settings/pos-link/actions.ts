@@ -14,6 +14,7 @@ import {
   assertFieldRules,
   createPaymentOption,
   linkStoreToPos,
+  saveV1ErpLink,
   setPaymentOptionStatus,
   setTenderActive,
   switchOnPaymentOption,
@@ -27,7 +28,7 @@ import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
 import { keepTyping } from '../../../lib/keep-typing';
 import { posStoreOptions, withOrgPrincipal } from './lib';
-import { PAYMENT_OPTION_EDIT, POS_LINK_EDIT, TENDER_EDIT } from './typed-forms';
+import { PAYMENT_OPTION_EDIT, POS_LINK_EDIT, TENDER_EDIT, V1_ERP_EDIT } from './typed-forms';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
 
@@ -92,6 +93,40 @@ export async function linkStoreToPosAction(fd: FormData): Promise<void> {
   }
   revalidatePath('/settings/pos-link');
   return await redirectWithFlash('/settings/pos-link', storeId ? { store: storeId } : {}, { ok: `${storeName || 'The store'} is linked to POS.` }, { anchor: anchorOf(storeId) });
+}
+
+/**
+ * T-707: save a linked store's v1 ERP store id and its channel mapping, one Save. `saveV1ErpLink` authorizes first and owns every sentence.
+ * The table rows post `v1ChannelId` and `salesChannelId` pairs in order (a blank select = unmapped). When the id was CHANGED the old channel list no longer applies, so the
+ * mapping is saved empty and the screen offers the new id's channels next.
+ */
+export async function saveV1ErpLinkAction(fd: FormData): Promise<void> {
+  const actor = await requireActor('/settings/pos-link');
+  const storeId = str(fd, 'storeId');
+  const storeName = str(fd, 'storeName');
+  try {
+    const newId = str(fd, 'v1ErpStoreId');
+    const channels: { v1ChannelId: string; salesChannelId: string }[] = [];
+    if (newId === str(fd, 'currentV1ErpStoreId')) {
+      // Row i of the table posts its v1 channel id and its select side by side, so the two lists line up (blank select = not pulled).
+      const v1Ids = fd.getAll('v1ChannelId');
+      const targets = fd.getAll('salesChannelId');
+      v1Ids.forEach((v1, i) => {
+        const target = targets[i];
+        if (typeof v1 === 'string' && typeof target === 'string' && target.trim() !== '') channels.push({ v1ChannelId: v1.trim(), salesChannelId: target.trim() });
+      });
+    }
+    await withOrgPrincipal(actor.orgId, (tx) => saveV1ErpLink(tx, actor, { storeId, v1ErpStoreId: newId === '' ? null : newId, channels }));
+  } catch (err) {
+    return await redirectWithFlash(
+      '/settings/pos-link',
+      storeId ? { store: storeId } : {},
+      { error: errorMessage(err), typed: keepTyping(fd, V1_ERP_EDIT, storeId, { actorId: actor.personId }) },
+      { anchor: anchorOf(storeId) },
+    );
+  }
+  revalidatePath('/settings/pos-link');
+  return await redirectWithFlash('/settings/pos-link', storeId ? { store: storeId } : {}, { ok: `${storeName || 'The store'}'s v1 ERP link is saved.` }, { anchor: anchorOf(storeId) });
 }
 
 // ---------------------------------------------------------------------------------------------

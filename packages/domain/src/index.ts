@@ -121,6 +121,8 @@ export * from './pos/receipt-bridge-scrub';
 // T-375 S1 - the POS v1 day feed: the bridge fetchers and the store link.
 export * from './pos/v1-feed';
 export * from './pos/store-link';
+export * from './pos/v1-erp-feed';
+export * from './pos/v1-erp-link';
 // T-424 S5 - register a POS v2 tablet as an ERP terminal person (the manager-approval bucket owner).
 export * from './pos/terminal-link';
 export * from './pos/payment-options';

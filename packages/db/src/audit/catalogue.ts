@@ -125,6 +125,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-464: retired writer - every staff code is allocated now, none is typed - so it is reserved (no caller); rows already logged keep their labels.
   def('set_staff_code', 'security', 'high', 'store', 'employments', 'T-391', { viewers: 'admin', reserved: true }),
   def('link_store_to_pos', 'settings', 'normal', 'store', 'pos_v1_store_links', 'T-375'),
+  // T-707: an admin saved a store's v1 ERP store id and its channel mapping (dotted: new). Entity = the store's POS link row.
+  def('v1_erp_link.saved', 'settings', 'normal', 'store', 'pos_v1_store_links', 'T-707'),
   def('unlink_store_from_pos', 'settings', 'normal', 'store', 'pos_v1_store_links', 'T-382'),
   // T-424 S5: registering a POS v2 tablet as an ERP terminal person (dotted: new, never in 0197's copy list).
   def('pos_terminal_link.provision', 'settings', 'high', 'store', 'pos_terminal_links', 'T-424'),
