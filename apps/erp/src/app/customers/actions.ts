@@ -30,6 +30,8 @@ import type { CustomerGroup, PricingMode } from '@shareat/db/schema';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
+import { keepTyping } from '@/lib/keep-typing';
+import { CUSTOMER_PRICE_LIST } from './typed-forms';
 import { errorMessage } from '@/lib/constraint-messages';
 import { can, verifyAdminApproval } from '@shareat/auth';
 import { loadDestructiveTarget, recordApproval } from '@/lib/destructive';
@@ -407,7 +409,7 @@ export async function setCustomerPriceListAction(formData: FormData): Promise<vo
   try {
     await withOrgPrincipal(actor.orgId, (tx) => setCustomerPriceList(tx, actor, { customerId, priceListId: str(formData, 'priceListId') || null }));
   } catch (err) {
-    return await redirectWithFlash(`/customers/${customerId}`, {}, { error: errorMessage(err) });
+    return await redirectWithFlash(`/customers/${customerId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, CUSTOMER_PRICE_LIST, customerId, { actorId: actor.personId }) });
   }
   return await redirectWithFlash(`/customers/${customerId}`, {}, { ok: 'Price list saved. New trade orders for this customer use it for their default rates.' });
 }

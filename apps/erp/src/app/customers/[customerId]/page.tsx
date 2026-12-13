@@ -41,6 +41,8 @@ import {
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { CUSTOMER_PRICE_LIST } from '../typed-forms';
 import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, RowAction, RowLink, FormModal, Select } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
@@ -231,17 +233,17 @@ export default async function CustomerDetailPage({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span className="font-medium">Price list</span>
         {ownList ? (
-          <Link href={`/customers/price-lists/${ownList.id}`} className="underline underline-offset-4">{ownList.name}</Link>
+          <Link href={`/customers/price-lists/${ownList.id}`} className={NAV_LINK}>{ownList.name}</Link>
         ) : defaultList ? (
           <span>
             Default list:{' '}
-            <Link href={`/customers/price-lists/${defaultList.id}`} className="underline underline-offset-4">{defaultList.name}</Link>
+            <Link href={`/customers/price-lists/${defaultList.id}`} className={NAV_LINK}>{defaultList.name}</Link>
           </span>
         ) : (
           <span className="text-neutral-600 dark:text-neutral-400">No price list &mdash; rates are typed on each order</span>
         )}
         {canEditPriceList && (
-          <EditableRecord action={setCustomerPriceListAction} label={`price list of ${customer.name}`} hidden={{ customerId }} typed={null}>
+          <EditableRecord action={setCustomerPriceListAction} label={`price list of ${customer.name}`} hidden={{ customerId }} typed={typedFor(sp, CUSTOMER_PRICE_LIST, customerId, actor.personId)}>
             <Select name="priceListId" defaultValue={customer.priceListId ?? ''} aria-label="Price list" className="w-full">
               <option value="">Use the default list{defaultList ? ` (${defaultList.name})` : ''}</option>
               {ownList && !lists.some((l) => l.id === ownList.id) && (
