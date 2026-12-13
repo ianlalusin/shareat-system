@@ -16,6 +16,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import {
+  advisoryLocksRepo,
   attendanceAdjustmentsRepo,
   attendanceDaysRepo,
   attendancePunchesRepo,
@@ -148,6 +149,12 @@ async function overlapAtOtherStore(
 export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<AttendanceDayRow> {
   const employment = await employmentRepo.getEmployment(tx, input.employmentId);
   if (!employment) throw new AdjudicationError(`No employment ${input.employmentId}`);
+
+  // ⭐ T-712 B: serialise this PERSON's SHIFT DAY across every store BEFORE any read below (the frozen check, the punches, and above all the other-store overlap read). Without it
+  // two days for one person at two stores, adjudicated at the same instant, each read the other's still-uncommitted row, both pass, and both are credited. The later caller
+  // queues here until the earlier commits, then reads its committed day (READ COMMITTED takes a fresh snapshot per statement). LOCK ORDER: this is the FIRST lock in the
+  // adjudicate path; the leave lock (436001) inside reconcileLeaveWithWorkedDay comes after it. A caller adjudicating several days of one person in one tx must go in ascending shift-day order.
+  await advisoryLocksRepo.lockPersonShiftDay(tx, employment.orgId, employment.personId, input.shiftDay);
 
   const existing = await attendanceDaysRepo.findDay(tx, {
     employmentId: input.employmentId,
