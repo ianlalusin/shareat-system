@@ -4,7 +4,7 @@ import { openCountSessionAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Button, DataTable, DialogActions, EmptyState, FlashBanner, FormGrid, FormModal, Field, Input, Tabs, statusTone } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
+import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_COUNT_OPEN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -41,7 +41,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/counts', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -118,7 +118,6 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
       {locations.length === 0 && <p className="text-sm text-warning-ink">This store has no active rooms yet.</p>}
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/counts" params={{ tab }} />
       <Tabs
         basePath="/inventory/counts"
         params={{ store: storeId }}

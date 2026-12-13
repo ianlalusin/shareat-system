@@ -64,10 +64,10 @@ describe('T-435 S1 payroll - case 1: no run_payroll, no payroll screen', () => {
 });
 
 describe('T-435 S1 payroll - case 2: one store\'s payroll admin sees that store only', () => {
-  it('P1 /payroll: the picker lists S1 only; E1 and 650.00 render; E2, 720.00 and S2 are nowhere (M2: listStores)', async () => {
+  it('P1 /payroll: S1 is the viewing store (T-711: no picker); E1 and 650.00 render; E2, 720.00 and S2 are nowhere (M2: listStores)', async () => {
     const w = await world();
     const html = await render(payrollPage, w.P1);
-    expectPresent(html, 'P1 /payroll', M.s1Name, M.e1Name, M.e1Rate);
+    expectPresent(html, 'P1 /payroll', w.s1, M.e1Name, M.e1Rate);
     expectAbsent(html, 'P1 /payroll', M.s2Name, M.e2Name, M.e2Rate, w.s2);
   });
 });
@@ -128,10 +128,10 @@ describe('T-435 S1 payroll - case 7: 13th-month', () => {
     expectNotAvailable(html, 'P1 13th-month S2');
     expectAbsent(html, 'P1 13th-month S2', M.s2Name, M.e2Name);
   });
-  it('P1 /payroll/thirteenth-month: the picker lists S1 only', async () => {
+  it('P1 /payroll/thirteenth-month: S1 is the viewing store (T-711: no picker)', async () => {
     const w = await world();
     const html = await render(thirteenthPage, w.P1);
-    expectPresent(html, 'P1 13th-month', M.s1Name);
+    expectPresent(html, 'P1 13th-month', w.s1);
     expectAbsent(html, 'P1 13th-month', M.s2Name, M.e2Name);
   });
   it('runsFor / payoutsFor (P1, S2 run) throw (M7: drop that loader gate)', async () => {
@@ -160,10 +160,10 @@ describe('T-435 S1 payroll - case 8: separations', () => {
 });
 
 describe('T-435 S1 payroll - case 9: an admin of every store sees every store (M9)', () => {
-  it('A /payroll: S1 and S2 are both offered', async () => {
+  it('A /payroll: S1 is the default viewing store (T-711: the top bar switches; no picker on the page)', async () => {
     const w = await world();
     const html = await render(payrollPage, w.A);
-    expectPresent(html, 'A /payroll', M.s1Name, M.s2Name);
+    expectPresent(html, 'A /payroll', w.s1);
   });
   it('A /payroll?store=<S2>: E2 and 720.00 render under S2', async () => {
     const w = await world();

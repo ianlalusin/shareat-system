@@ -1,5 +1,6 @@
 // busiest-first: exempt (grid of identical lane cards; their order is the sort order). (T-683)
 import Link from 'next/link';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { NAV_LINK } from '@/components/action-link';
 import type { LaneHealthReport, QuarantineView } from '@shareat/domain';
 import { LANE_HEALTH } from '@shareat/domain';
@@ -7,10 +8,9 @@ import { requirePageAccess } from '@/lib/page-access';
 import { discardEventAction, retryEventAction } from './actions';
 import { ago, listStores, loadHealth, loadQuarantine, rawJson, when } from './lib';
 import { Page } from '@/components/shell/Page';
-import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, Field, FlashBanner, Input, Select } from '@/components/ui';
+import { Button, Field, FlashBanner, Input } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_DISCARD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -52,7 +52,7 @@ export default async function LanePage({
   if (refusal) return refusal;
 
   const stores = await listStores(actor.orgId);
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
 
   if (!storeId) {
     return (
@@ -80,22 +80,6 @@ export default async function LanePage({
           through. Nothing is lost: every one can be recovered.
         </PageDescription>
       </div>
-
-      {/* ── Store picker. A GET form, so the URL stays shareable. ────────────────────── */}
-      {stores.length > 1 && (
-        <FilterRow>
-          <label htmlFor="store" className="text-sm text-neutral-600 dark:text-neutral-400">
-            Store
-          </label>
-          <Select id="store" name="store" defaultValue={storeId}>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </FilterRow>
-      )}
 
       <FlashBanner flash={sp} />
 

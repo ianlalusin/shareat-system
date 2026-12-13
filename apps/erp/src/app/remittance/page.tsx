@@ -15,7 +15,6 @@ import {
   STATE_LABEL,
   cashCustodyFindings,
   cashierAccounts,
-  defaultStoreFor,
   endDays,
   officeAccounts,
   openVarianceCountForOrg,
@@ -34,7 +33,7 @@ import { CASH_POLICY_EDIT } from './typed-forms';
 import { splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { AttentionDisclosure, Badge, Button, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, StorePicker, type DataColumn } from '@/components/ui';
+import { AttentionDisclosure, Badge, Button, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -54,8 +53,8 @@ export default async function RemittancePage({
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/remittance', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores } = scope;
-  const storeId = sp.store || (await defaultStoreFor(actor, stores.map((s) => s.id))) || scope.storeId;
+  const { actor } = scope;
+  const storeId = scope.storeId; // T-711: ?store= or the top bar's store (storePageScope reads both)
   // The org-wide "more at other stores" count is for a viewer who is not store-limited; a store-limited manager sees only their own.
   const orgWide = (await listStoreIds(actor, '/remittance')) === undefined;
 
@@ -153,8 +152,6 @@ export default async function RemittancePage({
       }
     >
       <FlashBanner flash={sp} />
-
-      <StorePicker stores={stores.map((s) => ({ id: s.id, name: `${s.name} (${s.code})` }))} currentId={storeId} basePath="/remittance" />
 
       {/*
         ⭐ T-152 — the ceiling, the cadence, and DEF-082's float.

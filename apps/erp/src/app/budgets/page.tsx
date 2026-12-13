@@ -1,5 +1,6 @@
 // busiest-first: exempt (field grid inside a row, not a split of cards). (T-683)
 import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { viewingStoreId } from '@/lib/viewing-store';
 import Link from 'next/link';
 import { REISSUE_INTERVALS } from '@shareat/db/schema';
 import { compare, money, toCentavos, ZERO } from '@shareat/core/money';
@@ -81,7 +82,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
   // T-577: only stores where the viewer holds manage_expense_budgets (org-wide roles: all). A forged ?store= for another store falls back to the first allowed one.
   const storeIds = await withOrgPrincipal(orgId, (tx) => heldStoreIdsOrAll(tx, actor, ['manage_expense_budgets']));
   const stores = (await listStores(orgId)).filter((s) => !storeIds || storeIds.includes(s.id));
-  const storeId = sp.store && stores.some((s) => s.id === sp.store) ? sp.store : (stores[0]?.id ?? '');
+  const storeId = (await viewingStoreId(sp.store, stores)) ?? ''; // T-711: ?store= or the top bar's store
   const periods = periodOptions();
   const periodKey = sp.period && /^\d{6}$/.test(sp.period) ? sp.period : currentPeriodKey();
 
@@ -126,16 +127,7 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
         <>
           <section className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
             <FilterRow>
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Store</span>
-                <Select name="store" defaultValue={storeId}>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
+              <input type="hidden" name="store" value={storeId} />
               <label className="flex flex-col gap-1">
                 <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Period</span>
                 <Select name="period" defaultValue={periodKey}>

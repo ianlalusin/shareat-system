@@ -1,4 +1,5 @@
 import { requirePageAccess } from '../../../lib/page-access';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { addShiftDays, toShiftDay } from '@shareat/domain';
 import { addLeaveTypeAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
 import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
@@ -76,7 +77,7 @@ export default async function AttendanceSettingsPage({
   if (refusal) return refusal;
 
   const stores = await listStores(actor.orgId);
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4" title="Attendance & payroll settings" description={DESCRIPTION}>
@@ -91,22 +92,6 @@ export default async function AttendanceSettingsPage({
 
   return (
     <Page density="table" title="Attendance & payroll settings" description={DESCRIPTION}>
-
-      <form className="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className={LABEL}>Store</span>
-          <Select name="store" defaultValue={storeId} className="w-full">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <Button type="submit" variant="secondary">
-          Switch
-        </Button>
-      </form>
 
       <FlashBanner flash={sp} />
 

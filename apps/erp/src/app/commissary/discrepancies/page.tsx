@@ -9,7 +9,7 @@ import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { ACTION_LINK } from '@/components/action-link';
-import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, Input, Select, SwitchField } from '@/components/ui';
+import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, Input, SwitchField } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -78,16 +78,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
       <FlashBanner flash={sp} />
 
       <FilterRow className="mt-4">
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <SwitchField name="all" value="1" defaultOn={includeResolved} label="Include resolved" />
       </FilterRow>
 

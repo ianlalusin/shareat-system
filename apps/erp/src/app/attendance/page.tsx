@@ -17,7 +17,7 @@ import type { LeaveRow } from '@shareat/domain';
 import { NAV_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Button, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, Button, FlashBanner, Input, LinkRow, NumTd, RowLink, Table, Td, Th } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Attendance review — Shareat System' };
@@ -105,16 +105,7 @@ export default async function AttendanceReviewPage({
       )}
 
       <form method="get" className="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
-          Store
-          <Select name="store" defaultValue={storeId} className="w-full">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
           From
           <Input name="from" type="date" defaultValue={from} className="w-full" />

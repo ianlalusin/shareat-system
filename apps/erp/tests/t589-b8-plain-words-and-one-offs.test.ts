@@ -64,15 +64,18 @@ describe('G4 - the count sheet Cancel count button shows its words', () => {
   });
 });
 
-describe('G6 - /sales-days/new names the store once', () => {
+describe('G6 - /sales-days/new names the store once (T-711: the top bar is the only store switcher)', () => {
   const props = { businessDate: '2026-01-01', dateEditable: false, channels: [], wallets: [], submitLabel: 'Save draft', draft: { personId: 'p', storeId: 's' } };
-  // MUTANT: render the Store block unconditionally -> two Store fields beside the switcher.
+  // MUTANT: render the Store block unconditionally -> a second Store field when the page already names it.
   it('SalesDayForm draws the Store field only when given a storeLabel', () => {
     expect(renderToStaticMarkup(createElement(SalesDayForm, { ...props, storeLabel: 'Lipa (LP)' }))).toContain('Lipa (LP)');
     expect(renderToStaticMarkup(createElement(SalesDayForm, props))).not.toMatch(/>Store</);
   });
-  it('the New page leaves the label out when the switcher is showing', () => {
-    expect(src('app/sales-days/new/page.tsx')).toContain('storeLabel={stores.length > 1 ? undefined');
+  it('the New page has no store switcher of its own and always names the store', () => {
+    const page = src('app/sales-days/new/page.tsx');
+    expect(page).not.toContain('Switch store');
+    expect(page).not.toContain('name="store"');
+    expect(page).toContain('storeLabel={`${stores.find(');
   });
 });
 

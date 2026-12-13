@@ -5,6 +5,7 @@ import {
   nativeAttrs,
 } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import {
@@ -71,7 +72,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   const isManager = await holdsManageAttendance(actor);
 
   const stores = isManager ? await listStores(actor.orgId) : [];
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
   const today = toBusinessDate();
   const from = sp.from || `${today.slice(0, 7)}-01`;
   const to = sp.to || addDays(today, 60);
@@ -249,16 +250,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Decide leave</h2>
           <form method="get" className="flex flex-wrap items-end gap-4">
-            <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
-              Store
-              <Select name="store" defaultValue={storeId} className="w-full">
-                {stores.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
+            <input type="hidden" name="store" value={storeId} />
             <label className="flex min-w-0 flex-1 basis-40 flex-col gap-1 text-xs uppercase tracking-wide text-neutral-500">
               From
               <Input name="from" type="date" defaultValue={from} className="w-full" />

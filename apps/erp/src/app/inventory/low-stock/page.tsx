@@ -7,7 +7,7 @@ import { withOrgPrincipal } from '../../expenses/lib';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_THRESHOLD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Button, Card, DataTable, EmptyState, Field, FlashBanner, HelpTip, Input, Toolbar } from '@/components/ui';
-import { LinkRowBar, StoreBar } from '../ui';
+import { LinkRowBar } from '../ui';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { NoMatches, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
@@ -29,7 +29,7 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/low-stock', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -84,7 +84,6 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
 
       <FlashBanner flash={sp} />
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/low-stock" {...(q ? { params: { q } } : {})} />
       <Toolbar hidden={{ store: storeId }} q={q} noun="items" show="all" chips={[]} />
 
       <h2 className="text-lg font-semibold">At or below threshold</h2>

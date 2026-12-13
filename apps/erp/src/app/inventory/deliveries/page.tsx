@@ -7,7 +7,7 @@ import { NewDeliveryForm } from './NewDeliveryForm';
 import { createDeliveryAction } from './actions';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, DataTable, EmptyState, FlashBanner, FormModal, Tabs } from '@/components/ui';
-import { LinkRowBar, NameLink, OpenLink, StoreBar, pickTab } from '../ui';
+import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -28,7 +28,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/deliveries', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -82,7 +82,6 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
 
       <FlashBanner flash={sp} />
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/deliveries" params={{ tab }} />
       <Tabs
         basePath="/inventory/deliveries"
         params={{ store: storeId }}

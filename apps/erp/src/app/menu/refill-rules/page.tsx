@@ -1,11 +1,11 @@
 import { getRefillTimings, refillTimingsAreSet } from '@shareat/domain';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { POS_REFILL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { FilterRow } from '@/components/FilterRow';
 import { EditableRecord } from '@/components/forms';
 import { Banner, Button, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
 import { staffStoresFor } from '../../staff/lib';
@@ -35,7 +35,8 @@ export default async function RefillRulesPage({ searchParams }: { searchParams: 
       </Page>
     );
   }
-  const store = sp.store ? stores.find((s) => s.id === sp.store) : stores[0];
+  const viewing = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  const store = stores.find((s) => s.id === viewing);
   if (!store) return <StoreNotAvailable />;
   const { timings, isSet } = await withOrgPrincipal(actor.orgId, async (tx) => ({
     timings: await getRefillTimings(tx, actor.orgId, store.id, new Date()),
@@ -53,21 +54,6 @@ export default async function RefillRulesPage({ searchParams }: { searchParams: 
       </div>
 
       <FlashBanner flash={sp} />
-
-      {stores.length > 1 && (
-        <FilterRow>
-          <label className="text-sm">
-            <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-            <Select name="store" defaultValue={store.id}>
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.code})
-                </option>
-              ))}
-            </Select>
-          </label>
-        </FilterRow>
-      )}
 
       <EditableRecord
         action={saveRefillRulesAction}

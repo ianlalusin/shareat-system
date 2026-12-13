@@ -1,4 +1,5 @@
 import { formatBusinessDayLong } from '@shareat/core/datetime';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
 import { SEPARATION_CAUSES } from '@shareat/db/schema';
 import { postSeparationAction, voidSeparationAction } from './actions';
@@ -51,7 +52,7 @@ export default async function SeparationsPage({
   if (stores.length === 0) return <StoreNotAvailable />;
   // T-435: a requested store the actor does not hold is one sentence — never a fallback to another store.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4">
@@ -85,22 +86,6 @@ export default async function SeparationsPage({
           for certain causes.
         </PageDescription>
       </div>
-
-      <form method="get" className="flex flex-wrap items-end gap-4">
-        <label className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-          <span className={LABEL}>Store</span>
-          <Select name="store" defaultValue={storeId} className="w-full">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <Button type="submit" variant="secondary">
-          Switch
-        </Button>
-      </form>
 
       <FlashBanner flash={sp} />
 

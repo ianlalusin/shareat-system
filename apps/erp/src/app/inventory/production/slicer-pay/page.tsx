@@ -69,16 +69,8 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
       }
     >
       <form method="get">
+        <input type="hidden" name="store" value={storeId} />
         <FormGrid layout="fields">
-          <Field label="Store" width="name">
-            <Select name="store" defaultValue={storeId} className="w-full">
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
           {periodOptions.length > 0 && (
             <Field label="Period" width="name">
               <Select name="period" defaultValue={`${periodStart}|${periodEnd}`} className="w-full">

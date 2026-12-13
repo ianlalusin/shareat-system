@@ -75,8 +75,8 @@
  *  /menu/items/[id]       menu/items/[id]/page.tsx   item, variants, option groups, package refills, depletion history (each rule with
  *                          its stock item NAME), per-store offer table with the full history and any scheduled change (amounts as 2-dp
  *                          text). Unknown id or another org's id -> notFound().
- *  /menu/prices           menu/prices/page.tsx    ?store=<id>. Store picker `<select name="store">` listing ONLY the stores the person is
- *                          scoped to (person_store_scope), by name. No ?store = the first of them. A store outside the scope is
+ *  /menu/prices           menu/prices/page.tsx    ?store=<id> (T-711: the top bar's store; no on-page picker). No ?store = the remembered store, else the first of the
+ *                          stores the person is scoped to (person_store_scope). A store outside the scope is
  *                          never drawn (redirect or notFound are both fine; its id/name never appear). Grid variants x channel: price in
  *                          force, scheduled change, set/withdraw/cancel forms (hidden storeId, variantId, channel). An online RULE row
  *                          shows the rule ("+7.5%", "+/- peso") AND the resolved price (resolveOfferPrice) beside it; resolved below zero

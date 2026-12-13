@@ -1,4 +1,5 @@
 import { requirePageAccess, StoreNotAvailable } from '../../lib/page-access';
+import { viewingStoreId } from '@/lib/viewing-store';
 import { compare, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { postPayRunAction, setPayRateAction, voidPayRunAction } from './actions';
@@ -69,7 +70,7 @@ export default async function PayrollPage({
   if (stores.length === 0) return <StoreNotAvailable />;
   // T-435: a requested store the actor does not hold is one sentence — never a fallback to another store.
   if (sp.store && !stores.some((s) => s.id === sp.store)) return <StoreNotAvailable />;
-  const storeId = sp.store || stores[0]?.id;
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
   if (!storeId) {
     return (
       <Page density="table" className="space-y-4">
@@ -127,16 +128,8 @@ export default async function PayrollPage({
     >
       {/* T-448: one compact filter row; widths by kind of value. */}
       <form method="get">
+        <input type="hidden" name="store" value={storeId} />
         <FormGrid layout="fields">
-          <Field label="Store" width="name">
-            <Select name="store" defaultValue={storeId} className="w-full">
-              {stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
           {/* ⭐ The store's OWN periods. ⚠️ The dates stay editable underneath — a late correction
               has to be payable even when it does not line up with a configured window. */}
           {periodOptions.length > 0 && (

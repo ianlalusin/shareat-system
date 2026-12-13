@@ -94,7 +94,7 @@ describe('the Add dialogs hold the existing add forms, same action', () => {
     expect(modal).toContain('<ChannelFields');
     expect(modal).toContain('rules={SETTINGS_SALES_CHANNEL_RULES}');
     expect(page).toContain('action={updateSalesChannelAction}');
-    expect(page).toContain('<StorePicker');
+    expect(page).not.toContain('<StorePicker'); // T-711: the top bar is the only store switcher
   });
   it('expense categories: "Add category" dialog posts createCategoryAction; the row edits post the rename and account actions [kills: other action]', () => {
     const page = src('expense-categories/page.tsx');

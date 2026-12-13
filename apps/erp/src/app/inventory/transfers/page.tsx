@@ -11,7 +11,7 @@ import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormModal, Input, RowActions, Tabs } from '@/components/ui';
-import { LinkRowBar, StoreBar, pickTab } from '../ui';
+import { LinkRowBar, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_TRANSFER_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -29,7 +29,7 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
   const sp = await withFlash(searchParams);
   const scope = await storePageScope('/inventory/transfers', sp.store);
   if ('refusal' in scope) return scope.refusal;
-  const { actor, stores, storeId } = scope;
+  const { actor, storeId } = scope;
 
   if (!storeId) {
     return (
@@ -122,7 +122,6 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
       </LinkRowBar>
       <FlashBanner flash={sp} />
 
-      <StoreBar stores={stores} storeId={storeId} basePath="/inventory/transfers" params={{ tab }} />
 
       {locations.length < 2 && (
         <p className="text-sm text-warning-ink">

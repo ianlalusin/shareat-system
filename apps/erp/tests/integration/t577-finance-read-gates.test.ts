@@ -457,12 +457,15 @@ describe('T-577 r3 - /budgets limits its stores to where the viewer holds manage
   it('M1 (manager at S1) sees S1 only, and a forged ?store=<S2> falls back, showing nothing of S2; admin sees every store', async () => {
     const w = await world();
     const plainHtml = await render(page.budgets, w.M1);
-    expectPresent(plainHtml, 'M1 /budgets', M.s1Name);
+    expectPresent(plainHtml, 'M1 /budgets', w.s1);
     expectAbsent(plainHtml, 'M1 /budgets', M.s2Name, w.s2);
     const forged = await render(page.budgets, w.M1, { search: { store: w.s2 } });
-    expectPresent(forged, 'M1 /budgets?store=S2', M.s1Name);
+    expectPresent(forged, 'M1 /budgets?store=S2', w.s1);
     expectAbsent(forged, 'M1 /budgets?store=S2', M.s2Name, w.s2);
-    expectPresent(await render(page.budgets, w.A), 'A /budgets', M.s1Name, M.s2Name);
-    expectPresent(await render(page.budgets, w.G), 'G /budgets (admin, no scope rows)', M.s1Name, M.s2Name);
+    // T-711: no store picker; an org-wide admin lands on the first store and reaches the others with ?store=.
+    expectPresent(await render(page.budgets, w.A), 'A /budgets', w.s1);
+    expectPresent(await render(page.budgets, w.A, { search: { store: w.s2 } }), 'A /budgets?store=S2', w.s2);
+    expectPresent(await render(page.budgets, w.G), 'G /budgets (admin, no scope rows)', w.s1);
+    expectPresent(await render(page.budgets, w.G, { search: { store: w.s2 } }), 'G /budgets?store=S2', w.s2);
   });
 });

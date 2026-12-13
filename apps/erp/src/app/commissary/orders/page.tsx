@@ -76,16 +76,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
       </div>
 
       <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name} ({s.code})
-              </option>
-            ))}
-          </Select>
-        </label>
+        <input type="hidden" name="store" value={storeId} />
         <SearchBox q={q} placeholder="Store or stage…" />
       </FilterRow>
       <SearchCount q={q} shown={shown.length} total={orders.length} />

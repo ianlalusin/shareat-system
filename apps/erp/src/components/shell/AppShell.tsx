@@ -27,7 +27,7 @@ import { commissaryNavAllowed, navHrefAllowed } from '../../lib/route-capability
 import { KIOSK_HEADER } from './kiosk';
 import { SIDEBAR_COOKIE_NAME, parseSidebarState } from './sidebar-state';
 import { ACTIVE_STORE_COOKIE } from '../../lib/active-store';
-import { scopedStores } from '../../app/reports/lib';
+import { headerStoresFor } from '../../lib/header-stores';
 import { FREEZE_HEADER_COOKIE, parseFreezeHeader } from './freeze-header';
 import { Sidebar, SidebarProvider } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -70,7 +70,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     withOrgPrincipal(session.actor.orgId, async (tx) => ({
       usage: await commissaryCatalogueRepo.commissaryUsage(tx, session.actor.orgId),
       // §6b: the stores for the header picker (presentation only; every page and the domain check scope again).
-      headerStores: (await scopedStores(tx, session.actor)).stores.map(({ id, name }) => ({ id, name })),
+      headerStores: await headerStoresFor(tx, session.actor),
       // DEF-271: the sign-out controls name the person, so a shared back-office PC shows who it is about to end.
       signedInAs: (await personsRepo.getPersonById(tx, session.actor.orgId, session.actor.personId))?.displayName ?? null,
       // POS-FIX: the way back to /pos from any ERP page.

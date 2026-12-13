@@ -9,8 +9,7 @@
  * `apps/erp/tests/service-charge-wiring.test.ts` — `page.tsx` is a server component, awkward to
  * exercise directly, so this reads the real source text.
  *
- * Fix under test (docs/tasks/339-small-defects-batch-1.md slice 4): the store choice moves into a
- * `FilterRow` GET form (`name="store"`) above the POST form; the POST form gets a read-only
+ * Fix under test (docs/tasks/339-small-defects-batch-1.md slice 4): the POST form gets a read-only
  * `<input type="hidden" name="storeId">` instead of a `<select name="storeId">`.
  */
 import { readControlSource } from './helpers/control-source';
@@ -48,11 +47,9 @@ describe('/sales-days/new does not let the POST form submit another store\'s ids
     expect(hiddenStoreIdInput.test(postForm)).toBe(true);
   });
 
-  it('negative half: the store switch lives in a FilterRow GET form outside the POST form', () => {
-    const postForm = postFormSlice(source);
-    const beforePostForm = source.slice(0, source.indexOf(postForm));
-    expect(beforePostForm).toContain('<FilterRow');
-    expect(/<select[^>]*\bname="store"/.test(beforePostForm)).toBe(true);
+  it('T-711: the page has no store switch of its own; the top bar is the only one', () => {
+    expect(/<select[^>]*\bname="store"/.test(source)).toBe(false);
+    expect(source).not.toContain('<FilterRow');
   });
 
   it('negative half: the channel listing and the hidden storeId use the same identifier', () => {

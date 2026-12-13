@@ -12,7 +12,6 @@ import { WASTAGE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Banner, Button, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select } from '@/components/ui';
-import { FilterRow } from '@/components/FilterRow';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Order wastage — Shareat System' };
@@ -186,17 +185,6 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
         </CheckedForm>
         </FormModal>
       } />
-
-      <FilterRow>
-        <label className="text-sm">
-          <span className="block text-neutral-600 dark:text-neutral-400">Store</span>
-          <Select name="store" defaultValue={storeId} className="mt-1">
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>{s.name} ({s.code})</option>
-            ))}
-          </Select>
-        </label>
-      </FilterRow>
 
       <FlashBanner flash={sp} />
 
