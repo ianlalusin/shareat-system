@@ -556,6 +556,28 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
       "assume this sourceType is nominal by default; T-113's Class-A list said so and was wrong.",
   },
 
+  // T-710 F1. `storeRef` here means two distinct stores, as in reimbursement.payout-cross-store: 'branch1' is the LENDING store (Lipa)
+  // and 'commissary' is the COLLECTING store (Malvar), whose office safe takes the cash.
+  {
+    id: 'salary_advance.repayment-cross-store',
+    sourceType: 'salary_advance',
+    title: "Salary advance repaid at another store - the collecting store owes the lending store",
+    narrative: "A person who borrowed ₱1,000 at Lipa pays ₱600 back in cash at MALVAR's office (or Malvar's payroll takes it from pay). The cash lands in " +
+      "Malvar's safe, but the debt it clears is Lipa's, so the credit to 1230 sits at LIPA. Malvar is now holding Lipa's money: Lipa is owed by Malvar (1250 at Lipa) " +
+      "and Malvar owes Lipa (2150 at Malvar), in the same single entry. Each store's own lines net to zero and neither store's 1230 ever goes negative. " +
+      "With advances at several stores the OLDEST advance is cleared first (the lender is the oldest advance's store).",
+    input: { staffId: 'STAFF-0201', amount: '600.00', txType: 'repayment', owingStoreCode: 'STORE-BRANCH1', receivingStoreCode: 'STORE-COMMISSARY' },
+    expect: [
+      D('1130', '600.00', null, { storeRef: 'commissary', lineMemo: 'cash received into the safe' }),
+      C('2150', '600.00', { type: 'store', id: 'STORE-BRANCH1' }, { storeRef: 'commissary', lineMemo: 'due to branch' }),
+      D('1250', '600.00', { type: 'store', id: 'STORE-COMMISSARY' }, { storeRef: 'branch1', lineMemo: 'due from commissary' }),
+      C('1230', '600.00', { type: 'employee', id: 'employee:STAFF-0201' }, { storeRef: 'branch1', lineMemo: 'salary advance reduced' }),
+    ],
+    entryDate: '2026-02-12',
+    trap: "recovering at the collecting store's own 1230 (the pre-T-710 posting) leaves the lender still showing the receivable and the collector showing a CREDIT balance on an " +
+      'asset account, while the company total is right (T-708 F1). The credit follows the store that LENT the money; the pair runs the same way as ar_collection.cross-store.',
+  },
+
   // =========================================================================================
   // transfer — 926 legs. "Source OUT + target IN, both balance-sheet" — but leg-mapping's own
   // FINDING: with a fee, a THIRD leg posts to an expense account. Not party-requiring; these

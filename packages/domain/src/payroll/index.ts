@@ -15,11 +15,12 @@ import { authorize, type Actor } from '@shareat/auth';
 import { parseMoneyInput } from '../shared/money-input';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { PAYROLL_PAY_RATE_RULES } from '../field-rules/payroll';
+import { withInterStoreLegs } from '../ledger/inter-store';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover, computePay, type DayInput } from './compute';
 import { refuse } from '../shared/refusal';
-import { advanceOwedAndSuggested, agreedRecoverableSplit, applyDeductionRecovery, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
+import { advanceOwedAndSuggested, agreedRecoverableSplit, applyDeductionRecovery, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid, saveRunAdvanceAmounts } from './deduction-agreements';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
 import { EXPENSE_FUNDING_ACCOUNTS } from '../expenses/routing';
 import {
@@ -889,22 +890,16 @@ export async function postPayRun(
         ...credit(STATUTORY_PAYABLE_ACCOUNT.philhealth, philhealthOwed),
         ...credit(STATUTORY_PAYABLE_ACCOUNT.pagibig, pagibigOwed),
         ...credit(WITHHOLDING_PAYABLE_ACCOUNT, slip.withholding),
-        ...(compare(slip.advanceRecovered, ZERO) > 0
-          ? [
-              {
-                accountCode: PAYROLL_ADVANCE_ACCOUNT,
-                storeId: input.storeId,
-                credit: slip.advanceRecovered,
-                partyType: 'employee',
-                partyId: slip.personId,
-              },
-            ]
-          : []),
+        // ⭐ T-710 F1: one Cr 1230 per LENDING store (oldest charge first), so a person who borrowed at Lipa and is docked at Malvar clears Lipa's receivable.
+        ...recoveryLines,
         ...(compare(slip.netPay, ZERO) > 0
           ? [
               {
                 accountCode: account.glAccountCode,
                 storeId: input.storeId,
+      const recoverySplit = { advance: slip.advancePart, other: subtract(slip.advanceRecovered, slip.advancePart) };
+      const recoveryPlan = await planDeductionRecovery(trx, actor.orgId, slip.personId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun, recoverySplit);
+      const recoveryLines = recoveryCreditLines(recoveryPlan, slip.personId);
                 credit: slip.netPay,
                 ...payrollMoneyParty(account),
               },
@@ -918,16 +913,13 @@ export async function postPayRun(
         sourceType: 'payrollpayslip',
         sourceId: payslipId,
         idempotencyKey: `payslip:${payslipId}:post`,
-        memo: `Payroll ${input.periodStart} to ${input.periodEnd} — ${slip.personName}`,
+        memo,
         postedBy: actor.personId,
-        lines,
+        lines: await withInterStoreLegs(trx, actor.orgId, { owingStoreId: input.storeId, lines, memo }),
       });
       await payrollRepo.setPayslipEntry(trx, payslipId, posted.entryId);
       // T-519 R6: spend the recovery against the person's agreements and complete any that are now paid, in this transaction.
-      await applyDeductionRecovery(trx, actor.orgId, slip.personId, posted.entryId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun, {
-        advance: slip.advancePart,
-        other: subtract(slip.advanceRecovered, slip.advancePart),
-      });
+      await applyDeductionRecovery(trx, actor.orgId, slip.personId, posted.entryId, slip.advanceRecovered, input.periodEnd, agreementTakenInRun, recoverySplit, recoveryPlan);
 
       // ⭐ The freeze. `attendance_days.frozen_by_pay_run_id` has waited for this since T-157, and
       // the guard that reads it is already live in `adjudicate.ts` and `adjustments.ts`.
@@ -941,6 +933,7 @@ export async function postPayRun(
     const ok = await payrollRepo.markPayRunPosted(trx, actor.orgId, runId, actor.personId);
     if (!ok) throw new Error('postPayRun: the run was posted by someone else first.');
 
+      const memo = `Payroll ${input.periodStart} to ${input.periodEnd} — ${slip.personName}`;
     return {
       runId,
       payslips: preview.slips.length,

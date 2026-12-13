@@ -19,6 +19,7 @@ import { DEDUCTION_SOURCE_TYPES, type DeductionSourceType } from '@shareat/db/sc
 import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, fromCentavos, money, subtract, toCentavos, type Money } from '@shareat/core/money';
 import { parseMoneyInput } from '../shared/money-input';
+import type { PostEntryLine } from '../ledger/post-entry';
 import { refuse } from '../shared/refusal';
 
 /**
@@ -141,8 +142,41 @@ export async function applyDeductionRecovery(
   const active = await deductionAgreementsRepo.listActiveForPerson(tx, orgId, personId, true, on);
   if (split && compare(add(split.advance, split.other), recovered) !== 0) {
     throw refuse('applyDeductionRecovery: the split does not add up to the amount recovered', 'The recovery could not be divided between the agreements. Reload and post again.');
+  /** T-710 F1: the plan the caller already posted its 1230 lines from (`planDeductionRecovery`), so the lines and the recovery rows can never disagree. Omitted = planned here. */
+  plan?: readonly RecoveryTake[],
   }
   let left = recovered;
+  const takes = plan ?? (await planDeductionRecovery(tx, orgId, personId, recovered, on, runTaken, split));
+  for (const t of takes) {
+    await deductionAgreementsRepo.insertRecovery(tx, { orgId, agreementId: t.agreementId, journalEntryId: entryId, amount: t.amount });
+    runTaken?.set(t.agreementId, add(runTaken.get(t.agreementId) ?? ZERO, t.amount));
+  }
+  await deductionAgreementsRepo.syncStatuses(tx, orgId, personId);
+}
+
+/** One slice of a recovery: how much of one agreement's charge it takes, and the STORE the charge (and so its 1230 line) belongs to. */
+export interface RecoveryTake {
+  agreementId: string;
+  storeId: string;
+  amount: Money;
+}
+
+/**
+ * T-710 F1 - decide, WITHOUT writing, which agreements a recovery of `recovered` is spent on, oldest first (`recorded_at`, the advance's own date: FIFO).
+ * That order is also what decides WHICH LENDING STORE is credited when one person owes at several stores. Locks the agreements (same as the spend).
+ * Refuses if the agreements no longer cover the figure (another post got there first): the whole posting rolls back.
+ * `applyDeductionRecovery` spends exactly this plan; callers that post a 1230 credit take the lines from `recoveryCreditLines(plan)` so each lending store's 1230 falls by what was taken from ITS charges.
+ */
+export async function planDeductionRecovery(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+  recovered: Money,
+  on: string,
+  runTaken?: Map<string, Money>,
+  split?: { advance: Money; other: Money },
+): Promise<RecoveryTake[]> {
+  if (compare(recovered, ZERO) <= 0) return [];
   let leftAdvance = split?.advance ?? ZERO;
   let leftOther = split?.other ?? ZERO;
   for (const a of active) {
@@ -150,6 +184,7 @@ export async function applyDeductionRecovery(
     if (!a.chargeLive) continue;
     const isAdv = a.sourceType === 'salary_advance';
     if (split && compare(isAdv ? leftAdvance : leftOther, ZERO) <= 0) continue;
+  const takes: RecoveryTake[] = [];
     const room = subtract(money(a.amount), money(a.recovered));
     if (compare(room, ZERO) <= 0) continue;
     const limitLeft = runTaken ? subtract(money(a.perPayrollLimit), runTaken.get(a.id) ?? ZERO) : room;
@@ -160,8 +195,7 @@ export async function applyDeductionRecovery(
       if (isAdv) leftAdvance = subtract(leftAdvance, take);
       else leftOther = subtract(leftOther, take);
     }
-    await deductionAgreementsRepo.insertRecovery(tx, { orgId, agreementId: a.id, journalEntryId: entryId, amount: take });
-    runTaken?.set(a.id, add(runTaken.get(a.id) ?? ZERO, take));
+    takes.push({ agreementId: a.id, storeId: a.storeId, amount: take });
     left = subtract(left, take);
   }
   if (compare(left, ZERO) > 0) {

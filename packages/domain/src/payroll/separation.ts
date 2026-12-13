@@ -18,12 +18,13 @@ import { parseDecimalInput } from '../shared/money-input';
 import { employmentRepo, moneyAccountsRepo, separationsRepo, thirteenthMonthRepo, type Tx } from '@shareat/db';
 import type { SeparationCause } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
+import { withInterStoreLegs } from '../ledger/inter-store';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { advanceToRecover } from './compute';
-import { assertPayrollMoneyAccount, outstandingAdvance, PAYROLL_ADVANCE_ACCOUNT, payrollMoneyParty } from './index';
+import { assertPayrollMoneyAccount, outstandingAdvance, payrollMoneyParty } from './index';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
-import { agreedRecoverable, applyDeductionRecovery, reopenAfterVoid } from './deduction-agreements';
+import { agreedRecoverable, applyDeductionRecovery, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid } from './deduction-agreements';
 import { THIRTEENTH_MONTH_ACCOUNT } from './thirteenth-month';
 // T-436: unused Service Incentive Leave is paid in final pay when this is the person's last job (spec D12).
 import { releaseSilOfSeparation, settleSilAtSeparation } from '../leave/payroll';
@@ -187,6 +188,8 @@ export async function postSeparation(
       })
     ).id;
 
+    const recoveryPlan = await planDeductionRecovery(trx, actor.orgId, employment.personId, advanceRecovered, input.separationDate);
+    const recoveryLines = recoveryCreditLines(recoveryPlan, employment.personId);
     const lines = [
       ...(compare(preview.thirteenthMonthGross, ZERO) > 0
         ? [{ accountCode: THIRTEENTH_MONTH_ACCOUNT, storeId: input.storeId, debit: preview.thirteenthMonthGross }]
@@ -194,17 +197,7 @@ export async function postSeparation(
       ...(compare(separationPay, ZERO) > 0
         ? [{ accountCode: SEPARATION_PAY_ACCOUNT, storeId: input.storeId, debit: separationPay }]
         : []),
-      ...(compare(advanceRecovered, ZERO) > 0
-        ? [
-            {
-              accountCode: PAYROLL_ADVANCE_ACCOUNT,
-              storeId: input.storeId,
-              credit: advanceRecovered,
-              partyType: 'employee',
-              partyId: employment.personId,
-            },
-          ]
-        : []),
+      ...recoveryLines, // T-710 F1: one Cr 1230 per lending store
       ...(compare(netPay, ZERO) > 0
         ? [{ accountCode: account.glAccountCode, storeId: input.storeId, credit: netPay, ...payrollMoneyParty(account) }]
         : []),
@@ -219,10 +212,10 @@ export async function postSeparation(
         idempotencyKey: `separation:${separationId}:post`,
         memo: `Separation — ${input.cause} — ${input.separationDate}`,
         postedBy: actor.personId,
-        lines,
+        lines: await withInterStoreLegs(trx, actor.orgId, { owingStoreId: input.storeId, lines, memo: `Separation — ${input.cause} — ${input.separationDate}` }),
       });
       await separationsRepo.setSeparationEntry(trx, separationId, posted.entryId);
-      await applyDeductionRecovery(trx, actor.orgId, employment.personId, posted.entryId, advanceRecovered, input.separationDate);
+      await applyDeductionRecovery(trx, actor.orgId, employment.personId, posted.entryId, advanceRecovered, input.separationDate, undefined, undefined, recoveryPlan);
     }
 
     // ⭐ T-436 (D12): a person whose LAST job this is leaves with their unused SIL days paid in cash, in the same transaction, instead
