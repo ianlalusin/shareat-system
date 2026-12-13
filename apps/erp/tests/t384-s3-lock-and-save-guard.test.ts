@@ -225,7 +225,6 @@ const COMMANDS: Record<string, string> = {
   'Request item': 'files a request (moves a status)',
   'Mark duplicate': 'closes a menu item request as a duplicate (moves a status)',
   'Clear': 'clears a held value / flag (an action)',
-  'Switch': 'switches the active store / context',
   'Assign role': 'grants access',
   'Cancel order': 'moves a status',
   'Issue PIN': 'issues a credential',

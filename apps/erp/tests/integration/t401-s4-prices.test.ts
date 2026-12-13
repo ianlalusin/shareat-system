@@ -318,7 +318,8 @@ describe("a manager only ever sees their own stores' prices (Q1; T-711: the stor
     const w = await world('pick');
     const mgr = await render(PAGE, w.c.managerA, {});
     expect(mgr).not.toMatch(/<select\b[^>]*\sname="store"/);
-    expect(plain(mgr)).toContain('Lipa');
+    expect(mgr).toContain(`name="store" value="${w.c.storeA}"`); // the store rides as a hidden field
+    expect(mgr).not.toContain(w.c.storeB);
     expect(plain(mgr)).not.toContain('Batangas');
     const adm = await render(PAGE, w.c.admin, {});
     expect(adm).not.toMatch(/<select\b[^>]*\sname="store"/);

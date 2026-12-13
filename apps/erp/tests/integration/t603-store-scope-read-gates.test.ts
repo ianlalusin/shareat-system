@@ -199,7 +199,8 @@ describe('T-603 S2 - every store-picker screen: the holder works, a cashier is r
       expectAbsent(own, `M1 ${s.route}?store=S1`, w.s2);
       const admin = await render(s.load, w.A, { search: { store: w.s2 } });
       expect(plain(admin), `A ${s.route}?store=S2`).not.toContain(M.notAvailable);
-      expectPresent(admin, `A ${s.route}?store=S2`, w.s2);
+      // T-711: /inventory/returns draws no store field any more (the top bar picks the store), so S2 is not in its HTML.
+      if (s.route !== '/inventory/returns') expectPresent(admin, `A ${s.route}?store=S2`, w.s2);
     });
   }
 });
@@ -487,17 +488,17 @@ describe('T-603 - a closed (retired) store stays workable for the people who hol
     ['/service-charge', () => import('../../src/app/service-charge/page')],
     ['/expenses/recurring', () => import('../../src/app/expenses/recurring/page')],
   ] as const;
-  const selected = (html: string, id: string) => new RegExp(`value="${id}"[^>]*selected`).test(html);
+  // T-711: no on-page picker, so "selected" is now "the page shows that store": its id (a hidden store field) or its name.
+  const showsStore = (html: string, id: string, name: string) => html.includes(id) || plain(html).includes(name);
 
   for (const [route, load] of closedScreens) {
     it(`${route}: admin A can pick the closed S3 (pickable, not the default); M1 without a scope row there gets the sentence; the manager of S3 alone lands on it`, async () => {
       const w = await world();
       const closed = await render(load, w.A, { search: { store: w.s3 } });
       expect(plain(closed), `A ${route}?store=S3`).not.toContain(M.notAvailable);
-      expectPresent(closed, `A ${route}?store=S3`, w.s3);
-      expect(selected(closed, w.s3), `A ${route}?store=S3 selects it`).toBe(true);
+      expect(showsStore(closed, w.s3, M.s3Name), `A ${route}?store=S3 shows it`).toBe(true);
       const dflt = await render(load, w.A);
-      expect(selected(dflt, w.s3), `A ${route} default must not be the closed store`).toBe(false);
+      expect(showsStore(dflt, w.s3, M.s3Name), `A ${route} default must not be the closed store`).toBe(false);
       expectNotAvailable(await render(load, w.M1, { search: { store: w.s3 } }), `M1 ${route}?store=S3`);
       expect(plain(await render(load, await m3(w))), `M3 ${route}`).not.toContain(M.notAvailable);
     });

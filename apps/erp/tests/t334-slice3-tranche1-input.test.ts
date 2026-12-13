@@ -146,8 +146,8 @@ const TRANCHE1_FILES: readonly TrancheFile[] = [
   {
     rel: 'apps/erp/src/app/staff/page.tsx',
     convertingInputs: ['name'],
-    nonConvertedSelects: ['store'],
-    constantSurvives: true,
+    nonConvertedSelects: [], // T-711: the on-page store select left (the top bar picks the store)
+    constantSurvives: false, // T-711: the INPUT constant only styled that select
   },
   {
     rel: 'apps/erp/src/app/staff/hire/page.tsx',
@@ -170,7 +170,7 @@ const TRANCHE1_FILES: readonly TrancheFile[] = [
   {
     rel: 'apps/erp/src/app/expenses/recurring/page.tsx',
     convertingInputs: ['name', 'defaultAmount', 'anchorDay'],
-    nonConvertedSelects: ['store', 'supplierId', 'categoryId', 'interval', 'defaultMoneyAccountId'],
+    nonConvertedSelects: ['supplierId', 'categoryId', 'interval', 'defaultMoneyAccountId'], // T-711: 'store' left (the top bar picks the store)
     constantSurvives: true,
   },
 ];
