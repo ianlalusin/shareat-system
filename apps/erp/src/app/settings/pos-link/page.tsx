@@ -32,7 +32,7 @@ import { Page } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Old POS (v1) link — Shareat System' };
@@ -663,6 +663,7 @@ function TenderRecord({ storeId, x, t, typed }: { storeId: string; x: TenderAdmi
             label="Switch off payment option"
             consequence="Switches this payment option off at this store. Receipts already taken with it stay as they are."
             expectedName={x.name}
+            toggle={{ name: `${x.name} is on`, face: <><SwitchTrack on /><span className="text-xs font-semibold">On</span></>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full !px-0' }}
           />
         </form>
       }
@@ -735,7 +736,19 @@ function SwitchOnForm({
     </>
   );
   return (
-    <FormModal trigger="Switch on" triggerVariant="secondary" triggerIcon={null} triggerLabel={`Switch on ${option.name}`} title={`Switch on ${option.name} — ${storeName}`} size="md">
+    <FormModal
+      trigger={
+        <>
+          <SwitchTrack on={false} />
+          <span className="text-xs font-semibold">Off</span>
+        </>
+      }
+      triggerVariant="ghost"
+      triggerIcon={null}
+      triggerClassName="!min-h-11 !gap-2 !rounded-full !px-0"
+      triggerAttrs={{ role: 'switch', 'aria-checked': false }}
+      triggerLabel={`Switch on ${option.name}`}
+      title={`Switch on ${option.name} — ${storeName}`} size="md">
       <form action={switchOnPaymentOptionAction} autoComplete="off" className="space-y-4">
         {fields}
         <DialogActions>

@@ -14,7 +14,7 @@ import { RoomPresets } from './RoomPresets';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_LOCATION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Button, Checkbox, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, RowActions, Select, Tabs, statusLabel } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, RowActions, Select, SwitchField, Tabs, statusLabel } from '@/components/ui';
 import { LinkRowBar, StoreBar, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -113,8 +113,8 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                   </Field>
                 </FormGrid>
                 <div className="flex flex-wrap gap-4">
-                  <Checkbox name="isReceiving" label="This is the Receiving room" />
-                  <Checkbox name="isDefault" label="Make it the default" />
+                  <SwitchField name="isReceiving" label="This is the Receiving room" />
+                  <SwitchField name="isDefault" label="Make it the default" />
                 </div>
                 <DialogActions>
                   <Button type="submit" variant="primary">

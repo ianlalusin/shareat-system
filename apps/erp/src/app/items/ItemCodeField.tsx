@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { itemCodeStem } from '@shareat/domain/item-code';
-import { Banner, Checkbox, Input } from '@/components/ui';
+import { Banner, Input, SwitchField } from '@/components/ui';
 
 export interface ItemCodeSuggestionView {
   stem: string | null;
@@ -150,10 +150,11 @@ export function ItemCodeField({ nameInputId, mode, canOverride, currentCode, ite
       )}
 
       {mode === 'rename' && (
-        <Checkbox
+        <SwitchField
           name="adoptSuggestedCode"
-          onChange={(e) => setAdopt(e.target.checked)}
-          label={
+          onChange={setAdopt}
+          label="Use the suggested code for the new name"
+          text={
             <span>
               Use the suggested code for the new name{suggested ? `: ${suggested}` : ''}
               {currentCode && suggested && suggested === currentCode ? ' (it keeps its code)' : ''}

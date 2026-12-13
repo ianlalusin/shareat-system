@@ -7,7 +7,7 @@
  * On a phone a row is two lines (name + status, then the controls) and a station row keeps Edit with Retire under ⋯.
  */
 import { EditableRecord } from '@/components/forms';
-import { Badge, Button, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, Select, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, Button, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -47,12 +47,9 @@ function EditStation({ storeId, s, typed }: { storeId: string; s: StationRow; ty
         <Field label="Minutes to cook" hint="How long a ticket may wait before it shows as late.">
           <Input name="slaMinutes" inputMode="numeric" defaultValue={String(s.slaMinutes)} className="mt-1 w-full tabular-nums" />
         </Field>
-        <Field label="Print if the screen is down" hint="Prints the ticket on paper when the kitchen screen cannot be reached.">
-          <Select name="printOnOutage" defaultValue={s.printOnOutage ? 'yes' : 'no'} className="mt-1 w-full">
-            <option value="no">No</option>
-            <option value="yes">Yes</option>
-          </Select>
-        </Field>
+        <div className="erp-form-field erp-fs-S min-w-0" title="Prints the ticket on paper when the kitchen screen cannot be reached.">
+          <SwitchField name="printOnOutage" value="yes" defaultOn={s.printOnOutage} label="Print if the screen is down" />
+        </div>
         <Field label="Order on the screen" hint="Smaller numbers come first.">
           <Input name="sortOrder" inputMode="numeric" defaultValue={String(s.sortOrder)} className="mt-1 w-full tabular-nums" />
         </Field>

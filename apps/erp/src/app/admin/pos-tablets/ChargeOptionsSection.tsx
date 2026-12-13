@@ -1,7 +1,7 @@
 import { POS_CHARGE_AMOUNT_RULES, POS_CHARGE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { peso } from '@/lib/format';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, Table, Td, Th } from '@/components/ui';
+import { Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th } from '@/components/ui';
 import { createChargeOptionAction, setChargeOptionStatusAction, updateChargeOptionAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 import type { typedFor } from '@/lib/keep-typing';
@@ -48,8 +48,8 @@ export function ChargeOptionsSection({
                   <Input {...nativeAttrs(POS_CHARGE_RULES.amount)} autoComplete="off" />
                 </Field>
               </FormGrid>
-              <Checkbox name="perUnit" label="The cashier enters how many (for example per 100 g or per tray)" />
-              <p className="text-xs text-muted">Leave it unticked for a charge taken once per bill. The charge starts switched off at every store.</p>
+              <SwitchField name="perUnit" label="The cashier enters how many" text="The cashier enters how many (for example per 100 g or per tray)" />
+              <p className="text-xs text-muted">Leave it off for a charge taken once per bill. The charge starts switched off at every store.</p>
               <DialogActions>
                 <Button type="submit" variant="primary">
                   Save
@@ -114,7 +114,7 @@ export function ChargeOptionsSection({
                             <Input {...nativeAttrs(POS_CHARGE_AMOUNT_RULES.amount)} defaultValue={o.amount} autoComplete="off" />
                           </Field>
                         </FormGrid>
-                        <Checkbox name="perUnit" defaultChecked={o.perUnit} label="The cashier enters how many" />
+                        <SwitchField name="perUnit" defaultOn={o.perUnit} label="The cashier enters how many" />
                         <p className="text-xs text-muted">
                           Applies to every store from the next charge added. A charge already on a table keeps its amount. The name stays: to rename it, retire it and add a new one.
                         </p>

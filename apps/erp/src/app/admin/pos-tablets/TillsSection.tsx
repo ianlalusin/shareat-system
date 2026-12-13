@@ -1,6 +1,6 @@
 import { POS_TILL_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { Badge, Button, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
 import { createTillAction, linkTillAction, setTillPrinterAction } from './actions';
 import { nextFreeTillNo, type loadTills } from './lib';
 
@@ -87,13 +87,10 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                       ))}
                     </Select>
                   </label>
-                  <label className="inline-flex items-center gap-2 text-sm text-ink">
-                    Print automatically at payment
-                    <Select name="autoPrintReceipt" form={`printer-${t.id}`} defaultValue={t.autoPrintReceipt ? 'on' : 'off'} aria-label={`Print automatically at payment for cash register ${t.terminalNo}`}>
-                      <option value="off">No</option>
-                      <option value="on">Yes</option>
-                    </Select>
-                  </label>
+                  <span className="inline-flex items-center">
+                    <input type="hidden" name="autoPrintReceiptSent" value="1" form={`printer-${t.id}`} />
+                    <SwitchField name="autoPrintReceipt" form={`printer-${t.id}`} defaultOn={t.autoPrintReceipt} label={`Print automatically at payment for cash register ${t.terminalNo}`} text="Print automatically at payment" />
+                  </span>
                   <form id={`printer-${t.id}`} action={setTillPrinterAction}>
                     <input type="hidden" name="storeId" value={store.id} />
                     <input type="hidden" name="returnTo" value={returnTo} />

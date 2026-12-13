@@ -5,7 +5,7 @@
  * Each calls one server action and shows its answer in words.
  */
 import { useState, useTransition } from 'react';
-import { Button, Checkbox, Dialog } from '@/components/ui';
+import { Button, Checkbox, Dialog, Switch } from '@/components/ui';
 import { quickRefillKindAction, saveRefillFlavoursAction } from './package-actions';
 import { NeedsSetupBox } from './EditPackageWindow';
 import type { FlavourChoice, RefillRow } from './one-page-data';
@@ -26,14 +26,16 @@ export function KindPick({ itemId, name, isSide, lockedBecause }: { itemId: stri
   };
   return (
     <div className="flex flex-col">
-      <Checkbox
-        label="Other refill"
-        title="Tick for rice, cheese and other refills not tied to a meat. Meats are one per order."
-        checked={isSide}
-        disabled={lockedBecause !== null || pending}
-        // Other refill to meat changes what a request may ask for (1 per order), so it asks first; meat to other refill only removes flavours and does not.
-        onChange={() => (isSide ? setAsking(true) : send('side'))}
-      />
+      <span className="inline-flex items-center gap-2 text-sm" title="Switch on for rice, cheese and other refills not tied to a meat. Meats are one per order.">
+        <Switch
+          on={isSide}
+          label="Other refill"
+          busy={lockedBecause !== null || pending}
+          // Other refill to meat changes what a request may ask for (1 per order), so it asks first; meat to other refill only removes flavours and does not.
+          onToggle={() => (isSide ? setAsking(true) : send('side'))}
+        />
+        Other refill
+      </span>
       {asking && (
         <Dialog
           open

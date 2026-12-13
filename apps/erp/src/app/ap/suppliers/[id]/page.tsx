@@ -10,7 +10,7 @@ import { CLASSIFICATION_LABEL, VAT_STATUS_LABEL, maskAccountNumber } from '../..
 import { Page } from '@/components/shell/Page';
 import { EditableRecord, FieldCheck } from '@/components/forms';
 import { SUPPLIER_ADD_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { Badge, FlashBanner, FormGrid, Input, LinkRow, RowLink, Select, FormModal } from '@/components/ui';
+import { Badge, FlashBanner, FormGrid, Input, LinkRow, RowLink, Select, FormModal, SwitchField } from '@/components/ui';
 import { AutoAllocatePaymentForm } from './AutoAllocatePaymentForm';
 import { withFlash } from '@/lib/flash';
 import { payableFloatsForStore } from '@/lib/money-lines/load';
@@ -148,22 +148,21 @@ export default async function SupplierDetailPage({
 
             {/* ⭐ The one ported field that actually does work: it DEFAULTS the document type on a
                 new invoice. The invoice owns its own copy thereafter and may disagree. */}
-            <label className="flex items-start gap-2 text-sm">
-              <input type="hidden" name="issuesOfficialReceiptPresent" value="1" />
-              <input
-                type="checkbox"
-                name="issuesOfficialReceipt"
-                defaultChecked={supplier.issuesOfficialReceipt}
-                className="mt-1"
-              />
-              <span>
-                Issues an <strong>Official Receipt</strong> (BIR)
-                <span className="block text-xs text-neutral-500">
-                  Sets the document type when an invoice is logged for this supplier.
-                  Changing it does not alter invoices already recorded.
+            <input type="hidden" name="issuesOfficialReceiptPresent" value="1" />
+            <SwitchField
+              name="issuesOfficialReceipt"
+              defaultOn={supplier.issuesOfficialReceipt}
+              label="Issues an Official Receipt (BIR)"
+              text={
+                <span>
+                  Issues an <strong>Official Receipt</strong> (BIR)
+                  <span className="block text-xs text-neutral-500">
+                    Sets the document type when an invoice is logged for this supplier.
+                    Changing it does not alter invoices already recorded.
+                  </span>
                 </span>
-              </span>
-            </label>
+              }
+            />
 
             <fieldset className="grid gap-4 rounded border border-neutral-200 p-4 sm:grid-cols-2 dark:border-neutral-800">
               <legend className="px-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">

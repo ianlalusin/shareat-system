@@ -61,14 +61,16 @@ const S = '11111111-1111-4111-8111-111111111111';
 const V = '22222222-2222-4222-8222-222222222222';
 const refillRow: RefillRow = { itemId: S, name: 'Pork', sortOrder: 20, isSide: false, variantId: V, on: true, stationId: S, flavourIds: ['f1'], flavoursLinked: true, packageCount: 2, problems: [], status: 'ready' };
 
-describe('KindPick (the "Other refill" tick)', () => {
-  const box = (host: HTMLElement) => host.querySelector('input[type="checkbox"]') as HTMLInputElement;
-  it('is one plain checkbox labelled "Other refill", no pill toggle and no "Side" text [kills: Segmented back / old wording]', async () => {
+describe('KindPick (the "Other refill" switch)', () => {
+  // T-709: every on/off is the one red/gray Switch, so the old checkbox is a role=switch button; "ticked" is aria-checked.
+  const box = (host: HTMLElement) => host.querySelector('button[role="switch"]') as HTMLButtonElement;
+  const isOn = (b: HTMLButtonElement) => b.getAttribute('aria-checked') === 'true';
+  it('is one switch labelled "Other refill", no pill toggle and no "Side" text [kills: Segmented back / old wording]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
     expect(host.textContent).toContain('Other refill');
     expect(host.textContent).not.toMatch(/(^|[^A-Za-z])Side([^A-Za-z]|$)/);
     expect(host.querySelector('[role="radio"],[role="radiogroup"]')).toBeNull();
-    expect(box(host).checked).toBe(false);
+    expect(isOn(box(host))).toBe(false);
   });
   it('ticking sends side with no confirm [kills: wrong kind / confirm on the harmless direction]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Pork', isSide: false, lockedBecause: null }));
@@ -79,7 +81,7 @@ describe('KindPick (the "Other refill" tick)', () => {
   });
   it('unticking asks first, in words, and sends meat only on confirm; Cancel sends nothing [kills: no confirm / confirm ignored / cancel still writes]', async () => {
     const host = await mount(h(KindPick, { itemId: S, name: 'Rice', isSide: true, lockedBecause: null }));
-    expect(box(host).checked).toBe(true);
+    expect(isOn(box(host))).toBe(true);
     await act(async () => box(host).click());
     expect(calls.length).toBe(0);
     expect(document.body.textContent).toContain('Change Rice to a meat?');

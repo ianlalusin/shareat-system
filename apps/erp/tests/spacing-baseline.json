@@ -18,11 +18,11 @@
     },
     "menu": {
       "off": 0,
-      "hairline": 70
+      "hairline": 69
     },
     "daily": {
       "off": 0,
-      "hairline": 141
+      "hairline": 139
     },
     "people": {
       "off": 0,
@@ -38,11 +38,11 @@
     },
     "trade": {
       "off": 0,
-      "hairline": 33
+      "hairline": 32
     },
     "setup": {
       "off": 0,
-      "hairline": 130
+      "hairline": 129
     },
     "shared": {
       "off": 0,

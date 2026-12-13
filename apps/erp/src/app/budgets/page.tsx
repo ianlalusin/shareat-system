@@ -27,7 +27,7 @@ import { BUDGET_CAP_EDIT } from './typed-forms';
 import { accountLabel } from '@/lib/account-label';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { BUDGET_CAP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, Checkbox, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, Select, SwitchField } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Budgets — Shareat System' };
@@ -329,7 +329,7 @@ function CapForm({
             className="w-full text-right"
           />
         </Field>
-        <Checkbox name="autoReissue" defaultChecked={defaultAutoReissue ?? false} label="renew automatically" />
+        <SwitchField name="autoReissue" defaultOn={defaultAutoReissue ?? false} label="Renew automatically" />
         <Field label="How often">
           <Select name="reissueInterval" defaultValue={defaultInterval ?? 'monthly'} className="w-full">
             {REISSUE_INTERVALS.map((i) => (
@@ -357,7 +357,7 @@ function CapForm({
             className="w-full text-right"
           />
         </Field>
-        <Checkbox name="autoReissue" label="renew automatically" />
+        <SwitchField name="autoReissue" label="Renew automatically" />
         <Field label="How often">
           <Select name="reissueInterval" defaultValue="monthly" className="w-full">
             {REISSUE_INTERVALS.map((i) => (
