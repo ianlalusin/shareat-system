@@ -1926,6 +1926,13 @@
       "when": 1813548707084,
       "tag": "0318_t707_v1_erp_platform_links",
       "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1813635107084,
+      "tag": "0319_t716_wastage_resolved_by_settlement",
+      "breakpoints": true
     }
   ]
 }

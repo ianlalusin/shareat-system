@@ -182,7 +182,6 @@ const COMMANDS: Record<string, string> = {
   'Close shift': 'moves a status',
   'Confirm term': 'confirms a status change',
   'I confirm this is done': 'confirms a cutover step',
-  'Mark paid by the platform — posts nothing': 'moves a status',
   'Mark ready': 'moves a status',
   'Propose': 'moves a status',
   'Submit': 'moves a status',

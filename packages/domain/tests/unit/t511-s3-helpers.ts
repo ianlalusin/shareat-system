@@ -440,7 +440,8 @@ export function assertNoLeak(result: unknown, sensitive: Iterable<string>, banne
   return problems;
 }
 
-export const GRAB_BANNED_KEYS = /transaction|linked|order|booking|bank|receiving|appeal|customer|refund|incident|terminal|partner|merchant/i;
+/** T-716: `orderRef` is allowed (the Short Order ID of a Compensation - Orders / Deduction - Eater Compensation row only; its tests strip it and pin it separately). */
+export const GRAB_BANNED_KEYS = /transaction|linked|order(?!Ref)|booking|bank|receiving|appeal|customer|refund|incident|terminal|partner|merchant/i;
 /**
  * Foodpanda keeps `customerRefund` (a boolean per the spec) and `invoiceNumber`; everything else about the customer or the order code is banned.
  * T-511 S8b CHANGED THIS PIN ON PURPOSE: `officialDocument` used to be banned everywhere. It is now a deliberate field of an Appendix B CHARGE (and `priorItems[].document`
@@ -457,12 +458,19 @@ export function grabTransactionSensitive(buf: Buffer): Set<string> {
     'Booking ID', 'Appeal link', 'Customer refund Item', 'Receiving account / Source of fund', 'Terminal ID',
   ];
   const out = new Set<string>();
+  const sub = g.headers.findIndex((h) => h.trim() === 'Subcategory');
   for (const c of cols) {
     const i = g.headers.indexOf(c);
-    for (const r of g.rows) if (i >= 0 && (r[i] ?? '') !== '') out.add(r[i] as string);
+    for (const r of g.rows) {
+      // T-716: the Short Order ID of these two kinds of row is the one order id the reader keeps (as `orderRef`), so it is not "sensitive" for the leak scan
+      if (c === 'Short Order ID' && GRAB_ORDER_REF_SUBCATEGORIES.has((r[sub] ?? '').trim())) continue;
+      if (i >= 0 && (r[i] ?? '') !== '') out.add(r[i] as string);
+    }
   }
   return out;
 }
+
+export const GRAB_ORDER_REF_SUBCATEGORIES: ReadonlySet<string> = new Set(['Compensation - Orders', 'Deduction - Eater Compensation']);
 
 export function grabTransferSensitive(buf: Buffer): Set<string> {
   const g = parseGrab(buf);

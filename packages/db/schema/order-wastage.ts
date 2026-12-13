@@ -124,6 +124,13 @@ export const orderWastages = pgTable(
     disposition: text('disposition', { enum: ORDER_WASTAGE_DISPOSITIONS }),
     /** ⭐ Set the moment the 15-day backstop decides instead of a human — invariant 6. */
     autoCharged: boolean('auto_charged').notNull().default(false),
+    /**
+     * T-716 (migration 0319). true = the channel-settlement approve resolved this row `platform_paid`; a void of that settlement reopens it.
+     * false = a person decided it (every row from before the rule, whatever `settlement_id` says).
+     */
+    resolvedBySettlement: boolean('resolved_by_settlement').notNull().default(false),
+    /** T-716 (0319): the status ('open' | 'disputed') the settlement found this row in, so a void restores it. NULL when no settlement resolved the row. */
+    statusBeforeSettlement: text('status_before_settlement', { enum: ['open', 'disputed'] }),
     /** T-150's settlement this was matched and confirmed against, if any (§4). Provenance only —
      *  set regardless of which disposition the human ultimately chose. */
     settlementId: uuid('settlement_id').references(() => channelSettlements.id, { onDelete: 'restrict' }),
@@ -146,6 +153,7 @@ export const orderWastages = pgTable(
       'order_wastages_disposition_check',
       sql`${t.disposition} is null or ${t.disposition} in ('platform_paid', 'absorbed', 'charged')`,
     ),
+    check('order_wastages_status_before_settlement_check', sql`${t.statusBeforeSettlement} is null or ${t.statusBeforeSettlement} in ('open', 'disputed')`),
     /** ⛔ Resolved without saying WHAT it was is the state the trade_discrepancies precedent
      *  (T-174) already refuses, and this table refuses it the same way. */
     check('order_wastages_resolved_shape_check', sql`${t.status} <> 'resolved' or ${t.disposition} is not null`),

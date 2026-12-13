@@ -5,14 +5,16 @@
  * Headers are matched by ONE normaliser and a canonical table, whole text against whole text (never `startsWith`: `foodpanda Commission`
  * prefixes three headers). The workbook comes in two layouts, 34 columns (has Surcharge Fee and Cancellation Fee) and 32 (has neither);
  * every column is found by its words, never by position. Rows with no Order Code (the `=SUBTOTAL` table row) are skipped. Money cells are
- * JS numbers and must be exact to two decimals; percent columns are text and are ignored. The Order Code, the Official Document Number of an ORDER and
- * every customer field are never read into the output. The PDF is not read.
+ * JS numbers and must be exact to two decimals; percent columns are text and are ignored. The Official Document Number of an ORDER and every customer field are never
+ * read into the output. The Order Code is kept ONLY on an order whose "Cancelled Orders (Wastage)" is not zero (`orderRef`, T-716): that is the order foodpanda paid back
+ * (or took back), and the code is how a platform-paid wastage is matched to it. The PDF is not read.
  *
  * T-511 S8b: each Appendix B CHARGE carries its Official Document Number (`officialDocument`; a charge of an earlier invoice is matched to a later payout on it), and the
  * optional sheet "Appendix C" ("Outstanding Amount From Previous Periods") is read into `priorItems`: the items Foodpanda settles in THIS payout, signed as printed.
  */
-import { ZERO, add, money, subtract, type Money } from '@shareat/core/money';
+import { ZERO, add, compare, money, subtract, type Money } from '@shareat/core/money';
 import { READER_VERSION } from './version';
+import { normaliseOrderRef } from './order-ref';
 import { intakeRefusal, shown } from './refusal';
 import { normalizeXlsx } from './safe-zip';
 import { readSheetsInWorker } from './xlsx-worker-host';
@@ -161,6 +163,8 @@ export interface FoodpandaOrder {
   /** AF */
   alreadyReceived: Money;
   cancelledWastage: Money;
+  /** T-716: the Order Code, normalised, ONLY when `cancelledWastage` is not zero (absent otherwise, and when the code is empty or over the limit) */
+  orderRef?: string;
   /** AH, the balance to be paid to the partner */
   balance: Money;
   /** R as printed minus R recomputed from K+L+M+N-O-P-Q; 0.00 when the row is consistent. Returned, never refused on. */
@@ -378,6 +382,7 @@ function readOrders(data: unknown[][]): OrderSheet | null {
     const expandedWithholdingTax = m('expandedWithholdingTax');
     const alreadyReceived = m('alreadyReceived');
     const cancelledWastage = m('cancelledWastage');
+    const orderRef = compare(cancelledWastage, ZERO) !== 0 ? normaliseOrderRef(textOf(cellAt(row, at, 'orderCode'))) : null;
     const balance = m('balance');
 
     // Figures near the numeric(14,2) ceiling overflow the sums below; that is a named refusal, not a raw RangeError.
@@ -418,6 +423,7 @@ function readOrders(data: unknown[][]): OrderSheet | null {
       expandedWithholdingTax,
       alreadyReceived,
       cancelledWastage,
+      ...(orderRef ? { orderRef } : {}),
       balance,
       revenueIdentityDifference,
       balanceIdentityDifference,

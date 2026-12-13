@@ -1,8 +1,10 @@
 /**
  * Settlement-match — reconciling open order wastages against T-150's channel settlement. T-178
  * §4/§9. ⛔ **This module is PURE: it takes no `Tx`, reads nothing, writes nothing** (invariant
- * 9). It PROPOSES; a manager disposes by calling `resolveOrderWastage` with `platform_paid` (or
- * whatever disposition they actually decide on) after reading the proposal (invariant 7).
+ * 9). It only SHOWS: a wastage that shares a channel-day with a posted settlement, next to that settlement's figures. ⛔ T-716: it no longer leads to a
+ * button. `platform_paid` is set by the settlement's own approve (`settlement-resolve.ts`) when the payout file proves the platform paid THAT order (per order
+ * reference, never by day totals); a person can only decide `absorbed` or `charged`. A proposal shown here is one the approve did NOT resolve, and its rationale carries
+ * the file's figures and the reason (the same words the rule used).
  *
  * ## ⚠️ Why the match is at CHANNEL-DAY granularity, not per order
  *
@@ -24,6 +26,7 @@
 // exports), which is exactly the kind of drift a single source of truth avoids.
 import type { PostedSettlementSummary } from '../channel-settlements';
 import { compare, money, ZERO } from '@shareat/core/money';
+import { matchWastagesToPlatformLines } from './platform-match';
 
 export interface SettleableOrderWastage {
   wastageId: string;
@@ -92,9 +95,18 @@ export function matchWastagesToSettlement(
     byKey.set(`${s.storeId}|${s.channelId}|${s.businessDate}`, s);
   }
 
+  // T-716: judge each channel-day's wastages together, as the settlement approve does (the ref-less rule counts the day's wastages)
+  const verdicts = new Map<string, string>();
+  const dayOf = (w: SettleableOrderWastage): string => `${w.storeId}|${w.channelId}|${w.businessDate}`;
+  for (const [key, settlement] of byKey) {
+    const day = wastages.filter((w) => dayOf(w) === key);
+    if (day.length === 0) continue;
+    for (const v of matchWastagesToPlatformLines(day.map((w) => ({ id: w.wastageId, amount: w.amount, orderRef: w.orderRef })), settlement.platformLines ?? [])) verdicts.set(v.id, v.explanation);
+  }
+
   const candidates: SettlementMatchCandidate[] = [];
   for (const w of wastages) {
-    const settlement = byKey.get(`${w.storeId}|${w.channelId}|${w.businessDate}`);
+    const settlement = byKey.get(dayOf(w));
     if (!settlement) continue;
     candidates.push({
       wastageId: w.wastageId,
@@ -108,7 +120,7 @@ export function matchWastagesToSettlement(
         `net deposited ${settlement.netDeposited}` +
         (compare(money(settlement.variance), ZERO) > 0 ? `, a ${settlement.variance} shortfall was already swept to expense` : '') +
         (compare(money(settlement.settlementGain), ZERO) > 0 ? `, a ${settlement.settlementGain} gain was already recognised` : '') +
-        `. Review against this wastage's ${w.amount} before marking it paid.`,
+        `. ${verdicts.get(w.wastageId) ?? ''} Otherwise decide it as store absorbs or charge staff.`,
     });
   }
   return candidates;

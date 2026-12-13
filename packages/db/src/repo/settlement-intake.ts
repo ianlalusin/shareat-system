@@ -101,6 +101,8 @@ export interface InsertOtherLineInput {
   vat?: Money | null;
   /** T-511 S8b: the Official Document Number of the Appendix B row; absent or null is stored NULL. */
   officialDocument?: string | null;
+  /** T-716: the order reference of a compensation, cancelled_order or chargeback line (normalised, 1 to 40 characters); absent or null is stored NULL. */
+  orderRef?: string | null;
 }
 
 async function uploadById(tx: Tx, orgId: string, id: string): Promise<UploadRow> {
@@ -453,6 +455,43 @@ export async function otherLinesOf(tx: Tx, orgId: string, dayLineId: string): Pr
     .from(settlementOtherLines)
     .where(and(eq(settlementOtherLines.orgId, orgId), eq(settlementOtherLines.dayLineId, dayLineId)))
     .orderBy(asc(settlementOtherLines.id));
+}
+
+export interface PlatformOrderLine {
+  settlementId: string;
+  kind: 'compensation' | 'cancelled_order' | 'chargeback';
+  /** the staged cost sign: money the platform paid the store is NEGATIVE, money it took back is POSITIVE */
+  amount: string;
+  /** the platform's order reference (normalised); null when the file printed none */
+  orderRef: string | null;
+}
+
+/**
+ * T-716: the CURRENT compensation, cancelled-order and chargeback lines of the settlements' day lines (what the platform paid the store for an order, or took back), one row per
+ * line, with each line's order reference. NEVER summed here: the match is per order (domain `wastage/settlement-resolve.ts`), because a day's total can pay one order's wastage
+ * with another order's money, or ignore a chargeback of the same day. Read by the settlement approve and by the wastage page.
+ */
+export async function platformOrderLinesBySettlement(tx: Tx, orgId: string, settlementIds: readonly string[]): Promise<PlatformOrderLine[]> {
+  if (settlementIds.length === 0) return [];
+  const rows = await tx
+    .select({
+      settlementId: settlementDayLines.settlementId,
+      kind: settlementOtherLines.kind,
+      amount: settlementOtherLines.amount,
+      orderRef: settlementOtherLines.orderRef,
+    })
+    .from(settlementOtherLines)
+    .innerJoin(settlementDayLines, and(eq(settlementDayLines.orgId, settlementOtherLines.orgId), eq(settlementDayLines.id, settlementOtherLines.dayLineId)))
+    .where(
+      and(
+        eq(settlementOtherLines.orgId, orgId),
+        inArray(settlementDayLines.settlementId, [...settlementIds]),
+        inArray(settlementOtherLines.kind, ['compensation', 'cancelled_order', 'chargeback']),
+        eq(settlementOtherLines.isCurrent, true),
+      ),
+    )
+    .orderBy(asc(settlementOtherLines.id));
+  return rows.flatMap((r) => (r.settlementId ? [{ ...r, settlementId: r.settlementId } as PlatformOrderLine] : []));
 }
 
 export interface DeductionRowRecord {

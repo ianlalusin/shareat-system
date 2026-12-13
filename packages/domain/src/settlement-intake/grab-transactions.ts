@@ -4,12 +4,15 @@
  * Headers are matched by trimmed name (exactly the 68 known ones, any order), never by position. Strict UTF-8, one Store ID per file.
  * `Created On` is the Manila wall clock as printed; its date is the business day. `Category` has a trailing space in real files, so it is
  * trimmed. An unknown category, subcategory or status refuses the file naming it (fail safe). Nothing identifying is read into the output:
- * no Transaction ID, Linked Transaction ID, order id, Booking ID, partner id, funding source, appeal link or customer refund field.
+ * no Transaction ID, Linked Transaction ID, Long Order ID, Booking ID, partner id, funding source, appeal link or customer refund field.
+ * ONE exception, T-716: the Short Order ID (GF-...) of a "Compensation - Orders" or "Deduction - Eater Compensation" row is kept as `orderRef` (normalised), and only on those two
+ * rows. It is how a platform-paid wastage is matched to the order the platform paid or took back; a day's totals alone could pay one order's wastage with another's compensation.
  */
 import { parseCsv, type CsvRecord } from '@shareat/core/csv';
 import type { Money } from '@shareat/core/money';
 import { READER_VERSION } from './version';
 import { cellOf, checkStore, csvFailure, decodeGrabText, grabDateTime, grabMoney, grabTable, type GrabDateTime } from './grab-csv';
+import { normaliseOrderRef } from './order-ref';
 import { intakeRefusal, shown } from './refusal';
 
 export { parseGrabDateTime } from './grab-csv';
@@ -71,6 +74,8 @@ export interface GrabTransactionRow {
   total: Money | null;
   /** adjustment rows only: the generic text, trimmed, at most 200 characters */
   description?: string;
+  /** T-716: Compensation - Orders and Deduction - Eater Compensation rows only: the Short Order ID, normalised (`normaliseOrderRef`); absent when the row printed none */
+  orderRef?: string;
 }
 
 export interface GrabTransactionsFile {
@@ -142,7 +147,11 @@ export function readGrabTransactions(bytes: Buffer): GrabTransactionsFile {
       channelCommission: grabMoney(cell('Channel Commission'), 'Channel Commission', line),
       total: grabMoney(cell('Total'), 'Total', line),
     };
-    if (kind === 'adjustment') row.description = cell('Description').trim().slice(0, DESCRIPTION_MAX).trim();
+    if (kind === 'adjustment') {
+      row.description = cell('Description').trim().slice(0, DESCRIPTION_MAX).trim();
+      const ref = subcategory === 'Compensation - Orders' || subcategory === 'Deduction - Eater Compensation' ? normaliseOrderRef(cell('Short Order ID')) : null;
+      if (ref) row.orderRef = ref;
+    }
     rows.push(row);
   }
   // ISO dates sort as text: the first and last are the period.

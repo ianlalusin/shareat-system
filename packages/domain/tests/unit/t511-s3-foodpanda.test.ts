@@ -163,6 +163,8 @@ interface Order {
   expandedWithholdingTax: Money;
   alreadyReceived: Money;
   cancelledWastage: Money;
+  /** T-716: the normalised Order Code, ONLY on an order whose cancelledWastage is not zero */
+  orderRef?: string;
   balance: Money;
   revenueIdentityDifference: Money;
   balanceIdentityDifference: Money;
@@ -223,10 +225,13 @@ describe.each(INVOICES)('readFoodpandaInvoice: $zip', (f) => {
     expect(Object.keys(JSON.parse(JSON.stringify(inv))).sort()).toEqual(['charges', 'invoiceDate', 'invoiceNumber', 'layout', 'orders', 'partnerName', 'priorItems', 'readerVersion', 'vendorCode']);
   });
 
-  it('every order row: exactly the 24 spec keys, ISO date, and both identity differences are 0.00', async () => {
+  it('every order row: exactly the 24 spec keys (plus `orderRef` on an order foodpanda paid back or took back, and on no other), ISO date, and both identity differences are 0.00', async () => {
     const inv = await read(f.zip);
     for (const o of inv.orders) {
-      expect(Object.keys(JSON.parse(JSON.stringify(o))).sort()).toEqual(ORDER_KEYS);
+      // T-716: the Order Code is kept, normalised, ONLY where "Cancelled Orders (Wastage)" is not zero: it is how a platform-paid wastage is matched to its own order
+      const wantKeys = o.cancelledWastage === '0.00' ? ORDER_KEYS : [...ORDER_KEYS, 'orderRef'].sort();
+      expect(Object.keys(JSON.parse(JSON.stringify(o))).sort()).toEqual(wantKeys);
+      if (o.cancelledWastage !== '0.00') expect(o.orderRef).toMatch(/^[A-Z0-9-]{1,40}$/);
       expect(o.orderDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(o.revenueIdentityDifference).toBe('0.00');
       expect(o.balanceIdentityDifference).toBe('0.00');
@@ -264,9 +269,11 @@ describe.each(INVOICES)('readFoodpandaInvoice: $zip', (f) => {
     expect(sensitive.size).toBeGreaterThan(f.orders - f.reversals);
     const inv = await read(f.zip);
     // S8b: an Appendix B document number is a deliberate field of a CHARGE, so the whole-invoice scan leaves those numbers out of the set ...
-    expect(assertNoLeak(inv, withoutChargeDocuments(sensitive, await foodpandaChargeDocuments(wb)), FP_BANNED_KEYS)).toEqual([]);
+    // T-716 CHANGED THIS PIN ON PURPOSE: an order foodpanda paid back or took back keeps its Order Code as `orderRef` (pinned above), so the scans run without that one field.
+    const withoutRefs = { ...inv, orders: inv.orders.map(({ orderRef: _ref, ...o }) => o) };
+    expect(assertNoLeak(withoutRefs, withoutChargeDocuments(sensitive, await foodpandaChargeDocuments(wb)), FP_BANNED_KEYS)).toEqual([]);
     // ... and the pin that used to be the banned key `officialDocument` everywhere holds for ORDERS in full: no order field is, or contains, any order code or document number (Appendix A or B)
-    expect(assertNoLeak(inv.orders, sensitive, FP_BANNED_KEYS)).toEqual([]);
+    expect(assertNoLeak(withoutRefs.orders, sensitive, FP_BANNED_KEYS)).toEqual([]);
     for (const o of inv.orders) expect('officialDocument' in o).toBe(false);
   });
 });

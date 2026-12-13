@@ -37,7 +37,6 @@ vi.mock('@/components/shell/Page', async (importOriginal) => ({
 }));
 
 vi.mock('../src/app/wastage/actions', () => ({
-  confirmSettlementMatchAction: vi.fn(),
   disputeOrderWastageAction: vi.fn(),
   resolveOrderWastageAction: vi.fn(),
   reverseAutoChargeAction: vi.fn(),
@@ -143,7 +142,7 @@ describe('W2n (⛔) — a non-resolved row is unchanged: its own sentence render
       const selectBlock = /<select name="disposition"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1];
       expect(selectBlock, 'expected the Decide section\'s disposition <select>').toBeTruthy();
       const optionValues = [...selectBlock!.matchAll(/<option[^>]*value="([^"]*)"/g)].map((m) => m[1]!);
-      expect(optionValues).toEqual(['platform_paid', 'absorbed', 'charged']);
+      expect(optionValues).toEqual(['absorbed', 'charged']); // T-716: platform_paid is never offered
     },
     30000,
   );

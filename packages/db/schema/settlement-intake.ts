@@ -286,12 +286,18 @@ export const settlementOtherLines = pgTable(
      * the duplicate-copy rule compares it. NULL for Grab, for a row that printed none and for every line staged before S8b. 1 to 40 characters when present.
      */
     officialDocument: text('official_document'),
+    /**
+     * T-716 (0319): the platform's reference of the order this line is about (Grab Short Order ID, Foodpanda Order Code; normalised). Kept ONLY on a compensation, cancelled_order or
+     * chargeback line: it is how a platform-paid wastage is matched per order. NULL for every other line and for a line staged before 0319. 1 to 40 characters when present.
+     */
+    orderRef: text('order_ref'),
     isCurrent: boolean('is_current').notNull().default(true),
   },
   (t) => [
     index('settlement_other_lines_org_upload_idx').on(t.orgId, t.uploadId),
     // NOTE: partial, hand-added in migration 0260 exactly as written here (the lookup the netting does); kept in the builder too so the two never drift.
     index('settlement_other_lines_org_official_document_idx').on(t.orgId, t.officialDocument).where(sql`${t.officialDocument} is not null`),
+    check('settlement_other_lines_order_ref_check', sql`${t.orderRef} is null or char_length(${t.orderRef}) between 1 and 40`),
     check('settlement_other_lines_official_document_check', sql`${t.officialDocument} is null or char_length(${t.officialDocument}) between 1 and 40`),
     unique('settlement_other_lines_org_id_id_unique').on(t.orgId, t.id),
     check('settlement_other_lines_vat_amount_finite_check', sql`${t.vatAmount} > '-Infinity'::numeric and ${t.vatAmount} < 'Infinity'::numeric`),

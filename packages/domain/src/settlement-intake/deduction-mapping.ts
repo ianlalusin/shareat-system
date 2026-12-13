@@ -47,6 +47,7 @@ const FOODPANDA: Readonly<Record<string, Deduction>> = {
   'Partner Delivery Fee Paid By Customer': NONE,
   'Sales Revenue Via foodpanda After Partner Funded Discounts': NONE,
   'Already Received Amount By Vendor': NONE,
+  // Information only: already inside Balance. stage.ts also stages its day sum as a `compensation` line booked as nothing (T-716).
   'Cancelled Orders (Wastage)': NONE,
   'Balance to be paid to Partner': NONE,
   // S and AE are credits: the balance adds them.

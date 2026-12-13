@@ -19,7 +19,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- Submitted forms invoke `confirmSettlementMatchAction`, `resolveOrderWastageAction`, `disputeOrderWastageAction`, `reverseAutoChargeAction`; these adapters perform the authorized workflow and return feedback/navigation.
+- Submitted forms invoke `resolveOrderWastageAction`, `disputeOrderWastageAction`, `reverseAutoChargeAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Repository calls: `orderWastageRepo.findById`, `orderWastageRepo.listAllocations`. These execute through the surrounding transaction context.
 
 ## Verification
