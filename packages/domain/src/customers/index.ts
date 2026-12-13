@@ -160,6 +160,42 @@ export async function setCustomerStatus(
 }
 
 /**
+ * T-713 (Ian, 13 Dec 2026). Choose the price list that prices ONE customer, or `null` = "use the default list" (the org's `is_default` list, T-649).
+ * A trade order's default rate already resolves "the customer's own list, else the default list", so nothing else changes. Same gate as creating a
+ * customer (`manage_chart_of_accounts`); the list must be this org's and not retired; one `audit_log` row, only when the list really changes.
+ */
+export async function setCustomerPriceList(
+  tx: Tx,
+  actor: Actor,
+  input: { customerId: string; priceListId: string | null },
+): Promise<void> {
+  const run = async (trx: Tx) => {
+    await authorize(trx, actor, 'manage_chart_of_accounts', {});
+    const customer = await customersRepo.getById(trx, actor.orgId, input.customerId);
+    if (!customer) throw gone(`setCustomerPriceList: customer ${input.customerId} does not exist.`, 'customer');
+    if (input.priceListId !== null) {
+      const list = await customersRepo.getPriceList(trx, actor.orgId, input.priceListId);
+      if (!list) throw gone(`setCustomerPriceList: price list ${input.priceListId} does not exist.`, 'price list');
+      if (list.retiredAt) {
+        throw refuse(`setCustomerPriceList: ${list.name} is retired.`, `${list.name} is retired, so it cannot price a customer. Pick another list.`);
+      }
+    }
+    if (customer.priceListId === input.priceListId) return; // nothing to change
+    await customersRepo.updateCustomer(trx, actor.orgId, customer.id, { priceListId: input.priceListId });
+    await auditLogRepo.append(trx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'customer.price_list_set',
+      storeId: null,
+      entityId: customer.id,
+      before: { priceListId: customer.priceListId },
+      after: { priceListId: input.priceListId },
+      source: 'web',
+    });
+  };
+  return run(tx);
+}
+
+/**
  * ⭐ **Stamp the reconciliation anchor** — ported from v1, where it means *"everything before this
  * date is considered settled."*
  *

@@ -12,6 +12,7 @@ import { viewingStoreId } from '@/lib/viewing-store';
 import { tradeStoresFor } from '../../trade/orders/lib';
 import {
   recordCollectionAction,
+  setCustomerPriceListAction,
   autoAllocateCollectionAction,
   voidChargeAction,
   voidCollectionAction,
@@ -32,13 +33,15 @@ import {
   moneyAccountsFor,
   openItemsFor,
   peso,
+  priceListChoicesFor,
   storesWithOpenItems,
   today,
   withOrgPrincipal,
 } from '../lib';
 import { Page } from '@/components/shell/Page';
+import { EditableRecord } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, RowAction, RowLink, FormModal } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, RowAction, RowLink, FormModal, Select } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   CHARGE_VOID_RULES,
@@ -174,6 +177,10 @@ export default async function CustomerDetailPage({
     ? await withOrgPrincipal(orgId, (tx) => can(tx, actor, 'approve_buyer', { storeId: tradeStoreId }))
     : false;
 
+  // T-713 - which price list prices this customer: their own, else the org's default list, else none (rates are typed on each order).
+  const { lists, own: ownList, dflt: defaultList } = await priceListChoicesFor(orgId, customer.priceListId);
+  const canEditPriceList = await withOrgPrincipal(orgId, (tx) => can(tx, actor, 'manage_chart_of_accounts', {}));
+
   return (
     <Page view="detail" sectioned density="table">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -220,6 +227,33 @@ export default async function CustomerDetailPage({
       </div>
 
       <FlashBanner flash={sp} />
+
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+        <span className="font-medium">Price list</span>
+        {ownList ? (
+          <Link href={`/customers/price-lists/${ownList.id}`} className="underline underline-offset-4">{ownList.name}</Link>
+        ) : defaultList ? (
+          <span>
+            Default list:{' '}
+            <Link href={`/customers/price-lists/${defaultList.id}`} className="underline underline-offset-4">{defaultList.name}</Link>
+          </span>
+        ) : (
+          <span className="text-neutral-600 dark:text-neutral-400">No price list &mdash; rates are typed on each order</span>
+        )}
+        {canEditPriceList && (
+          <EditableRecord action={setCustomerPriceListAction} label={`price list of ${customer.name}`} hidden={{ customerId }} typed={null}>
+            <Select name="priceListId" defaultValue={customer.priceListId ?? ''} aria-label="Price list" className="w-full">
+              <option value="">Use the default list{defaultList ? ` (${defaultList.name})` : ''}</option>
+              {ownList && !lists.some((l) => l.id === ownList.id) && (
+                <option value={ownList.id}>{ownList.name} (retired)</option>
+              )}
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </Select>
+          </EditableRecord>
+        )}
+      </div>
 
       {canStartTradeOrder && (
         <div className="flex flex-wrap items-center gap-4">

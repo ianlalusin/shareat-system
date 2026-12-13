@@ -69,6 +69,18 @@ export async function listRegister(actor: Actor): Promise<CustomerListRow[]> {
   });
 }
 
+/** T-713. What prices one customer: their own list (any, even retired, so the line is true), the org's default list, and every live list to pick from. */
+export async function priceListChoicesFor(orgId: string, priceListId: string | null) {
+  return withOrgPrincipal(orgId, async (tx) => {
+    const [lists, own, dflt] = await Promise.all([
+      customersRepo.listPriceLists(tx, orgId),
+      priceListId ? customersRepo.getPriceList(tx, orgId, priceListId) : Promise.resolve(undefined),
+      customersRepo.getDefaultPriceList(tx, orgId),
+    ]);
+    return { lists, own, dflt };
+  });
+}
+
 export async function listLists(orgId: string): Promise<PriceListRow[]> {
   return withOrgPrincipal(orgId, (tx) => customersRepo.listPriceLists(tx, orgId));
 }

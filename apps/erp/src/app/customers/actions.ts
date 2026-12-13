@@ -16,6 +16,7 @@ import {
   createPriceList,
   reconcileCustomer,
   recordCollection,
+  setCustomerPriceList,
   setDefaultPriceList,
   setPrice,
   computeBranchPrice,
@@ -394,6 +395,21 @@ export async function setDefaultPriceListAction(formData: FormData): Promise<voi
       ? 'Default list set. Customers with no list of their own are now priced from it.'
       : 'No default list now. A customer with no list of their own has rates typed on each order.',
   });
+}
+
+/**
+ * T-713. The customer profile's one Edit for the price list that prices this customer; blank = "use the default list".
+ * `setCustomerPriceList` authorizes and owns the rules (same org, not retired) and the audit row.
+ */
+export async function setCustomerPriceListAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const customerId = str(formData, 'customerId');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => setCustomerPriceList(tx, actor, { customerId, priceListId: str(formData, 'priceListId') || null }));
+  } catch (err) {
+    return await redirectWithFlash(`/customers/${customerId}`, {}, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(`/customers/${customerId}`, {}, { ok: 'Price list saved. New trade orders for this customer use it for their default rates.' });
 }
 
 /**

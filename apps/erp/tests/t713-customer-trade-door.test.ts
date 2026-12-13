@@ -100,3 +100,20 @@ describe('T-713 Order date and Reference are one aligned pair', () => {
     expect(label('Reference \\(optional\\)')).not.toBeNull();
   });
 });
+
+describe('T-713 the customer profile says which price list prices the customer', () => {
+  const profile = read('customers/[customerId]/page.tsx');
+  it('5a. own list, else "Default list: <name>", else the typed-on-each-order sentence; each name links to the list', () => {
+    expect(profile).toContain('href={`/customers/price-lists/${ownList.id}`}');
+    expect(profile).toContain('Default list:');
+    expect(profile).toContain('No price list &mdash; rates are typed on each order');
+    expect(profile).toContain('href={`/customers/price-lists/${defaultList.id}`}');
+  });
+
+  it('5b. ONE Edit (EditableRecord) with a blank "Use the default list" choice, shown only with manage_chart_of_accounts', () => {
+    expect(profile.match(/<EditableRecord action=\{setCustomerPriceListAction\}/g)).toHaveLength(1);
+    expect(profile).toContain('<option value="">Use the default list');
+    expect(profile).toContain("can(tx, actor, 'manage_chart_of_accounts', {})");
+    expect(profile).toContain('{canEditPriceList && (');
+  });
+});
