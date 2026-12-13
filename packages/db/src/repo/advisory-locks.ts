@@ -21,6 +21,7 @@
  *     (settlement upload, keyed on the channel id), 511002 (a booked period charge being netted by a payout, keyed on the charge id), 574001 (one delivery line's returnable quantity, keyed on the line id), 574002 (customer returns on a charge-less trade order, keyed on the order id), 531001 (a store's POS day close / backlog close, keyed on the store id).
  *     575001 (one senior/PWD card at one store, keyed on org:store:normalised card number), 584001 (issued-document numbering, keyed on org:year).
  *   - Migration 0211: namespace 443001 (item family structure, keyed on org id).
+ *   - `employment.ts` `allocateStaffCode` (T-710 F3): `pg_advisory_xact_lock(hashtextextended('staff_code:' || org_id, 0))` (single bigint; org-wide staff-code numbering).
  *   - A `hashtext(storeId)` collision only serialises two stores for a moment; it never gives a
  *     wrong answer (the same reasoning as `access.ts` `lockOrgAccess`).
  *

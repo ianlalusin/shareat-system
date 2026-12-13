@@ -28,7 +28,8 @@ import {
 import type { AttendanceDayStatus } from '@shareat/db/schema';
 import { getConfigForShiftDay } from './config';
 import { computeDay, type DayAdjustments, type DayPolicy, type DayPunch } from './compute-day';
-import { parseShiftDay, type ShiftDay } from './shift-day';
+import { parseShiftDay, shiftDayRange, type ShiftDay } from './shift-day';
+import { refuse } from '../shared/refusal';
 // T-436: leaf module (db repos + audit only), so attendance can import it without a cycle through payroll.
 import { reconcileLeaveWithWorkedDay } from '../leave/worked';
 
@@ -52,6 +53,8 @@ const BLOCKING_ANOMALIES = new Set([
   'implausible_span',
   // T-660 amendment: a short whole day within the store's confirm threshold waits for "Deduct" / "Approve early out". Re-derived on every recompute, so a decision clears it.
   'short_needs_decision',
+  // T-710 F2: the same person is also credited at ANOTHER store over these hours. Never auto-payable; a manager voids one of the two or corrects the times.
+  'overlaps_other_store',
 ]);
 
 /**
@@ -106,6 +109,34 @@ export interface AdjudicateInput {
   adjustments?: DayAdjustments;
   isHoliday?: boolean;
   holidayType?: 'regular' | 'special_non_working' | 'special_working' | null;
+  /**
+   * T-710 F2 - what to do when the person is ALSO credited at another store over the same hours of this shift day.
+   * `'refuse'` (default; a manager entering or approving a day) stops with a plain sentence naming the other store and its times, and writes nothing.
+   * `'flag'` (the clock-in ingestor, the sweep, a face review: the punch is a fact that already happened and cannot be turned away) still computes the day
+   * but marks it `overlaps_other_store` so it lands in the review queue and is not paid until a manager settles it.
+   * A day a manager is VOIDING is never refused or flagged: voiding is how the double booking is resolved.
+   */
+  onOverlap?: 'refuse' | 'flag';
+}
+
+const hhmm = (shiftDay: ShiftDay, minute: number): string =>
+  new Date(shiftDayRange(shiftDay).start.getTime() + minute * 60_000).toLocaleTimeString('en-GB', { timeZone: 'Asia/Manila', hour: '2-digit', minute: '2-digit' });
+
+/** T-710 F2: the other store's credited window that overlaps [start, end) on this shift day, or null. Touching ends (out 13:00, in 13:00) are a split shift, not an overlap. */
+async function overlapAtOtherStore(
+  tx: Tx,
+  input: { personId: string; employmentId: string; shiftDay: ShiftDay; start: number | null; end: number | null },
+): Promise<{ storeName: string; from: string; to: string } | null> {
+  if (input.start === null) return null;
+  const end = input.end !== null && input.end > input.start ? input.end : input.start + 1; // a day still open counts as the minute it started
+  for (const o of await attendanceDaysRepo.listOtherStoreDaysOfPerson(tx, { personId: input.personId, shiftDay: input.shiftDay, excludeEmploymentId: input.employmentId })) {
+    if (o.anchorMinute === null) continue;
+    const oEnd = o.endMinute !== null && o.endMinute > o.anchorMinute ? o.endMinute : o.anchorMinute + 1;
+    if (input.start < oEnd && o.anchorMinute < end) {
+      return { storeName: o.storeName, from: hhmm(input.shiftDay, o.anchorMinute), to: o.endMinute === null ? 'still in' : hhmm(input.shiftDay, oEnd) };
+    }
+  }
+  return null;
 }
 
 /**
@@ -161,6 +192,21 @@ export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<Att
 
   const isHoliday = input.isHoliday ?? false;
 
+  // ⭐ T-710 F2: one person cannot be credited at two stores over the same hours. A day a manager is voiding is exempt (that is the way out).
+  let overlapFlag = false;
+  if (adjustments.managerDecision !== 'voided') {
+    const clash = await overlapAtOtherStore(tx, { personId: employment.personId, employmentId: employment.id, shiftDay: input.shiftDay, start: result.anchorMinute, end: result.endMinute });
+    if (clash) {
+      if ((input.onOverlap ?? 'refuse') === 'refuse') {
+        throw refuse(
+          `adjudicateDay: employment ${employment.id} overlaps the same person at ${clash.storeName} (${clash.from}-${clash.to}) on ${input.shiftDay}`,
+          `This person is already credited at another store over the same hours on ${input.shiftDay}. One person cannot work two stores at the same time. Ask that store's manager to void or correct their day first.`,
+        );
+      }
+      overlapFlag = true;
+    }
+  }
+
   const day = await attendanceDaysRepo.upsertDay(tx, {
     orgId: employment.orgId,
     storeId: employment.storeId,
@@ -195,8 +241,8 @@ export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<Att
     shortMinutes: result.shortMinutes ?? 0,
     // A short beyond the day's threshold is deducted automatically, so a decision made while it was within the threshold (then a punch correction made it longer) is stale and must not survive.
     shortDecision: (result.shortMinutes ?? 0) > 0 && (result.shortMinutes ?? 0) <= config.shortConfirmThresholdMinutes ? (adjustments.shortDecision ?? null) : null,
-    status: resolveStatus(result.anomalies, punches, existing?.status, adjustments.managerDecision, existing?.anomalies),
-    anomalies: result.anomalies,
+    status: resolveStatus(overlapFlag ? [...result.anomalies, 'overlaps_other_store'] : result.anomalies, punches, existing?.status, adjustments.managerDecision, existing?.anomalies),
+    anomalies: overlapFlag ? [...result.anomalies, 'overlaps_other_store'] : result.anomalies,
     explain: result.explain,
     computedFromPunchCount: punches.length,
   });
@@ -271,7 +317,7 @@ export async function adjudicateRange(
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(
-      await adjudicateDay(tx, { employmentId: p.employmentId, shiftDay: parseShiftDay(p.shiftDay) }),
+      await adjudicateDay(tx, { employmentId: p.employmentId, shiftDay: parseShiftDay(p.shiftDay), onOverlap: 'flag' }),
     );
   }
   return out;

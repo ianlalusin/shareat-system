@@ -403,7 +403,14 @@ export default async function PayrollPage({
                       <li key={b.personId} className="flex flex-wrap items-end gap-4">
                         <span className="min-w-0 flex-1 basis-40 text-sm">
                           {b.personName}
-                          <span className="block text-xs text-muted">owes {peso(Number(b.owed))} · taking {peso(Number(b.taken))} now</span>
+                          <span className="block text-xs text-muted">
+                            owes {peso(Number(b.owedHere))} here · taking {peso(Number(b.taken))} now
+                            {b.elsewhere.map((e, i) => (
+                              <span key={i} className="block">
+                                {e.amount === null ? 'Also owes at another store' : `Also owes ${peso(Number(e.amount))} at ${e.storeName}`}
+                              </span>
+                            ))}
+                          </span>
                         </span>
                         <label className="flex flex-col gap-2">
                           <span className={LABEL}>Amount to take</span>

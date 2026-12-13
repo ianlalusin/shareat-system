@@ -439,3 +439,22 @@ export async function reviewQueueCount(tx: Tx, orgId: string, storeIds: readonly
   for (const storeId of storeIds) n += (await reviewQueue(tx, { orgId, storeId, from, to })).length;
   return n;
 }
+
+/**
+ * T-710 F2 - the OTHER employments' days of the same person on the same shift day, with the store's name and the credited window
+ * (minutes from the shift day's start). A voided day is not attendance and is left out. One person may hold open employments at two stores;
+ * nothing else compares a person's days across them.
+ */
+export async function listOtherStoreDaysOfPerson(
+  tx: Tx,
+  input: { personId: string; shiftDay: string; excludeEmploymentId: string },
+): Promise<{ storeId: string; storeName: string; anchorMinute: number | null; endMinute: number | null; status: AttendanceDayStatus }[]> {
+  const rows = (await tx.execute(sql`
+    select d.store_id, s.name as store_name, d.anchor_minute, d.end_minute, d.status
+    from attendance_days d join stores s on s.id = d.store_id
+    where d.person_id = ${input.personId} and d.shift_day = ${input.shiftDay}
+      and d.employment_id <> ${input.excludeEmploymentId} and d.status <> 'voided'
+    order by d.anchor_minute, d.id
+  `)) as unknown as { store_id: string; store_name: string; anchor_minute: number | null; end_minute: number | null; status: AttendanceDayStatus }[];
+  return rows.map((r) => ({ storeId: r.store_id, storeName: r.store_name, anchorMinute: r.anchor_minute, endMinute: r.end_minute, status: r.status }));
+}

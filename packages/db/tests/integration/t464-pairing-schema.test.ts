@@ -86,7 +86,8 @@ describe('allocateStaffCode (DEF-725)', () => {
     const g = await fixture();
     await g.employ(g.storeA, 'SE-006');
     expect(await asOrg(g.orgId, (tx) => employmentRepo.allocateStaffCode(tx, g.storeA))).toBe('SE-007');
-    expect(await asOrg(g.orgId, (tx) => employmentRepo.allocateStaffCode(tx, g.storeB))).toBe('SE-001');
+    // T-710 F3: codes are issued across the whole ORG, so the other store continues the sequence instead of starting again at 001
+    expect(await asOrg(g.orgId, (tx) => employmentRepo.allocateStaffCode(tx, g.storeB))).toBe('SE-007');
   });
 });
 

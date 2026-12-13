@@ -505,7 +505,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
       // doesn't — `tx.transaction()` is a SAVEPOINT (as it already is one level up), so the outer
       // transaction stays usable after this one rolls back.
       await tx.transaction((inner) =>
-        adjudicateDay(inner as Tx, { employmentId: employment.id, shiftDay }),
+        adjudicateDay(inner as Tx, { employmentId: employment.id, shiftDay, onOverlap: 'flag' }), // T-710 F2: a punch is a fact; an overlap with the other store flags the day for review instead of crediting it
       );
       adjudicated = true;
     } catch (error) {

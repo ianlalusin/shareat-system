@@ -16,13 +16,14 @@
 import { ZERO, add, compare, formatMoney, divideMoney, money, subtract, type Money } from '@shareat/core/money';
 import { thirteenthMonthRepo, payrollRepo, moneyAccountsRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
+import { withInterStoreLegs } from '../ledger/inter-store';
 import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { refuse } from '../shared/refusal';
 import { advanceToRecover } from './compute';
-import { assertPayrollMoneyAccount, PAYROLL_ADVANCE_ACCOUNT, payrollMoneyParty } from './index';
+import { assertPayrollMoneyAccount, payrollMoneyParty } from './index';
 import { assertActiveAccount, checkDraw } from '../money-accounts/overdraft';
-import { agreedRecoverable, applyDeductionRecovery, reopenAfterVoid } from './deduction-agreements';
+import { agreedRecoverable, applyDeductionRecovery, planDeductionRecovery, recoveryCreditLines, reopenAfterVoid } from './deduction-agreements';
 
 /** `6140 13th month pay` — provisioned in Phase 1, unused until now. */
 export const THIRTEENTH_MONTH_ACCOUNT = '6140';
@@ -215,23 +216,15 @@ export async function post13thMonthRun(
         })
       ).id;
 
+      const recoveryPlan = await planDeductionRecovery(trx, actor.orgId, payout.personId, payout.advanceRecovered, `${input.year}-12-31`);
+      const recoveryLines = recoveryCreditLines(recoveryPlan, payout.personId);
       const lines = [
         {
           accountCode: THIRTEENTH_MONTH_ACCOUNT,
           storeId: input.storeId,
           debit: payout.grossPay,
         },
-        ...(compare(payout.advanceRecovered, ZERO) > 0
-          ? [
-              {
-                accountCode: PAYROLL_ADVANCE_ACCOUNT,
-                storeId: input.storeId,
-                credit: payout.advanceRecovered,
-                partyType: 'employee',
-                partyId: payout.personId,
-              },
-            ]
-          : []),
+        ...recoveryLines, // T-710 F1: one Cr 1230 per lending store
         ...(compare(payout.netPay, ZERO) > 0
           ? [
               {
@@ -244,18 +237,19 @@ export async function post13thMonthRun(
           : []),
       ];
 
+      const memo = `13th-month pay ${input.year} — ${payout.personName}`;
       const posted = await postEntry(trx, {
         orgId: actor.orgId,
         entryDate,
         sourceType: 'thirteenthmonthpayout',
         sourceId: payoutId,
         idempotencyKey: `thirteenth-month-payout:${payoutId}:post`,
-        memo: `13th-month pay ${input.year} — ${payout.personName}`,
+        memo,
         postedBy: actor.personId,
-        lines,
+        lines: await withInterStoreLegs(trx, actor.orgId, { owingStoreId: input.storeId, lines, memo }),
       });
       await thirteenthMonthRepo.setThirteenthMonthPayoutEntry(trx, payoutId, posted.entryId);
-      await applyDeductionRecovery(trx, actor.orgId, payout.personId, posted.entryId, payout.advanceRecovered, `${input.year}-12-31`);
+      await applyDeductionRecovery(trx, actor.orgId, payout.personId, posted.entryId, payout.advanceRecovered, `${input.year}-12-31`, undefined, undefined, recoveryPlan);
     }
 
     const ok = await thirteenthMonthRepo.markThirteenthMonthRunPosted(trx, actor.orgId, runId, actor.personId);

@@ -22,10 +22,11 @@ import { authorize, can, isAdministrative, type Actor } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { ZERO, add, compare, formatMoney, money, subtract, type Money } from '@shareat/core/money';
 import { accessRepo, auditLogRepo, deductionAgreementsRepo, journalRepo, moneyAccountsRepo, salaryAdvancesRepo, statutoryRepo, storesRepo, type Tx } from '@shareat/db';
+import { withInterStoreLegs } from '../ledger/inter-store';
 import { postEntryOnce, requireRequestId } from '../ledger/replay';
 import { reverseEntry } from '../ledger/reverse-entry';
 import { checkDraw, assertActiveAccount } from '../money-accounts/overdraft';
-import { applyDeductionRecovery, cancelSalaryAdvanceAgreement, recordSalaryAdvanceAgreement } from '../payroll/deduction-agreements';
+import { applyDeductionRecovery, cancelSalaryAdvanceAgreement, planDeductionRecovery, recoveryCreditLines, recordSalaryAdvanceAgreement } from '../payroll/deduction-agreements';
 import { assertPayrollMoneyAccount, payrollMoneyParty } from '../payroll';
 import { parseMoneyInput } from '../shared/money-input';
 import { refuse } from '../shared/refusal';
@@ -372,22 +373,28 @@ export async function recordSalaryAdvanceRepayment(
   if (!earlier && compare(amount, owed) > 0) {
     throw refuse(`${fn}: more than owed on advances`, `That is more than the ${formatMoney(owed)} this person still owes on salary advances.`);
   }
+  // ⭐ T-710 F1: the credit goes to the store that LENT it (oldest advance first), however many stores that is. The cash stays here; a pair of
+  // 1250 (at the lender, due from this store) / 2150 (here, due to the lender) records whose money it now is. Same-store: the two lines as always.
+  const memo = 'Salary advance paid back in cash';
+  const plan = earlier ? [] : await planDeductionRecovery(tx, actor.orgId, input.personId, amount, today, undefined, { advance: amount, other: ZERO });
+  const credits = earlier ? [{ accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId: input.storeId, credit: amount, partyType: 'employee', partyId: input.personId }] : recoveryCreditLines(plan, input.personId);
   const already = await postEntryOnce(tx, {
     orgId: actor.orgId,
     entryDate: today,
     sourceType: 'salary_advance_repayment',
     sourceId: requestId,
     idempotencyKey: key,
-    memo: 'Salary advance paid back in cash',
+    memo,
     postedBy: actor.personId,
-    lines: [
-      { accountCode: account.glAccountCode, storeId: input.storeId, debit: amount, ...payrollMoneyParty(account) },
-      { accountCode: SALARY_ADVANCE_ACCOUNT_CODE, storeId: input.storeId, credit: amount, partyType: 'employee' as const, partyId: input.personId },
-    ],
+    lines: await withInterStoreLegs(tx, actor.orgId, {
+      owingStoreId: input.storeId,
+      memo,
+      lines: [{ accountCode: account.glAccountCode, storeId: input.storeId, debit: amount, ...payrollMoneyParty(account) }, ...credits],
+    }),
   });
   if (!already.created) return { entryId: already.entryId, replayed: true };
   // H3: cash paid back on advances is spent on the salary_advance agreements only (never on an older shortage agreement).
-  await applyDeductionRecovery(tx, actor.orgId, input.personId, already.entryId, amount, today, undefined, { advance: amount, other: ZERO });
+  await applyDeductionRecovery(tx, actor.orgId, input.personId, already.entryId, amount, today, undefined, { advance: amount, other: ZERO }, plan);
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'salary_advance.repaid_cash',

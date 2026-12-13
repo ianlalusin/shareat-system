@@ -172,7 +172,7 @@ async function decide(tx: Tx, actor: Actor, punchFaceId: string, outcome: 'appro
   }
   // The day is recomputed by the existing path: a rejected punch is left out of `listForDay`, an approved one back in. Nothing else about pay changes here.
   if (outcome === 'rejected' || row.reviewOutcome === 'rejected') {
-    await adjudicateDay(tx, { employmentId: row.employmentId, shiftDay: parseShiftDay(row.shiftDay) });
+    await adjudicateDay(tx, { employmentId: row.employmentId, shiftDay: parseShiftDay(row.shiftDay), onOverlap: 'flag' });
   }
 }
 
