@@ -628,7 +628,7 @@ async function applyStatutory(
         if (typed !== null && (compare(typed, ZERO) < 0 || compare(typed, adv.owed) > 0)) {
           throw refuse(
             `previewPayRun: the advance typed for ${b.personName} (${typed}) is outside 0 to ${adv.owed}`,
-            `The advance to take from ${b.personName} has to be between 0 and ${[...adv.byStore.keys()].every((k) => k === input.storeId) ? `${formatMoney(adv.owed)}, which is` : 'the most'} what they still owe.`,
+            `The advance to take from ${b.personName} has to be between 0 and ${[...adv.byStore.keys()].every((k) => k === input.storeId) ? `${formatMoney(adv.owed)}, which is what` : 'what'} they still owe.`,
           );
         }
         // T-710 F4: the debt lent at OTHER stores is shown to a viewer only where they run payroll; elsewhere it is one nameless, amountless row.
