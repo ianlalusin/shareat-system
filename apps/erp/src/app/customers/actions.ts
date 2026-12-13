@@ -14,8 +14,10 @@ import {
   assertFieldRules,
   createCustomer,
   createPriceList,
+  reactivateCustomer,
   reconcileCustomer,
   recordCollection,
+  retireCustomer,
   setCustomerPriceList,
   setDefaultPriceList,
   setPrice,
@@ -412,6 +414,23 @@ export async function setCustomerPriceListAction(formData: FormData): Promise<vo
     return await redirectWithFlash(`/customers/${customerId}`, {}, { error: errorMessage(err), typed: keepTyping(formData, CUSTOMER_PRICE_LIST, customerId, { actorId: actor.personId }) });
   }
   return await redirectWithFlash(`/customers/${customerId}`, {}, { ok: 'Price list saved. New trade orders for this customer use it for their default rates.' });
+}
+
+/** T-715. Retire a customer, or bring one back (`reactivate=1`). `retireCustomer` / `reactivateCustomer` authorize and write the audit row. */
+export async function setCustomerRetiredAction(formData: FormData): Promise<void> {
+  const actor = await requireActor();
+  const customerId = str(formData, 'customerId');
+  const bringBack = str(formData, 'reactivate') === '1';
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => (bringBack ? reactivateCustomer(tx, actor, { customerId }) : retireCustomer(tx, actor, { customerId })));
+  } catch (err) {
+    return await redirectWithFlash(`/customers/${customerId}`, {}, { error: errorMessage(err) });
+  }
+  return await redirectWithFlash(
+    `/customers/${customerId}`,
+    {},
+    { ok: bringBack ? 'Customer reactivated. New orders can be started for them again.' : 'Customer retired. No new orders can be started for them; collecting what they owe still works.' },
+  );
 }
 
 /**

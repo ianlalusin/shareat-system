@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1872` 13. Decision log
-- `1873–1892` 14. Amendment protocol
-- `1893–1897` 15. Engineering standards — the industry practices this project follows
-  - `1898–1903` 15.1 Build order: walking skeleton first
-  - `1904–1915` 15.2 Golden-master testing — the most important practice here
-  - `1916–1924` 15.3 Strangler Fig, not big-bang cutover
-  - `1925–1929` 15.4 No dual-write
-  - `1930–1938` 15.5 Expand/contract migrations
-  - `1939–1947` 15.6 Observability from day zero, not later
-  - `1948–1952` 15.7 CI gates
-  - `1953–1957` 15.8 Backups and a tested restore
-  - `1958–1962` 15.9 Twelve-Factor config
-  - `1963–1970` 15.10 Append-only ledgers — but not event sourcing
-  - `1971–1975` 15.11 Defence in depth
-  - `1976–2004` 15.12 Skills are lenses, not assurance
-  - `2005–2011` 15.13 Reconciliation is a permanent feature
-- `2012–2016` 16. The accounting spine
-  - `2017–2048` 16.0 What we are actually fixing — the diagnosis
-  - `2049–2092` 16.1 The ten invariants — non-negotiable
-  - `2093–2107` 16.2 The oracle: how "correct" is tested
-  - `2108–2129` 16.3 The model — header + lines, not legs
-  - `2130–2149` 16.4 Deliberately simpler than ERPNext
-  - `2150–2219` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2220–2244` 16.6 What v1 already gets right — preserve the intent
-  - `2245–2266` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2267–2281` 16.8 What v1's accounting already gets right
-  - `2282–2325` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2326–2376` 16.10 Posting patterns — one canonical pattern per business event
-  - `2377–2409` 16.11 Inventory's accounting integration
+- `1350–1873` 13. Decision log
+- `1874–1893` 14. Amendment protocol
+- `1894–1898` 15. Engineering standards — the industry practices this project follows
+  - `1899–1904` 15.1 Build order: walking skeleton first
+  - `1905–1916` 15.2 Golden-master testing — the most important practice here
+  - `1917–1925` 15.3 Strangler Fig, not big-bang cutover
+  - `1926–1930` 15.4 No dual-write
+  - `1931–1939` 15.5 Expand/contract migrations
+  - `1940–1948` 15.6 Observability from day zero, not later
+  - `1949–1953` 15.7 CI gates
+  - `1954–1958` 15.8 Backups and a tested restore
+  - `1959–1963` 15.9 Twelve-Factor config
+  - `1964–1971` 15.10 Append-only ledgers — but not event sourcing
+  - `1972–1976` 15.11 Defence in depth
+  - `1977–2005` 15.12 Skills are lenses, not assurance
+  - `2006–2012` 15.13 Reconciliation is a permanent feature
+- `2013–2017` 16. The accounting spine
+  - `2018–2049` 16.0 What we are actually fixing — the diagnosis
+  - `2050–2093` 16.1 The ten invariants — non-negotiable
+  - `2094–2108` 16.2 The oracle: how "correct" is tested
+  - `2109–2130` 16.3 The model — header + lines, not legs
+  - `2131–2150` 16.4 Deliberately simpler than ERPNext
+  - `2151–2220` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2221–2245` 16.6 What v1 already gets right — preserve the intent
+  - `2246–2267` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2268–2282` 16.8 What v1's accounting already gets right
+  - `2283–2326` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2327–2377` 16.10 Posting patterns — one canonical pattern per business event
+  - `2378–2410` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1869,6 +1869,7 @@ just a patch.**
 | 536 | 2026-12-13 | **EVERY ON/OFF IS THE ONE SWITCH: RED WHEN ON, GRAY WHEN OFF; SELECTION CHECKBOXES ARE EXEMPT (T-709, no migration; row number is next-free at writing, renumber on merge if taken).** | Ian, 2026-12-13, verbatim: *"i want every on and off switch in the entire app to be toggle with red when on and gray when off"*. `components/ui/Switch.tsx` is the one switch (brand red track when on, gray when off, white knob, 44px tap, the words On/Off; it submits its form when given no `onToggle`), and `SwitchField` is its form twin: a native checkbox drawn as the same switch, so every server action, `form.reset()`, the dirty check and keep-what-I-typed behave exactly as before. Every control whose meaning is on or off became one of them: the access-defaults grid and job table, the per-store charge and payment-option switches, AI features (cap and per store), Freeze table headers, Sell online, Sold à la carte / Bought / Wholesale, Other refill, Bundle, per-unit charges, deduct SSS / PhilHealth / Pag-IBIG, the show-inactive and show-voided filters, and the like. **Exempt, and kept as checkboxes:** picking which rows, stores, days, people or positions (selection and multi-select lists) and the legal or confirmation ticks ("I have checked…"). `apps/erp/tests/t709-one-switch.test.ts` lists every remaining checkbox file with its reason, so a new on/off checkbox fails the build; use `SwitchField`. | Yes - recolour or revert the component. |
 | 537 | 2026-12-13 | **ONE PERSON AT TWO STORES: A DEBT FOLLOWS THE STORE THAT LENT IT, ONE CALENDAR DAY HAS ONE STORE, ONE PERSON HAS ONE CODE, A STORE DOES NOT SEE ANOTHER'S DEBT (T-710; row 537 after the merge with T-709).** Ian, 13 Dec 2026 ("1a and 2a, fix 3 and 4 too"), after the T-708 behaviour test found four things when one person holds open employments at Lipa and Malvar. **F1:** when a store collects (cash repayment, payroll, 13th-month or separation recovery) against a salary advance, or any charge on 1230, LENT by another store, the credit goes to the LENDING store's 1230 and the existing inter-store pair records the rest (1250 due-from at the lender, 2150 due-to at the collector, partner = the other store's code, the same shape as `ar_collection.cross-store`); neither store's 1230 can go negative and every entry nets to zero per store. When a person owes at several stores the OLDEST advance is cleared first (FIFO by the deduction agreement's `recorded_at`), which decides the lender; the plan is made before posting (`planDeductionRecovery`) and the recovery rows are written from the same plan. Posting pattern `salary_advance.repayment-cross-store`. **F2:** the same person cannot be credited at two stores over the same hours of one shift day: a manager entering or approving the day is refused in words that name neither the other store nor its times (that store may be outside the manager's access; the detail stays in the log); the clock-in ingestor, the sweep and a face review cannot turn a punch away, so they compute the day and FLAG it (`overlaps_other_store`, needs review, never paid until a manager voids one of the two or fixes the times); a split shift with no shared minute (Lipa 09-13, Malvar 17-21) is allowed; existing days are not rewritten. **F3:** staff codes (SE-nnn) are issued org-wide, so two different people never share one; hiring an existing person at another store reuses the code they already hold when it is free at that store, else the next org-wide number (legacy only); the per-store unique index stays, no migration. **F4:** a store's payroll preview shows only that store's own lent balance and what its run will take; a debt lent at other stores appears as "Also owes at another store" with no amount and no store name unless the viewer holds `run_payroll` at that store, as the history screen already narrows. | One person working at two stores must read as one person in the books and on the clock, while one store must not be able to read another store's debt; T-708 measured all four gaps and Ian ruled each. Kept true by `packages/domain/tests/integration/t708-shared-staff.test.ts`. | Yes: the allocation, the overlap check and the code rule are domain code with no schema change; reverting the commits restores the T-708 behaviour, but entries already posted with a cross-store pair stay as posted. |
 | 538 | 2026-12-13 | **THE TOP BAR IS THE ONLY VIEWING-STORE SWITCHER (T-711).** Ian, 13 Dec 2026: "since we have store switcher at the nav bar delete the on page store switchers so they wont conflict". The top bar sets the store a screen shows: it sends `?store=<id>` and remembers the choice in the `shareat_store` cookie; a page reads `?store=`, then that cookie, then the first store (`storePageScope`, or `viewingStoreId` for pages that do not use it). **Removed:** the on-page store tabs, chips, pickers and "Store" selects on Menu, Items at this store, Remittance, Sales channels, Position access defaults, all Inventory lists, Opening stock count, Menu prices, Refill rules, Staff, Payroll, Till, Wastage, Attendance, Budgets, Service charge, Trade, Commissary and the other single-store screens; New sales day and New expense now take the top bar's store too. The top bar now lists closed stores and, for an org-wide role, every store, so no store a page could show is out of its reach. `/menu/stores/[storeId]` keeps its store in the path and follows a `?store=` from the top bar by redirecting. **Kept, because they choose a DIFFERENT store or show all stores at once:** a copy's source and targets, a transfer's other end, a hire's store, the store a new record is filed under, the store that receives a shipment, store-scoped capability grants on a person, the stores list, and every filter whose first choice is All stores (reports, expenses, money accounts, documents, sales days, fixed assets, statutory payments, the dashboard range). `apps/erp/tests/t711-one-store-switcher.test.ts` fails the build if a page draws a viewing-store tab, chip or select again; each kept file is listed there with its reason. | A second switcher beside the top bar can disagree with it: the page says one store while the top bar says another, and a person works on the wrong store's money or stock. One switcher means the store you see is the store you are working in. | Yes - re-add the on-page control and drop the guard entry. |
+| 539 | 2026-12-13 | **A CUSTOMER CAN BE RETIRED, AND THE REGISTER CAN BE SORTED (T-715).** Ian, 13 Dec 2026: "add a way to archive disable or retire a customer and add how customer can be sorted, by balance, number of order, recently used etc". **Retire** sets the customer's existing `status` to `inactive` (no migration) and the screens say **Retired**, never deleted. `retireCustomer` / `reactivateCustomer` use the same gate as creating or editing a customer (`manage_chart_of_accounts`) and write `customer.retired` / `customer.reactivated` (one row per real change). Retiring is allowed with a balance and with open draft orders; the confirm on the customer profile says how much is still owed and how many drafts stay open. A retired customer is left out of the trade-order picker, the profile shows a Retired badge and Reactivate instead of New wholesale order, and `createTradeOrder` refuses them with a plain sentence; collections, write-offs and the AR aging report still include them, because what they already owe is still owed. **The register** (`/customers`) shows Active (default), Retired or All, and sorts by Name (default), Owed (highest first), Orders (most first), Last order (most recent first) or Newest added, both held in the URL beside the search. Owed, order count (void orders excluded) and last order date come from ONE grouped query, `customersRepo.statsByCustomer`, limited to the viewer's stores like the profile's "Owed at your stores". | Stopping sales to a customer should not mean losing them or the debt they owe; and a list of customers is only useful if the biggest balances and the busiest buyers can be found without scrolling. | Yes - drop the two controls and the sort; the data (`status`) already existed. |
 
 ## 14. Amendment protocol
 

@@ -196,6 +196,51 @@ export async function setCustomerPriceList(
 }
 
 /**
+ * T-715 (Ian, 13 Dec 2026). Retire a customer: stop selling to them without losing them. A retired customer drops out of the trade-order picker and
+ * `createTradeOrder` / `recordCharge` refuse them, but everything that settles what already exists still works: collections, write-offs, and dispatch
+ * of an order that is already confirmed. A balance or open draft orders do NOT block it (the confirm step says what remains). Same gate as creating
+ * a customer. One `audit_log` row, only when the status really changes. `reactivateCustomer` is the way back.
+ */
+async function setRetired(tx: Tx, actor: Actor, customerId: string, retire: boolean): Promise<void> {
+  const name = retire ? 'retireCustomer' : 'reactivateCustomer';
+  const run = async (trx: Tx) => {
+    await authorize(trx, actor, 'manage_chart_of_accounts', {});
+    const customer = await customersRepo.getById(trx, actor.orgId, customerId);
+    if (!customer) throw gone(`${name}: customer ${customerId} does not exist.`, 'customer');
+    const to = retire ? 'inactive' : 'active';
+    if (customer.status === to) return; // nothing to change
+    await customersRepo.updateCustomer(trx, actor.orgId, customer.id, { status: to });
+    await auditLogRepo.append(trx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: retire ? 'customer.retired' : 'customer.reactivated',
+      storeId: null,
+      entityId: customer.id,
+      before: { status: customer.status },
+      after: { status: to },
+      source: 'web',
+    });
+  };
+  return run(tx);
+}
+
+export async function retireCustomer(tx: Tx, actor: Actor, input: { customerId: string }): Promise<void> {
+  // Gate first, then judge the record (T-364 order). setRetired repeats the gate, which is harmless.
+  await authorize(tx, actor, 'manage_chart_of_accounts', {});
+  const customer = await customersRepo.getById(tx, actor.orgId, input.customerId);
+  if (customer && customersRepo.treatmentOf(customer) === 'internal') {
+    throw refuse(
+      `retireCustomer: ${customer.name} is one of our own stores' customer records (counterpartyStoreId is set).`,
+      "This is one of our own stores' customer records. It cannot be retired; close the store instead.",
+    );
+  }
+  return setRetired(tx, actor, input.customerId, true);
+}
+
+export async function reactivateCustomer(tx: Tx, actor: Actor, input: { customerId: string }): Promise<void> {
+  return setRetired(tx, actor, input.customerId, false);
+}
+
+/**
  * ⭐ **Stamp the reconciliation anchor** — ported from v1, where it means *"everything before this
  * date is considered settled."*
  *
