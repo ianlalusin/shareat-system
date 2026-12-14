@@ -81,6 +81,8 @@ export async function linkStoreToPosAction(fd: FormData): Promise<void> {
         posStoreName,
         salesChannelId: str(fd, 'salesChannelId'),
         posTaxType: taxRaw as (typeof TAX_TYPES)[number],
+        // T-724: only the linked store's Edit carries the "Last day on v1"; the first-link form leaves it empty (no end).
+        ...(fd.has('v1LastDay') ? { v1LastDay: str(fd, 'v1LastDay') || null } : {}),
       }),
     );
   } catch (err) {

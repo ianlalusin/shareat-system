@@ -84,7 +84,7 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 const actorOf = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
-type LinkInput = { storeId: string; posStoreId: string; posStoreName: string; salesChannelId: string; posTaxType: 'vat_inclusive' | 'vat_exclusive' | 'non_vat' };
+type LinkInput = { storeId: string; posStoreId: string; posStoreName: string; salesChannelId: string; posTaxType: 'vat_inclusive' | 'vat_exclusive' | 'non_vat'; v1LastDay?: string | null };
 async function link(f: Fixture, who: Actor, input: Partial<LinkInput> = {}) {
   const { linkStoreToPos } = await import('../../src/pos/store-link');
   const full: LinkInput = {
@@ -452,4 +452,63 @@ describe('L5 - typed create and link of one store serialize (W7)', () => {
     expect(await linkRows(f.storeId)).toHaveLength(1);
   });
 
+});
+
+describe('L6 - T-724: the store\'s "Last day on v1"', () => {
+  const lastDay = async (storeId: string) => (await sql<{ d: string | null }[]>`select v1_last_day::text as d from pos_v1_store_links where store_id = ${storeId}`)[0]!.d;
+  const audits = (orgId: string) =>
+    sql<{ before: { v1LastDay?: string | null } | null; after: { v1LastDay?: string | null } }[]>`
+      select before, after from audit_log where org_id = ${orgId} and action = 'link_store_to_pos' order by occurred_at, id`;
+
+  it('a link made without the date has none (null = still on v1, no end)', async () => {
+    const f = await fixture('l6a');
+    await link(f, f.admin);
+    expect(await lastDay(f.storeId)).toBeNull();
+  });
+
+  it('an admin sets, changes and clears the date; each save is audited with before and after', async () => {
+    const f = await fixture('l6b');
+    await link(f, f.admin);
+    await link(f, f.admin, { v1LastDay: '2027-01-31' });
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+    await link(f, f.admin, { v1LastDay: '2027-02-28' });
+    expect(await lastDay(f.storeId)).toBe('2027-02-28');
+    await link(f, f.admin, { v1LastDay: null });
+    expect(await lastDay(f.storeId)).toBeNull();
+    const rows = await audits(f.orgId);
+    expect(rows.slice(1).map((r) => [r.before?.v1LastDay, r.after.v1LastDay])).toEqual([[null, '2027-01-31'], ['2027-01-31', '2027-02-28'], ['2027-02-28', null]]);
+  });
+
+  it('a relink that does not send the date leaves the saved one alone', async () => {
+    const f = await fixture('l6c');
+    await link(f, f.admin, { v1LastDay: '2027-01-31' });
+    await link(f, f.admin, { posStoreName: 'Renamed' });
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+  });
+
+  it('a date that is not a real calendar date is refused and nothing is saved', async () => {
+    const f = await fixture('l6d');
+    await link(f, f.admin, { v1LastDay: '2027-01-31' });
+    expect(await sentenceOf(link(f, f.admin, { v1LastDay: '2027-02-30' }))).toBe('The last day on v1 must be a real date.');
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+  });
+
+  it('a manager and a staff member are refused and the date does not move (capability: manage_chart_of_accounts)', async () => {
+    const f = await fixture('l6e');
+    await link(f, f.admin, { v1LastDay: '2027-01-31' });
+    await expect(link(f, f.manager, { v1LastDay: '2027-06-30' })).rejects.toBeInstanceOf(AuthorizationError);
+    await expect(link(f, f.staff, { v1LastDay: null })).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+  });
+
+  it('two stores keep their own dates', async () => {
+    const f = await fixture('l6f');
+    const { linkStoreToPos } = await import('../../src/pos/store-link');
+    await link(f, f.admin, { v1LastDay: '2027-01-31' });
+    await asOrg(f.orgId, (tx) =>
+      linkStoreToPos(tx, f.admin, { storeId: f.store2Id, posStoreId: uid('pos-bat'), posStoreName: 'Batangas (POS)', salesChannelId: f.store2ChannelId, posTaxType: 'vat_inclusive' }),
+    );
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+    expect(await lastDay(f.store2Id)).toBeNull();
+  });
 });

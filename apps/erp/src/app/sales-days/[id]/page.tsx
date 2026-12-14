@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation';
 import { authorize, can as canDo } from '@shareat/auth';
 import { salesDaysRepo, journalRepo, posV1Repo } from '@shareat/db';
-import { packageCapExcess, unpostedUsageDraftCount, isAfterV1DayFeed, V1_DAY_FEED_STOPPED_SENTENCE } from '@shareat/domain';
+import { packageCapExcess, unpostedUsageDraftCount, isAfterV1LastDay, v1LastDaySentence } from '@shareat/domain';
 import { add, compare, formatMoney, money, ZERO } from '@shareat/core/money';
 import { addDays, formatBusinessDateTime, formatBusinessDayLong, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
 import { listStores, listActingPersons, getStoreLink } from '../lib';
@@ -111,6 +111,9 @@ export default async function SalesDayDetailPage({
   // T-531: a day derived from the POS receipts at the Z. Never typed and never re-imported: it changes only by a void and a new close.
   const isPosReceiptsDay = day.source === 'pos_receipts';
   const storeLink = await getStoreLink(orgId, day.storeId);
+  // T-724: a day after the store's "Last day on v1" is not re-imported from POS (null = no end).
+  const v1LastDay = storeLink?.v1LastDay ?? null;
+  const feedStopped = isAfterV1LastDay(day.businessDate, v1LastDay);
   // W1: POS's package figure can exceed the day's sales; the difference is not booked. Computed from the stored
   // feed on read (no column).
   const capExcess =
@@ -397,12 +400,12 @@ export default async function SalesDayDetailPage({
         </form>
       )}
 
-      {/* T-551: a day dated after the cut-off cannot be re-imported (bible row 452 b); say so instead of offering it. */}
-      {unverified && can.edit && isFeedDay && isAfterV1DayFeed(day.businessDate) && (
-        <p className="text-sm text-neutral-600 dark:text-neutral-400">{V1_DAY_FEED_STOPPED_SENTENCE}</p>
+      {/* T-724 (was T-551): a day dated after the store's last day on v1 cannot be re-imported; say so instead of offering it. */}
+      {unverified && can.edit && isFeedDay && feedStopped && v1LastDay && (
+        <p className="text-sm text-neutral-600 dark:text-neutral-400">{v1LastDaySentence(v1LastDay)}</p>
       )}
 
-      {unverified && can.edit && isFeedDay && !isAfterV1DayFeed(day.businessDate) && (
+      {unverified && can.edit && isFeedDay && !feedStopped && (
         <form action={reimportSalesDayAction} className="space-y-2 text-sm">
           {hiddenIds}
           <Button type="submit" variant="secondary">

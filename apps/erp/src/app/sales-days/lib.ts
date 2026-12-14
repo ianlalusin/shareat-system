@@ -69,7 +69,7 @@ export async function listStoreMoneyAccounts(
  * T-375 S3 (R13): a store's POS link, or null. The link row IS the store's switch: linked, its days are imported
  * from POS and never typed; unlinked, the typed form stays (labelled).
  */
-export async function getStoreLink(orgId: string, storeId: string): Promise<{ posStoreName: string } | null> {
+export async function getStoreLink(orgId: string, storeId: string): Promise<{ posStoreName: string; v1LastDay: string | null } | null> {
   const link = await withOrgPrincipal(orgId, (tx) => posV1Repo.getLinkByStore(tx, orgId, storeId));
-  return link ? { posStoreName: link.posStoreName } : null;
+  return link ? { posStoreName: link.posStoreName, v1LastDay: link.v1LastDay } : null;
 }

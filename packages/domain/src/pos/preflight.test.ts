@@ -68,7 +68,7 @@ describe('evaluatePreflight', () => {
     expect(codes(run(patch))).toEqual({ blocking: [], warnings: [code] });
   });
 
-  it('the alias and key-file items apply only while the store is v1-linked and the date is on or before 2026-12-31', () => {
+  it('the alias and key-file items apply only while the store is v1-linked and today is on or before its last day on v1 (or it has none)', () => {
     expect(run({ tendersWithoutAlias: 2, keyFileConfigured: false, v1Linked: false })).toEqual({ blocking: [], warnings: [] });
     expect(run({ tendersWithoutAlias: 2, keyFileConfigured: false, bridgeDateAllowed: false })).toEqual({ blocking: [], warnings: [] });
     expect(codes(run({ tendersWithoutAlias: 2, keyFileConfigured: false }))).toEqual({ blocking: ['tender_without_alias', 'no_bridge_key_file'], warnings: [] });

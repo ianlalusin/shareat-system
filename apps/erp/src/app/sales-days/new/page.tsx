@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { toBusinessDate } from '@shareat/core/datetime';
-import { isAfterV1DayFeed, V1_DAY_FEED_LAST_DATE, V1_DAY_FEED_STOPPED_SENTENCE } from '@shareat/domain';
+import { isAfterV1LastDay, v1LastDaySentence } from '@shareat/domain';
 import { listStores, listChannels, listStoreMoneyAccounts, getStoreLink } from '../lib';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '@/lib/page-access';
@@ -42,9 +42,10 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
   // channel listing use. `create.ts`'s tender resolver still refuses a foreign wallet at save time.
   const wallets = storeId && !link ? await listStoreMoneyAccounts(orgId, storeId) : [];
 
-  // T-551: the v1 day feed ends on V1_DAY_FEED_LAST_DATE, so the import date cannot start on, or reach, a later day.
+  // T-724: the v1 day feed ends on the store's "Last day on v1" (null = no end), so the import date cannot start on, or reach, a later day.
   const today = toBusinessDate();
-  const feedStopped = isAfterV1DayFeed(today);
+  const v1LastDay = link?.v1LastDay ?? null;
+  const feedStopped = isAfterV1LastDay(today, v1LastDay);
 
   const carry = new URLSearchParams();
   if (storeId) carry.set('store', storeId);
@@ -97,12 +98,12 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
                   <Input
                     type="date"
                     {...nativeAttrs(SALES_DAY_IMPORT_RULES.businessDate)}
-                    max={V1_DAY_FEED_LAST_DATE}
-                    defaultValue={feedStopped ? V1_DAY_FEED_LAST_DATE : today}
+                    max={v1LastDay ?? undefined}
+                    defaultValue={feedStopped && v1LastDay ? v1LastDay : today}
                   />
                 </Field>
               </section>
-              {feedStopped && <p className="font-semibold text-neutral-800 dark:text-neutral-200">{V1_DAY_FEED_STOPPED_SENTENCE}</p>}
+              {feedStopped && v1LastDay && <p className="font-semibold text-neutral-800 dark:text-neutral-200">{v1LastDaySentence(v1LastDay)}</p>}
               <p className="text-neutral-600 dark:text-neutral-400">
                 The figures are read from POS, never typed. Importing a date again while it is still open or
                 submitted brings in whatever POS says now.
