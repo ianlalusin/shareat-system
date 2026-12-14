@@ -20,7 +20,7 @@ export const PAYMENT_OPTION_EDIT = defineTypedForm({
 /** A linked store's link record. The record is the store id. `posStoreName` exists only while the POS bridge is down. */
 export const POS_LINK_EDIT = defineTypedForm({
   form: 'posLink.edit',
-  fields: ['posStoreId', 'posStoreName', 'salesChannelId', 'posTaxType'],
+  fields: ['posStoreId', 'posStoreName', 'salesChannelId', 'posTaxType', 'v1LastDay'],
 });
 
 /** T-707: a linked store's v1 ERP settings. The record is the store id. Only the id is kept: the channel selects follow the live v1 list. */

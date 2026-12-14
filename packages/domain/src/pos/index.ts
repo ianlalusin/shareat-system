@@ -100,7 +100,8 @@ export { recordRefund } from './refund';
 export { markSoldOut, clearSoldOut, clearSoldOutForRow, soldOutToday, listSoldOutToday, isSoldOut, soldOutSentence } from './sold-out'; // T-654 S2
 export type { SoldOutKey, SoldOutLine } from './sold-out';
 export type { RecordRefundInput, RecordRefundResult, RefundBlock, RefundSlipData } from './refund';
-export { buildV1BridgePayload, V1_BRIDGE_LAST_DATE, v1BridgeDateAllowed } from './v1-bridge-payload';
+export { buildV1BridgePayload, v1BridgeDateAllowed } from './v1-bridge-payload';
+export { isAfterV1LastDay, v1LastDaySentence } from './v1-last-day';
 export type { V1BridgeClose, V1BridgeTender, V1BridgePayload } from './v1-bridge-payload';
 export { exportPosData, POS_EXPORT_MAX_DAYS } from './data-export';
 export type { PosDataExport } from './data-export';

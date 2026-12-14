@@ -12,7 +12,7 @@ const close = (o: { gross: string; charges?: string; cash: string }) => ({
 
 describe('T-627 bridge chargesTotal', () => {
   it('is the Z charges (a number with two decimals), and totalGross still equals the methods', () => {
-    const p = buildV1BridgePayload({ posStoreId: 'lipa-v1', businessDate: '2026-12-01', closes: [close({ gross: '1250.00', charges: '500.00', cash: '1250.00' })] });
+    const p = buildV1BridgePayload({ posStoreId: 'lipa-v1', businessDate: '2026-12-01', v1LastDay: null, closes: [close({ gross: '1250.00', charges: '500.00', cash: '1250.00' })] });
     expect(p.data.payments.chargesTotal).toBe(500);
     expect(p.data.payments.totalGross).toBe(1250);
     expect(p.data.payments.byMethod).toEqual({ cash: 1250 });
@@ -20,7 +20,7 @@ describe('T-627 bridge chargesTotal', () => {
 
   it('adds the charges of two Zs of one date, to the centavo', () => {
     const p = buildV1BridgePayload({
-      posStoreId: 'lipa-v1', businessDate: '2026-12-01',
+      posStoreId: 'lipa-v1', businessDate: '2026-12-01', v1LastDay: null,
       closes: [close({ gross: '850.00', charges: '350.33', cash: '850.00' }), close({ gross: '400.00', charges: '150.10', cash: '400.00' })],
     });
     expect(p.data.payments.chargesTotal).toBe(500.43);
@@ -28,7 +28,7 @@ describe('T-627 bridge chargesTotal', () => {
 
   it('no charges, or a Z that does not say: 0', () => {
     for (const c of [close({ gross: '250.00', cash: '250.00' }), close({ gross: '250.00', charges: '0.00', cash: '250.00' })]) {
-      expect(buildV1BridgePayload({ posStoreId: 'lipa-v1', businessDate: '2026-12-01', closes: [c] }).data.payments.chargesTotal).toBe(0);
+      expect(buildV1BridgePayload({ posStoreId: 'lipa-v1', businessDate: '2026-12-01', v1LastDay: null, closes: [c] }).data.payments.chargesTotal).toBe(0);
     }
   });
 });

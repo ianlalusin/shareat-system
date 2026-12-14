@@ -1,6 +1,6 @@
 /**
  * T-531 - the POS v2 day close: the X reading, the Z (closeDay), the "close day by day" backlog run (closeBacklog), the ERP sales day derived from the Z
- * (deriveSalesDayFromZ, bible row 270), and the December bridge to v1 (sendV1Bridge / resendV1Bridge, row 436). docs/tasks/531-pos-day-close.md R2-R5, R10-R11
+ * (deriveSalesDayFromZ, bible row 270), and the bridge to v1 (sendV1Bridge / resendV1Bridge, row 436; ends at each store's "Last day on v1", T-724). docs/tasks/531-pos-day-close.md R2-R5, R10-R11
  * and the planner's rulings of 8 Nov 2026 (which override earlier text).
  *
  * ## What a Z is
@@ -44,7 +44,8 @@ import { tenderNetsAfterCorrections } from './tender-correction';
 import { groupByPaymentOption } from './payment-options';
 import { refundBlockOf, refundCentsByTender, type RefundBlock } from './refund';
 import { allocateDepositToTenders, depositBlockOf, postDepositsForZ, type DepositBlock } from './reservations';
-import { buildV1BridgePayload, v1BridgeDateAllowed, V1_BRIDGE_LAST_DATE, type V1BridgeClose } from './v1-bridge-payload';
+import { buildV1BridgePayload, v1BridgeDateAllowed, type V1BridgeClose } from './v1-bridge-payload';
+import { v1LastDaySentence } from './v1-last-day';
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Sentences
@@ -55,7 +56,6 @@ export const MORE_THAN_TWO_DAYS = 'This close would cover more than 2 days. Call
 export const DIFFERENT_MANAGER = 'A different manager must approve the close.';
 export const NOT_A_MANAGER = 'Only a store manager can close the days one by one.';
 export const NO_EARLIER_DAYS = 'There are no earlier days to close.';
-export const V1_NOT_SENT_PAST = `Days after ${V1_BRIDGE_LAST_DATE} are not sent to v1.`;
 
 /** A named constant: the T-342 guard reads a literal `null` first argument as a null transaction. Here it is deliberate (see `approve`). */
 const NO_TX = null;
@@ -721,7 +721,7 @@ export async function deriveSalesDayFromZ(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// R5 the December bridge to v1
+// R5 the bridge to v1 (ends at the store's "Last day on v1", T-724)
 // ---------------------------------------------------------------------------------------------------------------------
 /** What the bridge writes through: the real one is apps/erp/src/lib/v1-bridge.ts (firebase-admin); a test injects a fake. */
 export interface V1BridgeWriter {
@@ -779,13 +779,13 @@ async function bridgePayloadFor(tx: Tx, orgId: string, storeId: string, business
       ],
     });
   }
-  return buildV1BridgePayload({ posStoreId: link.posStoreId, businessDate, closes });
+  return buildV1BridgePayload({ posStoreId: link.posStoreId, businessDate, v1LastDay: link.v1LastDay, closes });
 }
 
 /**
  * After a close commits: writes each business date's document to v1, in date order, in the CALLER'S (new) transaction. It NEVER throws on a failed write: a failure is
  * logged and recorded as `pos.v1_bridge_failed` (the Till tab then says "Not yet sent to v1. Tap Resend."), a success as `pos.v1_bridge_sent`. A store with no v1 link,
- * a date with no Z, and a date after 2026-12-31 are `skipped` and write nothing.
+ * a date with no Z, and a date after the store's "Last day on v1" (T-724) are `skipped` and write nothing.
  */
 export async function sendV1Bridge(
   tx: Tx,
@@ -796,9 +796,11 @@ export async function sendV1Bridge(
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const results: { businessDate: string; status: V1BridgeStatus; reason?: string }[] = [];
   const at = new Date();
+  // T-724: the store's own end date (null = none, or no link, which `bridgePayloadFor` skips below).
+  const v1LastDay = (await posV1Repo.getLinkByStore(tx, actor.orgId, input.storeId))?.v1LastDay ?? null;
   for (const businessDate of [...new Set(input.businessDates)].sort()) {
-    if (!v1BridgeDateAllowed(businessDate)) {
-      results.push({ businessDate, status: 'skipped', reason: V1_NOT_SENT_PAST });
+    if (v1LastDay !== null && !v1BridgeDateAllowed(businessDate, v1LastDay)) {
+      results.push({ businessDate, status: 'skipped', reason: v1LastDaySentence(v1LastDay) });
       continue;
     }
     try {
@@ -820,7 +822,7 @@ export async function sendV1Bridge(
   return { results };
 }
 
-/** A manager sends a day to v1 again: rebuilt from the database and rewritten (idempotent: a full overwrite). `approve_pos_correction`. A refusal (no mapping, no key, a date after 31 Dec) is the answer. */
+/** A manager sends a day to v1 again: rebuilt from the database and rewritten (idempotent: a full overwrite). `approve_pos_correction`. A refusal (no mapping, no key, a date after the store's last day on v1) is the answer. */
 export async function resendV1Bridge(
   tx: Tx,
   actor: Actor,
@@ -829,7 +831,10 @@ export async function resendV1Bridge(
 ): Promise<{ sent: true }> {
   await authorize(tx, actor, 'approve_pos_correction', { storeId: input.storeId });
   parseBusinessDate(input.businessDate);
-  if (!v1BridgeDateAllowed(input.businessDate)) throw refuse(`v1 bridge: ${input.businessDate} is after ${V1_BRIDGE_LAST_DATE}`, V1_NOT_SENT_PAST);
+  const v1LastDay = (await posV1Repo.getLinkByStore(tx, actor.orgId, input.storeId))?.v1LastDay ?? null;
+  if (v1LastDay !== null && !v1BridgeDateAllowed(input.businessDate, v1LastDay)) {
+    throw refuse(`v1 bridge: ${input.businessDate} is after ${v1LastDay}, the store's last day on v1`, v1LastDaySentence(v1LastDay));
+  }
   const payload = await bridgePayloadFor(tx, actor.orgId, input.storeId, input.businessDate);
   if (!payload) throw refuse('v1 bridge: nothing to send', 'There is nothing to send to v1 for this day. The store may not be linked to v1, or the day was not closed.');
   try {
@@ -871,13 +876,13 @@ export async function listDayCloses(tx: Tx, actor: Actor, input: { storeId: stri
   const rows = await posV2Repo.listDayCloses(tx, actor.orgId, input.storeId, limit);
   const link = await posV1Repo.getLinkByStore(tx, actor.orgId, input.storeId);
   // T-602 S6-1: the marks only matter to a store with a v1 link and a date the bridge covers (the status line below ignores them otherwise).
-  const marks = link && rows.some((r) => v1BridgeDateAllowed(r.close.businessDate)) ? await auditLogRepo.listForStoreActions(tx, actor.orgId, input.storeId, ['pos.v1_bridge_sent', 'pos.v1_bridge_failed']) : [];
+  const marks = link && rows.some((r) => v1BridgeDateAllowed(r.close.businessDate, link.v1LastDay)) ? await auditLogRepo.listForStoreActions(tx, actor.orgId, input.storeId, ['pos.v1_bridge_sent', 'pos.v1_bridge_failed']) : [];
   const names = await posV2Repo.listPersonNames(tx, actor.orgId, rows.flatMap((r) => [r.close.closedBy, r.close.approvedBy]));
   const tenders = new Map((await posV1Repo.listTendersByStore(tx, actor.orgId, input.storeId)).map((t) => [t.id, t]));
   const closes: DayCloseListItem[] = [];
   for (const { close, tenders: tl } of rows) {
     const mark = marks.find((m) => (m.after as { businessDate?: string } | null)?.businessDate === close.businessDate);
-    const v1Status: V1HistoryStatus = !link || !v1BridgeDateAllowed(close.businessDate) ? 'not_applicable' : mark ? (mark.action === 'pos.v1_bridge_sent' ? 'sent' : 'failed') : 'pending';
+    const v1Status: V1HistoryStatus = !link || !v1BridgeDateAllowed(close.businessDate, link.v1LastDay) ? 'not_applicable' : mark ? (mark.action === 'pos.v1_bridge_sent' ? 'sent' : 'failed') : 'pending';
     const byTender = tl.map((t) => ({ tenderId: t.tenderId, paymentOptionId: tenders.get(t.tenderId)?.paymentOptionId ?? '', name: tenders.get(t.tenderId)?.name ?? 'Unknown tender', amount: money(t.amount) }));
     closes.push({
       id: close.id,

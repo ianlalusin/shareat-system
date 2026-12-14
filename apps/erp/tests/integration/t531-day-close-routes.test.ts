@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
  *   POST /api/pos/day-close/resend-v1 (.../day-close/resend-v1/route.ts)  body { businessDate }; person session with approve_pos_correction; 409 with the writer's sentence.
  *   Every answer is JSON with cache-control no-store; failures are { ok: false, error: <one sentence, no uuid> }. All of them are ONLINE-only doors (no outbox kind exists).
  * With POS_FIREBASE_SA_KEY_FILE unset (the test environment) the real writer refuses "The v1 bridge is not configured." and the close STILL succeeds (R5 credentials).
- * (The failed-bridge audit assertion below holds while the Z's business date is on or before 2026-12-31: this file's world is live from "today".)
+ * (The failed-bridge audit assertion below holds while the Z's business date is on or before the store's "Last day on v1" (T-724; no last day = no end, so it holds): this file's world is live from "today".)
  *
  * RED NOW FOR THE RIGHT REASON: the three route files do not exist ("MISSING MODULE ... (T-531 not built)", after the fixture ran).
  */

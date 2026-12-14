@@ -75,6 +75,7 @@ import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { sql as dsql } from 'drizzle-orm';
 import { posV1SalesBody, posV1SoldItemsBody, type PosV1SalesFigures } from '../../../../packages/db/src/pos-v1/fixtures';
 import { D1_FIGURES, D1_SOLD_ITEMS, linkTestStore, seedTestTenders } from '../../../../packages/domain/tests/integration/_fixtures/pos-day';
+import { v1LastDaySentence } from '../../../../packages/domain/src/pos/v1-last-day';
 import { importSalesDayAction, reimportSalesDayAction } from '../../src/app/sales-days/actions';
 import NewSalesDayPage from '../../src/app/sales-days/new/page';
 import { urlOf } from '../helpers/flash-jar';
@@ -118,12 +119,14 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   });
 }
 
-async function fixture(hint: string) {
+/** `v1LastDay`: the linked store's "Last day on v1" (T-724); default null = no end. */
+async function fixture(hint: string, v1LastDay: string | null = null) {
   const code = uid(`t375s3w-${hint}`);
   const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   const orgId = org!.id;
   await seedChartOfAccounts(sql, orgId);
   await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${orgId}, '2026-12-01', '2026-12-31', 'open')`;
+  await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${orgId}, '2027-01-01', '2027-01-31', 'open')`;
   const mkStore = async (name: string) =>
     (await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${uid('st')}, ${name}) returning id`)[0]!.id;
   const storeId = await mkStore('Lipa');
@@ -147,6 +150,7 @@ async function fixture(hint: string) {
     values (${orgId}, ${storeId}, 'GCash - Lipa', 'ewallet', '1140', 'cashier') returning id`;
   const { posStoreId } = await linkTestStore(sql, { orgId, storeId, channelId: walkInId, createdBy: admin.personId });
   await seedTestTenders(sql, { orgId, storeId, walletAccountId: gcash!.id });
+  if (v1LastDay) await sql`update pos_v1_store_links set v1_last_day = ${v1LastDay}::date where store_id = ${storeId}`;
   return { orgId, storeId, store2Id, posStoreId, admin, plainStaff, manager };
 }
 type F = Awaited<ReturnType<typeof fixture>>;
@@ -271,8 +275,9 @@ describe('W1 - the new-day page follows the link', () => {
   });
 });
 
-// ---- T-551 (bible row 452 b): the v1 day feed stops after 2026-12-31 --------------------------------------------------
-const FEED_STOPPED = 'From 2027 the v1 day feed is not imported into this ERP. Stores on POS v1 keep their sales in the v1 ERP.';
+// ---- T-724 (was T-551): the v1 day feed stops after the STORE's "Last day on v1"; no last day = no end ----------------------
+const LAST = '2026-12-31';
+const FEED_STOPPED = v1LastDaySentence(LAST);
 
 /** The page's date input, as rendered. */
 const dateInputOf = (html: string): string => /<input[^>]*name="businessDate"[^>]*>/.exec(html)?.[0] ?? '';
@@ -287,9 +292,9 @@ async function renderNewOn(f: F, isoInstant: string): Promise<string> {
   }
 }
 
-describe('T-551 - the actions refuse a 2027 date before POS is called', () => {
+describe('T-724 - the actions refuse a date after the store\'s last day on v1 before POS is called', () => {
   it('importSalesDayAction on 2027-01-01 -> back to the new-day page with the exact sentence; POS never called; no day', async () => {
-    const f = await fixture('t551a');
+    const f = await fixture('t551a', LAST);
     const to = await run(f.admin, importSalesDayAction, form({ storeId: f.storeId, businessDate: '2027-01-01' }));
     expect(to.pathname).toBe('/sales-days/new');
     expect(to.searchParams.get('error')).toBe(FEED_STOPPED);
@@ -298,14 +303,14 @@ describe('T-551 - the actions refuse a 2027 date before POS is called', () => {
   });
 
   it('importSalesDayAction on 2026-12-31 still imports (the control)', async () => {
-    const f = await fixture('t551b');
+    const f = await fixture('t551b', LAST);
     const to = await run(f.admin, importSalesDayAction, form({ storeId: f.storeId, businessDate: '2026-12-31' }));
     expect(to.searchParams.get('error')).toBeNull();
     expect(await days(f.storeId)).toHaveLength(1);
   });
 
   it('reimportSalesDayAction on a day dated 2027 -> its own page with the exact sentence; POS never called', async () => {
-    const f = await fixture('t551c');
+    const f = await fixture('t551c', LAST);
     await run(f.admin, importSalesDayAction, form({ storeId: f.storeId, businessDate: D10 }));
     const [day] = await days(f.storeId);
     await sql.begin(async (tx) => {
@@ -320,9 +325,9 @@ describe('T-551 - the actions refuse a 2027 date before POS is called', () => {
   });
 });
 
-describe('T-551 - the new-day page offers no import for a 2027 date, and says why', () => {
+describe('T-724 - the new-day page offers no import after the store\'s last day on v1, and says why', () => {
   it('opened in 2027: the sentence is shown, and the date can be no later than 31 Dec 2026 (kills: the page unchanged)', async () => {
-    const f = await fixture('t551d');
+    const f = await fixture('t551d', LAST);
     const html = await renderNewOn(f, '2027-01-05T04:00:00.000Z');
     expect(html).toContain(FEED_STOPPED);
     const input = dateInputOf(html);
@@ -338,5 +343,23 @@ describe('T-551 - the new-day page offers no import for a 2027 date, and says wh
     expect(html).not.toContain(FEED_STOPPED);
     expect(html).toContain('Import from POS');
     expect(dateInputOf(html)).toContain('value="2026-12-20"');
+  });
+});
+
+describe('T-724 - a store with no last day on v1 has no end', () => {
+  it('importSalesDayAction on 2027-01-01 imports; no refusal (kills: a hard-coded 2026-12-31)', async () => {
+    const f = await fixture('t724a');
+    const to = await run(f.admin, importSalesDayAction, form({ storeId: f.storeId, businessDate: '2027-01-01' }));
+    expect(to.searchParams.get('error')).toBeNull();
+    expect(await days(f.storeId)).toHaveLength(1);
+  });
+
+  it('the new-day page opened in 2027: no sentence, no max on the date, and it starts on today', async () => {
+    const f = await fixture('t724b');
+    const html = await renderNewOn(f, '2027-01-05T04:00:00.000Z');
+    expect(html).not.toContain('last day on the old POS');
+    const input = dateInputOf(html);
+    expect(input).not.toContain('max=');
+    expect(input).toContain('value="2027-01-05"');
   });
 });

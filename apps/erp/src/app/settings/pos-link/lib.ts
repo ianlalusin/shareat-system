@@ -23,6 +23,8 @@ export interface PosLinkStoreRow {
     readonly posTaxType: 'vat_inclusive' | 'vat_exclusive' | 'non_vat';
     /** T-707: the v1 ERP's store id (Grab/Foodpanda totals are read from it), or null. */
     readonly v1ErpStoreId: string | null;
+    /** T-724: the last day the store's sales are copied from / sent to the old POS (`YYYY-MM-DD`), or null (still on v1). */
+    readonly v1LastDay: string | null;
   } | null;
   /** T-382: set when the store WAS linked and was unlinked (it is typed again; `link` is null). Who, when, why. */
   readonly unlinked: { readonly at: Date; readonly byName: string | null; readonly reason: string } | null;
@@ -59,7 +61,7 @@ export async function posLinkRows(actor: Actor, stores: readonly { id: string; n
       storeId: s.id,
       storeName: s.name,
       link: live
-        ? { posStoreId: live.posStoreId, posStoreName: live.posStoreName, salesChannelId: live.salesChannelId, posTaxType: live.posTaxType, v1ErpStoreId: live.v1ErpStoreId }
+        ? { posStoreId: live.posStoreId, posStoreName: live.posStoreName, salesChannelId: live.salesChannelId, posTaxType: live.posTaxType, v1ErpStoreId: live.v1ErpStoreId, v1LastDay: live.v1LastDay }
         : null,
       unlinked: l && l.unlinkedAt ? { at: l.unlinkedAt, byName: extra.byName, reason: l.unlinkReason ?? '' } : null,
       importedDays: extra.importedDays,

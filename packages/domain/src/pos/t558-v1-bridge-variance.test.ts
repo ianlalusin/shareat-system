@@ -21,7 +21,7 @@ const close = (o: Partial<Close> & { gross: string; tenders: Tender[] }): Close 
 });
 const cash = (amount: string): Tender => ({ name: 'Cash', kind: 'cash', v1Alias: 'Cash', amount });
 const gcash = (amount: string): Tender => ({ name: 'GCash', kind: 'wallet', v1Alias: 'GCash', amount });
-const build = (closes: Close[]) => buildV1BridgePayload({ posStoreId: 'lipa-v1', businessDate: '2026-11-02', closes: closes as never });
+const build = (closes: Close[]) => buildV1BridgePayload({ posStoreId: 'lipa-v1', businessDate: '2026-11-02', v1LastDay: null, closes: closes as never });
 async function refusal(f: () => unknown): Promise<string> {
   let err: unknown = null;
   try {

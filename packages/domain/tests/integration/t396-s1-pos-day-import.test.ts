@@ -55,6 +55,7 @@ import { parseBusinessDate } from '@shareat/core/datetime';
 import { voidSalesDay } from '../../src/sales-days/verify';
 import { PosNotConfiguredError, PosUnreachableError } from '../../src/pos/v1-feed';
 import { humanDate as humanDateOf } from '../../src/shared/refusal-leaf';
+import { v1LastDaySentence } from '../../src/pos/v1-last-day';
 import { posV1SalesBody, posV1SoldItemsBody, type PosV1SalesFigures } from '../../../db/src/pos-v1/fixtures';
 import { mkSubmitter, submitThenVerify } from './_fixtures/sales-day-flow';
 import { D1_FIGURES, D2B_FIGURES, D1_SOLD_ITEMS, importTestDay, linkTestStore, seedTestTenders, type FeedCall } from './_fixtures/pos-day';
@@ -110,6 +111,8 @@ interface StoreSpec {
   name: string;
   /** Manila date the link was made (default 2026-12-01, i.e. older than the whole window). */
   linkedOn?: string;
+  /** T-724: the store's "Last day on v1" (`pos_v1_store_links.v1_last_day`). Default null = no end. */
+  v1LastDay?: string;
   /** false = never linked. */
   linked?: boolean;
   /** true = linked then unlinked (T-382). */
@@ -158,6 +161,7 @@ async function fixture(hint: string, specs: StoreSpec[] = [{ name: 'Alpha' }]) {
     st.posStoreId = posStoreId;
     st.linkId = linkId;
     await sql`update pos_v1_store_links set created_at = ${noonManila(s.linkedOn ?? '2026-12-01')}::timestamptz where id = ${linkId}`;
+    if (s.v1LastDay) await sql`update pos_v1_store_links set v1_last_day = ${s.v1LastDay}::date where id = ${linkId}`;
     if (s.updatedBy === 'adminB') {
       await sql`update pos_v1_store_links set updated_by = ${adminBId}, updated_at = ${noonManila(s.linkedOn ?? '2026-12-01')}::timestamptz where id = ${linkId}`;
     }
@@ -899,17 +903,18 @@ describe('A3 - the run detail tells "already there before the run" apart from "a
   });
 });
 
-// ---- T-551 (bible row 452 b): the v1 day feed stops for every store after 2026-12-31 -----------------------------
+// ---- T-724 (was T-551): the v1 day feed stops for a store after ITS "Last day on v1"; a store with none has no end ----------
 // Each leg names the mutant it kills. The 2026 legs (31 Dec, 1 Jan boundary) are the controls: they stay green, so a red 2027
-// leg can only be the cut-off.
+// leg can only be the cut-off. Every store of the T-551 legs has the last day 2026-12-31 (the date those legs were written against).
 const LAST_FEED_DATE = '2026-12-31';
-const FEED_STOPPED = 'From 2027 the v1 day feed is not imported into this ERP. Stores on POS v1 keep their sales in the v1 ERP.';
+const FEED_STOPPED = v1LastDaySentence(LAST_FEED_DATE);
+const CUT: StoreSpec = { name: 'Alpha', v1LastDay: LAST_FEED_DATE };
 const is2027 = (d: string): boolean => d.startsWith('2027-');
 const jan2027 = range('2027-01-01', '2027-01-31');
 
-describe('T-551 R2 - the 06:00 sweep stops at 2026-12-31', () => {
+describe('T-724 - the 06:00 sweep stops at the store last day on v1 (2026-12-31 here)', () => {
   it('31 Dec (06:00): imports up to 30 Dec, never the 31st (it is still today)', async () => {
-    const f = await fixture('t551a');
+    const f = await fixture('t551a', [CUT]);
     const a = f.byName('Alpha');
     const pos = router();
     await sweep(f, { now: morning('2026-12-31'), fetchers: pos.fetchers });
@@ -918,7 +923,7 @@ describe('T-551 R2 - the 06:00 sweep stops at 2026-12-31', () => {
   });
 
   it('1 Jan (06:00): the cut-off date itself is imported (31 Dec), and nothing from 2027 (kills: an exclusive cut-off, or no cut-off)', async () => {
-    const f = await fixture('t551b');
+    const f = await fixture('t551b', [CUT]);
     const a = f.byName('Alpha');
     const pos = router();
     await sweep(f, { now: morning('2027-01-01'), fetchers: pos.fetchers });
@@ -928,7 +933,7 @@ describe('T-551 R2 - the 06:00 sweep stops at 2026-12-31', () => {
   });
 
   it('3 Jan (06:00): imports only the missing December dates (29, 30, 31 Dec), never 1 or 2 Jan; the run is ok (kills: yesterday not capped at the cut-off)', async () => {
-    const f = await fixture('t551c');
+    const f = await fixture('t551c', [CUT]);
     const a = f.byName('Alpha');
     await humanImport(f, a.storeId, '2026-12-27');
     await humanImport(f, a.storeId, '2026-12-28');
@@ -941,7 +946,7 @@ describe('T-551 R2 - the 06:00 sweep stops at 2026-12-31', () => {
   });
 
   it('15 Jan (06:00), December all in: imports nothing, asks POS nothing, writes no failure (kills: the 7-day window reaching into 2027)', async () => {
-    const f = await fixture('t551d', [{ name: 'Alpha', linkedOn: '2026-12-30' }]);
+    const f = await fixture('t551d', [{ ...CUT, linkedOn: '2026-12-30' }]);
     const a = f.byName('Alpha');
     await humanImport(f, a.storeId, '2026-12-30');
     await humanImport(f, a.storeId, '2026-12-31');
@@ -956,7 +961,7 @@ describe('T-551 R2 - the 06:00 sweep stops at 2026-12-31', () => {
   });
 
   it('15 Jan, December NOT all in: the gap notice names the missing December days and no 2027 date (kills: the gap range running past the cut-off)', async () => {
-    const f = await fixture('t551e', [{ name: 'Alpha', linkedOn: '2026-12-20' }]);
+    const f = await fixture('t551e', [{ ...CUT, linkedOn: '2026-12-20' }]);
     await sweep(f, { now: morning('2027-01-15'), fetchers: router().fetchers });
     const run = await lastRun(f.orgId);
     const said = (run.failures ?? []).map(text).join(' | ');
@@ -965,16 +970,16 @@ describe('T-551 R2 - the 06:00 sweep stops at 2026-12-31', () => {
   });
 });
 
-describe('T-551 R3 - the manual import and re-import refuse a date after 2026-12-31, before POS is asked', () => {
+describe('T-724 - the manual import and re-import refuse a date after the store last day on v1 (2026-12-31 here), before POS is asked', () => {
   it('31 Dec imports (the control)', async () => {
-    const f = await fixture('t551f');
+    const f = await fixture('t551f', [CUT]);
     const a = f.byName('Alpha');
     const { id } = await humanImport(f, a.storeId, LAST_FEED_DATE);
     expect((await days(a.storeId)).map((d) => [d.id, d.business_date])).toEqual([[id, LAST_FEED_DATE]]);
   });
 
   it('1 Jan 2027 is refused with the exact sentence; POS is not called; nothing is written (kills: the check placed after the fetch)', async () => {
-    const f = await fixture('t551g');
+    const f = await fixture('t551g', [CUT]);
     const a = f.byName('Alpha');
     const pos = router();
     const err = await asOrg(f.orgId, (tx) => callImport(tx, f.manager, { storeId: a.storeId, businessDate: '2027-01-01' }, pos.fetchers)).then(() => null, (e) => e);
@@ -985,7 +990,7 @@ describe('T-551 R3 - the manual import and re-import refuse a date after 2026-12
   });
 
   it('a date far in 2027, and the ifAbsent form the timer uses, are refused the same way', async () => {
-    const f = await fixture('t551h');
+    const f = await fixture('t551h', [CUT]);
     const a = f.byName('Alpha');
     const pos = router();
     for (const input of [{ businessDate: '2027-06-30' }, { businessDate: '2027-01-02', ifAbsent: true, source: 'cron' as const }]) {
@@ -996,7 +1001,7 @@ describe('T-551 R3 - the manual import and re-import refuse a date after 2026-12
   });
 
   it('re-import of a day dated 2027 is refused the same way, POS not called, the day is left as it is', async () => {
-    const f = await fixture('t551i');
+    const f = await fixture('t551i', [CUT]);
     const a = f.byName('Alpha');
     const { id } = await humanImport(f, a.storeId, '2026-12-10');
     // A 2027 feed day cannot be made any more, so move one to 2027 by hand (an old row from before the cut-off ruling).
@@ -1014,11 +1019,49 @@ describe('T-551 R3 - the manual import and re-import refuse a date after 2026-12
 
 
   it('re-import of a 2026 day still works (the control)', async () => {
-    const f = await fixture('t551j');
+    const f = await fixture('t551j', [CUT]);
     const a = f.byName('Alpha');
     const { id } = await humanImport(f, a.storeId, '2026-12-10');
     const { reimportSalesDay } = await import('../../src/sales-days/import');
     const r = await asOrg(f.orgId, (tx) => reimportSalesDay(tx, f.manager, { salesDayId: id }, router().fetchers));
     expect(r.id).toBe(id);
+  });
+});
+
+// ---- T-724: no last day = no end; two stores with different dates behave independently --------------------------------
+describe('T-724 - a store with no "Last day on v1" keeps importing; each store has its own end', () => {
+  it('15 Jan (06:00): a store with NO last day imports its 7-day window into 2027 (8-14 Jan) (kills: a global cut-off left in the sweep)', async () => {
+    const f = await fixture('t724a', [{ name: 'Alpha', linkedOn: '2026-12-30' }]);
+    const a = f.byName('Alpha');
+    await sweep(f, { now: morning('2027-01-15'), fetchers: router().fetchers });
+    expect(await dayDates(a.storeId)).toEqual(range('2027-01-08', '2027-01-14'));
+  });
+
+  it('a manual import of a 2027 date works for a store with no last day; its message never appears (kills: a hard-coded 2026-12-31)', async () => {
+    const f = await fixture('t724b', [{ name: 'Alpha' }]);
+    const a = f.byName('Alpha');
+    const { id } = await humanImport(f, a.storeId, '2027-01-04');
+    expect((await days(a.storeId)).map((d) => [d.id, d.business_date])).toEqual([[id, '2027-01-04']]);
+  });
+
+  it('3 Jan (06:00), Alpha ends 2026-12-31, Bravo has no end: Alpha stops on 31 Dec, Bravo goes on to 2 Jan, and POS is only asked for Bravo after 31 Dec', async () => {
+    const f = await fixture('t724c', [CUT, { name: 'Bravo' }]);
+    const a = f.byName('Alpha');
+    const b = f.byName('Bravo');
+    const pos = router();
+    await sweep(f, { now: morning('2027-01-03'), fetchers: pos.fetchers });
+    expect(await dayDates(a.storeId)).toEqual(range('2026-12-27', '2026-12-31'));
+    expect(await dayDates(b.storeId)).toEqual(range('2026-12-27', '2027-01-02'));
+    expect(pos.salesDates(a.posStoreId).filter(is2027), 'POS is never asked for a 2027 date of Alpha').toEqual([]);
+  });
+
+  it('moving a store\'s last day later lets the sweep import the days after the old date (kills: the date read once at start-up)', async () => {
+    const f = await fixture('t724d', [CUT]);
+    const a = f.byName('Alpha');
+    await sweep(f, { now: morning('2027-01-03'), fetchers: router().fetchers });
+    expect(await dayDates(a.storeId)).toEqual(range('2026-12-27', '2026-12-31'));
+    await sql`update pos_v1_store_links set v1_last_day = '2027-01-01' where id = ${a.linkId}`;
+    await sweep(f, { now: morning('2027-01-03'), fetchers: router().fetchers });
+    expect(await dayDates(a.storeId)).toEqual(range('2026-12-27', '2027-01-01'));
   });
 });

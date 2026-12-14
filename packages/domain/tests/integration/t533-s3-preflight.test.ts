@@ -165,11 +165,14 @@ describe('R3 posPreflight - each blocking item fires on its own', () => {
     expect(await codes(f, { keyFilePresent: () => true })).toEqual(NONE);
   });
 
-  it('the alias and key-file items stop applying once the store is not v1-linked, or the date is after 2026-12-31', async () => {
+  it('the alias and key-file items stop applying once the store is not v1-linked, or today is after the STORE\'s last day on v1 (T-724); no last day = they never stop', async () => {
     const f = await ready();
     await sql`update tenders set pos_v1_alias = null where id = ${f.gcash}`;
     const off = { keyFilePresent: () => false };
     expect((await codes(f, off)).blocking).toEqual(['tender_without_alias', 'no_bridge_key_file']);
+    expect((await codes(f, { ...off, today: '2027-01-05' })).blocking, 'no last day on v1: the bridge still runs').toEqual(['tender_without_alias', 'no_bridge_key_file']);
+    await sql`update pos_v1_store_links set v1_last_day = '2026-12-31' where store_id = ${f.storeId}`;
+    expect(await codes(f, { ...off, today: '2026-12-31' }), 'on the last day itself').toEqual({ ...NONE, blocking: ['tender_without_alias', 'no_bridge_key_file'] });
     expect(await codes(f, { ...off, today: '2027-01-05' })).toEqual(NONE);
     await sql`update pos_v1_store_links set unlinked_at = now(), unlinked_by = ${f.adminId}, unlink_reason = 'test' where store_id = ${f.storeId}`;
     expect(await codes(f, off)).toEqual(NONE);
