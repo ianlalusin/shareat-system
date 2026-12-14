@@ -1053,3 +1053,10 @@ html { scrollbar-gutter: stable; }
   html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) { overflow: auto; max-height: calc(100dvh - 8rem); }
   html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) > table > thead > tr > th { position: sticky; top: 0; z-index: 10; }
 }
+
+/* Ian 15 Dec (borders pilot): sections and tables are drawn with space and one thin divider, not a box. Inputs, buttons, banners and dialogs keep theirs. */
+:root { --erp-divider: color-mix(in srgb, var(--surface-border) 60%, transparent); }
+.erp-section { border-top: 1px solid var(--erp-divider); padding-block: 1rem; }
+.erp-section:first-child { border-top-width: 0; padding-top: 0; }
+.erp-table-wrap { border-bottom: 1px solid var(--erp-divider); }
+.erp-table-wrap :is(td, th) { border-color: var(--erp-divider); }

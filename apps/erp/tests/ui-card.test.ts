@@ -34,21 +34,19 @@ function classTokens(html: string): Set<string> {
 }
 
 describe('Card — T-334 slice 2 contract', () => {
-  it('T-387 S2: rounded-[14px] bg-surface border border-surface-border p-4, exactly (Amendment 7)', () => {
+  it('15 Dec borders pilot (Ian): a Card is a section, not a box: erp-section (space + one thin top divider), no border box, no fill', () => {
     const tokens = classTokens(renderToStaticMarkup(createElement(Card, { children: 'x' })));
-    expect([...tokens].sort()).toEqual(['bg-surface', 'border', 'border-surface-border', 'p-4', 'rounded-[20px]']); // T-448 A2: 14px -> 20px
+    expect([...tokens].sort()).toEqual(['erp-section']);
+    expect(tokens.has('border')).toBe(false);
     expect(tokens.has('rounded-lg')).toBe(false);
   });
 
   it('appends a passed className to its own classes rather than replacing them (§4.6)', () => {
-    // §3 names Card's own classes literally (bg-surface, border-surface-border), unlike the other
-    // two components' base states, so those literals double as the append-not-replace proof: a
-    // REPLACE implementation would drop them.
+    // Card's own class (erp-section) doubles as the append-not-replace proof: a REPLACE implementation would drop it.
     const html = renderToStaticMarkup(createElement(Card, { className: 'mt-2', children: 'x' }));
     const tokens = classTokens(html);
     expect(tokens.has('mt-2')).toBe(true);
-    expect(tokens.has('bg-surface')).toBe(true);
-    expect(tokens.has('border-surface-border')).toBe(true);
+    expect(tokens.has('erp-section')).toBe(true);
   });
 
   it('renders its children — asserted on real content, not emptiness (§11.1, §11.4)', () => {
