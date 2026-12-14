@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 const src = join(import.meta.dirname, '..', 'src');
 const css = readFileSync(join(src, 'app/globals.css'), 'utf8');
-const start = css.indexOf('Ian 15 Dec (borders pilot)');
+const start = css.indexOf('/* Ian 15 Dec (borders pilot)');
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
