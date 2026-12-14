@@ -48,3 +48,14 @@ Each rule: fires on its case, silent on the control, mutant killed. Job: idempot
 
 ## Slices
 S1 schema + rules 1–5 + job (no AI) + page. S2 rules 6–10 + settings screen. S3 AI summary/ranking via AI hub. S4 mail module + email + profile opt-in. Each slice merges on its own.
+
+## Slice 2 - what was built (2026-12-14, no migration)
+Rules 6-10 and their limits, plus the slice-1 audit's index fix. Bible §13 row 549.
+| Rule | Reads | Limit (business rule, default; "Daily review" group on /settings/business-rules) |
+|---|---|---|
+| 6 `daily_cash_difference` | `till_count_lines` (moment = close, counted - expected, the shift's business date); `remittance_variances` (signed, its business date) | `daily_review.cash_difference_tolerance` 50.00 pesos; exactly the tolerance is fine |
+| 7 `daily_refund_void` | `pos_refunds` (recorded_by, recorded_at) + voided `table_sessions` (voided_by, voided_at_device), per store and cashier | `refund_void_max_count` 3 (refunds + voids; the 4th lists); `refund_void_max_amount` 2000.00 pesos |
+| 8 `daily_late_edit` | sales days voided (void stamp) and edited/re-imported/platform-figure/reopened (audit_log `sales_days`); expenses voided; channel settlements voided; staged settlement days reopened/un-booked (audit_log `settlement_day_lines`); wastages re-opened by a settlement void (audit_log `order_wastages`) - each for a business day earlier than the reviewed one | none |
+| 9 `daily_missing` | active stores with sales-day history and no submitted/verified day; live POS v1 links with no `sales` day feed; `attendance_days` with the `missing_out` anomaly; current `settlement_day_lines` with a payout upload, still pending, and no recorded figure | none |
+| 10 `daily_advance` | `salary_advances` paid that day vs the person's earlier paid advances (median); an earlier advance whose `staff_deduction_agreements` row is still `active` | `advance_usual_multiplier` 2 times; `advance_overdue_days` 60 days |
+Not covered: wastage edits other than the settlement-void re-open (nothing else audits them); refund/void hits link to `/pos/receipts` and `/till`, `/remittance` (screens, not the single record). The page labels each kind in plain words and shows "Change the limits" to people who hold `manage_business_rules`. Every day filter is now a range on the raw timestamp column (index-friendly).
