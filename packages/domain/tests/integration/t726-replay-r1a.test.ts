@@ -157,19 +157,19 @@ describe('T-726 A2 gaps', () => {
   it('a non-zero GAP refuses with the amount and is listed on the Gaps tab; zero or absent GAPs land', async () => {
     const w = await world();
     const docs = [
-      doc('2026-12-05', { status: 'open', totalSales: 1100, otherPayments: 20, plus: { voidCashRetained: 150.5 } }),
-      doc('2026-12-06', { status: 'open', totalSales: 1100, otherPayments: 0, plus: { voidCashRetained: 0, otherCollections: null } }),
+      doc('2026-12-05', { status: 'open', totalSales: 1100, otherPayments: 20, plus: { otherCollections: 150.5 } }),
+      doc('2026-12-06', { status: 'open', totalSales: 1100, otherPayments: 0, plus: { otherCollections: 0 } }),
     ];
     const r = await replayRun(input(w, ['sales_day']), portsOf(docs));
     expect(r.counts).toMatchObject({ landed: 1, refused: 1, errors: 0 });
     const refused = await linkOf(w, 'sales_day', '2026-12-05');
-    expect(refused).toMatchObject({ state: 'refused', reason: 'no v2 home for otherPayments (₱20.00); plus.voidCashRetained (₱150.50)' });
-    expect(refused!.v1_checks).toEqual({ 'gap.otherPayments': '20.00', 'gap.plus.voidCashRetained': '150.50' });
+    expect(refused).toMatchObject({ state: 'refused', reason: 'no v2 home for otherPayments (₱20.00); plus.otherCollections (₱150.50)' });
+    expect(refused!.v1_checks).toEqual({ 'gap.otherPayments': '20.00', 'gap.plus.otherCollections': '150.50' });
     expect((await linkOf(w, 'sales_day', '2026-12-06'))!.state).toBe('landed');
     const gaps = await withOrgPrincipal(w.orgId, (tx) => loadGaps(tx, admin(w), { from: '2026-12-01', to: '2026-12-31' }));
     expect(gaps.map((g) => [g.field, g.businessDate, g.amount, g.storeName])).toEqual([
       ['otherPayments', '2026-12-05', '20.00', 'Lipa'],
-      ['plus.voidCashRetained', '2026-12-05', '150.50', 'Lipa'],
+      ['plus.otherCollections', '2026-12-05', '150.50', 'Lipa'],
     ]);
   });
 

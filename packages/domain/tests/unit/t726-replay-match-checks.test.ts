@@ -66,7 +66,7 @@ describe('T-726 the Gaps list', () => {
   it('lists each gap.<field> amount of every refused day, ordered by date, store, field; ignores landed days and other keys', () => {
     const gaps = gapRowsOf(
       [
-        link({ state: 'refused', v2Table: null, v2Id: null, reason: 'no v2 home', businessDate: '2026-12-03', v1Checks: { 'gap.otherPayments': '20.00', 'gap.plus.voidCashRetained': '150.50' } }),
+        link({ state: 'refused', v2Table: null, v2Id: null, reason: 'no v2 home', businessDate: '2026-12-03', v1Checks: { 'gap.otherPayments': '20.00', 'gap.plus.otherCollections': '150.50' } }),
         link({ state: 'refused', v2Table: null, v2Id: null, reason: 'x', businessDate: '2026-12-02', v1Checks: { 'gap.remittanceDiscrepancyOnline': 'not a number', something: 1 } }),
         link({ v1Checks: { 'gap.otherPayments': '5.00' } }),
         link({ state: 'refused', v2Table: null, v2Id: null, reason: 'plain refusal', v1Checks: null }),
@@ -76,7 +76,7 @@ describe('T-726 the Gaps list', () => {
     expect(gaps).toEqual([
       { field: 'remittanceDiscrepancyOnline', storeId: 's1', storeName: 'Lipa', businessDate: '2026-12-02', amount: 'not a number' },
       { field: 'otherPayments', storeId: 's1', storeName: 'Lipa', businessDate: '2026-12-03', amount: '20.00' },
-      { field: 'plus.voidCashRetained', storeId: 's1', storeName: 'Lipa', businessDate: '2026-12-03', amount: '150.50' },
+      { field: 'plus.otherCollections', storeId: 's1', storeName: 'Lipa', businessDate: '2026-12-03', amount: '150.50' },
     ]);
   });
 });
