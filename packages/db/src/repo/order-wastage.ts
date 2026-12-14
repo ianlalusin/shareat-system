@@ -383,6 +383,8 @@ export interface WastageChannelRow {
   readonly wastageTypeMode: 'tracked' | 'instant';
   /** DEF-925: the account the channel's own sales sit on (null for a channel remitted daily). */
   readonly receivableAccountCode: string | null;
+  /** T-720: 'grab' or 'foodpanda' when the channel is a delivery platform (its payout file pays wastages by order number), else null. */
+  readonly platform: 'grab' | 'foodpanda' | null;
 }
 
 export async function findChannelByName(
@@ -392,7 +394,7 @@ export async function findChannelByName(
   channel: string,
 ): Promise<WastageChannelRow | null> {
   const [row] = (await tx.execute(sql`
-    select id, name, is_active, wastage_type_mode, receivable_account_code from sales_channels
+    select id, name, is_active, wastage_type_mode, receivable_account_code, platform from sales_channels
     where org_id = ${orgId} and store_id = ${storeId}
       and lower(trim(name)) = lower(trim(${channel}))
     limit 1
@@ -404,6 +406,7 @@ export async function findChannelByName(
     isActive: Boolean(row.is_active),
     wastageTypeMode: String(row.wastage_type_mode) as 'tracked' | 'instant',
     receivableAccountCode: row.receivable_account_code === null ? null : String(row.receivable_account_code),
+    platform: String(row.platform) === 'grab' ? 'grab' : String(row.platform) === 'foodpanda' ? 'foodpanda' : null,
   };
 }
 
@@ -418,7 +421,7 @@ export async function channelById(
   channelId: string,
 ): Promise<WastageChannelRow | null> {
   const [row] = (await tx.execute(sql`
-    select id, name, is_active, wastage_type_mode, receivable_account_code from sales_channels
+    select id, name, is_active, wastage_type_mode, receivable_account_code, platform from sales_channels
     where org_id = ${orgId} and id = ${channelId}
     limit 1
   `)) as unknown as Record<string, unknown>[];
@@ -429,6 +432,7 @@ export async function channelById(
     isActive: Boolean(row.is_active),
     wastageTypeMode: String(row.wastage_type_mode) as 'tracked' | 'instant',
     receivableAccountCode: row.receivable_account_code === null ? null : String(row.receivable_account_code),
+    platform: String(row.platform) === 'grab' ? 'grab' : String(row.platform) === 'foodpanda' ? 'foodpanda' : null,
   };
 }
 

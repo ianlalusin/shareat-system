@@ -17,6 +17,7 @@ import postgres from 'postgres';
  *  P4  Voiding that settlement reopens exactly the wastages it resolved, each to the status it had (open or disputed); a `platform_paid` a person set before the rule is left alone.
  *  P5  No person can set `platform_paid`: `resolveOrderWastage` and `recordOrderWastage` (instant channel) both refuse it, nothing written.
  *  P6  A wastage recorded WITH an order reference after the settlement was approved resolves against it in the recorder's transaction; a second one that overspends the order stays open.
+ *  R1  (T-720) a Grab/Foodpanda wastage with no order number is refused; with one it saves; a channel that is not a platform needs none.
  *  P6b A ref-less wastage the day rule resolved already spent the compensation line: a later wastage naming that line's order stays open (one compensation never pays two wastages).
  *  P7  Foodpanda: a Customer Refund (Wastage)=Y order stages a `cancelled_order` line with its Order Code (negative, booked as nothing, day totals unchanged). It resolves only a wastage that
  *      names that code; it does NOT resolve an unrelated ref-less (item-removal) wastage.
@@ -201,8 +202,22 @@ describe('T-716 a wastage recorded after its settlement was approved', () => {
     expect(await auditRows(sql, g.w.orgId, 'order_wastage.resolved_by_settlement')).toHaveLength(1);
     const over = await record('100.00', 'GF-746'); // 300.00 paid, 250.00 already used: 50.00 left
     expect(over.status).toBe('open');
-    const noRef = await record('10.00', null);
-    expect(noRef.status).toBe('open');
+    await expect(record('10.00', null)).rejects.toThrow(/needs its order number/); // T-720: a platform wastage with no order number is refused
+  });
+});
+
+describe('T-720 a Grab or Foodpanda wastage needs its order number', () => {
+  it('R1 a platform wastage with no (or a blank) order number is refused with nothing written; with one it saves; a non-platform channel still saves without [kills: a platform wastage saved with no order number; a blank ref counted as given]', async () => {
+    const g = await world('r1', { wastages: [] });
+    await sql`update sales_channels set receivable_account_code = coalesce(receivable_account_code, '1220') where id = ${g.w.grabA}`;
+    const record = (orderRef: string | null | undefined) =>
+      asOrg(g.w.orgId, (tx) => D.recordOrderWastage(tx, g.w.admin, { storeId: g.w.storeA, salesDayId: g.dayId, channel: 'Grab', ...(orderRef === undefined ? {} : { orderRef }), amount: '10.00', reason: 'item removed', openedOn: GRAB_DAY }));
+    for (const blank of [undefined, null, '', '   ']) await expect(record(blank)).rejects.toThrow(/needs its order number/);
+    const [none] = await sql<{ n: string }[]>`select count(*)::text n from order_wastages where org_id = ${g.w.orgId}`;
+    expect(none!.n).toBe('0');
+    expect((await record('GF-900')).status).toBe('open');
+    await sql`update sales_channels set platform = null, platform_store_code = null where id = ${g.w.grabA}`;
+    expect((await record(null)).status).toBe('open');
   });
 });
 

@@ -35,18 +35,31 @@ export interface PlatformPullResult {
 
 export type V1DayRead = { readonly kind: 'ok'; readonly day: V1ErpSalesDay | null } | { readonly kind: 'failed'; readonly reason: string };
 
-/** The store's mapping, or null when the pull is off for it (no v1 store id, no mapped channel, or no reader). */
+/** T-720: the store has its v1 ERP store id but no channel was ever saved, so the pull is silent no more: the import says what to do. */
+export const PLATFORM_NOT_MAPPED: PlatformPullResult = {
+  status: 'skipped',
+  pulled: [],
+  kept: [],
+  message: 'Grab/Foodpanda totals not pulled: pick which channel each old ERP channel goes to in Settings → Old POS link, then Save.',
+};
+
+export type V1PullSetup =
+  | { readonly kind: 'ready'; readonly v1StoreId: string; readonly channels: { v1ChannelId: string; salesChannelId: string }[]; readonly reader: V1ErpReader }
+  /** a v1 store id and a reader, but no mapped channel (T-720) */
+  | { readonly kind: 'unmapped' };
+
+/** The store's mapping; null when the pull is off for it (no v1 store id, or no reader); `unmapped` when it is on but no channel is mapped. */
 export async function loadV1PullSetup(
   tx: Tx,
   orgId: string,
   link: { readonly v1ErpStoreId: string | null },
   storeId: string,
   reader: V1ErpReader | null,
-): Promise<{ v1StoreId: string; channels: { v1ChannelId: string; salesChannelId: string }[]; reader: V1ErpReader } | null> {
+): Promise<V1PullSetup | null> {
   if (!reader || !link.v1ErpStoreId) return null;
   const channels = await posV1Repo.listV1ErpChannelLinks(tx, orgId, storeId);
-  if (channels.length === 0) return null;
-  return { v1StoreId: link.v1ErpStoreId, channels: channels.map((c) => ({ v1ChannelId: c.v1ChannelId, salesChannelId: c.salesChannelId })), reader };
+  if (channels.length === 0) return { kind: 'unmapped' };
+  return { kind: 'ready', v1StoreId: link.v1ErpStoreId, channels: channels.map((c) => ({ v1ChannelId: c.v1ChannelId, salesChannelId: c.salesChannelId })), reader };
 }
 
 /** Reads the v1 day. Never throws: a failure is a plain reason. Call it holding no row lock. */

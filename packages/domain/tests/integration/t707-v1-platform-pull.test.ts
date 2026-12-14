@@ -170,6 +170,26 @@ describe('T-707 (1) the day import pulls the v1 ERP Grab and Foodpanda totals', 
   });
 });
 
+describe('T-720 a v1 store id saved with no channel pick is not silent', () => {
+  it('the import saves the POS day and says to pick the channels and Save; v1 is never asked; once a channel is saved it pulls [kills: a silent null for an unmapped store]', async () => {
+    const f = await fixture('unmapped');
+    await sql`update pos_v1_store_links set v1_erp_store_id = ${f.v1Store} where id = ${f.linkId}`; // the id saved, no channel row
+    const { reader, calls } = fakeReader({ breakdown: { [V1_GRAB]: 99 }, noSales: [] });
+    const res = await importDay(f, D10, reader);
+    if ('notFound' in res) throw new Error('unexpected');
+    expect(res.platform).toEqual({
+      status: 'skipped', pulled: [], kept: [],
+      message: 'Grab/Foodpanda totals not pulled: pick which channel each old ERP channel goes to in Settings → Old POS link, then Save.',
+    });
+    expect(calls).toEqual([]);
+    expect(await platformRows(res.id)).toEqual([]);
+    await sql`insert into v1_erp_channel_links (org_id, store_id, v1_channel_id, sales_channel_id, created_by) values (${f.orgId}, ${f.storeId}, ${V1_GRAB}, ${f.grabId}, ${f.adminId})`;
+    const later = await importDay(f, D11, reader);
+    if ('notFound' in later) throw new Error('unexpected');
+    expect(later.platform?.status).toBe('pulled');
+  });
+});
+
 describe('T-707 (2) "no sales" in v1', () => {
   it('a channel in noSalesChannelIds lands as a ticked no-sales row with no amount', async () => {
     const f = await fixture('nosales');
