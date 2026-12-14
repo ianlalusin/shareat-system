@@ -512,6 +512,15 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
       'approval PIN, so its org is known; never a pre-auth write (DEF-333).',
   },
 
+  // T-725 R0 (migration 0322).
+  v1_replay_runs: {
+    scope: 'org_column',
+    reason: 'The command history of one organisation’s v1 to v2 replay (who ran or wiped what, and the counts). Org-scoped; only run_v1_replay holders read it.',
+  },
+  v1_replay_links: {
+    scope: 'org_column',
+    reason: 'One org’s v1 records mapped to the v2 documents the replay made (or the reason it refused). Org-scoped; a link never points at another org’s row.',
+  },
   // T-391 S1 (migration 0193).
   v1_master_links: {
     scope: 'org_column',

@@ -374,6 +374,18 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'the organisation, or (T-416) the person who typed an administrator-approval PIN.',
   },
 
+  v1_replay_runs: {
+    class: 'keep',
+    reason:
+      'T-725: the command history of the v1 to v2 replay harness (who replayed or wiped which stores and dates, and what it counted). The replay runs AFTER the 1 January clean start, ' +
+      'so there is nothing to purge before it; kept as provenance of how the January books were filled, like v1_master_links.',
+  },
+  v1_replay_links: {
+    class: 'keep',
+    reason:
+      'T-725: one row per v1 record the replay judged, landed (with the v2 document it made) or refused (with its reason). It is the key a re-run and a wipe read, and after ' +
+      'the switch it is the proof every v1 record has a home or a named reason. Purging it would let a re-run duplicate every day it had already landed.',
+  },
   v1_master_links: {
     class: 'keep',
     reason:
