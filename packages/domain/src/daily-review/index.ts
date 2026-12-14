@@ -116,6 +116,7 @@ export async function acknowledgeDailyHit(
   actor: Actor,
   input: { businessDay: string; key: string; note?: string | null; reviewStores: readonly string[] | undefined; recordStoresFor: StoreScopeFor },
 ): Promise<{ expiresAt: Date }> {
+  if (!isReviewDay(input.businessDay)) throw refuse(`acknowledgeDailyHit: ${input.businessDay} is not a date.`, 'That date isn’t a review day.');
   const stored = await dailyReviewRepo.findDailyReview(tx, actor.orgId, input.businessDay);
   const found = stored?.hits.find((h) => h.key === input.key);
   // A line the viewer could not see is the same answer as a line that is not there.
@@ -130,7 +131,7 @@ export async function acknowledgeDailyHit(
     storeId: hit.storeId,
     findingKey: hit.key,
     kind: hit.kind,
-    note: input.note?.trim() || null,
+    note: input.note?.trim().slice(0, 500) || null,
     acknowledgedBy: actor.personId,
     expiresAt,
   });

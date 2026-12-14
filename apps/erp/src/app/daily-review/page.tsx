@@ -87,7 +87,7 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
           >
             <input type="hidden" name="date" value={day} />
             <input type="hidden" name="key" value={h.key} />
-            <Input name="note" placeholder="Why is this fine?" aria-label="Why is this fine?" />
+            <Input name="note" maxLength={500} placeholder="Why is this fine?" aria-label="Why is this fine?" />
             <Button type="submit" variant="secondary">
               Mark seen
             </Button>

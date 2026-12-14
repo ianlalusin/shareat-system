@@ -147,11 +147,20 @@ describe('rule 2 - daily_self_approval', () => {
         values (${x.orgId}, ${x.storeA}, ${x.managerA.personId}, 'supplies', '500.00', ${decided}, 'approved', '500.00', ${approver}, ${decided}, ${x.managerA.personId}) returning id`;
       return c!.id;
     };
+    // decideCashRequest stamps approved_by on a REJECT too: a self-rejection is not a self-approval
+    const rejected = async (decided: string) => {
+      const [c] = await sql<{ id: string }[]>`
+        insert into cash_requests (org_id, store_id, requested_for, purpose, requested_amount, requested_on, status, reject_reason, approved_by, decided_on, created_by)
+        values (${x.orgId}, ${x.storeA}, ${x.managerA.personId}, 'supplies', '500.00', ${decided}, 'rejected', 'not needed', ${x.managerA.personId}, ${decided}, ${x.managerA.personId}) returning id`;
+      return c!.id;
+    };
     const t = await today();
     const self = await request(x.managerA.personId, t);
     const other = await request(x.admin.personId, t);
     const old = await request(x.managerA.personId, '2020-01-01');
+    const selfRejected = await rejected(t);
     const hits = ofKind(await review(t), 'daily_self_approval').map((h) => h.recordHref);
+    expect(hits).not.toContain(`/cash-requests/${selfRejected}`);
     expect(hits).toContain(`/cash-requests/${self}`);
     expect(hits).not.toContain(`/cash-requests/${other}`);
     expect(hits).not.toContain(`/cash-requests/${old}`);

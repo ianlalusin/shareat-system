@@ -95,10 +95,14 @@ export async function overrideHits(tx: Tx, orgId: string, day: string): Promise<
     const action = r.action as (typeof OVERRIDE_ACTIONS)[number];
     const meta = OVERRIDE_META[action];
     let amount: Money | null = null;
-    if (action === 'salary_advance.override' && r.amount) amount = money(r.amount);
-    if (action === 'credit_limit.overridden' && r.after_bal && r.lim) {
-      const over = subtract(money(r.after_bal), money(r.lim));
-      amount = compare(over, money('0')) > 0 ? over : null;
+    try {
+      if (action === 'salary_advance.override' && r.amount) amount = money(r.amount);
+      if (action === 'credit_limit.overridden' && r.after_bal && r.lim) {
+        const over = subtract(money(r.after_bal), money(r.lim));
+        amount = compare(over, money('0')) > 0 ? over : null;
+      }
+    } catch {
+      amount = null; // free-form audit JSON that is not a number: keep the hit, drop the figure, never fail the whole run
     }
     const who = r.who ?? 'Someone';
     out.push({
@@ -214,6 +218,7 @@ export async function selfApprovalHits(tx: Tx, orgId: string, day: string): Prom
         join stores s on s.id = c.store_id
         join persons p on p.id = c.approved_by
        where c.org_id = ${orgId}
+         and c.status in ('approved','released','liquidated')
          and c.approved_by is not null
          and c.approved_by = c.created_by
          and c.decided_on = ${day}::date
