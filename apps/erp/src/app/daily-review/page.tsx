@@ -4,11 +4,13 @@ import { requirePageAccess } from '../../lib/page-access';
 import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
+import { CheckedForm } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { NAV_LINK } from '@/components/action-link';
 import { formatBusinessDateTime, formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import type { DailyReviewViewHit } from '@shareat/domain';
+import { DAILY_REVIEW_ACK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { acknowledgeDailyHitAction } from './actions';
 import { pickDay, reviewFor } from './lib';
 
@@ -81,17 +83,20 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
             {h.acknowledgementExpiresAt ? ` (until ${formatBusinessDayLong(toBusinessDate(h.acknowledgementExpiresAt))})` : ''}
           </span>
         ) : (
-          <form
+          <CheckedForm
+            rules={DAILY_REVIEW_ACK_RULES}
             action={acknowledgeDailyHitAction}
-            className="flex flex-wrap items-center gap-2" // form-grid-ok: a one-line note + button inside a table row, not a page form
+            className="flex flex-wrap items-end gap-2" // form-grid-ok: a one-line note + button inside a table row, not a page form
           >
             <input type="hidden" name="date" value={day} />
             <input type="hidden" name="key" value={h.key} />
-            <Input name="note" maxLength={500} placeholder="Why is this fine?" aria-label="Why is this fine?" />
+            <Field label="Why is this fine?" rule={DAILY_REVIEW_ACK_RULES.note}>
+              <Input {...nativeAttrs(DAILY_REVIEW_ACK_RULES.note)} />
+            </Field>
             <Button type="submit" variant="secondary">
               Mark seen
             </Button>
-          </form>
+          </CheckedForm>
         ),
     },
   ];
