@@ -1664,6 +1664,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-705: a statement points at journal entries (RESTRICT) of the pilot books the cutover opening balance replaces, and at loan payments docked from platform payouts that are purged too. Purged with them.',
   },
+  daily_reviews: {
+    class: 'purge',
+    reason: 'T-717: a nightly digest of what the stores recorded on one day. It is derived from the books and holds nothing the cutover must carry; the pilot days it describes are purged, so it goes too and the job rebuilds the new days.',
+  },
   settlement_other_lines: {
     class: 'purge',
     reason: 'Child of settlement_uploads and settlement_day_lines (adjustments and charges read from a statement); purges with them.',
@@ -1873,6 +1877,8 @@ export const PURGE_ORDER_HINT: readonly string[] = [
   'finding_views',
   'finding_occurrences',
   'finding_acknowledgements',
+  // T-717: a digest cites nothing but its organisation.
+  'daily_reviews',
   // T-215. ⚠️ Self-referencing (`reissued_from_id`), so a reissued row points at its parent and
   // the whole table has to go in one DELETE rather than in FK order — listed early for that
   // reason, and because nothing else references it at all.

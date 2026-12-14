@@ -1,0 +1,26 @@
+# T-717 S1 - the nightly daily review. INSTALL INSTRUCTIONS: docs/ops/README.md
+#
+# What it is for: every organisation puts yesterday's records (Manila business day) through the five deterministic daily-review rules (an override, a self-approval, a platform wastage
+# closed by hand, a big wastage, a big expense) and stores the hits in daily_reviews for the /daily-review page. A re-run REPLACES that day's row. It reads the books and writes only that digest:
+# it posts, changes, approves and voids nothing. No AI call and no email in this slice.
+#
+# Runs as each organisation's own system principal. Exit code is load-bearing: non-zero when any organisation failed, so the host's mailer speaks up.
+
+[Unit]
+Description=Shareat - 06:45 Manila daily review of yesterday's records (T-717 S1)
+After=network-online.target
+Wants=network-online.target
+# No After=postgresql.service - the database is DO Managed Postgres, off-box (ADR-002 section 1).
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/shareat
+ExecStart=/usr/bin/npm run daily-review
+User=shareat
+Group=shareat
+
+# NEVER build here. This is a small droplet that runs the app; a build OOMs it. This unit runs an already-installed tree shipped by CI - bible 2.10.
+Environment=NODE_ENV=production
+
+StandardOutput=append:/var/log/shareat/daily-review.log
+StandardError=append:/var/log/shareat/daily-review.log

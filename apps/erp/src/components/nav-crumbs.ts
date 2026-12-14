@@ -83,6 +83,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/expenses/recurring',
   '/expenses/reimbursements',
   '/findings',
+  '/daily-review',
   '/findings/scorecard',
   '/fixed-assets',
   '/fixed-assets/[id]',

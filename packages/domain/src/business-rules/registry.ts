@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review';
 }
 
 export const RULE_REGISTRY = {
@@ -322,6 +322,17 @@ export const RULE_REGISTRY = {
     max: '30',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'attendance',
+  },
+  // T-717 S1 - the daily review's own threshold. No seed row: the reader falls back to this default until an admin sets a value (the settings SCREEN for the other rules is slice 2).
+  'daily_review.big_wastage_multiplier': {
+    label: 'How many times a store’s usual wastage counts as a big one (times the usual)',
+    help: 'The daily review compares each wastage with the middle (median) of that store’s wastages over the last 60 days. A wastage above this many times that usual amount is listed for a look. 3 means three times the usual. It only adds a line to the daily review; nothing is ever blocked or changed.',
+    unit: 'times',
+    default: '3',
+    min: '1',
+    max: '50',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'daily_review',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

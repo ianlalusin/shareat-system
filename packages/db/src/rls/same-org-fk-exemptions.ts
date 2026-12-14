@@ -140,6 +140,7 @@ export interface JsonbReference {
 
 /** Every jsonb column, each declared as carrying no authoritative cross-row reference (A8). */
 export const JSONB_REFERENCES: readonly JsonbReference[] = [
+  { column: 'daily_reviews.hits', kind: 'snapshot', reason: 'T-717: the stored daily-review lines as the rules produced them (store id, record link, who, text) for display; every read filters them again against the viewer’s own stores and record screens, and none is read back as a reference' },
   { column: 'audit_log.after', kind: 'snapshot', reason: 'post-change row snapshot for display; never read back as a reference' },
   { column: 'audit_log.before', kind: 'snapshot', reason: 'pre-change row snapshot for display; never read back as a reference' },
   { column: 'etl_source_documents.payload', kind: 'snapshot', reason: 'raw v1 document; no tenancy' },

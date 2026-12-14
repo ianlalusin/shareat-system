@@ -193,6 +193,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/expenses/recurring': 'manage_recurring_expenses',
   // T-603 S3 (DEF-912): the findings feed and the store scorecard. A store-limited viewer sees their stores' findings; org-level ones (trial balance, fiscal runway) and close-readiness are for an org-wide viewer. Children inherit.
   '/findings': 'view_financial_reports',
+  // T-717 S1: the daily review - yesterday's flagged records, at the stores the viewer holds the word.
+  '/daily-review': 'view_daily_review',
   // T-398 S5d: goods another company sent us are received by whoever may receive a delivery. The longer key wins over the open /inventory.
   '/inventory/deliveries/inbound': 'receive_delivery',
   // T-583 S2 (Ian, 2026-11-15, revised 16 Nov: "cooks can read recipes"): the cookbook is READ by whoever may record a cook run

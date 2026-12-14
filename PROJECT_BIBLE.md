@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1878` 13. Decision log
-- `1879–1898` 14. Amendment protocol
-- `1899–1903` 15. Engineering standards — the industry practices this project follows
-  - `1904–1909` 15.1 Build order: walking skeleton first
-  - `1910–1921` 15.2 Golden-master testing — the most important practice here
-  - `1922–1930` 15.3 Strangler Fig, not big-bang cutover
-  - `1931–1935` 15.4 No dual-write
-  - `1936–1944` 15.5 Expand/contract migrations
-  - `1945–1953` 15.6 Observability from day zero, not later
-  - `1954–1958` 15.7 CI gates
-  - `1959–1963` 15.8 Backups and a tested restore
-  - `1964–1968` 15.9 Twelve-Factor config
-  - `1969–1976` 15.10 Append-only ledgers — but not event sourcing
-  - `1977–1981` 15.11 Defence in depth
-  - `1982–2010` 15.12 Skills are lenses, not assurance
-  - `2011–2017` 15.13 Reconciliation is a permanent feature
-- `2018–2022` 16. The accounting spine
-  - `2023–2054` 16.0 What we are actually fixing — the diagnosis
-  - `2055–2098` 16.1 The ten invariants — non-negotiable
-  - `2099–2113` 16.2 The oracle: how "correct" is tested
-  - `2114–2135` 16.3 The model — header + lines, not legs
-  - `2136–2155` 16.4 Deliberately simpler than ERPNext
-  - `2156–2225` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2226–2250` 16.6 What v1 already gets right — preserve the intent
-  - `2251–2272` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2273–2287` 16.8 What v1's accounting already gets right
-  - `2288–2331` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2332–2382` 16.10 Posting patterns — one canonical pattern per business event
-  - `2383–2415` 16.11 Inventory's accounting integration
+- `1350–1879` 13. Decision log
+- `1880–1899` 14. Amendment protocol
+- `1900–1904` 15. Engineering standards — the industry practices this project follows
+  - `1905–1910` 15.1 Build order: walking skeleton first
+  - `1911–1922` 15.2 Golden-master testing — the most important practice here
+  - `1923–1931` 15.3 Strangler Fig, not big-bang cutover
+  - `1932–1936` 15.4 No dual-write
+  - `1937–1945` 15.5 Expand/contract migrations
+  - `1946–1954` 15.6 Observability from day zero, not later
+  - `1955–1959` 15.7 CI gates
+  - `1960–1964` 15.8 Backups and a tested restore
+  - `1965–1969` 15.9 Twelve-Factor config
+  - `1970–1977` 15.10 Append-only ledgers — but not event sourcing
+  - `1978–1982` 15.11 Defence in depth
+  - `1983–2011` 15.12 Skills are lenses, not assurance
+  - `2012–2018` 15.13 Reconciliation is a permanent feature
+- `2019–2023` 16. The accounting spine
+  - `2024–2055` 16.0 What we are actually fixing — the diagnosis
+  - `2056–2099` 16.1 The ten invariants — non-negotiable
+  - `2100–2114` 16.2 The oracle: how "correct" is tested
+  - `2115–2136` 16.3 The model — header + lines, not legs
+  - `2137–2156` 16.4 Deliberately simpler than ERPNext
+  - `2157–2226` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2227–2251` 16.6 What v1 already gets right — preserve the intent
+  - `2252–2273` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2274–2288` 16.8 What v1's accounting already gets right
+  - `2289–2332` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2333–2383` 16.10 Posting patterns — one canonical pattern per business event
+  - `2384–2416` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1875,6 +1875,7 @@ just a patch.**
 | 542 | 2026-12-13 | **AN ORDER ITEM PICKER LISTS ONLY PRICED ITEMS, WITH A DOOR TO SET A MISSING PRICE (T-719).** Ian, 13 Dec 2026: "also dont show on any order screen dropdown the items that dont have price yet add a link on dropdown item missing". On the wholesale trade order form (the only sale-order picker that prices from price lists; branch-to-commissary orders price from the commissary catalogue and purchase orders from the supplier side, so neither changes) a SALE offers an item only when the selling store sells it wholesale (T-713) AND it has a price today on the list that applies to the chosen customer: their own list, else the default list. The choice follows the customer. A markup row with no delivery cost yet has no price today, so it is not offered either. An internal transfer is priced by the branch price, not a list, and is unchanged. Under the lines a link "Item missing? Set up its price here" goes to that list's page (`/customers/price-lists/<id>`, or the index when no list applies), shown only with `manage_chart_of_accounts`; anyone else reads "Item missing? Ask a manager to set its price." When nothing is priced the empty state names the list. The server already refuses a line no list quotes when no rate is stated (`createTradeOrder`); a rate typed on the line still wins, so that rule is unchanged. | The old form offered items it could not price and then showed an amber "no default" box, so people discovered the gap one line at a time. Hiding them and pointing at the one screen that fixes it puts the repair next to the problem. | Yes - drop the `appliedLists` filter in `NewOrderForm`; the data and the server rule are untouched. |
 | 543 | 2026-12-13 | **A WASTAGE IS "PAID BY THE PLATFORM" ONLY WHEN THE CHANNEL SETTLEMENT SAYS SO, NEVER BY A PERSON (T-716, migration 0319).** Ian, 13 Dec 2026, after a manager marked a Foodpanda wastage paid by the platform by hand in v1: "manager must not be able to do it it must be automatically marked as paid from channel settlement". `resolveOrderWastage` and `recordOrderWastage` refuse `platform_paid` (no screen offers it; the Mark paid button is gone); managers keep absorbed and charged. When a staged payout day is approved, `approveDay` resolves the channel-day's open tracked wastages `platform_paid` in the same transaction, but ONLY per order, never by day totals (`wastage/platform-match.ts`, written by `wastage/settlement-resolve.ts`): stamped with the settlement and the approver, audited (`order_wastage.resolved_by_settlement`), posts nothing. **Audit fix, same day: a day total can mark a real loss paid** (Foodpanda `Cancelled Orders (Wastage)` pays whole refunded orders, not an item removal; a Grab `Compensation - Orders` hides a same-day `Deduction - Eater Compensation`), so the readers now keep an order reference (Grab `Short Order ID`, Foodpanda `Order Code`) on those lines only (`settlement_other_lines.order_ref`, normalised: no spaces, upper case; every other order id is still dropped). Rules: (1) a wastage WITH an order reference resolves only on an exact match of that reference where the order's compensation less its chargebacks covers the amount; a chargeback netting it below, part payment, or an order not in the file leaves it open; (2) a wastage WITHOUT a reference resolves only when it is the day's only open wastage, the file has exactly one `compensation` line and no chargeback line that day, and the amounts are equal to the cent; (3) Foodpanda's lines are kind `cancelled_order` (or `chargeback` when taken back) and pay a wastage only by reference. A wastage left open shows the file's figures for its own order (or why it is not matched) on the wastage page. A wastage recorded WITH an order reference after its settlement was approved runs the same check in the recorder's own transaction. Voiding the settlement reopens exactly the rows it resolved (`order_wastages.resolved_by_settlement`) to the status each had (`status_before_settlement`: open or disputed); a `platform_paid` a person set before the rule stays, shown as marked by that person before automatic matching. A hand-recorded settlement carries no file and resolves nothing; a day staged before migration 0319 has no references, so its wastages stay open (safe side). | The one person who decides whether the platform pays is the platform's own file: a manager marking it by hand moved a loss off the store's books with no proof, which the settlement ties out to the centavo. A wastage nobody can prove the platform paid falls to absorb, charge, or the 15-day backstop. | Yes - restore the manual disposition (one select option and its action) and stop refusing it; the marker column stays harmless. |
 | 544 | 2026-12-14 | **A GRAB OR FOODPANDA WASTAGE REQUIRES ITS ORDER NUMBER, AND A V1 ERP LINK WITH NO SAVED CHANNEL IS NO LONGER SILENT (T-720).** Ian, 14 Dec 2026. (1) `recordOrderWastage` refuses a wastage on a delivery-platform channel (`sales_channels.platform` is grab or foodpanda) when its normalised order number is empty: "Type the Grab or Foodpanda order number. It is how the payout pays this wastage back." The only caller is the wastage screen's action, so there is no email or ingest path that can lack one; the order number box is marked * for those channels. Rows saved before this keep their old ref-less single-exact-case matching (`platform-match.ts` is unchanged). (2) Found 14 Dec: Lipa's old ERP store id was saved but no channel picks, so `loadV1PullSetup` returned null and the day import said nothing while Grab and Foodpanda stayed empty. It now answers `unmapped` and the import carries a `skipped` platform result telling the person to pick the channels in Settings, Old POS link, and Save; the read view shows a warning and lists each old ERP channel with its saved channel or "Not picked". Cause of the unsaved picks: the first Save of an id posts no channel rows (none are on screen until the id is saved), so the mapping was saved empty; that Save now also stores each suggested pick that names one channel only. No migration. | Both gaps let money go unmatched without anyone being told: a platform wastage with no order number can never be marked paid by the payout file, and a store with no saved channel picks silently pulled nothing. | Yes - drop the one `if` in `recordOrderWastage`, the `unmapped` branch and the action's suggested picks; no data changes. |
+| 545 | 2026-12-14 | **A DAILY REVIEW READS WHAT EVERY STORE RECORDED AND NEVER ACTS ON IT (T-717 S1, migration 0320).** Ian, 13 Dec 2026, after finding a Foodpanda wastage marked "paid by platform" by hand: "yes write T-717, ERP page and email". Slice 1 builds the rules and the page, with no AI and no email yet. Five deterministic `daily_*` rules (a limit or lock override, a self-approval, a platform wastage closed by hand, a wastage above the store's median of the last 60 days times N, an expense over the T-639 thresholds) run nightly at 06:45 Manila for yesterday, per organisation, on the scheduler harness (`daily_review`), and store one `daily_reviews` row per organisation and day that a re-run replaces. The page `/daily-review` is gated by the new capability `view_daily_review` (admin by default; a manager only by a store grant), shows a viewer only the stores they hold it for and only kinds whose record screen they could open, and "Mark seen" reuses the 30-day findings acknowledgement. N is the business rule `daily_review.big_wastage_multiplier` (default 3, audited setter on Business rules); its own settings section for the later thresholds is slice 2. | Rules find, a model only writes: detection must be exact, testable and cheap, and the review must never decide, change or post. Reading what people recorded is how the next hand-made "paid by platform" is found the morning after instead of by chance. Filtering at read keeps one store's manager from seeing another's records. | Yes - drop the timer and the page; the table is a derived digest and holds nothing the books need. |
 
 ## 14. Amendment protocol
 

@@ -1933,6 +1933,13 @@
       "when": 1813635107084,
       "tag": "0319_t716_wastage_resolved_by_settlement",
       "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1813721507084,
+      "tag": "0320_t717_daily_reviews",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,15 @@
+# T-717 S1 - DAILY, 06:45 Manila (after the 06:00 POS day import and the 06:30 jobs).
+#
+# 06:45 Manila, not UTC: the day reviewed is yesterday by the Manila calendar. `Persistent=true`: a missed run (a reboot, an outage) runs at boot, and a skipped night is harmless:
+# the next run, or `npm run daily-review -- --day=YYYY-MM-DD --manual`, rebuilds any day (the row is replaced, never doubled).
+
+[Unit]
+Description=Shareat - 06:45 Manila daily review, daily (T-717 S1)
+
+[Timer]
+OnCalendar=*-*-* 06:45:00 Asia/Manila
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
