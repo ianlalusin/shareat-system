@@ -68,6 +68,8 @@ export interface SalesDayRow {
   voidedBy: string | null;
   voidedAt: Date | null;
   voidReason: string | null;
+  /** T-726: plain-text note, at most 1000 characters. */
+  note: string | null;
   createdAt: Date;
 }
 
@@ -104,6 +106,7 @@ const COLUMNS = {
   voidedBy: salesDays.voidedBy,
   voidedAt: salesDays.voidedAt,
   voidReason: salesDays.voidReason,
+  note: salesDays.note,
   createdAt: salesDays.createdAt,
 } as const;
 
@@ -1145,4 +1148,16 @@ export async function countSubmittedAtStores(tx: Tx, orgId: string, storeIds: re
     .from(salesDays)
     .where(and(eq(salesDays.orgId, orgId), inArray(salesDays.storeId, [...storeIds]), eq(salesDays.status, 'submitted')));
   return Number(rows[0]?.n ?? 0);
+}
+
+/** T-726 (0323): sets or clears the day's plain-text note (the caller has trimmed it and checked the 1000-character limit). Open or submitted days only, like every edit. */
+export async function setNote(tx: Tx, orgId: string, id: string, note: string | null): Promise<void> {
+  const updated = await tx
+    .update(salesDays)
+    .set({ note, updatedAt: sql`now()` })
+    .where(and(eq(salesDays.id, id), eq(salesDays.orgId, orgId), inArray(salesDays.status, [...UNVERIFIED_STATUSES])))
+    .returning({ id: salesDays.id });
+  if (updated.length === 0) {
+    throw recordGone(`setNote: sales day ${id} does not exist in org ${orgId}, or is not open/submitted`, 'sales day', 'open or submitted');
+  }
 }

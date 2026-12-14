@@ -22,7 +22,7 @@ import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { keepTyping } from '@/lib/keep-typing';
-import { PLATFORM_SALES_EDIT } from './typed-forms';
+import { PLATFORM_SALES_EDIT, SALES_DAY_NOTE_EDIT } from './typed-forms';
 import { redirectWithFlash, splitReturnTo, type Nav } from '@/lib/flash';
 import { authorize, can, verifyAdminApproval } from '@shareat/auth';
 import { salesDaysRepo } from '@shareat/db';
@@ -246,7 +246,12 @@ export async function editSalesDayAction(formData: FormData): Promise<void> {
   const id = str(formData, 'salesDayId');
   const nav = carryNav(formData);
   const platformForm = str(formData, 'platform') === '1';
+  const noteOnly = str(formData, 'noteOnly') === '1';
   try {
+    // T-726: the day's note alone. The same function, gate and audit as every edit; the domain judges the length.
+    if (noteOnly) {
+      await withOrgPrincipal(actor.orgId, (tx) => editSalesDay(tx, actor, { salesDayId: id, note: String(formData.get('note') ?? '') }));
+    } else {
     // T-504 (one Save): a POS-fed day's form posts `platform=1` and carries only its Platform sales boxes; a typed day's form
     // carries the whole report. Either way ONE action and ONE transaction.
     await withOrgPrincipal(actor.orgId, (tx) =>
@@ -254,11 +259,14 @@ export async function editSalesDayAction(formData: FormData): Promise<void> {
         ? { salesDayId: id, platform: parsePlatformRows(formData) }
         : { salesDayId: id, ...parseDayFigures(formData) }),
     );
+    }
   } catch (err) {
     // T-389: a refused platform Save keeps what was typed (the day page's EditableRecord reopens holding it).
-    return await redirectWithFlash(`/sales-days/${id}`, nav, platformForm
-      ? { error: errorMessage(err), typed: keepTyping(formData, PLATFORM_SALES_EDIT, id, { actorId: actor.personId }) }
-      : { error: errorMessage(err) });
+    return await redirectWithFlash(`/sales-days/${id}`, nav, noteOnly
+      ? { error: errorMessage(err), typed: keepTyping(formData, SALES_DAY_NOTE_EDIT, id, { actorId: actor.personId }) }
+      : platformForm
+        ? { error: errorMessage(err), typed: keepTyping(formData, PLATFORM_SALES_EDIT, id, { actorId: actor.personId }) }
+        : { error: errorMessage(err) });
   }
   return await redirectWithFlash(`/sales-days/${id}`, nav);
 }

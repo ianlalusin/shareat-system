@@ -316,6 +316,8 @@ export const salesDays = pgTable(
     voidedBy: uuid('voided_by').references(() => persons.id, { onDelete: 'restrict' }),
     voidedAt: timestamp('voided_at', { withTimezone: true }),
     voidReason: text('void_reason'),
+    /** T-726 (0323): a plain-text note (at most 1000 characters): v1's report notes and flag are kept here by the replay; editable on the day's Edit. */
+    note: text('note'),
 
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),

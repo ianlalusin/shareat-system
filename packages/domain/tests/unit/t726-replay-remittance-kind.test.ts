@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import type { Tx } from '@shareat/db';
+import { hasRemittance, liveShortageCharge, remittanceKind } from '../../src/replay/remittance';
+import { REPLAY_KINDS } from '../../src/replay/kinds';
+
+/** T-726 R1a: what the remittance kind reads from a v1 day, and the refusals decided before any database call. */
+const store = { storeId: 's1', name: 'Lipa', v1StoreId: 'V1S1' };
+const doc = (date: string, data: Record<string, unknown>) => ({ path: `stores/V1S1/salesDays/${date}`, data });
+
+describe('T-726 remittance kind: reading v1', () => {
+  it('is registered after the sales_day kind, so a replay lands the day first and a wipe removes the remittance first', () => {
+    expect(REPLAY_KINDS['remittance']).toBe(remittanceKind);
+    expect(remittanceKind.order).toBeGreaterThan(REPLAY_KINDS['sales_day']!.order);
+  });
+
+  it('a day carries a remittance when v1 has cash handed over or a remitted time; a voided or untouched day does not', () => {
+    expect(hasRemittance({ actualRemittanceCash: 900 })).toBe(true);
+    expect(hasRemittance({ remittedAt: 1765000000000 })).toBe(true);
+    expect(hasRemittance({ totalSales: 900 })).toBe(false);
+    expect(hasRemittance({ actualRemittanceCash: 0, remittedAt: null })).toBe(false);
+    expect(hasRemittance({ status: 'voided', actualRemittanceCash: 900 })).toBe(false);
+  });
+
+  it('lists only the days that carry a remittance, from the same salesDays collection, read-only', async () => {
+    const calls: unknown[][] = [];
+    const lister = { list: async (...a: unknown[]) => (calls.push(a), [doc('2026-12-01', { actualRemittanceCash: 500 }), doc('2026-12-02', { totalSales: 9 })]) };
+    const out = await remittanceKind.listV1(lister as never, store, '2026-12-01', '2026-12-31');
+    expect(out.map((d) => d.path)).toEqual(['stores/V1S1/salesDays/2026-12-01']);
+    expect(calls).toEqual([['stores/V1S1/salesDays', '2026-12-01', '2026-12-31']]);
+  });
+
+  it('the v1 amount is the cash handed over (legacy-float rule); none when there is no cash', () => {
+    expect(remittanceKind.v1Amount(doc('2026-12-01', { actualRemittanceCash: 81912.31999999999 }))).toBe('81912.32');
+    expect(remittanceKind.v1Amount(doc('2026-12-01', { remittedAt: 1 }))).toBeNull();
+    expect(remittanceKind.v1BusinessDate(doc('2026-12-01', {}))).toBe('2026-12-01');
+  });
+
+  it('a remitted time with no cash is refused before anything is read', async () => {
+    const out = await remittanceKind.land({} as Tx, { personId: 'p', orgId: 'o' }, store, doc('2026-12-01', { remittedAt: 1 }), {});
+    expect(out).toEqual({ refused: expect.stringContaining('no cash amount') });
+  });
+});
+
+describe('T-726 remittance kind: shortage charges', () => {
+  it('a live charge in the charges array names the staff; a voided one does not', () => {
+    expect(liveShortageCharge({ shortageCharges: [{ staffId: 'u1', staffName: 'Ana', amount: 5 }] })).toEqual({ staffId: 'u1', staffName: 'Ana' });
+    expect(liveShortageCharge({ shortageCharges: [{ staffId: 'u1', voidedAt: 1765000000000 }] })).toBeNull();
+    expect(liveShortageCharge({ shortageCharges: [{ staffId: 'u1', status: 'voided' }, { staffId: 'u2' }] })).toEqual({ staffId: 'u2', staffName: '' });
+  });
+  it('the single legacy charge fields count only when charged and not voided', () => {
+    expect(liveShortageCharge({ shortageChargeStatus: 'charged', shortageChargedToStaffId: 'u1', shortageChargedToStaffName: 'Ana' })).toEqual({ staffId: 'u1', staffName: 'Ana' });
+    expect(liveShortageCharge({ shortageChargeStatus: 'charged', shortageChargedToStaffId: 'u1', shortageChargeVoidedAt: 1 })).toBeNull();
+    expect(liveShortageCharge({})).toBeNull();
+  });
+});

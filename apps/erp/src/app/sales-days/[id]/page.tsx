@@ -19,12 +19,12 @@ import { personName } from '@/lib/person-name';
 import { accountLabel, accountCodeAndName } from '@/lib/account-label';
 
 import { typedFor } from '@/lib/keep-typing';
-import { PLATFORM_SALES_EDIT } from '../typed-forms';
+import { PLATFORM_SALES_EDIT, SALES_DAY_NOTE_EDIT } from '../typed-forms';
 import { DraftMark, DraftMemory, DraftSettle } from '../DraftMemory';
 import { CheckedForm, EditableRecord, FieldCheck, RuleCheck } from '@/components/forms';
 import { SALES_DAY_CORRECTION_RULES, SALES_DAY_EDIT_RULES, SALES_DAY_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField, Textarea } from '@/components/ui';
 
 export const metadata = { title: 'Sales day — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -262,6 +262,7 @@ export default async function SalesDayDetailPage({
           <Row label="Created by" value={personName(persons, day.createdBy)} />
           <Row label="Submitted by" value={personName(persons, day.submittedBy)} />
           <Row label="Verified by" value={personName(persons, day.verifiedBy)} />
+          {day.note && <Row label="Note" value={day.note} />}
           {day.status === 'voided' && (
             <>
               <Row label="Voided by" value={personName(persons, day.voidedBy)} />
@@ -426,6 +427,23 @@ export default async function SalesDayDetailPage({
             Edit this day
           </a>
         </div>
+      )}
+
+      {unverified && can.edit && (
+        <EditableRecord
+          action={editSalesDayAction}
+          label="note"
+          editText="Edit note"
+          hidden={{ storeId: sp.store ?? '', salesDayId: day.id, noteOnly: '1' }}
+          typed={typedFor(sp, SALES_DAY_NOTE_EDIT, day.id, actor.personId)}
+          rules={SALES_DAY_EDIT_RULES}
+        >
+          <FormGrid>
+            <Field label="Note" rule={SALES_DAY_EDIT_RULES.note}>
+              <Textarea {...nativeAttrs(SALES_DAY_EDIT_RULES.note)} defaultValue={day.note ?? ''} rows={2} className="w-full" />
+            </Field>
+          </FormGrid>
+        </EditableRecord>
       )}
 
       {platformChannels.length > 0 && (

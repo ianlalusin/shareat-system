@@ -11,7 +11,7 @@ import { errorMessage } from '../../lib/constraint-messages';
 import { redirectWithFlash, type Nav } from '../../lib/flash';
 
 const PAGE = '/replay';
-const KINDS = ['sales_day'];
+const KINDS = ['sales_day', 'remittance'];
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);

@@ -69,6 +69,8 @@ export interface LinkFacts {
   readonly v2Table: string | null;
   readonly v2Id: string | null;
   readonly reason: string | null;
+  /** T-726: v1 values for fields another v2 record owns (or `gap.<field>` amounts on a refused day); null for none. */
+  readonly v1Checks: Record<string, unknown> | null;
 }
 
 export async function insertLink(tx: Tx, orgId: string, kind: string, v1Path: string, facts: LinkFacts): Promise<{ id: string }> {
@@ -147,6 +149,35 @@ export async function salesDayTotalsOfLinks(
     .groupBy(salesDays.storeId, salesDays.businessDate)
     .orderBy(asc(salesDays.businessDate), asc(salesDays.storeId));
   return rows;
+}
+
+/**
+ * T-726: what v2 holds for the `remittance` kind, per store and per V1 sales-day date (the link's business date, not the date the cash was handed over, so a handover on a later
+ * date still lines up with the v1 day it settles): live (posted) remittances the replay made, the cash on their lines, and their variance (signed: negative short).
+ */
+export async function remittanceTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
+           coalesce(sum((select coalesce(sum(rl.amount), 0) from remittance_lines rl where rl.remittance_id = r.id)), 0)::text as amount,
+           coalesce(sum((select coalesce(sum(v.amount), 0) from remittance_variances v where v.remittance_id = r.id)), 0)::text as variance
+    from v1_replay_links l
+    join remittances r on r.id = l.v2_id and r.org_id = l.org_id and r.status = 'posted'
+    where l.org_id = ${orgId} and l.kind = 'remittance' and l.state = 'landed' and l.v2_table = 'remittances'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
+    extra: { variance: String(r['variance']) },
+  }));
 }
 
 /** The store's "Last day on v1" (T-724: `pos_v1_store_links.v1_last_day`), or null when none is set or the store has no live link. */

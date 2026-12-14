@@ -12,7 +12,7 @@ import { check, index, numeric, pgTable, text, timestamp, uniqueIndex, uuid, for
 import { organizations } from './organizations';
 import { persons } from './persons';
 
-export const V1_LINK_ENTITIES = ['item', 'supplier', 'customer', 'person', 'employment', 'position'] as const;
+export const V1_LINK_ENTITIES = ['item', 'supplier', 'customer', 'person', 'employment', 'position', 'money_account'] as const;
 export type V1LinkEntity = (typeof V1_LINK_ENTITIES)[number];
 
 export const v1MasterLinks = pgTable(
@@ -36,7 +36,7 @@ export const v1MasterLinks = pgTable(
   (t) => [
     uniqueIndex('v1_master_links_key').on(t.orgId, t.entity, t.v1StoreId, t.v1Id),
     index('v1_master_links_v2_idx').on(t.orgId, t.entity, t.v2Id),
-    check('v1_master_links_entity_check', sql`${t.entity} in ('item','supplier','customer','person','employment','position')`),
+    check('v1_master_links_entity_check', sql`${t.entity} in ('item','supplier','customer','person','employment','position','money_account')`),
     check('v1_master_links_v1_id_not_blank_check', sql`btrim(${t.v1Id}) <> ''`),
     check('v1_master_links_factor_to_base_finite_check', sql`${t.factorToBase} > '-Infinity'::numeric and ${t.factorToBase} < 'Infinity'::numeric`),
     check(

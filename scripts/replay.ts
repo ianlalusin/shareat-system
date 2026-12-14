@@ -20,7 +20,7 @@ async function main(): Promise<number> {
   const from = scriptArg('from');
   const to = scriptArg('to');
   const store = scriptArg('store');
-  const kinds = (scriptArg('kinds') ?? 'sales_day').split(',').map((k) => k.trim()).filter((k) => k !== '');
+  const kinds = (scriptArg('kinds') ?? 'sales_day,remittance').split(',').map((k) => k.trim()).filter((k) => k !== '');
   const wipe = process.argv.includes('--wipe');
   if (!orgId || !operatorId || !from || !to) {
     console.error('replay: --org=<id>, --as=<person id>, --from=YYYY-MM-DD and --to=YYYY-MM-DD are all required.');
