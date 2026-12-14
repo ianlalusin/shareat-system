@@ -283,6 +283,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('pos.change_requested', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
   def('pos.change_approved', 'order', 'high', 'store', 'pos_change_requests', 'T-681'),
   def('pos.change_rejected', 'order', 'normal', 'store', 'pos_change_requests', 'T-681'),
+  // T-721: a cashier issued, or re-issued, the table code a diner joins with (entity = the code row; payload: table, version, expiry, how many phones were signed out - never the code itself).
+  def('diner_join.issued', 'order', 'low', 'store', 'diner_join_codes', 'T-721'),
+  def('diner_join.reissued', 'order', 'normal', 'store', 'diner_join_codes', 'T-721'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).

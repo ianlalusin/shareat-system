@@ -246,10 +246,10 @@ describe('the wiring: Seat on the row opens the Orders seat sheet; the action ta
     expect(lobby).toContain('onClick={() => dismiss(sheet.e)}');
   });
 
-  it('the server action sends joinUrl null, passes the pairing store as onlyStoreId, and its body names no store [kills: a store read from the body, a join link made up]', () => {
+  it('the server action sends the join link of the table (or null), passes the pairing store as onlyStoreId, and its body names no store [kills: a store read from the body, a join link made up]', () => {
     const actions = read('lobby/actions.ts');
     expect(actions).toContain('export async function seatLobbyEntryAction(input: { entryId: string; sessionId: string; standLabel: string })');
-    expect(actions).toContain('seatEntry(tx, actor, { entryId, sessionId, standLabel, joinUrl: null }, { onlyStoreId: storeId })');
+    expect(actions).toContain('seatEntry(tx, actor, { entryId, sessionId, standLabel, joinUrl }, { onlyStoreId: storeId })'); // T-721: joinUrl is the table's diner join link or null (DEF-1019)
     expect(actions).toMatch(/seatLobbyEntryAction[\s\S]*?\{\},\s*async \(tx, actor, storeId\)/);
   });
 });

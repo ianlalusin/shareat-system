@@ -20,6 +20,8 @@ export interface LobbyNightlyCounts {
   readonly claimsExpired: number;
   readonly entriesPurged: number;
   readonly birthdayNamesPurged: number;
+  /** T-721: diner table-join phones whose hashes were nulled. */
+  readonly dinerParticipantsPurged?: number;
 }
 
 export interface LobbyNightlyOrgOutcome extends Partial<LobbyNightlyCounts> {

@@ -17,6 +17,7 @@ canRevokeHere
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
+checkDinerParticipant
 checkValuesMatch
 childLogger
 closeAsLateReceipt
@@ -89,6 +90,7 @@ positionsBySupplier
 previewDrawingClose
 proxy
 purgeComplete
+readSessionPass
 realSourceTypesForSpecName
 recentRuns
 reconcileSupplier
@@ -99,6 +101,7 @@ remainingOf
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
+resetWrongTriesForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
 retireMenuItem

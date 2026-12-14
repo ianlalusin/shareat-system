@@ -26,6 +26,7 @@ import { newDeviceId } from './ids';
 import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
+import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
@@ -47,6 +48,7 @@ export function Orders() {
   const [unlocking, setUnlocking] = useState<{ sessionId: string; label: string } | null>(null);
   const [correcting, setCorrecting] = useState<{ sessionId: string; label: string; current: number } | null>(null);
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
+  const [tableCode, setTableCode] = useState<{ sessionId: string; label: string } | null>(null);
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -318,6 +320,7 @@ export function Orders() {
           onReprint={() => void reprint()}
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
           correctHeads={{ onCorrect: (id) => setCorrecting({ sessionId: id, label: labelOf(id), current: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0) }), note: pos.online ? null : HEADS_CORRECT_OFFLINE }}
+          tableCode={{ onOpen: (id) => setTableCode({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : TABLE_CODE_OFFLINE }}
           voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
             const line = Object.values(view.sessions).flatMap((s) => s.lines).find((l) => l.id === lineId);
@@ -357,6 +360,7 @@ export function Orders() {
           }}
         />
       ) : null}
+      {tableCode && storeId ? <TableCodeDialog storeId={storeId} sessionId={tableCode.sessionId} label={tableCode.label} online={pos.online} layout={payment ? printSettingsOf(payment.store).layout : { width: 58, font: 'normal' }} onClose={() => setTableCode(null)} /> : null}
       {voiding ? <VoidStandDialog label={voiding.label} onClose={() => setVoiding(null)} onConfirm={(reason) => confirmVoid(voiding, reason)} /> : null}
       {cancelling ? (
         <CancelLineDialog

@@ -23,6 +23,7 @@ export const RULE_GROUPS = [
   { namespace: 'attendance', heading: 'Camera clock-in' },
   { namespace: 'stock', heading: 'Stock' },
   { namespace: 'daily_review', heading: 'Daily review' },
+  { namespace: 'customer', heading: 'Customer app' },
 ] as const;
 
 export interface RulesView {

@@ -34,6 +34,9 @@ export const APP_ROLE = 'shareat_app';
 /** T-455 S9a (migration 0225): the NOLOGIN role the public lobby routes run as - the lobby_* tables, the store name and the menu ids, nothing else. */
 export const LOBBY_ROLE = 'shareat_lobby';
 
+/** T-721 (migration 0323): the NOLOGIN role the public diner table-join routes of apps/customer run as - the store name, the table's label and head count, the live join code and its participants, nothing else. */
+export const DINER_ROLE = 'shareat_diner';
+
 /**
  * Applies `principal` to the CURRENT TRANSACTION. Call it as the first statement inside every
  * transaction that serves a request.
@@ -141,6 +144,15 @@ export async function withLobbyPrincipal<T>(orgId: string, fn: (tx: Tx) => Promi
 }
 
 /**
+ * T-721 - the transaction for the PUBLIC diner table-join routes (apps/customer/src/server/diner). The same shape as `withLobbyPrincipal`, with the role `shareat_diner` (migration 0323):
+ * it can read the store name, an open table's label and head count, the live join code and the business-rule value that switches the app on, and write only its own participant row.
+ * It cannot read a line, a person, a sale or the books: PostgreSQL answers 42501. ⛔ Staff paths never use this.
+ */
+export async function withDinerPrincipal<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return openAs('diner', orgId, fn);
+}
+
+/**
  * ⭐ **The same thing for work that no person asked for** — a cron, the month-end runner, a
  * backstop sweep. T-140, DEF-287.
  *
@@ -192,12 +204,12 @@ export async function withActorPrincipal<T>(
 
 /** The one implementation. See `withOrgPrincipal` above for why it is a single round trip. */
 async function openAs<T>(
-  kind: 'staff' | 'system' | 'lobby',
+  kind: 'staff' | 'system' | 'lobby' | 'diner',
   orgId: string,
   fn: (tx: Tx) => Promise<T>,
   personId?: string,
 ): Promise<T> {
-  const role = kind === 'lobby' ? LOBBY_ROLE : APP_ROLE;
+  const role = kind === 'lobby' ? LOBBY_ROLE : kind === 'diner' ? DINER_ROLE : APP_ROLE;
   const t0 = performance.now(); // T-703 R3: time inside the transaction, added to the request's `dbMs`
   try {
     return await transaction(async (tx) => {

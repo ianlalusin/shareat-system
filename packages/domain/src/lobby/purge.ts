@@ -5,7 +5,8 @@
  * One organisation per call, inside the caller's transaction. LISTING the organisations is the scheduler glue's job under
  * `systemTransaction` (DEF-742), not this module's: nothing here opens a transaction. Rows are never deleted.
  */
-import { lobbyRepo, type Tx } from '@shareat/db';
+import { dinerJoinRepo, lobbyRepo, type Tx } from '@shareat/db';
+import { DINER_PURGE_AFTER_HOURS } from '../diner/constants';
 import { expireSeatedBirthdayRequests, expireStaleBirthdayRequests } from './birthday';
 import { LOBBY_ENTRY_TTL_HOURS } from './checkin';
 
@@ -38,17 +39,19 @@ export async function sweepStalePendingClaims(tx: Tx, orgId: string): Promise<nu
  * On entries closed more than 24 h ago: display name, phone, note, device hash, ip hash, hand-off link (and its expiry) and the
  * celebrant name go to NULL. Counts, codes, times and outcomes stay; no row is deleted; a second run changes nothing.
  */
-export async function purgeLobbyPersonalData(tx: Tx, orgId: string): Promise<{ entriesPurged: number; birthdayNamesPurged: number }> {
+export async function purgeLobbyPersonalData(tx: Tx, orgId: string): Promise<{ entriesPurged: number; birthdayNamesPurged: number; dinerParticipantsPurged: number }> {
   const birthdayNamesPurged = await lobbyRepo.purgeBirthdayNames(tx, orgId, LOBBY_PURGE_AFTER_HOURS);
   const entriesPurged = await lobbyRepo.purgeClosedEntries(tx, orgId, LOBBY_PURGE_AFTER_HOURS);
-  return { entriesPurged, birthdayNamesPurged };
+  // T-721: the diner table join keeps its phones the same way: hashes nulled 24 h after the table closes, rows kept for counts.
+  const dinerParticipantsPurged = await dinerJoinRepo.purgeParticipants(tx, orgId, DINER_PURGE_AFTER_HOURS);
+  return { entriesPurged, birthdayNamesPurged, dinerParticipantsPurged };
 }
 
 /** Expiry (entries, then stale birthday requests), then the claim sweep, then the purge, in that order (an entry closed by step 1 is purged only 24 h later). */
 export async function runLobbyNightly(
   tx: Tx,
   orgId: string,
-): Promise<{ entriesExpired: number; claimsExpired: number; entriesPurged: number; birthdayNamesPurged: number }> {
+): Promise<{ entriesExpired: number; claimsExpired: number; entriesPurged: number; birthdayNamesPurged: number; dinerParticipantsPurged: number }> {
   const entriesExpired = await expireStaleLobbyEntries(tx, orgId);
   await expireStaleBirthdayRequests(tx, orgId); // T-455 S6a: accepted and 30 min past their time
   await expireSeatedBirthdayRequests(tx, orgId); // seated entry closed 3 h ago, request still unanswered
