@@ -27,7 +27,8 @@ import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { redirectWithFlash } from '../../../lib/flash';
 import { keepTyping } from '../../../lib/keep-typing';
-import { posStoreOptions, withOrgPrincipal } from './lib';
+import { posStoreOptions, v1ErpLinkView, withOrgPrincipal } from './lib';
+import { unambiguousV1Picks } from './v1-picks';
 import { PAYMENT_OPTION_EDIT, POS_LINK_EDIT, TENDER_EDIT, V1_ERP_EDIT } from './typed-forms';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
@@ -98,7 +99,7 @@ export async function linkStoreToPosAction(fd: FormData): Promise<void> {
 /**
  * T-707: save a linked store's v1 ERP store id and its channel mapping, one Save. `saveV1ErpLink` authorizes first and owns every sentence.
  * The table rows post `v1ChannelId` and `salesChannelId` pairs in order (a blank select = unmapped). When the id was CHANGED the old channel list no longer applies, so the
- * mapping is saved empty and the screen offers the new id's channels next.
+ * mapping starts from the new id's unambiguous suggested picks (T-720), and the person confirms the rest in the edit box.
  */
 export async function saveV1ErpLinkAction(fd: FormData): Promise<void> {
   const actor = await requireActor('/settings/pos-link');
@@ -115,6 +116,9 @@ export async function saveV1ErpLinkAction(fd: FormData): Promise<void> {
         const target = targets[i];
         if (typeof v1 === 'string' && typeof target === 'string' && target.trim() !== '') channels.push({ v1ChannelId: v1.trim(), salesChannelId: target.trim() });
       });
+    } else if (newId !== '') {
+      // T-720: a new id has no channel rows on screen yet, so nothing was submitted and the pull stayed off. Save the unambiguous suggested picks with it.
+      channels.push(...unambiguousV1Picks((await v1ErpLinkView(actor, storeId, newId)).rows));
     }
     await withOrgPrincipal(actor.orgId, (tx) => saveV1ErpLink(tx, actor, { storeId, v1ErpStoreId: newId === '' ? null : newId, channels }));
   } catch (err) {

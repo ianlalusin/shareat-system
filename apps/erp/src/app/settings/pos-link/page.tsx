@@ -329,11 +329,14 @@ function V1ErpSection({ storeId, storeName, v, flash, actorId }: { storeId: stri
   const nameOf = new Map(v.platformChannels.map((c) => [c.id, c.name]));
   const summary = [
     { label: 'v1 ERP store id', value: v.v1ErpStoreId ?? '' },
-    ...v.rows.filter((r) => r.saved).map((r) => ({ label: r.v1Name, value: nameOf.get(r.saved ?? '') ?? 'A retired channel' })),
+    // T-720: every old ERP channel, so an unsaved pick reads "Not picked" instead of being left out.
+    ...v.rows.map((r) => ({ label: r.v1Name, value: r.saved ? (nameOf.get(r.saved) ?? 'A retired channel') : 'Not picked' })),
   ];
+  const unsaved = v.v1ErpStoreId !== null && v.rows.some((r) => !r.saved);
   return (
     <div className="space-y-2">
       <h3 className="font-medium">Grab and Foodpanda totals from the old ERP</h3>
+      {unsaved && <Banner tone="warning">Not pulling yet: open Edit and press Save to confirm the channels.</Banner>}
       <EditableRecord
         action={saveV1ErpLinkAction}
         label={`${storeName} old ERP link`}

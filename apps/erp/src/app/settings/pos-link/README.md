@@ -12,6 +12,7 @@ Parent blueprint: [up one directory](../README.md).
 - [lib.ts](./lib.ts) — `PosLinkStoreRow`, `canUnlink`, `posLinkRows`, `posStoreOptions`, `TenderAdminRow`, `StoreTenders`, `storeTenders`, `TenderMappingStatus`, `TenderMappingRow`, `tenderMapping`, `withOrgPrincipal`.
 - [actions.ts](./actions.ts) — `linkStoreToPosAction`, `createTenderAction`, `updateTenderAction`, `setTenderActiveAction`, `unlinkStoreFromPosAction`.
 - [page.tsx](./page.tsx) — `PosLinkSettingsPage`.
+- [v1-picks.ts](./v1-picks.ts) — `unambiguousV1Picks`: the suggested old ERP channel picks saved with a new old ERP store id (T-720).
 - [typed-forms.ts](./typed-forms.ts) — `TENDER_EDIT`, `POS_LINK_EDIT`.
 
 ## Invariants
