@@ -298,9 +298,10 @@ async function drainOnce(
   let stateVersion: number | null = null;
   const conflicts: PosEventResult[] = [];
   const held = new Set<string>();
-  const report = (stopped: DrainReport['stopped'], status?: number): DrainReport => ({
+  const report = (stopped: DrainReport['stopped'], status?: number, message?: string): DrainReport => ({
     stopped,
     ...(status === undefined ? {} : { status }),
+    ...(message === undefined ? {} : { message }),
     sent,
     removed,
     conflicts,
@@ -327,7 +328,7 @@ async function drainOnce(
         held.add(origin);
         continue;
       }
-      return report('http', outcome.status);
+      return report('http', outcome.status, outcome.message);
     }
     if (outcome.kind === 'network') return report('network');
 
@@ -339,6 +340,6 @@ async function drainOnce(
 
     // A retry, or a short answer, means the server did not decide the rest of this batch: stop and
     // let the next drain pick them up. Continuing would resend events it never judged.
-    if (applied.retryFrom !== null || outcome.results.length < batch.length) return report('retry');
+    if (applied.retryFrom !== null || outcome.results.length < batch.length) return report('retry', undefined, outcome.results.find((r) => r.status === 'retry')?.error);
   }
 }

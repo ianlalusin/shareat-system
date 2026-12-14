@@ -192,7 +192,12 @@ describe('T-530a — the drain loop', () => {
     const http = await drain(async () => ({ kind: 'http', status: 503 }));
     expect(http.stopped).toBe('http');
     expect(http.status).toBe(503);
+    expect(http.message).toBeUndefined();
     expect(await countPending()).toBe(3);
+
+    // DEF-985: the server's own sentence rides the report.
+    const refused = await drain(async () => ({ kind: 'http', status: 409, message: 'POS is not switched on for this store.' }));
+    expect(refused).toMatchObject({ stopped: 'http', status: 409, message: 'POS is not switched on for this store.' });
 
     const network = await drain(async () => ({ kind: 'network' }));
     expect(network.stopped).toBe('network');
