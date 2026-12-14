@@ -1751,6 +1751,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       "T-681 S3: change requests of pilot sessions. Born in v2 (v1 kept 'pending' on the session document), so nothing to migrate; purged with the sessions they hang off (row 436: v1 receives Lipa's December day totals through T-531's bridge).",
   },
+  menu_item_photos: {
+    class: 'keep',
+    reason: 'T-722: the optional photo of a menu item, standing configuration kept with its item (the file itself is a stored file). Born in v2; v1 held catalogue photos in Firebase Storage, which the replay does not carry.',
+  },
   diner_join_codes: {
     class: 'purge',
     reason: 'T-721: the live table code of a pilot session and its re-issue history. Born in v2 (v1 kept the code on the session document in Firebase), so nothing to migrate; purged with the sessions it hangs off.',

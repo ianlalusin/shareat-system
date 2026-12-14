@@ -160,6 +160,11 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       return succeed(DEMO_MENU.map((m) => ({ ...m })));
     },
 
+    async getMenuHash(sessionId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      return succeed('fixture');
+    },
+
     async placeOrder(sessionId, lines, clientRequestId) {
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       if (typeof clientRequestId !== 'string' || clientRequestId.length === 0) {

@@ -19,6 +19,8 @@ export interface CustomerData {
   joinByPin(pin: string, deviceId: string): Promise<Result<TableSession>>;
   joinByQr(qrToken: string, deviceId: string): Promise<Result<TableSession>>;
   getMenu(sessionId: string): Promise<Result<MenuItem[]>>;
+  /** T-722: the store menu's content hash, polled while the menu is open; the phone re-reads the menu when it changes. */
+  getMenuHash(sessionId: string): Promise<Result<string>>;
   placeOrder(sessionId: string, lines: OrderLine[], clientRequestId: string): Promise<Result<Order>>;
   getOrders(sessionId: string): Promise<Result<Order[]>>;
   getBill(sessionId: string): Promise<Result<Bill>>;

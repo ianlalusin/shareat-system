@@ -189,6 +189,7 @@ export * from './franchise';
 export * from './ai-hub';
 export * from './social';
 export * from './menu-sold-out';
+export * from './menu-item-photos';
 export * from './person-capability-blocks';
 
 // T-693 - a licensee company: the agreement, the dated rate and the monthly draft fee (migration 0316).

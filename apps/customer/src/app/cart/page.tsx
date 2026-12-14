@@ -10,7 +10,7 @@ import { useCart, useCustomerData, useSession } from '@/data/provider';
 import type { MenuItem } from '@/data/types';
 import { newId } from '@/lib/ids';
 import { peso } from '@/lib/format';
-import { toOrderLines } from '@/lib/cart';
+import { lineKey, toOrderLines } from '@/lib/cart';
 import { useLive } from '@/lib/use-live';
 
 function CartScreen() {
@@ -66,20 +66,20 @@ function CartScreen() {
         {cart.lines.map((line) => {
           const item = byId.get(line.itemId);
           return (
-            <Card key={line.itemId} className="flex items-center justify-between gap-3 p-3">
+            <Card key={lineKey(line)} className="flex items-center justify-between gap-3 p-3">
               <div>
                 <p className="font-medium">{item?.name ?? 'Item'}</p>
                 <p className="text-sm text-muted-foreground">{item ? (item.kind === 'refill' ? 'Included' : peso(item.price)) : ''}</p>
               </div>
               <div className="flex items-center gap-1">
-                <Button variant="secondary" aria-label="One less" className="w-11 px-0" onClick={() => setCartQty(line.itemId, line.qty - 1)}>
+                <Button variant="secondary" aria-label="One less" className="w-11 px-0" onClick={() => setCartQty(line.itemId, line.qty - 1, line)}>
                   <Minus className="h-4 w-4" />
                 </Button>
                 <span className="w-6 text-center font-semibold">{line.qty}</span>
-                <Button variant="secondary" aria-label="One more" className="w-11 px-0" onClick={() => addToCart(line.itemId)}>
+                <Button variant="secondary" aria-label="One more" className="w-11 px-0" onClick={() => addToCart(line.itemId, line)}>
                   <Plus className="h-4 w-4" />
                 </Button>
-                <Button variant="ghost" aria-label="Remove" className="w-11 px-0" onClick={() => removeFromCart(line.itemId)}>
+                <Button variant="ghost" aria-label="Remove" className="w-11 px-0" onClick={() => removeFromCart(line.itemId, line)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>

@@ -7,3 +7,6 @@ export { issueDinerJoinCode, reissueDinerJoinCode, joinUrlForSeat, readCustomerR
 export type { IssuedDinerCode, DinerCodeInput } from './issue';
 export { joinTableByCode, joinTableByQr, checkDinerParticipant, cleanCode } from './join';
 export type { JoinedTable, JoinWho } from './join';
+export { loadDinerMenu, loadDinerMenuHash } from './menu';
+export type { DinerMenu, DinerMenuItem, DinerMenuVariant, DinerMenuOptionGroup, DinerMenuOption } from './menu';
+export { signDinerMenuPhoto, DINER_PHOTO_LINK_SECONDS } from './menu-photo';

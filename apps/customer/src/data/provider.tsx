@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { newId } from '@/lib/ids';
 import * as cartOps from '@/lib/cart';
-import type { Cart } from '@/lib/cart';
+import type { Cart, Pick } from '@/lib/cart';
 import type { CustomerData } from './customer-data';
 import { customerSource } from './customer-source';
 import { createFixtureCustomerData } from './fixture-data';
@@ -41,9 +41,9 @@ interface Ctx {
   session: TableSession | null;
   setSession(session: TableSession | null): void;
   cart: Cart;
-  addToCart(itemId: string): void;
-  setCartQty(itemId: string, qty: number): void;
-  removeFromCart(itemId: string): void;
+  addToCart(itemId: string, pick?: Pick): void;
+  setCartQty(itemId: string, qty: number, pick?: Pick): void;
+  removeFromCart(itemId: string, pick?: Pick): void;
   clearCart(): void;
   notice: Notice | null;
   dismissNotice(): void;
@@ -171,6 +171,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
       joinByPin: (pin, device) => source.joinByPin(pin, device),
       joinByQr: (token, device) => source.joinByQr(token, device),
       getMenu: (id) => guard(id, () => source.getMenu(id)),
+      getMenuHash: (id) => guard(id, () => source.getMenuHash(id)),
       placeOrder: (id, lines, rid) => guard(id, () => source.placeOrder(id, lines, rid)),
       getOrders: (id) => guard(id, () => source.getOrders(id)),
       getBill: (id) => guard(id, () => source.getBill(id)),
@@ -205,9 +206,9 @@ export function CustomerProvider({ children, data: injected }: { children: React
       session,
       setSession,
       cart,
-      addToCart: (itemId) => setCart((c) => cartOps.addItem(c, itemId)),
-      setCartQty: (itemId, qty) => setCart((c) => cartOps.setQty(c, itemId, qty)),
-      removeFromCart: (itemId) => setCart((c) => cartOps.removeItem(c, itemId)),
+      addToCart: (itemId, pick) => setCart((c) => cartOps.addItem(c, itemId, pick)),
+      setCartQty: (itemId, qty, pick) => setCart((c) => cartOps.setQty(c, itemId, qty, pick)),
+      removeFromCart: (itemId, pick) => setCart((c) => cartOps.removeItem(c, itemId, pick)),
       clearCart: () => setCart(cartOps.emptyCart()),
       notice,
       dismissNotice: () => setNotice(null),

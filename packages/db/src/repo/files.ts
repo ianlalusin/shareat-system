@@ -242,6 +242,8 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   ref('staff_deduction_agreements', 'evidence_file_id', ['staff_deduction_agreement']),
   // T-659 S1 (migration 0299): the selfie of a face punch. Only its own purpose.
   ref('attendance_punch_faces', 'photo_file_id', ['punch_photo']),
+  // T-722 (migration 0324): the photo of a menu item. Only its own purpose.
+  ref('menu_item_photos', 'stored_file_id', ['menu_item_photo']),
 ];
 
 export interface ReferenceRow {
@@ -369,4 +371,12 @@ export async function backfillLink(tx: Tx, orgId: string, fileId: string, ownerI
     .where(and(eq(storedFiles.id, fileId), eq(storedFiles.orgId, orgId), isNull(storedFiles.linkedTo)))
     .returning({ id: storedFiles.id });
   return updated.length > 0;
+}
+
+/**
+ * T-722: lets go of a file a record no longer points at (a menu photo that was replaced or removed): `linked_to` goes back to NULL, so the orphan sweep collects the file after a day,
+ * once nothing references it (`FILE_REFERENCES`). A file that something still references is never collected (`hasNoReferences`), so calling this on one is harmless.
+ */
+export async function releaseFile(tx: Tx, orgId: string, id: string): Promise<void> {
+  await tx.update(storedFiles).set({ linkedTo: null }).where(and(eq(storedFiles.id, id), eq(storedFiles.orgId, orgId)));
 }

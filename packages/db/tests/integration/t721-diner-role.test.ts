@@ -17,6 +17,8 @@ process.env.DATABASE_URL = url;
 import { closeDb, DINER_ROLE, withDinerPrincipal } from '../../src';
 
 const sql = postgres(url, { max: 3 });
+/** The tables and the view migration 0324 (T-722) granted SELECT on; the list is pinned in t722-diner-menu-grants.test.ts. */
+const T722_TABLES = new Set(['menu_categories', 'menu_items', 'menu_item_variants', 'menu_option_groups', 'menu_option_values', 'menu_option_group_links', 'menu_option_link_values', 'menu_package_refills', 'menu_offers', 'menu_option_offers', 'menu_daypart_versions', 'kitchen_stations', 'kitchen_routes', 'diner_session_package']);
 afterAll(async () => {
   await sql.end();
   await closeDb();
@@ -39,8 +41,9 @@ describe('T-721 shareat_diner', () => {
     const got = Object.fromEntries([...byTable].map(([k, v]) => [k, [...v].sort()]));
     // column_privileges also lists the columns a TABLE-level grant covers, so the table-level grants are pinned separately below.
     const tables = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
-    expect(tables.map((r) => `${r.t}:${r.p}`)).toEqual(['diner_join_codes:SELECT', 'diner_participants:INSERT', 'diner_participants:SELECT']);
-    expect(got['stores:SELECT']).toEqual(['code', 'id', 'name', 'org_id']);
+    // T-722 (migration 0324) added the menu catalogue and one view, pinned in t722-diner-menu-grants.test.ts; T-721's own grants are pinned here.
+    expect(tables.filter((r) => !T722_TABLES.has(r.t)).map((r) => `${r.t}:${r.p}`)).toEqual(['diner_join_codes:SELECT', 'diner_participants:INSERT', 'diner_participants:SELECT']);
+    expect(got['stores:SELECT']).toEqual(['code', 'id', 'name', 'org_id', 'timezone']); // timezone: T-722
     expect(got['pos_stores:SELECT']).toEqual(['id', 'mode', 'org_id', 'store_id']);
     expect(got['table_sessions:SELECT']).toEqual(['heads_cashier', 'heads_server', 'id', 'mode', 'org_id', 'stand_id', 'status', 'store_id']);
     expect(got['pos_stands:SELECT']).toEqual(['id', 'name', 'number', 'org_id', 'store_id']);
@@ -49,6 +52,7 @@ describe('T-721 shareat_diner', () => {
     expect(Object.keys(got).filter((k) => k.endsWith(':INSERT') || k.endsWith(':UPDATE')).sort()).toEqual(['diner_participants:INSERT', 'diner_participants:UPDATE']);
     expect(Object.keys(got).filter((k) => k.endsWith(':DELETE') || k.endsWith(':TRUNCATE'))).toEqual([]);
     const touched = new Set(cols.map((r) => r.t));
+    for (const t of ['stored_files', 'table_session_lines']) expect(touched.has(t), t).toBe(false); // T-722 gave the role a view and menu tables, never these
     for (const forbidden of ['table_session_lines', 'persons', 'audit_log', 'pos_sales_receipts', 'journal_entries']) expect(touched.has(forbidden), forbidden).toBe(false);
   });
 

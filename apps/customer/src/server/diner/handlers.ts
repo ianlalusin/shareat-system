@@ -17,8 +17,8 @@ import { wrongTries } from './limits';
  */
 type Route = 'join-code' | 'join-qr';
 
-const STATUS: Record<DinerRefusalCode, number> = { DINER_NO_MATCH: 404, DINER_BAD_INPUT: 404, DINER_ENDED: 410, DINER_OLD_QR: 410, DINER_TOO_MANY: 429, DINER_FULL: 409, DINER_OFF: 409 };
-const COUNTER = 'Ordering from your phone is not available right now. Ask your server.';
+export const STATUS: Record<DinerRefusalCode, number> = { DINER_NO_MATCH: 404, DINER_BAD_INPUT: 404, DINER_ENDED: 410, DINER_OLD_QR: 410, DINER_TOO_MANY: 429, DINER_FULL: 409, DINER_OFF: 409 };
+export const COUNTER = 'Ordering from your phone is not available right now. Ask your server.';
 
 const keyed = (secret: string, label: string, value: string): string => createHmac('sha256', secret).update(`diner-limit:${label}:${value}`).digest('hex');
 
