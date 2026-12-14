@@ -1060,3 +1060,20 @@ html { scrollbar-gutter: stable; }
 .erp-section:first-child { border-top-width: 0; padding-top: 0; }
 .erp-table-wrap { border-bottom: 1px solid var(--erp-divider); }
 .erp-table-wrap :is(td, th) { border-color: var(--erp-divider); }
+
+/* Borders pilot, page level: the ~350 hand-written `rounded-lg border` boxes read as sections too, without editing each page. A box is a plain block element carrying the
+   neutral/surface border class; it loses its frame, fill and side padding and keeps one soft divider on top. NOT touched: dashed empty states, coloured (amber/red) banners,
+   dialogs, pills (rounded-full / inline-flex), form controls (they are not div/section). A page that needs its frame back adds `erp-keep-border`. */
+:is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, .erp-section, .erp-table-wrap, [role='dialog'], [role='alert'], [role='status']) {
+  border-width: 0;
+  border-top-width: 1px;
+  border-color: var(--erp-divider);
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+:is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, .erp-section, .erp-table-wrap, [role='dialog'], [role='alert'], [role='status']):first-child {
+  border-top-width: 0;
+}
