@@ -59,7 +59,7 @@ export interface PosEventResult {
 /** What the caller's network function returns for one `POST /api/pos/events`. */
 export type SendOutcome =
   | { kind: 'ok'; stateVersion: number; results: PosEventResult[] }
-  | { kind: 'http'; status: number; code?: string } // 400, 401, 409 (`code` POS_PAIRING_MISMATCH: made under another store), 413, 415, 5xx...
+  | { kind: 'http'; status: number; code?: string; message?: string } // 400, 401, 409 (`code` POS_PAIRING_MISMATCH: made under another store), 413, 415, 5xx...
   | { kind: 'network' }; // no connection / timeout
 
 /** The last good menu + settings the tablet can sell from offline. */
@@ -85,6 +85,8 @@ export interface StoredVerifier {
 export interface DrainReport {
   stopped: 'empty' | 'retry' | 'http' | 'network';
   status?: number;
+  /** DEF-985: the server's own refusal sentence (the answer's `error`, or the first `retry` result's), so the screen can say why sending stopped. */
+  message?: string;
   sent: number;
   removed: number;
   conflicts: PosEventResult[];

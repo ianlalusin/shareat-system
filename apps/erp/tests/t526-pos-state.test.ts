@@ -182,9 +182,19 @@ describe('T-526 R3 - the drain network mapper (makePosSend)', () => {
     expect(await makePosSend(asFetch(async () => json({ ok: true, stateVersion: 9, results })))(events)).toEqual({ kind: 'ok', stateVersion: 9, results });
   });
 
-  it('401, 409, 413 and 503 map to http with the status (and nothing else)', async () => {
+  it('401, 409, 413 and 503 map to http with the status and the server sentence (DEF-985), and nothing else', async () => {
     for (const status of [401, 409, 413, 503]) {
-      expect(await makePosSend(asFetch(async () => json({ ok: false, error: 'x' }, status)))(events), String(status)).toEqual({ kind: 'http', status });
+      const out = await makePosSend(asFetch(async () => json({ ok: false, error: 'x' }, status)))(events);
+      expect(out, String(status)).toEqual({ kind: 'http', status, message: 'x' });
+      expect(Object.keys(out).sort(), String(status)).toEqual(['kind', 'message', 'status']);
+    }
+  });
+
+  it('an answer with no sentence maps to the bare status (no message key at all)', async () => {
+    for (const body of [{ ok: false }, { ok: false, error: '  ' }, { ok: false, error: 7 }]) {
+      const out = await makePosSend(asFetch(async () => json(body, 503)))(events);
+      expect(out).toEqual({ kind: 'http', status: 503 });
+      expect(Object.keys(out).sort()).toEqual(['kind', 'status']);
     }
   });
 

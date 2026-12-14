@@ -32,7 +32,7 @@ export type { Fx, Item, Tx, Actor };
 // ------------------------------------------------------------------------------------------------------------------------------
 /**
  * The test days are the two-days-from-now Manila date and the four after it (not fixed dates): the fixture's menu offers start "now", and the menu is read AT the
- * sale's device time, so a day before the fixture existed reads "item not on the store menu". Keep D1 <= 2026-12-31 (the bridge's last day) - true until about 26 Dec 2026.
+ * sale's device time, so a day before the fixture existed reads "item not on the store menu". (T-724: the bridge's end is the store's "Last day on v1", null in this world, so D1 is no longer bound to 2026-12-31.)
  */
 export const addDays = (date: string, n: number): string => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400e3).toISOString().slice(0, 10);
 export const D1 = addDays(new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10), 2);
@@ -59,7 +59,7 @@ export const iso = (d: Date): string => d.toISOString();
 //   resendV1Bridge(tx, actor, { storeId, businessDate }, { writer })     -> { sent: true }
 //   listDayCloses(tx, actor, { storeId, limit? }, deps?)                 -> { closes: { id, zNo, businessDate, grossTotal, byTender, v1Status }[] }
 //   deps = { readRules?, now? }  (the T-524 PosDeps: `now` is the server clock this module uses as `at`)
-// and packages/domain/src/pos/v1-bridge-payload.ts: buildV1BridgePayload(input) (pure), V1_BRIDGE_LAST_DATE.
+// and packages/domain/src/pos/v1-bridge-payload.ts: buildV1BridgePayload(input) (pure; T-724: `input.v1LastDay` is the store's last day on v1 or null).
 export type Deps = { readRules?: typeof RATES.readRules; now?: () => Date };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type W<R = any> = (tx: Tx, actor: Actor, input: any, deps?: any) => Promise<R>;

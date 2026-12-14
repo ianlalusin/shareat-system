@@ -5,7 +5,7 @@
  * A link is the harness's memory of ONE v1 record: `landed` (the v2 document it made) or `refused` (a plain reason). Nothing here decides which: the domain does,
  * and writes the link in the same transaction as the v2 document it describes.
  */
-import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import {
   v1ReplayLinks,
@@ -19,6 +19,7 @@ import {
 import { salesDays } from '../../schema/sales-days';
 import type { Money } from '@shareat/core/money';
 import { persons } from '../../schema/persons';
+import { posV1StoreLinks } from '../../schema/pos-v1';
 
 export type { V1ReplayCounts, V1ReplayLinkRow, V1ReplayRunRow, V1ReplayMode, V1ReplayRunStatus };
 
@@ -146,20 +147,14 @@ export async function salesDayTotalsOfLinks(
   return rows;
 }
 
-/**
- * The store's "Last day on v1" (T-724, migration 0321: `pos_v1_store_links.v1_last_day`), or null when none is set, the store has no live link, or the database does not have T-724 yet
- * (the column is then absent: no store has a last day, so nothing is cut off). The replay takes this as an injected lookup so a test never needs it.
- */
+/** The store's "Last day on v1" (T-724: `pos_v1_store_links.v1_last_day`), or null when none is set or the store has no live link. */
 export async function v1LastDayOfStore(tx: Tx, orgId: string, storeId: string): Promise<string | null> {
-  const col = (await tx.execute(sql`
-    select 1 as present from information_schema.columns
-    where table_schema = current_schema() and table_name = 'pos_v1_store_links' and column_name = 'v1_last_day'`)) as unknown as unknown[];
-  if (col.length === 0) return null;
-  const rows = (await tx.execute(sql`
-    select v1_last_day::text as day from pos_v1_store_links
-    where org_id = ${orgId} and store_id = ${storeId} and unlinked_at is null
-    limit 1`)) as unknown as { day: string | null }[];
-  return rows[0]?.day ?? null;
+  const [row] = await tx
+    .select({ day: posV1StoreLinks.v1LastDay })
+    .from(posV1StoreLinks)
+    .where(and(eq(posV1StoreLinks.orgId, orgId), eq(posV1StoreLinks.storeId, storeId), isNull(posV1StoreLinks.unlinkedAt)))
+    .limit(1);
+  return row?.day ?? null;
 }
 
 /** The org's replay principal by its display name (a `person`-kind row), or undefined before its first use. Oldest wins. */

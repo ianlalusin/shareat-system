@@ -165,3 +165,30 @@ describe('F3b - a posStoreId the bridge did not list is refused', () => {
     expect(await links(f.storeId)).toEqual([{ pos_store_id: f.forged, pos_store_name: 'Typed name' }]);
   });
 });
+
+describe('T-724 - the linked store\'s Edit saves "Last day on v1"', () => {
+  const lastDay = async (storeId: string) => (await sql<{ d: string | null }[]>`select v1_last_day::text as d from pos_v1_store_links where store_id = ${storeId}`)[0]!.d;
+
+  it('admin: the date is saved, blank clears it, a form without the field leaves it (kills: the action dropping the field)', async () => {
+    const f = await fixture('t724a');
+    h.stores.mockResolvedValue([{ id: f.listed, name: 'Listed' }]);
+    await run(f.admin, form(f, f.listed));
+    expect(await lastDay(f.storeId), 'the first-link form sends none: no end').toBeNull();
+    expect((await run(f.admin, form(f, f.listed, { v1LastDay: '2027-01-31' }))).get('error')).toBeNull();
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+    await run(f.admin, form(f, f.listed));
+    expect(await lastDay(f.storeId), 'a form that does not carry the field leaves the saved date').toBe('2027-01-31');
+    await run(f.admin, form(f, f.listed, { v1LastDay: '' }));
+    expect(await lastDay(f.storeId)).toBeNull();
+  });
+
+  it('a manager is refused and the date does not change; a bad date shows the rule sentence', async () => {
+    const f = await fixture('t724b');
+    h.stores.mockResolvedValue([{ id: f.listed, name: 'Listed' }]);
+    await run(f.admin, form(f, f.listed, { v1LastDay: '2027-01-31' }));
+    expect((await run(f.manager, form(f, f.listed, { v1LastDay: '2027-06-30' }))).get('error')).toBeTruthy();
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+    expect((await run(f.admin, form(f, f.listed, { v1LastDay: 'soon' }))).get('error')).toBe('The last day on v1 must be a real date.');
+    expect(await lastDay(f.storeId)).toBe('2027-01-31');
+  });
+});

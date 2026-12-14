@@ -129,6 +129,8 @@ export const SETTINGS_POS_LINK_RULES = defineFieldRules('settings.linkStoreToPos
   posStoreName: { label: 'The POS store name', kind: 'text', requires: 'Give the POS store a name so people can recognise it.' },
   salesChannelId: { label: 'The sales channel', kind: 'text', requires: "Choose the sales channel POS's sales land in." },
   posTaxType: { label: 'The tax type', kind: 'text', requires: "Choose the tax type shown in the POS store's settings." },
+  // T-724: blank = the store is still on v1, no end. `linkStoreToPos` stores it.
+  v1LastDay: { label: 'The last day on v1', optional: true, kind: 'date' },
 });
 
 /** /settings/pos-link, the unlink reason. */
