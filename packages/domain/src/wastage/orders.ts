@@ -36,6 +36,7 @@ import { postEntry } from '../ledger/post-entry';
 import { reverseEntry } from '../ledger/reverse-entry';
 import type { Outcome } from '../commissary/outcome';
 import { resolveLateWastage } from './settlement-resolve';
+import { normaliseOrderRef } from '../settlement-intake/order-ref';
 
 /** T-164/T-174's account for a real cost, straight against the channel receivable. */
 export const WASTAGE_ABSORBED_ACCOUNT = '5300';
@@ -163,6 +164,9 @@ interface PostDispositionParams {
  */
 const PLATFORM_PAID_BY_SETTLEMENT =
   "A wastage is marked paid by the platform automatically, when the channel's payout file shows the platform's compensation for it. It can't be set by hand. If the platform won't pay it, choose store absorbs or charge staff.";
+
+/** T-720 (Ian, 14 Dec 2026): a Grab or Foodpanda wastage is paid back by the payout file only per order, so the order number is required. */
+const PLATFORM_ORDER_NUMBER_REQUIRED = 'Type the Grab or Foodpanda order number. It is how the payout pays this wastage back.';
 
 /** DEF-925 (T-618): a channel paid daily has no receivable, so a wastage credit would sit on 1220 with nothing to ever clear it. */
 const NOTHING_OWED = "This channel is paid daily, so there's nothing owed to adjust. Record the loss as an expense instead.";
@@ -316,6 +320,9 @@ export async function recordOrderWastage(
         `recordOrderWastage: '${channelRow.name}' is no longer an active channel at this store, ` +
           'so a new wastage cannot be recorded against it.',
       );
+    }
+    if (channelRow.platform && !normaliseOrderRef(input.orderRef)) {
+      throw refuse('recordOrderWastage: a Grab or Foodpanda wastage needs its order number.', PLATFORM_ORDER_NUMBER_REQUIRED);
     }
     if (channelRow.receivableAccountCode === null) {
       throw refuse(`recordOrderWastage: channel ${channelRow.id} has no receivable account.`, NOTHING_OWED);

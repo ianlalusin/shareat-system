@@ -8,6 +8,7 @@ import { peso } from '../../lib/format';
 import { storePageScope } from '../../lib/store-scope';
 import { withOrgPrincipal } from '../expenses/lib';
 import { recordOrderWastageAction } from './actions';
+import { OrderRefField } from './OrderRefField';
 import { WASTAGE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -116,9 +117,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             <Field label={<span className="text-neutral-600 dark:text-neutral-400">Business date</span>} rule={WASTAGE_RECORD_RULES.businessDate}>
               <Input type="date" {...nativeAttrs(WASTAGE_RECORD_RULES.businessDate)} defaultValue={toBusinessDate()} className="mt-1 block w-full" />
             </Field>
-            <Field label={<span className="text-neutral-600 dark:text-neutral-400">Platform order ref (optional)</span>}>
-              <Input name="orderRef" className="mt-1 block w-full" />
-            </Field>
+            <OrderRefField platformChannels={channels.filter((c) => c.platform).map((c) => c.name)} />
             <Field label={<span className="text-neutral-600 dark:text-neutral-400">Amount</span>} rule={WASTAGE_RECORD_RULES.amount}>
               <Input {...nativeAttrs(WASTAGE_RECORD_RULES.amount)} placeholder="0.00" className="mt-1 block w-full tabular-nums" />
             </Field>

@@ -32,7 +32,7 @@ import {
 import { deriveSalesDay, POS_V1_VAT_EXCLUSIVE_SENTENCE } from '../pos/v1-derive';
 import { assertCanOpenDay, safeHumanDate } from './create-block';
 import { liveV1ErpReader, type V1ErpReader } from '../pos/v1-erp-feed';
-import { applyV1Platform, loadV1PullSetup, readV1Day, type PlatformPullResult } from './v1-platform-pull';
+import { applyV1Platform, loadV1PullSetup, PLATFORM_NOT_MAPPED, readV1Day, type PlatformPullResult } from './v1-platform-pull';
 
 /** The last business date the v1 day feed may book into this ERP. Fixed by Ian's ruling, bible row 452 (b): not a business setting. */
 export const V1_DAY_FEED_LAST_DATE = '2026-12-31';
@@ -232,7 +232,10 @@ async function runImport(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetch
   // The fetch: no row lock is held across HTTP (T-373 R2). Both kinds, captured together (R1).
   const fetched = await fetchBoth(fetchers, link.posStoreId, input.businessDate, when);
   // T-707: the v1 ERP's typed platform totals, read now (holding no lock) and written below after the POS part. Never fails the import.
-  const v1Setup = await loadV1PullSetup(tx, orgId, link, input.storeId, fetchers.v1Erp === undefined ? liveV1ErpReader() : fetchers.v1Erp);
+  const v1Pull = await loadV1PullSetup(tx, orgId, link, input.storeId, fetchers.v1Erp === undefined ? liveV1ErpReader() : fetchers.v1Erp);
+  const v1Setup = v1Pull?.kind === 'ready' ? v1Pull : null;
+  // T-720: a v1 store id with no saved channel pick says so instead of staying silent.
+  const v1Unmapped = v1Pull?.kind === 'unmapped' ? PLATFORM_NOT_MAPPED : undefined;
   const v1Read = v1Setup ? await readV1Day(v1Setup.reader, v1Setup.v1StoreId, input.businessDate) : null;
   // One instant, taken as the responses arrive: the feed rows' `fetched_at` and the day's `pos_sourced_at`.
 
@@ -355,7 +358,7 @@ async function runImport(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetch
         source: input.source,
       });
     }
-    const platform = v1Setup && v1Read ? await applyV1Platform(tx, actor, { id, storeId: input.storeId, businessDate: input.businessDate, status: 'open', source: 'pos_v1_day_feed' }, v1Setup.channels, v1Read) : undefined;
+    const platform = v1Setup && v1Read ? await applyV1Platform(tx, actor, { id, storeId: input.storeId, businessDate: input.businessDate, status: 'open', source: 'pos_v1_day_feed' }, v1Setup.channels, v1Read) : v1Unmapped;
     return platform ? { id, platform } : { id };
   }
 
@@ -395,7 +398,7 @@ async function runImport(tx: Tx, actor: Actor, input: ImportSalesDayInput, fetch
     // The ERP screen is this function's only caller today (the `editSalesDay` precedent).
     source: 'web',
   });
-  const platform = v1Setup && v1Read ? await applyV1Platform(tx, actor, { id: liveDay.id, storeId: input.storeId, businessDate: input.businessDate, status: liveDay.status, source: liveDay.source }, v1Setup.channels, v1Read) : undefined;
+  const platform = v1Setup && v1Read ? await applyV1Platform(tx, actor, { id: liveDay.id, storeId: input.storeId, businessDate: input.businessDate, status: liveDay.status, source: liveDay.source }, v1Setup.channels, v1Read) : v1Unmapped;
   return platform ? { id: liveDay.id, platform } : { id: liveDay.id };
 }
 
