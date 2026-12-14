@@ -386,6 +386,12 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
       'T-725: one row per v1 record the replay judged, landed (with the v2 document it made) or refused (with its reason). It is the key a re-run and a wipe read, and after ' +
       'the switch it is the proof every v1 record has a home or a named reason. Purging it would let a re-run duplicate every day it had already landed.',
   },
+  v1_replay_settings: {
+    class: 'keep',
+    reason:
+      'T-725: one row per organisation naming the replay actor person by id. The actor person is kept (its created_by is on every replayed document), so the row that says who it is ' +
+      'must be kept too; purging it would make the next run create a second actor and a wipe would no longer recognise the first one\'s days.',
+  },
   v1_master_links: {
     class: 'keep',
     reason:

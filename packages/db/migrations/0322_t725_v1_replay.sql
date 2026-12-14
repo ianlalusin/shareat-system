@@ -1,4 +1,4 @@
--- 0322 - T-725 R0: the v1 -> v2 replay harness - its runs and its link table, and the capability run_legacy_replay.
+-- 0322 - T-725 R0: the v1 -> v2 replay harness - its runs, its link table and its actor row, and the capability run_legacy_replay.
 -- Spec: docs/tasks/725-replay-harness.md. Hand-authored per ADR-012 s5.
 -- Journal idx 322; `when` = 0320's (1813721507084) + 2 x 86400000 = 1813894307084. 0321 is T-724's (pos_v1_store_links.v1_last_day, PR #499): this file does not depend on it.
 -- NUMBER MAY BE RENUMBERED AT MERGE: the capability list inside log_break_glass_approval below is restated from 0320's; whichever migration merges last must carry every
@@ -8,10 +8,12 @@
 --   v1_replay_runs   one row per replay or wipe command (who, kinds, stores, dates, mode, status, counts).
 --   v1_replay_links  one row per v1 record the replay judged: landed (the v2 document it made, polymorphic v2_table + v2_id, no FK) or refused (a plain reason).
 --                    UNIQUE (org_id, kind, v1_path). v1_amount is the record's money in v1 (pesos, two decimals) for the match report.
+--   v1_replay_settings  one row per org: the stored id of the replay actor person (identified by this id, never by display name - an audit blocker: anyone who could
+--                    enrol or rename a person could otherwise take the name). Same-org FK to persons. Written once by ensureReplayActor; never updated or deleted.
 --   log_break_glass_approval is re-created with run_legacy_replay in its list; body identical to 0320 otherwise.
 -- GRANTS: shareat_app: runs SELECT, INSERT, UPDATE (the run is finished in place); links SELECT, INSERT, UPDATE (a refused record is judged again, a landed one is
---   flagged changed) and DELETE (a wipe clears the links it owns). RLS same-org, FORCED, on both.
--- LOCK BUDGET: lock_timeout 5s first; two new, empty tables; no existing table is rewritten.
+--   flagged changed) and DELETE (a wipe clears the links it owns); settings SELECT, INSERT. RLS same-org, FORCED, on all three.
+-- LOCK BUDGET: lock_timeout 5s first; three new, empty tables; no existing table is rewritten.
 
 SET LOCAL lock_timeout = '5s';
 --> statement-breakpoint
@@ -73,6 +75,15 @@ CREATE INDEX "v1_replay_links_org_kind_date_idx" ON "v1_replay_links" ("org_id",
 --> statement-breakpoint
 CREATE INDEX "v1_replay_links_v2_idx" ON "v1_replay_links" ("org_id", "v2_table", "v2_id");
 --> statement-breakpoint
+CREATE TABLE "v1_replay_settings" (
+	"org_id" uuid PRIMARY KEY NOT NULL,
+	"actor_person_id" uuid NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "v1_replay_settings_org_id_organizations_id_fk" FOREIGN KEY ("org_id") REFERENCES "organizations" ("id") ON DELETE RESTRICT,
+	CONSTRAINT "v1_replay_settings_actor_person_id_persons_id_fk" FOREIGN KEY ("actor_person_id") REFERENCES "persons" ("id") ON DELETE RESTRICT,
+	CONSTRAINT "v1_replay_settings_actor_person_id_same_org_fk" FOREIGN KEY ("org_id", "actor_person_id") REFERENCES "persons" ("org_id", "id") ON DELETE RESTRICT
+);
+--> statement-breakpoint
 ALTER TABLE "v1_replay_runs" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 ALTER TABLE "v1_replay_runs" FORCE ROW LEVEL SECURITY;
@@ -85,9 +96,17 @@ ALTER TABLE "v1_replay_links" FORCE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY "v1_replay_links_org_isolation" ON "v1_replay_links" FOR ALL USING ("org_id" = app_current_org()) WITH CHECK ("org_id" = app_current_org());
 --> statement-breakpoint
+ALTER TABLE "v1_replay_settings" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+ALTER TABLE "v1_replay_settings" FORCE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "v1_replay_settings_org_isolation" ON "v1_replay_settings" FOR ALL USING ("org_id" = app_current_org()) WITH CHECK ("org_id" = app_current_org());
+--> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ON "v1_replay_runs" TO "shareat_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "v1_replay_links" TO "shareat_app";
+--> statement-breakpoint
+GRANT SELECT, INSERT ON "v1_replay_settings" TO "shareat_app";
 --> statement-breakpoint
 -- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-725 adds run_legacy_replay. Body identical to 0320 otherwise (grants survive CREATE OR REPLACE).
 CREATE OR REPLACE FUNCTION "log_break_glass_approval"("p_person" uuid, "p_capability" text, "p_store" uuid) RETURNS boolean

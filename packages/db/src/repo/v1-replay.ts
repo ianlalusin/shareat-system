@@ -10,6 +10,7 @@ import type { Tx } from '../client';
 import {
   v1ReplayLinks,
   v1ReplayRuns,
+  v1ReplaySettings,
   type V1ReplayCounts,
   type V1ReplayLinkRow,
   type V1ReplayMode,
@@ -19,6 +20,7 @@ import {
 import { salesDays } from '../../schema/sales-days';
 import type { Money } from '@shareat/core/money';
 import { persons } from '../../schema/persons';
+import { personCredentials, sessions } from '../../schema/sessions';
 import { posV1StoreLinks } from '../../schema/pos-v1';
 
 export type { V1ReplayCounts, V1ReplayLinkRow, V1ReplayRunRow, V1ReplayMode, V1ReplayRunStatus };
@@ -157,13 +159,33 @@ export async function v1LastDayOfStore(tx: Tx, orgId: string, storeId: string): 
   return row?.day ?? null;
 }
 
-/** The org's replay principal by its display name (a `person`-kind row), or undefined before its first use. Oldest wins. */
-export async function findPersonIdByName(tx: Tx, orgId: string, displayName: string): Promise<string | undefined> {
-  const [row] = await tx
-    .select({ id: persons.id })
-    .from(persons)
-    .where(and(eq(persons.orgId, orgId), eq(persons.displayName, displayName), eq(persons.kind, 'person')))
-    .orderBy(asc(persons.createdAt), asc(persons.id))
-    .limit(1);
+/** The org's stored replay actor person id (v1_replay_settings), or undefined before its first use. Never looked up by name. */
+export async function getActorPersonId(tx: Tx, orgId: string): Promise<string | undefined> {
+  const [row] = await tx.select({ id: v1ReplaySettings.actorPersonId }).from(v1ReplaySettings).where(eq(v1ReplaySettings.orgId, orgId)).limit(1);
   return row?.id;
+}
+
+/** Stores the actor for the org; false when a concurrent run stored one first (the caller re-reads). */
+export async function insertActorIfAbsent(tx: Tx, orgId: string, personId: string): Promise<boolean> {
+  const rows = await tx.insert(v1ReplaySettings).values({ orgId, actorPersonId: personId }).onConflictDoNothing().returning({ orgId: v1ReplaySettings.orgId });
+  return rows.length > 0;
+}
+
+/** What makes a person unfit to be the replay actor: not an active person-kind row, or any way to sign in as it. */
+export async function actorSignInFacts(
+  tx: Tx,
+  orgId: string,
+  personId: string,
+): Promise<{ usable: boolean; liveCredentials: number; liveSessions: number }> {
+  const [p] = await tx
+    .select({ kind: persons.kind, accountStatus: persons.accountStatus })
+    .from(persons)
+    .where(and(eq(persons.orgId, orgId), eq(persons.id, personId)))
+    .limit(1);
+  const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(personCredentials).where(and(eq(personCredentials.personId, personId), isNull(personCredentials.revokedAt)));
+  const [s] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(sessions)
+    .where(and(eq(sessions.personId, personId), isNull(sessions.endedAt), sql`${sessions.expiresAt} > now()`));
+  return { usable: p?.kind === 'person' && p.accountStatus === 'active', liveCredentials: c?.n ?? 0, liveSessions: s?.n ?? 0 };
 }

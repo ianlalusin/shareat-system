@@ -5,6 +5,7 @@
  * Every leg names the mutant it kills:
  *  L1 capability ......... mutant: authorize('run_legacy_replay') removed from replayRun / wipeReplay / loadMatch / listReplayStores (a manager gets in)
  *  L2 the actor .......... mutant: the actor given the admin role (would change who counts as the organisation's administrator), or its store scope not topped up, or a second actor per run
+ *  L2b actor identity .... mutant: the actor found by display name again (a renamed person becomes it), the stored id not reused, or a run / wipe allowed while the actor has a PIN, login, live session or is not active
  *  L3 refusals end to end  mutant: a refused record writes no link, or a half-made day survives, or a voided / no-home / unknown-field v1 day lands
  *  L4 link table shape ... mutant: the state CHECK or the (org, kind, path) unique dropped
  *  L5 wipe ............... mutant: a wipe voids a day a PERSON made, or keeps the link of what it removed, or deletes the link of a day it could not withdraw
@@ -20,6 +21,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { insertDerivedSalesDayRow, seedTestTenders, stubFetchers } from './_fixtures/pos-day';
+import { RefusalError } from '../../src/shared/refusal';
 import { ensureReplayActor, listReplayStores, livePorts, loadMatch, replayRun, wipeReplay, REPLAY_ACTOR_NAME, type V1Doc } from '../../src/replay';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
@@ -46,6 +48,8 @@ async function world() {
   const adminId = await person('Alice Admin', 'admin');
   const managerId = await person('Manny Manager', 'manager');
   const [ch] = await sql<{ id: string }[]>`insert into sales_channels (org_id, store_id, name, is_remitted_daily) values (${orgId}, ${storeId}, 'Walk-in', true) returning id`;
+  // v1_erp_store_id is unique across the database (0318) and every leg hard-codes V1LIPA: free it from the previous leg's world first.
+  await sql`update pos_v1_store_links set v1_erp_store_id = null where v1_erp_store_id = 'V1LIPA'`;
   await sql`
     insert into pos_v1_store_links (org_id, store_id, pos_store_id, pos_store_name, sales_channel_id, pos_tax_type, v1_erp_store_id, created_by)
     values (${orgId}, ${storeId}, ${uid('pos')}, 'POS store', ${ch!.id}, 'vat_inclusive', 'V1LIPA', ${adminId})`;
@@ -87,6 +91,47 @@ describe('T-725 L2 the replay actor', () => {
     await withOrgPrincipal(w.orgId, (tx) => ensureReplayActor(tx, w.orgId, w.adminId));
     const scope = await sql<{ store_id: string }[]>`select store_id from person_store_scope where person_id = ${a.personId}`;
     expect(scope.map((r) => r.store_id).sort()).toEqual([w.storeId, s2!.id].sort());
+  });
+});
+
+describe('T-725 L2b the actor is the stored id, never a name', () => {
+  it('a real person renamed to the actor name never becomes the actor; the stored id is reused even after the actor is renamed', async () => {
+    const w = await world();
+    const [decoy] = await sql<{ id: string }[]>`insert into persons (org_id, display_name, created_at) values (${w.orgId}, ${REPLAY_ACTOR_NAME}, now() - interval '1 day') returning id`;
+    const a = await withOrgPrincipal(w.orgId, (tx) => ensureReplayActor(tx, w.orgId, w.adminId));
+    expect(a.personId).not.toBe(decoy!.id);
+    expect(await sql`select 1 from person_roles where person_id = ${decoy!.id}`).toHaveLength(0);
+    const [stored] = await sql<{ actor_person_id: string }[]>`select actor_person_id from v1_replay_settings where org_id = ${w.orgId}`;
+    expect(stored!.actor_person_id).toBe(a.personId);
+    await sql`update persons set display_name = 'Renamed Actor' where id = ${a.personId}`;
+    await sql`update persons set display_name = ${REPLAY_ACTOR_NAME} where id = ${w.managerId}`;
+    const b = await withOrgPrincipal(w.orgId, (tx) => ensureReplayActor(tx, w.orgId, w.adminId));
+    expect(b.personId).toBe(a.personId);
+    expect(await sql`select 1 from v1_replay_settings where org_id = ${w.orgId}`).toHaveLength(1);
+  });
+
+  it('refuses a run and a wipe while the actor has a PIN, a live session, a firebase login, or is not active; allows them again once clean', async () => {
+    const w = await world();
+    const ports = livePorts({ lister: lister([]) });
+    const actor = await withOrgPrincipal(w.orgId, (tx) => ensureReplayActor(tx, w.orgId, w.adminId));
+    const bothRefuse = async () => {
+      await expect(replayRun(input(w), ports)).rejects.toBeInstanceOf(RefusalError);
+      await expect(wipeReplay(input(w), ports)).rejects.toBeInstanceOf(RefusalError);
+    };
+    const [pin] = await sql<{ id: string }[]>`insert into person_credentials (person_id, kind, store_id, secret_hash, lookup_hash) values (${actor.personId}, 'pin', ${w.storeId}, 'x', ${uid('lk')}) returning id`;
+    await bothRefuse();
+    await sql`update person_credentials set revoked_at = now(), revoke_reason = 'test' where id = ${pin!.id}`;
+    const [fb] = await sql<{ id: string }[]>`insert into person_credentials (person_id, kind, external_id) values (${actor.personId}, 'firebase', ${uid('fb')}) returning id`;
+    await bothRefuse();
+    await sql`update person_credentials set revoked_at = now(), revoke_reason = 'test' where id = ${fb!.id}`;
+    const [ses] = await sql<{ id: string }[]>`insert into sessions (token_hash, person_id, credential_id, credential_kind, expires_at) values (${uid('tok')}, ${actor.personId}, ${pin!.id}, 'pin', now() + interval '1 hour') returning id`;
+    await bothRefuse();
+    await sql`update sessions set ended_at = now(), ended_reason = 'revoked' where id = ${ses!.id}`;
+    await sql`update persons set account_status = 'suspended' where id = ${actor.personId}`;
+    await bothRefuse();
+    await sql`update persons set account_status = 'active' where id = ${actor.personId}`;
+    expect((await replayRun(input(w), ports)).status).toBe('succeeded');
+    expect((await wipeReplay(input(w), ports)).status).toBe('succeeded');
   });
 });
 
@@ -134,11 +179,7 @@ describe('T-725 L5 wipe takes back only what the replay made', () => {
   it('voids the replay actor\'s day and clears its link; leaves a person\'s day and keeps that link; forgets refused links', async () => {
     const w = await world();
     const actor = await withOrgPrincipal(w.orgId, (tx) => ensureReplayActor(tx, w.orgId, w.adminId));
-    const mkDay = async (date: string, by: string) =>
-      (await sql<{ id: string }[]>`
-        insert into sales_days (org_id, store_id, business_date, status, total_sales, unli_sales, ala_carte_sales, senior_discount, pwd_discount, other_discount, comps,
-                                service_charge, other_charges, cash_collected, online_collected, credit_sales, created_by)
-        values (${w.orgId}, ${w.storeId}, ${date}, 'open', '100', '100', '0', '0', '0', '0', '0', '0', '0', '100', '0', '0', ${by}) returning id`)[0]!.id;
+    const mkDay = async (date: string, by: string) => (await insertDerivedSalesDayRow(sql, { orgId: w.orgId, storeId: w.storeId, businessDate: date, createdBy: by })).id;
     const mine = await mkDay('2026-12-01', actor.personId);
     const theirs = await mkDay('2026-12-02', w.adminId);
     const [run] = await sql<{ id: string }[]>`insert into v1_replay_runs (org_id, started_by, kinds, store_ids, date_from, date_to, mode) values (${w.orgId}, ${w.adminId}, ${['sales_day']}, ${[]}, '2026-12-01', '2026-12-03', 'replay') returning id`;

@@ -9,11 +9,14 @@
  *                     can tell "nothing changed" from "changed in v1"; a landed row whose v1 document changed since carries the reason `changed in v1`.
  *                     `v1_amount` is the record's money in v1 (pesos, two decimals) for the match report.
  *
+ * `v1_replay_settings` - one row per org: `actor_person_id`, the replay actor, identified by this stored id and never by display name (audit blocker: a person
+ *                     renamed to the actor's name must never become it). Written once, never updated.
+ *
  * `v2_id` is polymorphic by `v2_table`, so it carries no FK (the v1_master_links pattern); a wipe resolves it and refuses any row the link does not own.
  *
  * NOTE: hand-added in migration 0322 - ENABLE + FORCE RLS and the org-isolation policies, the grants (runs: SELECT, INSERT, UPDATE; links: SELECT, INSERT,
  * UPDATE, DELETE), the status / state / mode CHECKs, the unique index `v1_replay_links_org_kind_path_key`, the composite same-org FKs
- * `v1_replay_runs_started_by_same_org_fk`, `v1_replay_links_run_id_same_org_fk` and `v1_replay_links_store_id_same_org_fk`, and the `(org_id, id)` unique on
+ * `v1_replay_runs_started_by_same_org_fk`, `v1_replay_links_run_id_same_org_fk` and `v1_replay_links_store_id_same_org_fk`, `v1_replay_settings_actor_person_id_same_org_fk` (plus the settings RLS policy and its SELECT, INSERT grant), and the `(org_id, id)` unique on
  * the runs table they point at.
  */
 import { sql } from 'drizzle-orm';
@@ -125,6 +128,26 @@ export const v1ReplayLinks = pgTable(
       columns: [t.orgId, t.storeId],
       foreignColumns: [stores.orgId, stores.id],
       name: 'v1_replay_links_store_id_same_org_fk',
+    }).onDelete('restrict'),
+  ],
+);
+
+export const v1ReplaySettings = pgTable(
+  'v1_replay_settings',
+  {
+    orgId: uuid('org_id')
+      .primaryKey()
+      .references(() => organizations.id, { onDelete: 'restrict' }),
+    actorPersonId: uuid('actor_person_id')
+      .notNull()
+      .references(() => persons.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      columns: [t.orgId, t.actorPersonId],
+      foreignColumns: [persons.orgId, persons.id],
+      name: 'v1_replay_settings_actor_person_id_same_org_fk',
     }).onDelete('restrict'),
   ],
 );

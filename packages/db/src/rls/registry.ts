@@ -521,6 +521,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'One org’s v1 records mapped to the v2 documents the replay made (or the reason it refused). Org-scoped; a link never points at another org’s row.',
   },
+  v1_replay_settings: {
+    scope: 'org_column',
+    reason: 'One org’s replay actor, by person id. Org-scoped (org_id is the primary key); the person it names is checked same-org by a composite FK.',
+  },
   // T-391 S1 (migration 0193).
   v1_master_links: {
     scope: 'org_column',
