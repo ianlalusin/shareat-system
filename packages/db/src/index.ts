@@ -234,6 +234,8 @@ export * as findingsRepo from './repo/findings';
 // T-639 - expense alerts: the spend-pattern detectors (spike, outlier, frequency, duplicate, self-approved, over budget), thresholds passed in by the domain.
 export * as expenseAlertsRepo from './repo/expense-alerts';
 export * as dailyReviewRepo from './repo/daily-review';
+// T-725 R0 - the v1 replay harness's runs and links (migration 0322).
+export * as v1ReplayRepo from './repo/v1-replay';
 // T-245 — the prerequisite-refusal counter. docs/tasks/245-prerequisite-refusal-counter.md.
 export * as prerequisiteRefusalsRepo from './repo/prerequisite-refusals';
 export type { RefusalCount } from './repo/prerequisite-refusals';

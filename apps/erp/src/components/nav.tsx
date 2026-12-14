@@ -184,6 +184,8 @@ export const GROUPS: { label: string; icon: GroupIconKey; links: { href: string;
       // order-of-operations walls do people actually hit" — the number Ian's "count first" ruling
       // (roadmap, 8 Sep) requires before any tutorial is written.
       { href: '/admin/prerequisite-refusals', label: 'Prerequisite walls' },
+      // T-725: the v1 replay and its match (admin only, gated in ROUTE_CAPABILITY).
+      { href: '/replay', label: 'Replay v1' },
       { href: '/reports/trial-balance', label: 'Trial balance' },
       { href: '/reports/income-statement', label: 'Income statement' },
       { href: '/reports/balance-sheet', label: 'Balance sheet' },

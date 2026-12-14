@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1881` 13. Decision log
-- `1882–1901` 14. Amendment protocol
-- `1902–1906` 15. Engineering standards — the industry practices this project follows
-  - `1907–1912` 15.1 Build order: walking skeleton first
-  - `1913–1924` 15.2 Golden-master testing — the most important practice here
-  - `1925–1933` 15.3 Strangler Fig, not big-bang cutover
-  - `1934–1938` 15.4 No dual-write
-  - `1939–1947` 15.5 Expand/contract migrations
-  - `1948–1956` 15.6 Observability from day zero, not later
-  - `1957–1961` 15.7 CI gates
-  - `1962–1966` 15.8 Backups and a tested restore
-  - `1967–1971` 15.9 Twelve-Factor config
-  - `1972–1979` 15.10 Append-only ledgers — but not event sourcing
-  - `1980–1984` 15.11 Defence in depth
-  - `1985–2013` 15.12 Skills are lenses, not assurance
-  - `2014–2020` 15.13 Reconciliation is a permanent feature
-- `2021–2025` 16. The accounting spine
-  - `2026–2057` 16.0 What we are actually fixing — the diagnosis
-  - `2058–2101` 16.1 The ten invariants — non-negotiable
-  - `2102–2116` 16.2 The oracle: how "correct" is tested
-  - `2117–2138` 16.3 The model — header + lines, not legs
-  - `2139–2158` 16.4 Deliberately simpler than ERPNext
-  - `2159–2228` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2229–2253` 16.6 What v1 already gets right — preserve the intent
-  - `2254–2275` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2276–2290` 16.8 What v1's accounting already gets right
-  - `2291–2334` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2335–2385` 16.10 Posting patterns — one canonical pattern per business event
-  - `2386–2418` 16.11 Inventory's accounting integration
+- `1350–1882` 13. Decision log
+- `1883–1902` 14. Amendment protocol
+- `1903–1907` 15. Engineering standards — the industry practices this project follows
+  - `1908–1913` 15.1 Build order: walking skeleton first
+  - `1914–1925` 15.2 Golden-master testing — the most important practice here
+  - `1926–1934` 15.3 Strangler Fig, not big-bang cutover
+  - `1935–1939` 15.4 No dual-write
+  - `1940–1948` 15.5 Expand/contract migrations
+  - `1949–1957` 15.6 Observability from day zero, not later
+  - `1958–1962` 15.7 CI gates
+  - `1963–1967` 15.8 Backups and a tested restore
+  - `1968–1972` 15.9 Twelve-Factor config
+  - `1973–1980` 15.10 Append-only ledgers — but not event sourcing
+  - `1981–1985` 15.11 Defence in depth
+  - `1986–2014` 15.12 Skills are lenses, not assurance
+  - `2015–2021` 15.13 Reconciliation is a permanent feature
+- `2022–2026` 16. The accounting spine
+  - `2027–2058` 16.0 What we are actually fixing — the diagnosis
+  - `2059–2102` 16.1 The ten invariants — non-negotiable
+  - `2103–2117` 16.2 The oracle: how "correct" is tested
+  - `2118–2139` 16.3 The model — header + lines, not legs
+  - `2140–2159` 16.4 Deliberately simpler than ERPNext
+  - `2160–2229` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2230–2254` 16.6 What v1 already gets right — preserve the intent
+  - `2255–2276` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2277–2291` 16.8 What v1's accounting already gets right
+  - `2292–2335` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2336–2386` 16.10 Posting patterns — one canonical pattern per business event
+  - `2387–2419` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1878,6 +1878,7 @@ just a patch.**
 | 545 | 2026-12-14 | **A DAILY REVIEW READS WHAT EVERY STORE RECORDED AND NEVER ACTS ON IT (T-717 S1, migration 0320).** Ian, 13 Dec 2026, after finding a Foodpanda wastage marked "paid by platform" by hand: "yes write T-717, ERP page and email". Slice 1 builds the rules and the page, with no AI and no email yet. Five deterministic `daily_*` rules (a limit or lock override, a self-approval, a platform wastage closed by hand, a wastage above the store's median of the last 60 days times N, an expense over the T-639 thresholds) run nightly at 06:45 Manila for yesterday, per organisation, on the scheduler harness (`daily_review`), and store one `daily_reviews` row per organisation and day that a re-run replaces. The page `/daily-review` is gated by the new capability `view_daily_review` (admin by default; a manager only by a store grant), shows a viewer only the stores they hold it for and only kinds whose record screen they could open, and "Mark seen" reuses the 30-day findings acknowledgement. N is the business rule `daily_review.big_wastage_multiplier` (default 3, audited setter on Business rules); its own settings section for the later thresholds is slice 2. | Rules find, a model only writes: detection must be exact, testable and cheap, and the review must never decide, change or post. Reading what people recorded is how the next hand-made "paid by platform" is found the morning after instead of by chance. Filtering at read keeps one store's manager from seeing another's records. | Yes - drop the timer and the page; the table is a derived digest and holds nothing the books need. |
 | 546 | 2026-12-14 | **A POS SEND THAT STOPS FOR A REASON THE TILL CAN SEE IS SAID ON SCREEN, ONLINE OR NOT (T-663 C-01, DEF-985).** The drain report now carries the server's own refusal sentence (`error` on an HTTP answer, or the first `retry` result's). When sales are waiting and the last drain stopped on `http` (not 401, which keeps its un-paired banner) or `retry`, the status pill reads "Not sending · N waiting" in the warning tone instead of "Online", a banner says "N sale(s) not sent: {server sentence}. Tell a manager." (no sentence: "the server refused them (code {status})"), and the unsent-total warning shows online as well as offline. The words "internet" or "check the connection" belong to the `network` stop alone. A throw from IndexedDB inside the drain or the outbox read is caught, logged, and shown as "Sales can't be saved on this tablet: {message}. Tell a manager." instead of an unhandled rejection from `void drainNow()`. | Before: HTTP 400/403/413/5xx, a 409 that was not the pairing mismatch ("POS not switched on for this store") or a `retry` result repeated the same batch every 10 s behind a pill that said "Online", and every sale queued behind it was stuck unseen. | Yes - drop `send-stuck.ts` and its wiring in `PosShell` and `use-device-sync`; the outbox keeps its events. |
 | 547 | 2026-12-14 | **"LAST DAY ON V1" IS A PER-STORE DATE, NOT TWO GLOBAL CONSTANTS (T-724, migration 0321; DEF-1031).** Ian, 14 Dec 2026: Lipa switches ERP, POS and Customer to v2 in February 2027 and all of January is replayed from v1 into v2; Malvar stays on v1 after that, so one date for every store is wrong. `V1_DAY_FEED_LAST_DATE` (T-551, row 452 b) and `V1_BRIDGE_LAST_DATE` (T-531, row 436), both 2026-12-31, are removed. `pos_v1_store_links.v1_last_day date null` (NULL = still on v1, no end; every existing row) is read by both the 06:00 day-feed import (a later date is skipped by the sweep and refused by `importSalesDay`) and the POS bridge (skipped by send, refused by resend and by the builder), with a sentence naming the store's date. Set on Settings, Old POS link, the linked store's Edit, by `linkStoreToPos` (capability `manage_chart_of_accounts`); audited in the existing `link_store_to_pos` row with `v1LastDay` before and after. Spec `docs/tasks/724-v1-end-date-per-store.md`. | Stores leave v1 on different days: a date fixed for the whole company would cut a store that is still on v1 off from its sales (or keep sending the old POS days it no longer owns). The date is business data, so it has an ERP screen, an audit row and a capability, never a constant. | Yes - set the date back to empty and the store runs on v1 with no end again; the column can be dropped. |
+| 548 | 2026-12-14 | **THE v1 -> v2 REPLAY HARNESS (T-725, R0): EVERY v1 RECORD ENDS `landed` OR `refused`, THROUGH THE v2 DOMAIN, AS A FLAGGED SYSTEM ACTOR, NEVER TWICE, AND WIPES TOUCH ONLY WHAT IT MADE.** Ian: in January every store keeps using v1, and every v1 record is replayed into the LIVE v2 so the two can be compared before v2 takes over. (1) **Read-only on v1:** the existing key (`V1_ERP_FIRESTORE_KEY_PATH`), `.get()` only. (2) **Two states per record, one transaction per record:** `landed` (a v2 document was made, id kept in `v1_replay_links`) or `refused` (a plain reason naming the v1 field v2 has no home for). A record that fails halfway leaves nothing; a refusal is written afterwards in its own transaction; a non-refusal error writes no link (the next run retries) and fails the run. (3) **Through the domain, as the system actor "v1 replay (system)":** a `manager` role over every active store, no credential, no admin role; its created rows are how a wipe proves a row is the replay's. `sales_day` lands through `importSalesDay` (the POS day feed + the T-707 platform pull), because a v1 day has no unlimited / a la carte split; v1's own figures are the amount the match compares, never written. A date v2 already has a day for is never adopted. (4) **Idempotent:** key = kind + v1 path + content hash; a landed record whose v1 document changed is flagged `changed in v1` (red), never re-landed. (5) **Per-store cut-off:** only dates on or before the store's "Last day on v1" (T-724) are replayed. (6) **Wipe** (admin, `run_legacy_replay`, audited `replay.wiped`): withdraws through the domain's own void and only the replay actor's rows, then clears those links; a blocked row keeps its link. (7) **Match page `/replay`:** per store x day x kind: v1 count and amount, v2 count and amount, refused; green only when counts equal, amounts equal to the centavo, zero refused, zero changed. (8) **R0 finding:** a v1 salesDay carries many fields v2's sales day has no place for (the `less` / remittance / coverage / shortage-charge / adjustment families), so nearly every live v1 day is refused with the field named; R1 (the money kinds) gives them homes. New capability `run_legacy_replay` (org, super admin and admin, role only). Migration 0322 (`v1_replay_runs`, `v1_replay_links`). | The harness's job is to find the gaps before the cut-over, not to hide them: a record is never silently trimmed to fit | Yes (the harness only writes through the domain; a wipe undoes what it made) |
 
 ## 14. Amendment protocol
 

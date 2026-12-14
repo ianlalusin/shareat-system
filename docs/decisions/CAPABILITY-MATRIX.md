@@ -206,6 +206,7 @@ they need weekly, the boundary is wrong.
 | `view_franchise_sales` | platform | ✅ | ✗ | ✗ | ✗ | The franchisor view — **sales and stock levels**, per Q2 (b), never costs, prices paid or profit (ADR-008 §5). Read only through the two `franchise_*` definers, which log every call. Denial: `t398-s6-franchise-capabilities.test.ts` |
 | `view_franchise_access_log` | org | ✅ | ✅ | ✅ | ✗ | T-398 S6. The franchisee's owner reads every look and every break-glass use by the franchisor (Q1 a, Q10 a). Role-only (no grant). Denial: `t398-s6-franchise-capabilities.test.ts` |
 | `manage_licensee_agreements` | org | ✅ | ✅ | ✗ | ✗ | T-693 (Ian, 10 Dec 2026). Set a licensee company's percentage of gross sales and billing day, and prepare its monthly fee as a draft; the rate screen `/licensees`. Matrix-held, no backfill; the database re-checks the role or grant inside `licence_fee_days`. Denial: `t693-licensee.test.ts` (a manager is refused every function) |
+| `run_legacy_replay` | org | ✅ | ✅ | ✗ | ✗ | T-725 (Ian, 14 Dec 2026). Run, look at and wipe the v1 -> v2 replay (`/replay`): it writes real documents as the system actor "v1 replay (system)". Matrix-held, ROLE ONLY, no backfill. Denial: `t725-replay.test.ts` (a manager is refused `replayRun`, `wipeReplay` and `loadMatch`) |
 
 ---
 
