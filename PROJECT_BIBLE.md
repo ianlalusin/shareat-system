@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1883` 13. Decision log
-- `1884–1903` 14. Amendment protocol
-- `1904–1908` 15. Engineering standards — the industry practices this project follows
-  - `1909–1914` 15.1 Build order: walking skeleton first
-  - `1915–1926` 15.2 Golden-master testing — the most important practice here
-  - `1927–1935` 15.3 Strangler Fig, not big-bang cutover
-  - `1936–1940` 15.4 No dual-write
-  - `1941–1949` 15.5 Expand/contract migrations
-  - `1950–1958` 15.6 Observability from day zero, not later
-  - `1959–1963` 15.7 CI gates
-  - `1964–1968` 15.8 Backups and a tested restore
-  - `1969–1973` 15.9 Twelve-Factor config
-  - `1974–1981` 15.10 Append-only ledgers — but not event sourcing
-  - `1982–1986` 15.11 Defence in depth
-  - `1987–2015` 15.12 Skills are lenses, not assurance
-  - `2016–2022` 15.13 Reconciliation is a permanent feature
-- `2023–2027` 16. The accounting spine
-  - `2028–2059` 16.0 What we are actually fixing — the diagnosis
-  - `2060–2103` 16.1 The ten invariants — non-negotiable
-  - `2104–2118` 16.2 The oracle: how "correct" is tested
-  - `2119–2140` 16.3 The model — header + lines, not legs
-  - `2141–2160` 16.4 Deliberately simpler than ERPNext
-  - `2161–2230` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2231–2255` 16.6 What v1 already gets right — preserve the intent
-  - `2256–2277` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2278–2292` 16.8 What v1's accounting already gets right
-  - `2293–2336` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2337–2387` 16.10 Posting patterns — one canonical pattern per business event
-  - `2388–2420` 16.11 Inventory's accounting integration
+- `1350–1884` 13. Decision log
+- `1885–1904` 14. Amendment protocol
+- `1905–1909` 15. Engineering standards — the industry practices this project follows
+  - `1910–1915` 15.1 Build order: walking skeleton first
+  - `1916–1927` 15.2 Golden-master testing — the most important practice here
+  - `1928–1936` 15.3 Strangler Fig, not big-bang cutover
+  - `1937–1941` 15.4 No dual-write
+  - `1942–1950` 15.5 Expand/contract migrations
+  - `1951–1959` 15.6 Observability from day zero, not later
+  - `1960–1964` 15.7 CI gates
+  - `1965–1969` 15.8 Backups and a tested restore
+  - `1970–1974` 15.9 Twelve-Factor config
+  - `1975–1982` 15.10 Append-only ledgers — but not event sourcing
+  - `1983–1987` 15.11 Defence in depth
+  - `1988–2016` 15.12 Skills are lenses, not assurance
+  - `2017–2023` 15.13 Reconciliation is a permanent feature
+- `2024–2028` 16. The accounting spine
+  - `2029–2060` 16.0 What we are actually fixing — the diagnosis
+  - `2061–2104` 16.1 The ten invariants — non-negotiable
+  - `2105–2119` 16.2 The oracle: how "correct" is tested
+  - `2120–2141` 16.3 The model — header + lines, not legs
+  - `2142–2161` 16.4 Deliberately simpler than ERPNext
+  - `2162–2231` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2232–2256` 16.6 What v1 already gets right — preserve the intent
+  - `2257–2278` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2279–2293` 16.8 What v1's accounting already gets right
+  - `2294–2337` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2338–2388` 16.10 Posting patterns — one canonical pattern per business event
+  - `2389–2421` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1879,6 +1879,7 @@ just a patch.**
 | 546 | 2026-12-14 | **A POS SEND THAT STOPS FOR A REASON THE TILL CAN SEE IS SAID ON SCREEN, ONLINE OR NOT (T-663 C-01, DEF-985).** The drain report now carries the server's own refusal sentence (`error` on an HTTP answer, or the first `retry` result's). When sales are waiting and the last drain stopped on `http` (not 401, which keeps its un-paired banner) or `retry`, the status pill reads "Not sending · N waiting" in the warning tone instead of "Online", a banner says "N sale(s) not sent: {server sentence}. Tell a manager." (no sentence: "the server refused them (code {status})"), and the unsent-total warning shows online as well as offline. The words "internet" or "check the connection" belong to the `network` stop alone. A throw from IndexedDB inside the drain or the outbox read is caught, logged, and shown as "Sales can't be saved on this tablet: {message}. Tell a manager." instead of an unhandled rejection from `void drainNow()`. | Before: HTTP 400/403/413/5xx, a 409 that was not the pairing mismatch ("POS not switched on for this store") or a `retry` result repeated the same batch every 10 s behind a pill that said "Online", and every sale queued behind it was stuck unseen. | Yes - drop `send-stuck.ts` and its wiring in `PosShell` and `use-device-sync`; the outbox keeps its events. |
 | 547 | 2026-12-14 | **"LAST DAY ON V1" IS A PER-STORE DATE, NOT TWO GLOBAL CONSTANTS (T-724, migration 0321; DEF-1031).** Ian, 14 Dec 2026: Lipa switches ERP, POS and Customer to v2 in February 2027 and all of January is replayed from v1 into v2; Malvar stays on v1 after that, so one date for every store is wrong. `V1_DAY_FEED_LAST_DATE` (T-551, row 452 b) and `V1_BRIDGE_LAST_DATE` (T-531, row 436), both 2026-12-31, are removed. `pos_v1_store_links.v1_last_day date null` (NULL = still on v1, no end; every existing row) is read by both the 06:00 day-feed import (a later date is skipped by the sweep and refused by `importSalesDay`) and the POS bridge (skipped by send, refused by resend and by the builder), with a sentence naming the store's date. Set on Settings, Old POS link, the linked store's Edit, by `linkStoreToPos` (capability `manage_chart_of_accounts`); audited in the existing `link_store_to_pos` row with `v1LastDay` before and after. Spec `docs/tasks/724-v1-end-date-per-store.md`. | Stores leave v1 on different days: a date fixed for the whole company would cut a store that is still on v1 off from its sales (or keep sending the old POS days it no longer owns). The date is business data, so it has an ERP screen, an audit row and a capability, never a constant. | Yes - set the date back to empty and the store runs on v1 with no end again; the column can be dropped. |
 | 548 | 2026-12-14 | **THE v1 -> v2 REPLAY HARNESS (T-725, R0): EVERY v1 RECORD ENDS `landed` OR `refused`, THROUGH THE v2 DOMAIN, AS A FLAGGED SYSTEM ACTOR, NEVER TWICE, AND WIPES TOUCH ONLY WHAT IT MADE.** Ian: in January every store keeps using v1, and every v1 record is replayed into the LIVE v2 so the two can be compared before v2 takes over. (1) **Read-only on v1:** the existing key (`V1_ERP_FIRESTORE_KEY_PATH`), `.get()` only. (2) **Two states per record, one transaction per record:** `landed` (a v2 document was made, id kept in `v1_replay_links`) or `refused` (a plain reason naming the v1 field v2 has no home for). A record that fails halfway leaves nothing; a refusal is written afterwards in its own transaction; a non-refusal error writes no link (the next run retries) and fails the run. (3) **Through the domain, as the system actor "v1 replay (system)":** a `manager` role over every active store, no credential, no admin role; its created rows are how a wipe proves a row is the replay's. `sales_day` lands through `importSalesDay` (the POS day feed + the T-707 platform pull), because a v1 day has no unlimited / a la carte split; v1's own figures are the amount the match compares, never written. A date v2 already has a day for is never adopted. (4) **Idempotent:** key = kind + v1 path + content hash; a landed record whose v1 document changed is flagged `changed in v1` (red), never re-landed. (5) **Per-store cut-off:** only dates on or before the store's "Last day on v1" (T-724) are replayed. (6) **Wipe** (admin, `run_legacy_replay`, audited `replay.wiped`): withdraws through the domain's own void and only the replay actor's rows, then clears those links; a blocked row keeps its link. (7) **Match page `/replay`:** per store x day x kind: v1 count and amount, v2 count and amount, refused; green only when counts equal, amounts equal to the centavo, zero refused, zero changed. (8) **R0 finding:** a v1 salesDay carries many fields v2's sales day has no place for (the `less` / remittance / coverage / shortage-charge / adjustment families), so nearly every live v1 day is refused with the field named; R1 (the money kinds) gives them homes. New capability `run_legacy_replay` (org, super admin and admin, role only). Migration 0322 (`v1_replay_runs`, `v1_replay_links`). | The harness's job is to find the gaps before the cut-over, not to hide them: a record is never silently trimmed to fit | Yes (the harness only writes through the domain; a wipe undoes what it made) |
+| 549 | 2026-12-14 | **THE DAILY REVIEW GAINS RULES 6-10, EVERY LIMIT IS A BUSINESS RULE, AND THE DAY IS A RANGE (T-717 S2, no migration).** Ian, 13 Dec 2026 (T-717). Five more detectors, same shape as slice 1 and still read-only: `daily_cash_difference` (a closing till count, or a remittance variance, short or over by MORE than the tolerance), `daily_refund_void` (per cashier per day: refunds + voided tables above a count, or refunds above an amount), `daily_late_edit` (a record of an earlier day voided or edited today: sales days, expenses, channel settlements, staged settlement days and re-opened wastages), `daily_missing` (no sales day submitted, no POS day imported for a linked store, a clock-in with no time-out, a payout file with no recorded figure to match), `daily_advance` (a salary advance above N times the person's median, or to someone with an earlier advance more than N days old still unrepaid). The five limits are business rules in the existing "Daily review" group with plain labels and help (`daily_review.cash_difference_tolerance` 50.00 pesos, `refund_void_max_count` 3, `refund_void_max_amount` 2000.00 pesos, `advance_usual_multiplier` 2 times, `advance_overdue_days` 60 days; none has a seed row, each is read with its default until an admin sets one) and /daily-review links to them ("Change the limits", only for people who can edit business rules). Every rule's day filter is now a range on the raw timestamp column (`col >= Manila midnight and col < next Manila midnight`) instead of `(col at time zone ...)::date = day`, which defeated the indexes (slice 1 audit, finding 2). A wastage change is not audited except a settlement void re-opening it, so rule 8 can only cover that for wastages. | A review that cannot be tuned gets ignored or switched off; a hard-coded limit is a business rule nobody can change. A range filter keeps the indexes usable as the audit log and sales tables grow. Back-dating, missing records and cash differences are the other half of what a manager's eye catches, and the review should find them the morning after. | Yes - the new rules are read-only additions; remove them from `reviewDay` and the page labels. The range filter is a pure rewrite of the same condition. |
 | 550 | 2026-12-14 | **EVERY v1 SALES-DAY FIELD IS IN ONE OF FOUR CLASSES, AND ONLY MONEY v2 HAS NO PLACE FOR REFUSES A DAY (T-726, R1a, migration 0323).** T-725's live scan landed 3 of 756 v1 days because the sales_day kind refused every field with no home on the sales day, but most of those facts live on ANOTHER v2 record. Ian, 14 Dec 2026, reproduced from the spec: (1) **OWN** (the sales figures, tenders, channels incl. `salesChannelBreakdown.branch_sales`, the per-account online remittance): the kind lands it and a mismatch is a refusal. (2) **CHECKED BY another kind** (remittance, expense, AP payment, AR collection, cash request, advance, supplier return): the day is NOT refused; v1's value is saved in the link's new `v1_checks` jsonb and the match page compares it with v2's figure once that kind has landed; until then the cell is **amber "Waiting for <kind>"**, never red. (3) **KEPT** (adjustment history, opening budget, VAT labels, provenance): stays in the replay record; text facts go into the day's new `sales_days.note` (`reportNotes`, then `notes`, then "Flagged in v1: <reason> (<who>, <date>)", joined by a blank line, clipped at 1000 with an ellipsis; editable on the day's Edit through `editSalesDay`, same gate and audit, field rule max 1000, unverified days only). (4) **GAP** (`plus.voidCashRetained`, `plus.otherCollections`, `otherPayments`/`otherPaymentSales`/`otherPaymentBreakdown`, `remittanceDiscrepancyOnline`): refuse only when non-zero, as "no v2 home for <field> (₱x)", amounts kept on the refused link for the **Gaps tab** on `/replay` - the list Ian decides from. A field in no class refuses the day ("unknown v1 field"), including an unknown key inside `less`/`plus`. **The remittance kind (order 20, after sales_day):** v1 keeps its remittance ON the sales day, so the kind reads the same documents and lands one v2 remittance through `createRemittance` (the function the Remittance screen uses) as the replay actor: date of `remittedAt`, cashier cash account to the destination mapped through `v1_master_links` (new entity `money_account`; unmapped = refused), reference `remittanceRefNo`, FIFO allocation to the replayed day, variance compared with `remittanceDiscrepancyCash` (a v2 variance different from v1's refuses the day and rolls everything back; a v1 overage is declared on the line), charged to the mapped person only when v1 holds a non-voided shortage charge, else open. "Sales day not replayed yet" refuses a day whose sales_day link is not landed. A wipe reverses only remittances the replay actor made (`reverseRemittance`), before the sales day. **Known limit, surfaced not hidden:** the remittance domain only remits a VERIFIED day, and the replay does not verify days (verifying posts revenue and needs a second person), so until a verification step is decided the remittance kind lands only days verified in v2 and otherwise refuses with the domain's own sentence. Audit: `replay.remittance_landed` (catalogue 404 -> 405). Spec `docs/tasks/726-replay-r1a-sales-day-complete.md`. | The replay exists to find the real gaps, so a day is refused only for money v2 cannot hold; a fact another record owns is compared with that record, not refused, and waits (amber) until that kind is replayed | Yes (a wipe reverses the remittances and voids the days the replay made; migration 0323 only adds two nullable columns and widens one CHECK) |
 
 ## 14. Amendment protocol

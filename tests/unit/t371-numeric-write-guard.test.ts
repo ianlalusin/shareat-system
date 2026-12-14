@@ -125,6 +125,11 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/db/src/repo/fiscal-periods.ts::firstCoverageGapBefore::h.endsOn <= through': 'not-a-column-value',
   'packages/db/src/repo/findings.ts::periodicPostingsMissed::Number(r.depreciable) > 0': 'not-a-column-value',
   'packages/db/src/repo/findings.ts::periodicPostingsMissed::Number(r.prepaid) > 0': 'not-a-column-value',
+  // T-717 S2 (daily review rules 6-10): row counts from count(*)::text (refunds, voids, earlier advances still owed) against whole-number business-rule limits — not numeric(p,s) column values
+  'packages/db/src/repo/daily-review.ts::refundVoidHits::refunds + voids > maxCount': 'not-a-column-value',
+  'packages/db/src/repo/daily-review.ts::refundVoidHits::refunds > 0': 'not-a-column-value',
+  'packages/db/src/repo/daily-review.ts::refundVoidHits::voids > 0': 'not-a-column-value',
+  'packages/db/src/repo/daily-review.ts::advanceHits::overdue > 0': 'not-a-column-value',
   'packages/db/src/repo/findings.ts::remittanceOverdue::age > limit': 'not-a-column-value',
   'packages/db/src/repo/findings.ts::assetHeldPastOpening::days <= HELD_PAST_OPENING_THRESHOLD_DAYS': 'not-a-column-value',
   'packages/db/src/repo/findings.ts::serviceChargeFloatAgeing::ageDays <= SERVICE_CHARGE_MAX_DAYS': 'not-a-column-value',
