@@ -18,10 +18,10 @@ function str(fd: FormData, key: string): string {
   return typeof v === 'string' ? v.trim() : '';
 }
 
-/** The range and store the person was looking at, so the match shows what was just run (the flash helper keeps only well-formed values). */
+/** The range the person was looking at, so the match shows what was just run (the flash helper keeps only well-formed values). */
 function nav(fd: FormData): Nav {
   const out: Nav = {};
-  for (const k of ['from', 'to', 'store'] as const) if (str(fd, k)) out[k] = str(fd, k);
+  for (const k of ['from', 'to'] as const) if (str(fd, k)) out[k] = str(fd, k);
   return out;
 }
 
@@ -34,9 +34,8 @@ function sentence(verb: string, c: ReplayCounts): string {
   return `${verb === 'replay' ? 'Replay' : 'Wipe'} done: ${parts.join(', ')}.`;
 }
 
-async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<void> {
+async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<{ ok: string } | { error: string }> {
   const actor = await requireActor(PAGE);
-  const where = nav(fd);
   let flash: { ok: string } | { error: string };
   try {
     const lister = liveV1ErpDocLister();
@@ -47,7 +46,6 @@ async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<void> {
       kinds: KINDS,
       from: str(fd, 'from'),
       to: str(fd, 'to'),
-      ...(str(fd, 'store') ? { storeIds: [str(fd, 'store')] } : {}),
     };
     const ports = livePorts({ lister });
     const r = mode === 'replay' ? await replayRun(input, ports) : await wipeReplay(input, ports);
@@ -56,13 +54,13 @@ async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<void> {
     flash = { error: errorMessage(err) };
   }
   revalidatePath(PAGE);
-  return await redirectWithFlash(PAGE, where, flash);
+  return flash;
 }
 
 export async function replayAction(fd: FormData): Promise<void> {
-  return run(fd, 'replay');
+  return await redirectWithFlash(PAGE, nav(fd), await run(fd, 'replay'));
 }
 
 export async function wipeAction(fd: FormData): Promise<void> {
-  return run(fd, 'wipe');
+  return await redirectWithFlash(PAGE, nav(fd), await run(fd, 'wipe'));
 }

@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
-import { listReplayStores, loadCellRecords, loadMatch, type MatchRow } from '@shareat/domain';
+import { loadCellRecords, loadMatch, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { replayAction, wipeAction } from './actions';
@@ -21,7 +21,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 interface SearchParams {
   from?: string;
   to?: string;
-  store?: string;
   open?: string;
   ok?: string;
   error?: string;
@@ -49,13 +48,10 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
   const today = toBusinessDate();
   const to = validDate(sp.to) ? sp.to : addDays(today, -1);
   const from = validDate(sp.from) ? sp.from : addDays(parseBusinessDate(to), -13);
-  const store = sp.store && UUID.test(sp.store) ? sp.store : '';
-  const range = new URLSearchParams({ from, to, ...(store ? { store } : {}) });
+  const range = new URLSearchParams({ from, to });
 
-  const { stores, rows } = await withActorPrincipal(actor.orgId, actor.personId, async (tx) => ({
-    stores: await listReplayStores(tx, actor),
-    rows: await loadMatch(tx, actor, { from, to, ...(store ? { storeIds: [store] } : {}) }),
-  }));
+  // All stores, one row each: the table's Store column filters it. The top-bar store is not used here because a replay covers every store.
+  const rows = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadMatch(tx, actor, { from, to }));
 
   // The records behind one red row: `?open=<kind>|<storeId>|<date>`.
   const [openKind, openStore, openDate] = (sp.open ?? '').split('|');
@@ -101,7 +97,6 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
     <>
       <input type="hidden" name="from" value={from} />
       <input type="hidden" name="to" value={to} />
-      <input type="hidden" name="store" value={store} />
     </>
   );
 
@@ -116,7 +111,7 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
 
       <FlashBanner flash={sp} />
 
-      <form method="get" action="/replay" className="space-y-3">
+      <form method="get" action="/replay" className="space-y-4">
         <FormGrid>
           <Field label="From">
             <Input type="date" name="from" defaultValue={from} className="w-full" />
@@ -124,23 +119,13 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
           <Field label="To">
             <Input type="date" name="to" defaultValue={to} className="w-full" />
           </Field>
-          <Field label="Store">
-            <Select name="store" defaultValue={store}>
-              <option value="">All stores</option>
-              {stores.map((s) => (
-                <option key={s.storeId} value={s.storeId}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
         </FormGrid>
         <Button type="submit" variant="secondary" icon={null}>
           Show
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-start gap-4">
         <form action={replayAction}>
           {hidden}
           <Button type="submit" variant="primary">

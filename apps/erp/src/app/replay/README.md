@@ -8,7 +8,7 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Interface
 
-- Page route `/replay` (`?from=&to=&store=` pick the range, `?open=<kind>|<storeId>|<date>` shows the refused or changed records behind a red row).
+- Page route `/replay` (`?from=`?from=&to=&store=` pick the rangeto=` pick the range, all stores, `?open=<kind>|<storeId>|<date>` shows the refused or changed records behind a red row).
 - [actions.ts](./actions.ts) - `replayAction` ("Replay these days"), `wipeAction` ("Wipe these days", behind a confirm panel). Both call `replayRun` / `wipeReplay` in `@shareat/domain`.
 - [page.tsx](./page.tsx) - `ReplayPage`.
 
