@@ -70,10 +70,10 @@ export const salesDayKind: ReplayKind = {
       return { refused: `v2 already has a sales day for ${date} (${live.status}) that the replay did not make; it is left alone. Withdraw it first if the replay should own the date` };
     }
 
-    // The domain's own import. A RefusalError (POS has no sales, the store is not linked, a create-block...) is the domain's sentence and becomes the refusal.
-    const out = await importSalesDay(tx, actor, { storeId: store.storeId, businessDate: date, ifAbsent: true }, ctx.fetchers);
-    if ('notFound' in out) return { refused: `POS has no sales for ${date}, so no v2 day can be built from it` };
-    if (out.skipped) return { refused: `a v2 sales day for ${date} appeared while the replay ran; it was left alone` };
+    // The domain's own import. NOT `ifAbsent`: that mode treats a VOIDED day on the date as "already there", which would refuse every date after a wipe. A RefusalError (POS has no
+    // sales for the date, the store is not linked, a create-block...) is the domain's sentence and becomes the refusal. If a person's day slipped in after the check above, the import
+    // would re-import onto it; the createdBy check below then refuses and rolls the whole record back, so that day is untouched.
+    const out = await importSalesDay(tx, actor, { storeId: store.storeId, businessDate: date }, ctx.fetchers);
     const day = await salesDaysRepo.getById(tx, actor.orgId, out.id);
     // Belt and braces: the import re-imports onto a live day if one slipped in after the check above. Returning a refusal rolls the whole record back.
     if (!day || day.createdBy !== actor.personId) {

@@ -5,7 +5,7 @@
  * A link is the harness's memory of ONE v1 record: `landed` (the v2 document it made) or `refused` (a plain reason). Nothing here decides which: the domain does,
  * and writes the link in the same transaction as the v2 document it describes.
  */
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import {
   v1ReplayLinks,
@@ -45,10 +45,6 @@ export async function finishRun(tx: Tx, orgId: string, runId: string, status: Ex
     .update(v1ReplayRuns)
     .set({ status, counts, finishedAt: sql`now()` })
     .where(and(eq(v1ReplayRuns.orgId, orgId), eq(v1ReplayRuns.id, runId)));
-}
-
-export async function listRuns(tx: Tx, orgId: string, limit = 20): Promise<V1ReplayRunRow[]> {
-  return tx.select().from(v1ReplayRuns).where(eq(v1ReplayRuns.orgId, orgId)).orderBy(desc(v1ReplayRuns.startedAt)).limit(limit);
 }
 
 export async function getLink(tx: Tx, orgId: string, kind: string, v1Path: string): Promise<V1ReplayLinkRow | undefined> {

@@ -10,12 +10,16 @@
  *  L5 wipe ............... mutant: a wipe voids a day a PERSON made, or keeps the link of what it removed, or deletes the link of a day it could not withdraw
  *  L6 isolation .......... mutant: the RLS policy on the link table dropped (another org reads the links)
  *  L7 cut-off ............ mutant: dates after the store's last day on v1 replayed
+ *  L8 the landing path ... mutant: the day made as another actor, no audit row, the link not written with the day, the match reading the wrong rows, a re-run making a second day,
+ *                          a changed v1 day re-landed, a person's day adopted, a wipe that leaves the date unreplayable (the `ifAbsent` trap: it treats a voided day as "already there")
  */
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { closeDb, withOrgPrincipal } from '@shareat/db';
+import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
+import { insertDerivedSalesDayRow, seedTestTenders, stubFetchers } from './_fixtures/pos-day';
 import { ensureReplayActor, listReplayStores, livePorts, loadMatch, replayRun, wipeReplay, REPLAY_ACTOR_NAME, type V1Doc } from '../../src/replay';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
@@ -177,5 +181,87 @@ describe('T-725 L7 the store cut-off', () => {
     const r = await replayRun(input(w), livePorts({ lister: lister(docs), lastDay: async () => '2026-12-10' }));
     expect(r.counts.seen).toBe(1);
     expect((await linksOf(w)).map((l) => l.v1_path)).toEqual(['stores/V1LIPA/salesDays/2026-12-05']);
+  });
+});
+
+/** The store gets what a real import needs: the books, open months, a wallet account and the POS tenders. */
+async function richen(w: World) {
+  await seedChartOfAccounts(sql, w.orgId);
+  await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${w.orgId}, '2026-12-01', '2026-12-31', 'open')`;
+  const [gcash] = await sql<{ id: string }[]>`
+    insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian) values (${w.orgId}, ${w.storeId}, 'GCash - Lipa', 'ewallet', '1140', 'cashier') returning id`;
+  await seedTestTenders(sql, { orgId: w.orgId, storeId: w.storeId, walletAccountId: gcash!.id });
+}
+const ctxOf = (o: Parameters<typeof stubFetchers>[0] = {}) => ({ fetchers: { ...stubFetchers(o).fetchers, v1Erp: null } });
+const replayActorId = async (w: World) => (await sql<{ id: string }[]>`select id from persons where org_id = ${w.orgId} and display_name = ${REPLAY_ACTOR_NAME}`)[0]!.id;
+
+describe('T-725 L8 the landing path, through the real importSalesDay (fake POS)', () => {
+  it('lands a clean v1 day as the replay actor with its link and audit row; the match is green; a re-run adds nothing; a changed v1 day is red and not re-landed', async () => {
+    const w = await world();
+    await richen(w);
+    const docs = [doc('2026-12-05', { status: 'open', totalSales: 1100 })];
+    const ports = livePorts({ lister: lister(docs), lastDay: async () => null, ctx: ctxOf() });
+    const r1 = await replayRun(input(w), ports);
+    expect(r1.counts).toMatchObject({ seen: 1, landed: 1, refused: 0, errors: 0 });
+    const actorId = await replayActorId(w);
+    const days = await sql<{ id: string; created_by: string; status: string; total_sales: string }[]>`select id, created_by, status, total_sales from sales_days where org_id = ${w.orgId}`;
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({ created_by: actorId, status: 'open', total_sales: '1100.00' });
+    const links = await linksOf(w);
+    expect(links).toEqual([{ v1_path: 'stores/V1LIPA/salesDays/2026-12-05', state: 'landed', reason: null, v2_id: days[0]!.id }]);
+    const audits = await sql<{ entity_id: string }[]>`select entity_id from audit_log where org_id = ${w.orgId} and action = 'replay.sales_day_landed'`;
+    expect(audits.map((a) => a.entity_id)).toEqual([days[0]!.id]);
+
+    const admin = { orgId: w.orgId, personId: w.adminId };
+    const match = await withOrgPrincipal(w.orgId, (tx) => loadMatch(tx, admin, { from: '2026-12-01', to: '2026-12-31' }));
+    expect(match).toHaveLength(1);
+    expect(match[0]).toMatchObject({ state: 'green', v1Count: 1, v2Count: 1, v1Amount: '1100.00', v2Amount: '1100.00', refused: 0 });
+
+    const r2 = await replayRun(input(w), ports);
+    expect(r2.counts).toMatchObject({ landed: 0, alreadyLanded: 1 });
+    expect(await sql`select 1 from sales_days where org_id = ${w.orgId}`).toHaveLength(1);
+
+    docs[0] = doc('2026-12-05', { status: 'open', totalSales: 1200 });
+    const r3 = await replayRun(input(w), ports);
+    expect(r3.counts).toMatchObject({ changedInV1: 1, landed: 0 });
+    expect(await sql`select 1 from sales_days where org_id = ${w.orgId}`).toHaveLength(1);
+    const red = await withOrgPrincipal(w.orgId, (tx) => loadMatch(tx, admin, { from: '2026-12-01', to: '2026-12-31' }));
+    expect(red[0]).toMatchObject({ state: 'red', changed: 1 });
+  });
+
+  it('a wipe voids the replay day and clears its link, and the same date can then be replayed again (a fresh day beside the voided one)', async () => {
+    const w = await world();
+    await richen(w);
+    const ports = livePorts({ lister: lister([doc('2026-12-05', { status: 'open', totalSales: 1100 })]), lastDay: async () => null, ctx: ctxOf() });
+    await replayRun(input(w), ports);
+    const wiped = await wipeReplay(input(w), ports);
+    expect(wiped.counts).toMatchObject({ wiped: 1, errors: 0 });
+    expect(await linksOf(w)).toHaveLength(0);
+    const r = await replayRun(input(w), ports);
+    expect(r.counts).toMatchObject({ landed: 1, refused: 0, errors: 0 });
+    const days = await sql<{ status: string }[]>`select status from sales_days where org_id = ${w.orgId} order by created_at`;
+    expect(days.map((d) => d.status)).toEqual(['voided', 'open']);
+  });
+
+  it("never adopts a person's day: the v1 record is refused, the day is untouched and no link owns it", async () => {
+    const w = await world();
+    await richen(w);
+    const { id } = await insertDerivedSalesDayRow(sql, { orgId: w.orgId, storeId: w.storeId, businessDate: '2026-12-06', createdBy: w.adminId });
+    const r = await replayRun(input(w), livePorts({ lister: lister([doc('2026-12-06', { status: 'open', totalSales: 1100 })]), lastDay: async () => null, ctx: ctxOf() }));
+    expect(r.counts).toMatchObject({ refused: 1, landed: 0 });
+    const links = await linksOf(w);
+    expect(links[0]).toMatchObject({ state: 'refused', v2_id: null });
+    expect(links[0]!.reason).toContain('v2 already has a sales day');
+    const [day] = await sql<{ status: string; created_by: string }[]>`select status, created_by from sales_days where id = ${id}`;
+    expect(day).toMatchObject({ status: 'open', created_by: w.adminId });
+  });
+
+  it('POS having no sales for the date is a refusal with the domain sentence, and nothing is left behind', async () => {
+    const w = await world();
+    await richen(w);
+    const closed = { fetchers: { sales: async () => ({ body: '{"found":false}', payload: { found: false } }), soldItems: async () => ({ body: '{"found":false}', payload: { found: false } }), v1Erp: null } };
+    const r = await replayRun(input(w), livePorts({ lister: lister([doc('2026-12-07', { status: 'open', totalSales: 0.01 })]), lastDay: async () => null, ctx: closed }));
+    expect(r.counts).toMatchObject({ refused: 1, landed: 0, errors: 0 });
+    expect(await sql`select 1 from sales_days where org_id = ${w.orgId}`).toHaveLength(0);
   });
 });
