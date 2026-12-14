@@ -19,7 +19,8 @@ export function OrderRefField({ platformChannels }: { readonly platformChannels:
       }
       hint="Grab: the Short Order ID. Foodpanda: the Order Code."
     >
-      <Input name="orderRef" required={required} className="mt-1 block w-full" />
+      {/* required only for a platform channel, which a static rule set cannot name: the domain refuses it blank whatever this box does */}
+      <Input name="orderRef" {...(required ? { required: true } : {})} className="block w-full" />
     </Field>
   );
 }
