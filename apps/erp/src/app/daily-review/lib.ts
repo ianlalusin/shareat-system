@@ -6,7 +6,7 @@
  */
 import { dailyReviewRepo } from '@shareat/db';
 import { dailyReviewDay, isReviewDay, readDailyReview, type DailyReviewView, type StoreScopeFor } from '@shareat/domain';
-import type { Actor } from '@shareat/auth';
+import { can, type Actor } from '@shareat/auth';
 import { listStoreIds } from '@/lib/store-scope';
 import { withOrgPrincipal } from '../expenses/lib';
 
@@ -33,4 +33,9 @@ export function pickDay(raw: string | undefined): string {
 export async function reviewFor(actor: Actor, day: string, onlyStore?: string): Promise<DailyReviewView> {
   const scope = await viewerScope(actor);
   return withOrgPrincipal(actor.orgId, (tx) => readDailyReview(tx, actor, { businessDay: day, ...scope, ...(onlyStore ? { onlyStore } : {}) }));
+}
+
+/** The "Change the limits" link is for people who can edit business rules (the page it opens is gated by the same word, so this only hides a link that would refuse). */
+export async function canChangeLimits(actor: Actor): Promise<boolean> {
+  return withOrgPrincipal(actor.orgId, (tx) => can(tx, actor, 'manage_business_rules', {}));
 }
