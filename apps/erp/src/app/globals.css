@@ -1053,3 +1053,24 @@ html { scrollbar-gutter: stable; }
   html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) { overflow: auto; max-height: calc(100dvh - 8rem); }
   html:not([data-freeze-header='off']) :is([data-table-wrap], main .overflow-x-auto:has(> table > thead)) > table > thead > tr > th { position: sticky; top: 0; z-index: 10; }
 }
+
+/* Ian 15 Dec (borders pilot): inside the ERP workspace, boxes are drawn with space and one thin divider, not a frame. SCOPED to `.erp-workspace` (the <main> that only AppShell renders):
+   /pos, /clock and sign-in return bare children, so POS (copy v1 exactly) keeps every border. The shared Card and Table need no change: they are plain divs with the same border class.
+   A box is a plain block element carrying the neutral/surface border class; it loses its frame, fill and side padding and keeps one soft divider on top. NOT touched: dashed empty
+   states, coloured (amber/red) banners, dialogs, pills (rounded-full / inline-flex), form controls (not div/section). A page that needs its frame back adds `erp-keep-border`. */
+:root { --erp-divider: color-mix(in srgb, var(--surface-border) 60%, transparent); }
+.erp-workspace :is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, [role='dialog'], [role='alert'], [role='status']) {
+  border-width: 0;
+  border-top-width: 1px;
+  border-color: var(--erp-divider);
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  padding-left: 0;
+  padding-right: 0;
+}
+.erp-workspace :is(div, section, details, aside, article):is(.border-surface-border, .border-neutral-200, .border-neutral-300):not(.border-dashed, .rounded-full, .inline-flex, .erp-keep-border, [role='dialog'], [role='alert'], [role='status']):first-child {
+  border-top-width: 0;
+}
+.erp-workspace [data-table-wrap] { border-bottom: 1px solid var(--erp-divider); }
+.erp-workspace table :is(td, th) { border-color: var(--erp-divider); }
