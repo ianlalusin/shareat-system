@@ -94,6 +94,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/licensees',
   '/licensees/sales',
   '/partners/setup',
+  '/replay',
   '/inventory',
   '/inbox',
   '/inbox/[id]',

@@ -228,6 +228,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-716: a channel settlement's approve resolved a platform wastage `platform_paid` (never a person), and a void of that settlement reopened it; entity = the order_wastages row (dotted: new).
   def('order_wastage.resolved_by_settlement', 'money', 'high', 'store', 'order_wastages', 'T-716'),
   def('order_wastage.reopened_by_settlement_void', 'money', 'high', 'store', 'order_wastages', 'T-716'),
+// T-725: the v1 replay. A sales day the replay landed (entity = the sales_days row; the after-image keeps the v1 path and provenance), and a wipe (entity = the replay run).
+  def('replay.sales_day_landed', 'money', 'normal', 'store', 'sales_days', 'T-725'),
+  def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),
   // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
   def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).

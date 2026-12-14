@@ -213,6 +213,8 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/franchise/access-log': 'view_franchise_access_log',
   // T-693: a licensee company. The rate screen and the fee drafts need `manage_licensee_agreements`; the sales look reuses `view_franchise_sales` (each press is audited by the domain).
   '/licensees': 'manage_licensee_agreements',
+  // T-725: the v1 replay and its match. Admin and super admin by role; every domain entry checks the same word.
+  '/replay': 'run_legacy_replay',
   '/licensees/sales': 'view_franchise_sales',
   // T-694: set up a partner company. Super admin only: `cross_org_access` is super_admin-only, and the domain re-checks every super-admin capability against the company.
   '/partners/setup': 'cross_org_access',

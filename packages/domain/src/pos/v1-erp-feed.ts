@@ -68,8 +68,13 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
   return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
+type QueryLike = {
+  where(field: unknown, op: '>=' | '<=', value: string): QueryLike;
+  get(): Promise<{ docs: { id: string; data(): Record<string, unknown> }[] }>;
+};
 type FirestoreLike = {
   doc(path: string): { get(): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }> };
+  collection(path: string): QueryLike;
 };
 
 let cached: { path: string; db: FirestoreLike } | null = null;
@@ -139,6 +144,48 @@ export function liveV1ErpReader(): V1ErpReader | null {
         });
       }
       return out;
+    },
+  };
+}
+
+/** One v1 document as the replay sees it: its full path and its fields, Firestore timestamps turned into milliseconds so the content hash is stable. */
+export interface V1ErpDoc {
+  readonly path: string;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+/** T-725: lists the documents of one v1 collection whose ids fall in [fromId, toId]. Read-only: only `.get()`. */
+export interface V1ErpDocLister {
+  list(collectionPath: string, fromId: string, toId: string): Promise<V1ErpDoc[]>;
+}
+
+/** Firestore Timestamp -> milliseconds, recursively, so `JSON` and the content hash see plain values. */
+function plain(v: unknown): unknown {
+  if (v && typeof v === 'object') {
+    const t = v as { toMillis?: unknown };
+    if (typeof t.toMillis === 'function') return (t.toMillis as () => number).call(v);
+    if (Array.isArray(v)) return v.map(plain);
+    return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, plain(x)]));
+  }
+  return v;
+}
+
+/** The live lister (T-725), or null when `V1_ERP_FIRESTORE_KEY_PATH` is unset (the replay cannot read v1). Same key, same read-only door as `liveV1ErpReader`. */
+export function liveV1ErpDocLister(): V1ErpDocLister | null {
+  const keyPath = env().V1_ERP_FIRESTORE_KEY_PATH;
+  if (!keyPath) return null;
+  return {
+    async list(collectionPath, fromId, toId) {
+      try {
+        const db = await firestore(keyPath);
+        const { FieldPath } = await import('firebase-admin/firestore');
+        const id = FieldPath.documentId();
+        const snap = await withTimeout(db.collection(collectionPath).where(id, '>=', fromId).where(id, '<=', toId).get());
+        return snap.docs.map((d) => ({ path: `${collectionPath}/${d.id}`, data: plain(d.data()) as Record<string, unknown> }));
+      } catch (err) {
+        if (err instanceof V1ErpUnavailableError) throw err;
+        throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
+      }
     },
   };
 }

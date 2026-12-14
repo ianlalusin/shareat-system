@@ -130,6 +130,8 @@ export const NO_FK_REFERENCES: readonly NoFkReference[] = [
   { column: 'v1_master_links.v1_id', kind: 'external-key', reason: 'v1 Firestore document id' },
   { column: 'v1_master_links.v1_store_id', kind: 'external-key', reason: 'v1 store id string' },
   { column: 'v1_master_links.v2_id', kind: 'polymorphic', reason: 'uuid of the v2 row named by the link\'s entity type; carries its own org_id' },
+  { column: 'v1_replay_links.v2_id', kind: 'polymorphic', reason: 'T-725: uuid of the v2 row named by the link\'s v2_table (the replay made it); carries its own org_id, and a wipe resolves it and refuses a row the link does not own' },
+  { column: 'v1_replay_runs.store_ids', kind: 'snapshot', reason: 'T-725: the stores a replay run was asked about, as a uuid[] copied at start; a uuid[] cannot carry a foreign key and the run is a record of the command, not a reference' },
 ];
 
 export interface JsonbReference {
@@ -140,6 +142,7 @@ export interface JsonbReference {
 
 /** Every jsonb column, each declared as carrying no authoritative cross-row reference (A8). */
 export const JSONB_REFERENCES: readonly JsonbReference[] = [
+  { column: 'v1_replay_runs.counts', kind: 'snapshot', reason: 'T-725: what a replay or wipe run counted (seen, landed, refused, errors and the first few error sentences), for the run page; never read back as a reference' },
   { column: 'daily_reviews.hits', kind: 'snapshot', reason: 'T-717: the stored daily-review lines as the rules produced them (store id, record link, who, text) for display; every read filters them again against the viewer’s own stores and record screens, and none is read back as a reference' },
   { column: 'audit_log.after', kind: 'snapshot', reason: 'post-change row snapshot for display; never read back as a reference' },
   { column: 'audit_log.before', kind: 'snapshot', reason: 'pre-change row snapshot for display; never read back as a reference' },

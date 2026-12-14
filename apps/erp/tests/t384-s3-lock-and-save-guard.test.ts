@@ -111,6 +111,8 @@ const COMMANDS: Record<string, string> = {
   'Look at sales': 'T-398 S6d: a read that writes an access-log row, like "View certificate"',
   'Save percentage': 'T-693 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026: "gross monthly i must be able to set it like 3% of gross"): adds a new dated percentage for a licensee from the first of a month; earlier months keep theirs; audited licence.rate_set with the rate it replaces; manage_licensee_agreements',
   'Save billing day': 'T-693 (NEEDS BOSS APPROVAL): sets the day of the month (1 to 28) a licensee fee falls due; audited licence.billing_day_set; manage_licensee_agreements',
+  // T-725 (NEEDS BOSS APPROVAL; Ian, 14 Dec 2026): the replay screen's one command. Copies what the old ERP holds into v2 through the domain as the system actor; idempotent, audited per day, refuses what v2 has no home for.
+  'Replay these days': 'T-725 (NEEDS BOSS APPROVAL): runs the v1 replay over the range on the page; a command, not a record edit; every landed day is audited replay.sales_day_landed',
   'Prepare the fee': 'T-693 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): prepares the licensee fee of one month as a DRAFT (rate x gross of the verified days, no VAT); writes no ledger line; audited licence.fee_prepared; manage_licensee_agreements',
   'Show the plan': 'T-694 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): a dry run of the partner setup. Writes nothing and lists what Confirm would create and what already exists',
   'Confirm and set up': 'T-694 (NEEDS BOSS APPROVAL; Ian, 10 Dec 2026): creates (or finishes) a franchise or licensee company from the form after the plan was shown; super admin only; audited onboard.licensee / onboard.franchise / onboard.partner_resumed',
