@@ -107,7 +107,7 @@ function structureViolations(paths: string[]): string[] {
   for (const p of paths) {
     const segs = p.split('/');
     if (segs.some((s) => s.startsWith('['))) out.push(`${p}: dynamic segment`);
-    const inLobbyApi = p.startsWith('app/api/lobby/');
+    const inLobbyApi = p.startsWith('app/api/lobby/') || p.startsWith('app/api/diner/'); // T-721: the diner table-join routes sit beside the lobby's
     if (segs[0] === 'app' && segs.slice(1, -1).includes('api') && !inLobbyApi) out.push(`${p}: api dir outside app/api/lobby`);
     if (/(^|\/)route\.(ts|tsx|js|jsx|mjs)$/.test(p) && !inLobbyApi) out.push(`${p}: route handler outside app/api/lobby`);
   }
@@ -115,7 +115,7 @@ function structureViolations(paths: string[]): string[] {
 }
 
 /** The two zones. Paths are relative to src. */
-const isServerZone = (relPath: string) => relPath.startsWith('server/') || relPath.startsWith('app/api/lobby/');
+const isServerZone = (relPath: string) => relPath.startsWith('server/') || relPath.startsWith('app/api/lobby/') || relPath.startsWith('app/api/diner/');
 
 /** Never allowed anywhere (either zone): Firebase, Capacitor, @shareat/auth (the diner has no staff identity), raw packages/ paths. */
 const FORBIDDEN_EVERYWHERE: RegExp[] = [

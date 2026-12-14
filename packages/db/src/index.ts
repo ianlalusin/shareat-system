@@ -319,7 +319,7 @@ export { DISCREPANCY_DISPOSITION_LABEL, discrepancyDispositionLabel } from '../s
 export { APP_ROLE } from './rls/registry';
 // T-231 / DEF-211 — the ONE Drizzle-shaped principal helper. Replaces the copies in
 // apps/erp/src/app/expenses/lib.ts and packages/domain/src/scheduler/index.ts.
-export { withOrgPrincipal, withActorPrincipal, withSystemOrgPrincipal, withLobbyPrincipal, LOBBY_ROLE } from './rls/principal';
+export { withOrgPrincipal, withActorPrincipal, withSystemOrgPrincipal, withLobbyPrincipal, LOBBY_ROLE, withDinerPrincipal, DINER_ROLE } from './rls/principal';
 export * as stockLocationsRepo from './repo/stock-locations';
 // DEF-135 (2026-09-03) — the usage document's and the count session's SQL. Until now the only
 // writers of either table were test fixtures.
@@ -387,6 +387,7 @@ export * as posTerminalLinksRepo from './repo/pos-terminal-links';
 export * as posTabletPairingsRepo from './repo/pos-tablet-pairings';
 // T-455 S2 - the customer lobby: the only place its SQL is written.
 export * as lobbyRepo from './repo/lobby';
+export * as dinerJoinRepo from './repo/diner-join';
 // T-398 S6 - the franchisor's view of a franchisee (sales, stock), its access log and break-glass logging: the only place its SQL is written.
 export * as franchiseRepo from './repo/franchise';
 // T-693 - a licensee company: agreement, dated rate, monthly fee draft and the two SECURITY DEFINER readers.
