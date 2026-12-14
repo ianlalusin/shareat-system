@@ -25,6 +25,7 @@ import { asStoreMenu, type MenuLike } from '../_orders/menu-filter';
 import { projectOrders, refusalNotices, type SessionBody, type ServerStand } from '../_orders/project';
 import { PosContext } from './pos-context';
 import { statusPillLabel, statusPillShort } from './status-pill';
+import { isStuck, stuckBannerText } from './send-stuck';
 import { tabCount, visibleTabs } from './tabs';
 import { useDeviceSync } from './use-device-sync';
 import { useMenuClock } from './use-menu-clock';
@@ -151,13 +152,15 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
   const sinceMs = state.failingSinceMs ?? offlineSince;
   // T-621 S3: the sales waiting to send, in exact centavos; offline at or above the rule, everyone at the till sees the warning (the manager is the one called).
   const unsentCentavos = useMemo(() => unsentSalesCentavos(sendable), [sendable]);
-  const unsentWarn = showUnsentWarning({ online: state.online, unsentCentavos, warnCentavos: sync.ordersSnapshot?.offlineUnsentWarnCentavos ?? null });
+  // DEF-985: the last send was refused (not a network stop) and sales are waiting; the pill, the warning and a banner say so even though the till is online.
+  const stuck = isStuck(sync.pending, sync.stuck ?? null) ? sync.stuck : null;
+  const unsentWarn = showUnsentWarning({ online: state.online, stuck: stuck !== null, unsentCentavos, warnCentavos: sync.ordersSnapshot?.offlineUnsentWarnCentavos ?? null });
   // T-621 S4: an offline X-slip every N hours offline, once per period (remembered in the device meta store, so a reload never reprints).
   const xslip = useOfflineXSlip({ paired: pairedStoreId !== null, online: state.online, offlineSinceMs: offline ? sinceMs : null, hours: sync.ordersSnapshot?.offlineXSlipHours ?? null, pendingEvents: sync.pendingEvents, payment: sync.ordersSnapshot?.payment, printer });
-  const pillInput = { online: state.online, sending: sync.sending, pending: sync.pending, offlineForMs: sinceMs === null ? 0 : Math.max(0, now - sinceMs), signedOut: state.signedOut === true };
+  const pillInput = { online: state.online, sending: sync.sending, pending: sync.pending, stuck: stuck !== null, offlineForMs: sinceMs === null ? 0 : Math.max(0, now - sinceMs), signedOut: state.signedOut === true };
   const pill = statusPillLabel(pillInput);
   const pillShort = statusPillShort(pillInput);
-  const pillTone = state.signedOut ? 'danger' : offline ? 'warning' : sync.sending ? 'info' : 'success';
+  const pillTone = state.signedOut ? 'danger' : offline || stuck ? 'warning' : sync.sending ? 'info' : 'success';
   const name = actor?.displayName ?? person.displayName;
   const switchCashier = () => (offline ? setSwitching(true) : signOut());
   const signInAgain = () => signOut();
@@ -331,6 +334,8 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
           {state.forbidden ? <Banner tone="error">{POS_STORE_ACCESS_LOST}</Banner> : null}
           {state.httpError ? <Banner tone="error">{posHttpErrorMessage(state.httpError)}</Banner> : null}
           {sync.unpaired ? <Banner tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
+          {stuck ? <Banner tone="warning">{stuckBannerText(sync.pending, stuck)}</Banner> : null}
+          {sync.storageFault ? <Banner tone="error">{sync.storageFault}</Banner> : null}
           {sync.needsInternet ? <SnapshotBanner reason={sync.snapshotReason} /> : null}
           {notices.map((n, i) => (
             <Banner key={`${i}-${n}`} tone="warning">

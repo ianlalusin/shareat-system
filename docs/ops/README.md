@@ -1032,7 +1032,7 @@ usage check is clean and the repo change is deployed.
 - Inspect the matching unit and its runbook; do not execute provisioning for a documentation check.
 - For the runnable application smoke procedure, use ../SMOKETEST.md.
 
-## Diner app table join (T-721, migration 0321)
+## Diner app table join (T-721, migration 0323)
 
 Environment, read per request (a missing or short value fails closed with a plain 503, never a default key):
 

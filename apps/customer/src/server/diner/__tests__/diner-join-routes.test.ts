@@ -14,7 +14,8 @@ vi.mock('@shareat/domain', async () => {
   return { ...real, joinTableByCode: (...a: unknown[]) => joinCode(...a), joinTableByQr: (...a: unknown[]) => joinQr(...a) };
 });
 
-import { DINER_WRONG_TRIES_PER_CODE, DINER_WRONG_TRIES_PER_IP, DINER_WRONG_TRIES_WINDOW_MS, dinerRefusal, signJoinToken } from '@shareat/domain';
+import { DINER_CODE_JOINS_PAUSED_SENTENCE, DINER_WRONG_TRIES_GLOBAL, DINER_WRONG_TRIES_PER_CODE, DINER_WRONG_TRIES_PER_IP, DINER_WRONG_TRIES_WINDOW_MS, dinerRefusal, signJoinToken } from '@shareat/domain';
+import { logger } from '@shareat/core/logger';
 import { handleJoinCode, handleJoinQr } from '@/server/diner/handlers';
 import { createWrongTryLimiter, resetWrongTriesForTests } from '@/server/diner/limits';
 import { readSessionPass, sessionSetCookie } from '@/server/diner/cookies';
@@ -54,6 +55,30 @@ describe('T-721 wrong-try limiter', () => {
     t += DINER_WRONG_TRIES_WINDOW_MS;
     expect(l.blocked('ip9', 'fresh')).toBe(false);
     expect(l.blocked('ip1', 'c1')).toBe(false);
+  });
+});
+
+describe('T-721 global wrong-try ceiling', () => {
+  it('pauses at 1000 wrong CODE tries across addresses, tells once per window, forgets after the window [kills: no global ceiling / window]', () => {
+    let t = 0;
+    const l = createWrongTryLimiter({ now: () => t });
+    let told = 0;
+    for (let i = 0; i < DINER_WRONG_TRIES_GLOBAL - 1; i++) if (l.record(`ip${i}`, `c${i}`, true)) told++;
+    expect(l.paused()).toBe(false);
+    if (l.record('ipX', 'cX', true)) told++;
+    for (let i = 0; i < 20; i++) if (l.record(`ipY${i}`, `cY${i}`, true)) told++;
+    expect(l.paused()).toBe(true);
+    expect(told, 'the ceiling is announced once per window').toBe(1);
+    t += DINER_WRONG_TRIES_WINDOW_MS;
+    expect(l.paused()).toBe(false);
+    for (let i = 0; i < DINER_WRONG_TRIES_GLOBAL; i++) if (l.record(`ip${i}`, `c${i}`, true)) told++;
+    expect(told, 'a new window can pause and tell again').toBe(2);
+  });
+
+  it('a wrong try that is not a code (a forged QR) does not count towards the ceiling [kills: counting QR]', () => {
+    const l = createWrongTryLimiter({ now: () => 0 });
+    for (let i = 0; i < DINER_WRONG_TRIES_GLOBAL + 5; i++) l.record(`ip${i}`, `c${i}`);
+    expect(l.paused()).toBe(false);
   });
 });
 
@@ -126,6 +151,31 @@ describe('T-721 /api/diner/join-code', () => {
     const noIp = new Request('http://x.test/api/diner/join-code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"code":"ABC234"}' });
     delete process.env.LOBBY_TEST_IP_STANDIN;
     expect((await handleJoinCode(noIp)).status).toBe(503);
+  });
+});
+
+describe('T-721 pause: code joins stop, QR joins keep working, one error line per window', () => {
+  it('after 1000 wrong codes from many addresses a code join answers the plain sentence without touching the database; a QR join still joins; one error log, no code or address in it [kills: pause/QR/log]', async () => {
+    const errors = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    joinCode.mockRejectedValue(dinerRefusal('DINER_NO_MATCH'));
+    for (let i = 0; i < DINER_WRONG_TRIES_GLOBAL; i++) await handleJoinCode(req({ code: codeN(i) }, `10.${Math.floor(i / 250)}.${i % 250}.9`));
+    joinCode.mockClear();
+    joinCode.mockResolvedValue(joined);
+    const paused = await handleJoinCode(req({ code: 'ABC234' }, '192.0.2.77'));
+    expect(paused.status).toBe(429);
+    expect(await paused.json()).toEqual({ ok: false, error: DINER_CODE_JOINS_PAUSED_SENTENCE });
+    expect(DINER_CODE_JOINS_PAUSED_SENTENCE).toBe('Joining by code is paused for a few minutes. Scan the QR on your table slip, or ask a server.');
+    await handleJoinCode(req({ code: 'ABC234' }, '192.0.2.78'));
+    expect(joinCode).not.toHaveBeenCalled();
+    joinQr.mockResolvedValue(joined);
+    const token = signJoinToken({ s: STORE, i: SESSION, v: 1, e: Math.floor(Date.now() / 1000) + 600 }, SECRET);
+    const viaQr = await handleJoinQr(new Request('http://x.test/api/diner/join-qr', { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': '192.0.2.77' }, body: JSON.stringify({ token }) }));
+    expect(viaQr.status).toBe(200);
+    const pauseLines = errors.mock.calls.filter((c) => String(c[1]).includes('paused'));
+    expect(pauseLines, 'one error line for the whole window').toHaveLength(1);
+    const logged = JSON.stringify(pauseLines[0]);
+    expect(logged).not.toMatch(/AAAA|ABC234|10\.\d+\.\d+\.9|192\.0\.2/);
+    errors.mockRestore();
   });
 });
 

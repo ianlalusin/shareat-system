@@ -1,5 +1,5 @@
 /**
- * T-721 (migration 0321) - the diner app's table join: the live code of an open dine-in table and the phones that joined it.
+ * T-721 (migration 0323) - the diner app's table join: the live code of an open dine-in table and the phones that joined it.
  * docs/tasks/721-diner-table-join.md.
  *
  * `diner_join_codes`: one row per issued code. A code is LIVE while `ended_at` is null; the database holds "one live code per session" and "one live
@@ -10,7 +10,7 @@
  *
  * Same-org twins from birth (T-398): the store and the persons by (org_id, x); the session and the pairing by the store-scoped (store_id, id) composite.
  *
- * NOTE: hand-added in migration 0321 - ENABLE + FORCE RLS and the org policies, the partial unique indexes diner_join_codes_live_code_key (org_id, code) and
+ * NOTE: hand-added in migration 0323 - ENABLE + FORCE RLS and the org policies, the partial unique indexes diner_join_codes_live_code_key (org_id, code) and
  * diner_join_codes_live_session_key (session_id) WHERE ended_at IS NULL, diner_participants_live_device_key (session_id, device_hash) WHERE revoked_at IS NULL,
  * the shape CHECKs, the grants and the NOLOGIN role shareat_diner with ITS grants (pinned by packages/db/tests/integration/t721-diner-role.test.ts).
  */
@@ -45,7 +45,7 @@ export const dinerJoinCodes = pgTable(
     endReason: text('end_reason', { enum: DINER_CODE_END_REASONS }),
   },
   (t) => [
-    // NOTE: hand-added in migration 0321 - the same two as the builder says here, kept in the SQL as the source of truth.
+    // NOTE: hand-added in migration 0323 - the same two as the builder says here, kept in the SQL as the source of truth.
     uniqueIndex('diner_join_codes_live_code_key').on(t.orgId, t.code).where(sql`${t.endedAt} is null`),
     uniqueIndex('diner_join_codes_live_session_key').on(t.sessionId).where(sql`${t.endedAt} is null`),
     uniqueIndex('diner_join_codes_session_version_key').on(t.sessionId, t.version),

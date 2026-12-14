@@ -1,9 +1,9 @@
 /**
- * T-721 (migration 0321) - the only place SQL is written for the diner table join: `diner_join_codes` and `diner_participants`.
+ * T-721 (migration 0323) - the only place SQL is written for the diner table join: `diner_join_codes` and `diner_participants`.
  * docs/tasks/721-diner-table-join.md.
  *
  * Two kinds of caller. STAFF functions (issue, re-issue, purge) run as `shareat_app`. DINER functions (the `find*`, `count*`, `insertParticipant`, `touchIp` group) run as
- * `shareat_diner`, which holds column grants only (migration 0321): so every SELECT below names its columns and joins nothing the role cannot read. A new column read here
+ * `shareat_diner`, which holds column grants only (migration 0323): so every SELECT below names its columns and joins nothing the role cannot read. A new column read here
  * must be granted in a migration first, or PostgreSQL answers 42501 (the role test pins the grant list exactly).
  * Every function filters by org explicitly as well as by RLS. Times are the DATABASE's clock (`now()`), never the process clock. No function deletes.
  */

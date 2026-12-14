@@ -17,6 +17,10 @@ export const DINER_WRONG_TRIES_PER_IP = 40;
 /** Wrong tries counted per code value in the window (a code being guessed from many addresses). */
 export const DINER_WRONG_TRIES_PER_CODE = 30;
 export const DINER_WRONG_TRIES_WINDOW_MS = 10 * 60 * 1000;
+/** Wrong CODE tries counted across ALL addresses in the same window. At this many, joining by code pauses until the window ends (a QR join is unaffected). */
+export const DINER_WRONG_TRIES_GLOBAL = 1000;
+/** What a diner reads while code joins are paused. It names the way round it: the QR, or a server. */
+export const DINER_CODE_JOINS_PAUSED_SENTENCE = 'Joining by code is paused for a few minutes. Scan the QR on your table slip, or ask a server.';
 
 /** The QR token: base64url(JSON) + '.' + the first 16 bytes of the HMAC-SHA256, base64url. */
 export const DINER_QR_MAC_BYTES = 16;

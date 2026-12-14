@@ -77,6 +77,8 @@ export const posV1StoreLinks = pgTable(
     posTaxType: text('pos_tax_type', { enum: POS_V1_TAX_TYPES }).notNull(),
     /** T-707 (0318): the v1 ERP's own store id (not the POS id), where the typed Grab/Foodpanda totals are read from. NULL = no pull. */
     v1ErpStoreId: text('v1_erp_store_id'),
+    /** T-724 (0321): the last business day this store's sales still live in the old POS / old ERP (`YYYY-MM-DD`). NULL = still on v1, no end. A later day is neither imported from POS nor sent to it. */
+    v1LastDay: date('v1_last_day'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by')
       .notNull()

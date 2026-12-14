@@ -29,6 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { RefusalError } from '@shareat/db';
 import { V1_WIRE_KEYS } from '../../src/pos/v1-bridge-payload';
+import { v1LastDaySentence } from '../../src/pos/v1-last-day';
 import { AuthorizationError } from '@shareat/auth';
 import { D1, D2, D3, DC, sql, ymd, asOrg, auditsOf, clockAt, close, closeAll, closesOf, fakeWriter, manila, pinOf, standardDay, world, type World } from './_fixtures/t531-day-close';
 
@@ -101,23 +102,51 @@ describe('R5 - after the close commits, the day goes to v1 as one full-overwrite
     expect(fw.calls).toHaveLength(0);
   });
 
-  it('a date after 2026-12-31 is never written: send writes nothing and does not report sent; Resend is refused in words', async () => {
+  // T-724: the end is the STORE's "Last day on v1" (pos_v1_store_links.v1_last_day); null = no end.
+  const setLastDay = (w: World, day: string | null) => sql`update pos_v1_store_links set v1_last_day = ${day} where store_id = ${w.storeId}`;
+
+  it('a date after the store\'s last day on v1 is never written: send writes nothing and reports skipped with the store\'s date; Resend is refused in words', async () => {
     const { w } = await closedStandardDay('2027-01-04', '2027-01-04');
+    await setLastDay(w, '2026-12-31');
     const fw = fakeWriter();
     const out = await send(w, ['2027-01-04'], fw.writer);
-    expect(out.results[0]!.status).not.toBe('sent');
+    expect(out.results).toEqual([{ businessDate: '2027-01-04', status: 'skipped', reason: v1LastDaySentence('2026-12-31') }]);
     expect(fw.calls).toHaveLength(0);
     const err = await resend(w, w.manager, '2027-01-04', fw.writer).then(() => null, (e: unknown) => e);
     expect(err).toBeInstanceOf(RefusalError);
+    expect((err as RefusalError).userMessage).toBe(v1LastDaySentence('2026-12-31'));
     expect(fw.calls).toHaveLength(0);
     expect(await auditsOf(w, 'pos.v1_bridge_sent')).toHaveLength(0);
+    expect((await asOrg(w.orgId, (tx) => DC.listDayCloses(tx, w.counter, { storeId: w.storeId }, clockAt(manila('2027-01-04', '22:30'))))).closes[0]!.v1Status).toBe('not_applicable');
   });
 
-  it('the last day, 2026-12-31, IS written (path 20261231)', async () => {
+  it('the store\'s last day itself IS written (path 20261231)', async () => {
     const { w } = await closedStandardDay('2026-12-31', '2026-12-31');
+    await setLastDay(w, '2026-12-31');
     const fw = fakeWriter();
     await send(w, ['2026-12-31'], fw.writer);
     expect(fw.calls.map((c) => c.path)).toEqual([pathOf(w, '2026-12-31')]);
+  });
+
+  it('a store with NO last day on v1 is written after 2026-12-31, by send and by Resend (kills: a hard-coded 2026-12-31)', async () => {
+    const { w } = await closedStandardDay('2027-01-04', '2027-01-04');
+    const fw = fakeWriter();
+    const out = await send(w, ['2027-01-04'], fw.writer);
+    expect(out.results).toMatchObject([{ businessDate: '2027-01-04', status: 'sent' }]);
+    await expect(resend(w, w.manager, '2027-01-04', fw.writer)).resolves.toMatchObject({ sent: true });
+    expect(fw.calls.map((c) => c.path)).toEqual([pathOf(w, '2027-01-04'), pathOf(w, '2027-01-04')]);
+  });
+
+  it('two stores with different last days are independent: the same date is written for the store with no end and skipped for the one that ended', async () => {
+    const a = (await closedStandardDay('2027-01-04', '2027-01-04')).w;
+    const b = (await closedStandardDay('2027-01-04', '2027-01-04')).w;
+    await setLastDay(a, '2027-01-03');
+    const fwA = fakeWriter();
+    const fwB = fakeWriter();
+    expect((await send(a, ['2027-01-04'], fwA.writer)).results[0]!.status).toBe('skipped');
+    expect((await send(b, ['2027-01-04'], fwB.writer)).results[0]!.status).toBe('sent');
+    expect(fwA.calls).toHaveLength(0);
+    expect(fwB.calls).toHaveLength(1);
   });
 
   it('a tender with no v1 method mapping refuses the write with the exact sentence (nothing sent), and the close stays committed', async () => {

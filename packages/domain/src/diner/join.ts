@@ -1,6 +1,6 @@
 /**
  * T-721 - the diner's side of the table join: a phone presents a typed code or a QR and is admitted to the table, or refused in one plain sentence.
- * docs/tasks/721-diner-table-join.md rules 1-8. Runs on the transaction of `withDinerPrincipal` (the NOLOGIN role `shareat_diner`, migration 0321): it can read only the store
+ * docs/tasks/721-diner-table-join.md rules 1-8. Runs on the transaction of `withDinerPrincipal` (the NOLOGIN role `shareat_diner`, migration 0323): it can read only the store
  * name, an open table's label and head count, the live code, the participants and the rule that switches the app on - and write only its own participant row.
  *
  * Order of the checks, so a stranger learns nothing a slip holder does not already know: the code must match a LIVE code (else DINER_NO_MATCH, which the route counts as a wrong

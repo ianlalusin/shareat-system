@@ -1,5 +1,5 @@
--- 0321 - T-721 (diner app slice C1): a diner joins an open dine-in table by a 6-character code or a QR. Spec: docs/tasks/721-diner-table-join.md. Hand-authored per ADR-012 s5.
--- Journal idx 321; `when` = 0320's (1813721507084) + 1 x 86400000 = 1813807907084.
+-- 0323 - T-721 (diner app slice C1): a diner joins an open dine-in table by a 6-character code or a QR. Spec: docs/tasks/721-diner-table-join.md. Hand-authored per ADR-012 s5.
+-- Journal idx 323 (0322 is T-725); `when` = 0322's (1813894307084) + 1 x 86400000 = 1813980707084.
 --
 -- WHAT IT ADDS
 --   diner_join_codes    one row per issued table code; LIVE while ended_at is null. One live code per session and one live (org, code), both held by partial unique
@@ -14,7 +14,7 @@
 --   pos_stands            SELECT (id, org_id, store_id, number, name)              -- the table's label
 --   diner_join_codes      SELECT
 --   diner_participants    SELECT, INSERT, UPDATE (ip_hash)
---   business_rule_values  SELECT (id, org_id, key, value, effective_from, created_at)   -- customer.app_enabled for the join check
+--   business_rule_values  SELECT (id, org_id, key, value, effective_from, created_at)   -- customer.app_enabled for the join check; ROW-limited to key LIKE 'customer.%' by the restrictive policy below
 -- Nothing else: no table_session_lines, no persons, no sales, no journal, no audit log, no DELETE, no function or sequence grant, no default privilege.
 -- GRANTS to shareat_app: diner_join_codes SELECT, INSERT (default) and UPDATE (ended_at, end_reason) -- the code is ended, never edited or deleted;
 --   diner_participants SELECT, INSERT (default) and UPDATE (revoked_at, device_hash, ip_hash, purged_at) -- revoked on a re-issue, personal columns nulled by the purge.
@@ -144,3 +144,8 @@ GRANT UPDATE ("ip_hash") ON "diner_participants" TO "shareat_diner";
 
 -- Same reason as 0225: production's login is a member of shareat_app only, so it needs SET (not INHERIT) on the diner role.
 GRANT "shareat_diner" TO "shareat_app" WITH INHERIT FALSE, SET TRUE;
+--> statement-breakpoint
+
+-- The column grant above stops the role reading other COLUMNS; this stops it reading other ROWS. A diner route that is ever tricked into running a query can see customer.* rules only, never a payroll or pricing rule.
+-- RESTRICTIVE = ANDed with the existing org isolation policy, and TO shareat_diner = no effect on staff roles.
+CREATE POLICY brv_diner_customer_only ON business_rule_values AS RESTRICTIVE FOR SELECT TO shareat_diner USING (key LIKE 'customer.%');

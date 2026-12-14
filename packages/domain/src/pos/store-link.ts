@@ -16,7 +16,7 @@
  * the store `FOR KEY SHARE` (S3), `FOR UPDATE` conflicts with it, so either the typed day commits first and the link
  * then refuses it, or the link commits first and the typed create refuses.
  *
- * Relinking updates the POS id, name, channel and tax type, never `store_id`.
+ * Relinking updates the POS id, name, channel, tax type and "Last day on v1" (T-724), never `store_id`.
  */
 import { auditLogRepo, posV1Repo, salesDaysRepo, type Tx } from '@shareat/db';
 import { POS_V1_TAX_TYPES, type PosV1TaxType } from '@shareat/db/schema';
@@ -36,6 +36,11 @@ export interface LinkStoreToPosInput {
   /** The v2 channel POS's sales land in: this store's, remitted daily, active. */
   readonly salesChannelId: string;
   readonly posTaxType: PosV1TaxType;
+  /**
+   * T-724: the store's "Last day on v1" (`YYYY-MM-DD`), after which its sales are no longer copied from or sent to the old POS. null/blank = still on v1, no end.
+   * Absent (undefined) leaves a relinked store's saved date as it is; the linked store's Edit always sends it.
+   */
+  readonly v1LastDay?: string | null;
 }
 
 export async function linkStoreToPos(tx: Tx, actor: Actor, input: LinkStoreToPosInput): Promise<{ linkId: string }> {
@@ -47,7 +52,9 @@ export async function linkStoreToPos(tx: Tx, actor: Actor, input: LinkStoreToPos
     posStoreName: input.posStoreName,
     salesChannelId: input.salesChannelId,
     posTaxType: input.posTaxType,
+    v1LastDay: input.v1LastDay ?? '',
   });
+  const v1LastDay = input.v1LastDay === undefined ? undefined : fields.v1LastDay;
   const posStoreId = fields.posStoreId ?? '';
   const posStoreName = fields.posStoreName ?? '';
   if (!(POS_V1_TAX_TYPES as readonly string[]).includes(input.posTaxType)) {
@@ -121,6 +128,7 @@ export async function linkStoreToPos(tx: Tx, actor: Actor, input: LinkStoreToPos
       posStoreName,
       salesChannelId: input.salesChannelId,
       posTaxType: input.posTaxType,
+      v1LastDay,
       updatedBy: actor.personId,
     });
     linkId = before.id;
@@ -132,6 +140,7 @@ export async function linkStoreToPos(tx: Tx, actor: Actor, input: LinkStoreToPos
       posStoreName,
       salesChannelId: input.salesChannelId,
       posTaxType: input.posTaxType,
+      v1LastDay: v1LastDay ?? null,
       createdBy: actor.personId,
     }));
   }
@@ -157,11 +166,12 @@ export async function linkStoreToPos(tx: Tx, actor: Actor, input: LinkStoreToPos
           posStoreName: before.posStoreName,
           salesChannelId: before.salesChannelId,
           posTaxType: before.posTaxType,
+          v1LastDay: before.v1LastDay,
           unlinkedAt: before.unlinkedAt ? before.unlinkedAt.toISOString() : null,
           unlinkReason: before.unlinkReason,
         }
       : null,
-    after: { storeId: input.storeId, posStoreId, posStoreName, salesChannelId: input.salesChannelId, posTaxType: input.posTaxType },
+    after: { storeId: input.storeId, posStoreId, posStoreName, salesChannelId: input.salesChannelId, posTaxType: input.posTaxType, v1LastDay: v1LastDay === undefined ? (before?.v1LastDay ?? null) : v1LastDay },
     source: 'web',
   });
 

@@ -224,6 +224,14 @@ function StoreCard({
                 <option value="vat_exclusive">VAT exclusive (not importable yet)</option>
               </Select>
             </Field>
+
+            <Field
+              label="Last day on v1"
+              hint="After this day, sales are no longer copied from or sent to the old POS. Leave empty while the store is still on v1."
+              rule={SETTINGS_POS_LINK_RULES.v1LastDay}
+            >
+              <Input type="date" {...nativeAttrs(SETTINGS_POS_LINK_RULES.v1LastDay)} defaultValue={link?.v1LastDay ?? ''} className="w-full" />
+            </Field>
             </FormGrid>
           </EditableRecord>
         ) : (

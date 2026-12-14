@@ -1,6 +1,6 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
-import { DINER_SENTENCES, DinerRefusal, cleanCode, joinTableByCode, joinTableByQr, verifyJoinToken, type DinerRefusalCode, type JoinedTable } from '@shareat/domain';
+import { DINER_CODE_JOINS_PAUSED_SENTENCE, DINER_SENTENCES, DinerRefusal, cleanCode, joinTableByCode, joinTableByQr, verifyJoinToken, type DinerRefusalCode, type JoinedTable } from '@shareat/domain';
 import { withDinerPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
@@ -62,6 +62,7 @@ async function join(route: Route, req: Request, codeValue: string, run: (tx: Par
     logger.error({ route }, 'diner request without x-real-ip; the proxy must set it');
     return fail(503, COUNTER);
   }
+  if (route === 'join-code' && wrongTries().paused()) return fail(STATUS.DINER_TOO_MANY, DINER_CODE_JOINS_PAUSED_SENTENCE); // the QR route never reads the global pause
   const ipKey = keyed(cfg.secret, 'ip', addressBucket(ip));
   const codeKey = keyed(cfg.secret, 'code', codeValue);
   if (wrongTries().blocked(ipKey, codeKey)) return fail(STATUS.DINER_TOO_MANY, DINER_SENTENCES.DINER_TOO_MANY);
@@ -71,7 +72,10 @@ async function join(route: Route, req: Request, codeValue: string, run: (tx: Par
     const joined = await withDinerPrincipal(cfg.orgId, (tx) => run(tx, { orgId: cfg.orgId, deviceHash: hmacHex(cfg.secret, device), ipHash: hmacHex(cfg.secret, ip) }));
     return admitted(cfg, joined, device, existing === null);
   } catch (err) {
-    if (err instanceof DinerRefusal && (err.code === 'DINER_NO_MATCH' || err.code === 'DINER_BAD_INPUT')) wrongTries().record(ipKey, codeKey); // only a WRONG code counts
+    if (err instanceof DinerRefusal && (err.code === 'DINER_NO_MATCH' || err.code === 'DINER_BAD_INPUT')) {
+      // only a WRONG code counts; the global ceiling counts wrong CODES, not forged links. One error line per pause window, never a code or an address.
+      if (wrongTries().record(ipKey, codeKey, route === 'join-code')) logger.error({ route }, 'diner code joins paused: global wrong-try ceiling reached');
+    }
     throw err;
   }
 }

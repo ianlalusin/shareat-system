@@ -1,8 +1,8 @@
 /**
- * T-721 - the diner database role (migration 0321). The grants are pinned EXACTLY: adding a table or a column to the diner role makes this go red until the migration and
+ * T-721 - the diner database role (migration 0323). The grants are pinned EXACTLY: adding a table or a column to the diner role makes this go red until the migration and
  * this list say so. TEST_DATABASE_URL with a `_test` name only.
  * MUTANT INDEX: role LOGIN / superuser / BYPASSRLS; a table-level grant on table_sessions or stores; a grant on table_session_lines, persons, audit_log; DELETE or TRUNCATE;
- * a member of shareat_app (the wrong direction); the policies dropped; withDinerPrincipal not switching role or not transaction-scoped.
+ * a member of shareat_app (the wrong direction); the policies dropped; brv_diner_customer_only dropped (the role then reads every business rule); withDinerPrincipal not switching role or not transaction-scoped.
  */
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
@@ -64,6 +64,26 @@ describe('T-721 shareat_diner', () => {
     for (const r of rows) expect(r).toMatchObject({ relrowsecurity: true, relforcerowsecurity: true });
     const pol = await sql<{ tablename: string }[]>`select tablename from pg_policies where tablename in ('diner_join_codes','diner_participants')`;
     expect(pol.map((p) => p.tablename).sort()).toEqual(['diner_join_codes', 'diner_participants']);
+  });
+
+  it('the diner role reads customer.* business rules only, no other row [kills: brv_diner_customer_only dropped or widened]', async () => {
+    const code = `t721brv${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
+    const [org] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
+    const orgId = org!.id;
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, reason) values
+      (${orgId}, 'customer.app_enabled', 1, '2026-01-01', 'test'), (${orgId}, 'payroll.test_rule_t721', 5, '2026-01-01', 'test')`;
+    const seen = await withDinerPrincipal(orgId, async (tx) => {
+      const r = (await tx.execute("select key from business_rule_values order by key" as never)) as unknown as { key: string }[];
+      return r.map((x) => x.key);
+    });
+    expect(seen).toEqual(['customer.app_enabled']);
+    const other = await withDinerPrincipal(orgId, async (tx) => {
+      const r = (await tx.execute("select key from business_rule_values where key = 'payroll.test_rule_t721'" as never)) as unknown as unknown[];
+      return r.length;
+    });
+    expect(other).toBe(0);
+    const pol = await sql<{ permissive: string; roles: string[]; cmd: string }[]>`select permissive, roles::text[] as roles, cmd from pg_policies where tablename = 'business_rule_values' and policyname = 'brv_diner_customer_only'`;
+    expect(pol).toEqual([{ permissive: 'RESTRICTIVE', roles: [DINER_ROLE], cmd: 'SELECT' }]);
   });
 
   it('withDinerPrincipal switches to the role and reverts at commit [kills: a session-scoped switch]', async () => {

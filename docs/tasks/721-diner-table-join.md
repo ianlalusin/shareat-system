@@ -16,7 +16,7 @@ A diner at an open dine-in table joins that table's session from their phone by 
 8. NEW: the store's `customer.app_enabled` (business rule per store, default false) must be on, AND `pos_stores.mode` must be test or live; otherwise join refuses "Ordering from your phone isn't on at this store."
 9. Purge (NEW, privacy): 24 h after a session closes, participant device hashes and IP data are nulled (extend the lobby purge job; rows kept for counts).
 
-## Data (migration 0321, hand-authored per ADR-012)
+## Data (migration 0323, hand-authored per ADR-012)
 - `diner_join_codes`: id uuidv7, org_id, store_id, session_id → table_sessions, code text, version int, issued_by person, issued_on_pairing_id null, issued_at, expires_at, ended_at null, end_reason (reissued|session_closed|expired|cleared). Partial unique (org_id, code) where ended_at is null; one live code per session.
 - `diner_participants`: id uuidv7, org_id, store_id, session_id, join_version, device_hash text null, ip_hash null, joined_at, revoked_at null, purged_at null. Unique (session_id, device_hash) where revoked_at is null.
 - `table_sessions` gets nothing new; version lives on the code row (max version per session).
