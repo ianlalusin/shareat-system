@@ -1031,3 +1031,15 @@ usage check is clean and the repo change is deployed.
 
 - Inspect the matching unit and its runbook; do not execute provisioning for a documentation check.
 - For the runnable application smoke procedure, use ../SMOKETEST.md.
+
+## Diner app table join (T-721, migration 0321)
+
+Environment, read per request (a missing or short value fails closed with a plain 503, never a default key):
+
+| Where | Name | What |
+|---|---|---|
+| customer server and ERP | `DINER_JOIN_SECRET` | at least 32 characters; keys the QR links, the device hash and the diner session cookie. Replacing it signs every diner out and kills every printed QR. |
+| customer server | `DINER_ORG_ID` | the organisation's id (a uuid). |
+| ERP | `DINER_BASE_URL` | the customer app's address, e.g. `https://order.example.com`, with no path. Without it the QR is not shown and the typed code still works. |
+
+Switch on in ERP > Settings > Business rules > Customer app: "Diners can order from their phone" (default Off) and the hours a code stays valid (default 2). The store's new POS must be in test or live mode.

@@ -1,0 +1,104 @@
+import 'server-only';
+import { createHmac } from 'node:crypto';
+import { DINER_SENTENCES, DinerRefusal, cleanCode, joinTableByCode, joinTableByQr, verifyJoinToken, type DinerRefusalCode, type JoinedTable } from '@shareat/domain';
+import { withDinerPrincipal } from '@shareat/db';
+import { logger } from '@shareat/core/logger';
+import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
+import { addressBucket } from '../lobby/rate-limit';
+import { clientIp, hmacHex } from '../lobby/secrets';
+import { newDeviceCookie, readDeviceCookie, deviceSetCookie, sessionSetCookie } from './cookies';
+import { readDinerConfig, type DinerConfig } from './config';
+import { wrongTries } from './limits';
+
+/**
+ * T-721 - the two diner join routes as thin glue. Every rule (the live code, the store switches, the seat limit, the QR version) is in packages/domain/src/diner; this file only:
+ * reads the settings, reads the capped body, turns the cookie and the address into keyed hashes, counts WRONG tries (rule 7), runs the domain call as the NOLOGIN role
+ * `shareat_diner`, and answers a typed refusal with its one plain sentence. The diner is identified only by the device cookie; the reply sets the signed session pass.
+ */
+type Route = 'join-code' | 'join-qr';
+
+const STATUS: Record<DinerRefusalCode, number> = { DINER_NO_MATCH: 404, DINER_BAD_INPUT: 404, DINER_ENDED: 410, DINER_OLD_QR: 410, DINER_TOO_MANY: 429, DINER_FULL: 409, DINER_OFF: 409 };
+const COUNTER = 'Ordering from your phone is not available right now. Ask your server.';
+
+const keyed = (secret: string, label: string, value: string): string => createHmac('sha256', secret).update(`diner-limit:${label}:${value}`).digest('hex');
+
+function logReply(route: Route, status: number): void {
+  logger[status >= 500 ? 'error' : 'info']({ route, status }, 'diner reply');
+}
+
+async function guarded(route: Route, run: () => Promise<Response>): Promise<Response> {
+  let res: Response;
+  try {
+    res = await run();
+  } catch (err) {
+    if (err instanceof BodyTooLarge) res = fail(413, SENTENCES.tooLarge);
+    else if (err instanceof DinerRefusal) res = fail(STATUS[err.code], err.userMessage);
+    else {
+      logger.error({ route, errorName: err instanceof Error ? err.name : 'non-error' }, 'diner unexpected failure');
+      res = fail(500, COUNTER);
+    }
+  }
+  logReply(route, res.status);
+  return res;
+}
+
+function admitted(cfg: DinerConfig, joined: JoinedTable, deviceCookie: string, minted: boolean): Response {
+  const now = Math.floor(Date.now() / 1000);
+  const headers = new Headers({ 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  headers.append('set-cookie', sessionSetCookie({ sessionId: joined.sessionId, participantId: joined.participantId, version: joined.version, exp: Math.floor(joined.expiresAt.getTime() / 1000) }, cfg.secret, now));
+  if (minted) headers.append('set-cookie', deviceSetCookie(deviceCookie));
+  return new Response(
+    JSON.stringify({ ok: true, session: { sessionId: joined.sessionId, participantId: joined.participantId, tableLabel: joined.tableLabel, store: { id: joined.storeId, name: joined.storeName, googleReviewUrl: null } } }),
+    { status: 200, headers },
+  );
+}
+
+/** The shared path: limits, device, domain call, counting a wrong try. `codeKey` is the value the per-code limit is kept on. */
+async function join(route: Route, req: Request, codeValue: string, run: (tx: Parameters<Parameters<typeof withDinerPrincipal>[1]>[0], who: { orgId: string; deviceHash: string; ipHash: string }) => Promise<JoinedTable>): Promise<Response> {
+  const cfg = readDinerConfig();
+  if (!cfg) return fail(503, COUNTER);
+  const ip = clientIp(req);
+  if (!ip) {
+    logger.error({ route }, 'diner request without x-real-ip; the proxy must set it');
+    return fail(503, COUNTER);
+  }
+  const ipKey = keyed(cfg.secret, 'ip', addressBucket(ip));
+  const codeKey = keyed(cfg.secret, 'code', codeValue);
+  if (wrongTries().blocked(ipKey, codeKey)) return fail(STATUS.DINER_TOO_MANY, DINER_SENTENCES.DINER_TOO_MANY);
+  const existing = readDeviceCookie(req);
+  const device = existing ?? newDeviceCookie();
+  try {
+    const joined = await withDinerPrincipal(cfg.orgId, (tx) => run(tx, { orgId: cfg.orgId, deviceHash: hmacHex(cfg.secret, device), ipHash: hmacHex(cfg.secret, ip) }));
+    return admitted(cfg, joined, device, existing === null);
+  } catch (err) {
+    if (err instanceof DinerRefusal && (err.code === 'DINER_NO_MATCH' || err.code === 'DINER_BAD_INPUT')) wrongTries().record(ipKey, codeKey); // only a WRONG code counts
+    throw err;
+  }
+}
+
+export async function handleJoinCode(req: Request): Promise<Response> {
+  return guarded('join-code', async () => {
+    const body = await readJsonObject(req);
+    if (!body) return fail(400, DINER_SENTENCES.DINER_BAD_INPUT);
+    const code = cleanCode(body.code);
+    return join('join-code', req, code ?? 'not-a-code', async (tx, who) => {
+      return joinTableByCode(tx, who, code);
+    });
+  });
+}
+
+export async function handleJoinQr(req: Request): Promise<Response> {
+  return guarded('join-qr', async () => {
+    const body = await readJsonObject(req);
+    if (!body || typeof body.token !== 'string') return fail(400, DINER_SENTENCES.DINER_BAD_INPUT);
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const payload = verifyJoinToken(body.token, cfg.secret);
+    // A forged or garbled link is a wrong try; a genuine one is limited per table, so one table's diners are not locked out by a stranger's guesses elsewhere.
+    return join('join-qr', req, payload ? `qr:${payload.i}` : 'qr:forged', async (tx, who) => {
+      if (!payload) throw new DinerRefusal('DINER_NO_MATCH', 'forged link', DINER_SENTENCES.DINER_NO_MATCH);
+      if (payload.e * 1000 < Date.now()) throw new DinerRefusal('DINER_ENDED', 'link expired', DINER_SENTENCES.DINER_ENDED);
+      return joinTableByQr(tx, who, payload);
+    });
+  });
+}

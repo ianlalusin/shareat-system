@@ -1412,6 +1412,14 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-681 S3: a server's request to change an org's own table (guest count or package) and the cashier's decision; org-scoped through the session's store.",
   },
+  diner_join_codes: {
+    scope: 'org_column',
+    reason: 'T-721: the live table code of an org’s own dine-in session and its re-issue history; org-scoped, and the public diner role reads it only through the same org policy.',
+  },
+  diner_participants: {
+    scope: 'org_column',
+    reason: 'T-721: the phones (device and address hashes only) that joined an org’s own table; org-scoped like the session they joined.',
+  },
   table_session_lines: {
     scope: 'org_column',
     reason: 'T-523 R5: what an org’s own table session ordered, with kitchen state; org-scoped through the session’s store.',

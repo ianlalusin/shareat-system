@@ -183,6 +183,7 @@ export * from './leave';
 export * from './lobby/checkin';
 export * from './lobby/staff';
 export * from './lobby/purge';
+export * from './diner';
 export * from './lobby/birthday';
 export * from './lobby/claims';
 export { LobbyRefusal, LOBBY_REFUSAL_CODES } from './lobby/refusal';

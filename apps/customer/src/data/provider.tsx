@@ -5,7 +5,9 @@ import { newId } from '@/lib/ids';
 import * as cartOps from '@/lib/cart';
 import type { Cart } from '@/lib/cart';
 import type { CustomerData } from './customer-data';
+import { customerSource } from './customer-source';
 import { createFixtureCustomerData } from './fixture-data';
+import { createHttpCustomerData } from './http-customer-data';
 import { DEMO_STORES, DEMO_TABLES } from './fixtures';
 import type { OrderEvent, TableSession } from './types';
 
@@ -99,8 +101,12 @@ const STATUS_TEXT: Record<OrderEvent['status'], string> = {
 export function CustomerProvider({ children, data: injected }: { children: ReactNode; data?: CustomerData }) {
   // One fixture per page load. The fixture is held in a ref so React strict mode never builds two.
   const fixtureRef = useRef<ReturnType<typeof createFixtureCustomerData> | null>(null);
-  if (!injected && !fixtureRef.current) fixtureRef.current = createFixtureCustomerData();
-  const source: CustomerData = injected ?? fixtureRef.current!; // safe: the line above fills the ref whenever nothing was injected
+  // T-721: production never builds the fixture; the real layer answers "Not available yet" for what C2/C3 have not built.
+  const useFixture = !injected && customerSource() === 'fixture';
+  if (useFixture && !fixtureRef.current) fixtureRef.current = createFixtureCustomerData();
+  const httpRef = useRef<CustomerData | null>(null);
+  if (!injected && !useFixture && !httpRef.current) httpRef.current = createHttpCustomerData(process.env.NEXT_PUBLIC_DINER_BASE ?? '');
+  const source: CustomerData = injected ?? (useFixture ? fixtureRef.current! : httpRef.current!); // safe: each ref is filled by the line above whenever it is chosen
 
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);

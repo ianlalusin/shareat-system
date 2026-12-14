@@ -9,7 +9,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { refuse, type Tx } from '@shareat/db';
-import { acceptBirthday, approveClaim, approvedClaimsForSession, callEntry, claimStatus, declineBirthday, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
+import { acceptBirthday, approveClaim, approvedClaimsForSession, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
 import { errorMessage } from '@/lib/constraint-messages';
@@ -107,8 +107,7 @@ export async function removeEntryAction(input: { storeId: string; entryId: strin
 }
 
 /**
- * T-644 S2 - record that a party sits at a table the cashier has just opened (`stand.opened` is already in the outbox). `joinUrl` is always null: the ERP has no join-link
- * source, so the diner's phone shows the counter message. The body names no store: it is the pairing's (`needsPairing`), and `onlyStoreId` makes another store's entry
+ * T-644 S2 - record that a party sits at a table the cashier has just opened (`stand.opened` is already in the outbox). `joinUrl` is the table's diner join link (T-721) when the diner app is on and the table is already open on the server, else null (the diner's phone then shows the counter message). The body names no store: it is the pairing's (`needsPairing`), and `onlyStoreId` makes another store's entry
  * answer like a ghost id. The stand label is bounded by the domain after the store check.
  */
 export async function seatLobbyEntryAction(input: { entryId: string; sessionId: string; standLabel: string }): Promise<LobbyResult<{ entryId: string }>> {
@@ -119,7 +118,9 @@ export async function seatLobbyEntryAction(input: { entryId: string; sessionId: 
   return atStore(
     {},
     async (tx, actor, storeId) => {
-      const r = await seatEntry(tx, actor, { entryId, sessionId, standLabel, joinUrl: null }, { onlyStoreId: storeId });
+      // T-721 (DEF-1019): the phone's hand-off link is the table's join link when the diner app is on and the table is already open on the server; null otherwise (it never refuses the seat).
+      const joinUrl = await joinUrlForSeat(tx, actor, { storeId, sessionId }, { secret: process.env.DINER_JOIN_SECRET ?? null, baseUrl: process.env.DINER_BASE_URL ?? null });
+      const r = await seatEntry(tx, actor, { entryId, sessionId, standLabel, joinUrl }, { onlyStoreId: storeId });
       return { entryId: r.entryId };
     },
     true,

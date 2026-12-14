@@ -38,6 +38,8 @@ export interface OrdersViewProps {
   unlockHeads?: { onUnlock: (sessionId: string) => void; note: string | null };
   /** T-681 H1: the cashier's correction of a COUNTED table's guests (up or down, with a reason). `note` set (offline): drawn off and says why. Absent: no button. */
   correctHeads?: { onCorrect: (sessionId: string) => void; note: string | null };
+  /** T-721: the "Table code" button of an open dine-in table (the code a diner joins with). `note` set (offline): drawn off and says why. Absent: no button. */
+  tableCode?: { onOpen: (sessionId: string) => void; note: string | null };
 }
 
 // Plain literals: the touch-target census reads them. `min-h-12` is 3rem (POS_TOUCH), `min-h-16` is 4rem; both come from the spacing scale.
@@ -157,9 +159,11 @@ interface PanelProps {
   unlockNote?: string | null;
   onCorrectHeads?: () => void;
   correctNote?: string | null;
+  onTableCode?: () => void;
+  tableCodeNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
@@ -194,6 +198,14 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
             Correct guest count
           </button>
           {correctNote ? <p className="text-xs text-muted">{correctNote}</p> : null}
+        </div>
+      ) : null}
+      {!readOnly && onTableCode && tile.mode === 'dine_in' && tile.paid !== true ? (
+        <div className="mt-2 space-y-2">
+          <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!tableCodeNote} aria-disabled={!!tableCodeNote} onClick={onTableCode}>
+            Table code
+          </button>
+          {tableCodeNote ? <p className="text-xs text-muted">{tableCodeNote}</p> : null}
         </div>
       ) : null}
       {session && !session.loaded ? <p className="mt-4 text-sm text-muted">Loading this table…</p> : null}
@@ -292,6 +304,7 @@ export function OrdersView(p: OrdersViewProps) {
           {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
           {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
           {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}
+          {...(p.tableCode ? { onTableCode: () => p.tableCode!.onOpen(selected.sessionId), tableCodeNote: p.tableCode.note } : {})}
           {...(p.voidTable ? { onVoid: () => p.voidTable!.onVoid(selected.sessionId), voidBlockedNote: p.voidTable.blockedNote } : {})}
         />
       ) : null}
