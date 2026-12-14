@@ -14,6 +14,8 @@ import { addDays, toBusinessDate } from '@shareat/core/datetime';
 import { ACKNOWLEDGEMENT_DAYS, expenseAlertThresholds } from '../findings';
 import { loadRuleBook } from '../business-rules/rules';
 import { refuse } from '../shared/refusal';
+import { assertFieldRules } from '../shared/field-rules-assert';
+import { DAILY_REVIEW_ACK_RULES } from '../field-rules/daily-review';
 
 export type DailyReviewHit = dailyReviewRepo.DailyReviewHit;
 
@@ -125,6 +127,8 @@ export async function acknowledgeDailyHit(
     throw refuse(`acknowledgeDailyHit: ${input.key} is not in the review of ${input.businessDay}.`, 'That line is not in this day’s review, so there is nothing to mark as seen.');
   }
   await authorize(tx, actor, 'view_daily_review', hit.storeId ? { storeId: hit.storeId } : {});
+  // Authorize first, then the note rule (T-440 S9 order); the action cannot know the hit's store, so the server-side assert lives here.
+  assertFieldRules(DAILY_REVIEW_ACK_RULES, { note: input.note ?? null });
   const expiresAt = new Date(Date.now() + ACKNOWLEDGEMENT_DAYS * 86_400_000);
   await findingsRepo.insertAcknowledgement(tx, {
     orgId: actor.orgId,
