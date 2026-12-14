@@ -61,6 +61,8 @@ async function csvFor(actor: Actor, store?: string): Promise<string> {
 }
 const has = (html: string, ...needles: string[]) => needles.forEach((n) => expect(plain(html).includes(n) || html.includes(n), `must show "${n}"`).toBe(true));
 const lacks = (html: string, ...needles: string[]) => needles.forEach((n) => expect(plain(html).includes(n) || html.includes(n), `must NOT show "${n}"`).toBe(false));
+// The page footer prints "Today is <date>." which changes daily; cut it so negative date checks never hit it.
+const pageText = (html: string): string => plain(html).replace(/Today is [^.]*\./, '');
 
 describe('T-507 page: the platform section', () => {
   it('admin sees "Due from delivery platforms" with all four channels, their amounts and the 13,100.00 total', async () => {
@@ -145,7 +147,7 @@ describe('T-507 ruling 3: /sales-days?status=unverified is open + submitted, sto
   };
   it('lists the three open days (03-26, 03-27, 03-28) and none of the verified ones', async () => {
     const w = await world();
-    const html = plain(await daysFor(w.admin, 'unverified'));
+    const html = pageText(await daysFor(w.admin, 'unverified'));
     for (const d of ['2027-03-26', '2027-03-27', '2027-03-28']) expect(html, `must list ${d}`).toContain(day(d));
     for (const d of ['2027-03-25', '2027-03-20', '2027-03-10', '2027-02-20', '2026-12-15']) expect(html, `must NOT list verified ${d}`).not.toContain(day(d));
   });
@@ -170,7 +172,7 @@ describe('DEF-809: /sales-days is gated by submit_sales_day and scoped to the vi
   const daysPage = () => import('../../src/app/sales-days/page');
   const daysFor = async (actor: Actor, search: Record<string, string> = {}) => {
     try {
-      return plain(await render(daysPage, actor, { search }));
+      return pageText(await render(daysPage, actor, { search }));
     } catch (e) {
       return `THROWN ${e instanceof Error ? e.message : String(e)}`;
     }
