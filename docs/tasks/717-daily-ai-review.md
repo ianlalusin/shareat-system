@@ -50,7 +50,7 @@ Each rule: fires on its case, silent on the control, mutant killed. Job: idempot
 S1 schema + rules 1–5 + job (no AI) + page. S2 rules 6–10 + settings screen. S3 AI summary/ranking via AI hub. S4 mail module + email + profile opt-in. Each slice merges on its own.
 
 ## Slice 2 - what was built (2026-12-14, no migration)
-Rules 6-10 and their limits, plus the slice-1 audit's index fix. Bible §13 row 546.
+Rules 6-10 and their limits, plus the slice-1 audit's index fix. Bible §13 row 549.
 | Rule | Reads | Limit (business rule, default; "Daily review" group on /settings/business-rules) |
 |---|---|---|
 | 6 `daily_cash_difference` | `till_count_lines` (moment = close, counted - expected, the shift's business date); `remittance_variances` (signed, its business date) | `daily_review.cash_difference_tolerance` 50.00 pesos; exactly the tolerance is fine |

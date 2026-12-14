@@ -39,7 +39,7 @@ export interface PreflightFacts {
   /** Active tenders with no v1 name. */
   readonly tendersWithoutAlias: number;
   readonly v1Linked: boolean;
-  /** Today is on or before the last day the bridge to v1 runs (2026-12-31). */
+  /** Today is on or before the store's "Last day on v1" (T-724), or the store has none: the bridge to v1 still runs. */
   readonly bridgeDateAllowed: boolean;
   readonly tillsWithLivePairing: number;
   /** Labels of the POS business rules that have no saved row for the organisation. */
@@ -133,7 +133,7 @@ export function evaluatePreflight(f: PreflightFacts): PreflightResult {
 export interface PreflightDeps {
   /** Whether the bridge key-file setting is configured. Yes or no only: the value is never read here. */
   readonly keyFilePresent: () => boolean;
-  /** Tests only: the Manila business date to judge "on or before 2026-12-31" by. */
+  /** Tests only: the Manila business date to judge "on or before the store's last day on v1" by. */
   readonly today?: string;
 }
 
@@ -144,6 +144,7 @@ export async function posPreflight(tx: Tx, actor: Actor, input: { storeId: strin
   if (!(await storesRepo.getById(tx, orgId, storeId))) throw gone(`posPreflight: store ${storeId} not in org`, 'store');
 
   const today = deps.today ?? (await manilaToday(tx));
+  const v1Link = await posV1Repo.getLinkByStore(tx, orgId, storeId);
   const tenders = (await posV1Repo.listTendersByStore(tx, orgId, storeId)).filter((t) => t.isActive);
 
   // The saved rule rows: the registry would answer a default for a missing row, so look at the rows themselves.
@@ -174,8 +175,8 @@ export async function posPreflight(tx: Tx, actor: Actor, input: { storeId: strin
     activeStands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).length,
     hasCashTender: tenders.some((t) => t.kind === 'cash'),
     tendersWithoutAlias: tenders.filter((t) => !t.posV1Alias).length,
-    v1Linked: (await posV1Repo.getLinkByStore(tx, orgId, storeId)) !== undefined,
-    bridgeDateAllowed: v1BridgeDateAllowed(today),
+    v1Linked: v1Link !== undefined,
+    bridgeDateAllowed: v1BridgeDateAllowed(today, v1Link?.v1LastDay ?? null),
     tillsWithLivePairing: await posPreflightRepo.countTillsWithLivePairing(tx, orgId, storeId),
     rulesNotSeeded,
     recordSalePeople: sellers.length,

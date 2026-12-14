@@ -10,7 +10,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * T-531 R5/R7 - Resend a day to v1: rebuilt from the database and rewritten (a full overwrite, so it is idempotent). Capability `approve_pos_correction` (a
- * manager), judged by the domain. A refusal (no key, no v1 name for a tender, a date after 2026-12-31) is 409 with its sentence. Body `{ businessDate }`. Online only.
+ * manager), judged by the domain. A refusal (no key, no v1 name for a tender, a date after the store's last day on v1) is 409 with its sentence. Body `{ businessDate }`. Online only.
  */
 export async function POST(req: Request): Promise<Response> {
   return guarded('day-close-resend-v1', async () => {

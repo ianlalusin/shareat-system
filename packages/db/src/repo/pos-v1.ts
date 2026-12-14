@@ -40,6 +40,8 @@ export interface PosV1StoreLinkRow {
   readonly posTaxType: PosV1TaxType;
   /** T-707: the v1 ERP's own store id, or null (no Grab/Foodpanda pull). */
   readonly v1ErpStoreId: string | null;
+  /** T-724: the last business day the store's sales are copied from / sent to the old POS (`YYYY-MM-DD`), or null (still on v1, no end). */
+  readonly v1LastDay: string | null;
   readonly createdAt: Date;
   readonly createdBy: string;
   readonly updatedAt: Date | null;
@@ -59,6 +61,7 @@ const linkColumns = {
   salesChannelId: posV1StoreLinks.salesChannelId,
   posTaxType: posV1StoreLinks.posTaxType,
   v1ErpStoreId: posV1StoreLinks.v1ErpStoreId,
+  v1LastDay: posV1StoreLinks.v1LastDay,
   createdAt: posV1StoreLinks.createdAt,
   createdBy: posV1StoreLinks.createdBy,
   updatedAt: posV1StoreLinks.updatedAt,
@@ -135,6 +138,7 @@ export interface InsertLinkInput {
   readonly posStoreName: string;
   readonly salesChannelId: string;
   readonly posTaxType: PosV1TaxType;
+  readonly v1LastDay?: string | null;
   readonly createdBy: string;
 }
 
@@ -148,6 +152,8 @@ export interface UpdateLinkInput {
   readonly posStoreName: string;
   readonly salesChannelId: string;
   readonly posTaxType: PosV1TaxType;
+  /** T-724: undefined leaves the saved date alone; null clears it. */
+  readonly v1LastDay?: string | null;
   readonly updatedBy: string;
 }
 

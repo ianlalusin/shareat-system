@@ -2,7 +2,7 @@
  * T-531 R5 - the December bridge to v1 (bible row 436): the PURE builder of the one Firestore document v1's `api/external/sales` reads for a store and a
  * business date. docs/tasks/531-pos-day-close.md R5 and ruling 5.
  *
- * Until 31 Dec 2026 the new POS also writes each closed day into v1 (`stores/{posStoreId}/analytics/{yyyymmdd}`) so Lipa's December books in v1 stay whole.
+ * Until a store's "Last day on v1" (T-724, `pos_v1_store_links.v1_last_day`; null = no end) the new POS also writes each closed day into v1 (`stores/{posStoreId}/analytics/{yyyymmdd}`) so that store's books in v1 stay whole.
  * The document is a FULL overwrite (`merge: false`, v1's own rebuild precedent), built from the Z rows in the database, never from a running counter.
  *
  * Money arrives as decimal text and leaves as a JSON number with at most two decimals made from exact centavos (`Number(centavos) / 100`): v1 stores numbers.
@@ -13,12 +13,10 @@
 import { add, compare, money, toCentavos, type Money } from '@shareat/core/money';
 import { parseBusinessDate } from '@shareat/core/datetime';
 import { refuse } from '../shared/refusal';
+import { isAfterV1LastDay, v1LastDaySentence } from './v1-last-day';
 
 /** The ONLY place v1's trap-word wire keys are written (glossary-trap-names exempts this file alone): they are the real keys v1 reads. */
 export const V1_WIRE_KEYS = { unliGross: 'dineInSalesGross', voidRetainedCash: 'voidCashRetainedTotal' } as const;
-
-/** The last business date the bridge writes (row 436). A later date is refused here, in code. */
-export const V1_BRIDGE_LAST_DATE = '2026-12-31';
 
 export interface V1BridgeTender {
   name: string;
@@ -56,17 +54,19 @@ export interface V1BridgePayload {
 /** v1's own external check of a day's payment methods against its total (PHP 1): a fact about v1, not a business setting. */
 const V1_CHECK_TOLERANCE = money('1');
 
-export const v1BridgeDateAllowed = (businessDate: string): boolean => businessDate <= V1_BRIDGE_LAST_DATE;
+/** T-724: false when the date is after the store's last day on v1 (null = no end, always true). The bridge writes nothing for such a day. */
+export const v1BridgeDateAllowed = (businessDate: string, v1LastDay: string | null): boolean => !isAfterV1LastDay(businessDate, v1LastDay);
 
 /** A JSON number from exact centavos: 239671n -> 2396.71. */
 const num = (m: Money): number => Number(toCentavos(m)) / 100;
 const sum = (xs: Money[]): Money => (xs.length === 0 ? money('0') : add(...xs));
 
-export function buildV1BridgePayload(input: { posStoreId: string; businessDate: string; closes: V1BridgeClose[] }): V1BridgePayload {
-  const { posStoreId, businessDate, closes } = input;
+/** `v1LastDay` is the store's "Last day on v1", or null when it has none: a later business date is refused here, in code. */
+export function buildV1BridgePayload(input: { posStoreId: string; businessDate: string; v1LastDay: string | null; closes: V1BridgeClose[] }): V1BridgePayload {
+  const { posStoreId, businessDate, v1LastDay, closes } = input;
   parseBusinessDate(businessDate);
-  if (!v1BridgeDateAllowed(businessDate)) {
-    throw refuse(`v1 bridge: ${businessDate} is after ${V1_BRIDGE_LAST_DATE}`, `Days after ${V1_BRIDGE_LAST_DATE} are not sent to v1.`);
+  if (v1LastDay !== null && !v1BridgeDateAllowed(businessDate, v1LastDay)) {
+    throw refuse(`v1 bridge: ${businessDate} is after ${v1LastDay}, the store's last day on v1`, v1LastDaySentence(v1LastDay));
   }
 
   const byMethod = new Map<string, Money>();

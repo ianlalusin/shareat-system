@@ -1,0 +1,2390 @@
+{
+ "res": [
+  {
+   "col": "journal",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 2190,
+     "l30": 482,
+     "mn": "2026-08-01",
+     "mx": "2026-12-18"
+    },
+    "Lipa": {
+     "total": 13329,
+     "l30": 1554,
+     "mn": "2026-01-31",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 8799,
+     "l30": 1057,
+     "mn": "2026-01-31",
+     "mx": "2026-12-31"
+    },
+    "Banay": {
+     "total": 3841,
+     "l30": 9,
+     "mn": "2026-06-10",
+     "mx": "2026-11-29"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "itemStockLedger",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 3481,
+     "l30": 366,
+     "mn": "2026-01-23",
+     "mx": "2026-12-13"
+    },
+    "Davao": {
+     "total": 2,
+     "l30": 2,
+     "mn": "2026-12-13",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 12771,
+     "l30": 1594,
+     "mn": "2026-02-04",
+     "mx": "2026-12-14"
+    },
+    "Banay": {
+     "total": 447,
+     "l30": 2,
+     "mn": "2026-07-02",
+     "mx": "2026-11-17"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "inventoryLedger",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 2,
+     "l30": 2,
+     "mn": "2026-12-13",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 4686,
+     "l30": 408,
+     "mn": "2026-01-23",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 11297,
+     "l30": 1476,
+     "mn": "2026-02-04",
+     "mx": "2026-12-14"
+    },
+    "Banay": {
+     "total": 654,
+     "l30": 2,
+     "mn": "2026-06-12",
+     "mx": "2026-11-17"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "meatInventoryLedger",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 69,
+     "l30": 0,
+     "mn": "2026-08-21",
+     "mx": "2026-09-12"
+    },
+    "Lipa": {
+     "total": 2771,
+     "l30": 366,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 972,
+     "l30": 133,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    },
+    "Banay": {
+     "total": 127,
+     "l30": 1,
+     "mn": "2026-06-20",
+     "mx": "2026-11-17"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "expenses",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 1989,
+     "l30": 3,
+     "mn": "2026-06-10",
+     "mx": "2026-11-17"
+    },
+    "Davao": {
+     "total": 1495,
+     "l30": 353,
+     "mn": "2026-08-16",
+     "mx": "2026-12-18"
+    },
+    "Lipa": {
+     "total": 6283,
+     "l30": 800,
+     "mn": "2026-01-31",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 4605,
+     "l30": 561,
+     "mn": "2026-01-31",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "inventoryUsageRecords",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 190,
+     "l30": 0,
+     "mn": "2026-06-12",
+     "mx": "2026-10-06"
+    },
+    "Malvar": {
+     "total": 3270,
+     "l30": 218,
+     "mn": "2026-01-23",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 6642,
+     "l30": 937,
+     "mn": "2026-02-04",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "meatUsageRecords",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 43,
+     "l30": 0,
+     "mn": "2026-06-26",
+     "mx": "2026-10-06"
+    },
+    "Davao": {
+     "total": 28,
+     "l30": 0,
+     "mn": "2026-08-21",
+     "mx": "2026-09-12"
+    },
+    "Lipa": {
+     "total": 1127,
+     "l30": 186,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 1037,
+     "l30": 135,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "checklistReports",
+   "f": "dayKey",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 1,
+     "l30": 1,
+     "mn": "2026-12-13",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 2066,
+     "l30": 298,
+     "mn": "2026-04-02",
+     "mx": "2026-12-14"
+    },
+    "Malvar": {
+     "total": 2056,
+     "l30": 293,
+     "mn": "2026-04-29",
+     "mx": "2026-12-14"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "receipts",
+   "f": "receiptDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 537,
+     "l30": 0,
+     "mn": "2026-06-09",
+     "mx": "2026-11-17"
+    },
+    "Lipa": {
+     "total": 1418,
+     "l30": 0,
+     "mn": "2026-05-01",
+     "mx": "2026-12-14"
+    },
+    "Davao": {
+     "total": 1001,
+     "l30": 0,
+     "mn": "2026-08-16",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 503,
+     "l30": 0,
+     "mn": "2026-04-30",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "attendanceSessions",
+   "f": "sessionDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 107,
+     "l30": 0,
+     "mn": "2026-08-14",
+     "mx": "2026-11-04"
+    },
+    "Lipa": {
+     "total": 2135,
+     "l30": 437,
+     "mn": "2026-08-01",
+     "mx": "2026-12-14"
+    },
+    "Malvar": {
+     "total": 687,
+     "l30": 173,
+     "mn": "2026-08-01",
+     "mx": "2026-12-14"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "salaryAdvances",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 289,
+     "l30": 42,
+     "mn": "2026-05-01",
+     "mx": "2026-12-11"
+    },
+    "Banay": {
+     "total": 17,
+     "l30": 0,
+     "mn": "2026-06-16",
+     "mx": "2026-07-25"
+    },
+    "Lipa": {
+     "total": 1234,
+     "l30": 147,
+     "mn": "2026-05-01",
+     "mx": "2026-12-11"
+    },
+    "Davao": {
+     "total": 42,
+     "l30": 8,
+     "mn": "2026-08-01",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "channelSettlements",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 502,
+     "l30": 0,
+     "mn": "2026-06-15",
+     "mx": "2026-10-29"
+    },
+    "Malvar": {
+     "total": 532,
+     "l30": 53,
+     "mn": "2026-06-01",
+     "mx": "2026-11-30"
+    },
+    "Lipa": {
+     "total": 600,
+     "l30": 90,
+     "mn": "2026-05-09",
+     "mx": "2026-12-07"
+    },
+    "Davao": {
+     "total": 31,
+     "l30": 12,
+     "mn": "2026-10-23",
+     "mx": "2026-11-22"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "arTransactions",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 447,
+     "l30": 61,
+     "mn": "2026-05-01",
+     "mx": "2026-12-12"
+    },
+    "Banay": {
+     "total": 267,
+     "l30": 0,
+     "mn": "2026-06-15",
+     "mx": "2026-10-30"
+    },
+    "Davao": {
+     "total": 145,
+     "l30": 31,
+     "mn": "2026-08-16",
+     "mx": "2026-12-12"
+    },
+    "Lipa": {
+     "total": 629,
+     "l30": 68,
+     "mn": "2026-05-01",
+     "mx": "2026-12-12"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "arCollections",
+   "f": "collectionDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 417,
+     "l30": 36,
+     "mn": "2026-05-04",
+     "mx": "2026-12-03"
+    },
+    "Banay": {
+     "total": 258,
+     "l30": 0,
+     "mn": "2026-06-15",
+     "mx": "2026-10-29"
+    },
+    "Malvar": {
+     "total": 365,
+     "l30": 32,
+     "mn": "2026-05-03",
+     "mx": "2026-11-29"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "stockTransfers",
+   "f": "transferDate",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 1296,
+     "l30": 62,
+     "mn": "2026-06-23",
+     "mx": "2026-12-14"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "transfers",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 454,
+     "l30": 57,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    },
+    "Banay": {
+     "total": 62,
+     "l30": 1,
+     "mn": "2026-06-17",
+     "mx": "2026-11-29"
+    },
+    "Malvar": {
+     "total": 425,
+     "l30": 48,
+     "mn": "2026-05-01",
+     "mx": "2026-12-07"
+    },
+    "Davao": {
+     "total": 28,
+     "l30": 0,
+     "mn": "2026-08-16",
+     "mx": "2026-11-03"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "deliveries",
+   "f": "deliveryDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 19,
+     "l30": 1,
+     "mn": "2026-08-16",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 704,
+     "l30": 113,
+     "mn": "2026-05-02",
+     "mx": "2026-12-14"
+    },
+    "Malvar": {
+     "total": 216,
+     "l30": 22,
+     "mn": "2026-05-01",
+     "mx": "2026-12-11"
+    },
+    "Banay": {
+     "total": 52,
+     "l30": 1,
+     "mn": "2026-06-12",
+     "mx": "2026-11-17"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "oilDays",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 189,
+     "l30": 30,
+     "mn": "2026-06-08",
+     "mx": "2026-12-13"
+    },
+    "Banay": {
+     "total": 40,
+     "l30": 0,
+     "mn": "2026-06-11",
+     "mx": "2026-07-21"
+    },
+    "Davao": {
+     "total": 195,
+     "l30": 30,
+     "mn": "2026-06-02",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 195,
+     "l30": 30,
+     "mn": "2026-06-02",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 195,
+     "l30": 30,
+     "mn": "2026-06-02",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "salesDays",
+   "f": "_id",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 138,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 225,
+     "l30": 30,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 116,
+     "l30": 29,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 227,
+     "l30": 30,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "salesDaysArchive",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 33,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 23,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 14,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 6,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "dailySummary",
+   "f": "businessDate",
+   "per": {
+    "Banay": {
+     "total": 195,
+     "l30": 30,
+     "mn": "2026-06-02",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 231,
+     "l30": 30,
+     "mn": "2026-01-31",
+     "mx": "2026-12-13"
+    },
+    "Davao": {
+     "total": 196,
+     "l30": 31,
+     "mn": "2026-06-02",
+     "mx": "2026-12-18"
+    },
+    "PG": {
+     "total": 190,
+     "l30": 30,
+     "mn": "2026-06-07",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 232,
+     "l30": 31,
+     "mn": "2026-01-31",
+     "mx": "2026-12-31"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "wastages",
+   "f": "wastageDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 10,
+     "l30": 2,
+     "mn": "2026-06-20",
+     "mx": "2026-12-12"
+    },
+    "Banay": {
+     "total": 14,
+     "l30": 1,
+     "mn": "2026-05-09",
+     "mx": "2026-11-14"
+    },
+    "Lipa": {
+     "total": 30,
+     "l30": 7,
+     "mn": "2026-06-23",
+     "mx": "2026-12-11"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "stockCounts",
+   "f": "dayKey",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 54,
+     "l30": 24,
+     "mn": "2026-06-25",
+     "mx": "2026-12-14"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "breakLogs",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 521,
+     "l30": 127,
+     "mn": "2026-09-03",
+     "mx": "2026-12-14"
+    },
+    "Lipa": {
+     "total": 4,
+     "l30": 3,
+     "mn": "2026-08-13",
+     "mx": "2026-11-23"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "overtimeRecords",
+   "f": "overtimeDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 354,
+     "l30": 92,
+     "mn": "2026-08-01",
+     "mx": "2026-12-14"
+    },
+    "Malvar": {
+     "total": 145,
+     "l30": 21,
+     "mn": "2026-04-01",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "branchOrders",
+   "f": "createdAt",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 66,
+     "l30": 2,
+     "mn": "2026-06-12",
+     "mx": "2026-11-19"
+    },
+    "Lipa": {
+     "total": 141,
+     "l30": 12,
+     "mn": "2026-06-04",
+     "mx": "2026-12-11"
+    },
+    "Malvar": {
+     "total": 73,
+     "l30": 9,
+     "mn": "2026-06-04",
+     "mx": "2026-12-11"
+    },
+    "PG": {
+     "total": 1,
+     "l30": 1,
+     "mn": "2026-12-05",
+     "mx": "2026-12-05"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "productionRecords",
+   "f": "productionDate",
+   "per": {
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 360,
+     "l30": 37,
+     "mn": "2026-05-01",
+     "mx": "2026-12-11"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "cashRequests",
+   "f": "dayKey",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 83,
+     "l30": 7,
+     "mn": "2026-05-06",
+     "mx": "2026-12-11"
+    },
+    "Banay": {
+     "total": 2,
+     "l30": 0,
+     "mn": "2026-06-13",
+     "mx": "2026-06-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "loans",
+   "f": "startDate",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 3,
+     "l30": 0,
+     "mn": "2026-05-11",
+     "mx": "2026-10-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "loanLedger",
+   "f": "businessDate",
+   "per": {
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "remittanceDiscrepancies",
+   "f": "salesDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 1,
+     "l30": 0,
+     "mn": "2026-04-08",
+     "mx": "2026-04-08"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "reimbursementPayouts",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "settlementBatches",
+   "f": "createdAt",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 42,
+     "l30": 13,
+     "mn": "2026-07-24",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 38,
+     "l30": 8,
+     "mn": "2026-07-24",
+     "mx": "2026-12-13"
+    },
+    "Banay": {
+     "total": 27,
+     "l30": 0,
+     "mn": "2026-07-25",
+     "mx": "2026-11-03"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "slicerPayments",
+   "f": "startDate",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 8,
+     "l30": 0,
+     "mn": "2026-08-01",
+     "mx": "2026-11-16"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "payrollStaffPayouts",
+   "f": "payoutDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "payrollPeriods",
+   "f": "periodStart",
+   "per": {
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 1,
+     "l30": 0,
+     "mn": "2026-05-16",
+     "mx": "2026-05-16"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "payrollAdjustments",
+   "f": "periodStart",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 3,
+     "l30": 0,
+     "mn": "2026-07-16",
+     "mx": "2026-08-01"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "staffInfractions",
+   "f": "incidentDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 2,
+     "l30": 0,
+     "mn": "2026-08-15",
+     "mx": "2026-08-15"
+    },
+    "Malvar": {
+     "total": 79,
+     "l30": 5,
+     "mn": "2026-05-29",
+     "mx": "2026-12-10"
+    },
+    "Lipa": {
+     "total": 87,
+     "l30": 5,
+     "mn": "2026-03-28",
+     "mx": "2026-12-05"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "absenteeRecords",
+   "f": "absenceDate",
+   "per": {
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 15,
+     "l30": 1,
+     "mn": "2026-08-02",
+     "mx": "2026-11-17"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "recurringExpenseRecords",
+   "f": "dueDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 134,
+     "l30": 8,
+     "mn": "2026-04-20",
+     "mx": "2026-12-12"
+    },
+    "Davao": {
+     "total": 3,
+     "l30": 2,
+     "mn": "2026-08-15",
+     "mx": "2026-12-18"
+    },
+    "Banay": {
+     "total": 8,
+     "l30": 1,
+     "mn": "2026-07-31",
+     "mx": "2026-11-30"
+    },
+    "Malvar": {
+     "total": 71,
+     "l30": 3,
+     "mn": "2026-05-15",
+     "mx": "2026-11-30"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "paymentsIndex",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 67,
+     "l30": 10,
+     "mn": "2026-05-27",
+     "mx": "2026-12-04"
+    },
+    "Malvar": {
+     "total": 11,
+     "l30": 1,
+     "mn": "2026-05-12",
+     "mx": "2026-11-29"
+    },
+    "Banay": {
+     "total": 2,
+     "l30": 1,
+     "mn": "2026-10-13",
+     "mx": "2026-11-29"
+    },
+    "Davao": {
+     "total": 11,
+     "l30": 0,
+     "mn": "2026-08-19",
+     "mx": "2026-08-28"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "assetLedger",
+   "f": "businessDate",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "cashLedger",
+   "f": "businessDate",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "equityLedger",
+   "f": "businessDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "liabilityLedger",
+   "f": "businessDate",
+   "per": {
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "apLedger",
+   "f": "entryDate",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "arLedger",
+   "f": "entryDate",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "supplierReturns",
+   "f": "createdAt",
+   "per": {
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 3,
+     "l30": 0,
+     "mn": "2026-10-01",
+     "mx": "2026-10-15"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "countSessions",
+   "f": "createdAt",
+   "per": {
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "managerDailyReports",
+   "f": "dayKey",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 4,
+     "l30": 0,
+     "mn": "2026-08-24",
+     "mx": "2026-09-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "posPulls",
+   "f": "date",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 58,
+     "l30": 1,
+     "mn": "2026-09-01",
+     "mx": "2026-11-19"
+    },
+    "Malvar": {
+     "total": 103,
+     "l30": 30,
+     "mn": "2026-08-31",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 105,
+     "l30": 30,
+     "mn": "2026-08-31",
+     "mx": "2026-12-13"
+    },
+    "Davao": {
+     "total": 106,
+     "l30": 30,
+     "mn": "2026-08-28",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "prepaidItems",
+   "f": "coverageStartDate",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 5,
+     "l30": 0,
+     "mn": "2026-01-01",
+     "mx": "2026-06-10"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "assets",
+   "f": "purchaseDate",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 31,
+     "l30": 4,
+     "mn": "2023-02-01",
+     "mx": "2026-12-12"
+    },
+    "Malvar": {
+     "total": 28,
+     "l30": 0,
+     "mn": "2024-11-01",
+     "mx": "2026-08-13"
+    },
+    "Davao": {
+     "total": 2,
+     "l30": 0,
+     "mn": "2026-08-25",
+     "mx": "2026-09-24"
+    },
+    "Banay": {
+     "total": 10,
+     "l30": 0,
+     "mn": "2026-06-14",
+     "mx": "2026-09-20"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "reconciliationLogs",
+   "f": "date",
+   "per": {
+    "Malvar": {
+     "total": 107,
+     "l30": 31,
+     "mn": "2026-06-11",
+     "mx": "2026-12-14"
+    },
+    "Lipa": {
+     "total": 109,
+     "l30": 31,
+     "mn": "2026-06-11",
+     "mx": "2026-12-14"
+    },
+    "PG": {
+     "total": 106,
+     "l30": 31,
+     "mn": "2026-06-26",
+     "mx": "2026-12-14"
+    },
+    "Davao": {
+     "total": 106,
+     "l30": 31,
+     "mn": "2026-06-26",
+     "mx": "2026-12-14"
+    },
+    "Banay": {
+     "total": 106,
+     "l30": 31,
+     "mn": "2026-06-26",
+     "mx": "2026-12-14"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "salaryAdvanceStaffBalances",
+   "f": "lastTxAt",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 15,
+     "l30": 8,
+     "mn": "2026-06-02",
+     "mx": "2026-12-11"
+    },
+    "Banay": {
+     "total": 4,
+     "l30": 0,
+     "mn": "2026-06-17",
+     "mx": "2026-07-25"
+    },
+    "Davao": {
+     "total": 7,
+     "l30": 7,
+     "mn": "2026-11-14",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 33,
+     "l30": 22,
+     "mn": "2026-05-04",
+     "mx": "2026-12-11"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "activityLog",
+   "f": "createdAt",
+   "per": {
+    "PG": {
+     "total": 10,
+     "l30": 10,
+     "mn": "2026-12-06",
+     "mx": "2026-12-06"
+    },
+    "Banay": {
+     "total": 1858,
+     "l30": 2,
+     "mn": "2026-06-12",
+     "mx": "2026-11-29"
+    },
+    "Davao": {
+     "total": 2915,
+     "l30": 653,
+     "mn": "2026-08-01",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 10434,
+     "l30": 1001,
+     "mn": "2026-04-21",
+     "mx": "2026-12-14"
+    },
+    "Lipa": {
+     "total": 16645,
+     "l30": 1772,
+     "mn": "2026-04-21",
+     "mx": "2026-12-14"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "channelSettlements",
+   "f": "createdAt",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Lipa": {
+     "total": 600,
+     "l30": 70,
+     "mn": "2026-06-09",
+     "mx": "2026-12-13"
+    },
+    "Davao": {
+     "total": 31,
+     "l30": 0,
+     "mn": "2026-11-30",
+     "mx": "2026-11-30"
+    },
+    "Malvar": {
+     "total": 532,
+     "l30": 97,
+     "mn": "2026-06-09",
+     "mx": "2026-12-13"
+    },
+    "Banay": {
+     "total": 502,
+     "l30": 0,
+     "mn": "2026-07-04",
+     "mx": "2026-11-03"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "inventoryUsageDailySnapshot",
+   "f": "dayKey",
+   "per": {
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Banay": {
+     "total": 4,
+     "l30": 0,
+     "mn": "2026-06-12",
+     "mx": "2026-09-17"
+    },
+    "Malvar": {
+     "total": 207,
+     "l30": 28,
+     "mn": "2026-01-23",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 218,
+     "l30": 30,
+     "mn": "2026-02-04",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "meatUsageDailySnapshot",
+   "f": "dayKey",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Davao": {
+     "total": 9,
+     "l30": 0,
+     "mn": "2026-08-21",
+     "mx": "2026-09-12"
+    },
+    "Malvar": {
+     "total": 190,
+     "l30": 25,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 204,
+     "l30": 29,
+     "mn": "2026-05-01",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "settlementReviewQueue",
+   "f": "createdAt",
+   "per": {
+    "Davao": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "Malvar": {
+     "total": 69,
+     "l30": 0,
+     "mn": "2026-08-05",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 27,
+     "l30": 0,
+     "mn": "2026-08-08",
+     "mx": "2026-12-13"
+    },
+    "Banay": {
+     "total": 15,
+     "l30": 0,
+     "mn": "2026-08-02",
+     "mx": "2026-11-03"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  },
+  {
+   "col": "dailyInsights",
+   "f": "dayKey",
+   "per": {
+    "Banay": {
+     "total": 0,
+     "l30": 0,
+     "mn": null,
+     "mx": null
+    },
+    "PG": {
+     "total": 189,
+     "l30": 30,
+     "mn": "2026-06-08",
+     "mx": "2026-12-13"
+    },
+    "Malvar": {
+     "total": 198,
+     "l30": 30,
+     "mn": "2026-05-30",
+     "mx": "2026-12-13"
+    },
+    "Lipa": {
+     "total": 198,
+     "l30": 30,
+     "mn": "2026-05-30",
+     "mx": "2026-12-13"
+    },
+    "Davao": {
+     "total": 195,
+     "l30": 30,
+     "mn": "2026-06-02",
+     "mx": "2026-12-13"
+    }
+   },
+   "last30": 0,
+   "min": null,
+   "max": null
+  }
+ ],
+ "supplierPayments": {
+  "Lipa": 67,
+  "Malvar": 11,
+  "Davao": 11,
+  "PG": 0,
+  "Banay": 2
+ }
+}

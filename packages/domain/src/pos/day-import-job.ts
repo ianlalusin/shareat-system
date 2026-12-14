@@ -19,8 +19,8 @@
  *    "not configured" stops the org (one line).
  *  - Not a failure: a closed day (notice, retried every morning until it ages out of the window) and a pile of unverified drafts
  *    (notice). A gap beyond the 7-day window IS said, as a failure (a notice on the org's first-ever run).
- *  - T-551 (row 452 b): the v1 day feed ends on `V1_DAY_FEED_LAST_DATE`. The last date imported is `min(yesterday, that)`, and the
- *    gap notice never counts a later date, so after the window passes 31 Dec a run has nothing to do and says so cleanly.
+ *  - T-724 (supersedes T-551's fixed 2026-12-31): the v1 day feed ends on the STORE's "Last day on v1" (`pos_v1_store_links.v1_last_day`; null = no end). For each
+ *    store the last date imported is `min(yesterday, that)`, and the gap notice never counts a later date, so once a store's window passes its last day a run has nothing to do for it.
  *  - T-533: a store whose new-POS switch is LIVE owns every date from `live_from` on (the 0247 trigger refuses a v1 feed day there). Those dates are SKIPPED here,
  *    counted as skipped and never failed, and POS is not asked; a roll-back (`setStorePosMode`) makes them importable again. The trigger stays as the backstop.
  *  - A dry run fetches and imports inside a rolled-back transaction, skips the recheck, and writes no `scheduler_runs` row.
@@ -31,7 +31,7 @@ import { toBusinessDate } from '@shareat/core';
 import { addDays as addBusinessDays, parseBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import { runJobForOrg, listOrgsToRun, type JobOutcome } from '../scheduler';
-import { importSalesDay, V1_DAY_FEED_LAST_DATE, type ImportFetchers, type ImportSalesDayOutcome } from '../sales-days/import';
+import { importSalesDay, type ImportFetchers, type ImportSalesDayOutcome } from '../sales-days/import';
 import { safeHumanDate, SalesDayBlockedError } from '../sales-days/create-block';
 import { recheckRecentDays } from './v1-recheck';
 import { PosNotConfiguredError, PosUnreachableError } from './v1-feed';
@@ -176,8 +176,6 @@ async function importForOrg(
 
   const yesterday = addDays(today, -1);
   const capStart = addDays(yesterday, -(CATCH_UP_DAYS - 1));
-  // T-551 (row 452 b): the v1 day feed ends on 2026-12-31. Nothing after it is imported, and no later date is ever called missing.
-  const lastDate = yesterday.localeCompare(V1_DAY_FEED_LAST_DATE) > 0 ? V1_DAY_FEED_LAST_DATE : yesterday;
   const prevRunDate = prevRunAt ? toBusinessDate(prevRunAt) : null;
   const prevCleanDate = prevRunAt && prevRunOk ? prevRunDate : null;
 
@@ -195,6 +193,8 @@ async function importForOrg(
     });
     const actor: Actor = { personId: link.updatedBy ?? link.createdBy, orgId: org.id };
     const linkDate = toBusinessDate(link.createdAt);
+    // T-724: this store's feed ends on its own "Last day on v1" (null = no end). Nothing after it is imported, and no later date is ever called missing.
+    const lastDate = link.v1LastDay !== null && yesterday.localeCompare(link.v1LastDay) > 0 ? link.v1LastDay : yesterday;
     // T-533: the first date the new POS owns for this store, or null (off, test, or no switch row yet).
     const posStore = await withOrgPrincipal(org.id, (tx) => posV2Repo.getPosStore(tx, org.id, link.storeId));
     const liveFrom = posStore?.mode === 'live' ? posStore.liveFrom : null;
@@ -206,7 +206,7 @@ async function importForOrg(
     const gapFrom = prevCleanDate && prevCleanDate.localeCompare(linkDate) > 0 ? prevCleanDate : linkDate;
     if (gapFrom.localeCompare(capStart) < 0) {
       const dayBeforeWindow = addDays(capStart, -1);
-      const feedEnd = dayBeforeWindow.localeCompare(V1_DAY_FEED_LAST_DATE) > 0 ? V1_DAY_FEED_LAST_DATE : dayBeforeWindow;
+      const feedEnd = link.v1LastDay !== null && dayBeforeWindow.localeCompare(link.v1LastDay) > 0 ? link.v1LastDay : dayBeforeWindow;
       // A date the new POS owns is never "missing" from the v1 feed.
       const gapEnd = liveFrom && addDays(liveFrom, -1).localeCompare(feedEnd) < 0 ? addDays(liveFrom, -1) : feedEnd;
       const have = await withOrgPrincipal(org.id, (tx) => salesDaysRepo.datesWithAnyDay(tx, org.id, link.storeId, gapFrom, gapEnd));

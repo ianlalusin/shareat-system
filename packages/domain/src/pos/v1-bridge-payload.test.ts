@@ -1,10 +1,9 @@
 /**
- * T-531 R5 (TESTER) - the pure builder of the December bridge document (row 436). docs/tasks/531-pos-day-close.md R5, R8 "Bridge".
+ * T-531 R5 (TESTER) - the pure builder of the bridge document (row 436; T-724: ends at the store's "Last day on v1"). docs/tasks/531-pos-day-close.md R5, R8 "Bridge".
  * No database, no Firestore: the builder turns the Zs of one business date into the ONE document v1's `api/external/sales` reads.
  *
  * ASSUMED API (packages/domain/src/pos/v1-bridge-payload.ts):
- *   V1_BRIDGE_LAST_DATE = '2026-12-31'
- *   buildV1BridgePayload({ posStoreId, businessDate, closes: [{ receiptCount, grossTotal, discountTotal, unliSales, heads, packageSessions,
+ *   buildV1BridgePayload({ posStoreId, businessDate, v1LastDay: string | null (T-724), closes: [{ receiptCount, grossTotal, discountTotal, unliSales, heads, packageSessions,
  *                          tenders: [{ name, kind: 'cash' | 'wallet', v1Alias: string | null, amount }] }] })
  *       -> { path: 'stores/<posStoreId>/analytics/<yyyymmdd>', merge: false, data: { payments, sales, guests } }
  *   Money arrives as decimal strings and leaves as JSON numbers (v1 reads numbers; R5 does not say, hand-back Q7). Cash is keyed 'cash' (R5), every other
@@ -18,14 +17,14 @@ import { V1_WIRE_KEYS } from './v1-bridge-payload';
 type Tender = { name: string; kind: 'cash' | 'wallet'; v1Alias: string | null; amount: string };
 type Close = { receiptCount: number; grossTotal: string; discountTotal: string; unliSales: string; heads: number; packageSessions: number; tenders: Tender[] };
 type Built = { path: string; merge: boolean; data: Record<string, unknown> };
-type Mod = { buildV1BridgePayload: (i: { posStoreId: string; businessDate: string; closes: Close[] }) => Built; V1_BRIDGE_LAST_DATE: string };
+type Mod = { buildV1BridgePayload: (i: { posStoreId: string; businessDate: string; v1LastDay: string | null; closes: Close[] }) => Built };
 
 async function mod(): Promise<Mod> {
   const m = (await import(/* @vite-ignore */ './v1-bridge-payload').catch(() => null)) as Mod | null;
   if (!m || typeof m.buildV1BridgePayload !== 'function') throw new Error('MISSING EXPORT: packages/domain/src/pos/v1-bridge-payload.ts does not export buildV1BridgePayload (T-531 not built).');
   return m;
 }
-const build = async (businessDate: string, closes: Close[], posStoreId = 'lipa-v1') => (await mod()).buildV1BridgePayload({ posStoreId, businessDate, closes });
+const build = async (businessDate: string, closes: Close[], posStoreId = 'lipa-v1', v1LastDay: string | null = null) => (await mod()).buildV1BridgePayload({ posStoreId, businessDate, v1LastDay, closes });
 async function refusal(p: Promise<unknown>) {
   const err = await p.then(() => null, (e: unknown) => e);
   expect(err, 'expected a refusal, got success').not.toBeNull();
@@ -114,10 +113,20 @@ describe('R5 - the refusals', () => {
     await expect(build('2026-11-02', [standard()])).resolves.toBeDefined();
   });
 
-  it('a business date after 2026-12-31 is refused IN CODE; the 31st itself is written', async () => {
-    expect((await mod()).V1_BRIDGE_LAST_DATE).toBe('2026-12-31');
-    await expect(build('2026-12-31', [standard()])).resolves.toBeDefined();
-    await refusal(build('2027-01-01', [standard()]));
-    await refusal(build('2027-03-15', [standard()]));
+  it('a business date after the store\'s last day on v1 is refused IN CODE, naming that date; the last day itself is written', async () => {
+    await expect(build('2026-12-31', [standard()], 'lipa-v1', '2026-12-31')).resolves.toBeDefined();
+    const said = await refusal(build('2027-01-01', [standard()], 'lipa-v1', '2026-12-31'));
+    expect(said).toContain('2026');
+    await refusal(build('2027-03-15', [standard()], 'lipa-v1', '2026-12-31'));
+  });
+
+  it('a store with NO last day on v1 has no end: any date is written (kills: a hard-coded 2026-12-31)', async () => {
+    await expect(build('2027-01-01', [standard()])).resolves.toBeDefined();
+    await expect(build('2027-03-15', [standard()], 'lipa-v1', null)).resolves.toBeDefined();
+  });
+
+  it('two stores with different last days are independent', async () => {
+    await expect(build('2027-02-01', [standard()], 'lipa-v1', '2027-01-31').then(() => 'written', () => 'refused')).resolves.toBe('refused');
+    await expect(build('2027-02-01', [standard()], 'malvar-v1', null)).resolves.toBeDefined();
   });
 });
