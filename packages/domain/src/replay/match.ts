@@ -37,9 +37,3 @@ export async function loadCellRecords(
   const links = await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: [input.kind], storeIds: [input.storeId], from: input.businessDate, to: input.businessDate });
   return links.filter((l) => l.state === 'refused' || l.reason !== null).map((l) => ({ v1Path: l.v1Path, state: l.state, reason: l.reason }));
 }
-
-/** The stores the replay can read: the live POS-linked stores that carry a v1 ERP store id. Gated like the match. */
-export async function listReplayStores(tx: Tx, actor: Actor): Promise<{ storeId: string; name: string }[]> {
-  await authorize(tx, actor, 'run_legacy_replay');
-  return (await posV1Repo.listLiveLinks(tx, actor.orgId)).filter((l) => l.v1ErpStoreId !== null).map((l) => ({ storeId: l.storeId, name: l.storeName }));
-}

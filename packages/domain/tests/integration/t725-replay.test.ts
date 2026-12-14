@@ -3,7 +3,7 @@
  * The v1 reader is injected: nothing here touches Firestore.
  *
  * Every leg names the mutant it kills:
- *  L1 capability ......... mutant: authorize('run_legacy_replay') removed from replayRun / wipeReplay / loadMatch / listReplayStores (a manager gets in)
+ *  L1 capability ......... mutant: authorize('run_legacy_replay') removed from replayRun / wipeReplay / loadMatch (a manager gets in)
  *  L2 the actor .......... mutant: the actor given the admin role (would change who counts as the organisation's administrator), or its store scope not topped up, or a second actor per run
  *  L2b actor identity .... mutant: the actor found by display name again (a renamed person becomes it), the stored id not reused, or a run / wipe allowed while the actor has a PIN, login, live session or is not active
  *  L3 refusals end to end  mutant: a refused record writes no link, or a half-made day survives, or a voided / no-home / unknown-field v1 day lands
@@ -22,7 +22,7 @@ import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { insertDerivedSalesDayRow, seedTestTenders, stubFetchers } from './_fixtures/pos-day';
 import { RefusalError } from '../../src/shared/refusal';
-import { ensureReplayActor, listReplayStores, livePorts, loadMatch, replayRun, wipeReplay, REPLAY_ACTOR_NAME, type V1Doc } from '../../src/replay';
+import { ensureReplayActor, livePorts, loadMatch, replayRun, wipeReplay, REPLAY_ACTOR_NAME, type V1Doc } from '../../src/replay';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -69,11 +69,8 @@ describe('T-725 L1 capability: only an admin runs, wipes or reads the replay', (
     await expect(replayRun(input(w, { operatorId: w.managerId }), ports)).rejects.toThrow();
     await expect(wipeReplay(input(w, { operatorId: w.managerId }), ports)).rejects.toThrow();
     await expect(withOrgPrincipal(w.orgId, (tx) => loadMatch(tx, { orgId: w.orgId, personId: w.managerId }, { from: '2026-12-01', to: '2026-12-31' }))).rejects.toThrow();
-    await expect(withOrgPrincipal(w.orgId, (tx) => listReplayStores(tx, { orgId: w.orgId, personId: w.managerId }))).rejects.toThrow();
     const r = await replayRun(input(w), ports);
     expect(r.status).toBe('succeeded');
-    const stores = await withOrgPrincipal(w.orgId, (tx) => listReplayStores(tx, { orgId: w.orgId, personId: w.adminId }));
-    expect(stores.map((s) => s.name)).toEqual(['Lipa']);
   });
 });
 
