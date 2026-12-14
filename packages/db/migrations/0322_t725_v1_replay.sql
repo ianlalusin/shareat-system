@@ -1,4 +1,4 @@
--- 0322 - T-725 R0: the v1 -> v2 replay harness - its runs and its link table, and the capability run_v1_replay.
+-- 0322 - T-725 R0: the v1 -> v2 replay harness - its runs and its link table, and the capability run_legacy_replay.
 -- Spec: docs/tasks/725-replay-harness.md. Hand-authored per ADR-012 s5.
 -- Journal idx 322; `when` = 0320's (1813721507084) + 2 x 86400000 = 1813894307084. 0321 is T-724's (pos_v1_store_links.v1_last_day, PR #499): this file does not depend on it.
 -- NUMBER MAY BE RENUMBERED AT MERGE: the capability list inside log_break_glass_approval below is restated from 0320's; whichever migration merges last must carry every
@@ -8,7 +8,7 @@
 --   v1_replay_runs   one row per replay or wipe command (who, kinds, stores, dates, mode, status, counts).
 --   v1_replay_links  one row per v1 record the replay judged: landed (the v2 document it made, polymorphic v2_table + v2_id, no FK) or refused (a plain reason).
 --                    UNIQUE (org_id, kind, v1_path). v1_amount is the record's money in v1 (pesos, two decimals) for the match report.
---   log_break_glass_approval is re-created with run_v1_replay in its list; body identical to 0320 otherwise.
+--   log_break_glass_approval is re-created with run_legacy_replay in its list; body identical to 0320 otherwise.
 -- GRANTS: shareat_app: runs SELECT, INSERT, UPDATE (the run is finished in place); links SELECT, INSERT, UPDATE (a refused record is judged again, a landed one is
 --   flagged changed) and DELETE (a wipe clears the links it owns). RLS same-org, FORCED, on both.
 -- LOCK BUDGET: lock_timeout 5s first; two new, empty tables; no existing table is rewritten.
@@ -89,7 +89,7 @@ GRANT SELECT, INSERT, UPDATE ON "v1_replay_runs" TO "shareat_app";
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "v1_replay_links" TO "shareat_app";
 --> statement-breakpoint
--- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-725 adds run_v1_replay. Body identical to 0320 otherwise (grants survive CREATE OR REPLACE).
+-- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-725 adds run_legacy_replay. Body identical to 0320 otherwise (grants survive CREATE OR REPLACE).
 CREATE OR REPLACE FUNCTION "log_break_glass_approval"("p_person" uuid, "p_capability" text, "p_store" uuid) RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -153,7 +153,7 @@ BEGIN
 		'manage_social_channels', 'reply_social_messages',
 		'record_salary_advance',
 		'manage_licensee_agreements', 'view_daily_review',
-		'run_v1_replay'])) THEN
+		'run_legacy_replay'])) THEN
 		RAISE EXCEPTION 'That is not a known capability, so no approval was logged.' USING ERRCODE = '22023';
 	END IF;
 	SELECT p."display_name" INTO v_name FROM "persons" p WHERE p."id" = p_person AND p."org_id" = v_org;

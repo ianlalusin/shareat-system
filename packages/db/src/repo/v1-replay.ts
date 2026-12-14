@@ -17,6 +17,7 @@ import {
   type V1ReplayRunStatus,
 } from '../../schema/v1-replay';
 import { salesDays } from '../../schema/sales-days';
+import type { Money } from '@shareat/core/money';
 import { persons } from '../../schema/persons';
 
 export type { V1ReplayCounts, V1ReplayLinkRow, V1ReplayRunRow, V1ReplayMode, V1ReplayRunStatus };
@@ -64,7 +65,7 @@ export interface LinkFacts {
   readonly storeId: string | null;
   readonly businessDate: string | null;
   readonly v1Hash: string;
-  readonly v1Amount: string | null;
+  readonly v1Amount: Money | null;
   readonly state: 'landed' | 'refused';
   readonly v2Table: string | null;
   readonly v2Id: string | null;
@@ -150,10 +151,14 @@ export async function salesDayTotalsOfLinks(
 }
 
 /**
- * The store's "Last day on v1" (T-724, migration 0321: `pos_v1_store_links.v1_last_day`), or null when none is set or the store has no live link.
- * ⚠️ Needs migration 0321: T-724 (PR #499) must be merged before this runs against a database. The replay takes this as an injected lookup so a test never needs it.
+ * The store's "Last day on v1" (T-724, migration 0321: `pos_v1_store_links.v1_last_day`), or null when none is set, the store has no live link, or the database does not have T-724 yet
+ * (the column is then absent: no store has a last day, so nothing is cut off). The replay takes this as an injected lookup so a test never needs it.
  */
 export async function v1LastDayOfStore(tx: Tx, orgId: string, storeId: string): Promise<string | null> {
+  const col = (await tx.execute(sql`
+    select 1 as present from information_schema.columns
+    where table_schema = current_schema() and table_name = 'pos_v1_store_links' and column_name = 'v1_last_day'`)) as unknown as unknown[];
+  if (col.length === 0) return null;
   const rows = (await tx.execute(sql`
     select v1_last_day::text as day from pos_v1_store_links
     where org_id = ${orgId} and store_id = ${storeId} and unlinked_at is null

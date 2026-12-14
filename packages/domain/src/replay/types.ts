@@ -6,6 +6,7 @@
  */
 import type { Actor } from '@shareat/auth';
 import type { Tx } from '@shareat/db';
+import type { Money } from '@shareat/core/money';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { ImportFetchers } from '../sales-days/import';
 import type { V1ErpDoc, V1ErpDocLister } from '../pos/v1-erp-feed';
@@ -50,7 +51,7 @@ export interface ReplayKind {
   /** The v1 documents of one store whose business date is in [from, to]. Read-only. */
   listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]>;
   /** The record's money in v1 as pesos with two decimals, or null when the kind has none. */
-  v1Amount(doc: V1Doc): string | null;
+  v1Amount(doc: V1Doc): Money | null;
   /** The record's Manila business date, `YYYY-MM-DD`. */
   v1BusinessDate(doc: V1Doc): string;
   /** Lands one record through the v2 domain as `actor`. Throws `RefusalError` (a domain refusal) or returns `Refused`; either makes the harness roll the record back. */

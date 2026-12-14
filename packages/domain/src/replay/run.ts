@@ -1,5 +1,5 @@
 /**
- * T-725 R0 - `runReplay` and `wipeReplay`: the harness's state machine. docs/tasks/725-replay-harness.md rules 1-6.
+ * T-725 R0 - `replayRun` and `wipeReplay`: the harness's state machine. docs/tasks/725-replay-harness.md rules 1-6.
  *
  * ## The rules this file is
  *  - Every v1 record of a replayed kind ends in exactly ONE link state: `landed` (a v2 document was made) or `refused` (a plain reason). A record is judged in ONE
@@ -38,7 +38,7 @@ type Repo = Pick<
 export interface ReplayPorts {
   /** Runs `fn` in its own transaction: committed when it returns, rolled back when it throws. */
   inTx<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T>;
-  /** Gate + principal + stores: `authorize('run_v1_replay')` for the operator, the replay actor, and the stores the command covers (those with a v1 ERP store id). */
+  /** Gate + principal + stores: `authorize('run_legacy_replay')` for the operator, the replay actor, and the stores the command covers (those with a v1 ERP store id). */
   prepare(tx: Tx, input: { orgId: string; operatorId: string; storeIds?: readonly string[] }): Promise<{ actor: Actor; stores: ReplayStore[] }>;
   /** The store's "Last day on v1" (T-724), or null. */
   lastDay(tx: Tx, orgId: string, storeId: string): Promise<string | null>;
@@ -52,7 +52,7 @@ export interface ReplayPorts {
 
 export interface ReplayInput {
   readonly orgId: string;
-  /** The signed-in admin (the ERP page) or the person named on the command line: gated by `run_v1_replay`. */
+  /** The signed-in admin (the ERP page) or the person named on the command line: gated by `run_legacy_replay`. */
   readonly operatorId: string;
   readonly kinds: readonly string[];
   readonly from: string;
@@ -77,7 +77,7 @@ export function livePorts(parts: { lister: V1Lister; ctx?: ReplayContext; lastDa
     inTx: (orgId, fn) => withOrgPrincipal(orgId, fn),
     async prepare(tx, input) {
       const operator: Actor = { personId: input.operatorId, orgId: input.orgId };
-      await authorize(tx, operator, 'run_v1_replay');
+      await authorize(tx, operator, 'run_legacy_replay');
       const actor = await ensureReplayActor(tx, input.orgId, input.operatorId);
       const wanted = input.storeIds && input.storeIds.length > 0 ? new Set(input.storeIds) : null;
       const linked = (await posV1Repo.listLiveLinks(tx, input.orgId)).filter((l) => l.v1ErpStoreId !== null && (!wanted || wanted.has(l.storeId)));
@@ -123,7 +123,7 @@ function validate(input: ReplayInput, kinds: Readonly<Record<string, ReplayKind>
       throw refuse(`replay: bad date ${JSON.stringify(d)}`, "That isn't a valid date. Use YYYY-MM-DD.");
     }
   }
-  if (input.from > input.to) throw refuse('replay: from is after to', 'The first day is after the last day.');
+  if (input.from.localeCompare(input.to) > 0) throw refuse('replay: from is after to', 'The first day is after the last day.');
   if (input.kinds.length === 0) throw refuse('replay: no kinds', 'Pick at least one kind of record to replay.');
   const out: ReplayKind[] = [];
   for (const name of input.kinds) {
@@ -132,7 +132,7 @@ function validate(input: ReplayInput, kinds: Readonly<Record<string, ReplayKind>
     out.push(k);
   }
   let days = 1;
-  for (let d = input.from; d < input.to && days <= MAX_REPLAY_DAYS + 1; d = addDays(parseBusinessDate(d), 1)) days += 1;
+  for (let d: string = input.from; d.localeCompare(input.to) < 0 && days <= MAX_REPLAY_DAYS + 1; d = addDays(parseBusinessDate(d), 1)) days += 1;
   if (days > MAX_REPLAY_DAYS) throw refuse(`replay: ${days} days exceeds ${MAX_REPLAY_DAYS}`, `Pick at most ${MAX_REPLAY_DAYS} days at a time.`);
   return out.sort((a, b) => a.order - b.order);
 }
@@ -146,7 +146,7 @@ function note(counts: ReplayCounts, text: string): void {
   if (counts.errorNotes.length < 10) counts.errorNotes.push(text.slice(0, 300));
 }
 
-export async function runReplay(input: ReplayInput, ports: ReplayPorts): Promise<ReplayResult> {
+export async function replayRun(input: ReplayInput, ports: ReplayPorts): Promise<ReplayResult> {
   const kinds = validate(input, ports.kinds);
   const { orgId } = input;
   const begun = await ports.inTx(orgId, async (tx) => {
@@ -170,8 +170,8 @@ export async function runReplay(input: ReplayInput, ports: ReplayPorts): Promise
     for (const store of begun.stores) {
       const lastDay = begun.lastDays.get(store.storeId) ?? null;
       // Rule 6: only dates on or before the store's Last day on v1; a store whose last day is before the range has nothing to replay.
-      const to = lastDay && lastDay < input.to ? lastDay : input.to;
-      if (input.from > to) continue;
+      const to = lastDay && lastDay.localeCompare(input.to) < 0 ? lastDay : input.to;
+      if (input.from.localeCompare(to) > 0) continue;
       let docs: V1Doc[];
       try {
         docs = await kind.listV1(ports.lister, store, input.from, to);
@@ -181,7 +181,7 @@ export async function runReplay(input: ReplayInput, ports: ReplayPorts): Promise
       }
       for (const doc of docs) {
         const date = kind.v1BusinessDate(doc);
-        if (date < input.from || date > to) continue; // the reader's range is advisory; the rule is ours
+        if (date.localeCompare(input.from) < 0 || date.localeCompare(to) > 0) continue; // the reader's range is advisory; the rule is ours
         counts.seen += 1;
         try {
           await judge(ports, begun.actor, begun.runId, kind, store, doc, counts);

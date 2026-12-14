@@ -515,7 +515,7 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
   // T-725 R0 (migration 0322).
   v1_replay_runs: {
     scope: 'org_column',
-    reason: 'The command history of one organisation’s v1 to v2 replay (who ran or wiped what, and the counts). Org-scoped; only run_v1_replay holders read it.',
+    reason: 'The command history of one organisation’s v1 to v2 replay (who ran or wiped what, and the counts). Org-scoped; only run_legacy_replay holders read it.',
   },
   v1_replay_links: {
     scope: 'org_column',
