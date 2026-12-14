@@ -14,8 +14,15 @@ export function makePosSend(doFetch: typeof fetch): (events: PosEvent[]) => Prom
         body: JSON.stringify({ pairingId, events }),
       });
       if (res.status !== 200) {
-        const code = ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code;
-        return typeof code === 'string' ? { kind: 'http', status: res.status, code } : { kind: 'http', status: res.status };
+        // DEF-985: keep the server's own sentence (`error`) so the till can say why sending stopped.
+        const answer = (await res.json().catch(() => null)) as { code?: unknown; error?: unknown } | null;
+        const { code, error } = answer ?? {};
+        return {
+          kind: 'http',
+          status: res.status,
+          ...(typeof code === 'string' ? { code } : {}),
+          ...(typeof error === 'string' && error.trim() ? { message: error.trim() } : {}),
+        };
       }
       const body = (await res.json()) as { stateVersion: number; results: Extract<SendOutcome, { kind: 'ok' }>['results'] };
       return { kind: 'ok', stateVersion: body.stateVersion, results: body.results };

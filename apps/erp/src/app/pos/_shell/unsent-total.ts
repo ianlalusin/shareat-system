@@ -31,9 +31,9 @@ export function unsentSalesCentavos(events: readonly PosEvent[]): bigint {
   return sum;
 }
 
-/** Show the band only offline, only with a rule in hand (an old snapshot has none), and only at or above it. */
-export function showUnsentWarning(i: { online: boolean; unsentCentavos: bigint; warnCentavos: number | null }): boolean {
-  return !i.online && i.warnCentavos !== null && i.unsentCentavos >= BigInt(i.warnCentavos);
+/** Show the band offline, or online with a stuck queue (DEF-985); only with a rule in hand (an old snapshot has none), and only at or above it. */
+export function showUnsentWarning(i: { online: boolean; unsentCentavos: bigint; warnCentavos: number | null; stuck?: boolean }): boolean {
+  return (!i.online || i.stuck === true) && i.warnCentavos !== null && i.unsentCentavos >= BigInt(i.warnCentavos);
 }
 
 /** '₱52,300' for whole pesos, '₱52,300.50' otherwise. Integer text only. */
