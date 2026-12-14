@@ -12,7 +12,7 @@ import { formatBusinessDateTime, formatBusinessDayLong, toBusinessDate } from '@
 import type { DailyReviewViewHit } from '@shareat/domain';
 import { DAILY_REVIEW_ACK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { acknowledgeDailyHitAction } from './actions';
-import { pickDay, reviewFor } from './lib';
+import { canChangeLimits, pickDay, reviewFor } from './lib';
 
 export const metadata = { title: 'Daily review — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -30,6 +30,11 @@ const KIND_LABEL: Record<string, string> = {
   daily_manual_platform_close: 'Paid by platform, by hand',
   daily_big_wastage: 'Big wastage',
   daily_big_expense: 'Big expense',
+  daily_cash_difference: 'Cash short or over',
+  daily_refund_void: 'Many refunds or voids',
+  daily_late_edit: 'Old record changed today',
+  daily_missing: 'Missing',
+  daily_advance: 'Salary advance to look at',
 };
 
 export default async function DailyReviewPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -42,6 +47,7 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
   const topBarStore = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
   const onlyStore = sp.store && /^[0-9a-f-]{36}$/i.test(sp.store) ? sp.store : undefined;
   const view = await reviewFor(actor, day, onlyStore);
+  const mayChangeLimits = await canChangeLimits(actor);
   const dayHref = (store?: string) => `/daily-review?date=${day}${store ? `&store=${store}` : ''}`;
 
   const columns: DataColumn<DailyReviewViewHit & { rank: number }>[] = [
@@ -129,6 +135,11 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
           ) : topBarStore ? (
             <Link href={dayHref(topBarStore)} className={NAV_LINK}>
               Only the top bar’s store
+            </Link>
+          ) : null}
+          {mayChangeLimits ? (
+            <Link href="/settings/business-rules" className={NAV_LINK}>
+              Change the limits
             </Link>
           ) : null}
         </DialogActions>

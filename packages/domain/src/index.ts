@@ -53,6 +53,8 @@ export { postFranchiseShortageCredit, type FranchiseShortageCreditResult } from 
 export * from './channel-settlements';
 export * from './findings';
 export * from './daily-review';
+// T-725 R0 - the v1 -> v2 replay harness.
+export * from './replay';
 export * from './fiscal-periods';
 export * from './cutover';
 export * from './missed-months';

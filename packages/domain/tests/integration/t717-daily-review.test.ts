@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 
 /**
- * T-717 S1 - the daily review: rules 1-5, the stored digest, the nightly job, the read filter and the acknowledgement. docs/tasks/717-daily-ai-review.md.
+ * T-717 S1 + S2 - the daily review: rules 1-5, then rules 6-10 and their thresholds (S2), the stored digest, the nightly job, the read filter and the acknowledgement. docs/tasks/717-daily-ai-review.md.
  * Real Postgres. Every rule has a test that makes its condition true and proves it fires, and a control that proves it stays quiet; each `[kills: ...]` names the wrong
  * implementation that turns the test red. The day under review is today's Manila date (the rows are created "now"), history rows are back-dated.
  */
@@ -18,11 +18,13 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { closeDb, dailyReviewRepo, findingsRepo, manilaToday, type Tx } from '@shareat/db';
-import { setBusinessRule, acknowledgeDailyHit, readDailyReview, reviewDay, runDailyReview, storeDailyReview, visibleHits, type DailyReviewHit } from '@shareat/domain';
+import { setBusinessRule, acknowledgeDailyHit, readDailyReview, reviewDay, runDailyReview, storeDailyReview, visibleHits, DAILY_REVIEW_RULE_KEYS, type DailyReviewHit } from '@shareat/domain';
 import { authorize } from '@shareat/auth';
 import { money } from '@shareat/core/money';
 import { world, type World } from './_fixtures/t511-s4-world';
 import { asOrg } from './_fixtures/t511-s5-world';
+import { rawDayLine } from './_fixtures/t511-s6b-world';
+import { agree, chargeEntry } from './_fixtures/t519-agreements';
 
 const sql = postgres(url, { max: 8 });
 afterAll(async () => {
@@ -338,6 +340,363 @@ describe('who sees what, and acknowledging', () => {
     await asOrg(x.orgId, (tx) => authorize(tx, x.admin, 'view_daily_review', { storeId: x.storeA }));
     await expect(asOrg(x.orgId, (tx) => authorize(tx, x.managerA, 'view_daily_review', { storeId: x.storeA }))).rejects.toThrow();
     await expect(asOrg(x.orgId, (tx) => authorize(tx, x.staff, 'view_daily_review', { storeId: x.storeA }))).rejects.toThrow();
+  });
+});
+
+// ===================================================================================================================
+// SLICE 2 - rules 6 to 10, their thresholds, and the day-range filter
+// ===================================================================================================================
+
+/** A day's worth of one store's records, made "now" (today, Manila) or explicitly back-dated. */
+async function accountOf(x: World, storeId: string): Promise<string> {
+  const [a] = await sql<{ id: string }[]>`select id from money_accounts where org_id = ${x.orgId} and store_id = ${storeId} order by created_at limit 1`;
+  if (a) return a.id;
+  const [n] = await sql<{ id: string }[]>`
+    insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian, is_active) values (${x.orgId}, ${storeId}, ${uid('Till')}, 'cash', '1110', 'cashier', true) returning id`;
+  return n!.id;
+}
+const setRule = (x: World, key: string, value: string, day: string) => asOrg(x.orgId, (tx) => setBusinessRule(tx, x.admin, { key, value, effectiveFrom: day, reason: 'test' }));
+const keysOf = (hits: DailyReviewHit[]) => hits.map((h) => h.key);
+
+describe('the day is a RANGE on the raw column - 23:59 Manila is that day, 00:01 is the next [kills: a filter that wraps the column, a day that ends at 23:00 or runs to 01:00]', () => {
+  const D = '2021-05-10';
+  const NEXT = '2021-05-11';
+  it('an audit row at 23:59 Manila belongs to the day, one at 00:01 to the next day, one at 23:59 the day before to neither (rule 1)', async () => {
+    const x = await world(sql, 't717-edge1');
+    const at = async (stamp: string, amount: string) => {
+      const [e] = await sql<{ id: string }[]>`select uuidv7() as id`;
+      await sql`
+        insert into audit_log (org_id, store_id, actor_person_id, action, entity, entity_id, after, source, category, sensitivity, severity, retention_class, occurred_at)
+        values (${x.orgId}, ${x.storeA}, ${x.managerA.personId}, 'salary_advance.override', 'salary_advances', ${e!.id}, ${sql.json({ amount, reason: 'edge case reason' })}, 'web', 'money', 'high', 4, 'r10y', ${stamp}::timestamptz)`;
+    };
+    await at('2021-05-09 23:59:00+08', '1.00');
+    await at(`${D} 00:00:00+08`, '2.00');
+    await at(`${D} 23:59:00+08`, '3.00');
+    await at(`${NEXT} 00:01:00+08`, '4.00');
+    await at(`${NEXT} 00:00:00+08`, '5.00'); // the next midnight itself is the NEXT day
+    const amounts = async (day: string) => ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, day)), 'daily_override').map((h) => h.amount).sort();
+    expect(await amounts(D)).toEqual(['2.00', '3.00']);
+    expect(await amounts(NEXT)).toEqual(['4.00', '5.00']);
+  });
+  it('a back-dated void at 23:59 Manila is that day\'s late edit, one at 00:01 is the next day\'s (rule 8, a different table and column)', async () => {
+    const x = await world(sql, 't717-edge8');
+    const [cat] = await sql<{ id: string }[]>`insert into expense_categories (org_id, "group", category, account_code) values (${x.orgId}, 'OPEX', ${uid('cat')}, '6200') returning id`;
+    const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, created_by) values (${x.orgId}, ${uid('sup')}, ${x.admin.personId}) returning id`;
+    const [inv] = await sql<{ id: string }[]>`
+      insert into supplier_invoices (org_id, store_id, supplier_id, invoice_date, total_amount, status, verified_by, verified_at, attested_supplier, attested_invoice, attested_items, attested_price, created_by)
+      values (${x.orgId}, ${x.storeA}, ${sup!.id}, '2021-01-01', '9999.00', 'verified', ${x.admin.personId}, now(), true, true, true, true, ${x.managerA.personId}) returning id`;
+    const voided = async (amount: string, stamp: string) => {
+      const [e] = await sql<{ id: string }[]>`
+        insert into expenses (org_id, store_id, business_date, total_amount, category_id, supplier_id, supplier_invoice_id, particulars, status, created_by, voided_by, voided_at, void_reason)
+        values (${x.orgId}, ${x.storeA}, '2021-05-01', ${amount}, ${cat!.id}, ${sup!.id}, ${inv!.id}, 'x', 'voided', ${x.managerA.personId}, ${x.managerA.personId}, ${stamp}::timestamptz, 'wrong day') returning id`;
+      return e!.id;
+    };
+    const late = await voided('11.00', `${D} 23:59:00+08`);
+    const next = await voided('22.00', `${NEXT} 00:01:00+08`);
+    const idsOn = async (day: string) => ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, day)), 'daily_late_edit').map((h) => h.recordHref);
+    expect(await idsOn(D)).toEqual([`/expenses/${late}`]);
+    expect(await idsOn(NEXT)).toEqual([`/expenses/${next}`]);
+  });
+});
+
+describe('rule 6 - daily_cash_difference', () => {
+  it('a closing till count short or over by MORE than the tolerance fires; exactly the tolerance, an opening count, another day and a balanced till are silent [kills: >= for >, the moment filter, the day filter, abs() dropped]', async () => {
+    const x = await world(sql, 't717-cash');
+    const t = await asOrg(x.orgId, (tx) => manilaToday(tx));
+    const acct = await accountOf(x, x.storeA);
+    const shift = async (store: string, no: number, businessDate: string) => {
+      const [s] = await sql<{ id: string }[]>`
+        insert into till_custody_shifts (org_id, store_id, business_date, shift_no, status, opened_by, closed_at, closed_by) values (${x.orgId}, ${store}, ${businessDate}, ${no}, 'closed', ${x.managerA.personId}, now(), ${x.managerA.personId}) returning id`;
+      return s!.id;
+    };
+    const count = (shiftId: string, moment: 'open' | 'close', counted: string, expected: string) =>
+      sql`insert into till_count_lines (shift_id, moment, money_account_id, counted, expected, counted_by) values (${shiftId}, ${moment}, ${acct}, ${counted}, ${expected}, ${x.managerA.personId})`;
+    const short = await shift(x.storeA, 1, t);
+    await count(short, 'close', '1000.00', '1100.00'); // 100.00 short -> fires
+    const over = await shift(x.storeA, 2, t);
+    await count(over, 'close', '1051.00', '1000.00'); // 51.00 over -> fires (abs)
+    const exact = await shift(x.storeA, 3, t);
+    await count(exact, 'close', '1050.00', '1000.00'); // exactly 50.00 -> silent
+    const opening = await shift(x.storeA, 4, t);
+    await count(opening, 'open', '1.00', '900.00'); // an opening count is not the day's close
+    const old = await shift(x.storeA, 5, '2021-01-01');
+    await count(old, 'close', '1.00', '900.00'); // another day
+    const [rem] = await sql<{ id: string }[]>`insert into remittances (org_id, store_id, remitted_on, accepted_by, created_by) values (${x.orgId}, ${x.storeA}, ${t}, ${x.admin.personId}, ${x.managerA.personId}) returning id`;
+    await sql`insert into remittance_variances (org_id, remittance_id, business_date, amount) values (${x.orgId}, ${rem!.id}, ${t}, '-80.00')`;
+    const [rem2] = await sql<{ id: string }[]>`insert into remittances (org_id, store_id, remitted_on, accepted_by, created_by) values (${x.orgId}, ${x.storeA}, ${t}, ${x.admin.personId}, ${x.managerA.personId}) returning id`;
+    await sql`insert into remittance_variances (org_id, remittance_id, business_date, amount) values (${x.orgId}, ${rem2!.id}, ${t}, '30.00')`; // within tolerance
+    const hits = ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_cash_difference');
+    expect(hits.map((h) => h.amount).sort()).toEqual(['100.00', '51.00', '80.00']);
+    const till = hits.find((h) => h.amount === '100.00')!;
+    expect(till).toMatchObject({ storeId: x.storeA, who: 'Manager A', recordRoute: '/till' });
+    expect(till.text).toContain('short');
+    expect(hits.find((h) => h.amount === '51.00')!.text).toContain('over');
+    expect(hits.find((h) => h.amount === '80.00')).toMatchObject({ recordRoute: '/remittance', who: 'Admin' });
+    // the tolerance is the business rule: at 10.00 the 50.00-over till and the 30.00 remittance fire too
+    await setRule(x, 'daily_review.cash_difference_tolerance', '10', t);
+    const lowered = ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_cash_difference');
+    expect(lowered.map((h) => h.amount).sort()).toEqual(['100.00', '30.00', '50.00', '51.00', '80.00']);
+  });
+});
+
+describe('rule 7 - daily_refund_void', () => {
+  it('more refunds + voided tables than the count, or refunds above the amount, fire per cashier; exactly at either limit is silent [kills: >= for >, voids not counted, refunds pooled across cashiers, either limit ignored]', async () => {
+    const x = await world(sql, 't717-refund');
+    const t = await asOrg(x.orgId, (tx) => manilaToday(tx));
+    const mk = async (name: string) => (await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${x.orgId}, ${name}) returning id`)[0]!.id;
+    const [c1, c2, c3] = [await mk('Cashier One'), await mk('Cashier Two'), await mk('Cashier Three')] as [string, string, string];
+    const [pairing] = await sql<{ id: string }[]>`insert into pos_tablet_pairings (org_id, store_id, label, cookie_digest, paired_by) values (${x.orgId}, ${x.storeA}, ${uid('tablet')}, ${uid('digest')}, ${x.admin.personId}) returning id`;
+    const [term] = await sql<{ id: string }[]>`insert into pos_terminals (org_id, store_id, terminal_no, pairing_id, created_by) values (${x.orgId}, ${x.storeA}, 1, ${pairing!.id}, ${x.admin.personId}) returning id`;
+    let standNo = 0;
+    const [sess] = await sql<{ id: string }[]>`
+      insert into table_sessions (org_id, store_id, mode, heads_cashier, opened_by, opened_at_device, opened_on_pairing_id) values (${x.orgId}, ${x.storeA}, 'take_out', 0, ${c1}, now(), ${pairing!.id}) returning id`;
+    const receiptId = crypto.randomUUID();
+    await sql.begin(async (tx) => {
+      await tx`insert into pos_sales_receipts (id, org_id, store_id, terminal_id, receipt_seq, table_session_id, cashier_id, issued_at_device, subtotal, discount_total, total, device_total, offline)
+               values (${receiptId}, ${x.orgId}, ${x.storeA}, ${term!.id}, ${++seq}, ${sess!.id}, ${c1}, now(), 100, 0, 100, 100, false)`;
+      await tx`insert into pos_sales_receipt_lines (id, org_id, receipt_id, line_no, kind, name, qty, unit_price, gross, discount_total, net) values (${crypto.randomUUID()}, ${x.orgId}, ${receiptId}, 1, 'item', 'Pork belly', 1, 100, 100, 0, 100)`;
+    });
+    let refundSeq = 0;
+    const refund = (by: string, total: string) =>
+      sql`insert into pos_refunds (org_id, store_id, terminal_id, parent_receipt_id, refund_seq, total, reason, approved_by, recorded_by, request_id)
+          values (${x.orgId}, ${x.storeA}, ${term!.id}, ${receiptId}, ${++refundSeq}, ${total}, 'customer changed mind', ${x.admin.personId}, ${by}, ${crypto.randomUUID()})`;
+    const voidTable = async (by: string) => {
+      const [s] = await sql<{ id: string }[]>`
+        insert into pos_stands (org_id, store_id, number, created_by) values (${x.orgId}, ${x.storeA}, ${100 + ++standNo}, ${x.admin.personId}) returning id`;
+      const [v] = await sql<{ id: string }[]>`
+        insert into table_sessions (org_id, store_id, stand_id, mode, heads_cashier, opened_by, opened_at_device, opened_on_pairing_id) values (${x.orgId}, ${x.storeA}, ${s!.id}, 'dine_in', 2, ${by}, now(), ${pairing!.id}) returning id`;
+      await sql`update table_sessions set status = 'voided', voided_by = ${by}, voided_at_device = now(), void_reason = 'walked out' where id = ${v!.id}`;
+    };
+    // Cashier One: 3 refunds + 1 voided table = 4 > 3 (count). Cashier Two: ONE refund of 2000.01 (> 2000.00). Cashier Three: 2 refunds + 1 void = 3 and exactly 2000.00 -> silent.
+    for (let i = 0; i < 3; i++) await refund(c1, '10.00');
+    await voidTable(c1);
+    await refund(c2, '2000.01');
+    await refund(c3, '1000.00');
+    await refund(c3, '1000.00');
+    await voidTable(c3);
+    const hits = ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_refund_void');
+    expect(hits.map((h) => h.who).sort()).toEqual(['Cashier One', 'Cashier Two']);
+    const one = hits.find((h) => h.who === 'Cashier One')!;
+    expect(one).toMatchObject({ storeId: x.storeA, amount: '30.00', recordRoute: '/pos/receipts' });
+    expect(one.text).toContain('3 refunds');
+    expect(one.text).toContain('1 voided table');
+    expect(hits.find((h) => h.who === 'Cashier Two')!.amount).toBe('2000.01');
+    // another day's refunds are not today's
+    expect(ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, '2021-01-01')), 'daily_refund_void')).toHaveLength(0);
+    // both limits are business rules: count 2 now catches Cashier Three (3 events); amount 1999 now catches nobody new but Cashier Three's 2000.00
+    await setRule(x, 'daily_review.refund_void_max_count', '2', t);
+    expect((await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t))).filter((h) => h.kind === 'daily_refund_void').map((h) => h.who).sort()).toEqual(['Cashier One', 'Cashier Three', 'Cashier Two']);
+    await setRule(x, 'daily_review.refund_void_max_count', '10', t);
+    await setRule(x, 'daily_review.refund_void_max_amount', '1500', t);
+    expect((await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t))).filter((h) => h.kind === 'daily_refund_void').map((h) => h.who).sort()).toEqual(['Cashier Three', 'Cashier Two']);
+  });
+});
+
+describe('rule 8 - daily_late_edit', () => {
+  it('a record of an earlier day voided or edited today fires for each covered entity; the same act on the day itself, or an earlier act, is silent [kills: business_date < day dropped, the entity joins, the action list]', async () => {
+    const x = await world(sql, 't717-late');
+    const t = await asOrg(x.orgId, (tx) => manilaToday(tx));
+    const [cat] = await sql<{ id: string }[]>`insert into expense_categories (org_id, "group", category, account_code) values (${x.orgId}, 'OPEX', ${uid('cat')}, '6200') returning id`;
+    const [sup] = await sql<{ id: string }[]>`insert into suppliers (org_id, name, created_by) values (${x.orgId}, ${uid('sup')}, ${x.admin.personId}) returning id`;
+    const [inv] = await sql<{ id: string }[]>`
+      insert into supplier_invoices (org_id, store_id, supplier_id, invoice_date, total_amount, status, verified_by, verified_at, attested_supplier, attested_invoice, attested_items, attested_price, created_by)
+      values (${x.orgId}, ${x.storeA}, ${sup!.id}, '2021-01-01', '9999.00', 'verified', ${x.admin.personId}, now(), true, true, true, true, ${x.managerA.personId}) returning id`;
+    const salesDay = async (store: string, ago: number, extra: { voided?: boolean } = {}) => {
+      const [d] = await sql<{ id: string }[]>`
+        insert into sales_days (org_id, store_id, business_date, total_sales, unli_sales, ala_carte_sales, created_by, status, voided_by, voided_at, void_reason)
+        values (${x.orgId}, ${store}, (${t}::date - ${ago}::int), '100.00', '0.00', '100.00', ${x.managerA.personId}, ${extra.voided ? 'voided' : 'open'}, ${extra.voided ? x.managerA.personId : null}, ${extra.voided ? sql`now()` : null}, ${extra.voided ? 'wrong store' : null}) returning id`;
+      return d!.id;
+    };
+    const audit = async (action: string, entity: string, entityId: string, hoursAgo = 0) =>
+      sql`insert into audit_log (org_id, store_id, actor_person_id, action, entity, entity_id, source, category, sensitivity, severity, retention_class, occurred_at)
+          values (${x.orgId}, ${x.storeA}, ${x.managerA.personId}, ${action}, ${entity}, ${entityId}, 'web', 'money', 'high', 4, 'r10y', now() - ${`${hoursAgo} hours`}::interval)`;
+    // sales days
+    const voidedOld = await salesDay(x.storeA, 3, { voided: true });
+    const voidedToday = await salesDay(x.storeA, 0, { voided: true }); // control: the day itself
+    const editedOld = await salesDay(x.storeA, 2);
+    const editedToday = await salesDay(x.storeB, 0);
+    await audit('edit_sales_day', 'sales_days', editedOld);
+    await audit('edit_sales_day', 'sales_days', editedToday); // control
+    await audit('reimport_sales_day', 'sales_days', await salesDay(x.storeB, 5), 72); // control: three days ago, not today
+    // expenses
+    const expense = async (ago: number) => {
+      const [e] = await sql<{ id: string }[]>`
+        insert into expenses (org_id, store_id, business_date, total_amount, category_id, supplier_id, supplier_invoice_id, particulars, status, created_by, voided_by, voided_at, void_reason)
+        values (${x.orgId}, ${x.storeA}, (${t}::date - ${ago}::int), '444.00', ${cat!.id}, ${sup!.id}, ${inv!.id}, 'x', 'voided', ${x.managerA.personId}, ${x.managerA.personId}, now(), 'wrong day') returning id`;
+      return e!.id;
+    };
+    const expOld = await expense(5);
+    const expToday = await expense(0); // control
+    // channel settlements (a voided one for an earlier day)
+    const acct = await accountOf(x, x.storeA);
+    const settlement = async (ago: number) => {
+      const day = await salesDay(x.storeA, 10 + ago);
+      const [c] = await sql<{ id: string }[]>`
+        insert into channel_settlements (org_id, store_id, channel_id, sales_day_id, business_date, gross_amount, outstanding_cleared, net_deposited, destination_money_account_id, settled_on, created_by, status, voided_by, voided_at, void_reason)
+        values (${x.orgId}, ${x.storeA}, ${x.grabA}, ${day}, (${t}::date - ${ago}::int), '500.00', '500.00', '500.00', ${acct}, ${t}, ${x.managerA.personId}, 'voided', ${x.managerA.personId}, now(), 'wrong amount') returning id`;
+      return c!.id;
+    };
+    const setOld = await settlement(4);
+    const setToday = await settlement(0);
+    // wastages: a platform wastage of an earlier day re-opened by a settlement void
+    const wastage = async (daysAgo: number) => {
+      const day = await salesDay(x.storeA, 20 + daysAgo);
+      const [w] = await sql<{ id: string }[]>`
+        insert into order_wastages (org_id, store_id, sales_day_id, channel_id, channel, type_mode, amount, reason, created_by, created_at) values (${x.orgId}, ${x.storeA}, ${day}, ${x.grabA}, 'Grab', 'tracked', '123.00', 'spilled', ${x.managerA.personId}, now() - ${`${daysAgo} days`}::interval) returning id`;
+      return w!.id;
+    };
+    const wOld = await wastage(6);
+    const wToday = await wastage(0); // control
+    await audit('order_wastage.reopened_by_settlement_void', 'order_wastages', wOld);
+    await audit('order_wastage.reopened_by_settlement_void', 'order_wastages', wToday);
+
+    const hits = ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_late_edit');
+    const hrefs = hits.map((h) => h.recordHref);
+    expect(hrefs).toContain(`/sales-days/${voidedOld}`);
+    expect(hrefs).not.toContain(`/sales-days/${voidedToday}`);
+    expect(hrefs).toContain(`/sales-days/${editedOld}`);
+    expect(hrefs).not.toContain(`/sales-days/${editedToday}`);
+    expect(hrefs).toContain(`/expenses/${expOld}`);
+    expect(hrefs).not.toContain(`/expenses/${expToday}`);
+    expect(hits.some((h) => h.key === `daily_late_edit:settlement_void:${setOld}`)).toBe(true);
+    expect(hits.some((h) => h.key === `daily_late_edit:settlement_void:${setToday}`)).toBe(false);
+    expect(hrefs).toContain(`/wastage/${wOld}`);
+    expect(hrefs).not.toContain(`/wastage/${wToday}`);
+    expect(hits).toHaveLength(5); // the three-days-ago re-import is not today's
+    expect(hits.find((h) => h.recordHref === `/expenses/${expOld}`)).toMatchObject({ amount: '444.00', who: 'Manager A', storeId: x.storeA, recordRoute: '/expenses' });
+    expect(hits.find((h) => h.recordHref === `/expenses/${expOld}`)!.text).toContain('Manager A');
+  });
+});
+
+describe('rule 9 - daily_missing', () => {
+  it('each missing thing is one hit: an unsubmitted sales day, an unimported POS day, a clock-in with no time-out, a payout file with nothing to match; each has its control [kills: any of the four conditions, the day filter, the is_active / history filters]', async () => {
+    const x = await world(sql, 't717-miss');
+    const t = await asOrg(x.orgId, (tx) => manilaToday(tx));
+    const [storeC] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${x.orgId}, ${uid('c')}, 'Tagaytay') returning id`;
+    // a. sales days: A has history but nothing for today -> hit. B has history and a verified day today -> silent. C has no history at all -> silent.
+    const day = (store: string, date: string, status: 'verified' | 'open') =>
+      sql`insert into sales_days (org_id, store_id, business_date, total_sales, unli_sales, ala_carte_sales, created_by, status, submitted_by, submitted_at, verified_by, verified_at)
+          values (${x.orgId}, ${store}, ${date}, '100.00', '0.00', '100.00', ${x.managerA.personId}, ${status}, ${status === 'verified' ? x.managerA.personId : null}, ${status === 'verified' ? sql`now()` : null}, ${status === 'verified' ? x.admin.personId : null}, ${status === 'verified' ? sql`now()` : null})`;
+    await day(x.storeA, '2021-02-01', 'verified');
+    await day(x.storeA, t, 'open'); // an OPEN day is not a submitted one
+    await day(x.storeB, '2021-02-01', 'verified');
+    await day(x.storeB, t, 'verified');
+    // b. POS import: both A and B are linked; B has the day's feed. C's link was dropped.
+    const link = async (store: string, channel: string, pos: string, unlinked = false) =>
+      sql`insert into pos_v1_store_links (org_id, store_id, pos_store_id, pos_store_name, sales_channel_id, pos_tax_type, created_by, unlinked_at, unlinked_by, unlink_reason)
+          values (${x.orgId}, ${store}, ${uid(pos)}, ${pos}, ${channel}, 'non_vat', ${x.admin.personId}, ${unlinked ? sql`now()` : null}, ${unlinked ? x.admin.personId : null}, ${unlinked ? 'closed' : null})`;
+    await link(x.storeA, x.grabA, 'posA');
+    await link(x.storeB, x.grabB, 'posB');
+    await link(storeC!.id, x.grabA, 'posC', true);
+    await sql`
+      insert into pos_v1_day_feeds (org_id, store_id, business_date, kind, purpose, batch_id, pos_store_id, body, payload, content_hash, fetched_by)
+      values (${x.orgId}, ${x.storeB}, ${t}, 'sales', 'import', ${crypto.randomUUID()}, 'posB', '{}', '{}'::jsonb, ${'a'.repeat(64)}, ${x.admin.personId})`;
+    // c. time-out
+    await sql`insert into store_attendance_config (org_id, store_id, effective_from, required_hours_per_shift, overtime_multiplier, night_diff_multiplier, overtime_mode) values (${x.orgId}, ${x.storeA}, '2020-01-01', '9', '1.25', '1.10', 'multiplier')`;
+    const [cfg] = await sql<{ id: string }[]>`select id from store_attendance_config where store_id = ${x.storeA} limit 1`;
+    const worker = async (name: string, shiftDay: string, anomalies: string[]) => {
+      const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${x.orgId}, ${name}) returning id`;
+      const [emp] = await sql<{ id: string }[]>`
+        insert into employments (org_id, person_id, store_id, staff_code, started_on, employment_status, created_by) values (${x.orgId}, ${p!.id}, ${x.storeA}, ${`SE-${Date.now()}${++seq}`}, '2020-01-01', 'regular', ${x.admin.personId}) returning id`;
+      await sql`
+        insert into attendance_days (org_id, store_id, person_id, employment_id, shift_day, attendance_config_id, anchor_mode, status, computed_minutes, is_half_day, pending_ot_minutes, night_diff_minutes, holiday_minutes, is_holiday, anomalies)
+        values (${x.orgId}, ${x.storeA}, ${p!.id}, ${emp!.id}, ${shiftDay}, ${cfg!.id}, 'exact', 'open', 0, false, 0, 0, 0, false, ${anomalies})`;
+    };
+    await worker('Forgetful Fran', t, ['missing_out']);
+    await worker('Tidy Tess', t, []);
+    await worker('Yesterday Yan', '2021-02-01', ['missing_out']);
+    // d. payout file with nothing to match: a staged day with a payout upload and no recorded figure
+    const line = async (channel: string, store: string, salesDate: string, o: { payout: boolean; recorded?: string }) => {
+      const id = await rawDayLine(sql, { orgId: x.orgId, storeId: store, channelId: channel, platform: 'grab', salesDate, orderValue: '700.00', personId: x.admin.personId });
+      if (o.payout) await sql`update settlement_day_lines set payout_upload_id = source_upload_id where id = ${id}`;
+      if (o.recorded) await sql`update settlement_day_lines set recorded_figure = ${o.recorded}, difference = '0.00' where id = ${id}`;
+      return id;
+    };
+    const unmatched = await line(x.grabA, x.storeA, t, { payout: true });
+    await line(x.grabB, x.storeB, t, { payout: true, recorded: '700.00' }); // matched: silent
+    await line(x.fpA, x.storeA, t, { payout: false }); // no payout file yet: silent
+    await line(x.grabA, x.storeA, '2021-02-01', { payout: true }); // another day: silent
+
+    const hits = ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_missing');
+    expect(keysOf(hits).filter((k) => !k.startsWith('daily_missing:time_out:')).sort()).toEqual([`daily_missing:sales_day:${t}:${x.storeA}`, `daily_missing:pos_import:${t}:${x.storeA}`, `daily_missing:settlement_match:${unmatched}`].sort());
+    expect(hits.filter((h) => h.key.startsWith('daily_missing:time_out:'))).toHaveLength(1);
+    const timeOut = hits.find((h) => h.key.startsWith('daily_missing:time_out:'))!;
+    expect(timeOut).toMatchObject({ who: 'Forgetful Fran', storeId: x.storeA, recordRoute: '/attendance' });
+    expect(hits.find((h) => h.key.startsWith('daily_missing:settlement_match:'))).toMatchObject({ amount: '700.00', recordRoute: '/channel-settlements/review' });
+    expect(hits.every((h) => h.storeId === x.storeA)).toBe(true);
+  });
+});
+
+describe('rule 10 - daily_advance', () => {
+  it('an advance above N times the person\'s median fires; exactly N times, a first advance, and a voided one are silent; an overdue earlier advance fires; a repaid one does not [kills: >= for >, the median, the person filter, the overdue window, the agreement status]', async () => {
+    const x = await world(sql, 't717-adv');
+    const t = await asOrg(x.orgId, (tx) => manilaToday(tx));
+    await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${x.orgId}, '2026-01-01', '2026-01-31', 'open')`;
+    const acct = await accountOf(x, x.storeA);
+    const mk = async (name: string) => (await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${x.orgId}, ${name}) returning id`)[0]!.id;
+    const advance = async (personId: string, amount: string, daysAgo: number, o: { status?: 'paid' | 'voided'; agreement?: 'active' | 'completed' } = {}) => {
+      const entry = await chargeEntry(sql, { orgId: x.orgId, storeId: x.storeA }, personId, amount, 'salary_advance');
+      const [a] = await sql<{ id: string }[]>`
+        insert into salary_advances (org_id, store_id, person_id, amount, reason, money_account_id, request_id, journal_entry_id, recorded_by, recorded_at)
+        values (${x.orgId}, ${x.storeA}, ${personId}, ${amount}, 'advance for rent', ${acct}, ${crypto.randomUUID()}, ${entry}, ${x.admin.personId}, now() - ${`${daysAgo} days`}::interval) returning id`;
+      if (o.status === 'voided') {
+        const voidEntry = await chargeEntry(sql, { orgId: x.orgId, storeId: x.storeA }, personId, '1.00', 'salary_advance');
+        await sql`update salary_advances set status = 'voided', voided_at = now(), voided_by = ${x.admin.personId}, void_reason = 'typed wrong', void_entry_id = ${voidEntry} where id = ${a!.id}`;
+      }
+      if (o.agreement) {
+        const ag = await agree(sql, { orgId: x.orgId, storeId: x.storeA }, x.admin, personId, entry, { amount });
+        if (o.agreement === 'completed') await sql`update staff_deduction_agreements set status = 'completed', completed_at = now() where id = ${ag.id}`;
+      }
+      return a!.id;
+    };
+    const [p1, p2, p3, p4, p5, p6] = [await mk('Over Olive'), await mk('Exact Ed'), await mk('First Fe'), await mk('Late Lito'), await mk('Repaid Rey'), await mk('Voided Vic')] as [string, string, string, string, string, string];
+    // Olive: usual 100 (median of 100,100,100); today 201 > 2 x 100
+    for (const d of [10, 20, 30]) await advance(p1, '100.00', d);
+    const olive = await advance(p1, '201.00', 0);
+    // Ed: today exactly 2 x the usual
+    for (const d of [10, 20, 30]) await advance(p2, '100.00', d);
+    const ed = await advance(p2, '200.00', 0);
+    // Fe: first ever advance, however big
+    const fe = await advance(p3, '9000.00', 0);
+    // Lito: a normal advance, but an earlier one 70 days ago is still being repaid (active agreement)
+    await advance(p4, '100.00', 70, { agreement: 'active' });
+    const lito = await advance(p4, '100.00', 0);
+    // Rey: the 70-day-old advance was repaid (agreement completed)
+    await advance(p5, '100.00', 70, { agreement: 'completed' });
+    const rey = await advance(p5, '100.00', 0);
+    // Vic: a big advance that was voided is not a grant
+    for (const d of [10, 20, 30]) await advance(p6, '100.00', d);
+    const vic = await advance(p6, '999.00', 0, { status: 'voided' });
+
+    const hits = ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_advance');
+    expect(keysOf(hits).sort()).toEqual([`daily_advance:${olive}`, `daily_advance:${lito}`].sort());
+    for (const silent of [ed, fe, rey, vic]) expect(keysOf(hits)).not.toContain(`daily_advance:${silent}`);
+    const o = hits.find((h) => h.key === `daily_advance:${olive}`)!;
+    expect(o).toMatchObject({ amount: '201.00', who: 'Admin', storeId: x.storeA, recordRoute: '/salary-advances' });
+    expect(o.text).toContain('Over Olive');
+    expect(o.text).toContain('usual');
+    expect(hits.find((h) => h.key === `daily_advance:${lito}`)!.text).toContain('still owes');
+    // both numbers are business rules: 1.5 times now catches Ed (200 > 150); a 90-day window forgives Lito's 70-day-old advance
+    await setRule(x, 'daily_review.advance_usual_multiplier', '1.5', t);
+    await setRule(x, 'daily_review.advance_overdue_days', '90', t);
+    const after = keysOf(ofKind(await asOrg(x.orgId, (tx) => reviewDay(tx, x.orgId, t)), 'daily_advance')).sort();
+    expect(after).toEqual([`daily_advance:${olive}`, `daily_advance:${ed}`].sort());
+  });
+});
+
+describe('the new rules reach the stored digest and the page\'s labels', () => {
+  it('every kind the repo can produce has a plain label on the page and a registry rule with a label and help text [kills: a new kind with no label, a threshold with no words]', async () => {
+    const { readFileSync } = await import('node:fs');
+    const page = readFileSync('apps/erp/src/app/daily-review/page.tsx', 'utf8');
+    for (const kind of dailyReviewRepo.DAILY_KINDS) expect(page, `${kind} has a label on /daily-review`).toContain(`${kind}:`);
+    const { RULE_REGISTRY } = await import('../../src/business-rules/registry');
+    const keys = Object.keys(RULE_REGISTRY).filter((k) => k.startsWith('daily_review.'));
+    expect(keys.sort()).toEqual([...DAILY_REVIEW_RULE_KEYS].sort());
+    for (const k of keys) {
+      const def = RULE_REGISTRY[k as keyof typeof RULE_REGISTRY];
+      expect(def.label.length, k).toBeGreaterThan(20);
+      expect(def.help.length, k).toBeGreaterThan(60);
+    }
   });
 });
 

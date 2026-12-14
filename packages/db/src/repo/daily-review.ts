@@ -9,9 +9,15 @@
  *   3 `daily_manual_platform_close`  a platform wastage closed `platform_paid` by a person, not by a settlement
  *   4 `daily_big_wastage`            a wastage above the store's own median of the last 60 days, times N (a business rule)
  *   5 `daily_big_expense`            an expense far above its usual (the T-639 thresholds)
+ * and the five of slice 2:
+ *   6 `daily_cash_difference`        a till close count or a remittance short / over beyond the tolerance (a business rule)
+ *   7 `daily_refund_void`            a cashier's refunds + voids above a count or an amount per day (two business rules)
+ *   8 `daily_late_edit`              a record of an EARLIER day edited or voided on this day
+ *   9 `daily_missing`                expected for the day but absent: sales day, POS import, time-out, a payout with no match
+ *  10 `daily_advance`                a salary advance above the person's usual, or to someone overdue (two business rules)
  *
  * ## The day
- * `day` is a Manila business date (`YYYY-MM-DD`). A timestamp belongs to that day when its Manila calendar date is it. The caller names the day; no
+ * `day` is a Manila business date (`YYYY-MM-DD`). A timestamp belongs to that day when it falls from that Manila midnight up to the next one: a RANGE on the raw column, so an index can be used. The caller names the day; no
  * detector reads "today" itself (the single-clock rule of `sql-time.ts`).
  *
  * ## Money
@@ -28,7 +34,7 @@ import { OPERATING, OUTLIER_DAYS, OUTLIER_MIN_HISTORY, isOutlier, medianMoney, o
 export type { DailyReviewHit };
 
 /** Every ERP screen a hit's record opens on (`ROUTE_CAPABILITY` keys): the page asks which stores the viewer may open each one at. */
-export const DAILY_RECORD_ROUTES = ['/salary-advances', '/customers', '/attendance', '/sales-days', '/reports/journal-lines', '/expenses', '/cash-requests', '/wastage'] as const;
+export const DAILY_RECORD_ROUTES = ['/salary-advances', '/customers', '/attendance', '/sales-days', '/reports/journal-lines', '/expenses', '/cash-requests', '/wastage', '/till', '/remittance', '/pos/receipts', '/channel-settlements', '/channel-settlements/review'] as const;
 
 /** The wastage look-back for "the store's own usual". */
 export const BIG_WASTAGE_DAYS = 60;
@@ -39,13 +45,22 @@ export const DAILY_KINDS = [
   'daily_manual_platform_close',
   'daily_big_wastage',
   'daily_big_expense',
+  'daily_cash_difference',
+  'daily_refund_void',
+  'daily_late_edit',
+  'daily_missing',
+  'daily_advance',
 ] as const;
 export type DailyKind = (typeof DAILY_KINDS)[number];
 
 const peso = (m: Money): string => formatMoney(m);
 const humanDay = (businessDate: string): string => mediumBusinessDate(parseBusinessDate(businessDate));
-/** The Manila calendar date of a timestamptz column expression. */
-const manilaDate = (col: SQL) => sql`(${col} at time zone 'Asia/Manila')::date`;
+/**
+ * ⭐ The day filter is a RANGE on the raw timestamptz column, never `(col at time zone ...)::date = day`: a function wrapped round the column defeats its index (audit S1 finding 2).
+ * `day` is a Manila calendar date; the day runs from its Manila midnight up to, not including, the next one. A `date`-typed business_day column is compared plainly.
+ */
+const startOf = (day: string) => sql`((${day}::date)::timestamp at time zone 'Asia/Manila')`;
+const inDay = (col: SQL, day: string) => sql`(${col} >= ${startOf(day)} and ${col} < ((${day}::date + 1)::timestamp at time zone 'Asia/Manila'))`;
 
 type Row = Record<string, string | null | undefined>;
 const rowsOf = (r: unknown): Row[] => r as Row[];
@@ -87,7 +102,7 @@ export async function overrideHits(tx: Tx, orgId: string, day: string): Promise<
         left join persons p on p.id = a.actor_person_id
        where a.org_id = ${orgId}
          and a.action in (${sql.join(OVERRIDE_ACTIONS.map((x) => sql`${x}`), sql`, `)})
-         and ${manilaDate(sql`a.occurred_at`)} = ${day}::date
+         and ${inDay(sql`a.occurred_at`, day)}
        order by a.occurred_at, a.id
     `),
   );
@@ -130,7 +145,7 @@ export async function overrideHits(tx: Tx, orgId: string, day: string): Promise<
         join fiscal_periods fp on fp.id = o.period_id
        where o.org_id = ${orgId}
          and o.period_status_at_post = 'closed'
-         and ${manilaDate(sql`o.created_at`)} = ${day}::date
+         and ${inDay(sql`o.created_at`, day)}
        order by o.created_at, o.id
     `),
   );
@@ -167,7 +182,7 @@ export async function selfApprovalHits(tx: Tx, orgId: string, day: string): Prom
          and e.status = 'posted'
          and e.approved_by is not null
          and e.approved_by = e.created_by
-         and ${manilaDate(sql`e.posted_at`)} = ${day}::date
+         and ${inDay(sql`e.posted_at`, day)}
        order by e.posted_at, e.id
     `),
   );
@@ -194,7 +209,7 @@ export async function selfApprovalHits(tx: Tx, orgId: string, day: string): Prom
          and d.status <> 'voided'
          and d.verified_by is not null
          and d.verified_by = d.submitted_by
-         and ${manilaDate(sql`d.verified_at`)} = ${day}::date
+         and ${inDay(sql`d.verified_at`, day)}
        order by d.verified_at, d.id
     `),
   );
@@ -256,7 +271,7 @@ export async function manualPlatformCloseHits(tx: Tx, orgId: string, day: string
          and w.status = 'resolved'
          and w.disposition = 'platform_paid'
          and w.resolved_by_settlement = false
-         and ${manilaDate(sql`w.resolved_at`)} = ${day}::date
+         and ${inDay(sql`w.resolved_at`, day)}
        order by w.resolved_at, w.id
     `),
   );
@@ -286,7 +301,7 @@ export async function bigWastageHits(tx: Tx, orgId: string, day: string, multipl
         join stores s on s.id = w.store_id
         left join persons p on p.id = w.created_by
        where w.org_id = ${orgId}
-         and ${manilaDate(sql`w.created_at`)} = ${day}::date
+         and ${inDay(sql`w.created_at`, day)}
        order by w.created_at, w.id
     `),
   );
@@ -298,8 +313,8 @@ export async function bigWastageHits(tx: Tx, orgId: string, day: string, multipl
         from order_wastages w
        where w.org_id = ${orgId}
          and w.store_id in (${sql.join(storeIds.map((x) => sql`${x}::uuid`), sql`, `)})
-         and ${manilaDate(sql`w.created_at`)} < ${day}::date
-         and ${manilaDate(sql`w.created_at`)} >= ${day}::date - ${BIG_WASTAGE_DAYS}::int
+         and w.created_at < ${startOf(day)}
+         and w.created_at >= ((${day}::date - ${BIG_WASTAGE_DAYS}::int)::timestamp at time zone 'Asia/Manila')
     `),
   );
   const byStore = new Map<string, Money[]>();
@@ -381,6 +396,401 @@ export async function bigExpenseHits(tx: Tx, orgId: string, day: string, thresho
         recordHref: `/expenses/${r.id}`,
       });
     }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rule 6 - a cash difference beyond the store's tolerance
+// ---------------------------------------------------------------------------------------------
+
+const ZERO = money('0');
+const absMoney = (m: Money): Money => (compare(m, ZERO) < 0 ? subtract(ZERO, m) : m);
+
+/**
+ * Where v2 records "counted against expected": (a) the till's CLOSING count (`till_count_lines`, `counted - expected`, the shift's own business date) and (b) a remittance's custody
+ * variance (`remittance_variances`, signed, on the date the batch touched). `tolerance` is the business rule `daily_review.cash_difference_tolerance`: a difference of exactly
+ * the tolerance is fine, one centavo more is listed.
+ */
+export async function cashDifferenceHits(tx: Tx, orgId: string, day: string, tolerance: Money): Promise<DailyReviewHit[]> {
+  const out: DailyReviewHit[] = [];
+  const counts = rowsOf(
+    await tx.execute(sql`
+      select l.id::text as id, sh.store_id::text as store_id, s.name as store_name, p.display_name as who, (l.counted - l.expected)::text as diff, sh.shift_no::text as shift_no
+        from till_count_lines l
+        join till_custody_shifts sh on sh.id = l.shift_id
+        join stores s on s.id = sh.store_id
+        left join persons p on p.id = l.counted_by
+       where sh.org_id = ${orgId}
+         and l.moment = 'close'
+         and sh.status <> 'voided'
+         and sh.business_date = ${day}::date
+       order by l.counted_at, l.id
+    `),
+  );
+  for (const r of counts) {
+    const diff = money(r.diff ?? '0');
+    const size = absMoney(diff);
+    if (compare(size, tolerance) <= 0) continue;
+    out.push({
+      kind: 'daily_cash_difference',
+      key: `daily_cash_difference:till:${r.id}`,
+      storeId: r.store_id ?? null,
+      storeName: r.store_name ?? '',
+      amount: size,
+      who: r.who ?? null,
+      text: `The closing till count of shift ${r.shift_no} was ${peso(size)} ${compare(diff, ZERO) < 0 ? 'short' : 'over'}, more than the ${peso(tolerance)} allowed.`,
+      recordRoute: '/till',
+      recordHref: '/till',
+    });
+  }
+  const variances = rowsOf(
+    await tx.execute(sql`
+      select v.id::text as id, r.store_id::text as store_id, s.name as store_name, p.display_name as who, v.amount::text as diff
+        from remittance_variances v
+        join remittances r on r.id = v.remittance_id
+        join stores s on s.id = r.store_id
+        left join persons p on p.id = coalesce(r.accepted_by, r.created_by)
+       where v.org_id = ${orgId}
+         and r.status = 'posted'
+         and v.business_date = ${day}::date
+       order by v.created_at, v.id
+    `),
+  );
+  for (const r of variances) {
+    const diff = money(r.diff ?? '0');
+    const size = absMoney(diff);
+    if (compare(size, tolerance) <= 0) continue;
+    out.push({
+      kind: 'daily_cash_difference',
+      key: `daily_cash_difference:remittance:${r.id}`,
+      storeId: r.store_id ?? null,
+      storeName: r.store_name ?? '',
+      amount: size,
+      who: r.who ?? null,
+      text: `A remittance came in ${peso(size)} ${compare(diff, ZERO) < 0 ? 'short' : 'over'} what was owed, more than the ${peso(tolerance)} allowed.`,
+      recordRoute: '/remittance',
+      recordHref: '/remittance',
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rule 7 - refunds and voids per cashier per day
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * One hit per (store, cashier) whose refunds + voided tables on the day are MORE than `maxCount`, or whose refunds add up to MORE than `maxAmount`.
+ * Refunds are `pos_refunds` (by who recorded them, on the server's `recorded_at`); voids are voided `table_sessions` (by who voided, on the device's void time: the only void time kept).
+ */
+export async function refundVoidHits(tx: Tx, orgId: string, day: string, maxCount: number, maxAmount: Money): Promise<DailyReviewHit[]> {
+  const rows = rowsOf(
+    await tx.execute(sql`
+      with ev as (
+        select r.store_id, r.recorded_by as person_id, r.total as amount, true as is_refund
+          from pos_refunds r
+         where r.org_id = ${orgId} and ${inDay(sql`r.recorded_at`, day)}
+        union all
+        select t.store_id, t.voided_by, 0, false
+          from table_sessions t
+         where t.org_id = ${orgId} and t.status = 'voided' and t.voided_by is not null and ${inDay(sql`t.voided_at_device`, day)}
+      )
+      select ev.store_id::text as store_id, s.name as store_name, ev.person_id::text as person_id, p.display_name as who,
+             (count(*) filter (where ev.is_refund))::text as refunds, (count(*) filter (where not ev.is_refund))::text as voids,
+             coalesce(sum(ev.amount) filter (where ev.is_refund), 0)::text as amount
+        from ev
+        join stores s on s.id = ev.store_id
+        left join persons p on p.id = ev.person_id
+       group by ev.store_id, s.name, ev.person_id, p.display_name
+       order by s.name, p.display_name
+    `),
+  );
+  const out: DailyReviewHit[] = [];
+  for (const r of rows) {
+    const refunds = Number(r.refunds);
+    const voids = Number(r.voids);
+    const total = money(r.amount ?? '0');
+    const tooMany = refunds + voids > maxCount;
+    const tooMuch = compare(total, maxAmount) > 0;
+    if (!tooMany && !tooMuch) continue;
+    const parts = [refunds > 0 ? `${refunds} refund${refunds === 1 ? '' : 's'} (${peso(total)})` : null, voids > 0 ? `${voids} voided table${voids === 1 ? '' : 's'}` : null].filter(Boolean).join(' and ');
+    out.push({
+      kind: 'daily_refund_void',
+      key: `daily_refund_void:${day}:${r.store_id}:${r.person_id}`,
+      storeId: r.store_id ?? null,
+      storeName: r.store_name ?? '',
+      amount: compare(total, ZERO) > 0 ? total : null,
+      who: r.who ?? null,
+      text: `${r.who ?? 'A cashier'} did ${parts} in one day${tooMany ? `, more than ${maxCount} a day` : ''}${tooMuch ? `${tooMany ? ' and' : ','} more than ${peso(maxAmount)} refunded` : ''}.`,
+      recordRoute: '/pos/receipts',
+      recordHref: '/pos/receipts',
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rule 8 - an earlier day's record changed today
+// ---------------------------------------------------------------------------------------------
+
+/** The audit actions that change a sales day after the fact (T-375 edit/re-import/platform figure, T-402 reopen), recorded by their screens against `sales_days`. */
+const SALES_DAY_EDIT_ACTIONS = ['edit_sales_day', 'reimport_sales_day', 'set_platform_sales', 'sales_day.reopened'] as const;
+/** A staged settlement day sent back or un-booked (T-511) - entity `settlement_day_lines`. */
+const SETTLEMENT_DAY_EDIT_ACTIONS = ['settlement_day.reopened', 'settlement_day.unbooked'] as const;
+const actionList = (xs: readonly string[]) => sql.join(xs.map((x) => sql`${x}`), sql`, `);
+
+/**
+ * Back-dating: something that belongs to an EARLIER business day was edited or voided on `day`. Entities covered:
+ *   sales days           voided on `day` (the table's own void stamp) and edited / re-imported / platform-figure-set / reopened (audit_log on `sales_days`)
+ *   expenses             voided on `day` (void stamp) for an earlier business date
+ *   channel settlements  voided on `day` (void stamp) for an earlier business date; and a staged settlement day reopened / un-booked (audit_log on `settlement_day_lines`)
+ *   wastages             a platform wastage re-opened by a settlement void (audit_log `order_wastage.reopened_by_settlement_void`) that was recorded on an earlier day. Wastages have no other
+ *                        edit or void: a wastage change is otherwise unaudited, so nothing more can be said about them.
+ */
+export async function lateEditHits(tx: Tx, orgId: string, day: string): Promise<DailyReviewHit[]> {
+  const out: DailyReviewHit[] = [];
+  const push = (h: Omit<DailyReviewHit, 'kind'>) => out.push({ kind: 'daily_late_edit', ...h });
+
+  const voidedDays = rowsOf(
+    await tx.execute(sql`
+      select d.id::text as id, d.store_id::text as store_id, s.name as store_name, d.business_date::text as business_date, p.display_name as who
+        from sales_days d
+        join stores s on s.id = d.store_id
+        left join persons p on p.id = d.voided_by
+       where d.org_id = ${orgId} and d.status = 'voided' and ${inDay(sql`d.voided_at`, day)} and d.business_date < ${day}::date
+       order by d.voided_at, d.id
+    `),
+  );
+  for (const r of voidedDays) {
+    push({ key: `daily_late_edit:sales_day_void:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: null, who: r.who ?? null,
+      text: `${r.who ?? 'Someone'} voided the sales day of ${humanDay(r.business_date ?? day)}, a day that was already over.`, recordRoute: '/sales-days', recordHref: `/sales-days/${r.id}` });
+  }
+
+  const editedDays = rowsOf(
+    await tx.execute(sql`
+      select a.id::text as id, a.action, d.id::text as day_id, d.store_id::text as store_id, s.name as store_name, d.business_date::text as business_date, p.display_name as who
+        from audit_log a
+        join sales_days d on d.id = a.entity_id and d.org_id = a.org_id
+        join stores s on s.id = d.store_id
+        left join persons p on p.id = a.actor_person_id
+       where a.org_id = ${orgId} and a.entity = 'sales_days' and a.action in (${actionList(SALES_DAY_EDIT_ACTIONS)})
+         and ${inDay(sql`a.occurred_at`, day)} and d.business_date < ${day}::date
+       order by a.occurred_at, a.id
+    `),
+  );
+  for (const r of editedDays) {
+    push({ key: `daily_late_edit:sales_day:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: null, who: r.who ?? null,
+      text: `${r.who ?? 'Someone'} changed the sales day of ${humanDay(r.business_date ?? day)} (${String(r.action).replace(/_/g, ' ')}), a day that was already over.`, recordRoute: '/sales-days', recordHref: `/sales-days/${r.day_id}` });
+  }
+
+  const expenses = rowsOf(
+    await tx.execute(sql`
+      select e.id::text as id, e.store_id::text as store_id, s.name as store_name, e.business_date::text as business_date, e.total_amount::text as amount, p.display_name as who
+        from expenses e
+        join stores s on s.id = e.store_id
+        left join persons p on p.id = e.voided_by
+       where e.org_id = ${orgId} and e.status = 'voided' and ${inDay(sql`e.voided_at`, day)} and e.business_date < ${day}::date
+       order by e.voided_at, e.id
+    `),
+  );
+  for (const r of expenses) {
+    push({ key: `daily_late_edit:expense_void:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: r.amount ?? null, who: r.who ?? null,
+      text: `${r.who ?? 'Someone'} voided a ${peso(money(r.amount ?? '0'))} expense of ${humanDay(r.business_date ?? day)}.`, recordRoute: '/expenses', recordHref: `/expenses/${r.id}` });
+  }
+
+  const settlements = rowsOf(
+    await tx.execute(sql`
+      select c.id::text as id, c.store_id::text as store_id, s.name as store_name, c.business_date::text as business_date, c.outstanding_cleared::text as amount, p.display_name as who
+        from channel_settlements c
+        join stores s on s.id = c.store_id
+        left join persons p on p.id = c.voided_by
+       where c.org_id = ${orgId} and c.status = 'voided' and ${inDay(sql`c.voided_at`, day)} and c.business_date < ${day}::date
+       order by c.voided_at, c.id
+    `),
+  );
+  for (const r of settlements) {
+    push({ key: `daily_late_edit:settlement_void:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: r.amount ?? null, who: r.who ?? null,
+      text: `${r.who ?? 'Someone'} voided the ${peso(money(r.amount ?? '0'))} platform settlement of ${humanDay(r.business_date ?? day)}.`, recordRoute: '/channel-settlements', recordHref: '/channel-settlements' });
+  }
+
+  const stagedDays = rowsOf(
+    await tx.execute(sql`
+      select a.id::text as id, a.action, l.store_id::text as store_id, s.name as store_name, l.sales_date::text as sales_date, l.net_payout::text as amount, p.display_name as who
+        from audit_log a
+        join settlement_day_lines l on l.id = a.entity_id and l.org_id = a.org_id
+        join stores s on s.id = l.store_id
+        left join persons p on p.id = a.actor_person_id
+       where a.org_id = ${orgId} and a.entity = 'settlement_day_lines' and a.action in (${actionList(SETTLEMENT_DAY_EDIT_ACTIONS)})
+         and ${inDay(sql`a.occurred_at`, day)} and l.sales_date < ${day}::date
+       order by a.occurred_at, a.id
+    `),
+  );
+  for (const r of stagedDays) {
+    push({ key: `daily_late_edit:settlement_day:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: r.amount ?? null, who: r.who ?? null,
+      text: `${r.who ?? 'Someone'} ${r.action === 'settlement_day.unbooked' ? 'took back the booking of' : 'reopened'} the platform settlement day of ${humanDay(r.sales_date ?? day)}.`, recordRoute: '/channel-settlements/review', recordHref: '/channel-settlements/review' });
+  }
+
+  const wastages = rowsOf(
+    await tx.execute(sql`
+      select a.id::text as id, w.id::text as wastage_id, w.store_id::text as store_id, s.name as store_name, w.amount::text as amount, p.display_name as who,
+             to_char(w.created_at at time zone 'Asia/Manila', 'YYYY-MM-DD') as made_on
+        from audit_log a
+        join order_wastages w on w.id = a.entity_id and w.org_id = a.org_id
+        join stores s on s.id = w.store_id
+        left join persons p on p.id = a.actor_person_id
+       where a.org_id = ${orgId} and a.entity = 'order_wastages' and a.action = 'order_wastage.reopened_by_settlement_void'
+         and ${inDay(sql`a.occurred_at`, day)} and w.created_at < ${startOf(day)}
+       order by a.occurred_at, a.id
+    `),
+  );
+  for (const r of wastages) {
+    push({ key: `daily_late_edit:wastage:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: r.amount ?? null, who: r.who ?? null,
+      text: `A ${peso(money(r.amount ?? '0'))} wastage of ${humanDay(r.made_on ?? day)} was set back to open when ${r.who ?? 'someone'} voided the settlement that paid it.`, recordRoute: '/wastage', recordHref: `/wastage/${r.wastage_id}` });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rule 9 - expected but absent
+// ---------------------------------------------------------------------------------------------
+
+/** One hit per missing thing for `day`. A hit has no amount (null) unless the missing thing is a payout. */
+export async function missingHits(tx: Tx, orgId: string, day: string): Promise<DailyReviewHit[]> {
+  const out: DailyReviewHit[] = [];
+  const push = (h: Omit<DailyReviewHit, 'kind'>) => out.push({ kind: 'daily_missing', ...h });
+
+  // a. A store that keeps sales days (it has at least one live one before `day`) has none submitted for `day`.
+  const noSales = rowsOf(
+    await tx.execute(sql`
+      select s.id::text as store_id, s.name as store_name
+        from stores s
+       where s.org_id = ${orgId} and s.is_active
+         and exists (select 1 from sales_days o where o.org_id = s.org_id and o.store_id = s.id and o.status <> 'voided' and o.business_date < ${day}::date)
+         and not exists (select 1 from sales_days d where d.org_id = s.org_id and d.store_id = s.id and d.business_date = ${day}::date and d.status in ('submitted', 'verified'))
+       order by s.name
+    `),
+  );
+  for (const r of noSales) {
+    push({ key: `daily_missing:sales_day:${day}:${r.store_id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: null, who: null,
+      text: `No sales day was submitted for ${humanDay(day)}.`, recordRoute: '/sales-days', recordHref: '/sales-days' });
+  }
+
+  // b. A store linked to the v1 POS (a live link that already existed that day) has no imported day feed for `day`.
+  const noImport = rowsOf(
+    await tx.execute(sql`
+      select s.id::text as store_id, s.name as store_name
+        from pos_v1_store_links k
+        join stores s on s.id = k.store_id
+       where k.org_id = ${orgId} and k.unlinked_at is null and k.created_at < ((${day}::date + 1)::timestamp at time zone 'Asia/Manila')
+         and not exists (select 1 from pos_v1_day_feeds f where f.org_id = k.org_id and f.store_id = k.store_id and f.business_date = ${day}::date and f.kind = 'sales')
+       order by s.name
+    `),
+  );
+  for (const r of noImport) {
+    push({ key: `daily_missing:pos_import:${day}:${r.store_id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: null, who: null,
+      text: `The POS day of ${humanDay(day)} was not imported for this store.`, recordRoute: '/sales-days', recordHref: '/sales-days' });
+  }
+
+  // c. Clocked in, never clocked out (the day's own `missing_out` anomaly).
+  const noOut = rowsOf(
+    await tx.execute(sql`
+      select a.id::text as id, a.store_id::text as store_id, s.name as store_name, p.display_name as who
+        from attendance_days a
+        join stores s on s.id = a.store_id
+        join persons p on p.id = a.person_id
+       where a.org_id = ${orgId} and a.shift_day = ${day}::date and 'missing_out' = any(a.anomalies)
+       order by s.name, p.display_name
+    `),
+  );
+  for (const r of noOut) {
+    push({ key: `daily_missing:time_out:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: null, who: r.who ?? null,
+      text: `${r.who} clocked in on ${humanDay(day)} and has no time-out.`, recordRoute: '/attendance', recordHref: '/attendance' });
+  }
+
+  // d. A staged settlement day that has a payout file but nothing on our books to match it to.
+  const noMatch = rowsOf(
+    await tx.execute(sql`
+      select l.id::text as id, l.store_id::text as store_id, s.name as store_name, l.platform, l.net_payout::text as amount
+        from settlement_day_lines l
+        join stores s on s.id = l.store_id
+       where l.org_id = ${orgId} and l.is_current and l.sales_date = ${day}::date and l.payout_upload_id is not null
+         and l.review_state = 'pending' and l.recorded_figure is null
+       order by s.name, l.platform, l.id
+    `),
+  );
+  for (const r of noMatch) {
+    push({ key: `daily_missing:settlement_match:${r.id}`, storeId: r.store_id ?? null, storeName: r.store_name ?? '', amount: r.amount ?? null, who: null,
+      text: `The ${r.platform} payout file lists ${peso(money(r.amount ?? '0'))} for ${humanDay(day)} but no sales figure was recorded to match it.`, recordRoute: '/channel-settlements/review', recordHref: '/channel-settlements/review' });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rule 10 - a salary advance above the person's usual, or to someone who is overdue
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * An advance PAID on `day` (a voided one was not granted) that is more than N times the median of the same person's earlier paid advances (`multiplierX100`, hundredths; a person's
+ * first advance has no usual), or that went to someone with an earlier advance still unrecovered (its deduction agreement still 'active') after more than `overdueDays` days.
+ */
+export async function advanceHits(tx: Tx, orgId: string, day: string, multiplierX100: bigint, overdueDays: number): Promise<DailyReviewHit[]> {
+  const todays = rowsOf(
+    await tx.execute(sql`
+      select a.id::text as id, a.person_id::text as person_id, a.store_id::text as store_id, s.name as store_name, a.amount::text as amount, p.display_name as person_name, r.display_name as who,
+             (select count(*) from salary_advances o
+                join staff_deduction_agreements d on d.org_id = o.org_id and d.source_entry_id = o.journal_entry_id and d.source_type = 'salary_advance' and d.status = 'active'
+               where o.org_id = a.org_id and o.person_id = a.person_id and o.status = 'paid'
+                 and o.recorded_at < ((${day}::date - ${overdueDays}::int)::timestamp at time zone 'Asia/Manila'))::text as overdue
+        from salary_advances a
+        join stores s on s.id = a.store_id
+        join persons p on p.id = a.person_id
+        left join persons r on r.id = a.recorded_by
+       where a.org_id = ${orgId} and a.status = 'paid' and ${inDay(sql`a.recorded_at`, day)}
+       order by a.recorded_at, a.id
+    `),
+  );
+  if (todays.length === 0) return [];
+  const personIds = [...new Set(todays.map((r) => r.person_id as string))];
+  const history = rowsOf(
+    await tx.execute(sql`
+      select o.person_id::text as person_id, o.amount::text as amount
+        from salary_advances o
+       where o.org_id = ${orgId} and o.status = 'paid' and o.person_id in (${sql.join(personIds.map((x) => sql`${x}::uuid`), sql`, `)})
+         and o.recorded_at < ${startOf(day)}
+    `),
+  );
+  const byPerson = new Map<string, Money[]>();
+  for (const h of history) {
+    const list = byPerson.get(h.person_id as string) ?? [];
+    list.push(money(h.amount ?? '0'));
+    byPerson.set(h.person_id as string, list);
+  }
+  const out: DailyReviewHit[] = [];
+  for (const r of todays) {
+    const amount = money(r.amount ?? '0');
+    const usual = medianMoney(byPerson.get(r.person_id as string) ?? []);
+    const limit = usual ? multiplyByFraction(usual, multiplierX100, 100n) : null;
+    const aboveUsual = limit !== null && compare(amount, limit) > 0;
+    const overdue = Number(r.overdue ?? '0');
+    if (!aboveUsual && overdue === 0) continue;
+    const why = [
+      aboveUsual && usual && limit ? `more than ${peso(limit)}, ${Number(multiplierX100) / 100} times ${r.person_name}’s usual ${peso(usual)}` : null,
+      overdue > 0 ? `${r.person_name} still owes ${overdue === 1 ? 'an earlier advance' : `${overdue} earlier advances`} from more than ${overdueDays} days ago` : null,
+    ]
+      .filter(Boolean)
+      .join('; and ');
+    out.push({
+      kind: 'daily_advance',
+      key: `daily_advance:${r.id}`,
+      storeId: r.store_id ?? null,
+      storeName: r.store_name ?? '',
+      amount,
+      who: r.who ?? null,
+      text: `${r.who ?? 'Someone'} gave ${r.person_name} a ${peso(amount)} salary advance: ${why}.`,
+      recordRoute: '/salary-advances',
+      recordHref: '/salary-advances',
+    });
   }
   return out;
 }

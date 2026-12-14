@@ -11,6 +11,7 @@
 import { dailyReviewRepo, findingsRepo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import { addDays, toBusinessDate } from '@shareat/core/datetime';
+import { fromCentavos } from '@shareat/core/money';
 import { ACKNOWLEDGEMENT_DAYS, expenseAlertThresholds } from '../findings';
 import { loadRuleBook } from '../business-rules/rules';
 import { refuse } from '../shared/refusal';
@@ -18,6 +19,16 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { DAILY_REVIEW_ACK_RULES } from '../field-rules/daily-review';
 
 export type DailyReviewHit = dailyReviewRepo.DailyReviewHit;
+
+/** Every threshold of the review: a business rule each (the 'Daily review' group on /settings/business-rules), read with its default when no row was ever set. */
+export const DAILY_REVIEW_RULE_KEYS = [
+  'daily_review.big_wastage_multiplier',
+  'daily_review.cash_difference_tolerance',
+  'daily_review.refund_void_max_count',
+  'daily_review.refund_void_max_amount',
+  'daily_review.advance_usual_multiplier',
+  'daily_review.advance_overdue_days',
+] as const;
 
 /** The business day the nightly job reviews: yesterday, in Manila. */
 export function dailyReviewDay(now: Date = new Date()): string {
@@ -33,11 +44,12 @@ export function isReviewDay(day: string): boolean {
   return at.getUTCFullYear() === y && at.getUTCMonth() === m - 1 && at.getUTCDate() === d;
 }
 
-/** What the five rules found for `day`, ranked: biggest amount first. Pure reads. */
+/** What the ten rules found for `day`, ranked: biggest amount first. Pure reads. */
 export async function reviewDay(tx: Tx, orgId: string, day: string): Promise<DailyReviewHit[]> {
   if (!isReviewDay(day)) throw refuse(`reviewDay: ${day} is not a date.`, 'That is not a date.');
-  const book = await loadRuleBook(tx, orgId, ['daily_review.big_wastage_multiplier']);
-  const wastageX100 = book.valueOn('daily_review.big_wastage_multiplier', day).times();
+  const book = await loadRuleBook(tx, orgId, [...DAILY_REVIEW_RULE_KEYS]);
+  const rule = (key: (typeof DAILY_REVIEW_RULE_KEYS)[number]) => book.valueOn(key, day);
+  const wastageX100 = rule('daily_review.big_wastage_multiplier').times();
   const thresholds = await expenseAlertThresholds(tx, orgId, day);
   const hits = [
     ...(await dailyReviewRepo.overrideHits(tx, orgId, day)),
@@ -45,6 +57,11 @@ export async function reviewDay(tx: Tx, orgId: string, day: string): Promise<Dai
     ...(await dailyReviewRepo.manualPlatformCloseHits(tx, orgId, day)),
     ...(await dailyReviewRepo.bigWastageHits(tx, orgId, day, wastageX100)),
     ...(await dailyReviewRepo.bigExpenseHits(tx, orgId, day, () => thresholds)),
+    ...(await dailyReviewRepo.cashDifferenceHits(tx, orgId, day, fromCentavos(rule('daily_review.cash_difference_tolerance').centavos()))),
+    ...(await dailyReviewRepo.refundVoidHits(tx, orgId, day, rule('daily_review.refund_void_max_count').count(), fromCentavos(rule('daily_review.refund_void_max_amount').centavos()))),
+    ...(await dailyReviewRepo.lateEditHits(tx, orgId, day)),
+    ...(await dailyReviewRepo.missingHits(tx, orgId, day)),
+    ...(await dailyReviewRepo.advanceHits(tx, orgId, day, rule('daily_review.advance_usual_multiplier').times(), rule('daily_review.advance_overdue_days').days())),
   ];
   return dailyReviewRepo.rankHits(hits);
 }
