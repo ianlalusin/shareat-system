@@ -1,6 +1,6 @@
 # T-724 - "Last day on v1" is a per-store setting, not two constants (DEF-1031 / audit W-N4)
 
-Ian, 14 Dec 2026. Bible row 546. Migration 0321 (number taken from origin/main at the time; renumber at merge if another lane claimed it). URGENT: must merge before 31 Dec 2026.
+Ian, 14 Dec 2026. Bible row 547. Migration 0321 (number taken from origin/main at the time; renumber at merge if another lane claimed it). URGENT: must merge before 31 Dec 2026.
 
 ## Why
 Two hard-coded dates ended v1 for EVERY store on 2026-12-31: the v1 POS day-feed import (v1 -> v2) stopped after it (`V1_DAY_FEED_LAST_DATE`, T-551), and the v2 POS -> v1 bridge stopped after it (`V1_BRIDGE_LAST_DATE`, T-531). Ian's decision: Lipa switches ERP + POS + Customer to v2 in February 2027 and all of January is replayed from v1 into v2; Malvar stays on v1 after that. One global date is wrong.

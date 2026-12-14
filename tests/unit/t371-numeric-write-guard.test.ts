@@ -176,7 +176,6 @@ const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   'packages/domain/src/fixed-assets/in-service.ts::resolveMode::openingDate > asset.acquiredOn!': 'not-a-column-value',
   // T-531: ISO 'YYYY-MM-DD' business-date ordering in the POS day close (which business day a sale or a Z belongs to; the last day the v1 bridge writes) and one whole-day count: string-vs-string / a day count, never a money value
   'packages/domain/src/pos/shared.ts::businessDateOf::afterZ > byClock': 'not-a-column-value',
-  'packages/domain/src/pos/v1-bridge-payload.ts::v1BridgeDateAllowed::businessDate <= V1_BRIDGE_LAST_DATE': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeDay::afterLast > today': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeDay::daysBetween(startHourDate(w.open[0]!.issuedAtDevice, w.hour), today) + 1 > 2': 'not-a-column-value',
   'packages/domain/src/pos/day-close.ts::closeBacklog::afterLast > windowDay': 'not-a-column-value',

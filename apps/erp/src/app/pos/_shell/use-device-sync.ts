@@ -15,6 +15,7 @@ import { browserPromoteJar, promoteAfterTabletSignIn } from './pending-verifier'
 import { showNeedsInternetOnce } from './offline-band';
 import { armSnapshotRetry, guardOverlap, shouldRetrySnapshot } from './snapshot-retry';
 import { readSnapshotOrKeep, refreshSnapshot, snapshotNextChangeAt, type SnapshotBody } from './snapshot-sync';
+import { settleDrain, storageFaultText, stuckFromReport, type SendStuck } from './send-stuck';
 import { restoredOfflineActor, type OfflineActor } from './offline-actor';
 import { paymentPartOf, type SnapshotPaymentPart } from './payment-part';
 import type { SnapshotStaff } from './verifier-expiry';
@@ -66,6 +67,10 @@ export interface DeviceSync {
   /** POS-FIX: why the last menu refresh failed, in plain words (null when it did not). Shown small under the banner. */
   snapshotReason: string | null;
   unpaired: boolean;
+  /** DEF-985: why the last send stopped, while sales are waiting (an HTTP refusal or a retry answer; null otherwise). The shell shows it; it never says "internet". */
+  stuck: SendStuck | null;
+  /** DEF-985: the sentence when this tablet's own storage threw while sending or reading the outbox (null when the last send went through). */
+  storageFault: string | null;
   pending: number;
   sending: boolean;
   conflicts: number;
@@ -115,6 +120,8 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
   // null until the first refresh finished; then whether the cached snapshot is inside the offline limit.
   const [usable, setUsable] = useState<boolean | null>(null);
   const [unpaired, setUnpaired] = useState(false);
+  const [lastStuck, setLastStuck] = useState<SendStuck | null>(null);
+  const [storageFault, setStorageFault] = useState<string | null>(null);
   const [snapshotReason, setSnapshotReason] = useState<string | null>(null);
   const wasOnline = useRef(online);
   const [pending, setPending] = useState(0);
@@ -141,11 +148,17 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
   }, []);
 
   const refreshPending = useCallback(async () => {
-    setPending(await countPending());
-    // The whole outbox in one read (T-530a: `listPending` takes a count and has no cap): the Orders projection, the outage print and its printed-set must see EVERY pending event.
-    const list = await listPending(await countPending());
-    setPendingEvents((prev) => (sameEvents(prev, list) ? prev : list));
-    setPendingLoaded(true);
+    try {
+      setPending(await countPending());
+      // The whole outbox in one read (T-530a: `listPending` takes a count and has no cap): the Orders projection, the outage print and its printed-set must see EVERY pending event.
+      const list = await listPending(await countPending());
+      setPendingEvents((prev) => (sameEvents(prev, list) ? prev : list));
+      setPendingLoaded(true);
+    } catch (err) {
+      // DEF-985: callers `void` this; a storage throw must reach the screen, not become an unhandled rejection.
+      console.error('pos outbox read failed', err);
+      setStorageFault(storageFaultText(err));
+    }
   }, []);
 
   const drainNow = useCallback(async () => {
@@ -157,12 +170,23 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     setSending(true);
     try {
       const send = makePosSend((...a) => fetch(...a));
-      const report = await drain(async (batch) => {
-        const outcome = await send(batch);
-        if (outcome.kind === 'ok') onResults.current?.(batch, outcome.results);
-        return outcome;
-      });
+      const settled = await settleDrain(() =>
+        drain(async (batch) => {
+          const outcome = await send(batch);
+          if (outcome.kind === 'ok') onResults.current?.(batch, outcome.results);
+          return outcome;
+        }),
+      );
+      if ('fault' in settled) {
+        // DEF-985: an IndexedDB/storage throw inside the drain. Said on screen and logged; `void drainNow()` callers get no unhandled rejection.
+        console.error('pos outbox drain failed', settled.error);
+        setStorageFault(settled.fault);
+        return;
+      }
+      const report = settled.report;
       if (report.stopped === 'http' && report.status === 401) setUnpaired(true);
+      setLastStuck(stuckFromReport(report));
+      setStorageFault(null);
       if (report.conflicts.length > 0) setConflicts((n) => n + report.conflicts.length);
       setHeldOrigins((prev) => nextHeldOrigins(prev, report));
       // Ask the poll to answer at once. The Orders tab keeps a dropped event on screen until that answer and the table's body have both landed (settle.ts).
@@ -301,6 +325,8 @@ export function useDeviceSync(input: { paired: boolean; personId: string; online
     needsInternet: showNeedsInternetOnce({ paired, snapshotUsable: usable, unpaired }),
     snapshotReason,
     unpaired,
+    stuck: lastStuck,
+    storageFault,
     pending,
     sending,
     conflicts,

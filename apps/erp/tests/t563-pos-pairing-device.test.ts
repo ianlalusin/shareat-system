@@ -56,9 +56,16 @@ describe('T-563 R2 - the batch names the pairing it was made under', () => {
     expect(out.kind).not.toBe('ok');
   });
 
-  it("a 409 carries the server's code on; other statuses stay bare", async () => {
-    expect(await makePosSend(asFetch(async () => json({ ok: false, error: 'x', code: 'POS_PAIRING_MISMATCH' }, 409)))(batch)).toEqual({ kind: 'http', status: 409, code: 'POS_PAIRING_MISMATCH' });
-    expect(await makePosSend(asFetch(async () => json({ ok: false, error: 'x' }, 409)))(batch)).toEqual({ kind: 'http', status: 409 });
+  it("a 409 carries the server's code and sentence on (DEF-985); an answer with neither stays bare", async () => {
+    const withCode = await makePosSend(asFetch(async () => json({ ok: false, error: 'x', code: 'POS_PAIRING_MISMATCH' }, 409)))(batch);
+    expect(withCode).toEqual({ kind: 'http', status: 409, code: 'POS_PAIRING_MISMATCH', message: 'x' });
+    expect(Object.keys(withCode).sort()).toEqual(['code', 'kind', 'message', 'status']);
+    const sentenceOnly = await makePosSend(asFetch(async () => json({ ok: false, error: 'x' }, 409)))(batch);
+    expect(sentenceOnly).toEqual({ kind: 'http', status: 409, message: 'x' });
+    expect(Object.keys(sentenceOnly).sort()).toEqual(['kind', 'message', 'status']);
+    const bare = await makePosSend(asFetch(async () => json({ ok: false }, 409)))(batch);
+    expect(bare).toEqual({ kind: 'http', status: 409 });
+    expect(Object.keys(bare).sort()).toEqual(['kind', 'status']);
   });
 });
 
