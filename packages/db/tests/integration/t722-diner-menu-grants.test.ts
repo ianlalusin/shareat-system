@@ -29,7 +29,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     const rows = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     const t721 = new Set(['diner_join_codes', 'diner_participants']);
     const mine = rows.filter((r) => !t721.has(r.t));
-    expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package', 'diner_session_pacing'].sort().map((t) => `${t}:SELECT`));
+    expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package', 'diner_session_pacing', 'diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer'].sort().map((t) => `${t}:SELECT`));
   });
 
   it('column-level only on menu_sold_out (not who marked it, not why), menu_item_photos (not the file, not who), pos_day_closes (a date) [kills: staff-only columns readable]', async () => {
@@ -51,7 +51,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     const writes = await sql<{ t: string; p: string }[]>`
       select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'
       union select table_name, privilege_type from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'`;
-    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']); // diner_order_requests: T-723 (0330)
+    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']); // diner_order_requests: T-723 (0330); diner_service_requests: T-733 (0331)
   });
 
   it('stores.timezone and the three pos_day_closes columns are granted; the business-day hour is a RULE row the role may read (one key) [kills: widened policy]', async () => {
@@ -61,7 +61,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     await sql`insert into business_rule_values (org_id, key, value, effective_from, reason) values
       (${orgId}, 'customer.app_enabled', 1, '2026-01-01', 'test'), (${orgId}, 'pos.business_day_start_hour', 5, '2026-01-01', 'test'), (${orgId}, 'payroll.test_rule_t722', 7, '2026-01-01', 'test'), (${orgId}, 'tax.vat_percent', 12, '2026-01-01', 'test')`;
     const seen = await withDinerPrincipal(orgId, async (tx) => ((await tx.execute('select key from business_rule_values order by key' as never)) as unknown as { key: string }[]).map((r) => r.key));
-    expect(seen).toEqual(['customer.app_enabled', 'pos.business_day_start_hour']);
+    expect(seen).toEqual(['customer.app_enabled', 'pos.business_day_start_hour', 'tax.vat_percent']); // tax.vat_percent: T-733 (0331), one of the two rates the phone's bill reads
     const [pol] = await sql<{ qual: string }[]>`select qual from pg_policies where tablename = 'business_rule_values' and policyname = 'brv_diner_customer_only'`;
     expect(pol!.qual).toContain('pos.business_day_start_hour');
   });

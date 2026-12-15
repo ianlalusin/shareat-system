@@ -124,8 +124,25 @@ const pad = (n: number, w: number) => String(n).padStart(w, '0');
 /** What the bill is, priced from the database (the screen's figure and the receipt's figure are this one). */
 async function priceFromDb(tx: Tx, actor: Actor, storeId: string, lines: LoadedLine[], charges: LoadedCharge[], deps: PosDeps | undefined, at?: Date): Promise<{ priced: PricedSession; rules: Awaited<ReturnType<typeof businessDateAndRules>> | undefined }> {
   const taxType = await posV2Repo.getOrgTaxType(tx, actor.orgId);
-  // T-528: always the real rates, so `priced.vat` (the receipt's VAT split) is right for every bill, not only one with a senior/PWD discount.
-  const resolved = await businessDateAndRules(tx, actor.orgId, storeId, deps, at);
+  return priceBill(tx, actor.orgId, storeId, taxType, lines, charges, deps, at);
+}
+
+/**
+ * T-733: THE pricing step of a bill - the tax setting, the rates on the business day, then `priceSession`. The till (`getSessionBill`, `completeSale`) and the diner's phone both call this, so the
+ * figure on the phone is the figure the till shows: there is no second calculation. The caller supplies the rows (the till from the tables, the phone from its own views) and the reader deps.
+ * T-528: always the real rates, so `priced.vat` (the receipt's VAT split) is right for every bill, not only one with a senior/PWD discount.
+ */
+export async function priceBill(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  taxType: string | null | undefined,
+  lines: Parameters<typeof snapshotOf>[0],
+  charges: Parameters<typeof snapshotOf>[3],
+  deps: PosDeps | undefined,
+  at?: Date,
+): Promise<{ priced: PricedSession; rules: Awaited<ReturnType<typeof businessDateAndRules>> }> {
+  const resolved = await businessDateAndRules(tx, orgId, storeId, deps, at);
   return { priced: priceSession(snapshotOf(lines, taxType === 'vat', resolved.rules, charges)), rules: resolved };
 }
 
