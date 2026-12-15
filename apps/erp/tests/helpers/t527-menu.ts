@@ -40,7 +40,7 @@ export const IDS = {
 } as const;
 
 const item = (idv: string, categoryId: string, name: string, itemType: Item['itemType'], sortOrder: number, variants: Variant[], o: Partial<Item> = {}): Item => ({
-  id: idv, categoryId, name, description: null, itemType, soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder, variants, stationId: null, ...o,
+  id: idv, categoryId, name, description: null, itemType, soldALaCarte: true, soldInPackageSession: itemType === 'a_la_carte', dinerOrderable: true, sortOrder, variants, stationId: null, ...o,
 });
 
 /** Categories: Packages(1) Grill(2) Drinks(3) Refills(4). The lists are OUT of sort order on purpose: the picker must sort. */
@@ -73,7 +73,7 @@ export const MENU: StoreMenuV2 = {
     ]),
     item(IDS.rice, IDS.catRefills, 'Rice refill', 'refill', 1, [variant(32, live(null))]), // soldALaCarte is TRUE on purpose: the TYPE hides it
     item(IDS.extraRice, IDS.catGrill, 'Extra rice', 'a_la_carte', 3, [variant(34, live('30.00'))], { soldALaCarte: false, soldInPackageSession: true }),
-    item(IDS.dessert, IDS.catDrinks, 'Halo-halo', 'a_la_carte', 2, [variant(36, live('120.00'))], { soldALaCarte: false, soldInPackageSession: false }),
+    item(IDS.dessert, IDS.catDrinks, 'Halo-halo', 'a_la_carte', 2, [variant(36, live('120.00'))], { soldALaCarte: false, soldInPackageSession: false }), // T-730: no longer reachable in data (CHECK 0326); kept to pin the filter's own two-flag rule
     item(IDS.notHere, IDS.catDrinks, 'Not sold here', 'a_la_carte', 3, [variant(38, notSold)]),
     item(IDS.soda, IDS.catDrinks, 'Soda', 'a_la_carte', 4, [
       variant(40, live('50.00'), { label: 'Small', sortOrder: 1 }),

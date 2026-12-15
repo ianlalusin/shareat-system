@@ -10,7 +10,7 @@
     },
     "reports": {
       "off": 0,
-      "hairline": 49
+      "hairline": 47
     },
     "pos": {
       "off": 191,
@@ -22,15 +22,15 @@
     },
     "daily": {
       "off": 0,
-      "hairline": 132
+      "hairline": 126
     },
     "people": {
       "off": 0,
-      "hairline": 73
+      "hairline": 72
     },
     "inventory": {
       "off": 0,
-      "hairline": 113
+      "hairline": 111
     },
     "money": {
       "off": 0,

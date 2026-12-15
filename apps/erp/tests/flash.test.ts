@@ -262,6 +262,23 @@ describe('F3 - nav shapes (R1, REV-4): a bad value is dropped, and the log names
     for (const k of Object.keys(bad)) expect(dropped.u.searchParams.has(k), k).toBe(false);
   });
 
+  it('the `tab` key is a shape, not a list: customer and daily_review (and any later tab) are kept; a path, a capital or a quote is dropped', async () => {
+    for (const good of ['customer', 'daily_review', 'settlement', 'in_transit', 'a-b_9', 'some_future_tab']) {
+      const { u } = await post('/settings/business-rules', { tab: good }, { ok: 'Saved.' });
+      expect(u.searchParams.get('tab'), good).toBe(good);
+    }
+    for (const bad of ['x/../y', 'Customer', '', '9tab', 'tab ', '_tab', 'a'.repeat(41), 'x&error=1', 'x"y']) {
+      const { u } = await post('/settings/business-rules', { tab: bad }, { ok: 'Saved.' });
+      expect(u.searchParams.has('tab'), JSON.stringify(bad)).toBe(false);
+    }
+    // Mutant: put the closed word list back -> customer / daily_review go red. Loosen to `.*` -> the bad values go red.
+  });
+
+  it('the production `kind` key keeps slice, cook and convert and drops anything else', async () => {
+    for (const good of ['slice', 'cook', 'convert']) expect((await post('/inventory/production', { kind: good })).u.searchParams.get('kind')).toBe(good);
+    expect((await post('/inventory/production', { kind: 'cook/../x' })).u.searchParams.has('kind')).toBe(false);
+  });
+
   it('a key outside the closed set never travels, whatever its value', async () => {
     const { u } = await post('/p', { amount: '12', reason: 'x', notakey: UUID });
     expect([...u.searchParams.keys()]).toEqual([]);

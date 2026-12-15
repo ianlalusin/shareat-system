@@ -7,6 +7,7 @@ import { ClipboardList, Receipt, ShoppingCart, Star, User, Utensils } from 'luci
 import { useCart, useNotice, useSession } from '@/data/provider';
 import { cartCount } from '@/lib/cart';
 import { showDemoBanner } from '@/lib/demo-banner';
+import { PromoBannerOverlay } from './promo-banner';
 import { Card } from './ui';
 
 export function DemoBanner() {
@@ -96,6 +97,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <NoticeStrip />
       <main className={`flex-1 px-4 pt-2 ${session ? 'pb-24' : 'pb-8'}`}>{children}</main>
       {session ? <TabBar /> : null}
+      {session ? <PromoBannerOverlay /> : null}
     </div>
   );
 }

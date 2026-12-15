@@ -16,7 +16,7 @@
 import { auditLogRepo, posStoreSetupRepo, posV2Repo, type Tx } from '@shareat/db';
 import { authorize, type Actor } from '@shareat/auth';
 import { money } from '@shareat/core/money';
-import { gone, refuse } from '../shared/refusal';
+import { gone, refuse, type RefusalError } from '../shared/refusal';
 import { checkChargePreset } from './store-setup';
 import { uuidInput } from './shared';
 
@@ -74,25 +74,47 @@ async function loadLocked(tx: Tx, actor: Actor, raw: unknown) {
   return row;
 }
 
-/** Change the amount (and per unit) for EVERY store from now on: the 0287 trigger copies it onto each store row; each store that has it on gets a new snapshot. */
+/**
+ * T-727: the sentence when a SECOND active charge is marked as the griller. The org has one griller charge (the diner app's Add griller and the POS confirm read it);
+ * to move the mark, turn it off on the other charge first.
+ */
+function anotherGriller(name: string): RefusalError {
+  return refuse(`charge options: a second active griller charge (${name} already is)`, `${name} is already the griller charge. Turn that off first, then mark this one.`);
+}
+
+/**
+ * Change the amount (and per unit) for EVERY store from now on: the 0287 trigger copies it onto each store row; each store that has it on gets a new snapshot.
+ * T-727: the same Edit also sets whether this is THE griller charge (`isGriller`, absent = unchanged). The org has at most one ACTIVE griller charge.
+ */
 export async function updateChargeOption(
   tx: Tx,
   actor: Actor,
-  input: { chargeOptionId: unknown; amount: unknown; perUnit?: unknown },
+  input: { chargeOptionId: unknown; amount: unknown; perUnit?: unknown; isGriller?: unknown },
 ): Promise<{ outcome: 'updated' | 'unchanged'; storesOn: number }> {
   await authorize(tx, actor, MASTER, {});
   const before = await loadLocked(tx, actor, input.chargeOptionId);
   const c = checkChargePreset({ name: before.name, amount: input.amount, perUnit: input.perUnit === undefined ? before.perUnit : input.perUnit });
+  if (input.isGriller !== undefined && typeof input.isGriller !== 'boolean') throw refuse('charge options: griller flag is not a boolean', 'Choose whether this is the griller charge: on or off.');
+  const isGriller = input.isGriller === undefined ? before.isGriller : input.isGriller;
   const stores = await posStoreSetupRepo.storesWithChargeOn(tx, actor.orgId, before.id);
-  if (c.amount === before.amount && c.perUnit === before.perUnit) return { outcome: 'unchanged', storesOn: stores.length };
-  await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit });
+  if (c.amount === before.amount && c.perUnit === before.perUnit && isGriller === before.isGriller) return { outcome: 'unchanged', storesOn: stores.length };
+  if (isGriller && !before.isGriller && before.status === 'active') {
+    const other = await posStoreSetupRepo.findActiveGriller(tx, actor.orgId);
+    if (other && other.id !== before.id) throw anotherGriller(other.name);
+  }
+  try {
+    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { amount: c.amount, perUnit: c.perUnit, isGriller });
+  } catch (err) {
+    if (constraintOf(err) === 'charge_options_one_griller_key') throw anotherGriller('Another charge');
+    throw err;
+  }
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: 'charge_option.updated',
     storeId: null,
     entityId: before.id,
-    before: { name: before.name, amount: before.amount, perUnit: before.perUnit },
-    after: { name: before.name, amount: c.amount, perUnit: c.perUnit, storesOn: stores.length },
+    before: { name: before.name, amount: before.amount, perUnit: before.perUnit, isGriller: before.isGriller },
+    after: { name: before.name, amount: c.amount, perUnit: c.perUnit, isGriller, storesOn: stores.length },
     source: 'web',
   });
   for (const storeId of stores) await bump(tx, actor.orgId, storeId);
@@ -117,7 +139,13 @@ export async function setChargeOptionStatus(tx: Tx, actor: Actor, input: { charg
       );
     }
   }
-  await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { status });
+  try {
+    await posStoreSetupRepo.updateChargeOptionRow(tx, actor.orgId, before.id, { status });
+  } catch (err) {
+    // T-727: bringing a griller charge back while another active charge is the griller
+    if (constraintOf(err) === 'charge_options_one_griller_key') throw anotherGriller('Another charge');
+    throw err;
+  }
   await auditLogRepo.append(tx, actor.orgId, {
     actorPersonId: actor.personId,
     action: retiring ? 'charge_option.retired' : 'charge_option.reactivated',

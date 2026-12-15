@@ -96,10 +96,8 @@ describe('S4 - Fix links never point at the page you are on', () => {
 });
 
 describe('S4 - chips', () => {
-  const r = { on: true, isAddon: false, soldOut: false, status: 'ready' as const, notSoldHere: false, virtual: null as object | null };
+  const r = { on: true, soldOut: false, status: 'ready' as const, notSoldHere: false, virtual: null as object | null };
   it('each chip keeps exactly its rows [kills: a chip that shows everything / the wrong field]', () => {
-    expect(itemMatchesShow({ ...r, isAddon: true }, 'addons')).toBe(true);
-    expect(itemMatchesShow(r, 'addons')).toBe(false);
     expect(itemMatchesShow({ ...r, status: 'needs_setup' }, 'needs')).toBe(true);
     expect(itemMatchesShow(r, 'needs')).toBe(false);
     expect(itemMatchesShow({ ...r, soldOut: true }, 'soldout')).toBe(true);
@@ -111,7 +109,6 @@ describe('S4 - chips', () => {
   it('T-696 R5: a row whose stock item is not sold here is OUT of the default list and every chip but Needs setup / Off, and IN the "Not sold here" chip [kills: the default list showing unticked rows / the chip showing sold rows]', () => {
     const unticked = { ...r, on: false, status: 'off' as const, notSoldHere: true };
     expect(itemMatchesShow(unticked, 'all')).toBe(false);
-    expect(itemMatchesShow(unticked, 'addons')).toBe(false);
     expect(itemMatchesShow({ ...unticked, soldOut: true }, 'soldout')).toBe(false);
     expect(itemMatchesShow(unticked, 'notsold')).toBe(true);
     expect(itemMatchesShow(unticked, 'off')).toBe(true);

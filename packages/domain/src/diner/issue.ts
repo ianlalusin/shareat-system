@@ -18,6 +18,7 @@ import { refuse } from '../shared/refusal';
 import { DINER_CODE_ALPHABET, DINER_CODE_ATTEMPTS, DINER_CODE_LENGTH } from './constants';
 import { DINER_SENTENCES, DinerRefusal, dinerRefusal } from './refusal';
 import { joinUrlFor, type JoinLinkDeps } from './qr';
+import { storeAllowsDiner } from './switches';
 
 export interface IssuedDinerCode {
   readonly storeId: string;
@@ -57,12 +58,13 @@ async function gate(tx: Tx, actor: Actor, input: DinerCodeInput) {
   const sessionId = uuidInput(input.sessionId, 'The table id');
   await requireContext(tx, actor, storeId, input.pairingId, true);
   const rules = await readCustomerRules(tx, actor.orgId);
-  if (!rules.appEnabled) throw refuse('diner: customer app off', DINER_SENTENCES.DINER_OFF);
+  const store = await dinerJoinRepo.getStoreForDiner(tx, actor.orgId, storeId); // the staff role reads the same columns
+  // T-727 rule 1: the org switch AND the store's switch AND the POS mode, through the one shared helper.
+  if (!rules.appEnabled || !store || !storeAllowsDiner(store)) throw refuse('diner: customer app or store switch off', DINER_SENTENCES.DINER_OFF);
   const session = await lockOpenSession(tx, actor.orgId, storeId, sessionId);
   if (session.mode !== 'dine_in' || session.standId === null) throw refuse('diner: code on a take-out order', 'Only an open dine-in table has a table code.');
-  const store = await dinerJoinRepo.getStoreForDiner(tx, actor.orgId, storeId); // the staff role reads the same columns
   const stand = await posV2Repo.getStand(tx, actor.orgId, storeId, session.standId);
-  return { storeId, sessionId, session, rules, storeName: store?.name ?? '', tableLabel: standLabel({ number: stand?.number, name: stand?.name }) };
+  return { storeId, sessionId, session, rules, storeName: store.name, tableLabel: standLabel({ number: stand?.number, name: stand?.name }) };
 }
 
 async function insertFresh(tx: Tx, actor: Actor, g: { storeId: string; sessionId: string; rules: { joinCodeHours: number } }, version: number, pairingId: string | null) {
@@ -105,13 +107,21 @@ export async function issueDinerJoinCode(tx: Tx, actor: Actor, input: DinerCodeI
   return viewOf(g, row, link);
 }
 
+/**
+ * THE way a live code ends and its phones are signed out (T-727 rule 6: "reuse the path re-issue already uses; no second copy"). Re-issue calls it with reason 'reissued'; the ERP
+ * Table codes page calls it with 'cleared'. With no live code (`code` null) it only signs the phones out. Returns how many phones were signed out.
+ */
+export async function endCodeAndSignOut(tx: Tx, orgId: string, sessionId: string, code: { id: string; reason: 'reissued' | 'cleared' } | null): Promise<number> {
+  if (code) await dinerJoinRepo.endCode(tx, orgId, code.id, code.reason);
+  return dinerJoinRepo.revokeParticipants(tx, orgId, sessionId);
+}
+
 /** "New code": ends the live code, makes version + 1 and signs out every phone that joined under the old one. */
 export async function reissueDinerJoinCode(tx: Tx, actor: Actor, input: DinerCodeInput, link: JoinLinkDeps): Promise<IssuedDinerCode & { signedOut: number }> {
   const g = await gate(tx, actor, input);
   await dinerJoinRepo.endDeadCodes(tx, actor.orgId);
   const live = await dinerJoinRepo.getLiveCodeOfSession(tx, actor.orgId, g.sessionId);
-  if (live) await dinerJoinRepo.endCode(tx, actor.orgId, live.id, 'reissued');
-  const signedOut = await dinerJoinRepo.revokeParticipants(tx, actor.orgId, g.sessionId);
+  const signedOut = await endCodeAndSignOut(tx, actor.orgId, g.sessionId, live ? { id: live.id, reason: 'reissued' } : null);
   const version = (await dinerJoinRepo.maxVersionOfSession(tx, actor.orgId, g.sessionId)) + 1;
   const row = await insertFresh(tx, actor, g, version, input.pairingId);
   const at = new Date();

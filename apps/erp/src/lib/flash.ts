@@ -97,7 +97,7 @@ const PERIOD = /^\d{4}-?\d{2}$/;
 const YEAR = /^\d{4}$/;
 const CAP = /^[a-z][a-z0-9_]{0,63}$/;
 /** R7: the one anchor shape in use, a closed set like NAV_SHAPES. */
-const ANCHOR = /^store-[0-9a-f-]{36}$/;
+const ANCHOR = /^(store|item)-[0-9a-f-]{36}$/; // T-728: `item-<uuid>` returns an items-list quick edit to its own row
 
 const NAV_SHAPES = {
   store: UUID,
@@ -117,9 +117,15 @@ const NAV_SHAPES = {
   // T-651: the category and item the Arrange menu screen was showing, so a Save returns to the same lists.
   category: UUID,
   menuItem: UUID,
-  // T-672 S5: the tab of the one Menu page a save returns to (Hours and Kitchen stations save and come back to their own tab).
-  // T-674 B1: the business-rule groups are tabs too (a refused or saved rule returns to the group it was in).
-  tab: /^(packages|refills|flavours|items|hours|kitchen|categories|settlement|tax|pos|expenses|social|attendance|stock|draft|in_transit|received|void|posted|progress|closed|active|inactive)$/,
+  // The tab a save (or a refused save) returns to. A SHAPE, not a list: a closed list went stale twice (daily_review and customer were
+  // dropped, so a save on those tabs landed on the first tab). Every page still checks the value against its own tab keys and falls back
+  // to its first tab, so any lowercase word is safe here; only a path or an odd character is refused.
+  tab: /^[a-z][a-z0-9_-]{0,39}$/,
+  // The production page's record kind (slice / cook / convert): a second strip beside its status tabs, kept so a refused Save stays on it.
+  // T-728: also the items page's kind chip (an item kind), so a quick edit on the list returns to the same chip.
+  kind: /^(slice|cook|convert|raw_material|supply|retail|meat_slab|meat_sliced|service)$/,
+  // T-728: the items page's search text, kept across a quick edit. A search is already in that page's address; control characters never.
+  q: /^[^\x00-\x1f\x7f]{1,100}$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,

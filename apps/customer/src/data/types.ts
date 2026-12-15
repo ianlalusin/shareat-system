@@ -95,6 +95,14 @@ export interface Bill {
   isEstimate: true;
 }
 
+/** T-727: a store's promo banner for the joined table (v1 "flash ad"). `imageUrl` is a short-lived signed link; `linkUrl` is set only when a tap opens a link. */
+export interface PromoBanner {
+  id: string;
+  imageUrl: string;
+  clickBehavior: 'close' | 'link';
+  linkUrl: string | null;
+}
+
 /** `reason` is plain text meant for the diner to read. */
 export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
 

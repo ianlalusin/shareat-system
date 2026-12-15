@@ -1,5 +1,5 @@
 /**
- * T-722 (migration 0324) - the only place SQL is written for the diner's live menu data that the shared menu loader does not read: item photos and the package a table was sold.
+ * T-722 (migration 0328) - the only place SQL is written for the diner's live menu data that the shared menu loader does not read: item photos and the package a table was sold.
  * docs/tasks/722-diner-live-menu.md.
  *
  * Three kinds of caller:

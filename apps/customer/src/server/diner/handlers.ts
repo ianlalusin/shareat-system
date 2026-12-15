@@ -1,12 +1,12 @@
 import 'server-only';
 import { createHmac } from 'node:crypto';
-import { DINER_CODE_JOINS_PAUSED_SENTENCE, DINER_SENTENCES, DinerRefusal, cleanCode, joinTableByCode, joinTableByQr, verifyJoinToken, type DinerRefusalCode, type JoinedTable } from '@shareat/domain';
+import { DINER_CODE_JOINS_PAUSED_SENTENCE, DINER_SENTENCES, DinerRefusal, checkDinerParticipant, cleanCode, joinTableByCode, joinTableByQr, loadDinerBanners, verifyJoinToken, type DinerRefusalCode, type JoinedTable } from '@shareat/domain';
 import { withDinerPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
 import { addressBucket } from '../lobby/rate-limit';
 import { clientIp, hmacHex } from '../lobby/secrets';
-import { newDeviceCookie, readDeviceCookie, deviceSetCookie, sessionSetCookie } from './cookies';
+import { newDeviceCookie, readDeviceCookie, readSessionPass, deviceSetCookie, sessionSetCookie } from './cookies';
 import { readDinerConfig, type DinerConfig } from './config';
 import { wrongTries } from './limits';
 
@@ -105,4 +105,37 @@ export async function handleJoinQr(req: Request): Promise<Response> {
       return joinTableByQr(tx, who, payload);
     });
   });
+}
+
+/**
+ * T-727 rule 5 - `GET /api/diner/banners`: the active promo banners of the store the phone is joined at. Same checks as every later diner call (T-721): the signed session cookie
+ * must be valid AND the database must still say the participant is not revoked, joined under the table's current code, and the table is open and the app on. The store comes from THAT
+ * check, never from the request. The banners are read under the system principal for `diner_banners` only and come back as short-lived signed links (the diner role holds no grant
+ * on stored_files). One header: never cached.
+ */
+export async function handleBanners(req: Request): Promise<Response> {
+  return guardedGet('banners', async () => {
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const pass = readSessionPass(req, cfg.secret, Math.floor(Date.now() / 1000));
+    if (!pass) return fail(STATUS.DINER_ENDED, DINER_SENTENCES.DINER_ENDED);
+    const at = await withDinerPrincipal(cfg.orgId, (tx) => checkDinerParticipant(tx, { orgId: cfg.orgId, sessionId: pass.sessionId, participantId: pass.participantId, version: pass.version }));
+    const banners = await loadDinerBanners({ orgId: cfg.orgId, storeId: at.storeId });
+    return json(200, { ok: true, banners });
+  });
+}
+
+async function guardedGet(route: 'banners', run: () => Promise<Response>): Promise<Response> {
+  let res: Response;
+  try {
+    res = await run();
+  } catch (err) {
+    if (err instanceof DinerRefusal) res = fail(STATUS[err.code], err.userMessage);
+    else {
+      logger.error({ route, errorName: err instanceof Error ? err.name : 'non-error' }, 'diner unexpected failure');
+      res = fail(500, COUNTER);
+    }
+  }
+  logger[res.status >= 500 ? 'error' : 'info']({ route, status: res.status }, 'diner reply');
+  return res;
 }

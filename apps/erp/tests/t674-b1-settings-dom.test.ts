@@ -131,7 +131,12 @@ describe('audit fixes (queue 79)', () => {
     expect(actions.match(/redirectWithFlash\('\/settings\/business-rules', nav,/g)).toHaveLength(2);
     expect(actions).not.toContain("redirectWithFlash('/settings/business-rules', {}");
     const flash = src('lib/flash.ts');
-    for (const g of ['settlement', 'tax', 'pos', 'expenses', 'social', 'attendance', 'stock']) expect(flash.split(/\r?\n/).find((l) => l.trim().startsWith('tab: /'))).toContain(`|${g}`);
+    // Every group the page shows (RULE_GROUPS in lib.ts) must pass the flash's tab shape, or a save on that tab lands on the first tab.
+    const tabLine = flash.split(/\r?\n/).find((l) => l.trim().startsWith('tab: /'))!.trim();
+    const tabShape = new RegExp(tabLine.slice('tab: /'.length, tabLine.lastIndexOf('/')));
+    const groups = [...src('app/settings/business-rules/lib.ts').matchAll(/namespace: '([a-z_]+)'/g)].map((m) => m[1]!);
+    expect(groups).toEqual(expect.arrayContaining(['settlement', 'daily_review', 'customer']));
+    for (const g of groups) expect(tabShape.test(g), g).toBe(true);
   });
   it('a rule with a scheduled change shows a "Changes on" badge beside its value and its tab counts "scheduled" [kills: badge dropped, attention dropped, wrong words]', () => {
     const page = src('app/settings/business-rules/page.tsx');

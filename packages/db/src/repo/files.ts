@@ -242,8 +242,10 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   ref('staff_deduction_agreements', 'evidence_file_id', ['staff_deduction_agreement']),
   // T-659 S1 (migration 0299): the selfie of a face punch. Only its own purpose.
   ref('attendance_punch_faces', 'photo_file_id', ['punch_photo']),
-  // T-722 (migration 0324): the photo of a menu item. Only its own purpose.
+  // T-722 (migration 0328): the photo of a menu item. Only its own purpose.
   ref('menu_item_photos', 'stored_file_id', ['menu_item_photo']),
+  // T-727 (migration 0324): the image of a diner app banner. Only its own purpose.
+  ref('diner_banners', 'stored_file_id', ['diner_banner']),
 ];
 
 export interface ReferenceRow {

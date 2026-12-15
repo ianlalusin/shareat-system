@@ -23,6 +23,8 @@ export interface ChargePresetLike {
   name: string;
   amount: string;
   perUnit: boolean;
+  /** T-727: the org's griller charge; picking it opens the confirm modal instead of adding at once. */
+  isGriller?: boolean;
 }
 /** T-627: a store charge on the bill (the server's, plus the outbox's `charge.added`, minus its `charge.removed`). */
 export interface BillChargeRow {

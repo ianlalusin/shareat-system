@@ -94,7 +94,7 @@ type Base = { orgId: string; personId: string; categoryId: string };
 export async function newItem(f: Base, itemType: 'a_la_carte' | 'package' | 'refill', name?: string) {
   const [item] = await sql<{ id: string }[]>`
     insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-    values (${f.orgId}, ${f.categoryId}, ${name ?? uid('Item')}, ${itemType}, ${itemType === 'a_la_carte'}, false, true, 0, 'active', ${f.personId})
+    values (${f.orgId}, ${f.categoryId}, ${name ?? uid('Item')}, ${itemType}, ${itemType === 'a_la_carte'}, ${itemType === 'a_la_carte'}, true, 0, 'active', ${f.personId})
     returning id`;
   const [variant] = await sql<{ id: string }[]>`
     insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by)

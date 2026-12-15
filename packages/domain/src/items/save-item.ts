@@ -15,6 +15,7 @@
  *
  * The order is not arbitrary (found from the rule owners):
  *   1 flags            - so "untick Bought, clear the category" works (a purchasable item cannot clear its category);
+ *   1b barcode         - manage_items, like the flags; independent of everything below;
  *   2 remove names     - before the rename, because a name an other-name still holds is refused ("chili" removed, item renamed "chili");
  *   3 rename           - name and code;
  *   4 add names        - after the rename, so the old name can be kept as an other name;
@@ -30,7 +31,7 @@ import { assertFieldRules } from '../shared/field-rules-assert';
 import { fieldOfError, refuseAtField } from '../shared/field-refusal';
 import { gone } from '../shared/refusal';
 import { judge, staleRefusal, type Verdict } from '../shared/stale-edit';
-import { addItemAlias, changeItemBaseUnit, normaliseItemName, removeItemAlias, renameItem, setItemExpenseCategory, setItemVariantOf, updateItem } from './index';
+import { addItemAlias, changeItemBaseUnit, normaliseItemBarcode, normaliseItemName, removeItemAlias, renameItem, setItemBarcode, setItemExpenseCategory, setItemVariantOf, updateItem } from './index';
 
 type Flags = { isPurchasable: boolean; sellableRetail: boolean; sellableWholesale: boolean };
 
@@ -47,6 +48,8 @@ export interface SaveItemInput {
   aliasAdd?: readonly string[];
   expenseCategoryId?: string | null;
   expenseSubcategoryId?: string | null;
+  /** T-728: the maker's barcode; blank or `null` clears it. */
+  barcode?: string | null;
   /** `null` = a top-level item. */
   parentId?: string | null;
   baseUnit?: BaseUnit;
@@ -59,13 +62,14 @@ export interface SaveItemInput {
     aliasIds?: readonly string[];
     expenseCategoryId?: string | null;
     expenseSubcategoryId?: string | null;
+    barcode?: string | null;
     parentId?: string | null;
     baseUnit?: BaseUnit;
   };
 }
 
 /** The control keys a refusal can name, in the order the steps run. */
-export type SaveItemField = 'flags' | 'name' | 'code' | 'aliases' | 'category' | 'subcategory' | 'variant' | 'unit';
+export type SaveItemField = 'flags' | 'name' | 'code' | 'aliases' | 'barcode' | 'category' | 'subcategory' | 'variant' | 'unit';
 
 const FLAG_LABELS = { isPurchasable: 'Bought from suppliers', sellableRetail: 'Sold à la carte', sellableWholesale: 'Sold wholesale' } as const;
 
@@ -127,6 +131,12 @@ export async function saveItem(tx: Tx, actor: Actor, input: SaveItemInput): Prom
     );
     if (categoryV === 'stale') throw stale('category');
   }
+  // T-728: the barcode, compared ignoring case and surrounding spaces; blank and "none" are the same thing.
+  const barcodeText = (v: string | null | undefined) => normaliseItemBarcode(v) ?? '';
+  const sameBarcode = (a: string, b: string) => a.toUpperCase() === b.toUpperCase();
+  const barcodeV: Verdict =
+    input.barcode === undefined ? 'skip' : judge(o.barcode !== undefined ? barcodeText(o.barcode) : barcodeText(item.barcode), barcodeText(input.barcode), barcodeText(item.barcode), sameBarcode);
+  if (barcodeV === 'stale') throw stale('barcode');
   const variantV: Verdict = input.parentId === undefined ? 'skip' : judge(o.parentId !== undefined ? o.parentId : (item.variantOfItemId ?? null), input.parentId, item.variantOfItemId ?? null);
   if (variantV === 'stale') throw stale('variant');
   const unitV: Verdict = input.baseUnit === undefined ? 'skip' : judge(o.baseUnit ?? item.baseUnit, input.baseUnit, item.baseUnit);
@@ -152,6 +162,16 @@ export async function saveItem(tx: Tx, actor: Actor, input: SaveItemInput): Prom
     } catch (err) {
       throw refuseAtField(fieldFor(err, 'flags'), err);
     }
+  }
+
+  // 1b. Barcode (manage_items, enforced by setItemBarcode).
+  if (barcodeV === 'apply') {
+    try {
+      await setItemBarcode(tx, actor, { itemId: input.itemId, barcode: normaliseItemBarcode(input.barcode) });
+    } catch (err) {
+      throw refuseAtField(fieldFor(err, 'barcode'), err);
+    }
+    changed.push('Barcode');
   }
 
   // 2. Removed other names (approve_item_request, enforced by removeItemAlias).

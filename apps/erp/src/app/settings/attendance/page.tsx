@@ -6,7 +6,7 @@ import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_ATTENDANCE_POLICY_RULES, SETTINGS_LEAVE_CAP_RULES, SETTINGS_LEAVE_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
+import { Button, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -350,30 +350,39 @@ export default async function AttendanceSettingsPage({
           </div>
 
           <h3 className="font-medium">Kinds of leave</h3>
-          <ul className="space-y-2">
-            {leave.kinds.map((k) => (
-              <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border p-4 text-sm">
-                <span>
-                  <strong>{k.label}</strong>
-                  {' · '}
-                  {k.paid ? 'paid' : 'unpaid by default'}
-                  {k.drawsSil ? ' · uses Service Incentive Leave when paid' : ''}
-                  {k.statutory ? ' · required by law' : ''}
-                  {!k.active ? ' · retired' : ''}
-                </span>
-                {k.orgId !== null && (
-                  <form action={setLeaveTypeActiveAction}>
-                    <input type="hidden" name="storeId" value={storeId} />
-                    <input type="hidden" name="id" value={k.id} />
-                    <input type="hidden" name="active" value={k.active ? 'no' : 'yes'} />
-                    <Button type="submit" variant="secondary">
-                      {k.active ? 'Retire' : 'Restore'}
-                    </Button>
-                  </form>
-                )}
-              </li>
-            ))}
-          </ul>
+          <Table label="Kinds of leave">
+            <thead>
+              <tr>
+                <Th>Kind</Th>
+                <Th>Pay</Th>
+                <Th>Notes</Th>
+                <Th>Action</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {leave.kinds.map((k) => (
+                <tr key={k.id}>
+                  <Td className="font-medium">{k.label}</Td>
+                  <Td>{k.paid ? 'paid' : 'unpaid by default'}</Td>
+                  <Td className="text-xs text-muted">
+                    {[k.drawsSil ? 'uses Service Incentive Leave when paid' : '', k.statutory ? 'required by law' : '', !k.active ? 'retired' : ''].filter(Boolean).join(' · ')}
+                  </Td>
+                  <Td>
+                    {k.orgId !== null && (
+                      <form action={setLeaveTypeActiveAction}>
+                        <input type="hidden" name="storeId" value={storeId} />
+                        <input type="hidden" name="id" value={k.id} />
+                        <input type="hidden" name="active" value={k.active ? 'no' : 'yes'} />
+                        <Button type="submit" variant="secondary">
+                          {k.active ? 'Retire' : 'Restore'}
+                        </Button>
+                      </form>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
           <div className="flex justify-end">
           <FormModal trigger="+ Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
           <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">

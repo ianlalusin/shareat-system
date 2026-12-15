@@ -1437,6 +1437,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-721: the phones (device and address hashes only) that joined an org’s own table; org-scoped like the session they joined.',
   },
+  diner_banners: {
+    scope: 'org_column',
+    reason: 'T-727: the promo banners of an org’s own stores; org-scoped. The public diner role has no grant on it: banners reach a phone only through a server function that returns signed links.',
+  },
   table_session_lines: {
     scope: 'org_column',
     reason: 'T-523 R5: what an org’s own table session ordered, with kitchen state; org-scoped through the session’s store.',

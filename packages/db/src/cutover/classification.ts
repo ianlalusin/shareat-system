@@ -1763,6 +1763,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-721: the phones that joined a pilot table (hashes only, nulled 24 h after the table closes). Born in v2; purged with the sessions they hang off.',
   },
+  diner_banners: {
+    class: 'purge',
+    reason: 'T-727: the diner app promo banners a store set up (v1 kept them as Firestore flash ads, which Ian re-enters or re-uploads through the new screen). Born in v2; nothing to migrate, and the pilot stores rebuild theirs.',
+  },
   table_session_lines: {
     class: 'purge',
     reason:

@@ -171,7 +171,7 @@ const ROWS: Record<string, Row> = {
   },
   // ---- menu
   'menu.category.name': req('A category needs a name.'),
-  'menu.createItem.categoryId': req('Choose a category for the item.'),
+  'menu.createItem.categoryId': opt(), // optional: a package or refill has no category field; createItemAction asks an a la carte item for one (t440-s5-stock-refusals)
   'menu.createItem.name': req('An item needs a name.'),
   'menu.item.name': req('An item needs a name.'),
   'menu.setDepletionRule.quantityPerSale': optNum0('The quantity per sale'),

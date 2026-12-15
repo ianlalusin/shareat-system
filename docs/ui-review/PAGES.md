@@ -108,6 +108,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /items | apps/erp/src/app/items/page.tsx | 2026-11-15 | minor | G2 | T-589 B3c, #287, T-589 B4b, #294 | good: Table on desktop, cards on phone; both readable. |
 | /items/[id] | apps/erp/src/app/items/[id]/page.tsx | 2026-11-15 | fix | G2 | #278, T-589 B3c, #287, #279, T-589 B4b, #294, T-599 S4 | could improve: Very long stacked cards on desktop; on phone, Item details sits at the bottom. |
 | /items/import | apps/erp/src/app/items/import/page.tsx | 2026-11-15 | minor | G2 |  | good: Simple form, readable at both widths. |
+| /items/labels | apps/erp/src/app/items/labels/page.tsx | 2026-12-16 | minor | G2 | T-728 S4 | good: A4 print sheet of QR labels; the app shell is hidden when printing. |
 | /kitchen | apps/erp/src/app/kitchen/page.tsx | 2026-11-15 | minor | G2 |  | good: Clear and readable at both widths; empty state explains the next step. |
 | /liabilities | apps/erp/src/app/liabilities/page.tsx | 2026-11-15 | minor | G4 | T-589 B3d, #289, #288, T-589 B4b, #294, T-589 B5, #296, T-589 B6, #298 | needs fixing: Phone: the obligation name wraps one letter per line in the record card (same card fault as /prepaid; Opus-checked). |
 | /liabilities/[id] | apps/erp/src/app/liabilities/[id]/page.tsx | 2026-11-15 | fix | G4 | T-589 B3d, #288, T-589 B4b, #294 | good: Summary figures and actions clear at both widths. |
@@ -218,3 +219,4 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /replay | apps/erp/src/app/replay/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /partners/setup | apps/erp/src/app/partners/setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /items/at-store | apps/erp/src/app/items/at-store/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /settings/customer-app | apps/erp/src/app/settings/customer-app/page.tsx | - | not reviewed | - | - | new page, not reviewed |

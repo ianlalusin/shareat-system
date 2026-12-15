@@ -1,6 +1,7 @@
 // busiest-first: exempt (arrange drill-down; the order is the workflow). (T-683)
 import Link from 'next/link';
 import { menuRepo } from '@shareat/db';
+import { builtInCategoryKind } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
@@ -29,8 +30,10 @@ export default async function ArrangeMenuPage({ searchParams }: { searchParams: 
   const orgId = actor.orgId;
 
   const data = await withOrgPrincipal(orgId, async (tx) => {
-    const categories = await menuRepo.orderedRows(tx, { kind: 'categories', orgId });
-    const category = categories.find((c) => c.id === sp.category);
+    // Packages, refills and flavours are built in: not the owner's to arrange.
+    const everyCategory = await menuRepo.orderedRows(tx, { kind: 'categories', orgId });
+    const categories = everyCategory.filter((c) => !builtInCategoryKind(c.label));
+    const category = everyCategory.find((c) => c.id === sp.category); // a package's or refill's own page still opens its sizes here
     const items = category ? await menuRepo.orderedRows(tx, { kind: 'items', orgId, categoryId: category.id }) : [];
     const item = items.find((i) => i.id === sp.menuItem);
     const variants = item ? await menuRepo.orderedRows(tx, { kind: 'variants', orgId, menuItemId: item.id }) : [];

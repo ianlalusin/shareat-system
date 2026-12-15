@@ -38,13 +38,12 @@ export function listScope(rule: { mode: 'direct' | 'recipe' | 'no_stock'; stock?
 // ---------------------------------------------------------------------------------------------------------------------
 // Chips
 // ---------------------------------------------------------------------------------------------------------------------
-export const ITEM_SHOWS = ['all', 'addons', 'needs', 'soldout', 'off', 'notsold'] as const;
+export const ITEM_SHOWS = ['all', 'needs', 'soldout', 'off', 'notsold'] as const;
 export type ItemShow = (typeof ITEM_SHOWS)[number];
-export const ITEM_SHOW_LABEL: Record<ItemShow, string> = { all: 'All', addons: 'Add-ons only', needs: 'Needs setup', soldout: 'Sold out today', off: 'Off', notsold: 'Not sold here' };
+export const ITEM_SHOW_LABEL: Record<ItemShow, string> = { all: 'All', needs: 'Needs setup', soldout: 'Sold out today', off: 'Off', notsold: 'Not sold here' };
 
 export interface ChipRow {
   on: boolean;
-  isAddon: boolean;
   soldOut: boolean;
   status: RowStatus;
   /** T-696 R5: its stock item is not sold à la carte at this store (unticked there). Out of every list but "Needs setup", "Off" and "Not sold here". */
@@ -55,7 +54,6 @@ export interface ChipRow {
 export function itemMatchesShow(r: ChipRow, show: ItemShow): boolean {
   if (show === 'notsold') return r.notSoldHere && r.virtual === null;
   if (r.notSoldHere && show !== 'needs' && show !== 'off') return false;
-  if (show === 'addons') return r.isAddon;
   if (show === 'needs') return r.status === 'needs_setup';
   if (show === 'soldout') return r.soldOut;
   if (show === 'off') return !r.on && r.virtual === null;

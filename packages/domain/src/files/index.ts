@@ -72,6 +72,8 @@ const PURPOSE_CAPABILITY: Record<FilePurpose, Parameters<typeof authorize>[2]> =
   punch_photo: 'manage_attendance',
   // T-722. Governs UPLOAD and a staff READ (the ERP editor's thumbnail): the capability that edits a menu item. A diner never reads through this map: the diner menu signs its own link (diner/menu-photo.ts).
   menu_item_photo: 'manage_menu',
+  // T-727. Governs UPLOAD and a staff READ of a banner image (store scope). The diner app never reads it through here: it gets a signed link from `loadDinerBanners`.
+  diner_banner: 'manage_customer_app',
 };
 
 const EXTENSIONS: Record<string, string> = {

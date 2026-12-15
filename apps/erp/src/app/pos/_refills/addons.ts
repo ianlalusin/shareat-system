@@ -20,7 +20,7 @@ export function addonAccess(a: { held: ReadonlySet<string>; paired: boolean; onl
 }
 
 /**
- * The menu the picker sees: add-ons only, like v1 (store-context `isAddon` + active), and no package. v2's flag for an add-on is `soldInPackageSession` (menu.ts: "sold in a package session";
+ * The menu the picker sees: every active à la carte item (T-730: `soldInPackageSession` is derived from the type, so there is no add-on switch), and no package. v2's flag for an add-on is `soldInPackageSession` (menu.ts: "sold in a package session";
  * the till's pickerCatalog shows an item with it while a package is open; GLOSSARY: addon = an extra item bought during a package session). With a search, only names with every typed word.
  */
 export function addonMenu(menu: MenuLike, search = ''): MenuLike {

@@ -24,6 +24,7 @@ const JPEG = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x
 
 async function appOn(f: Fx): Promise<void> {
   await sql`insert into business_rule_values (org_id, key, value, effective_from, reason) values (${f.orgId}, 'customer.app_enabled', '1', '2000-01-01', 'T-722 test')`;
+  await sql`update pos_stores set diner_app_enabled = true where org_id = ${f.orgId} and store_id = ${f.storeId}`; // T-727: the store's own switch defaults off
 }
 async function table(f: Fx, o: { package?: boolean; heads?: number } = {}): Promise<{ sessionId: string; participantId: string; version: number }> {
   const stand = await newStand(f);

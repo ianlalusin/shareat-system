@@ -162,12 +162,12 @@ describe('P -- parents stay put once referenced', () => {
     const free = await newItem(f, 'refill');
     await sql`insert into menu_package_refills (org_id, package_variant_id, refill_item_id, created_by)
               values (${f.orgId}, ${pkg.variantId}, ${refill.itemId}, ${f.personId})`;
-    const err = await refusal(() => sql`update menu_items set item_type = 'a_la_carte' where id = ${refill.itemId}`);
+    const err = await refusal(() => sql`update menu_items set item_type = 'a_la_carte', sold_in_package_session = true where id = ${refill.itemId}`);
     expect(err, 'a referenced refill changed type').toBeDefined();
     expect(err!.message).toMatch(/refill|type/i);
     const [row] = await sql<{ t: string }[]>`select item_type t from menu_items where id = ${refill.itemId}`;
     expect(row!.t).toBe('refill');
-    expect(await refusal(() => sql`update menu_items set item_type = 'a_la_carte' where id = ${free.itemId}`)).toBeUndefined();
+    expect(await refusal(() => sql`update menu_items set item_type = 'a_la_carte', sold_in_package_session = true where id = ${free.itemId}`)).toBeUndefined();
   });
 });
 

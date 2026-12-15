@@ -11,7 +11,7 @@ const fixed = (variantId: string, channel: 'store' | 'online') => ({
   withdrawn: false, pricingMode: 'fixed' as const, amount: '100.00', bundleHeads: null, extraHeadAmount: null, markupPercent: null, fixedMarkupAmount: null,
 });
 const item = (id: string, name: string, sortOrder: number) => ({
-  id, categoryId: 'c1', name, description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder, status: 'active',
+  id, categoryId: 'c1', name, description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder, status: 'active',
 });
 const station = (id: string, name: string, sortOrder: number, status = 'active') => ({ id, storeId: S, name, slaMinutes: 12, printOnOutage: true, sortOrder, status });
 

@@ -5,7 +5,7 @@ import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_REQUEST_REJECT_RULES, MENU_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -144,27 +144,44 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
         <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">{queue.length > 0 ? `Waiting for a decision (${queue.length})` : 'Waiting for a decision'}</h2>
           {queue.length === 0 && <p className="text-sm text-muted">Nothing is waiting.</p>}
-          {queue.map((q) => {
-            const matches = likely.get(q.id) ?? [];
-            return (
-              <div key={q.id} className="space-y-2 border-t border-surface-border pt-4 first:border-t-0 first:pt-0">
-                <p className="text-sm">
-                  <span className="font-medium">{q.name}</span>
-                  {` - ${TYPE_LABEL[q.itemType] ?? q.itemType}, asked by ${q.requesterName} for ${q.storeName}.`}
-                  {q.note ? ` Note: ${q.note}` : ''}
-                </p>
-                {matches.length > 0 && <p className="text-sm">{`Looks like: ${matches.map((m) => m.name).join(', ')}`}</p>}
-                <div className="grid gap-4 md:grid-cols-3">
+          {queue.length > 0 && (
+            <Table label="Item requests waiting for a decision">
+              <thead>
+                <tr>
+                  <Th>Item</Th>
+                  <Th>Type</Th>
+                  <Th>Asked by / store</Th>
+                  <Th>Note</Th>
+                </tr>
+              </thead>
+              {queue.map((q) => {
+                const matches = likely.get(q.id) ?? [];
+                return (
+                  <tbody key={q.id}>
+                    <tr className="align-top">
+                      <Td className="font-medium">
+                        {q.name}
+                        {matches.length > 0 && <p className="mt-2 text-xs font-normal text-muted">{`Looks like: ${matches.map((m) => m.name).join(', ')}`}</p>}
+                      </Td>
+                      <Td>{TYPE_LABEL[q.itemType] ?? q.itemType}</Td>
+                      <Td className="text-muted">{`${q.requesterName} for ${q.storeName}`}</Td>
+                      <Td className="text-muted">{q.note ?? ''}</Td>
+                    </tr>
+                    <tr>
+                      <Td colSpan={4} className="bg-canvas">
+                        <div className="grid gap-4 md:grid-cols-3">
                   <form action={approveItemRequestAction} className="space-y-2">
-                    <Field label="Category for the new item" className="text-sm">
-                      <Select name="categoryId" defaultValue={q.categoryId ?? activeCategories[0]?.id} className="w-full">
-                        {activeCategories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
+                    {q.itemType === 'a_la_carte' && (
+                      <Field label="Category for the new item" className="text-sm">
+                        <Select name="categoryId" defaultValue={q.categoryId ?? activeCategories[0]?.id} className="w-full">
+                          {activeCategories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    )}
                     <Button type="submit" name="id" value={q.id} variant="primary">
                       Approve
                     </Button>
@@ -193,10 +210,14 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                       Reject
                     </Button>
                   </CheckedForm>
-                </div>
-              </div>
-            );
-          })}
+                        </div>
+                      </Td>
+                    </tr>
+                  </tbody>
+                );
+              })}
+            </Table>
+          )}
         </section>
       )}
 
@@ -210,24 +231,41 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
       <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
         <h2 className="text-lg font-semibold">Your requests</h2>
         {mine.length === 0 && <p className="text-sm text-muted">You have not asked for anything yet.</p>}
-        <ul className="divide-y divide-surface-border">
-          {mine.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-4 py-2 text-sm">
-              <span className="font-medium">{r.name}</span>
-              <span className="text-muted">{`${TYPE_LABEL[r.itemType] ?? r.itemType}, ${r.storeName}`}</span>
-              <Badge status={r.status} />
-              <span>{outcome(r)}</span>
-              {r.status === 'open' && (
-                <form action={withdrawItemRequestAction}>
-                  <input type="hidden" name="id" value={r.id} />
-                  <Button type="submit" variant="ghost">
-                    Withdraw
-                  </Button>
-                </form>
-              )}
-            </li>
-          ))}
-        </ul>
+        {mine.length > 0 && (
+          <Table label="Your item requests">
+            <thead>
+              <tr>
+                <Th>Item</Th>
+                <Th>Type / store</Th>
+                <Th>Status</Th>
+                <Th>Outcome</Th>
+                <Th>Action</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {mine.map((r) => (
+                <tr key={r.id}>
+                  <Td className="font-medium">{r.name}</Td>
+                  <Td className="text-muted">{`${TYPE_LABEL[r.itemType] ?? r.itemType}, ${r.storeName}`}</Td>
+                  <Td>
+                    <Badge status={r.status} />
+                  </Td>
+                  <Td>{outcome(r)}</Td>
+                  <Td>
+                    {r.status === 'open' && (
+                      <form action={withdrawItemRequestAction}>
+                        <input type="hidden" name="id" value={r.id} />
+                        <Button type="submit" variant="ghost">
+                          Withdraw
+                        </Button>
+                      </form>
+                    )}
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
       </section>
     </Page>
   );

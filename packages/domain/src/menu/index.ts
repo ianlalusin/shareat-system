@@ -4,6 +4,7 @@
  */
 export * from './catalog';
 export { setMenuItemPhoto, removeMenuItemPhoto, getMenuItemPhoto } from './item-photo';
+export { builtInCategoryKind, type BuiltInCategoryKind } from './built-in-categories';
 export * from './daypart';
 export { createDaypart, retireDaypart, updateDaypart, type DaypartInput } from './dayparts';
 export * from './options';

@@ -112,6 +112,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('item_alias.added', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
   def('item_alias.removed', 'stock', 'normal', 'org', 'item_aliases', 'T-502'),
   def('item.expense_category_set', 'stock', 'normal', 'org', 'items', 'T-502'),
+  def('item.barcode_set', 'stock', 'normal', 'org', 'items', 'T-728'),
   def('item.merged', 'stock', 'normal', 'org', 'items', 'T-502'),
   def('item_pricing.set', 'stock', 'normal', 'org', 'item_pricing', 'T-638'),
   def('price_list.default_set', 'settings', 'normal', 'org', 'price_lists', 'T-649'),
@@ -286,6 +287,14 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-721: a cashier issued, or re-issued, the table code a diner joins with (entity = the code row; payload: table, version, expiry, how many phones were signed out - never the code itself).
   def('diner_join.issued', 'order', 'low', 'store', 'diner_join_codes', 'T-721'),
   def('diner_join.reissued', 'order', 'normal', 'store', 'diner_join_codes', 'T-721'),
+  // T-727: an ERP manager ended a live table code from the Table codes page (entity = the code row; payload: table, version, how many phones were signed out - never the code).
+  def('diner_join.cleared', 'order', 'normal', 'store', 'diner_join_codes', 'T-727'),
+  // T-727: the store's diner-app switch (entity = the pos_stores row; before/after the flag).
+  def('diner_app.store_set', 'settings', 'normal', 'store', 'pos_stores', 'T-727'),
+  // T-727: a diner app banner was added, edited (image, tap, link, order, on/off) or set inactive (entity = the banner row; payload: click, order, active - never the image bytes).
+  def('diner_banner.created', 'settings', 'low', 'store', 'diner_banners', 'T-727'),
+  def('diner_banner.updated', 'settings', 'low', 'store', 'diner_banners', 'T-727'),
+  def('diner_banner.deactivated', 'settings', 'low', 'store', 'diner_banners', 'T-727'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).

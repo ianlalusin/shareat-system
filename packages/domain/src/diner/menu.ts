@@ -1,6 +1,6 @@
 /**
  * T-722 - the diner's live menu: the SAME store-menu projection POS uses (`loadStoreMenu`), filtered for a phone. docs/tasks/722-diner-live-menu.md rules 1-8.
- * Runs on the transaction of `withDinerPrincipal` (the NOLOGIN role `shareat_diner`, migrations 0323 and 0324): it reads the menu catalogue, the live offers, today's sold-out marks, the
+ * Runs on the transaction of `withDinerPrincipal` (the NOLOGIN role `shareat_diner`, migrations 0323, 0324 and 0328): it reads the menu catalogue, the live offers, today's sold-out marks, the
  * photo versions and the package view; never a line, a person, a file or the books. Display only: a price here is what the phone shows, C3 prices on the server (rule 8).
  *
  * What a diner is shown (rule 3, 4, 5):

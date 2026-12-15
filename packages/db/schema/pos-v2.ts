@@ -118,6 +118,8 @@ export const posStores = pgTable(
     refillTimingsSet: boolean('refill_timings_set').notNull().default(false),
     /** T-676 (migration 0310): how many cashier tablets of the store may be signed in at once (default 1). A new cashier sign-in over the limit signs out the OLDEST. */
     maxCashierSessions: integer('max_cashier_sessions').notNull().default(1),
+    /** T-727 (migration 0324): the STORE's switch for the diner app. It works at a store only when the org switch (customer.app_enabled) AND this are on AND `mode` is test or live. */
+    dinerAppEnabled: boolean('diner_app_enabled').notNull().default(false),
     changedBy: personCol('changed_by').notNull(),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -451,10 +453,13 @@ export const chargeOptions = pgTable(
     perUnit: boolean('per_unit').notNull().default(false),
     sortOrder: integer('sort_order').notNull().default(0),
     status: text('status', { enum: CHARGE_OPTION_STATUSES }).notNull().default('active'),
+    /** T-727 (migration 0324): this is THE griller charge: staff confirm a griller is free and set up before it is added, and the diner app's Add griller uses its price. One ACTIVE one per org. */
+    isGriller: boolean('is_griller').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }),
   },
   (t) => [
+    // NOTE: charge_options_one_griller_key UNIQUE (org_id) WHERE is_griller AND status = 'active' is hand-added in migration 0324.
     // The target of pos_charge_presets' same-org composite FK.
     unique('charge_options_org_id_id_unique').on(t.orgId, t.id),
     check('charge_options_status_check', sql`${t.status} in ('active','retired')`),

@@ -659,26 +659,26 @@ html:has(.erp-dialog[open], .erp-lightbox[open]) { overflow: hidden; }
 html { scrollbar-gutter: stable; }
 .erp-dialog { overflow: hidden; }
 .erp-lightbox { overscroll-behavior: contain; }
-/* The form's action row, pinned to the bottom of the scrolling body: edge to edge (the body pads 1rem on every side) and flush
+/* The form's action row, pinned to the bottom of the scrolling body: edge to edge (the body pads 1.5rem across, 1.25rem up and down) and flush
    with the bottom (the negative bottom margin eats the body's padding). Outside a dialog it stays a plain row. */
 .erp-dialog-body [data-dialog-actions] {
   position: sticky;
-  bottom: -1rem;
+  bottom: -1.25rem; /* spacing-ok: the body's py-5 */
   z-index: 10;
-  margin: 1rem -1rem -1rem;
+  margin: 1.25rem -1.5rem -1.25rem; /* spacing-ok: the body's py-5 / px-6 */
 }
 .erp-dialog-body [data-dialog-actions],
 .erp-dialog-footer {
-  padding: 0.5rem 1rem;
+  padding: 1rem 1.5rem; /* spacing-ok: Ian 15 Dec 2026, same side room as the header and body */
   border-top: 1px solid var(--surface-border);
   background: var(--surface);
 }
-/* T-548: the band sits 1rem below the body's edge (bottom: -1rem), so it adds that 1rem back as padding. */
-.erp-dialog-body [data-dialog-actions] { padding-bottom: calc(0.5rem + 1rem); }
+/* T-548: the band sits 1.25rem below the body's edge (bottom: -1.25rem), so it adds that back as padding. */
+.erp-dialog-body [data-dialog-actions] { padding-bottom: calc(1rem + 1.25rem); /* spacing-ok: 1rem + the body's py-5 */ }
 @media (max-width: 639px) {
   .erp-dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; height: 100dvh; margin: 0; border-radius: 0; }
-  .erp-dialog-footer { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
-  .erp-dialog-body [data-dialog-actions] { padding-bottom: calc(1rem + max(0.5rem, env(safe-area-inset-bottom))); }
+  .erp-dialog-footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  .erp-dialog-body [data-dialog-actions] { padding-bottom: calc(1.25rem + max(1rem, env(safe-area-inset-bottom))); /* spacing-ok: the body's py-5 + the band's own 1rem */ }
 }
 
 /* T-691 S3, ACTION ROW (Ian, 7 Dec 2026). Every dialog's button row: primary rightmost, secondary to its left, a destructive action
@@ -1073,4 +1073,6 @@ html { scrollbar-gutter: stable; }
   border-top-width: 0;
 }
 .erp-workspace [data-table-wrap] { border-bottom: 1px solid var(--erp-divider); }
+/* Ian 15 Dec: tables have square corners (sharp), whatever wrapper draws them. */
+.erp-workspace :is([data-table-wrap], div:has(> table), section:has(> table), table) { border-radius: 0; }
 .erp-workspace table :is(td, th) { border-color: var(--erp-divider); }

@@ -172,6 +172,7 @@ export function CustomerProvider({ children, data: injected }: { children: React
       joinByQr: (token, device) => source.joinByQr(token, device),
       getMenu: (id) => guard(id, () => source.getMenu(id)),
       getMenuHash: (id) => guard(id, () => source.getMenuHash(id)),
+      getBanners: (id) => source.getBanners(id), // unguarded on purpose: a banner that cannot load must never drop the table session
       placeOrder: (id, lines, rid) => guard(id, () => source.placeOrder(id, lines, rid)),
       getOrders: (id) => guard(id, () => source.getOrders(id)),
       getBill: (id) => guard(id, () => source.getBill(id)),

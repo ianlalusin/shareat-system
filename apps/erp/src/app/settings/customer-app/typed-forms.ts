@@ -1,0 +1,15 @@
+/**
+ * T-727 / T-389: the customer-app forms keep what was typed after a refused save. Not a 'use server' file, so the page and the actions import one definition.
+ * The record is the banner id; never a hidden id.
+ */
+import { defineTypedForm } from '@/lib/keep-typing';
+
+export const DINER_STORE_SWITCH_EDIT = defineTypedForm({
+  form: 'dinerApp.storeSwitch',
+  fields: ['enabled'],
+});
+
+export const DINER_BANNER_EDIT = defineTypedForm({
+  form: 'dinerBanner.edit',
+  fields: ['clickBehavior', 'linkUrl', 'sortOrder', 'active'],
+});

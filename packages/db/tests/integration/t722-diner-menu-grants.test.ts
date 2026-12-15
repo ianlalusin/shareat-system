@@ -1,5 +1,5 @@
 /**
- * T-722 - what migration 0324 gave the diner role (shareat_diner), pinned EXACTLY, plus the new table's RLS. TEST_DATABASE_URL with a `_test` name only.
+ * T-722 - what migration 0328 gave the diner role (shareat_diner), pinned EXACTLY, plus the new table's RLS. TEST_DATABASE_URL with a `_test` name only.
  * MUTANT INDEX: a table-level grant on menu_sold_out or menu_item_photos (the role would read who marked a day sold out, and the file behind a photo); ANY grant on stored_files or
  * table_session_lines; a write grant on a menu table; pos_day_closes widened past its three columns; the package view without its org filter; brv_diner_customer_only widened past the one
  * day-start key; menu_item_photos without ENABLE + FORCE or without its same-org FKs; the shareat_app grants on menu_item_photos widened (no UPDATE of the item id).
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 const MENU_TABLES = ['kitchen_routes', 'kitchen_stations', 'menu_categories', 'menu_daypart_versions', 'menu_item_variants', 'menu_items', 'menu_offers', 'menu_option_group_links', 'menu_option_groups', 'menu_option_link_values', 'menu_option_offers', 'menu_option_values', 'menu_package_refills'];
 
-describe('T-722 shareat_diner grants (migration 0324)', () => {
+describe('T-722 shareat_diner grants (migration 0328)', () => {
   it('SELECT on exactly the menu catalogue and the package view at table level, nothing more [kills: a wide grant]', async () => {
     const rows = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     const t721 = new Set(['diner_join_codes', 'diner_participants']);
