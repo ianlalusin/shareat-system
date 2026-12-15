@@ -41,4 +41,9 @@ describe('flat borders are ERP-workspace only', () => {
   it('a /pos page keeps its border classes (the POS shell header still draws its frame)', () => {
     expect(readFileSync(join(src, 'app/pos/_shell/PosShell.tsx'), 'utf8')).toContain('border-b border-surface-border');
   });
+
+  it('tables are squared inside the workspace (wrapper, its parent div, and the table itself)', () => {
+    const css = readFileSync(join(src, 'app/globals.css'), 'utf8');
+    expect(css).toMatch(/\.erp-workspace :is\(\[data-table-wrap\], div:has\(> table\), section:has\(> table\), table\) \{ border-radius: 0; \}/);
+  });
 });
