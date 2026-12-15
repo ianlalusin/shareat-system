@@ -122,7 +122,7 @@ export async function applyMenuPlan(sp: Tx, actor: Actor, storeId: string, plan:
     if (await step(`Kitchen route for ${name}`, (t) => setKitchenRoute(t, actor, { storeId, menuItemId: itemId, stationId: sid }))) { routes.set(itemId, sid); made('kitchen routes', `${name} -> ${stationName}`); }
   };
   type Sellable = { itemId: string; variantId: string };
-  const ensureItem = async (type: 'package' | 'refill' | 'a_la_carte', name: string, category: string, sortOrder: number, flags: { soldALaCarte: boolean; soldInPackageSession: boolean; dinerOrderable: boolean }, part: MenuPart): Promise<Sellable | undefined> => {
+  const ensureItem = async (type: 'package' | 'refill' | 'a_la_carte', name: string, category: string, sortOrder: number, flags: { soldALaCarte: boolean; dinerOrderable: boolean }, part: MenuPart): Promise<Sellable | undefined> => {
     const have = await menuRepo.findItemByTypeAndName(sp, orgId, type, name);
     if (have) {
       if (have.status !== 'active') { report.refused.push({ name, reason: 'An item with this name exists but is retired here. It was not brought back.' }); return undefined; }
@@ -175,7 +175,7 @@ export async function applyMenuPlan(sp: Tx, actor: Actor, storeId: string, plan:
   const flavoursOn = await menuRepo.optionOffersInForce(sp, storeId, now);
   const flavoursOff = await menuRepo.withdrawnOptionValueIds(sp, storeId, now);
   for (const r of plan.refills) {
-    const it = await ensureItem('refill', r.name, 'Refills', r.sortOrder, { soldALaCarte: false, soldInPackageSession: false, dinerOrderable: true }, 'refills');
+    const it = await ensureItem('refill', r.name, 'Refills', r.sortOrder, { soldALaCarte: false, dinerOrderable: true }, 'refills');
     if (!it) continue;
     refillItem[key(r.name)] = it;
     await ensureOffers(it.variantId, r.name, [{ daypart: null, amount: '0.00', bundleHeads: null, extraHeadAmount: null }], true);
@@ -217,7 +217,7 @@ export async function applyMenuPlan(sp: Tx, actor: Actor, storeId: string, plan:
 
   // ---- packages --------------------------------------------------------------------------------------------------------------------
   for (const p of plan.packages) {
-    const it = await ensureItem('package', p.name, 'Packages', p.sortOrder, { soldALaCarte: false, soldInPackageSession: false, dinerOrderable: true }, 'packages');
+    const it = await ensureItem('package', p.name, 'Packages', p.sortOrder, { soldALaCarte: false, dinerOrderable: true }, 'packages');
     if (!it) continue;
     await ensureOffers(it.variantId, p.name, p.slots);
     await route(it.itemId, p.name, p.stationName);
@@ -237,7 +237,7 @@ export async function applyMenuPlan(sp: Tx, actor: Actor, storeId: string, plan:
 
   // ---- à la carte ------------------------------------------------------------------------------------------------------------------
   for (const i of plan.items) {
-    const it = await ensureItem('a_la_carte', i.name, i.category, i.sortOrder, { soldALaCarte: true, soldInPackageSession: true, dinerOrderable: i.dinerOrderable }, 'items');
+    const it = await ensureItem('a_la_carte', i.name, i.category, i.sortOrder, { soldALaCarte: true, dinerOrderable: i.dinerOrderable }, 'items');
     if (!it) continue;
     // Ruling 3: an all-labelled item reuses its unlabelled, unpriced default as the first labelled variant, so no unpriced default is left behind.
     const current = await menuRepo.variantsOfItem(sp, orgId, it.itemId);

@@ -37,7 +37,7 @@ async function category(c: Cast, name: string, sortOrder = 0): Promise<string> {
 async function itemIn(c: Cast, categoryId: string, name: string, type: 'a_la_carte' | 'package' | 'refill' = 'a_la_carte', status = 'active'): Promise<{ itemId: string; variantId: string }> {
   const [item] = await sql<{ id: string }[]>`
     insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-    values (${c.orgId}, ${categoryId}, ${name}, ${type}, ${type === 'a_la_carte'}, false, true, 0, ${status}, ${c.admin.personId}) returning id`;
+    values (${c.orgId}, ${categoryId}, ${name}, ${type}, ${type === 'a_la_carte'}, ${type === 'a_la_carte'}, true, 0, ${status}, ${c.admin.personId}) returning id`;
   const [v] = await sql<{ id: string }[]>`
     insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by) values (${c.orgId}, ${item!.id}, null, true, 0, ${status}, ${c.admin.personId}) returning id`;
   return { itemId: item!.id, variantId: v!.id };
@@ -100,9 +100,9 @@ describe('/menu - items by category, filters, who sees which controls', () => {
     expect(sa).toContain('Add category');
     expect(sa).toContain('Add item');
     expect(ad, 'admin edits categories').toContain('Add category');
-    expect(ad, 'admin does NOT add items (Ian Q2)').not.toContain('Add item');
+    expect(ad, 'admin does NOT add items (Ian Q2)').not.toMatch(/Add item(?!s)/); // T-730: "Add items" is the category button, a different thing
     expect(mg, 'manager has no category controls').not.toContain('Add category');
-    expect(mg).not.toContain('Add item');
+    expect(mg).not.toMatch(/Add item(?!s)/);
     expect(mg).toContain('Request an item');
   });
 

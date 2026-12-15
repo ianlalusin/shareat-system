@@ -14,7 +14,7 @@ const menu = {
     { id: 'pkg', name: 'Unli Pork', itemType: 'package', variants: [] },
     { id: 'cola', name: 'Cola', itemType: 'a_la_carte', soldInPackageSession: true, variants: [] },
     { id: 'rice', name: 'Extra Rice', itemType: 'a_la_carte', soldInPackageSession: true, variants: [] },
-    { id: 'pork', name: 'Pork belly', itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, variants: [] },
+    { id: 'pork', name: 'Pork belly', itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, variants: [] },
     { id: 'rf', name: 'Pork refill', itemType: 'refill', variants: [] },
   ],
 } as unknown as MenuLike;
@@ -44,11 +44,12 @@ describe('T-671 S5 - addonAccess', () => {
 describe('T-671 S5 - addonMenu (no package, a search)', () => {
   const names = (m: MenuLike) => ('items' in m ? m.items.map((i) => i.name) : []);
   it('never lists a package', () => {
-    expect(names(addonMenu(menu))).toEqual(['Cola', 'Extra Rice']);
+    expect(names(addonMenu(menu))).toEqual(['Cola', 'Extra Rice', 'Pork belly']);
   });
-  it('lists only the add-on flagged items (soldInPackageSession, v1 isAddon): an a la carte dish and a refill are not offered [kills: flag ignored]', () => {
-    expect(names(addonMenu(menu))).not.toContain('Pork belly');
+  it('T-730: every a la carte item is offered (soldInPackageSession is derived from the type); a refill is not, whatever its flag says [kills: flag ignored / refill leaked]', () => {
+    expect(names(addonMenu(menu))).toContain('Pork belly');
     expect(names(addonMenu(menu))).not.toContain('Pork refill');
+    expect(names(addonMenu({ ...menu, items: [{ id: 'x', name: 'Flagless', itemType: 'a_la_carte', soldInPackageSession: false, variants: [] }] } as unknown as MenuLike))).toEqual([]);
   });
   it('the search keeps only items whose name has every typed word, in any case', () => {
     expect(names(addonMenu(menu, 'rice'))).toEqual(['Extra Rice']);

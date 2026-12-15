@@ -173,7 +173,7 @@ describe('C5 -- item_type change racing the rows whose validity depends on it', 
   ])('(a) item becomes refill while an offer with an amount lands: %s', async (_label, changeFirst) => {
     const f = await menuFixture('c5a');
     await insRule(f, f.variantId);
-    const change: Stmt = (c) => c`update menu_items set item_type = 'refill', sold_a_la_carte = false where id = ${f.itemId}`;
+    const change: Stmt = (c) => c`update menu_items set item_type = 'refill', sold_a_la_carte = false, sold_in_package_session = false where id = ${f.itemId}`;
     const ins: Stmt = (c) =>
       c`insert into menu_offers (org_id, store_id, variant_id, channel, amount, withdrawn, created_by)
         values (${f.orgId}, ${f.storeId}, ${f.variantId}, 'store', 10, false, ${f.personId})`;
@@ -194,7 +194,7 @@ describe('C5 -- item_type change racing the rows whose validity depends on it', 
     const pkg = await newItem(f, 'package');
     const refill = await newItem(f, 'refill');
     const target = side === 'package' ? pkg.itemId : refill.itemId;
-    const change: Stmt = (c) => c`update menu_items set item_type = 'a_la_carte', sold_a_la_carte = true where id = ${target}`;
+    const change: Stmt = (c) => c`update menu_items set item_type = 'a_la_carte', sold_a_la_carte = true, sold_in_package_session = true where id = ${target}`;
     const ins: Stmt = (c) =>
       c`insert into menu_package_refills (org_id, package_variant_id, refill_item_id, created_by)
         values (${f.orgId}, ${pkg.variantId}, ${refill.itemId}, ${f.personId})`;

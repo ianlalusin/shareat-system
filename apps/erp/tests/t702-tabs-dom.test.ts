@@ -14,7 +14,7 @@ vi.mock('../src/app/menu/package-actions', () => {
 });
 vi.mock('../src/app/menu/item-actions', () => {
   const noop = async () => ({ ok: true, message: 'ok' });
-  return { onlinePriceAction: noop, soldOutTodayAction: noop, addonFlagAction: noop, addToMenuAction: noop };
+  return { onlinePriceAction: noop, soldOutTodayAction: noop, moveCategoryAction: noop, addToMenuAction: noop };
 });
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown }) => h('a', { href: p.href }, p.children as never) }));
 

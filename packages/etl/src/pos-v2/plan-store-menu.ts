@@ -264,10 +264,11 @@ export function planStoreMenu(v1: V1MenuSetup): MenuPlan {
     const name = grouped ? i.groupName!.trim() : i.variantLabel?.trim() ? `${i.name.trim()} (${i.variantLabel.trim()})` : i.name.trim();
     const label = grouped ? i.variantLabel!.trim() : null;
     if (i.hasModifiers) withModifiers++;
-    // A v1 sub-category named like a built-in group (Packages, Refills) cannot be an owner category in v2: the item goes to Add-ons, said plainly.
-    const v1Category = i.subCategory?.trim() || 'Add-ons';
-    const category = builtInCategoryKind(v1Category) ? 'Add-ons' : v1Category;
-    if (category !== v1Category && !itemRows.has(key(name))) notes.push(`Item ${name}: its v1 sub-category "${v1Category}" is a built-in group in v2, so it goes in Add-ons`);
+    // A v1 sub-category named like a built-in group (Packages, Refills) cannot be an owner category in v2: the item goes to Other, said plainly.
+    const v1Category = i.subCategory?.trim() || 'Other';
+    const noLongerACategory = builtInCategoryKind(v1Category) ? 'is a built-in group in v2' : /^add[\s-]?ons?$/i.test(v1Category) ? 'is not a category in v2 (every à la carte item is an add-on, T-730)' : null;
+    const category = noLongerACategory ? 'Other' : v1Category;
+    if (noLongerACategory && !itemRows.has(key(name))) notes.push(`Item ${name}: its v1 sub-category "${v1Category}" ${noLongerACategory}, so it goes in Other`);
     const cur = itemRows.get(key(name)) ?? { name, category, sortOrder: 0, stationName: null, dinerOrderable: false, variants: [] };
     if (cur.variants.some((v) => (v.label === null ? '' : key(v.label)) === (label === null ? '' : key(label)))) { gap(`Item ${i.name} (same name twice in v1)`); continue; }
     cur.variants.push({ label, amount });

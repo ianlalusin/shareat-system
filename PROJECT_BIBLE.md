@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1886` 13. Decision log
-- `1887–1906` 14. Amendment protocol
-- `1907–1911` 15. Engineering standards — the industry practices this project follows
-  - `1912–1917` 15.1 Build order: walking skeleton first
-  - `1918–1929` 15.2 Golden-master testing — the most important practice here
-  - `1930–1938` 15.3 Strangler Fig, not big-bang cutover
-  - `1939–1943` 15.4 No dual-write
-  - `1944–1952` 15.5 Expand/contract migrations
-  - `1953–1961` 15.6 Observability from day zero, not later
-  - `1962–1966` 15.7 CI gates
-  - `1967–1971` 15.8 Backups and a tested restore
-  - `1972–1976` 15.9 Twelve-Factor config
-  - `1977–1984` 15.10 Append-only ledgers — but not event sourcing
-  - `1985–1989` 15.11 Defence in depth
-  - `1990–2018` 15.12 Skills are lenses, not assurance
-  - `2019–2025` 15.13 Reconciliation is a permanent feature
-- `2026–2030` 16. The accounting spine
-  - `2031–2062` 16.0 What we are actually fixing — the diagnosis
-  - `2063–2106` 16.1 The ten invariants — non-negotiable
-  - `2107–2121` 16.2 The oracle: how "correct" is tested
-  - `2122–2143` 16.3 The model — header + lines, not legs
-  - `2144–2163` 16.4 Deliberately simpler than ERPNext
-  - `2164–2233` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2234–2258` 16.6 What v1 already gets right — preserve the intent
-  - `2259–2280` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2281–2295` 16.8 What v1's accounting already gets right
-  - `2296–2339` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2340–2390` 16.10 Posting patterns — one canonical pattern per business event
-  - `2391–2423` 16.11 Inventory's accounting integration
+- `1350–1887` 13. Decision log
+- `1888–1907` 14. Amendment protocol
+- `1908–1912` 15. Engineering standards — the industry practices this project follows
+  - `1913–1918` 15.1 Build order: walking skeleton first
+  - `1919–1930` 15.2 Golden-master testing — the most important practice here
+  - `1931–1939` 15.3 Strangler Fig, not big-bang cutover
+  - `1940–1944` 15.4 No dual-write
+  - `1945–1953` 15.5 Expand/contract migrations
+  - `1954–1962` 15.6 Observability from day zero, not later
+  - `1963–1967` 15.7 CI gates
+  - `1968–1972` 15.8 Backups and a tested restore
+  - `1973–1977` 15.9 Twelve-Factor config
+  - `1978–1985` 15.10 Append-only ledgers — but not event sourcing
+  - `1986–1990` 15.11 Defence in depth
+  - `1991–2019` 15.12 Skills are lenses, not assurance
+  - `2020–2026` 15.13 Reconciliation is a permanent feature
+- `2027–2031` 16. The accounting spine
+  - `2032–2063` 16.0 What we are actually fixing — the diagnosis
+  - `2064–2107` 16.1 The ten invariants — non-negotiable
+  - `2108–2122` 16.2 The oracle: how "correct" is tested
+  - `2123–2144` 16.3 The model — header + lines, not legs
+  - `2145–2164` 16.4 Deliberately simpler than ERPNext
+  - `2165–2234` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2235–2259` 16.6 What v1 already gets right — preserve the intent
+  - `2260–2281` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2282–2296` 16.8 What v1's accounting already gets right
+  - `2297–2340` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2341–2391` 16.10 Posting patterns — one canonical pattern per business event
+  - `2392–2424` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1883,6 +1883,7 @@ just a patch.**
 | 550 | 2026-12-14 | **A DINER JOINS AN OPEN DINE-IN TABLE FROM THEIR PHONE WITH A 6-CHARACTER CODE OR A QR, ON POSTGRES (T-721, diner app C1, migration 0323).** Ian, 14 Dec 2026 (decisions 1-3: the customer app is for diners only; the POS is for shift staff; all control is in the ERP; copy v1's rules and improve). A code is issued only for an OPEN dine-in table, lives for the rule `customer.join_code_hours` (default 2) or until the table is paid or voided, and one live code exists per table; "New code" bumps the version, ends the old code, signs every phone out and kills the old QR (`v` must equal the live version). Seats = the table's billed heads; a device keeps its slot. Wrong codes only are counted: 40 per 10 min per address (/64), 30 per code, and 1000 per 10 min across all addresses pauses joining by code for the rest of the window (QR joins keep working; one error log line per window). The switch is the org rule `customer.app_enabled` (default Off; per ORGANISATION because business rules are org-wide) AND the store's POS mode test or live. Public routes run as the NOLOGIN role `shareat_diner` (column grants only, and it reads only `customer.%` rows of the business rules by a restrictive policy; both pinned by test). Participants' device and address hashes are nulled 24 h after the table closes. The lobby hand-off link is now the table's join link (DEF-1019); production never uses the fixture data (DEF-1026). | Ian's decisions 1-3: the customer app is for diners only, the POS for shift staff, all control in the ERP; copy v1's rules and improve them. A code is a short-lived bearer of one table, so it ends with the table, is guessed against hard limits, and a re-issue must sign everyone out. | Yes - the two new tables are born in v2 and purge at cutover; the rule `customer.app_enabled` is org-wide because business rules are org-wide (a per-store switch would need a per-store rules table: revisit with C6). |
 | 551 | 2026-12-15 | **THE DINER APP HAS A SWITCH PER STORE, ONE GRILLER CHARGE, A STAFF CONFIRM BEFORE A GRILLER IS ADDED, AND PROMO BANNERS (T-727, diner app C6, migration 0324).** Ian/BOSS, 15 Dec 2026. (1) `customer.app_enabled` stays the company master; new `pos_stores.diner_app_enabled` (default off) is the store's own switch; the app works only when BOTH are on AND the store's POS mode is test or live, through one helper (`dinerAppOnForStore`) and one sentence. (3) `charge_options.is_griller` marks THE griller charge (one active per org, partial unique index); nothing is found by name or id. (4) The POS charge sheet opens one reusable modal (`GrillerConfirm`) before adding it; a staff check, not a rule, so the existing charge action and capabilities are unchanged. (5) Banners live in `diner_banners`; capability `manage_customer_app` (store scope; admin yes, manager no, an area manager by position grant); the diner reads them only through a system-principal server function returning 300-second signed links, and the diner role gets NO grant on `stored_files` or `diner_banners`. Table codes can be ended from the ERP (audited `diner_join.cleared`). The refill pacing fields were NOT rebuilt: they already live on Refill rules. | The diner app must be switchable store by store (Lipa first) without touching the others. A griller is a physical resource, so staff confirm it is free before it is billed. The diner never gets database access to files; it gets short-lived links from the server, so staff photos in the same table stay unreachable. Rejected: one switch for every store; finding the griller by its name (breaks on a rename); a banner table readable by the diner role. | Yes - `diner_banners` is a purge table; `pos_stores.diner_app_enabled` and `charge_options.is_griller` are plain columns that copy over. |
 | 552 | 2026-12-15 | **THE ITEMS LIST LEADS WITH THE CODE, EDITS THE EXPENSE CATEGORY IN THE ROW FOR EVERY KIND, CARRIES THE MAKER'S BARCODE, AND PRINTS QR LABELS OF THE ITEM CODE (T-728, migration 0325).** Ian, 15 Dec 2026; BOSS ruling. (1) "Category" on the items list is the item's EXPENSE category and sub-category (T-502), which every item already carries; it is orthogonal to kind, so the quick edit applies to every kind, services included. (2) No new category concept: the row posts to `saveItemAction` (the Edit item save, same capability, same stale-form check), and returns to the same kind chip, search and row. (3) The barcode is the MAKER's (EAN/UPC or any printed code), optional, at most one per item, unique per organisation ignoring case (`items.barcode`, `items_org_barcode_key`, shape 4-64 letters/digits/dots/dashes), written only by `setItemBarcode` (`manage_items`, audited `item.barcode_set`); our own printed QR labels encode the item CODE, so there is no second generated identifier. (4) Scanning is keyboard input: a scanner types the code and presses Enter into the Items search; exactly one item whose barcode or code equals the search opens straight away, two matches show the list. No camera scanning. (5) Out of scope, later and separate: scanning at stock counts, receiving and the POS retail sale. | The business wants to find, label and file an item from the list itself, without opening each one, and to use the scanners it already owns. Reusing the expense category and the one item save keeps one rule owner per fact; making the code (not the maker's barcode) the QR payload means a label can be printed for items that have no barcode at all. Rejected: a separate retail-only category; a generated second identifier on every item; camera scanning in this task. | Yes - `items.barcode` is a plain column that copies over; the label sheet stores nothing. |
+| 553 | 2026-12-15 | **NO ADD-ON SWITCH: EVERY À LA CARTE ITEM CAN BE ORDERED BY AN UNLI TABLE, PAID EXTRA; A CATEGORY CAN BE CHANGED IN THE MENU ROW AND FOR MANY ITEMS AT ONCE (T-730, migration 0326).** Ian, 15 Dec 2026: "drop add-ons, use à la carte only", confirmed "go" on (1) no "Add-ons" category and (2) no Add-on switch. Rulings: (1) one menu category per item stays (`menu_items.category_id`). (2) `menu_items.sold_in_package_session` stays as a column (POS, replay and reports read it) but is DERIVED: true for an à la carte item, false for a package or refill, enforced by CHECK `menu_items_unli_order_matches_type`; the migration backfills it; `createMenuItem` / `editMenuItem` set it from the type and no longer take it as input; `addonFlagAction`, `AddonSwitch`, the row badge and the "Add-ons only" chip are deleted. Shortcut: drop the column in a later cleanup once POS and replay read the type. (3) The v1 replay no longer makes an "Add-ons" category: an item whose v1 sub-category is empty or a built-in name goes to "Other" (a note says so). The live "Add-ons" category is not deleted by code: Ian moves its items and retires it himself (retire stays refused while items remain). (4) "Add-on sales" in the Z / sales day still means "à la carte sold to unli tables". (5) Menu > À la carte: each row has a category select (à la carte categories only, built-ins hidden) that saves on change through `editMenuItem`; the batch bar gains "Move to category" with a preview line; Menu > Categories: each active category has "Add items" (searchable checklist of items in other categories, max 200, new domain `moveMenuItemsToCategory`, one transaction, an audit row per item, all or nothing, built-in or retired target and package or refill items refused). Spec: `docs/tasks/730-menu-category-quick-edit-and-no-addons.md`. | A hand-set add-on switch per item (it could drift from the type), an Add-ons category as a stand-in for the switch, and moving items one at a time on the item page. | Yes - `menu_items.sold_in_package_session` stays as a column and is back-filled from the type by migration 0326; no data is dropped. |
 
 ## 14. Amendment protocol
 
