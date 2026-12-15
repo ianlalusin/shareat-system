@@ -38,7 +38,9 @@ type TypedEdit = Omit<CreateSalesDayInput, 'storeId' | 'businessDate'> & {
 };
 /** A POS-fed day's ONE Save carries only its Platform sales: its figures are POS's and are never typed. */
 type PlatformOnlyEdit = { salesDayId: string; platform: PlatformRows };
-export type EditSalesDayInput = TypedEdit | PlatformOnlyEdit;
+/** T-726: the day's note alone (typed text; blank clears it). Same gate and lock as every edit. */
+export type NoteOnlyEdit = { salesDayId: string; note: string };
+export type EditSalesDayInput = TypedEdit | PlatformOnlyEdit | NoteOnlyEdit;
 
 export async function editSalesDay(tx: Tx, actor: Actor, input: EditSalesDayInput): Promise<{ id: string }> {
   return runEdit(tx, actor, input);
@@ -52,10 +54,30 @@ async function runEdit(tx: Tx, actor: Actor, input: EditSalesDayInput): Promise<
   await authorize(tx, actor, day.status === 'submitted' ? 'verify_sales_day' : 'submit_sales_day', { storeId: day.storeId });
 
   // T-504 (the screen's own rule set judges AFTER the gate, T-364 order). It holds no fields; the channel rule is `writeChannels`'.
-  assertFieldRules(SALES_DAY_EDIT_RULES, {});
+  const judged = assertFieldRules(SALES_DAY_EDIT_RULES, 'note' in input && typeof input.note === 'string' ? { note: input.note } : {});
+
+  // T-726: a note-only edit. An open or submitted day only, like every edit; audited with its before and after.
+  if ('note' in input && Object.keys(input).length === 2) {
+    if (day.status !== 'open' && day.status !== 'submitted') {
+      throw refuse(`editSalesDay: sales day ${day.id} is ${day.status} - only an open or submitted day can be edited`, `Only an unverified sales day can be edited - this one is ${day.status}.`);
+    }
+    const note = judged['note'] ?? null;
+    if (note === day.note) return { id: day.id };
+    await salesDaysRepo.setNote(tx, actor.orgId, day.id, note);
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'edit_sales_day',
+      storeId: day.storeId,
+      entityId: day.id,
+      before: { note: day.note },
+      after: { note },
+      source: 'web',
+    });
+    return { id: day.id };
+  }
 
   // T-504: a POS-fed day's ONE Save carries only its Platform sales. Same lock, same gate, same audit as `setPlatformSales`.
-  const platformRows = input.platform;
+  const platformRows = 'platform' in input ? input.platform : undefined;
   if (platformRows !== undefined && (day.source === 'pos_v1_day_feed' || !('totalSales' in input))) {
     await writePlatformRows(tx, actor, day, platformRows);
     return { id: day.id };

@@ -1,12 +1,12 @@
 import Link from 'next/link';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
-import { loadCellRecords, loadMatch, type MatchRow } from '@shareat/domain';
+import { loadCellRecords, loadGaps, loadMatch, type GapRow, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, SectionTabs, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { replayAction, wipeAction } from './actions';
@@ -14,7 +14,8 @@ import { replayAction, wipeAction } from './actions';
 export const metadata = { title: 'Replay v1 - Shareat System' };
 export const dynamic = 'force-dynamic';
 
-const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day' };
+const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance' };
+const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', ap_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,6 +23,7 @@ interface SearchParams {
   from?: string;
   to?: string;
   open?: string;
+  tab?: string;
   ok?: string;
   error?: string;
 }
@@ -60,7 +62,11 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadCellRecords(tx, actor, { kind: openKind, storeId: openStore, businessDate: openDate }))
       : null;
 
+  const gapsTab = sp.tab === 'gaps';
+  const gaps = gapsTab ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadGaps(tx, actor, { from, to })) : [];
+  const rangeQuery = range.toString();
   const red = rows.filter((r) => r.state === 'red').length;
+  const amber = rows.filter((r) => r.state === 'amber').length;
 
   const columns: DataColumn<MatchRow>[] = [
     { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
@@ -76,8 +82,15 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       header: 'Match',
       phoneRight: true,
       filter: 'values',
-      cell: (r) => (r.state === 'green' ? <Badge tone="success" label="Match" /> : <Badge tone="danger" label="Differs" />),
-      filterValue: (r) => (r.state === 'green' ? 'Match' : 'Differs'),
+      cell: (r) =>
+        r.state === 'green' ? (
+          <Badge tone="success" label="Match" />
+        ) : r.state === 'amber' ? (
+          <Badge tone="warning" label={`Waiting for ${r.waiting.map((w) => WAITING_LABEL[w] ?? w).join(', ')}`} />
+        ) : (
+          <Badge tone="danger" label="Differs" />
+        ),
+      filterValue: (r) => (r.state === 'green' ? 'Match' : r.state === 'amber' ? 'Waiting' : 'Differs'),
     },
     {
       key: 'why',
@@ -85,13 +98,21 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       sortable: false,
       searchable: false,
       cell: (r) =>
-        r.state === 'red' ? (
+        r.state !== 'green' ? (
           <Link href={`/replay?${range.toString()}&open=${r.kind}|${r.storeId}|${r.businessDate}`} className={NAV_LINK}>
             Show why
           </Link>
         ) : null,
     },
   ];
+
+  const gapColumns: DataColumn<GapRow>[] = [
+    { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
+    { key: 'day', header: 'Day', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
+    { key: 'field', header: 'v1 field', filter: 'values', cell: (r) => r.field },
+    { key: 'amount', header: 'Amount', numeric: true, cell: (r) => (Number.isFinite(Number(r.amount)) ? peso(r.amount) : r.amount), sortValue: (r) => Number(r.amount) },
+  ];
+  const openRow = openKind && openStore && openDate ? rows.find((r) => r.kind === openKind && r.storeId === openStore && r.businessDate === openDate) : undefined;
 
   const hidden = (
     <>
@@ -134,12 +155,38 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
         </form>
         <form action={wipeAction}>
           {hidden}
-          <ConfirmDestructive tier="confirm" label="Wipe these days" consequence="This withdraws every sales day the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
+          <ConfirmDestructive tier="confirm" label="Wipe these days" consequence="This withdraws every sales day and remittance the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
         </form>
       </div>
 
+      <SectionTabs
+        label="Replay sections"
+        current={gapsTab ? `/replay?${rangeQuery}&tab=gaps` : `/replay?${rangeQuery}`}
+        items={[
+          { href: `/replay?${rangeQuery}`, label: 'Match' },
+          { href: `/replay?${rangeQuery}&tab=gaps`, label: 'Gaps' },
+        ]}
+      />
+
+      {gapsTab && (
+        <section className="space-y-2" data-replay-gaps>
+          <p className="text-sm">Money the old ERP holds that this system has no place for. A day with one of these is refused until you decide where it goes.</p>
+          <DataTable
+            label="Gaps"
+            columns={gapColumns}
+            rows={gaps}
+            rowKey={(r) => `${r.storeId}|${r.businessDate}|${r.field}`}
+            emptyWords="No gaps in this range."
+            noun="gaps"
+            pagePrefix="rg"
+          />
+        </section>
+      )}
+
+      {!gapsTab && (
+      <>
       <p className="text-sm">
-        {rows.length === 0 ? 'Nothing replayed in this range yet.' : red === 0 ? `All ${rows.length} rows match.` : `${red} of ${rows.length} rows differ.`} A replay covers at most 92 days and stops at each store&rsquo;s &ldquo;Last day on v1&rdquo;.
+        {rows.length === 0 ? 'Nothing replayed in this range yet.' : red === 0 && amber === 0 ? `All ${rows.length} rows match.` : `${red} of ${rows.length} rows differ${amber > 0 ? `, ${amber} waiting for another kind of record` : ''}.`} A replay covers at most 92 days and stops at each store&rsquo;s &ldquo;Last day on v1&rdquo;.
       </p>
 
       <DataTable label="Replay match" columns={columns} rows={rows} rowKey={(r) => `${r.kind}|${r.storeId}|${r.businessDate}`} emptyWords="Nothing replayed in this range yet." noun="days" pagePrefix="rp" />
@@ -162,7 +209,21 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
             noun="records"
             pagePrefix="rr"
           />
+          {openRow && openRow.mismatches.length > 0 && (
+            <ul className="list-disc pl-4 text-sm" data-replay-mismatches>
+              {openRow.mismatches.map((m) => (
+                <li key={m.field}>
+                  {m.field}: v1 {peso(m.v1)}, v2 {peso(m.v2)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {openRow && openRow.waiting.length > 0 && (
+            <p className="text-sm">Waiting for: {openRow.waiting.map((w) => WAITING_LABEL[w] ?? w).join(', ')}. These are compared once that kind of record has been replayed for the day.</p>
+          )}
         </section>
+      )}
+      </>
       )}
     </Page>
   );

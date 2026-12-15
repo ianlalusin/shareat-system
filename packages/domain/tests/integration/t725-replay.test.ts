@@ -137,7 +137,7 @@ describe('T-725 L3 refusals end to end', () => {
     const w = await world();
     const docs = [
       doc('2026-12-01', { status: 'voided', voidReason: 'duplicate', totalSales: 100 }),
-      doc('2026-12-02', { status: 'remitted', totalSales: 200, less: 50 }),
+      doc('2026-12-02', { status: 'remitted', totalSales: 200, otherPayments: 50 }),
       doc('2026-12-03', { status: 'open', totalSales: 300, surprise: 'x' }),
     ];
     const ports = livePorts({ lister: lister(docs), lastDay: async () => null });
@@ -146,7 +146,7 @@ describe('T-725 L3 refusals end to end', () => {
     const links = await linksOf(w);
     expect(links.map((l) => l.state)).toEqual(['refused', 'refused', 'refused']);
     expect(links[0]!.reason).toContain('voided in v1');
-    expect(links[1]!.reason).toContain('no v2 home for less');
+    expect(links[1]!.reason).toContain('no v2 home for otherPayments');
     expect(links[2]!.reason).toContain('surprise');
     const [made] = await sql<{ n: number }[]>`select count(*)::int as n from sales_days where org_id = ${w.orgId}`;
     expect(made!.n).toBe(0);

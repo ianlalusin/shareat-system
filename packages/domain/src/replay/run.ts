@@ -110,7 +110,7 @@ export function livePorts(parts: { lister: V1Lister; ctx?: ReplayContext; lastDa
 
 /** Thrown inside a record's transaction to roll it back with a plain sentence. Never leaves this file. */
 class RollBack extends Error {
-  constructor(readonly sentence: string) {
+  constructor(readonly sentence: string, readonly v1Checks?: Record<string, unknown>) {
     super(sentence);
   }
 }
@@ -218,24 +218,28 @@ async function judge(ports: ReplayPorts, actor: Actor, runId: string, kind: Repl
   }
 
   let refusal: string | null = null;
+  let refusalChecks: Record<string, unknown> | undefined;
   try {
     await ports.inTx(orgId, async (tx) => {
       const out = await kind.land(tx, actor, store, doc, ports.ctx);
-      if ('refused' in out) throw new RollBack(out.refused);
-      const landed = { ...facts, state: 'landed' as const, v2Table: out.v2Table, v2Id: out.v2Id, reason: null };
+      if ('refused' in out) throw new RollBack(out.refused, out.v1Checks);
+      const landed = { ...facts, state: 'landed' as const, v2Table: out.v2Table, v2Id: out.v2Id, reason: null, v1Checks: out.v1Checks ?? null };
       if (existing) await ports.repo.rewriteLink(tx, orgId, existing.id, landed);
       else await ports.repo.insertLink(tx, orgId, kind.kind, doc.path, landed);
     });
     counts.landed += 1;
     return;
   } catch (e) {
-    if (e instanceof RollBack) refusal = e.sentence;
+    if (e instanceof RollBack) {
+      refusal = e.sentence;
+      refusalChecks = e.v1Checks;
+    }
     else if (e instanceof RefusalError) refusal = e.userMessage;
     else throw e;
   }
 
   // The record's transaction is gone; the refusal is its own small one.
-  const refused = { ...facts, state: 'refused' as const, v2Table: null, v2Id: null, reason: refusal };
+  const refused = { ...facts, state: 'refused' as const, v2Table: null, v2Id: null, reason: refusal, v1Checks: refusalChecks ?? null };
   await ports.inTx(orgId, async (tx) => {
     if (existing) await ports.repo.rewriteLink(tx, orgId, existing.id, refused);
     else await ports.repo.insertLink(tx, orgId, kind.kind, doc.path, refused);

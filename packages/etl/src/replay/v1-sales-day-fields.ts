@@ -1,42 +1,44 @@
 /**
- * T-725 R0 - what each field of a v1 ERP `stores/{id}/salesDays/{date}` document becomes in v2.
- * docs/tasks/725-replay-harness.md ("the point is to find gaps").
+ * T-725 R0 / T-726 R1a - what each field of a v1 ERP `stores/{id}/salesDays/{date}` document becomes in v2.
+ * docs/tasks/726-replay-r1a-sales-day-complete.md ("The four classes"), which supersedes the refuse-everything rule of docs/tasks/725-replay-harness.md.
  *
  * PURE: no imports. This file lives in packages/etl because it names the v1 wire fields exactly as they are on the wire, several of which
  * `docs/GLOSSARY.md` bans from v2 code (tests/unit/glossary-trap-names.test.ts exempts packages/etl for this reason). The domain reads it by relative path,
  * as dual-run does, because `@shareat/etl` depends on `@shareat/domain`.
  *
- * Every field the live v1 ERP holds (756 documents, 14 Dec 2026) is listed. A field that is not listed refuses the day ("unknown field"), so a new v1 field
- * can never be dropped by accident. A field with NO value (null, 0, '', [], an object of empty things) is never a problem: nothing is lost by not carrying it.
- *
- * Dispositions:
- *   mapped   - becomes a v2 sales-day figure, tender or channel row, through the POS day-feed import (`importSalesDay`) and the T-707 platform pull.
- *   derived  - v1 computed it from other fields, or it is a v1 artefact (always null, a duplicate of the total); v2 derives or does not need it.
- *   audit    - provenance (who, when, which v1 state). v2 keeps it in the audit row the replay writes with the day, not in a sales-day column.
- *   no_home  - v1 holds a real value and v2's sales day has no place for it yet. The day is REFUSED with the field named (that is the harness doing its job).
- *              `later` names the replay kind that will give it a home (R1 = the money kinds), or is empty when v2 has no home planned.
+ * Every field is in exactly ONE class. A field with NO value (null, 0, '', [], an object of empty things) is never a problem: nothing is lost by not carrying it.
+ *   own     - the v2 sales day stores it (or derives it). The sales_day kind lands it; a mismatch with v2 is a refusal. (`mapped` and `derived` are both OWN.)
+ *   check   - ANOTHER v2 record owns the fact (`by` names the replay kind). The day is NOT refused: v1's value is saved in the link's `v1_checks` and the match
+ *             page compares it with v2's figure once that kind has landed (amber "waiting for <kind>" until then).
+ *   kept    - a non-money fact with no v2 column: stays in the replay record; text facts are also written into the day's note.
+ *   gap     - money v2 has no place for. Non-zero = the day is refused, naming the field and the amount; zero or absent lands.
+ * A field NOT in this table refuses the day ("unknown v1 field <name>") so a new v1 field is never silently dropped.
  */
 
-export type FieldDisposition = 'mapped' | 'derived' | 'audit' | 'no_home';
+export type FieldDisposition = 'mapped' | 'derived' | 'kept' | 'check' | 'gap';
 
 export interface FieldRule {
   readonly disposition: FieldDisposition;
   /** One plain line: where it goes, or why it is not carried. */
   readonly note: string;
-  /** no_home only: the replay kind that will carry it. */
-  readonly later?: string;
+  /** check only: the replay kind that owns the fact. */
+  readonly by?: string;
+  /** kept only: the value is text that is also written into the day's note. */
+  readonly text?: true;
 }
 
 const m = (note: string): FieldRule => ({ disposition: 'mapped', note });
 const d = (note: string): FieldRule => ({ disposition: 'derived', note });
-const a = (note: string): FieldRule => ({ disposition: 'audit', note });
-const n = (note: string, later = ''): FieldRule => ({ disposition: 'no_home', note, ...(later ? { later } : {}) });
+const k = (note: string): FieldRule => ({ disposition: 'kept', note });
+const kt = (note: string): FieldRule => ({ disposition: 'kept', note, text: true });
+const c = (by: string, note: string): FieldRule => ({ disposition: 'check', note, by });
+const g = (note: string): FieldRule => ({ disposition: 'gap', note });
 
 const ALWAYS_NULL = 'a v1 artefact, always null in the live data (T-707 ignores it)';
-const REMIT = 'remittance of the day: v2 keeps it on the remittance documents, not on the sales day';
-const SHORT = 'a cash shortage charged to staff: v2 keeps it on the staff-charge documents, not on the sales day';
-const LATER_REMIT = 'R1 cash_remittance';
-const LATER_SHORT = 'R1 staff_charge';
+const REMIT = 'the remittance of the day: checked against the v2 remittance';
+const SHORT = 'a cash shortage charged to staff: checked against the v2 remittance variance';
+const ADJ = 'an admin correction made after verify: the replay lands the CURRENT v1 figures; the history stays in the replay record';
+const VAT = 'a VAT breakdown typed on the day: v2 VAT is a label (bible row 75); kept in the replay record';
 
 /** Every top-level field of the v1 salesDay document, by name. */
 export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
@@ -46,7 +48,7 @@ export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
   dayKey: d('a second copy of the date'),
   salesDate: d('a second copy of the date'),
   salesDateMs: d('a second copy of the date, as milliseconds'),
-  status: a('the v1 status is kept in the replay audit row; the v2 day lands open (verify and remit state are R1)'),
+  status: k('the v1 status is kept in the replay audit row; the v2 day lands open (verify and remit state belong to the remittance kind)'),
 
   // -- revenue figures: the POS day-feed import writes them --------------------------------------------------------------------------------------------
   totalSales: m('total_sales (also the v1 amount the match compares)'),
@@ -65,9 +67,6 @@ export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
   eWalletPayments: m('online_collected'),
   creditSales: m('credit_sales'),
   creditCardPayments: d('always 0 in v1: card tenders are captured through the online accounts (GLOSSARY)'),
-  otherPayments: n('other payment methods: v2 has no other-tender column on the sales day'),
-  otherPaymentSales: n('other payment methods: v2 has no other-tender column on the sales day'),
-  otherPaymentBreakdown: n('other payment methods: v2 has no other-tender rows on the sales day'),
   onlineBreakdown: m('the per-wallet tender rows'),
   posOnlineByAccount: d('the POS half of onlineBreakdown (null in the live data)'),
   addOnOnlineByAccount: d('the typed half of onlineBreakdown (null in the live data)'),
@@ -83,90 +82,108 @@ export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
   otherSales: d(ALWAYS_NULL),
   posSourced: m('pos_sourced'),
   posSourcedAt: m('pos_sourced_at'),
-  branchSalesByOrder: n('branch sales mirrored from commissary orders: v2 books branch sales through the commissary documents', 'R3 branch_orders'),
 
-  // -- remittance ---------------------------------------------------------------------------------------------------------------------------------------
-  actualRemittanceCash: n(REMIT, LATER_REMIT),
-  actualRemittanceOnline: n(REMIT, LATER_REMIT),
-  actualOnlineBreakdown: n(REMIT, LATER_REMIT),
-  remittanceRefNo: n(REMIT, LATER_REMIT),
-  remittanceDiscrepancyCash: n(REMIT, LATER_REMIT),
-  remittanceDiscrepancyOnline: n(REMIT, LATER_REMIT),
-  remittedAt: n(REMIT, LATER_REMIT),
-  remittedByUid: n(REMIT, LATER_REMIT),
-  cashDestAccountId: n(REMIT, LATER_REMIT),
-  cashDestAccountLabel: n(REMIT, LATER_REMIT),
-  onlineDestAccountId: n(REMIT, LATER_REMIT),
-  onlineDestAccountLabel: n(REMIT, LATER_REMIT),
-  computedRemittanceCash: d('what v1 expected to be remitted; v2 computes the expected remittance itself'),
-  computedRemittanceOnline: d('what v1 expected to be remitted; v2 computes the expected remittance itself'),
-  coverageEvents: n('sales-day cash used in place to fund a cash request: v2 has no such link on the sales day', LATER_REMIT),
-  coveredCash: n('sales-day cash used in place to fund a cash request: v2 has no such link on the sales day', LATER_REMIT),
-  coveredOnline: n('reserved in v1 for a later slice', LATER_REMIT),
-  less: n('till deductions (expenses, advances, remittance) kept on the v1 day: v2 keeps each on its own document', LATER_REMIT),
-  plus: n('till additions (collections, opening budget, vendor refunds) kept on the v1 day: v2 keeps each on its own document', LATER_REMIT),
+  // -- online remittance (OWN: compared with the day's tender rows per money account) --------------------------------------------------------------------
+  actualRemittanceOnline: m("compared with the day's online tender rows"),
+  actualOnlineBreakdown: m("compared per money account with the day's tender rows (an account with a v1 deduction is expected to differ: that part is checked by expense)"),
+  onlineDestAccountId: m("the wallet the online money went to: a tender row's money account"),
+  onlineDestAccountLabel: m('the wallet name as text'),
+
+  // -- remittance (CHECKED BY the remittance kind) ------------------------------------------------------------------------------------------------------------
+  actualRemittanceCash: c('remittance', REMIT),
+  remittanceRefNo: c('remittance', REMIT),
+  remittanceDiscrepancyCash: c('remittance', REMIT),
+  remittedAt: c('remittance', REMIT),
+  remittedByUid: c('remittance', REMIT),
+  cashDestAccountId: c('remittance', REMIT),
+  cashDestAccountLabel: c('remittance', REMIT),
+  expectedCash: c('remittance', 'the v1 till expectation: compared with the landed remittance'),
+  actualCash: c('remittance', 'the v1 till count: v1 compares it with actualRemittanceCash; compared with the landed remittance'),
+  shortageChargeStatus: c('remittance', SHORT),
+  shortageChargedToStaffId: c('remittance', SHORT),
+  shortageChargedToStaffName: c('remittance', SHORT),
+  shortageChargeAmount: c('remittance', SHORT),
+  shortageChargedAt: c('remittance', SHORT),
+  shortageChargedByUid: c('remittance', SHORT),
+  shortageCharges: c('remittance', SHORT),
+  shortageChargeVoidReason: c('remittance', SHORT),
+  shortageChargeVoidedAt: c('remittance', SHORT),
+  shortageChargeVoidedByUid: c('remittance', SHORT),
+  coverageEvents: c('cash_request', 'sales-day cash used in place to fund a cash request'),
+  coveredCash: c('cash_request', 'sales-day cash used in place to fund a cash request'),
+  coveredOnline: k('reserved in v1 for a later slice; never populated'),
+
+  // -- gaps: money v2 has no place for (refused only when non-zero) -----------------------------------------------------------------------------------------
+  remittanceDiscrepancyOnline: g('an online remittance discrepancy: v2 has no place for it'),
+  otherPayments: g('other payment methods: v2 has no other-tender column on the sales day'),
+  otherPaymentSales: g('other payment methods: v2 has no other-tender column on the sales day'),
+  otherPaymentBreakdown: g('other payment methods: v2 has no other-tender rows on the sales day'),
+
+  // -- till deductions and additions: read key by key (V1_NESTED_FIELDS) ---------------------------------------------------------------------------------------
+  less: k('read key by key: see V1_NESTED_FIELDS'),
+  plus: k('read key by key: see V1_NESTED_FIELDS'),
   summary: d('the cashier remittance, online remittance and service-charge total v1 computed from the day'),
-  expectedCash: n('the v1 till expectation: v2 computes it from the till documents', LATER_REMIT),
-  actualCash: n('the v1 till count: v2 keeps it on the till count document', LATER_REMIT),
-  openingBudget: n('the v1 till float: v2 keeps it on the till documents', LATER_REMIT),
+  openingBudget: k('the v1 till float: v2 float is a drawer target, not a day fact'),
+  branchSalesByOrder: k('the per-order split of branch sales; the total is the branch-sales channel'),
 
-  // -- shortage charges ------------------------------------------------------------------------------------------------------------------------------------
-  shortageChargeStatus: n(SHORT, LATER_SHORT),
-  shortageChargedToStaffId: n(SHORT, LATER_SHORT),
-  shortageChargedToStaffName: n(SHORT, LATER_SHORT),
-  shortageChargeAmount: n(SHORT, LATER_SHORT),
-  shortageChargedAt: n(SHORT, LATER_SHORT),
-  shortageChargedByUid: n(SHORT, LATER_SHORT),
-  shortageCharges: n(SHORT, LATER_SHORT),
-  shortageChargeVoidReason: n(SHORT, LATER_SHORT),
-  shortageChargeVoidedAt: n(SHORT, LATER_SHORT),
-  shortageChargeVoidedByUid: n(SHORT, LATER_SHORT),
-
-  // -- notes, adjustments, flags, VAT: nothing in v2's sales day holds them yet ---------------------------------------------------------------------------
-  reportNotes: n("the reporter's note: v2's sales day has no note field"),
-  notes: n("the reporter's note: v2's sales day has no note field"),
-  hasAdjustments: n('an admin correction made after verify: v2 corrects through sales-day corrections, not replayed yet', 'R1 sales_day_correction'),
-  adjustmentCount: n('an admin correction made after verify: v2 corrects through sales-day corrections, not replayed yet', 'R1 sales_day_correction'),
-  lastAdjustedAt: n('an admin correction made after verify: v2 corrects through sales-day corrections, not replayed yet', 'R1 sales_day_correction'),
-  lastAdjustmentReason: n('an admin correction made after verify: v2 corrects through sales-day corrections, not replayed yet', 'R1 sales_day_correction'),
-  preAdjustmentSnapshot: n('the figures before an admin correction: v2 corrects through sales-day corrections, not replayed yet', 'R1 sales_day_correction'),
-  flaggedAt: n('a verifier flag on the day: v2 has no flag on the sales day'),
-  flaggedByUid: n('a verifier flag on the day: v2 has no flag on the sales day'),
-  flagReason: n('a verifier flag on the day: v2 has no flag on the sales day'),
-  vatableSales: n('a VAT breakdown typed on the day: v2 derives VAT from the POS feed'),
-  vatExemptSales: n('a VAT breakdown typed on the day: v2 derives VAT from the POS feed'),
-  zeroRatedSales: n('a VAT breakdown typed on the day: v2 derives VAT from the POS feed'),
-  outputVatAmount: n('a VAT breakdown typed on the day: v2 derives VAT from the POS feed'),
+  // -- notes, adjustments, flags, VAT ---------------------------------------------------------------------------------------------------------------------------
+  reportNotes: kt("the reporter's note: written into the day's note"),
+  notes: kt("the reporter's note: written into the day's note"),
+  hasAdjustments: k(ADJ),
+  adjustmentCount: k(ADJ),
+  lastAdjustedAt: k(ADJ),
+  lastAdjustedByUid: k(ADJ),
+  lastAdjustmentReason: k(ADJ),
+  preAdjustmentSnapshot: k(ADJ),
+  flaggedAt: k("a verifier flag: written into the day's note"),
+  flaggedByUid: k("a verifier flag: written into the day's note"),
+  flagReason: k("a verifier flag: written into the day's note"),
+  vatableSales: k(VAT),
+  vatExemptSales: k(VAT),
+  zeroRatedSales: k(VAT),
+  outputVatAmount: k(VAT),
 
   // -- provenance (who and when): kept as text in the replay audit row ---------------------------------------------------------------------------------------
-  signoff: a('the four sign-off names, as text'),
-  submittedAt: a('when v1 submitted the day'),
-  submittedByUid: a('who submitted in v1'),
-  submittedByName: a('who submitted in v1, as text'),
-  verifiedAt: a('when v1 verified the day'),
-  verifiedByUid: a('who verified in v1'),
-  reconciledAt: a('when v1 reconciled the day'),
-  reconciledByUid: a('who reconciled in v1'),
-  openedAt: a('when v1 opened the day'),
-  openedByUid: a('who opened the day in v1'),
-  openedByLocalUserId: a('the shared-device user who opened the day in v1'),
-  openedByRole: a('the role of whoever opened the day in v1'),
-  closedAt: a('v1 close stamp (null in the live data)'),
-  closedByUid: a('v1 close user (null in the live data)'),
-  createdAt: a('v1 creation stamp'),
-  createdByUid: a('who created the day in v1'),
-  updatedAt: a('v1 last-update stamp'),
+  signoff: k('the four sign-off names, as text'),
+  submittedAt: k('when v1 submitted the day'),
+  submittedByUid: k('who submitted in v1'),
+  submittedByName: k('who submitted in v1, as text'),
+  verifiedAt: k('when v1 verified the day'),
+  verifiedByUid: k('who verified in v1'),
+  reconciledAt: k('when v1 reconciled the day'),
+  reconciledByUid: k('who reconciled in v1'),
+  openedAt: k('when v1 opened the day'),
+  openedByUid: k('who opened the day in v1'),
+  openedByLocalUserId: k('the shared-device user who opened the day in v1'),
+  openedByRole: k('the role of whoever opened the day in v1'),
+  closedAt: k('v1 close stamp (null in the live data)'),
+  closedByUid: k('v1 close user (null in the live data)'),
+  createdAt: k('v1 creation stamp'),
+  createdByUid: k('who created the day in v1'),
+  updatedAt: k('v1 last-update stamp'),
   // voidedAt / voidedByUid / voidReason are read by `classifySalesDay` itself: a voided v1 day is refused before any field is judged.
-  voidedAt: a('read by the replay: a voided v1 day is refused as voided'),
-  voidedByUid: a('read by the replay: a voided v1 day is refused as voided'),
-  voidReason: a('read by the replay: a voided v1 day is refused as voided'),
+  voidedAt: k('read by the replay: a voided v1 day is refused as voided'),
+  voidedByUid: k('read by the replay: a voided v1 day is refused as voided'),
+  voidReason: k('read by the replay: a voided v1 day is refused as voided'),
 };
 
-/**
- * Keys v1 wrote with a dot inside the NAME (`branchSalesByOrder.<orderId>`, `salesChannelBreakdown.branch_sales`): Firestore dotted-path artefacts that the
- * live data holds as stray top-level fields. They carry the same no-home content as their parent.
- */
-const DOTTED_PARENT = new Set(['branchSalesByOrder', 'salesChannelBreakdown']);
+/** The keys inside `less` and `plus` (the till deductions and additions v1 kept on the day), by `less.<key>` / `plus.<key>`. */
+export const V1_NESTED_FIELDS: Readonly<Record<string, FieldRule>> = {
+  'less.cashierExpense': c('expense', 'cash expenses paid from the till: checked against the v2 expenses (R1b)'),
+  'less.onlineDeductionsByAccount': c('expense', 'online deductions per account: checked against the v2 expenses by money account (R1b)'),
+  'less.apPaymentsCashier': c('ap_payment', 'supplier payments from the till: checked against the v2 AP payments (R1b)'),
+  'less.cashRequestReleasedCashier': c('cash_request', 'cash released on a cash request: checked against the v2 cash requests (R1b)'),
+  'less.salaryAdvanceCashier': c('advance', 'salary advances paid from the till: checked against the v2 salary advances (R3)'),
+  'plus.arPaymentsCashier': c('ar_collection', 'customer payments received in the till: checked against the v2 AR collections (R1b)'),
+  'plus.cashRequestReturnToCashier': c('cash_request', 'cash returned on a cash request: checked against the v2 cash requests (R1b)'),
+  'plus.vendorRefunds': c('supplier_return', 'supplier refunds received in the till: checked against the v2 supplier returns (R1b)'),
+  'plus.openingBudget': k('the v1 till float: v2 float is a drawer target, not a day fact'),
+  'plus.voidCashRetained': g('cash kept from a voided sale: v2 has no place for it'),
+  'plus.otherCollections': g('other cash collected in the till: v2 has no place for it'),
+};
+
+/** The one dotted channel key that is a real, OWN channel (v1 wrote it as a stray top-level field `salesChannelBreakdown.branch_sales`). */
+export const BRANCH_SALES_KEY = 'salesChannelBreakdown.branch_sales';
 
 /** True when the value carries nothing: null, undefined, 0, '', false, an empty array, or an object whose values are all empty. Never throws. */
 export function isEmptyValue(v: unknown): boolean {
@@ -181,18 +198,68 @@ export function isEmptyValue(v: unknown): boolean {
 
 /** The rule for a top-level field name, or undefined when v1 holds a field this table does not know. */
 export function ruleFor(field: string): FieldRule | undefined {
+  if (field === BRANCH_SALES_KEY) return m('the branch-sales channel row of the day');
   const direct = V1_SALES_DAY_FIELDS[field];
   if (direct) return direct;
-  const dot = field.indexOf('.');
-  if (dot > 0) {
-    const parent = field.slice(0, dot);
-    if (DOTTED_PARENT.has(parent)) {
-      const base = V1_SALES_DAY_FIELDS[parent];
-      // A dotted channel key under salesChannelBreakdown (e.g. branch_sales) is a channel the replay cannot place: it has no home.
-      return parent === 'salesChannelBreakdown' ? n('a stray dotted channel key under salesChannelBreakdown: a channel total v1 typed that no v2 channel holds') : base;
-    }
-  }
+  // `branchSalesByOrder.<orderId>`: Firestore dotted-path artefacts. The per-order split of branch sales, which sum to the OWN branch-sales channel.
+  if (field.startsWith('branchSalesByOrder.')) return k('the per-order split of branch sales; the total is the branch-sales channel');
   return undefined;
+}
+
+/** A money-ish value as pesos with two decimals: a number, or the sum of the numeric leaves of an object; null when it holds no number. */
+export function pesoText(v: unknown): string | null {
+  const leaves: number[] = [];
+  const walk = (x: unknown): void => {
+    if (typeof x === 'number' && Number.isFinite(x)) leaves.push(x);
+    else if (Array.isArray(x)) x.forEach(walk);
+    else if (x && typeof x === 'object') Object.values(x as Record<string, unknown>).forEach(walk);
+  };
+  walk(v);
+  if (leaves.length === 0) return null;
+  const centavos = leaves.reduce((a, n) => a + Math.round(n * 100), 0);
+  const sign = centavos < 0 ? '-' : '';
+  const abs = Math.abs(centavos);
+  return `${sign}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, '0')}`;
+}
+
+export const NOTE_MAX = 1000;
+const MANILA_OFFSET_MS = 8 * 3600 * 1000;
+/** A millisecond instant as its Manila calendar date (UTC+8, no daylight saving). Integer arithmetic only (proleptic Gregorian, Hinnant's civil-from-days). */
+function manilaDate(ms: unknown): string | null {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return null;
+  const z = Math.floor((ms + MANILA_OFFSET_MS) / 86_400_000) + 719_468;
+  const era = Math.floor(z / 146_097);
+  const doe = z - era * 146_097;
+  const yoe = Math.floor((doe - Math.floor(doe / 1_460) + Math.floor(doe / 36_524) - Math.floor(doe / 146_096)) / 365);
+  const doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100));
+  const mp = Math.floor((5 * doy + 2) / 153);
+  const day = doy - Math.floor((153 * mp + 2) / 5) + 1;
+  const month = mp < 10 ? mp + 3 : mp - 9;
+  const year = yoe + era * 400 + (month <= 2 ? 1 : 0);
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+function text(v: unknown): string {
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+/**
+ * The day's note: `reportNotes`, then `notes`, then the flag line, joined by a blank line, clipped at 1000 characters with "…". Null when there is nothing to say.
+ * The flag line is "Flagged in v1: <reason> (<who>, <date>)": v1 stored a uid, not a name, so the uid stands in for the name.
+ */
+export function buildDayNote(doc: Readonly<Record<string, unknown>>): string | null {
+  const parts: string[] = [];
+  if (text(doc['reportNotes'])) parts.push(text(doc['reportNotes']));
+  if (text(doc['notes'])) parts.push(text(doc['notes']));
+  const flagged = !isEmptyValue(doc['flaggedAt']) || text(doc['flagReason']) !== '' || text(doc['flaggedByUid']) !== '';
+  if (flagged) {
+    const who = text(doc['flaggedByUid']);
+    const when = manilaDate(doc['flaggedAt']);
+    const inner = [who, when].filter((x) => x).join(', ');
+    parts.push(`Flagged in v1: ${text(doc['flagReason']) || 'no reason given'}${inner ? ` (${inner})` : ''}`);
+  }
+  if (parts.length === 0) return null;
+  const all = parts.join('\n\n');
+  return all.length <= NOTE_MAX ? all : `${all.slice(0, NOTE_MAX - 1)}…`;
 }
 
 export interface SalesDayVerdict {
@@ -203,36 +270,94 @@ export interface SalesDayVerdict {
   readonly voidReason: string | null;
   /** Fields v1 holds with a value that this table does not know at all. */
   readonly unknown: readonly string[];
-  /** Fields with a value and no v2 home, in field order. */
-  readonly noHome: readonly { readonly field: string; readonly note: string; readonly later: string }[];
-  /** The provenance fields that carry a value, to be written into the replay audit row. */
-  readonly audit: Readonly<Record<string, unknown>>;
+  /** GAP fields with a non-zero value, in field order. `amount` is pesos, or null when the value is not a number. */
+  readonly gaps: readonly { readonly field: string; readonly note: string; readonly amount: string | null }[];
+  /** CHECKED-BY fields with a value: field -> the v1 value, saved in the link's `v1_checks`. */
+  readonly checks: Readonly<Record<string, unknown>>;
+  /** CHECKED-BY fields with a value: field -> the replay kind that owns it. */
+  readonly checkedBy: Readonly<Record<string, string>>;
+  /** KEPT fields that carry a value (the provenance, the adjustment history, VAT...). */
+  readonly kept: Readonly<Record<string, unknown>>;
+  /** The text for the day's note, or null. */
+  readonly note: string | null;
+  /** The OWN figures the domain compares with what v2 built. */
+  readonly own: {
+    readonly branchSales: string | null;
+    readonly onlineByAccount: Readonly<Record<string, string>>;
+    readonly onlineDeductionAccounts: readonly string[];
+    readonly remittanceOnline: string | null;
+  };
 }
 
 /** Sorts a document's fields into the verdict. Pure. Only fields with a value are judged. */
 export function classifySalesDay(doc: Readonly<Record<string, unknown>>): SalesDayVerdict {
   const unknown: string[] = [];
-  const noHome: { field: string; note: string; later: string }[] = [];
-  const audit: Record<string, unknown> = {};
+  const gaps: { field: string; note: string; amount: string | null }[] = [];
+  const checks: Record<string, unknown> = {};
+  const checkedBy: Record<string, string> = {};
+  const kept: Record<string, unknown> = {};
+  const judge = (field: string, value: unknown, rule: FieldRule | undefined): void => {
+    if (!rule) {
+      unknown.push(field);
+      return;
+    }
+    if (rule.disposition === 'gap') gaps.push({ field, note: rule.note, amount: pesoText(value) });
+    else if (rule.disposition === 'check') {
+      checks[field] = value;
+      checkedBy[field] = rule.by ?? '';
+    } else if (rule.disposition === 'kept') kept[field] = value;
+  };
   const status = typeof doc['status'] === 'string' ? (doc['status'] as string) : '';
   for (const field of Object.keys(doc).sort()) {
     const value = doc[field];
     if (isEmptyValue(value)) continue;
-    const rule = ruleFor(field);
-    if (!rule) {
-      unknown.push(field);
+    if ((field === 'less' || field === 'plus') && value && typeof value === 'object' && !Array.isArray(value)) {
+      for (const key of Object.keys(value as Record<string, unknown>).sort()) {
+        const inner = (value as Record<string, unknown>)[key];
+        if (!isEmptyValue(inner)) judge(`${field}.${key}`, inner, V1_NESTED_FIELDS[`${field}.${key}`]);
+      }
       continue;
     }
-    if (rule.disposition === 'no_home') noHome.push({ field, note: rule.note, later: rule.later ?? '' });
-    else if (rule.disposition === 'audit') audit[field] = value;
+    judge(field, value, ruleFor(field));
   }
   const voidReason = typeof doc['voidReason'] === 'string' && doc['voidReason'].trim() !== '' ? (doc['voidReason'] as string) : null;
-  return { status, voided: status === 'voided', voidReason, unknown, noHome, audit };
+
+  const breakdown = doc['salesChannelBreakdown'];
+  const nested = breakdown && typeof breakdown === 'object' ? (breakdown as Record<string, unknown>)['branch_sales'] : undefined;
+  const branch = pesoText(doc[BRANCH_SALES_KEY]) ?? pesoText(nested);
+  const onlineByAccount: Record<string, string> = {};
+  const online = doc['actualOnlineBreakdown'];
+  if (online && typeof online === 'object' && !Array.isArray(online)) {
+    for (const [acct, v] of Object.entries(online as Record<string, unknown>)) {
+      const t = pesoText(v);
+      if (t !== null && t !== '0.00') onlineByAccount[acct] = t;
+    }
+  }
+  const less = doc['less'];
+  const ded = less && typeof less === 'object' ? (less as Record<string, unknown>)['onlineDeductionsByAccount'] : undefined;
+  const dedAccounts = ded && typeof ded === 'object' && !Array.isArray(ded) ? Object.entries(ded as Record<string, unknown>).filter(([, v]) => !isEmptyValue(v)).map(([a]) => a) : [];
+  const remitOnline = pesoText(doc['actualRemittanceOnline']);
+
+  return {
+    status,
+    voided: status === 'voided',
+    voidReason,
+    unknown,
+    gaps,
+    checks,
+    checkedBy,
+    kept,
+    note: buildDayNote(doc),
+    own: {
+      branchSales: branch !== null && branch !== '0.00' ? branch : null,
+      onlineByAccount,
+      onlineDeductionAccounts: dedAccounts,
+      remittanceOnline: remitOnline !== null && remitOnline !== '0.00' ? remitOnline : null,
+    },
+  };
 }
 
-/** The fields a refusal names, plain: `no v2 home for remittanceRefNo, less, plus`. Groups by the replay kind that will carry them. */
-export function noHomeSentence(verdict: SalesDayVerdict): string {
-  const names = verdict.noHome.map((x) => x.field);
-  const later = [...new Set(verdict.noHome.map((x) => x.later).filter((x) => x !== ''))];
-  return `no v2 home for ${names.join(', ')}${later.length > 0 ? ` (planned: ${later.join('; ')})` : ''}`;
+/** The refusal for the GAP fields: `no v2 home for voidCashRetained (₱150.00); otherPayments (₱20.00)`. */
+export function gapSentence(verdict: SalesDayVerdict): string {
+  return `no v2 home for ${verdict.gaps.map((x) => `${x.field}${x.amount !== null ? ` (₱${x.amount})` : ''}`).join('; ')}`;
 }
