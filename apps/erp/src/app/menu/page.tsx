@@ -161,6 +161,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             {canAddItem && (
               <FormModal trigger="+ Item" title="Add item" size="md" defaultOpen={addType !== null}>
                 <CheckedForm rules={MENU_ITEM_ADD_RULES} action={createItemAction} className="space-y-4">
+                  <input type="hidden" name="tab" value={tab} />
+                  <input type="hidden" name="store" value={data.storeId} />
                   <FormGrid layout="fields">
                     <Field label="Category" width="name" rule={MENU_ITEM_ADD_RULES.categoryId}>
                       <Select {...nativeAttrs(MENU_ITEM_ADD_RULES.categoryId)}>
@@ -217,6 +219,8 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
       {/* T-648 (moved from the catalogue): package and refill usage is hand-entered, so a sale of them should take nothing from stock. Only for who may set rules, only when some still do. */}
       {extra.held.has('set_menu_depletion') && extra.needNoStock > 0 && (
         <form action={setNoStockForPackagesAndRefillsAction} className="flex flex-wrap items-center gap-4 rounded-[14px] border border-surface-border p-4 text-sm">
+          <input type="hidden" name="tab" value={tab} />
+          <input type="hidden" name="store" value={data.storeId} />
           <p className="min-w-0 flex-1">
             <strong>
               {extra.needNoStock} package and refill {extra.needNoStock === 1 ? 'variant still uses' : 'variants still use'} stock.
