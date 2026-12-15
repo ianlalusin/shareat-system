@@ -38,6 +38,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { ITEM_EDIT } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
@@ -314,7 +316,7 @@ export default async function ItemsPage({
                             label={`${i.name} category`}
                             editText="Change"
                             quiet
-                            typed={null}
+                            typed={typedFor(sp, ITEM_EDIT, i.id, actor.personId)}
                             hidden={{
                               itemId: i.id,
                               returnList: '1',
