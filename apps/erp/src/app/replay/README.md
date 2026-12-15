@@ -21,5 +21,6 @@ Parent blueprint: [up one directory](../README.md).
 
 ## Side Effects
 
-- `replayAction` creates sales days as the system actor "v1 replay (system)" and writes `v1_replay_runs` / `v1_replay_links` rows; each landed day has a `replay.sales_day_landed` audit row.
-- `wipeAction` voids only the sales days the replay made, deletes their links and writes one `replay.wiped` audit row.
+- T-726: the match has three colours. Green = equal count and amount, no refusals, no unresolved checks; amber = landed but a CHECKED field waits for a kind not yet replayed ("Waiting for remittance"); red = a refusal, a change in v1, or a check mismatch (v1 against v2 shown under "Show why"). The **Gaps** tab (`?tab=gaps`) lists every refusal for money v2 has no place for: field, store, day, amount.
+- `replayAction` runs the `sales_day` kind and then the `remittance` kind. It creates sales days and remittances as the system actor "v1 replay (system)" and writes `v1_replay_runs` / `v1_replay_links` rows; each landed day has a `replay.sales_day_landed` audit row.
+- `wipeAction` reverses only the remittances and voids only the sales days the replay made (remittances first), deletes their links and writes one `replay.wiped` audit row.

@@ -21,9 +21,12 @@ describe('T-725 sales_day kind', () => {
     expect(await land(d)).toEqual({ refused: 'voided in v1 (wrong store): v2 keeps no day for a voided date' });
   });
 
-  it('a field with a value and no v2 home refuses the day and names every such field', async () => {
-    const out = await land(doc('2026-12-01', { status: 'remitted', totalSales: 500, less: 120, remittedAt: 1, coveredCash: 5 }));
-    expect(out).toMatchObject({ refused: expect.stringMatching(/^no v2 home for coveredCash, less, remittedAt/) });
+  it('a GAP field with a value refuses the day, naming every such field and amount, and keeps the amounts for the Gaps list', async () => {
+    const out = await land(doc('2026-12-01', { status: 'remitted', totalSales: 500, otherPayments: 20, plus: { otherCollections: 150.5 }, remittedAt: 1, coveredCash: 5 }));
+    expect(out).toEqual({
+      refused: 'no v2 home for otherPayments (₱20.00); plus.otherCollections (₱150.50)',
+      v1Checks: { 'gap.otherPayments': '20.00', 'gap.plus.otherCollections': '150.50' },
+    });
   });
 
   it('an unknown v1 field refuses the day', async () => {

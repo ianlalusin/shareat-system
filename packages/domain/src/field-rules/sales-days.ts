@@ -13,7 +13,11 @@ export const SALES_DAY_CREATE_RULES = defineFieldRules('sales-days.create', {
  * never typed, and each channel box is judged by the business rule `salesDay.channels.tickedOrTyped`. The set exists so a
  * CheckedForm has one to name; it holds no fields.
  */
-export const SALES_DAY_EDIT_RULES = defineFieldRules('sales-days.edit', {});
+export const SALES_DAY_NOTE_MAX = 1000;
+export const SALES_DAY_EDIT_RULES = defineFieldRules('sales-days.edit', {
+  // T-726: the day's plain-text note (v1's report notes and flag are kept here by the replay). Optional: blank clears it.
+  note: { label: 'The note', optional: true, kind: 'text', max: SALES_DAY_NOTE_MAX, plainText: true },
+});
 
 export const SALES_DAY_IMPORT_RULES = defineFieldRules('sales-days.import', {
   businessDate: { label: 'The business date', kind: 'date' },
