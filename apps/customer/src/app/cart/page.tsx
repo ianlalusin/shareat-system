@@ -75,7 +75,7 @@ function CartScreen() {
           <Check className="h-6 w-6" />
         </span>
         <p className="mt-2 font-semibold">Sent to your server</p>
-        <p className="mt-1 text-sm text-muted-foreground">They will confirm it at your table. You can follow it on Orders.</p>
+        <p className="mt-2 text-sm text-muted-foreground">They will confirm it at your table. You can follow it on Orders.</p>
         <Button className="mt-4 w-full" onClick={() => router.push('/orders')}>
           See my orders
         </Button>
@@ -99,7 +99,7 @@ function CartScreen() {
     <div>
       <PageTitle hint="Your server confirms it at the table. It is added to your bill when they do.">Your cart</PageTitle>
       {sections.map((s) => (
-        <section key={s.kind} aria-label={SECTION[s.kind]} className="mb-3">
+        <section key={s.kind} aria-label={SECTION[s.kind]} className="mb-4">
           {sections.length > 1 ? <h3 className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{SECTION[s.kind]}</h3> : null}
           <div className="space-y-2">
             {s.lines.map((line) => {

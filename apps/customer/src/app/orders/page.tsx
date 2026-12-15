@@ -58,7 +58,7 @@ function OrdersScreen() {
                 {STATUS_LABEL[order.status]}
               </span>
             </div>
-            <ul className="mt-2 space-y-1 text-sm">
+            <ul className="mt-2 space-y-2 text-sm">
               {order.lines.map((l) => (
                 <li key={`${l.itemId}|${l.variantId ?? ''}|${(l.optionIds ?? []).join(',')}`} className="flex justify-between gap-2">
                   <span>{l.label ?? nameOf.get(l.itemId) ?? 'Item'}</span>
