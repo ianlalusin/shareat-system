@@ -38,6 +38,7 @@ import { AppSwitch } from '../../../components/shell/AppSwitch';
 import { BirthdayPrompt } from '../_lobby/BirthdayPrompt';
 import { songGutterClass } from '../_lobby/song-gutter';
 import { useLobbyPoll } from '../_lobby/use-lobby-poll';
+import { useFeedbackCount } from '../_feedback/use-feedback-count';
 
 
 /** One stable empty list, so the memo below does not recompute on every render. */
@@ -109,6 +110,8 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
   // T-644: the waiting-line poll runs on EVERY tab of the store tablet (online, signed in as a person who holds record_sale, not an offline sign-in): each answer stamps
   // `pos_seen_at`, which is the only thing that lets diners check in. A phone or a kitchen browser never polls, so it can never make the lobby look open.
   const lobby = useLobbyPoll({ enabled: pairedStoreId !== null && state.online && !actor && caps.has('record_sale'), storeId });
+  // T-731: the Feedback tab's badge (a manager only; online, not an offline sign-in).
+  const feedbackWaiting = useFeedbackCount({ enabled: state.online && !actor && caps.has('manage_diner_feedback'), storeId });
   const query = !pairedStoreId && stores.length > 1 && storeId ? `?storeId=${storeId}` : '';
 
   // How long the pill says we have been offline; re-read every 30 s so the minutes move.
@@ -319,7 +322,7 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
           <nav aria-label="POS sections" className={NAV}>
             {tabs.map((t) => {
               const active = t.href === '/pos' ? pathname === '/pos' : pathname.startsWith(t.href);
-              const count = tabCount(t.key, state.body, lobby.list?.entries.length ?? null);
+              const count = tabCount(t.key, state.body, lobby.list?.entries.length ?? null, feedbackWaiting);
               return (
                 <Link key={t.key} href={`${t.href}${query}`} aria-current={active ? 'page' : undefined} className={`${TAB} ${active ? 'bg-ink text-canvas' : 'text-muted hover:text-ink'}`}>
                   {t.label}
