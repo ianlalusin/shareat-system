@@ -1,7 +1,6 @@
 import { EditableRecord } from '@/components/forms';
 import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
-import { DINER_BANNER_LINK_MAX } from '@shareat/domain';
 import type { typedFor } from '@/lib/keep-typing';
 import { createBannerAction, deactivateBannerAction, updateBannerAction } from './actions';
 import { CLICK_LABEL, type BannerRow } from './lib';
@@ -11,7 +10,7 @@ type Banner = BannerRow;
 function BannerFields({ b, storeId }: { b?: Banner; storeId: string }) {
   return (
     <>
-      <FormGrid layout="fields">
+      <FormGrid>
         <Field size="L" label="Image">
           <PhotoUpload name="image" purpose="diner_banner" label="Banner image" storeId={storeId} />
         </Field>
@@ -22,10 +21,10 @@ function BannerFields({ b, storeId }: { b?: Banner; storeId: string }) {
           </Select>
         </Field>
         <Field size="L" label="Link (only for Open a link)" hint="Starts with https://">
-          <Input name="linkUrl" type="url" inputMode="url" maxLength={DINER_BANNER_LINK_MAX} defaultValue={b?.linkUrl ?? ''} autoComplete="off" placeholder="https://" />
+          <Input name="linkUrl" type="url" inputMode="url" defaultValue={b?.linkUrl ?? ''} autoComplete="off" placeholder="https://" />
         </Field>
         <Field size="S" label="Order" hint="0 shows first">
-          <Input name="sortOrder" type="text" inputMode="numeric" defaultValue={String(b?.sortOrder ?? 0)} autoComplete="off" />
+          <Input name="sortOrder" type="text" defaultValue={String(b?.sortOrder ?? 0)} autoComplete="off" />
         </Field>
       </FormGrid>
       <SwitchField name="active" defaultOn={b?.active ?? true} label="Shown to diners" />

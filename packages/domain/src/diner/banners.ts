@@ -64,7 +64,15 @@ export async function createDinerBanner(tx: Tx, actor: Actor, input: BannerInput
   const active = input.active === undefined ? true : input.active === true;
   const row = await dinerBannersRepo.insert(tx, { orgId: actor.orgId, storeId, storedFileId: fileId, clickBehavior: click.clickBehavior, linkUrl: click.linkUrl, active, sortOrder, by: actor.personId });
   await claimUpload(tx, actor, { fileId, purpose: 'diner_banner', storeId, linkTo: row.id });
-  await auditLogRepo.append(tx, actor.orgId, { actorPersonId: actor.personId, action: 'diner_banner.created', storeId, entityId: row.id, before: null, after: shapeOf(row), source: 'web' });
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'diner_banner.created',
+    storeId,
+    entityId: row.id,
+    before: null,
+    after: shapeOf(row),
+    source: 'web',
+  });
   return { id: row.id };
 }
 
@@ -108,7 +116,15 @@ export async function deactivateDinerBanner(tx: Tx, actor: Actor, input: { store
   if (!before) throw gone(`diner banner: ${bannerId} not at store ${storeId}`, 'banner');
   if (!before.active) return { outcome: 'unchanged' };
   await dinerBannersRepo.update(tx, actor.orgId, storeId, bannerId, { active: false, by: actor.personId });
-  await auditLogRepo.append(tx, actor.orgId, { actorPersonId: actor.personId, action: 'diner_banner.deactivated', storeId, entityId: bannerId, before: shapeOf(before), after: { ...shapeOf(before), active: false }, source: 'web' });
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'diner_banner.deactivated',
+    storeId,
+    entityId: bannerId,
+    before: shapeOf(before),
+    after: { ...shapeOf(before), active: false },
+    source: 'web',
+  });
   return { outcome: 'deactivated' };
 }
 

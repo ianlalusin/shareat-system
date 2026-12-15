@@ -1,7 +1,7 @@
 import { POS_CHARGE_AMOUNT_RULES, POS_CHARGE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { peso } from '@/lib/format';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th } from '@/components/ui';
 import { createChargeOptionAction, setChargeOptionStatusAction, updateChargeOptionAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 import type { typedFor } from '@/lib/keep-typing';
@@ -80,7 +80,7 @@ export function ChargeOptionsSection({
               <tr key={o.id} data-charge-option>
                 <Td className="font-medium">
                   {o.name}
-                  {o.isGriller ? <span className="ml-2 inline-flex rounded-full bg-canvas px-2 py-0.5 text-xs font-normal text-muted">Griller</span> : null}
+                  {o.isGriller ? <Badge tone="closed" label="Griller" /> : null}
                 </Td>
                 <Td className="tabular-nums">{chargeText(o, peso)}</Td>
                 <NumTd className={o.storesOn > 0 ? undefined : 'text-muted'}>{o.storesOn > 0 ? o.storesOn : 'Not used yet'}</NumTd>

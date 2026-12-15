@@ -15,7 +15,7 @@ import { resolveUploadedFile } from '@/lib/uploaded-file';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
 import { withOrgPrincipal } from './lib';
-import { DINER_BANNER_EDIT } from './typed-forms';
+import { DINER_BANNER_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
 
 const PAGE = '/settings/customer-app';
 
@@ -39,7 +39,7 @@ export async function setStoreDinerAppAction(fd: FormData): Promise<void> {
   try {
     r = await withOrgPrincipal(actor.orgId, (tx) => setStoreDinerApp(tx, actor, { storeId, enabled }));
   } catch (err) {
-    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, DINER_STORE_SWITCH_EDIT, storeId, { actorId: actor.personId, stale: false }) });
   }
   revalidatePath(PAGE);
   return await redirectWithFlash(PAGE, { store: storeId }, {

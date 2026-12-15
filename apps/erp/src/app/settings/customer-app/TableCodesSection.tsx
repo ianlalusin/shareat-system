@@ -1,4 +1,4 @@
-import { ConfirmDestructive, NumTd, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, NumTd, Table, Td, Th } from '@/components/ui';
 import type { DinerCodeView } from '@shareat/domain';
 import { endCodeAction } from './actions';
 
@@ -10,7 +10,7 @@ export function TableCodesSection({ storeId, codes }: { storeId: string; codes: 
     <section data-table-codes className="space-y-2 rounded-lg border border-surface-border p-4">
       <h2 className="font-medium">
         Table codes{' '}
-        <span className="ml-1 inline-flex rounded-full bg-canvas px-2 py-0.5 text-xs font-normal text-muted">{codes.length} live</span>
+        <Badge tone="closed" label={`${codes.length} live`} />
       </h2>
       <p className="text-xs text-muted">A code is made at the table by a cashier or server and lasts until the table closes or its time runs out. End a code if a slip was shared by mistake.</p>
       {codes.length === 0 ? (

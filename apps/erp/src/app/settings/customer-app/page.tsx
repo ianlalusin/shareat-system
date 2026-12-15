@@ -8,7 +8,7 @@ import { listStores, loadCustomerApp } from './lib';
 import { StoreSwitchSection } from './StoreSwitchSection';
 import { BannersSection } from './BannersSection';
 import { TableCodesSection } from './TableCodesSection';
-import { DINER_BANNER_EDIT } from './typed-forms';
+import { DINER_BANNER_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
 
 export const metadata = { title: 'Customer app — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -46,7 +46,7 @@ export default async function CustomerAppPage({ searchParams }: { searchParams: 
   return (
     <Page density="table" title="Customer app" description={description}>
       <FlashBanner flash={sp} />
-      <StoreSwitchSection storeId={storeId} storeName={store?.name ?? 'this store'} view={view} />
+      <StoreSwitchSection storeId={storeId} storeName={store?.name ?? 'this store'} view={view} typed={typedFor(sp, DINER_STORE_SWITCH_EDIT, storeId, actor.personId)} />
       <BannersSection
         storeId={storeId}
         banners={view.banners}

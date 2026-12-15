@@ -17,7 +17,6 @@ canRevokeHere
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
-checkDinerParticipant
 checkValuesMatch
 childLogger
 closeAsLateReceipt
@@ -90,7 +89,6 @@ positionsBySupplier
 previewDrawingClose
 proxy
 purgeComplete
-readSessionPass
 realSourceTypesForSpecName
 recentRuns
 reconcileSupplier

@@ -4,6 +4,11 @@
  */
 import { defineTypedForm } from '@/lib/keep-typing';
 
+export const DINER_STORE_SWITCH_EDIT = defineTypedForm({
+  form: 'dinerApp.storeSwitch',
+  fields: ['enabled'],
+});
+
 export const DINER_BANNER_EDIT = defineTypedForm({
   form: 'dinerBanner.edit',
   fields: ['clickBehavior', 'linkUrl', 'sortOrder', 'active'],

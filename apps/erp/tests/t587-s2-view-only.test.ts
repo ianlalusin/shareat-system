@@ -61,6 +61,7 @@ const WRITE: Record<string, { caps: string[]; files: string[] }> = {
   '/settings/business-rules': { caps: ['manage_business_rules'], files: [`${D}/business-rules/registry.ts`, `${D}/business-rules/rules.ts`] },
   '/settings/face-clock': { caps: ['manage_store_settings'], files: [`${D}/attendance/face-review.ts`] }, // T-659 S3: the route key IS the write word, so the pill can never show
   '/settings/social': { caps: ['manage_social_channels'], files: [`${D}/social/channels.ts`] }, // T-654: the route key IS the write word
+  '/settings/customer-app': { caps: ['manage_customer_app'], files: [`${D}/diner/admin.ts`] }, // T-727: the route key IS the write word, so the pill can never show
   '/settings/ai-hub': { caps: ['manage_ai_hub'], files: [`${D}/ai/shared.ts`] }, // T-640: the route key IS the write word, so the pill can never show
   '/payroll/rates': { caps: ['manage_payroll_rates'], files: [`${D}/payroll/rates.ts`] },
   '/settings/usage-tolerance': { caps: ['set_menu_depletion'], files: [`${D}/stock/usage-tolerance.ts`] },
@@ -106,8 +107,8 @@ describe('T-587 S2 - the View only pill, one test per row', () => {
     const hubHrefs = [...src.matchAll(/<SettingsRow\s+href="([^"]+)"/g)].map((m) => m[1]);
     expect([...new Set(hubHrefs)].sort()).toEqual([...HREFS].sort());
     // T-640: 22 -> 23 (+/settings/ai-hub). T-655: 23 -> 23 rows (POS tablet approvals out, "Tables, discounts and charges" in); that new row shares /admin/stores with "Stores", so 22 distinct routes.
-    expect(hubHrefs.length).toBe(24); // T-659 S3: 23 -> 24 (+/settings/face-clock); T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
-    expect(HREFS.length).toBe(23); // T-659 S3: 22 -> 23 (+/settings/face-clock); T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
+    expect(hubHrefs.length).toBe(25); // T-727: 24 -> 25 (+/settings/customer-app); T-659 S3: 23 -> 24 (+/settings/face-clock); T-685: 24 -> 23 (the Usage source row left with the usage-source page); T-654: 23 -> 24 (+/settings/social)
+    expect(HREFS.length).toBe(24); // T-727: 23 -> 24 (+/settings/customer-app); T-659 S3: 22 -> 23 (+/settings/face-clock); T-685: 23 -> 22 (/menu/usage-source); T-654: 22 -> 23 (+/settings/social)
   });
 
   it.each(HREFS)('%s: without its write capability the row is View only (hidden when the route needs that same word); with it, no pill', async (href) => {
