@@ -21,6 +21,8 @@ import { retypeMatches } from '@/lib/retype';
 const PATH = '/menu';
 /** T-680: the old catalogue is the Categories tab of /menu; every action here returns to it. */
 const BACK = { tab: 'categories' } as const;
+/** Header forms (+ Item, the Uses-no-stock bar) show on every tab: they post the tab and store they were on, and come back to it. The Categories tab is the fallback. */
+const backOf = (fd: FormData): { tab: string; store?: string } => ({ tab: opt(fd, 'tab') ?? BACK.tab, ...(opt(fd, 'store') ? { store: opt(fd, 'store')! } : {}) });
 
 export async function createCategoryAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
@@ -92,23 +94,23 @@ export async function createItemAction(fd: FormData): Promise<void> {
       );
     });
   } catch (err) {
-    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err) });
   }
   return await redirectWithFlash(`/menu/items/${created.id}`, {}, { ok: 'Item added.' });
 }
 
 /** T-648: every active package and refill variant to "Uses no stock", from now. The gate (`set_menu_depletion`) lives in the domain. */
-export async function setNoStockForPackagesAndRefillsAction(): Promise<void> {
+export async function setNoStockForPackagesAndRefillsAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   let result;
   try {
     result = await withOrgPrincipal(actor.orgId, (tx) => setNoStockForPackagesAndRefills(actor, tx));
   } catch (err) {
-    return await redirectWithFlash(PATH, BACK, { error: menuErrorMessage(err) });
+    return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err) });
   }
   const { changed, skipped } = result;
   const names = [...new Set(skipped.map((s) => s.itemName))].join(', ');
   const word = (n: number) => (n === 1 ? 'variant' : 'variants');
   const note = skipped.length > 0 ? ` ${skipped.length} ${word(skipped.length)} skipped because a change is already scheduled: ${names}.` : '';
-  return await redirectWithFlash(PATH, BACK, { ok: `Set ${changed} ${word(changed)} to Uses no stock.${note}` });
+  return await redirectWithFlash(PATH, backOf(fd), { ok: `Set ${changed} ${word(changed)} to Uses no stock.${note}` });
 }
