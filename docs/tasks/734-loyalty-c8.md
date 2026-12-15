@@ -168,3 +168,6 @@ v1 = `C:\Users\ianla\webapps\POS` (L = `src/lib/server/loyalty.ts`).
 
 ## Ian's ruling, 16 Dec 2026 — points during the store-by-store switch
 **One shared balance in v2.** From the first store's switch, a member's balance lives in v2. Earns and redeems still made at stores on v1 are copied into v2 by the `loyalty_ledger` replay kind (keep mirroring v1 events until the last store switches), so the member sees one balance everywhere. Ian accepted BOSS's recommendation (risk tiny: 7 redemptions ever, 1,980 points). Record as a bible §13 row at the build.
+
+## Key probe, 16 Dec 2026 (BOSS)
+The v1 diner/POS project key already exists: `CAPTURE_HUB_SA_KEY_FILE` → `read-only-sa@shareat-hub-v2`, LOCAL ONLY (never deployed, T-375 note). It reads Firestore: `loyaltyRewards` and `customers` have documents; top-level `pointsLedger` is empty (S0 must find where the ledger rows live — likely a subcollection). It has no Storage access (not needed here). **S0 census and the loyalty replay kinds are NOT blocked.**
