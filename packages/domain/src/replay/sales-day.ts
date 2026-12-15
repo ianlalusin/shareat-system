@@ -21,7 +21,7 @@ import { compare, fromCentavos, money, moneyFromLegacyFloat, toCentavos } from '
 import { RefusalError } from '../shared/refusal';
 import { importSalesDay } from '../sales-days/import';
 import { voidSalesDay } from '../sales-days/verify';
-import { classifySalesDay, gapSentence, type SalesDayVerdict } from '../../../etl/src/replay/v1-sales-day-fields';
+import { classifySalesDay, gapSentence, pesoText, type SalesDayVerdict } from '../../../etl/src/replay/v1-sales-day-fields';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 
 function dateOf(doc: V1Doc): string {
@@ -37,24 +37,46 @@ function isoDate(s: string): boolean {
   }
 }
 
+/** The v2 account a v1 account id is linked to FOR THIS STORE: a link made for this v1 store wins, an org-level link ('') is the fallback, another store's link never matches. */
+export function accountLinkFor<L extends { v1Id: string; v1StoreId: string }>(links: readonly L[], v1Id: string, v1StoreId: string): L | undefined {
+  const mine = links.filter((l) => l.v1Id === v1Id);
+  return mine.find((l) => l.v1StoreId === v1StoreId) ?? mine.find((l) => l.v1StoreId === '');
+}
+
 /**
  * The OWN checks the import cannot do for itself: v1's per-account online remittance against the day's tender rows, and its branch-sales channel against the day's channel rows.
  * Returns a plain sentence for the first mismatch, or null. An account v1 deducted from (an expense) is expected to differ and is left to that check.
  */
-async function ownMismatch(tx: Tx, orgId: string, salesDayId: string, verdict: SalesDayVerdict): Promise<string | null> {
+async function ownMismatch(tx: Tx, orgId: string, v1StoreId: string, day: NonNullable<Awaited<ReturnType<typeof salesDaysRepo.getById>>>, data: Readonly<Record<string, unknown>>, verdict: SalesDayVerdict): Promise<string | null> {
   const own = verdict.own;
+  const salesDayId = day.id;
+  // The day's own figures: v1 field -> v2 column. Any difference refuses the day, naming the field and both values.
+  const figures: readonly (readonly [string, string])[] = [
+    ['totalSales', day.totalSales],
+    ['seniorDiscount', day.seniorDiscount],
+    ['pwdDiscount', day.pwdDiscount],
+    ['otherDiscount', day.otherDiscount],
+    ['comps', day.comps],
+    ['cashPayments', day.cashCollected],
+    ['eWalletPayments', day.onlineCollected],
+    ['creditSales', day.creditSales],
+  ];
+  for (const [field, v2] of figures) {
+    const v1 = pesoText(data[field]);
+    if (v1 !== null && compare(money(v1), money(v2)) !== 0) return `${field} differs: v1 ₱${v1}, v2 ₱${v2}`;
+  }
   if (own.branchSales !== null) {
     const channels = await salesDaysRepo.getChannelsForDay(tx, salesDayId);
     const branch = channels.find((c) => /branch/i.test(c.channelName));
     if (!branch) return `v2 has no branch-sales channel on this day for the ₱${own.branchSales} v1 holds in salesChannelBreakdown.branch_sales`;
-    if (compare(money(branch.amount), money(own.branchSales)) !== 0) return `branch sales differ: v1 ₱${own.branchSales}, v2 ₱${branch.amount}`;
+    if (compare(money(branch.amount), money(own.branchSales)) !== 0) return `salesChannelBreakdown.branch_sales differs: v1 ₱${own.branchSales}, v2 ₱${branch.amount}`;
   }
   const accounts = Object.entries(own.onlineByAccount).filter(([a]) => !own.onlineDeductionAccounts.includes(a));
   if (accounts.length > 0) {
     const links = await masterLinksRepo.linksFor(tx, orgId, 'money_account');
     const tenders = await salesDaysRepo.getTendersForDay(tx, salesDayId);
     for (const [v1Account, v1Amount] of accounts) {
-      const link = links.find((l) => l.v1Id === v1Account);
+      const link = accountLinkFor(links, v1Account, v1StoreId);
       if (!link) return `no v2 money account is linked to v1 account ${v1Account}, so its online remittance of ₱${v1Amount} cannot be compared`;
       const v2 = fromCentavos(tenders.filter((t) => t.moneyAccountId === link.v2Id).reduce((sum, t) => sum + toCentavos(money(t.amount)), 0n));
       if (compare(v2, money(v1Amount)) !== 0) return `online amount differs for v1 account ${v1Account}: v1 ₱${v1Amount}, v2 ₱${v2}`;
@@ -109,7 +131,7 @@ export const salesDayKind: ReplayKind = {
       return { refused: `a v2 sales day for ${date} appeared while the replay ran; it was left alone` };
     }
     // OWN fields: a mismatch with what v2 built is a refusal (the whole record rolls back).
-    const mismatch = await ownMismatch(tx, actor.orgId, day.id, verdict);
+    const mismatch = await ownMismatch(tx, actor.orgId, store.v1StoreId, day, doc.data, verdict);
     if (mismatch) return { refused: mismatch };
     if (verdict.note) await salesDaysRepo.setNote(tx, actor.orgId, day.id, verdict.note);
     await auditLogRepo.append(tx, actor.orgId, {

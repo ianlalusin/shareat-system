@@ -21,7 +21,7 @@ import { compare, money, moneyFromLegacyFloat, type Money } from '@shareat/core/
 import { RefusalError } from '../shared/refusal';
 import { createRemittance, resolveRemittanceVariance, reverseRemittance } from '../remittance';
 import { isEmptyValue, pesoText } from '../../../etl/src/replay/v1-sales-day-fields';
-import { salesDayKind } from './sales-day';
+import { accountLinkFor, salesDayKind } from './sales-day';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 
 function dateOf(doc: V1Doc): string {
@@ -89,12 +89,14 @@ export const remittanceKind: ReplayKind = {
     const destId = typeof data['cashDestAccountId'] === 'string' ? (data['cashDestAccountId'] as string).trim() : '';
     if (!destId) return { refused: 'v1 names no destination account for the cash, so there is no v2 account to hand it to' };
     const accountLinks = await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account');
-    const dest = accountLinks.find((l) => l.v1Id === destId);
+    const dest = accountLinkFor(accountLinks, destId, store.v1StoreId);
     if (!dest) return { refused: `v1 account ${destId} is not linked to a v2 money account, so the remittance has nowhere to go` };
 
     const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId });
-    const till = accounts.find((a) => a.instrument === 'cash' && a.custodian === 'cashier');
-    if (!till) return { refused: `${store.name} has no cashier cash account in v2 to hand the cash over from` };
+    const tills = accounts.filter((a) => a.instrument === 'cash' && a.custodian === 'cashier');
+    if (tills.length === 0) return { refused: `${store.name} has no cashier cash account in v2 to hand the cash over from` };
+    if (tills.length > 1) return { refused: `${store.name} has ${tills.length} cashier cash accounts in v2, so the replay cannot tell which one the cash left from` };
+    const till = tills[0]!;
 
     const remittedAt = data['remittedAt'];
     const remittedOn = typeof remittedAt === 'number' && Number.isFinite(remittedAt) ? toBusinessDate(new Date(remittedAt)) : date;
@@ -114,6 +116,12 @@ export const remittanceKind: ReplayKind = {
       // The remittance domain still throws plain sentences for its day and cap rules; they are its refusals, so they become this record's refusal (rolled back, nothing written).
       if (!(e instanceof RefusalError) && e instanceof Error && e.message.startsWith('createRemittance: ')) return { refused: e.message.slice('createRemittance: '.length) };
       throw e;
+    }
+
+    // createRemittance allocates FIFO over EVERY owed verified day up to the remitted date; the replay may only settle the day it is replaying (the refusal rolls the record back).
+    if (made.settled.length !== 1 || made.settled[0]!.businessDate !== date) {
+      const days = made.settled.map((s) => s.businessDate).join(', ') || 'no day';
+      return { refused: `v2 would settle ${days} with this handover, not only ${date}: an older day still owes cash, so the replay refuses it rather than settle the wrong days` };
     }
 
     const v2Variance = made.variance === null ? '0.00' : pesoText(Number(made.variance)) ?? '0.00';

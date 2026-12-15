@@ -2,7 +2,7 @@
 export * from './types';
 export * from './constants';
 export * from './match';
-export { REPLAY_KINDS } from './kinds';
+export { REPLAY_KINDS, DEFAULT_REPLAY_KINDS } from './kinds';
 export { ensureReplayActor, REPLAY_ACTOR_NAME } from './actor';
 export { replayRun, wipeReplay, livePorts, v1ContentHash, MAX_REPLAY_DAYS, type ReplayInput, type ReplayResult, type ReplayPorts } from './run';
 export { salesDayKind } from './sales-day';

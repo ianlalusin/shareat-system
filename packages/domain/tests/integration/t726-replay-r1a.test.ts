@@ -379,3 +379,65 @@ describe('T-726 D wipe takes back only replay remittances', () => {
     expect(await sql`select 1 from v1_replay_links where org_id = ${w.orgId} and kind = 'remittance'`).toHaveLength(1);
   });
 });
+
+describe('T-726 review fixes', () => {
+  it('a handover that FIFO would spread over an older owed day is refused and rolled back: nothing posted', async () => {
+    const { w, remitDoc } = await remittable('900.00');
+    await replayRun(input(w, ['sales_day']), portsOf([doc('2026-12-04', { status: 'open', totalSales: 1100 })]));
+    await verify(await dayId(w, '2026-12-04'));
+    await tillMovement(w, '2026-12-04', '100.00');
+    const r = await replayRun(input(w, ['remittance']), portsOf([remitDoc({})]));
+    expect(r.counts).toMatchObject({ landed: 0, refused: 1, errors: 0 });
+    const reason = (await linkOf(w, 'remittance', '2026-12-05'))!.reason;
+    expect(reason).toContain('2026-12-04');
+    expect(reason).toContain('an older day still owes cash');
+    expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
+    expect(await sql`select 1 from remittance_allocations a join remittances r on r.id = a.remittance_id where r.org_id = ${w.orgId}`).toHaveLength(0);
+    expect(await sql`select 1 from money_transfers where org_id = ${w.orgId}`).toHaveLength(0);
+  });
+
+  it('two cashier cash accounts in the store are refused (the replay cannot tell which one the cash left)', async () => {
+    const { w, remitDoc } = await remittable();
+    await sql`insert into money_accounts (org_id, store_id, name, instrument, gl_account_code, custodian) values (${w.orgId}, ${w.storeId}, 'Second till', 'cash', '1110', 'cashier')`;
+    await replayRun(input(w, ['remittance']), portsOf([remitDoc({})]));
+    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('2 cashier cash accounts');
+    expect(await sql`select 1 from remittances where org_id = ${w.orgId}`).toHaveLength(0);
+  });
+
+  it("a destination account linked for ANOTHER v1 store does not match; an org-level link ('') still does", async () => {
+    const w = await world();
+    await sql`insert into v1_master_links (org_id, entity, v1_store_id, v1_id, v2_id, created_by) values (${w.orgId}, 'money_account', 'V1OTHER', 'SAFE1', ${w.safeId}, ${w.adminId})`;
+    const d = doc('2026-12-05', { status: 'remitted', totalSales: 1100, actualRemittanceCash: 900, cashDestAccountId: 'SAFE1', remittedAt: Date.UTC(2026, 11, 6, 4, 0, 0) });
+    await replayRun(input(w, ['sales_day']), portsOf([d]));
+    await verify(await dayId(w, '2026-12-05'));
+    await tillMovement(w, '2026-12-05', '900.00');
+    await replayRun(input(w, ['remittance']), portsOf([d]));
+    expect((await linkOf(w, 'remittance', '2026-12-05'))!.reason).toContain('v1 account SAFE1 is not linked to a v2 money account');
+  });
+});
+
+describe('T-726 review: any OWN mismatch refuses the day, naming the field and both values', () => {
+  const refusal = async (data: Record<string, unknown>) => {
+    const w = await world();
+    const r = await replayRun(input(w, ['sales_day']), portsOf([doc('2026-12-05', { status: 'open', totalSales: 1100, ...data })]));
+    return { r, reason: (await linkOf(w, 'sales_day', '2026-12-05'))!.reason, none: await sql`select 1 from sales_days where org_id = ${w.orgId} and status <> 'voided'` };
+  };
+
+  it.each([
+    [{ totalSales: 1234 }, 'totalSales differs: v1 ₱1234.00, v2 ₱1100.00'],
+    [{ seniorDiscount: 5 }, 'seniorDiscount differs: v1 ₱5.00, v2 ₱0.00'],
+    [{ cashPayments: 650 }, 'cashPayments differs: v1 ₱650.00, v2 ₱700.00'],
+    [{ eWalletPayments: 1 }, 'eWalletPayments differs: v1 ₱1.00, v2 ₱350.00'],
+  ])('%j is refused and rolled back', async (data, sentence) => {
+    const { r, reason, none } = await refusal(data);
+    expect(r.counts).toMatchObject({ refused: 1, landed: 0, errors: 0 });
+    expect(reason).toBe(sentence);
+    expect(none).toHaveLength(0);
+  });
+
+  it('figures that equal what v2 built land', async () => {
+    const w = await world();
+    const r = await replayRun(input(w, ['sales_day']), portsOf([doc('2026-12-05', { status: 'open', totalSales: 1100, cashPayments: 700, eWalletPayments: 350, comps: 0, seniorDiscount: 0 })]));
+    expect(r.counts).toMatchObject({ landed: 1, refused: 0 });
+  });
+});

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Tx } from '@shareat/db';
 import { hasRemittance, liveShortageCharge, remittanceKind } from '../../src/replay/remittance';
-import { REPLAY_KINDS } from '../../src/replay/kinds';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS } from '../../src/replay/kinds';
+import { accountLinkFor } from '../../src/replay/sales-day';
 
 /** T-726 R1a: what the remittance kind reads from a v1 day, and the refusals decided before any database call. */
 const store = { storeId: 's1', name: 'Lipa', v1StoreId: 'V1S1' };
@@ -51,5 +53,27 @@ describe('T-726 remittance kind: shortage charges', () => {
     expect(liveShortageCharge({ shortageChargeStatus: 'charged', shortageChargedToStaffId: 'u1', shortageChargedToStaffName: 'Ana' })).toEqual({ staffId: 'u1', staffName: 'Ana' });
     expect(liveShortageCharge({ shortageChargeStatus: 'charged', shortageChargedToStaffId: 'u1', shortageChargeVoidedAt: 1 })).toBeNull();
     expect(liveShortageCharge({})).toBeNull();
+  });
+});
+
+describe('T-726 review: the default replay kind is sales_day only', () => {
+  it('DEFAULT_REPLAY_KINDS is sales_day alone, and the ERP button and the script both take it (a remittance moves money: explicit choice only)', () => {
+    expect(DEFAULT_REPLAY_KINDS).toEqual(['sales_day']);
+    expect(readFileSync(new URL('../../../../apps/erp/src/app/replay/actions.ts', import.meta.url), 'utf8')).toContain("mode === 'replay' ? [...DEFAULT_REPLAY_KINDS]");
+    expect(readFileSync(new URL('../../../../scripts/replay.ts', import.meta.url), 'utf8')).toContain('scriptArg(\'kinds\') ?? DEFAULT_REPLAY_KINDS.join');
+  });
+});
+
+describe('T-726 review: a v1 account link is read for THIS store', () => {
+  const links = [
+    { v1Id: 'A', v1StoreId: 'OTHER', v2Id: 'x' },
+    { v1Id: 'A', v1StoreId: 'V1S1', v2Id: 'mine' },
+    { v1Id: 'B', v1StoreId: '', v2Id: 'org' },
+    { v1Id: 'C', v1StoreId: 'OTHER', v2Id: 'y' },
+  ];
+  it("prefers this store's link, falls back to an org-level one, and never takes another store's", () => {
+    expect(accountLinkFor(links, 'A', 'V1S1')?.v2Id).toBe('mine');
+    expect(accountLinkFor(links, 'B', 'V1S1')?.v2Id).toBe('org');
+    expect(accountLinkFor(links, 'C', 'V1S1')).toBeUndefined();
   });
 });
