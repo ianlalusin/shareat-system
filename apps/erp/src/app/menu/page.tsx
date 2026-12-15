@@ -16,6 +16,7 @@ import { MENU_CATEGORY } from './typed-forms';
 import { copyChoicesFor } from '../copy-from-store/lib';
 import { countPackageRefillVariantsNeedingNoStock, isUuid, listCategories, listOverviewItems, storesInScope, withOrgPrincipal } from './lib';
 import { createCategoryAction, createItemAction, setNoStockForPackagesAndRefillsAction } from './actions';
+import { AddItemFields } from './AddItemFields';
 import { CAT_SHOWS, CAT_SHOW_LABEL, CategoriesTab, itemsForShow, type CatShow } from './CategoriesTab';
 
 const BAR_CLEARANCE = 'max-sm:pb-20'; // spacing-ok: clearance above the phone bottom bar
@@ -162,26 +163,21 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
               <FormModal trigger="+ Item" title="Add item" size="md" defaultOpen={addType !== null}>
                 <CheckedForm rules={MENU_ITEM_ADD_RULES} action={createItemAction} className="space-y-4">
                   <FormGrid layout="fields">
-                    <Field label="Category" width="name" rule={MENU_ITEM_ADD_RULES.categoryId}>
-                      <Select {...nativeAttrs(MENU_ITEM_ADD_RULES.categoryId)}>
-                        {extra.categories
-                          .filter((c) => c.status === 'active')
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.name}
-                            </option>
-                          ))}
-                      </Select>
-                    </Field>
+                    <AddItemFields initialType={addType ?? 'a_la_carte'}>
+                      <Field label="Category" width="name" rule={MENU_ITEM_ADD_RULES.categoryId}>
+                        <Select {...nativeAttrs(MENU_ITEM_ADD_RULES.categoryId)}>
+                          {extra.categories
+                            .filter((c) => c.status === 'active')
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                        </Select>
+                      </Field>
+                    </AddItemFields>
                     <Field label="Name" width="name" rule={MENU_ITEM_ADD_RULES.name}>
                       <Input {...nativeAttrs(MENU_ITEM_ADD_RULES.name)} />
-                    </Field>
-                    <Field label="Type" width="name">
-                      <Select name="itemType" defaultValue={addType ?? 'a_la_carte'}>
-                        <option value="a_la_carte">À la carte</option>
-                        <option value="package">Package</option>
-                        <option value="refill">Refill</option>
-                      </Select>
                     </Field>
                     <Field label="Description (optional)" width="long">
                       <Input name="description" />

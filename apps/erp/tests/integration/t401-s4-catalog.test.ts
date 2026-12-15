@@ -195,6 +195,16 @@ describe('createItemAction (super admin) lands on the new item', () => {
     const refill = await run(MENU_ACTIONS, 'createItemAction', c.superAdmin, fd({ categoryId: c.categoryId, name: 'Pork', itemType: 'refill' }));
     expect(refill.flash.ok).toBe('Item added.');
   });
+
+  it('a package sent with no category is filed under its built-in category; an a la carte item with none is refused (Ian, 15 Dec 2026)', async () => {
+    const c = await cast('s4cat-additem3');
+    const pkg = await run(MENU_ACTIONS, 'createItemAction', c.superAdmin, fd({ name: 'Basic', itemType: 'package' }));
+    expect(pkg.flash.ok).toBe('Item added.');
+    const [row] = await sql<{ name: string }[]>`select cat.name from menu_items i join menu_categories cat on cat.id = i.category_id where i.org_id = ${c.orgId} and i.name = 'Basic'`;
+    expect(row!.name).toBe('Packages');
+    const alc = await run(MENU_ACTIONS, 'createItemAction', c.superAdmin, fd({ name: 'Soda', itemType: 'a_la_carte' }));
+    expect(alc.flash.error).toBe('Choose a category for the item.');
+  });
 });
 
 // =====================================================================================================================

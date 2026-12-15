@@ -105,7 +105,7 @@ describe('what the catalogue carried is wired on /menu', () => {
   });
   it('Add package / Add refill open the + Item window on that type, not the deleted page [kills: link to /menu/catalogue]', () => {
     expect(page).toContain("add=${tab === 'packages' ? 'package' : 'refill'}");
-    expect(page).toContain("defaultValue={addType ?? 'a_la_carte'}");
+    expect(page).toContain("initialType={addType ?? 'a_la_carte'}"); // the type select lives in AddItemFields (T-727 built-in categories)
     expect(page).not.toContain('/menu/catalogue');
   });
   it('every category action returns to the Categories tab of /menu [kills: still redirecting to the deleted page]', () => {
@@ -118,5 +118,21 @@ describe('what the catalogue carried is wired on /menu', () => {
     expect(src('components/nav.tsx')).not.toContain('/menu/catalogue');
     expect(src('app/menu/setup-helpers.ts')).not.toContain('/menu/catalogue');
     expect(src('app/menu/PackageControls.tsx')).not.toContain('/menu/catalogue');
+  });
+});
+
+describe('built-in categories stay out of the owner\'s screens (Ian, 15 Dec 2026)', () => {
+  it('the category list every /menu screen reads leaves built-in names out [kills: Packages/Refills/Flavours shown under Categories]', () => {
+    expect(src('app/menu/lib.ts')).toMatch(/all\.filter\(\(c\) => !builtInCategoryKind\(c\.name\)\)/);
+    expect(src('app/menu/one-page-data.ts')).toContain("c.status === 'active' && !builtInCategoryKind(c.name)");
+  });
+  it('/menu/arrange lists only the owner\'s categories [kills: built-in rows in the arrange list]', () => {
+    expect(src('app/menu/arrange/page.tsx')).toContain('everyCategory.filter((c) => !builtInCategoryKind(c.label))');
+  });
+  it('the + Item window and the item page ask for a category only for an a la carte item [kills: picker shown for a package or refill]', () => {
+    expect(src('app/menu/AddItemFields.tsx')).toContain("{type === 'a_la_carte' && children}");
+    const itemPage = src('app/menu/items/[id]/page.tsx');
+    expect(itemPage).toContain("{item.itemType === 'a_la_carte' && (\n                <Field label=\"Category\"");
+    expect(src('app/menu/actions.ts')).toContain("itemType === 'a_la_carte' ? requireId(fd, 'categoryId'");
   });
 });

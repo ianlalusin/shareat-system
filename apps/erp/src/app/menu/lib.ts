@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { accessRepo, daypartsRepo, menuRepo, refuse, schema, type Tx } from '@shareat/db';
-import { allowedFlavoursOf, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow } from '@shareat/domain';
+import { allowedFlavoursOf, builtInCategoryKind, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { businessDayRange, parseBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
@@ -157,13 +157,14 @@ export interface CategoryRow {
   status: 'active' | 'retired';
 }
 
-/** Every category, in the order they were arranged (T-651: sort order, then name, then id). */
+/** Every category the owner manages, in the order they were arranged (T-651: sort order, then name, then id). The built-in ones (packages, refills, flavours) are left out. */
 export async function listCategories(tx: Tx, orgId: string): Promise<CategoryRow[]> {
-  return tx
+  const all = await tx
     .select({ id: schema.menuCategories.id, name: schema.menuCategories.name, sortOrder: schema.menuCategories.sortOrder, status: schema.menuCategories.status })
     .from(schema.menuCategories)
     .where(eq(schema.menuCategories.orgId, orgId))
     .orderBy(asc(schema.menuCategories.sortOrder), asc(sql`lower(${schema.menuCategories.name})`), asc(schema.menuCategories.id));
+  return all.filter((c) => !builtInCategoryKind(c.name));
 }
 
 export interface OverviewItem {

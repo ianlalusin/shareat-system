@@ -5,7 +5,7 @@
  */
 import { can, type Actor } from '@shareat/auth';
 import { daypartsRepo, menuRepo, type Tx } from '@shareat/db';
-import { allowedFlavoursOf, listKitchenSetup, loadStoreSells, saleStockStatus, type SaleStockStatus, type SellsItem, type SellsSlot } from '@shareat/domain';
+import { allowedFlavoursOf, builtInCategoryKind, listKitchenSetup, loadStoreSells, saleStockStatus, type SaleStockStatus, type SellsItem, type SellsSlot } from '@shareat/domain';
 import { compareMenuOrder } from '@shareat/domain/menu/order';
 import { routingOrder } from './hours-kitchen-helpers';
 import { listOverviewItems } from './lib';
@@ -378,7 +378,7 @@ export async function loadOnePage(tx: Tx, actor: Actor, store: { id: string; nam
     retiredHours,
     stationRows,
     routing,
-    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length, categories: catalog.categories.filter((c) => c.status === 'active').length },
+    counts: { packages: packages.length, refills: refillRows.length, flavours: flavourChoices.length, items: itemRows.length, hours: hourRows.length, kitchen: stationRows.length, categories: catalog.categories.filter((c) => c.status === 'active' && !builtInCategoryKind(c.name)).length },
     setupCounts: { packages: needsSetupCount(packageRows), refills: needsSetupCount(refillRows), flavours: flavourData.rows.filter((f) => f.setupWords !== null).length, items: needsSetupCount(itemRows), hours: 0, kitchen: routing.filter((r) => r.stationId === null).length, categories: 0 },
   };
 }

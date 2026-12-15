@@ -93,8 +93,9 @@ export async function approveItemRequestAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   try {
     const id = requireId(fd, 'id', 'Choose a request.');
-    const categoryId = requireId(fd, 'categoryId', 'Choose the category the new item goes in.');
-    await withOrgPrincipal(actor.orgId, (tx) => approveMenuItemRequest(actor, { id, categoryId }, tx));
+    // A package or refill needs no category (the domain files it under its built-in one); an a la carte item does, and the domain says so.
+    const categoryId = opt(fd, 'categoryId');
+    await withOrgPrincipal(actor.orgId, (tx) => approveMenuItemRequest(actor, { id, ...(categoryId ? { categoryId } : {}) }, tx));
   } catch (err) {
     return await redirectWithFlash(PATH, {}, { error: menuErrorMessage(err) });
   }

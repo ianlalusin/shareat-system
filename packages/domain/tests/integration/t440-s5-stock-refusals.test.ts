@@ -36,7 +36,7 @@ import { captureRedirect, outcomeOf, resetJar } from '../../../../tests/helpers/
 import { moneyFixture } from './_fixtures/t402-s3-money';
 import { WASTAGE_RECORD_RULES, WASTAGE_REVERSE_RULES } from '../../src/field-rules/wastage';
 import { ITEMS_REJECT_RULES, ITEMS_RENAME_RULES, ITEMS_UNIT_RULES } from '../../src/field-rules/items';
-import { MENU_CATEGORY_RULES, MENU_ITEM_ADD_RULES, MENU_REQUEST_RULES } from '../../src/field-rules/menu';
+import { MENU_CATEGORY_RULES, MENU_REQUEST_RULES } from '../../src/field-rules/menu';
 import { INVENTORY_LOCATION_RULES, INVENTORY_TRANSFER_RULES } from '../../src/field-rules/inventory';
 import { COMMISSARY_LINK_RULES } from '../../src/field-rules/commissary';
 import { CUTOVER_COUNT_RULES, CUTOVER_FIGURE_RULES } from '../../src/field-rules/cutover';
@@ -149,7 +149,7 @@ describe('T-440 S5: a bad value is refused with the rule sentence and nothing is
   });
 
   it('menu createItemAction: no category chosen is refused; no menu item (mutant: assert removed from createItemAction)', async () => {
-    await refused('menu_items', () => run('menu/actions', 'createItemAction', { categoryId: '', name: 'Halo-halo', itemType: 'a_la_carte' }), sentence(MENU_ITEM_ADD_RULES.categoryId, ''));
+    await refused('menu_items', () => run('menu/actions', 'createItemAction', { categoryId: '', name: 'Halo-halo', itemType: 'a_la_carte' }), 'Choose a category for the item.');
   });
 
   it('menu submitItemRequestAction: a blank name is refused; no request row (mutant: assert removed from submitItemRequestAction)', async () => {
