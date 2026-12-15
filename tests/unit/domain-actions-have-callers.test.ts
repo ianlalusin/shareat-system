@@ -407,6 +407,10 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-534 S2: `closeDay` and `closeBacklog` (packages/domain/src/pos/day-close.ts) call it inside the close transaction for each Z of a LIVE store, after the capability check and the manager approval, to book the Converts of the Z; the routes POST /api/pos/day-close and /api/pos/day-close/backlog call those, so it is not a screen action of its own.',
   postSaleApprover:
     'INTERNAL — T-534 S4: `recordTenderCorrection` (the wrong-payment-method door, route POST /api/pos/tender-corrections) and `recordRefund` (the refund door, route POST /api/pos/refunds) call it after their own capability check, to resolve who approved: the signed-in holder of approve_pos_correction, or a manager\'s PIN; it is not a screen action of its own.',
+  freeVouchersForLines:
+    'INTERNAL — T-729 S1: `cancelLine` and `cancelLineRemaining` (via `cancelRemaining`, packages/domain/src/pos/order.ts) call it inside their own transaction when an unpaid bill drops a line that was redeemed with a voucher, to give the voucher back; the POS order screen and the kitchen action call those, so it is not a screen action of its own.',
+  freeVouchersOfSession:
+    'INTERNAL — T-729 S1: `voidUnpaidSession` (packages/domain/src/pos/sale.ts) calls it inside its own transaction when an unpaid table is voided, to give every voucher redeemed on it back; the offline inbox of the POS tablet (packages/domain/src/pos/inbox.ts, route POST /api/pos/*) runs `voidUnpaidSession` for a void-table event, so it is not a screen action of its own.',
   deriveSalesDayFromZ:
     'INTERNAL — T-531: `closeDay` and `closeBacklog` (packages/domain/src/pos/day-close.ts) call it inside the close transaction for each Z, after the capability check and the manager approval; the routes POST /api/pos/day-close and /api/pos/day-close/backlog call those, so it is not a screen action of its own.',
 };

@@ -32,6 +32,8 @@ import type { Tx } from '@shareat/db';
 
 export const WASTAGE_ACCOUNT = '5300';
 export const INVENTORY_ADJUSTMENT_ACCOUNT = '5400';
+/** T-729: a free voucher item is a marketing cost, not a cost of sales: 6650 Marketing and advertising. */
+export const VOUCHER_MARKETING_ACCOUNT = '6650';
 
 /**
  * COA-ALIGNMENT §4.1's consumption crosswalk.
@@ -115,6 +117,16 @@ export async function postWastage(
   input: ConsumptionPostingInput & { readonly reason: WastageReason },
 ): Promise<ConsumptionPostingResult> {
   return postRelief(tx, input, WASTAGE_ACCOUNT, `Wastage: ${input.reason}`, 'wastage');
+}
+
+/**
+ * T-729: the stock a one-time voucher gave away (promo or complaint).
+ *
+ * ⛔ Posts `6650` Marketing and advertising, **never COGS (5xxx) and never 4950 comps.** The bill line is at zero, so no revenue and no discount were ever recorded; the only effect on the
+ * books is the FIFO cost of what left the shelf, charged to marketing (Ian, 15 Dec 2026: "yes record vouchers as marketing cost"). Till comps keep bible row 74 (contra-revenue 4950).
+ */
+export async function postVoucherUsage(tx: Tx, input: ConsumptionPostingInput): Promise<ConsumptionPostingResult> {
+  return postRelief(tx, input, VOUCHER_MARKETING_ACCOUNT, 'Voucher: free item (marketing)', 'voucher');
 }
 
 /**

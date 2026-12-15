@@ -123,7 +123,7 @@ describe('T-587 S3 the box on the page', () => {
     const html = renderToStaticMarkup(await SettingsPage());
     const anchors = (html.match(/<a /g) ?? []).length;
     expect((html.match(/<li data-settings-row/g) ?? []).length).toBe(anchors);
-    expect((html.match(/<section data-settings-section/g) ?? []).length).toBe(4);
+    expect((html.match(/<section data-settings-section/g) ?? []).length).toBe(5); // T-732: four panels plus the Elsewhere band
   });
 
   it('the three words in the placeholder ("VAT, stations or hours") each find at least one real row, with no synonym list [kills: a promise the box cannot keep]', async () => {
@@ -152,7 +152,7 @@ describe('T-587 S3 the box on the page', () => {
 
   it('the row hrefs stay literals in page.tsx, not moved into client data [kills: reachability guard blinded]', () => {
     const src = read('apps/erp/src/app/settings/page.tsx');
-    expect(src).toContain('href="/menu?tab=kitchen"');
+    expect(src).toContain('href="/menu?tab=kitchen"'); // T-732: now a link in the Elsewhere band, still a literal
     expect(read('apps/erp/src/app/settings/FindSetting.tsx')).not.toMatch(/href[=:]/);
   });
 });
@@ -173,6 +173,7 @@ describe('T-587 S3 sidebar - the Setup group is three links', () => {
     const navHrefs = GROUPS.flatMap((g) => g.links.map((l) => l.href));
     // T-655: /admin/pos-tablets left the list: the route is now only a redirect and the hub row points at /settings/pos-tablet (T-667 S5: now /settings/tablets).
     // T-669 S1: '/kitchen' came back to the sidebar on purpose, as 'Kitchen stations' in the one Menu group (Ian, 30 Nov 2026); it is still a literal hub row too.
+    // T-732: /menu?tab=hours and /attendance/lane are links in the Elsewhere band now (not rows); still literal hrefs.
     const removed = ['/admin/access-defaults', '/attendance/terminals', '/menu?tab=hours', '/attendance/lane', '/payroll/rates'];
     for (const href of removed) {
       expect(navHrefs, `${href} left the sidebar`).not.toContain(href);

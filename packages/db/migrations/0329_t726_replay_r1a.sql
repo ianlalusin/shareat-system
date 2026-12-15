@@ -1,6 +1,6 @@
 -- 0329 - T-726 R1a: the sales day's note, the replay link's v1_checks, and the money_account master-link entity.
 -- Spec: docs/tasks/726-replay-r1a-sales-day-complete.md. Hand-authored per ADR-012 s5.
--- Journal idx 329; `when` = 0326's (1814239907084) + 3 days = 1814499107084 (the journal guard: `when` advances at least one day per idx). Renumbered from 0323 at merge (0323-0326 were taken on origin/main).
+-- Journal idx 329; `when` = 0327's (1814326307084) + 2 days = 1814499107084 (0328 is T-722, PR #521; its `when` 1814412707084 sits between) (the journal guard: `when` advances at least one day per idx). Renumbered from 0323 at merge (0323-0326 were taken on origin/main).
 --
 -- WHAT IT ADDS
 --   sales_days.note            text null, at most 1000 characters: v1's report notes and flag, kept by the replay and editable on the day's Edit.
