@@ -1,5 +1,5 @@
-export { newVoucherCode, cleanVoucherCode, voucherDisplayStatus, codeTail, VOUCHER_CODE_ALPHABET, VOUCHER_CODE_LENGTH, VOUCHER_CODE_SHAPE, VOUCHER_BATCH_MAX } from './codes';
-export type { VoucherStatus, VoucherDisplayStatus } from './codes';
+export { newVoucherCode, cleanVoucherCode, codeTail, VOUCHER_CODE_ALPHABET, VOUCHER_CODE_LENGTH, VOUCHER_CODE_SHAPE, VOUCHER_BATCH_MAX } from './codes';
+export type { VoucherStatus } from './codes';
 export { VOUCHER_SENTENCES } from './refusal';
 export { issueVoucherBatch, cancelVoucher, cancelVoucherBatch } from './issue';
 export type { IssueVoucherBatchInput, VoucherReason } from './issue';

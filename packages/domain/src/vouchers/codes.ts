@@ -23,12 +23,7 @@ export function cleanVoucherCode(raw: unknown): string {
 }
 
 export type VoucherStatus = 'active' | 'used' | 'cancelled';
-export type VoucherDisplayStatus = VoucherStatus | 'expired';
-
-/** Expiry is derived: an unused voucher past its expiry. A used or cancelled one keeps its own status. */
-export function voucherDisplayStatus(status: VoucherStatus, expiresAt: Date, now: Date): VoucherDisplayStatus {
-  return status === 'active' && now.getTime() > expiresAt.getTime() ? 'expired' : status;
-}
+// Expiry is derived in SQL (vouchers repo: status = 'active' and now() > the batch's expires_at), never stored; there is no second copy of the rule here.
 
 /** The last four characters, the only part a bill line or a log shows. */
 export const codeTail = (code: string): string => code.slice(-4);

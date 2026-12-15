@@ -7,7 +7,7 @@
 --   voucher_batches            one issue run: reason (promo | complaint), a name, the ONE free a-la-carte item, the stores it works at (null = every store), the expiry. Never edited.
 --   vouchers                   one row per code. Stored status active | used | cancelled; "expired" is DERIVED (active and now() > the batch's expires_at), never stored (spec ruling 3).
 --                              The code is 8 characters from ABCDEFGHJKLMNPQRSTUVWXYZ23456789, unique per organisation (ruling 4). The used_* columns are all set iff status = 'used'
---                              and all cleared when an unpaid void frees the voucher (ruling 5). One voucher sits on at most one bill line (partial unique on used_line_id).
+--                              and all cleared when an unpaid void frees the voucher (ruling 5). One voucher sits on at most one bill line (partial unique on used_line_id). used_line_id has NO foreign key: vouchers and table_session_lines are both purged at cutover and table_session_lines.voucher_id already points back, so a second FK would be a cycle the purge cannot order (NO_FK_REFERENCES).
 --   table_session_lines.voucher_id   the voucher a free line was redeemed with (set at insert, frozen afterwards by the existing line guard). Plain FK + index, NOT unique: a
 --                              freed voucher is used again on a new line while the old (cancelled) line keeps its voucher_id as history; "one live line per voucher" is held by vouchers_used_line_key.
 --   voucher_batches_item_check trigger   the batch's item must be an a-la-carte menu item of the same organisation (a package or a refill is refused, 23514).
@@ -80,8 +80,6 @@ ALTER TABLE "vouchers" ADD CONSTRAINT "vouchers_batch_same_org_fk" FOREIGN KEY (
 ALTER TABLE "vouchers" ADD CONSTRAINT "vouchers_used_store_same_org_fk" FOREIGN KEY ("org_id", "used_store_id") REFERENCES "stores" ("org_id", "id") ON DELETE RESTRICT;
 --> statement-breakpoint
 ALTER TABLE "vouchers" ADD CONSTRAINT "vouchers_used_session_same_store_fk" FOREIGN KEY ("used_store_id", "used_session_id") REFERENCES "table_sessions" ("store_id", "id") ON DELETE RESTRICT;
---> statement-breakpoint
-ALTER TABLE "vouchers" ADD CONSTRAINT "vouchers_used_line_same_store_fk" FOREIGN KEY ("used_store_id", "used_line_id") REFERENCES "table_session_lines" ("store_id", "id") ON DELETE RESTRICT;
 --> statement-breakpoint
 ALTER TABLE "vouchers" ADD CONSTRAINT "vouchers_used_by_same_org_fk" FOREIGN KEY ("org_id", "used_by") REFERENCES "persons" ("org_id", "id") ON DELETE RESTRICT;
 --> statement-breakpoint

@@ -82,6 +82,6 @@ export const vouchers = pgTable(
     foreignKey({ columns: [t.orgId, t.usedStoreId], foreignColumns: [stores.orgId, stores.id], name: 'vouchers_used_store_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.usedBy], foreignColumns: [persons.orgId, persons.id], name: 'vouchers_used_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.cancelledBy], foreignColumns: [persons.orgId, persons.id], name: 'vouchers_cancelled_by_same_org_fk' }).onDelete('restrict'),
-    // NOTE: the composite FKs (used_store_id, used_session_id) -> table_sessions (store_id, id) and (used_store_id, used_line_id) -> table_session_lines (store_id, id) are hand-added in migration 0327 (nullable composites).
+    // NOTE: the composite FK (used_store_id, used_session_id) -> table_sessions (store_id, id) is hand-added in migration 0327. used_line_id has NO foreign key (it would cycle with table_session_lines.voucher_id and break the cutover purge order); it is in NO_FK_REFERENCES.
   ],
 );

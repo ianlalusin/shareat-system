@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { OFFERABLE_TO_POSITIONS } from '../../src/people/position-defaults';
-import { cleanVoucherCode, codeTail, newVoucherCode, voucherDisplayStatus, VOUCHER_CODE_ALPHABET, VOUCHER_CODE_LENGTH, VOUCHER_CODE_SHAPE, VOUCHER_SENTENCES } from '../../src/vouchers';
+import { cleanVoucherCode, codeTail, newVoucherCode, VOUCHER_CODE_ALPHABET, VOUCHER_CODE_LENGTH, VOUCHER_CODE_SHAPE, VOUCHER_SENTENCES } from '../../src/vouchers';
 
-/** T-729 unit: the code generator's alphabet and length, expiry derivation, and the sentences. No database. */
+/** T-729 unit: the code generator's alphabet and length, and the sentences. No database. */
 describe('voucher codes', () => {
   it('the alphabet has no look-alikes (0 O 1 I) and is the 32 characters of the spec [kills: an ambiguous character]', () => {
     expect(VOUCHER_CODE_ALPHABET).toBe('ABCDEFGHJKLMNPQRSTUVWXYZ23456789');
@@ -22,17 +22,6 @@ describe('voucher codes', () => {
     expect(cleanVoucherCode(' ab3d-k7mn ')).toBe('AB3DK7MN');
     expect(cleanVoucherCode(undefined)).toBe('');
     expect(codeTail('AB3DK7MN')).toBe('K7MN');
-  });
-});
-
-describe('voucher expiry is derived, never stored', () => {
-  const expires = new Date('2026-12-31T00:00:00Z');
-  it('active after expiry reads expired; before it, active; used and cancelled keep their own word [kills: expiring a used voucher]', () => {
-    expect(voucherDisplayStatus('active', expires, new Date('2027-01-01T00:00:00Z'))).toBe('expired');
-    expect(voucherDisplayStatus('active', expires, new Date('2026-12-30T00:00:00Z'))).toBe('active');
-    expect(voucherDisplayStatus('active', expires, new Date('2026-12-31T00:00:00Z'))).toBe('active'); // the exact instant is still inside
-    expect(voucherDisplayStatus('used', expires, new Date('2027-06-01T00:00:00Z'))).toBe('used');
-    expect(voucherDisplayStatus('cancelled', expires, new Date('2027-06-01T00:00:00Z'))).toBe('cancelled');
   });
 });
 

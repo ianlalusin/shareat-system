@@ -64,6 +64,7 @@
   "packages/domain/src/till": 18,
   "packages/domain/src/trade": 48,
   "packages/domain/src/wastage": 10,
+  "packages/domain/src/vouchers": 0,
   "packages/auth/src": 0,
   "packages/db/src/repo": 17,
   "packages/db/src/rls": 0,

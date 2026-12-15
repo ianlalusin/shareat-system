@@ -123,10 +123,11 @@ describe('T-729 issue', () => {
   it('CAPABILITY: an admin, a manager and a cashier are refused issue, cancel, cancel-batch and every report; only the owner passes [kills: a missing authorize on any function]', async () => {
     const s = await stocked();
     const { batchId } = await issue(s, { count: 1 });
-    const [{ id: voucherId }] = await sql<{ id: string }[]>`select id from vouchers where batch_id = ${batchId}`;
+    const [first] = await sql<{ id: string }[]>`select id from vouchers where batch_id = ${batchId}`;
+    const voucherId = first!.id;
     for (const who of [s.f.admin, s.f.manager, s.f.counter]) {
       await refused(asOrg(s.f.orgId, (tx) => issueVoucherBatch(tx, who, { reason: 'promo', name: 'x', menuItemId: s.f.menu.pork.itemId, storeIds: null, expiresAt: inDays(5), count: 1 })));
-      await refused(asOrg(s.f.orgId, (tx) => cancelVoucher(tx, who, { voucherId: voucherId! })));
+      await refused(asOrg(s.f.orgId, (tx) => cancelVoucher(tx, who, { voucherId })));
       await refused(asOrg(s.f.orgId, (tx) => cancelVoucherBatch(tx, who, { batchId })));
       await refused(asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, who)));
       await refused(asOrg(s.f.orgId, (tx) => loadVoucherBatch(tx, who, batchId)));
