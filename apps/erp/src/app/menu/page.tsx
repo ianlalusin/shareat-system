@@ -281,7 +281,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             ) : tab === 'flavours' ? (
               <FlavoursTab data={data} rows={flavourRows} hasAny={data.flavours.length > 0} />
             ) : tab === 'categories' ? (
-              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} typed={typedCategories} />
+              <CategoriesTab categories={extra.categories} allItems={extra.overview} rows={catRows} q={q} canManage={data.canManage} typed={typedCategories} storeId={data.storeId} />
             ) : tab === 'kitchen' ? (
               <KitchenTab data={data} rows={routeRows} copyStores={copyStores} typedStations={typedStations} />
             ) : (
