@@ -103,6 +103,8 @@ export interface ReceiptVerdict {
   readonly kept: Readonly<Record<string, unknown>>;
   /** The v1 photo reference (a path or URL), or null. */
   readonly photoRef: string | null;
+  /** Plain sentences for a receipt the replay must refuse though every field is known (two photo fields; a VAT amount with no VAT type). */
+  readonly problems: readonly string[];
 }
 
 /** Sorts a v1 receipt's fields into the verdict. Pure. Only fields with a value are judged. */
@@ -111,6 +113,7 @@ export function classifyReceipt(doc: Readonly<Record<string, unknown>>): Receipt
   const checks: Record<string, unknown> = {};
   const kept: Record<string, unknown> = {};
   let photoRef: string | null = null;
+  const photoFields: string[] = [];
   for (const field of Object.keys(doc).sort()) {
     const value = doc[field];
     if (empty(value)) continue;
@@ -121,9 +124,15 @@ export function classifyReceipt(doc: Readonly<Record<string, unknown>>): Receipt
     }
     if (rule.disposition === 'check') checks[field] = value;
     else if (rule.disposition === 'kept') kept[field] = value;
-    else if (V1_RECEIPT_PHOTO_FIELDS.includes(field) && photoRef === null && typeof value === 'string') photoRef = value.trim();
+    else if (V1_RECEIPT_PHOTO_FIELDS.includes(field) && typeof value === 'string') {
+      photoFields.push(field);
+      if (photoRef === null) photoRef = value.trim();
+    }
   }
+  const problems: string[] = [];
+  if (photoFields.length > 1) problems.push(`two photo fields (${photoFields.join(', ')}): the replay will not pick one silently`);
+  if (!empty(doc['vatAmount']) && empty(doc['vatType'])) problems.push('a VAT amount with no VAT type: v2 cannot say what the VAT was');
   const status = typeof doc['status'] === 'string' ? (doc['status'] as string) : '';
   const reason = (['voidReason', 'rejectionReason'] as const).map((f) => doc[f]).find((v) => typeof v === 'string' && v.trim() !== '');
-  return { status, voided: status === 'voided', voidReason: typeof reason === 'string' ? reason.trim() : null, unknown, checks, kept, photoRef };
+  return { status, voided: status === 'voided', voidReason: typeof reason === 'string' ? reason.trim() : null, unknown, checks, kept, photoRef, problems };
 }

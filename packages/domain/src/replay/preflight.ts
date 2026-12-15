@@ -3,11 +3,13 @@
  * Each item is green, amber (the run goes ahead and says what will be missing) or red (the run would only refuse; the sentence says what to fix). Gate first: `run_legacy_replay`.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { masterLinksRepo, v1ReplayRepo, type Tx } from '@shareat/db';
+import { masterLinksRepo, posV1Repo, v1ReplayRepo, type Tx } from '@shareat/db';
 import { addDays } from '../../../etl/src/dual-run/week';
+import { receiptDateTypeProblem } from './supplier-invoice';
+import type { V1Lister } from './types';
 
 export interface ReplayPreflightItem {
-  readonly key: 'periods' | 'suppliers' | 'photos' | 'verification' | 'accounts';
+  readonly key: 'periods' | 'suppliers' | 'photos' | 'verification' | 'accounts' | 'receiptDate';
   readonly label: string;
   readonly state: 'green' | 'amber' | 'red';
   readonly detail: string;
@@ -28,7 +30,7 @@ export function firstUncoveredDay(periods: readonly { startsOn: string; endsOn: 
 export async function loadPreflight(
   tx: Tx,
   actor: Actor,
-  input: { readonly from: string; readonly to: string; /** Whether a v1 photo reader is wired on this server. */ readonly photosReadable: boolean },
+  input: { readonly from: string; readonly to: string; /** Whether a v1 photo reader is wired on this server. */ readonly photosReadable: boolean; /** The v1 reader, to prove how the old ERP stores the invoice date. Absent = it cannot be proved here. */ readonly lister?: V1Lister },
 ): Promise<ReplayPreflightItem[]> {
   await authorize(tx, actor, 'run_legacy_replay');
   const periods = await v1ReplayRepo.periodsOverlapping(tx, actor.orgId, input.from, input.to);
@@ -36,7 +38,22 @@ export async function loadPreflight(
   const suppliers = (await masterLinksRepo.linksFor(tx, actor.orgId, 'supplier')).length;
   const accounts = (await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account')).length;
   const verifyOldBills = await v1ReplayRepo.getVerifyOldBills(tx, actor.orgId);
+  const v1Store = (await posV1Repo.listLiveLinks(tx, actor.orgId)).find((l) => l.v1ErpStoreId !== null)?.v1ErpStoreId ?? null;
+  let dateItem: ReplayPreflightItem;
+  if (!input.lister?.sampleFieldType || !v1Store) {
+    dateItem = { key: 'receiptDate', label: 'Old invoice dates readable', state: 'amber', detail: 'The way the old ERP stores the invoice date could not be checked here. Supplier invoices refuse to run if it is not text.' };
+  } else {
+    try {
+      const problem = await receiptDateTypeProblem(input.lister, v1Store);
+      dateItem = problem
+        ? { key: 'receiptDate', label: 'Old invoice dates readable', state: 'red', detail: problem }
+        : { key: 'receiptDate', label: 'Old invoice dates readable', state: 'green', detail: 'The old ERP stores the invoice date as text, so a date range finds the invoices.' };
+    } catch {
+      dateItem = { key: 'receiptDate', label: 'Old invoice dates readable', state: 'amber', detail: 'The old ERP could not be reached to check how it stores the invoice date.' };
+    }
+  }
   return [
+    dateItem,
     gap === null
       ? { key: 'periods', label: 'Fiscal periods open', state: 'green', detail: `Every day from ${input.from} to ${input.to} is in an open month.` }
       : { key: 'periods', label: 'Fiscal periods open', state: 'red', detail: `${gap} is in a month that is closed or missing, and the replay cannot post into a closed month. Open it first.` },

@@ -18,7 +18,7 @@ import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { AuthorizationError } from '@shareat/auth';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
-import { livePorts, loadGaps, loadMatch, readVerifyOldBills, replayRun, setVerifyOldBills, wipeReplay, type V1Doc, type V1PhotoReader } from '../../src/replay';
+import { livePorts, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, replayRun, setVerifyOldBills, wipeReplay, type V1Doc, type V1PhotoReader } from '../../src/replay';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -404,5 +404,124 @@ describe('T-732 S2 E - idempotency, changed in v1 and the wipe', () => {
     expect(r.counts.errors).toBe(1);
     expect(r.counts.errorNotes[0]).toMatch(/was kept: that expense was not created by the replay/);
     expect(await count('expenses', w)).toBe(1);
+  });
+});
+
+/**
+ * F - the 17 Dec audit fixes (BOSS rulings).
+ *  mutant: a wipe voids a bill a person verified / that carries a person's expense, or deletes an expense a person approved; a refused invoice leaves stored photo bytes; a download token
+ *  lands in the audit row or the link; two photo fields or a VAT amount with no type are silently dropped; a sub-centavo total is not flagged amber; the run goes ahead on a receiptDate
+ *  that is a Timestamp (an empty month that looks green).
+ */
+describe('T-732 audit fixes F1 - a wipe never undoes what a person did after the replay', () => {
+  it('a bill a person VERIFIED after the replay is blocked: nothing is reversed, the link is kept', async () => {
+    const w = await world();
+    await replayRun(input(w, ['supplier_invoice']), ports([receipt('R1')]));
+    const id = (await linkOf(w, 'supplier_invoice', 'receipts', 'R1'))!.v2_id!;
+    await sql`update supplier_invoices set status = 'verified', verified_by = ${w.managerId}, verified_at = now(), attested_supplier = true, attested_invoice = true, attested_items = true, attested_price = true where id = ${id}`;
+    const r = await wipeReplay(input(w, ['supplier_invoice']), ports([]));
+    expect(r.counts).toMatchObject({ wiped: 0, errors: 1 });
+    expect(r.counts.errorNotes[0]).toMatch(/verified \(a person acted on it after the replay\)/);
+    expect((await invOf(id)).status).toBe('verified');
+    expect(await linkOf(w, 'supplier_invoice', 'receipts', 'R1')).toBeDefined();
+  });
+
+  it('a pending bill that carries an expense a PERSON recorded is blocked, and the expense is untouched', async () => {
+    const w = await world();
+    await replayRun(input(w, both), ports([receipt('R1'), expense('E1')]));
+    const invId = (await linkOf(w, 'supplier_invoice', 'receipts', 'R1'))!.v2_id!;
+    const expId = (await linkOf(w, 'expense', 'expenses', 'E1'))!.v2_id!;
+    await sql`update expenses set created_by = ${w.managerId} where id = ${expId}`;
+    const r = await wipeReplay(input(w, ['supplier_invoice']), ports([]));
+    expect(r.counts).toMatchObject({ wiped: 0, errors: 1 });
+    expect(r.counts.errorNotes[0]).toMatch(/an expense a person recorded on that supplier invoice is still live/);
+    expect((await invOf(invId)).status).toBe('pending');
+    expect((await expOf(expId)).status).toBe('draft');
+  });
+
+  it('an expense a person APPROVED after the replay is blocked; nothing is reversed', async () => {
+    const w = await world();
+    await replayRun(input(w, both), ports([receipt('R1'), expense('E1')]));
+    const expId = (await linkOf(w, 'expense', 'expenses', 'E1'))!.v2_id!;
+    await sql`update expenses set approved_by = ${w.managerId} where id = ${expId}`;
+    const r = await wipeReplay(input(w, ['expense']), ports([]));
+    expect(r.counts).toMatchObject({ wiped: 0, errors: 1 });
+    expect(r.counts.errorNotes[0]).toMatch(/a person approved that expense after the replay/);
+    expect((await expOf(expId)).status).toBe('draft');
+    expect(await linkOf(w, 'expense', 'expenses', 'E1')).toBeDefined();
+  });
+});
+
+describe('T-732 audit fixes F2/F3 - the photo is stored only after the record is accepted, and only its PATH is kept', () => {
+  it('an inactive supplier is refused and NO file bytes were written', async () => {
+    const w = await world();
+    const inactive = await w.supplier('Closed Co');
+    await sql`update suppliers set status = 'inactive' where id = ${inactive}`;
+    await w.link('supplier', 'SUP-X', inactive);
+    const filesBefore = await count('stored_files', w);
+    const r = await replayRun(input(w, ['supplier_invoice']), ports([receipt('R1', { supplierId: 'SUP-X', receiptPhotoUrl: 'receipts/r1.jpg' })], photoReader));
+    expect(r.counts).toMatchObject({ landed: 0, refused: 1, errors: 0 });
+    expect(await count('stored_files', w)).toBe(filesBefore);
+  });
+
+  it('a download token never reaches the audit after-image or the link; the reader still got the full reference', async () => {
+    const w = await world();
+    const asked: string[] = [];
+    const reader: V1PhotoReader = { read: async (ref) => (asked.push(ref), { ok: true, bytes: JPEG }) };
+    await replayRun(input(w, ['supplier_invoice']), ports([receipt('R1', { receiptPhotoUrl: 'receipts/r1.jpg?alt=media&token=SECRET-123' })], reader));
+    expect(asked).toEqual(['receipts/r1.jpg?alt=media&token=SECRET-123']);
+    const l = await linkOf(w, 'supplier_invoice', 'receipts', 'R1');
+    expect((l!.v1_checks!['photo'] as { ref: string; state: string }).state).toBe('stored');
+    expect((l!.v1_checks!['photo'] as { ref: string }).ref).toBe('receipts/r1.jpg');
+    const rows = await sql<{ after: unknown }[]>`select after from audit_log where org_id = ${w.orgId} and action = 'replay.supplier_invoice_landed'`;
+    expect(JSON.stringify(rows)).not.toMatch(/SECRET|token/);
+    expect(JSON.stringify(l!.v1_checks)).not.toMatch(/SECRET|token/);
+    const [inv] = await sql<{ receipt_file_id: string | null }[]>`select receipt_file_id from supplier_invoices where id = ${l!.v2_id}`;
+    expect(inv!.receipt_file_id).not.toBeNull();
+  });
+});
+
+describe('T-732 audit fixes F4 - the receipt classifier refuses what it used to drop, and flags a sub-centavo total', () => {
+  it('two photo fields refuse; a VAT amount with no VAT type refuses; both leave no invoice', async () => {
+    const w = await world();
+    const r = await replayRun(input(w, ['supplier_invoice']), ports([
+      receipt('R1', { receiptPhotoUrl: 'a.jpg', photoUrl: 'b.jpg' }),
+      receipt('R2', { receiptNo: 'N2', vatAmount: 120 }),
+    ]));
+    expect(r.counts).toMatchObject({ landed: 0, refused: 2 });
+    expect((await linkOf(w, 'supplier_invoice', 'receipts', 'R1'))!.reason).toMatch(/^two photo fields/);
+    expect((await linkOf(w, 'supplier_invoice', 'receipts', 'R2'))!.reason).toMatch(/VAT amount with no VAT type/);
+    expect(await count('supplier_invoices', w)).toBe(0);
+  });
+
+  it('a total with a fraction of a centavo lands, carries the flag, and turns its cell amber with the note', async () => {
+    const w = await world();
+    await replayRun(input(w, ['supplier_invoice']), ports([receipt('R1', { totalAmount: 1000.005 })]));
+    const l = await linkOf(w, 'supplier_invoice', 'receipts', 'R1');
+    expect(l!.state).toBe('landed');
+    expect(l!.v1_checks).toMatchObject({ 'flag.sub-centavo total in v1': true });
+    const m = await matchOf(w, ['supplier_invoice']);
+    expect(m[0]).toMatchObject({ state: 'amber' });
+    expect(m[0]!.flags).toContain('sub-centavo total in v1');
+    const clean = await world();
+    await replayRun(input(clean, ['supplier_invoice']), ports([receipt('R1', { totalAmount: 1000.5 })]));
+    expect((await matchOf(clean, ['supplier_invoice']))[0]).toMatchObject({ state: 'green' });
+  });
+});
+
+describe('T-732 audit fixes F6 - a receiptDate stored as a Timestamp refuses the run and turns the preflight red', () => {
+  it('refuses with a plain sentence instead of reporting an empty month; text dates run as before', async () => {
+    const w = await world();
+    const withType = (t: 'string' | 'timestamp') => ({ ...lister([receipt('R1')]), sampleFieldType: async () => t });
+    const bad = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: withType('timestamp'), lastDay: async () => null, ctx: {} }));
+    expect(bad.status).toBe('failed');
+    expect(bad.counts).toMatchObject({ landed: 0, seen: 0, errors: 1 });
+    expect(bad.counts.errorNotes[0]).toMatch(/stores the invoice date as a timestamp, not as text/);
+    expect(await count('supplier_invoices', w)).toBe(0);
+    const pre = (t: 'string' | 'timestamp') => withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true, lister: withType(t) }));
+    expect((await pre('timestamp')).find((i) => i.key === 'receiptDate')).toMatchObject({ state: 'red' });
+    expect((await pre('string')).find((i) => i.key === 'receiptDate')).toMatchObject({ state: 'green' });
+    const ok = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: withType('string'), lastDay: async () => null, ctx: {} }));
+    expect(ok.counts.landed).toBe(1);
   });
 });

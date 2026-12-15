@@ -2,6 +2,9 @@
 export const CHANGED_IN_V1 = 'changed in v1';
 
 /** T-732: the sentence a v1 record refused because v1 itself voided it. v2 keeps no live document for it. */
+/** The flag a landed record carries (in its v1 checks) when its v1 total had a fraction of a centavo: amber on the match, never a refusal. */
+export const SUB_CENTAVO_FLAG = 'flag.sub-centavo total in v1';
+
 export const VOIDED_IN_V1 = 'voided in v1';
 
 /**

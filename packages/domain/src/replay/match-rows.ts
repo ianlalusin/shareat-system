@@ -24,7 +24,7 @@
  */
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
-import { CHANGED_IN_V1, GREY_REFUSAL_KINDS, isExpectedRefusal, waitingKindOf } from './constants';
+import { CHANGED_IN_V1, GREY_REFUSAL_KINDS, isExpectedRefusal, SUB_CENTAVO_FLAG, waitingKindOf } from './constants';
 import { pesoText, V1_NESTED_FIELDS, V1_SALES_DAY_FIELDS } from '../../../etl/src/replay/v1-sales-day-fields';
 
 export interface V2Totals {
@@ -100,6 +100,8 @@ export interface CoveredRun {
 /** How many draft expenses a cell's v2 figures hold (a count, not money). */
 const draftsOf = (t: V2Totals | undefined): number => Number.parseInt(t?.extra?.['draft'] ?? '0', 10) || 0;
 
+const unique = (xs: readonly string[]): string[] => [...new Set(xs)];
+
 const keyOf = (kind: string, storeId: string, date: string) => `${kind}|${storeId}|${date}`;
 
 export function buildMatchRows(input: {
@@ -117,6 +119,8 @@ export function buildMatchRows(input: {
   const covered = (kind: string, storeId: string, date: string): boolean =>
     (input.coveredRuns ?? []).some((r) => r.kinds.includes(kind) && (r.storeIds.length === 0 || r.storeIds.includes(storeId)) && r.dateFrom.localeCompare(date) <= 0 && r.dateTo.localeCompare(date) >= 0);
   const cellWaits = new Map<string, Set<string>>();
+  /** Per-record notes from the link (amber, never red): a landed record that wants a person's eye. */
+  const recordNotes = new Map<string, string[]>();
   const v1Groups = new Map<string, Map<string, bigint>>();
   type Acc = { kind: string; storeId: string; date: string; v1Count: number; v1: bigint; v2Count: number; v2: bigint; refused: number; changed: number; expected: number };
   const cells = new Map<string, Acc>();
@@ -148,6 +152,10 @@ export function buildMatchRows(input: {
       const group = l.v1Checks['v1Group'] as string;
       g.set(group, (g.get(group) ?? 0n) + toCentavos(money(l.v1Amount)));
       v1Groups.set(k, g);
+    }
+    if (l.state === 'landed' && l.v1Checks?.[SUB_CENTAVO_FLAG]) {
+      const k = keyOf(l.kind, l.storeId, l.businessDate);
+      recordNotes.set(k, [...(recordNotes.get(k) ?? []), 'sub-centavo total in v1']);
     }
     c.v1Count += 1;
     if (l.v1Amount !== null) c.v1 += toCentavos(money(l.v1Amount));
@@ -239,13 +247,13 @@ export function buildMatchRows(input: {
       refused: c.refused,
       changed: c.changed,
       expected: c.expected,
-      flags: flagsOf(c.kind, v2Of.get(keyOf(c.kind, c.storeId, c.date)), cellWaits.get(keyOf(c.kind, c.storeId, c.date))),
+      flags: [...flagsOf(c.kind, v2Of.get(keyOf(c.kind, c.storeId, c.date)), cellWaits.get(keyOf(c.kind, c.storeId, c.date))), ...unique(recordNotes.get(keyOf(c.kind, c.storeId, c.date)) ?? [])],
       difference: fromCentavos(c.v2 - c.v1),
       waiting: [...(waiting.get(keyOf(c.kind, c.storeId, c.date)) ?? [])].sort(),
       mismatches: mismatches.get(keyOf(c.kind, c.storeId, c.date)) ?? [],
       state:
         c.v1Count === c.v2Count && c.v1 === c.v2 && c.refused === 0 && c.changed === 0 && !mismatches.has(keyOf(c.kind, c.storeId, c.date))
-          ? waiting.has(keyOf(c.kind, c.storeId, c.date))
+          ? waiting.has(keyOf(c.kind, c.storeId, c.date)) || recordNotes.has(keyOf(c.kind, c.storeId, c.date))
             ? 'amber'
             : 'green'
           : 'red',

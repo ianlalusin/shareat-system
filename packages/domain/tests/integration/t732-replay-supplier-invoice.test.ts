@@ -180,7 +180,7 @@ describe('T-732 B the photo path', () => {
 
   it('an oversize JPEG is re-encoded under 1 MB and stored; the original is kept nowhere', async () => {
     const w = await world();
-    const big = noisyJpeg(2400, 1800, 100);
+    const big = noisyJpeg(1800, 1400, 90);
     expect(big.length).toBeGreaterThan(1024 * 1024);
     const r = await replayRun(input(w), portsOf([doc('big', base({ receiptPhotoUrl: 'gs://v1/big.jpg' }))], photoReader({ 'gs://v1/big.jpg': big })));
     expect(r.counts).toMatchObject({ landed: 1, errors: 0 });
@@ -191,6 +191,17 @@ describe('T-732 B the photo path', () => {
     expect((l!.v1_checks!['photo'] as { v1Bytes: number; v2Bytes: number }).v1Bytes).toBe(big.length);
     expect((l!.v1_checks!['photo'] as { v2Bytes: number }).v2Bytes).toBeLessThan(big.length);
   }, 180_000);
+
+  it('a photo over the 15 MB cap is refused "photo too large" BEFORE any decode and leaves no invoice or file', async () => {
+    const w = await world();
+    const huge = noisyJpeg(2400, 1800, 100); // 16.9 MB
+    expect(huge.length).toBeGreaterThan(15 * 1024 * 1024);
+    const r = await replayRun(input(w), portsOf([doc('huge', base({ receiptPhotoUrl: 'gs://v1/huge.jpg' }))], photoReader({ 'gs://v1/huge.jpg': huge })));
+    expect(r.counts).toMatchObject({ landed: 0, refused: 1, errors: 0 });
+    expect((await linkOf(w, 'huge'))!.reason).toBe('photo too large to store (16.9 MB)');
+    const [n] = await sql<{ n: number }[]>`select count(*)::int as n from supplier_invoices where org_id = ${w.orgId}`;
+    expect(n!.n).toBe(0);
+  }, 120_000);
 
   it('an oversize image that cannot be shrunk refuses "photo too large to store", leaves nothing, and is on the Gaps list', async () => {
     const w = await world();
@@ -252,7 +263,7 @@ describe('T-732 C refusals', () => {
     expect(pre.find((i) => i.key === 'suppliers')).toMatchObject({ state: 'green' });
     expect(pre.find((i) => i.key === 'verification')).toMatchObject({ state: 'green' });
     const ok = await withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true }));
-    expect(ok.filter((i) => i.key !== 'accounts').every((i) => i.state === 'green')).toBe(true); // S2: the money-account link item is amber in a world with no linked account
+    expect(ok.filter((i) => i.key !== 'accounts' && i.key !== 'receiptDate').every((i) => i.state === 'green')).toBe(true); // S2: the money-account link item is amber in a world with no linked account
   });
 });
 

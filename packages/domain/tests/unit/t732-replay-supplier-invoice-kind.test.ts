@@ -139,7 +139,7 @@ describe('T-732 the photo path', () => {
     expect(out.state === 'stored' && out.bytes).toBe(bytes);
   });
   it('an oversize JPEG is shrunk under 1 MB and is still a decodable JPEG', async () => {
-    const big = noisyJpeg(2400, 1800, 100);
+    const big = noisyJpeg(1800, 1400, 90);
     expect(big.length).toBeGreaterThan(1024 * 1024);
     const out = await preparePhoto(reader({ ok: true, bytes: big }), 'gs://x');
     expect(out.state).toBe('stored');

@@ -70,6 +70,8 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
 
 type QueryLike = {
   where(field: unknown, op: '>=' | '<=', value: string): QueryLike;
+  orderBy(field: string, direction: 'asc' | 'desc'): QueryLike;
+  limit(n: number): QueryLike;
   get(): Promise<{ docs: { id: string; ref: { path: string }; data(): Record<string, unknown> }[] }>;
 };
 type FirestoreLike = {
@@ -160,6 +162,8 @@ export interface V1ErpDocLister {
   list(collectionPath: string, fromId: string, toId: string): Promise<V1ErpDoc[]>;
   /** T-732: the documents of one collection whose FIELD `field` is in [from, to] (expenses, receipts: auto-ids, so the id cannot be ranged). Read-only. */
   listByField?(collectionPath: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
+  /** T-732: the STORED TYPE of `field` on one sample document of the collection (a range query with text bounds finds nothing when the field is a Firestore Timestamp). 'empty' = no document carries the field. Read-only. */
+  sampleFieldType?(collectionPath: string, field: string): Promise<'string' | 'timestamp' | 'number' | 'other' | 'empty'>;
   /** T-732: the same over a collection GROUP (`paymentsIndex`); a document's `path` is its full path. Read-only. */
   listGroup?(collectionGroup: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
 }
@@ -200,6 +204,22 @@ export function liveV1ErpDocLister(): V1ErpDocLister | null {
       } catch (err) {
         if (err instanceof V1ErpUnavailableError) throw err;
         throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
+      }
+    },
+    async sampleFieldType(collectionPath, field) {
+      try {
+        const db = await firestore(keyPath);
+        const snap = await withTimeout(db.collection(collectionPath).orderBy(field, 'desc').limit(1).get());
+        const doc = snap.docs[0];
+        if (!doc) return 'empty';
+        const v: unknown = doc.data()[field];
+        if (typeof v === 'string') return 'string';
+        if (typeof v === 'number') return 'number';
+        if (v && typeof v === 'object' && typeof (v as { toMillis?: unknown }).toMillis === 'function') return 'timestamp';
+        return 'other';
+      } catch (err) {
+        if (err instanceof V1ErpUnavailableError) throw err;
+        throw new V1ErpUnavailableError(`v1 ERP sample of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
       }
     },
     async listGroup(collectionGroup, field, from, to) {

@@ -241,6 +241,9 @@ export const expenseKind: ReplayKind = {
     const expense = await expensesRepo.getExpenseById(tx, actor.orgId, link.v2Id);
     if (!expense || expense.status === 'voided') return 'wiped'; // nothing left to take back
     if (expense.createdBy !== actor.personId) return { blocked: 'that expense was not created by the replay, so it is left alone' };
+    // A person who approved the draft has acted on it: it is theirs now.
+    if (expense.approvedBy !== null && expense.approvedBy !== actor.personId) return { blocked: 'a person approved that expense after the replay, so it is left alone' };
+    if (expense.status !== 'draft' && expense.status !== 'posted') return { blocked: `that expense is ${expense.status}, so it is left alone` };
     try {
       if (expense.status === 'draft') await deleteExpenseDraft(tx, actor, expense.id);
       else await voidExpense(tx, actor, expense.id, `Withdrawn by the v1 replay wipe (run ${runId})`);

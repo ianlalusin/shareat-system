@@ -5,37 +5,40 @@
  * Never throws and never leaks key material. A 403 (the account has no Storage Object Viewer on the bucket - Ian has not granted it yet, 16 Dec probe) or any other "cannot read" is
  * `unavailable`: the invoice lands WITHOUT a photo and says so. A 404 is `missing`. Nothing is written anywhere in v1; only `download()` is called. No test touches this file's live path.
  *
- * The v1 photo reference is a gs:// path, a firebasestorage download URL (`.../v0/b/<bucket>/o/<url-encoded path>?alt=media&token=...`), a storage.googleapis.com URL, or a bare object path.
+ * The v1 photo reference is read ONLY as an object path inside the v1 ERP bucket (see `parsePhotoRef`); a reference to any other host or bucket is not read.
  */
-import type { V1PhotoRead, V1PhotoReader } from './photo';
+import { MAX_V1_PHOTO_BYTES, type V1PhotoRead, type V1PhotoReader } from './photo';
 
 /** The v1 ERP project's default bucket (probe 16 Dec 2026). */
 export const V1_ERP_BUCKET = 'studio-7300228488-a394e.firebasestorage.app';
 
-/** The bucket and object path a v1 photo reference names, or null when it is not one this reader can read. Pure. */
-export function parsePhotoRef(ref: string, defaultBucket: string = V1_ERP_BUCKET): { bucket: string; object: string } | null {
+/**
+ * The object path a v1 photo reference names INSIDE the v1 ERP bucket, or null. Pure. This reader never fetches an arbitrary URL, host or bucket: a reference is accepted only as
+ * a bare object path, or as a gs:// / firebasestorage / storage.googleapis reference that names EXACTLY the v1 ERP bucket (it reduces to the same object path). Any other host or bucket,
+ * any other URL, a path with a `..` segment, a backslash or a control character is null. A query string or fragment (a download token) is dropped, never used.
+ */
+export function parsePhotoRef(ref: string, bucket: string = V1_ERP_BUCKET): { bucket: string; object: string } | null {
   const r = ref.trim();
   if (r === '') return null;
-  const gs = /^gs:\/\/([^/]+)\/(.+)$/.exec(r);
-  if (gs) return { bucket: gs[1]!, object: gs[2]! };
-  const api = /^https?:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/]+)\/o\/([^?#]+)/.exec(r);
-  if (api) {
+  let object: string;
+  const gs = /^gs:\/\/([^/]+)\/([^?#]+)/.exec(r);
+  const api = /^https:\/\/firebasestorage\.googleapis\.com\/v0\/b\/([^/]+)\/o\/([^?#]+)/.exec(r);
+  const gcs = /^https:\/\/storage\.googleapis\.com\/([^/]+)\/([^?#]+)/.exec(r);
+  const m = gs ?? api ?? gcs;
+  if (m) {
+    if (m[1] !== bucket || !m[2]) return null; // another bucket: not ours to read
     try {
-      return { bucket: api[1]!, object: decodeURIComponent(api[2]!) };
+      object = gs ? m[2] : decodeURIComponent(m[2]);
     } catch {
       return null;
     }
+  } else if (/^[a-z][a-z0-9+.-]*:/i.test(r) || r.startsWith('//')) {
+    return null; // some other scheme or host: not ours to fetch
+  } else {
+    object = (r.split(/[?#]/)[0] ?? '').replace(/^\/+/, '');
   }
-  const gcs = /^https?:\/\/storage\.googleapis\.com\/([^/]+)\/([^?#]+)/.exec(r);
-  if (gcs) {
-    try {
-      return { bucket: gcs[1]!, object: decodeURIComponent(gcs[2]!) };
-    } catch {
-      return null;
-    }
-  }
-  if (/^https?:\/\//i.test(r)) return null; // some other host: not ours to fetch
-  return { bucket: defaultBucket, object: r.replace(/^\/+/, '') };
+  const bad = object === '' || object.includes('\\') || [...object].some((ch) => ch.charCodeAt(0) < 32) || object.split('/').some((seg) => seg === '..' || seg === '.' || seg === '');
+  return bad ? null : { bucket, object };
 }
 
 /** What a Storage failure means for the invoice. 404 = the file is gone; anything else (403 and the rest) = we cannot read it, say so. */
@@ -46,7 +49,7 @@ export function classifyStorageFailure(err: unknown): 'missing' | 'unavailable' 
 
 /** The minimal slice of a Storage bucket the reader uses, so a test can stand in for it. */
 export interface StorageBucketLike {
-  file(object: string): { download(): Promise<[Buffer]> };
+  file(object: string): { download(): Promise<[Buffer]>; getMetadata?(): Promise<readonly [{ size?: number | string }, ...unknown[]]> };
 }
 
 export function readerOver(bucketFor: (name: string) => StorageBucketLike, defaultBucket: string = V1_ERP_BUCKET): V1PhotoReader {
@@ -55,7 +58,11 @@ export function readerOver(bucketFor: (name: string) => StorageBucketLike, defau
       const parsed = parsePhotoRef(ref, defaultBucket);
       if (!parsed) return { ok: false, why: 'missing' };
       try {
-        const [bytes] = await bucketFor(parsed.bucket).file(parsed.object).download();
+        const file = bucketFor(parsed.bucket).file(parsed.object);
+        // The size is read first, so an oversize file is never downloaded, let alone decoded.
+        const size = file.getMetadata ? Number((await file.getMetadata())[0]?.size ?? 0) : 0;
+        if (size > MAX_V1_PHOTO_BYTES) return { ok: false, why: 'too_large', bytes: size };
+        const [bytes] = await file.download();
         return { ok: true, bytes: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) };
       } catch (err) {
         return { ok: false, why: classifyStorageFailure(err) };

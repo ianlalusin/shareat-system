@@ -13,7 +13,10 @@ import jpeg from 'jpeg-js';
 import { isImageContentType, MAX_IMAGE_BYTES, PURPOSE_LIMITS } from '../files/limits';
 import { fileBytesMatchType } from '../files/magic';
 
-export type V1PhotoRead = { readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly why: 'missing' | 'dead' | 'unavailable' };
+export type V1PhotoRead = { readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly why: 'missing' | 'dead' | 'unavailable' } | { readonly ok: false; readonly why: 'too_large'; readonly bytes: number };
+
+/** The most a v1 photo may weigh before anything is decoded (15 MB): a bigger file is refused "photo too large", never opened. */
+export const MAX_V1_PHOTO_BYTES = 15 * 1024 * 1024;
 
 /** Reads the bytes of a v1 photo from its v1 path or URL. Read-only; injected. */
 export interface V1PhotoReader {
@@ -167,9 +170,11 @@ export async function preparePhoto(reader: V1PhotoReader | undefined, ref: strin
   } catch {
     return { state: 'dead' };
   }
+  if (!read.ok && read.why === 'too_large') return { state: 'too_large', megabytes: mb(read.bytes) };
   if (!read.ok) return { state: read.why === 'missing' ? 'none' : read.why === 'unavailable' ? 'unavailable' : 'dead' };
   const original = read.bytes;
   if (original.length === 0) return { state: 'dead' };
+  if (original.length > MAX_V1_PHOTO_BYTES) return { state: 'too_large', megabytes: mb(original.length) }; // before any decode
   // The declared type is not trusted: the first bytes decide, as the broker does.
   const contentType = TYPES.find((t) => fileBytesMatchType(t, original));
   if (!contentType) return { state: 'type' };

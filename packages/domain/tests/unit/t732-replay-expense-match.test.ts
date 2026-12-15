@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { buildMatchRows } from '../../src/replay/match-rows';
+import { classifyReceipt } from '../../../etl/src/replay/v1-receipt-fields';
+import { MAX_V1_PHOTO_BYTES, preparePhoto, type V1PhotoReader } from '../../src/replay/photo';
+import { photoPathOnly, receiptDateTypeProblem } from '../../src/replay/supplier-invoice';
 import { classifyStorageFailure, parsePhotoRef, readerOver, V1_ERP_BUCKET } from '../../src/replay/photo-live';
 import { waitingKindOf } from '../../src/replay/constants';
 
@@ -91,13 +94,26 @@ describe('T-732 S2 match - the expense cell', () => {
 });
 
 describe('T-732 S2 live photo reader (pure parts; nothing touches Storage)', () => {
-  it('parses gs://, firebasestorage and storage.googleapis URLs and bare paths; refuses another host', () => {
-    expect(parsePhotoRef('gs://b1/receipts/a.jpg')).toEqual({ bucket: 'b1', object: 'receipts/a.jpg' });
-    expect(parsePhotoRef('https://firebasestorage.googleapis.com/v0/b/b2/o/receipts%2Fa%20b.jpg?alt=media&token=t')).toEqual({ bucket: 'b2', object: 'receipts/a b.jpg' });
-    expect(parsePhotoRef('https://storage.googleapis.com/b3/receipts/c.jpg?x=1')).toEqual({ bucket: 'b3', object: 'receipts/c.jpg' });
-    expect(parsePhotoRef('/receipts/d.jpg')).toEqual({ bucket: V1_ERP_BUCKET, object: 'receipts/d.jpg' });
-    expect(parsePhotoRef('https://example.com/x.jpg')).toBeNull();
-    expect(parsePhotoRef('  ')).toBeNull();
+  it('reads ONLY an object path inside the v1 ERP bucket: a bare path, or a reference naming exactly that bucket; any other host, bucket or path trick is null', () => {
+    const B = V1_ERP_BUCKET;
+    expect(parsePhotoRef('receipts/a.jpg')).toEqual({ bucket: B, object: 'receipts/a.jpg' });
+    expect(parsePhotoRef('/receipts/d.jpg')).toEqual({ bucket: B, object: 'receipts/d.jpg' });
+    expect(parsePhotoRef('receipts/d.jpg?alt=media&token=SECRET')).toEqual({ bucket: B, object: 'receipts/d.jpg' });
+    expect(parsePhotoRef(`gs://${B}/receipts/a.jpg`)).toEqual({ bucket: B, object: 'receipts/a.jpg' });
+    expect(parsePhotoRef(`https://firebasestorage.googleapis.com/v0/b/${B}/o/receipts%2Fa%20b.jpg?alt=media&token=t`)).toEqual({ bucket: B, object: 'receipts/a b.jpg' });
+    for (const bad of [
+      'gs://other-bucket/receipts/a.jpg',
+      'https://firebasestorage.googleapis.com/v0/b/other/o/x.jpg',
+      'https://storage.googleapis.com/other/x.jpg',
+      'https://example.com/x.jpg',
+      'http://169.254.169.254/latest/meta-data',
+      '//example.com/x.jpg',
+      'file:///etc/passwd',
+      'receipts/../secrets/k.json',
+      'receipts//a.jpg',
+      'receipts\\a.jpg',
+      '  ',
+    ]) expect(parsePhotoRef(bad), bad).toBeNull();
   });
 
   it('a 403 (no Storage Object Viewer yet) is "unavailable" and a 404 is "missing"; nothing throws', async () => {
@@ -112,8 +128,8 @@ describe('T-732 S2 live photo reader (pure parts; nothing touches Storage)', () 
           },
         }),
       }));
-    expect(await reader({ code: 403 }).read('gs://b/x.jpg')).toEqual({ ok: false, why: 'unavailable' });
-    expect(await reader({ code: 404 }).read('gs://b/x.jpg')).toEqual({ ok: false, why: 'missing' });
+    expect(await reader({ code: 403 }).read('receipts/x.jpg')).toEqual({ ok: false, why: 'unavailable' });
+    expect(await reader({ code: 404 }).read('receipts/x.jpg')).toEqual({ ok: false, why: 'missing' });
     expect(await reader({ code: 403 }).read('https://example.com/x.jpg')).toEqual({ ok: false, why: 'missing' });
   });
 
@@ -127,7 +143,50 @@ describe('T-732 S2 live photo reader (pure parts; nothing touches Storage)', () 
         },
       }),
     }));
-    expect(await reader.read('gs://bk/p/q.jpg')).toEqual({ ok: true, bytes: new Uint8Array([1, 2, 3]) });
-    expect(asked).toEqual(['bk/p/q.jpg']);
+    expect(await reader.read('p/q.jpg')).toEqual({ ok: true, bytes: new Uint8Array([1, 2, 3]) });
+    expect(asked).toEqual([`${V1_ERP_BUCKET}/p/q.jpg`]);
+  });
+
+  it('a file over 15 MB is refused from its METADATA: it is never downloaded, let alone decoded; and a bigger-than-cap read from an injected reader is refused before any decode', async () => {
+    let downloaded = 0;
+    const reader = readerOver(() => ({
+      file: () => ({
+        getMetadata: async (): Promise<[{ size: string }]> => [{ size: String(16 * 1024 * 1024) }],
+        download: async (): Promise<[Buffer]> => {
+          downloaded += 1;
+          return [Buffer.from([1])];
+        },
+      }),
+    }));
+    expect(await reader.read('p/big.jpg')).toEqual({ ok: false, why: 'too_large', bytes: 16 * 1024 * 1024 });
+    expect(downloaded).toBe(0);
+    expect(await preparePhoto(reader, 'p/big.jpg')).toMatchObject({ state: 'too_large', megabytes: '16.0' });
+    const huge: V1PhotoReader = { read: async () => ({ ok: true, bytes: new Uint8Array(MAX_V1_PHOTO_BYTES + 1) }) };
+    expect(await preparePhoto(huge, 'x')).toMatchObject({ state: 'too_large' });
+  });
+
+  it('the receipt-date type proof: text and an empty collection pass; a Timestamp or a number is refused in a plain sentence; a reader that cannot sample passes', async () => {
+    const lister = (t: 'string' | 'timestamp' | 'number' | 'other' | 'empty') => ({ list: async () => [], sampleFieldType: async () => t });
+    expect(await receiptDateTypeProblem(lister('string'), 'V1')).toBeNull();
+    expect(await receiptDateTypeProblem(lister('empty'), 'V1')).toBeNull();
+    expect(await receiptDateTypeProblem({ list: async () => [] }, 'V1')).toBeNull();
+    expect(await receiptDateTypeProblem(lister('timestamp'), 'V1')).toMatch(/timestamp, not as text.*not read/);
+    expect(await receiptDateTypeProblem(lister('number'), 'V1')).toMatch(/number, not as text/);
+    expect(await receiptDateTypeProblem(lister('other'), 'V1')).toMatch(/not text/);
+  });
+
+  it('only the PATH of a v1 photo reference is kept: a query string and a fragment (a download token) are cut', () => {
+    expect(photoPathOnly('https://x/o/a.jpg?alt=media&token=SECRET')).toBe('https://x/o/a.jpg');
+    expect(photoPathOnly('receipts/a.jpg#frag')).toBe('receipts/a.jpg');
+    expect(photoPathOnly('receipts/a.jpg')).toBe('receipts/a.jpg');
+    expect(photoPathOnly(null)).toBeNull();
+  });
+
+  it('classifyReceipt: two photo fields with values, or a VAT amount with no VAT type, are problems (never a silent drop); one photo field and a typed VAT are not', () => {
+    expect(classifyReceipt({ receiptPhotoUrl: 'a.jpg', photoUrl: 'b.jpg' }).problems[0]).toMatch(/two photo fields \(photoUrl, receiptPhotoUrl\)/);
+    expect(classifyReceipt({ receiptPhotoUrl: 'a.jpg', photoUrl: '' }).problems).toEqual([]);
+    expect(classifyReceipt({ vatAmount: 12.5 }).problems[0]).toMatch(/VAT amount with no VAT type/);
+    expect(classifyReceipt({ vatAmount: 12.5, vatType: 'vatable' }).problems).toEqual([]);
+    expect(classifyReceipt({ vatAmount: 0 }).problems).toEqual([]);
   });
 });

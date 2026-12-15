@@ -14,7 +14,7 @@
  *
  * A wipe voids the invoice through `voidInvoice` (which cascades its draft / posted expenses through the existing primitives), and only if the replay actor created it.
  */
-import { auditLogRepo, masterLinksRepo, apRepo, v1ReplayRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, masterLinksRepo, apRepo, expensesRepo, v1ReplayRepo, type Tx } from '@shareat/db';
 import { authorize } from '@shareat/auth';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { Actor } from '@shareat/auth';
@@ -24,13 +24,24 @@ import { recordInvoice, voidInvoice } from '../ap';
 import { uploadFile } from '../files';
 import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyReceipt } from '../../../etl/src/replay/v1-receipt-fields';
-import { VOIDED_IN_V1 } from './constants';
+import { SUB_CENTAVO_FLAG, VOIDED_IN_V1 } from './constants';
 import { preparePhoto } from './photo';
 import { accountLinkFor } from './sales-day';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 
 /** The v1 field the receipts are listed by (docs/plans/replay-v1-counts-2026-12-14.json, `receipts receiptDate`). */
 export const RECEIPT_DATE_FIELD = 'receiptDate';
+
+/**
+ * Proves, on ONE sample receipt of the store, that `receiptDate` is stored as text. The range query compares text bounds ('2026-12-01'..'2026-12-31'): against a Firestore Timestamp (or a number)
+ * it returns NOTHING, which would look like "no invoices that month" and report every cell green. Returns the plain sentence to refuse with, or null when the type is text (or cannot be sampled).
+ */
+export async function receiptDateTypeProblem(lister: V1Lister, v1StoreId: string): Promise<string | null> {
+  if (!lister.sampleFieldType) return null;
+  const type = await lister.sampleFieldType(`stores/${v1StoreId}/receipts`, RECEIPT_DATE_FIELD);
+  if (type === 'string' || type === 'empty') return null;
+  return `The old ERP stores the invoice date as a ${type === 'timestamp' ? 'timestamp' : type === 'number' ? 'number' : 'value that is not text'}, not as text, so asking it for a range of dates would find no invoices at all and look like an empty month. The supplier invoices were not read.`;
+}
 
 /** The v1 statuses the replay knows. Anything else refuses, so a new v1 state is never silently mapped. */
 const KNOWN_STATUSES: readonly string[] = ['', 'pending', 'verified', 'voided'];
@@ -40,6 +51,13 @@ function dateOf(doc: V1Doc): string {
   const norm = normaliseBusinessDate(raw);
   // A value that does not normalise is returned as typed: the harness's range check drops it if it is outside the range, and `land` refuses it "date is not a real date" if inside.
   return norm ?? (typeof raw === 'string' ? raw.trim() : '');
+}
+
+/** The v1 photo PATH only: a query string or fragment (a `?token=` download credential) is never stored in the audit row or the link. */
+export function photoPathOnly(ref: string | null): string | null {
+  if (ref === null) return null;
+  const cut = ref.search(/[?#]/);
+  return (cut === -1 ? ref : ref.slice(0, cut)).trim();
 }
 
 /** A v1 money value (a float) as v2 money, or null when it is not a finite number. */
@@ -93,7 +111,11 @@ export const supplierInvoiceKind: ReplayKind = {
 
   listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
     if (!lister.listByField) throw refuse('replay: the v1 reader cannot list documents by a field', 'The old ERP reader cannot list documents by a field, which supplier invoices need.');
-    return lister.listByField(`stores/${store.v1StoreId}/receipts`, RECEIPT_DATE_FIELD, from, to);
+    const listByField = lister.listByField.bind(lister);
+    return receiptDateTypeProblem(lister, store.v1StoreId).then((problem) => {
+      if (problem) throw refuse(`replay: receiptDate is not stored as text (${store.v1StoreId})`, problem);
+      return listByField(`stores/${store.v1StoreId}/receipts`, RECEIPT_DATE_FIELD, from, to);
+    });
   },
 
   v1Amount(doc) {
@@ -109,6 +131,7 @@ export const supplierInvoiceKind: ReplayKind = {
     const verdict = classifyReceipt(data);
     if (verdict.voided) return { refused: `${VOIDED_IN_V1}${verdict.voidReason ? ` (${verdict.voidReason})` : ''}: v2 keeps no live invoice for it` };
     if (verdict.unknown.length > 0) return { refused: `unknown v1 field ${verdict.unknown.join(', ')}` };
+    if (verdict.problems.length > 0) return { refused: verdict.problems[0]! };
     if (!KNOWN_STATUSES.includes(verdict.status)) return { refused: `unknown v1 status ${JSON.stringify(verdict.status)}` };
 
     const invoiceDate = normaliseBusinessDate(data[RECEIPT_DATE_FIELD]);
@@ -118,6 +141,7 @@ export const supplierInvoiceKind: ReplayKind = {
     if (text(dueRaw) !== null && !dueDate) return { refused: 'the due date is not a real date' };
     const total = moneyOf(data['totalAmount']);
     if (total === null || compare(total, ZERO) <= 0) return { refused: 'total must be greater than zero' };
+    const subCentavo = moneyFromLegacyFloat(data['totalAmount'] as number).rounded;
 
     const v1Supplier = text(data['supplierId']);
     const supplierName = text(data['supplierName']);
@@ -125,15 +149,11 @@ export const supplierInvoiceKind: ReplayKind = {
     if (!supplierLink) return { refused: `supplier ${supplierName ?? v1Supplier ?? '(none named)'} is not linked to a v2 supplier` };
 
     // The proof photo. Never a refusal unless an image cannot be shrunk under the ceiling.
+    const photoRef = photoPathOnly(verdict.photoRef); // the reader gets the full reference; only the path is ever stored
     const photo = await preparePhoto(ctx.photos, verdict.photoRef);
     if (photo.state === 'too_large') {
       return { refused: `photo too large to store (${photo.megabytes} MB)`, v1Checks: { 'gap.photo (too large)': `${photo.megabytes} MB` } };
     }
-    let receiptFileId: string | null = null;
-    if (photo.state === 'stored') {
-      receiptFileId = (await uploadFile(tx, actor, { purpose: 'receipt_photo', storeId: store.storeId, contentType: photo.contentType, bytes: photo.bytes })).fileId;
-    }
-
     const vatType = text(data['vatType']);
     const made = await recordInvoice(tx, actor, {
       storeId: store.storeId,
@@ -145,11 +165,17 @@ export const supplierInvoiceKind: ReplayKind = {
       deliveryFee: optionalMoney(data['deliveryFee']) ?? null,
       otherFees: optionalMoney(data['otherFees']) ?? null,
       notes: text(data['notes']),
-      receiptFileId,
+      receiptFileId: null,
       // `vatRate` and `vatExclusiveAmount` are never passed: v2 stores no rate and derives the exclusive figure (a contradicting one is refused).
       ...(vatType ? { vatType: vatType as 'vatable', vatAmount: optionalMoney(data['vatAmount']) ?? null } : {}),
       ...(typeof data['isOfficialReceipt'] === 'boolean' ? { isOfficialReceipt: data['isOfficialReceipt'] } : {}),
     });
+
+    // The photo is stored only AFTER the record was accepted, so a refused invoice leaves no bytes behind; it is attached in the same transaction, before any verification looks for it.
+    if (photo.state === 'stored') {
+      const stored = await uploadFile(tx, actor, { purpose: 'receipt_photo', storeId: store.storeId, contentType: photo.contentType, bytes: photo.bytes });
+      await apRepo.attachReceiptFile(tx, actor.orgId, made.id, stored.fileId);
+    }
 
     const replayVerified = (await verifyByReplay(tx, actor, { invoiceId: made.id, storeId: store.storeId, v1Status: verdict.status, photoStored: photo.state === 'stored', kept: verdict.kept, v1Path: doc.path })).verified;
     const invoice = await apRepo.getSupplierInvoiceById(tx, actor.orgId, made.id);
@@ -166,7 +192,7 @@ export const supplierInvoiceKind: ReplayKind = {
         v1Total: String(total),
         v2Total: invoice?.totalAmount ?? null,
         v1Kept: verdict.kept,
-        photo: photo.state === 'stored' ? { state: 'stored', ref: verdict.photoRef, sha256: photo.sha256, v1Bytes: photo.originalBytes, v2Bytes: photo.bytes.length } : { state: photo.state, ref: verdict.photoRef },
+        photo: photo.state === 'stored' ? { state: 'stored', ref: photoRef, sha256: photo.sha256, v1Bytes: photo.originalBytes, v2Bytes: photo.bytes.length } : { state: photo.state, ref: photoRef },
         verifiedInV1: verdict.status === 'verified',
         replayVerified,
       },
@@ -175,8 +201,8 @@ export const supplierInvoiceKind: ReplayKind = {
 
     const photoCheck =
       photo.state === 'stored'
-        ? { state: 'stored', ref: verdict.photoRef, sha256: photo.sha256, v1Bytes: photo.originalBytes, v2Bytes: photo.bytes.length }
-        : { state: photo.state === 'none' ? 'missing' : photo.state, ref: verdict.photoRef };
+        ? { state: 'stored', ref: photoRef, sha256: photo.sha256, v1Bytes: photo.originalBytes, v2Bytes: photo.bytes.length }
+        : { state: photo.state === 'none' ? 'missing' : photo.state, ref: photoRef };
     return {
       v2Table: 'supplier_invoices',
       v2Id: made.id,
@@ -185,6 +211,7 @@ export const supplierInvoiceKind: ReplayKind = {
         ...(verdict.status === 'verified' ? { v1Status: 'verified' } : {}),
         ...(replayVerified ? { replayVerified: true } : {}),
         photo: photoCheck,
+        ...(subCentavo ? { [SUB_CENTAVO_FLAG]: true } : {}),
         ...(made.duplicateWarning ? { duplicateWarning: made.duplicateWarning } : {}),
       },
     };
@@ -198,8 +225,14 @@ export const supplierInvoiceKind: ReplayKind = {
     if (link.v2Table !== 'supplier_invoices' || !link.v2Id) return { blocked: 'the link does not name a supplier invoice' };
     const invoice = await apRepo.getSupplierInvoiceById(tx, actor.orgId, link.v2Id);
     if (!invoice || invoice.status === 'voided') return 'wiped'; // nothing left to take back
-    // The one safety rule of a wipe: only what the replay itself made.
+    // The one safety rule of a wipe: only what the replay itself made, and only while no person has built on it.
     if (invoice.createdBy !== actor.personId) return { blocked: 'that supplier invoice was not created by the replay, so it is left alone' };
+    const replayVerified = invoice.status === 'verified' && invoice.verifiedBy === actor.personId;
+    if (invoice.status !== 'pending' && !replayVerified) return { blocked: `that supplier invoice is ${invoice.status} (a person acted on it after the replay), so it is left alone` };
+    for (const e of await apRepo.liveExpensesForInvoice(tx, actor.orgId, invoice.id)) {
+      const row = await expensesRepo.getExpenseById(tx, actor.orgId, e.id);
+      if (!row || row.createdBy !== actor.personId) return { blocked: 'an expense a person recorded on that supplier invoice is still live, so the invoice is left alone' };
+    }
     try {
       await voidInvoice(tx, actor, { invoiceId: invoice.id, reason: `Withdrawn by the v1 replay wipe (run ${runId})` });
     } catch (e) {
