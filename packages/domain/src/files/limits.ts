@@ -26,6 +26,8 @@ export const LIMIT_PURPOSES = [
   'staff_deduction_agreement',
   // T-659 S1 (migration 0299): the selfie taken at a face clock-in.
   'punch_photo',
+  // T-727 (migration 0324): the image of a diner app promo banner.
+  'diner_banner',
 ] as const;
 export type LimitPurpose = (typeof LIMIT_PURPOSES)[number];
 
@@ -55,6 +57,8 @@ export const PURPOSE_LIMITS: Record<LimitPurpose, { readonly types: readonly str
   staff_deduction_agreement: { types: ['application/pdf', 'image/jpeg', 'image/png'], maxBytes: 8 * 1024 * 1024 },
   // T-659 S1. A 480 px JPEG from the clock tablet (the device resizes to <= 100 KB; the app-wide 1 MB ceiling applies on top).
   punch_photo: { types: ['image/jpeg'], maxBytes: 1024 * 1024 },
+  // T-727. A promo banner image (the app-wide 1 MB image ceiling applies on top).
+  diner_banner: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 1024 * 1024 },
 };
 
 /**

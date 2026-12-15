@@ -8,7 +8,7 @@
  */
 import { createHash } from 'node:crypto';
 import { can, type Actor } from '@shareat/auth';
-import { accessRepo, organizationsRepo, posV1Repo, posV2Repo, RefusalError, storesRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import { accessRepo, organizationsRepo, posStoreSetupRepo, posV1Repo, posV2Repo, RefusalError, storesRepo, withOrgPrincipal, type Tx } from '@shareat/db';
 import { canonicalJson } from '../menu/project';
 import { loadStoreMenu } from '../menu/load-store-menu';
 import { refuse } from '../shared/refusal';
@@ -37,7 +37,7 @@ export interface PosSnapshot {
     tenders: { id: string; name: string; kind: string }[];
     discountPresets: { id: string; name: string; valueType: string; value: string }[];
     /** T-627: the store's active charges (leftover, an extra griller), for the till's Add charge list. An older cached snapshot lacks it. */
-    chargePresets: { id: string; name: string; amount: string; perUnit: boolean }[];
+    chargePresets: { id: string; name: string; amount: string; perUnit: boolean; isGriller?: true }[];
     /** T-628: the store's reservations that still matter (booked, seated, and cancelled / no-show ones whose money is not settled) with the deposit held on each, so the tablet can list, seat and apply them offline. An older cached snapshot lacks it. */
     reservations: ReservationView[];
     rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number; businessDayStartHour: number; tableWarnMinutes: number; /** T-558: display hint only (centavos); the tablet never enforces it. */ saleVarianceToleranceCentavos: number; /** T-576: the tablet asks for a manager PIN on a line cancel / line discount when true. */ requirePinLineActions: boolean; /** T-621: unsent offline sales (centavos) at or above which the till warns; display only. */ offlineUnsentWarnCentavos: number; /** T-621: whole hours offline between automatic offline X-slips. */ offlineXSlipHours: number; /** T-670: the most of one side a refill request may ask for (pos.refill_side_max). */ refillSideMax: number };
@@ -82,7 +82,11 @@ export async function buildPosSnapshot(tx: Tx, input: { pairing: PosPairing }, d
     stands: (await posV2Repo.listActiveStands(tx, orgId, storeId)).map((s) => ({ id: s.id, number: s.number, name: s.name })),
     tenders: (await posV1Repo.listTendersByStore(tx, orgId, storeId)).filter((t) => t.isActive).map((t) => ({ id: t.id, name: t.name, kind: t.kind })),
     discountPresets: (await posV2Repo.listActivePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, valueType: p.valueType, value: p.value })),
-    chargePresets: (await posV2Repo.listActiveChargePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, amount: p.amount, perUnit: p.perUnit })),
+    // T-727: the griller charge carries `isGriller: true` (the key is absent on every other charge, so a snapshot without a griller is byte-for-byte what it was).
+    chargePresets: await (async () => {
+      const grillerIds = new Set((await posStoreSetupRepo.listChargeOptions(tx, orgId)).filter((o) => o.isGriller && o.status === 'active').map((o) => o.id));
+      return (await posV2Repo.listActiveChargePresets(tx, orgId, storeId)).map((p) => ({ id: p.id, name: p.name, amount: p.amount, perUnit: p.perUnit, ...(grillerIds.has(p.chargeOptionId) ? { isGriller: true } : {}) }));
+    })(),
     reservations: await listReservationsForTablet(tx, orgId, storeId, deps?.now ? deps.now() : new Date()),
     rules: {
       vatPercentBasisPoints: Number(rules.vatPercentBasisPoints),

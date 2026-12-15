@@ -70,6 +70,8 @@ const PURPOSE_CAPABILITY: Record<FilePurpose, Parameters<typeof authorize>[2]> =
   staff_deduction_agreement: 'run_payroll',
   // T-659 S1. Governs UPLOAD only (the clock terminal's own write path, S2). ⛔ READING a punch_photo never goes through this map: it is guarded (see `readFileUrl`'s punch_photo branch).
   punch_photo: 'manage_attendance',
+  // T-727. Governs UPLOAD and a staff READ of a banner image (store scope). The diner app never reads it through here: it gets a signed link from `loadDinerBanners`.
+  diner_banner: 'manage_customer_app',
 };
 
 const EXTENSIONS: Record<string, string> = {
