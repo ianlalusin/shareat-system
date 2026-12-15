@@ -28,7 +28,7 @@ const variant = (n: string, store: Offer, slots: { daypartId: string; store: Off
 });
 const item = (idv: string, name: string, itemType: Item['itemType'], sortOrder: number, v: Variant, o: Partial<Item> = {}): Item => ({
   id: idv, categoryId: itemType === 'package' ? IDS.catPackages : itemType === 'refill' ? IDS.catRefills : IDS.catGrill, name, description: null, itemType,
-  soldALaCarte: itemType === 'a_la_carte', soldInPackageSession: false, dinerOrderable: true, sortOrder, variants: [v], stationId: null, ...o,
+  soldALaCarte: itemType === 'a_la_carte', soldInPackageSession: itemType === 'a_la_carte', dinerOrderable: true, sortOrder, variants: [v], stationId: null, ...o,
 });
 
 export const DAYPARTED_MENU: StoreMenuV2 = {

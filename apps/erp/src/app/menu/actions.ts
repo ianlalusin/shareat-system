@@ -13,7 +13,8 @@ import type { MenuItemType } from '@shareat/db/schema';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { menuErrorMessage, opt, requireId, str, withOrgPrincipal } from './lib';
+import { refuse } from '@shareat/db';
+import { isUuid, menuErrorMessage, opt, requireId, str, withOrgPrincipal } from './lib';
 import { MENU_CATEGORY } from './typed-forms';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
@@ -122,6 +123,7 @@ export async function addItemsToCategoryAction(fd: FormData): Promise<void> {
   try {
     const categoryId = requireId(fd, 'categoryId', 'Choose a category.');
     const itemIds = fd.getAll('itemId').filter((v): v is string => typeof v === 'string' && v !== '');
+    if (!itemIds.every(isUuid)) throw refuse('menu form: an itemId is not an id.', 'Reload the page and try again.');
     moved = (await withOrgPrincipal(actor.orgId, (tx) => moveMenuItemsToCategory(actor, { categoryId, itemIds }, tx))).moved;
   } catch (err) {
     return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err) });

@@ -12,7 +12,7 @@ const offer = (variantId: string, withdrawn: boolean) => ({
   withdrawn, pricingMode: 'fixed' as const, amount: withdrawn ? null : '100.00', bundleHeads: null, extraHeadAmount: null, markupPercent: null, fixedMarkupAmount: null,
 });
 const item = (id: string, name: string, sortOrder: number) => ({
-  id, categoryId: 'c1', name, description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder, status: 'active',
+  id, categoryId: 'c1', name, description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder, status: 'active',
 });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const snap = (): any => ({

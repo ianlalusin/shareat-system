@@ -26,8 +26,8 @@ const MENU = {
   notOnPos: [],
   categories: [{ id: 'c1', name: 'Mains', parentId: null, sortOrder: 0 }],
   items: [
-    { id: 'pork', categoryId: 'c1', name: 'Pork belly', description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder: 0, stationId: null, variants: [variant('pork-s', 'Small', true), variant('pork-l', 'Large', false)] },
-    { id: 'cola', categoryId: 'c1', name: 'Cola', description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder: 1, stationId: null, variants: [variant('cola-v', null, true)] },
+    { id: 'pork', categoryId: 'c1', name: 'Pork belly', description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder: 0, stationId: null, variants: [variant('pork-s', 'Small', true), variant('pork-l', 'Large', false)] },
+    { id: 'cola', categoryId: 'c1', name: 'Cola', description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder: 1, stationId: null, variants: [variant('cola-v', null, true)] },
   ],
 } as unknown as StoreMenuV2;
 const ctx = { packageOpen: false, at: new Date('2026-11-29T05:00:00Z') };
@@ -213,7 +213,7 @@ describe('the refill pill greys only what the server would refuse', () => {
       ...MENU,
       items: [
         ...MENU.items,
-        { id: 'rice', categoryId: 'c1', name: 'Rice refill', description: null, itemType: 'refill', soldALaCarte: false, soldInPackageSession: true, dinerOrderable: false, sortOrder: 2, stationId: null, variants: [variant('rice-s', 'Small', true), variant('rice-l', 'Large', false)] },
+        { id: 'rice', categoryId: 'c1', name: 'Rice refill', description: null, itemType: 'refill', soldALaCarte: false, soldInPackageSession: false, dinerOrderable: false, sortOrder: 2, stationId: null, variants: [variant('rice-s', 'Small', true), variant('rice-l', 'Large', false)] },
         { id: 'pkg', categoryId: 'c1', name: 'Unli', description: null, itemType: 'package', soldALaCarte: false, soldInPackageSession: false, dinerOrderable: false, sortOrder: 3, stationId: null, variants: [{ ...variant('pkg-v', null, true), refillItemIds: ['rice'] }] },
       ],
     } as unknown as StoreMenuV2;

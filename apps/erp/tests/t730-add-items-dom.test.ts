@@ -49,7 +49,14 @@ const ITEMS: MovableItem[] = [
   { id: 'i-rice', name: 'Extra rice', categoryId: 'c-add', categoryName: 'Add-ons' },
   { id: 'i-tea', name: 'Iced tea', categoryId: 'c-add', categoryName: 'Add-ons' },
 ];
-const page = () => h(AddItemsHost, { categories: CATS, items: ITEMS, tab: 'categories', store: 'store-1' }, h(AddItemsButton, { categoryId: 'c-drinks', name: 'Drinks' }), h(AddItemsButton, { categoryId: 'c-grill', name: 'Grill' }));
+const page = () =>
+  h(AddItemsHost, {
+    categories: CATS,
+    items: ITEMS,
+    tab: 'categories',
+    store: 'store-1',
+    children: [h(AddItemsButton, { key: 'd', categoryId: 'c-drinks', name: 'Drinks' }), h(AddItemsButton, { key: 'g', categoryId: 'c-grill', name: 'Grill' })],
+  });
 const openFor = async (host: HTMLElement, name: string) => click(host.querySelector(`button[aria-label="Add items to ${name}"]`));
 const rowsIn = (host: ParentNode) => [...host.querySelectorAll('ul[aria-label="Items to move"] li')].map((l) => text(l));
 const search = async (host: ParentNode, q: string) =>
