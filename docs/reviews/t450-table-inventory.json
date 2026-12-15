@@ -438,6 +438,18 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/settings/customer-app/BannersSection.tsx",
+    "headerless": 0,
+    "sharedTables": 1,
+    "tables": 0
+  },
+  {
+    "file": "apps/erp/src/app/settings/customer-app/TableCodesSection.tsx",
+    "headerless": 0,
+    "sharedTables": 1,
+    "tables": 0
+  },
+  {
     "file": "apps/erp/src/app/settings/face-clock/page.tsx",
     "headerless": 0,
     "sharedTables": 2,

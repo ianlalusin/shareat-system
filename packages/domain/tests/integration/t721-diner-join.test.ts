@@ -34,6 +34,7 @@ async function setRule(f: Fx, key: string, value: string): Promise<void> {
 }
 async function appOn(f: Fx, hours?: string): Promise<void> {
   await setRule(f, 'customer.app_enabled', '1');
+  await sql`update pos_stores set diner_app_enabled = true where org_id = ${f.orgId} and store_id = ${f.storeId}`; // T-727: the store's own switch defaults off
   if (hours) await setRule(f, 'customer.join_code_hours', hours);
 }
 async function openTable(f: Fx, heads = 2): Promise<string> {

@@ -27,7 +27,7 @@ import {
   type JoinLinkDeps,
 } from '../../src/diner';
 import { DINER_BANNER_SIGNED_SECONDS } from '../../src/diner/banners';
-import { updateChargeOption, createChargeOption } from '../../src/pos/charge-options';
+import { updateChargeOption, createChargeOption, setChargeOptionStatus } from '../../src/pos/charge-options';
 import { openStand } from '../../src/pos';
 import { asOrg, closeAll, fixture, makeStaff, newStand, nowIso, sql, uuid, type Fx } from './_fixtures/t525-pos';
 
@@ -64,7 +64,7 @@ const nobody = async (f: Fx, name = 'No Customer App') => ({ orgId: f.orgId, per
 async function imageOf(f: Fx, store: string = f.storeId, purpose = 'diner_banner'): Promise<string> {
   const [r] = await sql<{ id: string }[]>`
     insert into stored_files (org_id, store_id, purpose, storage_path, content_type, byte_size, checksum, uploaded_by)
-    values (${f.orgId}, ${store}, ${purpose}, ${`t727/${uuid()}.png`}, 'image/png', 1000, ${uuid()}, ${f.adminId}) returning id`;
+    values (${f.orgId}, ${store}, ${purpose}, ${`orgs/${f.orgId}/t727/${uuid()}.png`}, 'image/png', 1000, ${uuid()}, ${f.adminId}) returning id`;
   return r!.id;
 }
 const addBanner = async (f: Fx, o: Record<string, unknown> = {}) =>
@@ -127,10 +127,15 @@ describe('T-727 rule 3 - the one griller charge', () => {
     const mk = async (name: string) => (await asOrg(f.orgId, (tx) => createChargeOption(tx, f.admin, { name, amount: '150.00', perUnit: false }))) as unknown as { id: string };
     const a = await mk('Griller A');
     const b = await mk('Griller B');
-    await asOrg(f.orgId, (tx) => updateChargeOption(tx, f.admin, { id: a.id, isGriller: true } as never));
-    expect(await refusalOf(asOrg(f.orgId, (tx) => updateChargeOption(tx, f.admin, { id: b.id, isGriller: true } as never)))).toMatch(/already the griller charge/);
+    const mark = (id: string) => asOrg(f.orgId, (tx) => updateChargeOption(tx, f.admin, { chargeOptionId: id, amount: '150.00', isGriller: true }));
+    await mark(a.id);
+    expect(await refusalOf(mark(b.id))).toMatch(/already the griller charge/);
     const [n] = await sql<{ n: number }[]>`select count(*)::int n from charge_options where org_id = ${f.orgId} and is_griller and status = 'active'`;
     expect(n!.n).toBe(1);
+    await asOrg(f.orgId, (tx) => setChargeOptionStatus(tx, f.admin, { chargeOptionId: a.id, status: 'retired' }));
+    await mark(b.id);
+    const [m] = await sql<{ n: number }[]>`select count(*)::int n from charge_options where org_id = ${f.orgId} and is_griller and status = 'active'`;
+    expect(m!.n).toBe(1);
   });
 });
 

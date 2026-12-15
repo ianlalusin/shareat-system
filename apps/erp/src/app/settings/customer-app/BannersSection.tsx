@@ -1,5 +1,6 @@
 import { EditableRecord } from '@/components/forms';
 import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
+import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import type { typedFor } from '@/lib/keep-typing';
 import { createBannerAction, deactivateBannerAction, updateBannerAction } from './actions';
@@ -71,8 +72,7 @@ export function BannersSection({ storeId, banners, typedOf }: { storeId: string;
             {banners.map((b) => (
               <tr key={b.id} data-banner>
                 <Td>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- the brokered read redirects to a short-lived signed link */}
-                  <img src={`/files/${b.storedFileId}`} alt="Banner image" loading="lazy" className="h-11 w-20 rounded object-cover" />
+                  <PhotoThumb purpose="diner_banner" label="Banner image" existing={{ fileId: b.storedFileId, kind: 'image' }} size="sm" />
                 </Td>
                 <Td>{b.clickBehavior === 'link' ? `${CLICK_LABEL.link}: ${b.linkUrl ?? ''}` : CLICK_LABEL.close}</Td>
                 <Td>{b.active ? <Badge tone="success" label="Shown" /> : <Badge tone="closed" label="Hidden" />}</Td>
