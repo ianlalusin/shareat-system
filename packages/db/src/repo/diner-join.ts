@@ -173,15 +173,19 @@ export interface DinerStoreRow {
   readonly name: string;
   /** `pos_stores.mode`; undefined when the store has no POS row (treated as off). */
   readonly posMode: string | undefined;
+  /** T-727: `pos_stores.diner_app_enabled`, the STORE's own switch (false when the store has no POS row). */
+  readonly dinerAppEnabled: boolean;
 }
 
 export async function getStoreForDiner(tx: Tx, orgId: string, storeId: string): Promise<DinerStoreRow | undefined> {
   const [r] = rowsOf(
     await tx.execute(sql`
-      select s.name, p.mode as pos_mode from stores s left join pos_stores p on p.store_id = s.id and p.org_id = s.org_id
+      select s.name, p.mode as pos_mode, p.diner_app_enabled as app_on from stores s left join pos_stores p on p.store_id = s.id and p.org_id = s.org_id
        where s.org_id = ${orgId} and s.id = ${storeId} limit 1`),
   );
-  return r ? { name: String(r.name), posMode: r.pos_mode === null || r.pos_mode === undefined ? undefined : String(r.pos_mode) } : undefined;
+  return r
+    ? { name: String(r.name), posMode: r.pos_mode === null || r.pos_mode === undefined ? undefined : String(r.pos_mode), dinerAppEnabled: r.app_on === true }
+    : undefined;
 }
 
 export async function getStandForDiner(tx: Tx, orgId: string, storeId: string, standId: string): Promise<{ number: number; name: string | null } | undefined> {
@@ -252,4 +256,63 @@ export async function findLiveCodeOfSessionById(tx: Tx, orgId: string, sessionId
        where c.org_id = ${orgId} and c.session_id = ${sessionId} and c.ended_at is null limit 1`),
   );
   return r ? tableOf(r) : undefined;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+// STAFF (shareat_app), T-727: the ERP "Table codes" page
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+export interface LiveCodeListRow {
+  readonly id: string;
+  readonly sessionId: string;
+  readonly standId: string | null;
+  readonly tableNumber: number | null;
+  readonly tableName: string | null;
+  readonly code: string;
+  readonly version: number;
+  readonly issuedByName: string | null;
+  readonly issuedAt: Date;
+  readonly expiresAt: Date;
+  /** Phones that joined under this code's version and are not signed out. */
+  readonly phones: number;
+}
+
+/** The store's LIVE codes (not ended, table still open), newest first, with how many phones are joined. Reads staff columns, so it runs as `shareat_app`. */
+export async function listLiveCodesForStore(tx: Tx, orgId: string, storeId: string): Promise<LiveCodeListRow[]> {
+  const rows = rowsOf(
+    await tx.execute(sql`
+      select c.id, c.session_id, s.stand_id, st.number as stand_number, st.name as stand_name, c.code, c.version,
+             p.display_name as issued_by_name, c.issued_at, c.expires_at,
+             (select count(*)::int from diner_participants d
+               where d.org_id = c.org_id and d.session_id = c.session_id and d.join_version = c.version and d.revoked_at is null) as phones
+        from diner_join_codes c
+        join table_sessions s on s.store_id = c.store_id and s.id = c.session_id
+        left join pos_stands st on st.org_id = c.org_id and st.store_id = c.store_id and st.id = s.stand_id
+        left join persons p on p.org_id = c.org_id and p.id = c.issued_by
+       where c.org_id = ${orgId} and c.store_id = ${storeId} and c.ended_at is null and c.expires_at > now() and s.status = 'open'
+       order by c.issued_at desc, c.id desc`),
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    sessionId: String(r.session_id),
+    standId: r.stand_id === null ? null : String(r.stand_id),
+    tableNumber: r.stand_number === null ? null : Number(r.stand_number),
+    tableName: r.stand_name === null ? null : String(r.stand_name),
+    code: String(r.code),
+    version: Number(r.version),
+    issuedByName: r.issued_by_name === null ? null : String(r.issued_by_name),
+    issuedAt: new Date(r.issued_at as string | Date),
+    expiresAt: new Date(r.expires_at as string | Date),
+    phones: Number(r.phones),
+  }));
+}
+
+/** One LIVE code of the store by id, locked for the change (End code), or undefined. */
+export async function getLiveCodeForStoreById(tx: Tx, orgId: string, storeId: string, codeId: string): Promise<LiveCodeRow | undefined> {
+  const [r] = rowsOf(
+    await tx.execute(sql`
+      select id, org_id, store_id, session_id, code, version, expires_at, (expires_at > now()) as in_life
+        from diner_join_codes where org_id = ${orgId} and store_id = ${storeId} and id = ${codeId} and ended_at is null for update`),
+  );
+  return r ? liveCodeOf(r) : undefined;
 }

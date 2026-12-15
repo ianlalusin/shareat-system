@@ -186,6 +186,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/social',
   '/settings/attendance',
   '/settings/business-rules',
+  '/settings/customer-app', // T-727
   '/settings/expense-categories',
   '/settings/face-clock',
   '/settings/organization',

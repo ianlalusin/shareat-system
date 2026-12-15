@@ -7,3 +7,8 @@ export { issueDinerJoinCode, reissueDinerJoinCode, joinUrlForSeat, readCustomerR
 export type { IssuedDinerCode, DinerCodeInput } from './issue';
 export { joinTableByCode, joinTableByQr, checkDinerParticipant, cleanCode } from './join';
 export type { JoinedTable, JoinWho } from './join';
+export { setStoreDinerApp, listDinerCodes, endDinerJoinCode } from './admin';
+export { orgDinerAppOn } from './switches';
+export type { DinerCodeView } from './admin';
+export { createDinerBanner, updateDinerBanner, deactivateDinerBanner, loadDinerBanners, DINER_BANNER_LINK_MAX } from './banners';
+export type { DinerBannerView } from './banners';

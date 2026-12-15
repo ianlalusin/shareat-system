@@ -8,12 +8,11 @@
  * Admission takes one advisory lock per table, so two phones cannot both take the last seat.
  */
 import { dinerJoinRepo, type Tx } from '@shareat/db';
-import { toBusinessDate } from '@shareat/core/datetime';
-import { loadRuleBook } from '../business-rules/rules';
 import { standLabel } from '../pos/stand-label';
 import { billedHeads } from '../pos/shared';
 import { DINER_CODE_SHAPE } from './constants';
 import { dinerRefusal } from './refusal';
+import { dinerAppOnForStore } from './switches';
 import type { JoinTokenPayload } from './qr';
 
 export interface JoinedTable {
@@ -36,8 +35,6 @@ export interface JoinWho {
   readonly ipHash: string;
 }
 
-const POS_ON = new Set(['test', 'live']);
-
 /** The text a diner typed, as a code: trimmed, upper-cased; null when it cannot be one (so it is never looked up). */
 export function cleanCode(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -45,14 +42,9 @@ export function cleanCode(raw: unknown): string | null {
   return DINER_CODE_SHAPE.test(t) ? t : null;
 }
 
-async function appIsOn(tx: Tx, orgId: string): Promise<boolean> {
-  const book = await loadRuleBook(tx, orgId, ['customer.app_enabled']);
-  return book.valueOn('customer.app_enabled', toBusinessDate()).flag();
-}
-
 async function admit(tx: Tx, who: JoinWho, row: dinerJoinRepo.TableOfCode): Promise<JoinedTable> {
   const store = await dinerJoinRepo.getStoreForDiner(tx, who.orgId, row.storeId);
-  if (!store || !POS_ON.has(store.posMode ?? 'off') || !(await appIsOn(tx, who.orgId))) throw dinerRefusal('DINER_OFF', 'customer app or pos switch off');
+  if (!store || !(await dinerAppOnForStore(tx, who.orgId, store))) throw dinerRefusal('DINER_OFF', 'customer app, store switch or pos switch off');
   if (row.sessionStatus !== 'open' || row.sessionMode !== 'dine_in' || row.standId === null || !row.inLife) throw dinerRefusal('DINER_ENDED', 'table closed or code expired');
 
   await dinerJoinRepo.lockSessionJoin(tx, row.sessionId);
@@ -98,7 +90,7 @@ export async function checkDinerParticipant(tx: Tx, a: { orgId: string; sessionI
   const row = await dinerJoinRepo.findLiveCodeOfSessionById(tx, a.orgId, a.sessionId);
   if (!row || row.version !== a.version || !row.inLife || row.sessionStatus !== 'open' || row.sessionMode !== 'dine_in' || row.standId === null) throw dinerRefusal('DINER_ENDED', 'code ended');
   const store = await dinerJoinRepo.getStoreForDiner(tx, a.orgId, row.storeId);
-  if (!store || !POS_ON.has(store.posMode ?? 'off') || !(await appIsOn(tx, a.orgId))) throw dinerRefusal('DINER_OFF', 'customer app or pos switch off');
+  if (!store || !(await dinerAppOnForStore(tx, a.orgId, store))) throw dinerRefusal('DINER_OFF', 'customer app, store switch or pos switch off');
   const stand = await dinerJoinRepo.getStandForDiner(tx, a.orgId, row.storeId, row.standId);
   return { storeId: row.storeId, storeName: store.name, tableLabel: standLabel({ number: stand?.number, name: stand?.name }) };
 }

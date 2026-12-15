@@ -95,3 +95,11 @@ export async function setMaxCashierSessions(tx: Tx, orgId: string, storeId: stri
     .set({ maxCashierSessions: set.limit, changedBy: set.changedBy, changedAt: sql`now()`, stateVersion: sql`${posStores.stateVersion} + 1` })
     .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
 }
+
+/** T-727 (migration 0324): the STORE's diner-app switch. The caller has locked the row via ensureOffRow; the tablet does not poll this, so state_version is left alone. */
+export async function setDinerAppEnabled(tx: Tx, orgId: string, storeId: string, set: { enabled: boolean; changedBy: string }): Promise<void> {
+  await tx
+    .update(posStores)
+    .set({ dinerAppEnabled: set.enabled, changedBy: set.changedBy, changedAt: sql`now()` })
+    .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
+}

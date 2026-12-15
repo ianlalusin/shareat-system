@@ -371,6 +371,8 @@ export type Capability =
   | 'manage_licensee_agreements'
   /** T-725. Run, look at and wipe the v1 -> v2 replay (`/replay`). Super admin and admin BY ROLE only (see `ROLE_ONLY_CAPABILITIES`): the replay writes real documents as a system actor. */
   | 'run_legacy_replay'
+  /** T-727. Run the diner app's controls for a store: its on/off switch, promo banners and live table codes (`/settings/customer-app`). Super admin and admin by role; an area manager gets it by position grant. */
+  | 'manage_customer_app'
   /** T-502 S2 (R2): approve or reject an item REQUEST. Admin yes, manager no, cashier no. ROLE ONLY and out of the adminless-manager fallback (R3). `approve_item` (create, merge, rename, unit, variant) stays super-admin. */
   | 'approve_item_request';
 
@@ -514,6 +516,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'approve_item_request',
   'manage_licensee_agreements',
   'run_legacy_replay',
+  'manage_customer_app',
 ];
 
 // -----------------------------------------------------------------------------------------
@@ -741,6 +744,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   view_franchise_access_log: 'org',
   manage_licensee_agreements: 'org',
   run_legacy_replay: 'org',
+  manage_customer_app: 'store', // T-727
   // T-502 S2: the item list is org-wide.
   approve_item_request: 'org',
 };
@@ -919,6 +923,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   manage_business_rules: 'admin',
   manage_ai_hub: 'admin', // T-640
   run_legacy_replay: 'admin', // T-725
+  manage_customer_app: 'admin', // T-727
   use_ask_erp: 'books', // T-641
   manage_social_channels: 'admin', // T-654
   reply_social_messages: 'customers', // T-654
@@ -1258,6 +1263,8 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   manage_licensee_agreements: { super_admin: true, admin: true, manager: false, staff: false },
   // T-725: the v1 replay and its wipe. Matrix-held, so no backfill; the page and every domain entry gate on it.
   run_legacy_replay: { super_admin: true, admin: true, manager: false, staff: false },
+  // T-727: the diner app's store switch, banners and table codes. Admin yes, manager no (an area manager is given it by position, Access defaults).
+  manage_customer_app: { super_admin: true, admin: true, manager: false, staff: false },
   // T-502 S2 (R2, R3; Ian 31 Oct, 2A): any admin decides an item request. ROLE ONLY - the matrix is the only way to hold it, so it is never in the adminless-manager fallback.
   approve_item_request: { super_admin: true, admin: true, manager: false, staff: false },
 };
@@ -1500,6 +1507,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   view_franchise_access_log: 'view who looked at your franchise data',
   manage_licensee_agreements: 'set a licensee percentage and prepare its monthly fee',
   run_legacy_replay: 'replay the old system into v2, check the match and wipe it',
+  manage_customer_app: "run a store's customer app: switch, banners and table codes",
 };
 
 function humanise(value: string): string {

@@ -122,6 +122,8 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/payroll/statutory-payments/[id]/page.tsx', // T-193 S5: the payment's own lines, no row destination
   'app/payroll/thirteenth-month/page.tsx',
   'app/sales-days/[id]/page.tsx',
+  'app/settings/customer-app/BannersSection.tsx', // T-727: each banner row has its own Edit and Delete; no record page to open
+  'app/settings/customer-app/TableCodesSection.tsx', // T-727: each live code row has its own End code button; no record page to open
   'app/settings/face-clock/page.tsx', // T-659 S3: a clock-mode switch per store and a read-only weekly trial table; no row opens a record
   'app/settings/pos-link/page.tsx',
   'app/till/page.tsx',

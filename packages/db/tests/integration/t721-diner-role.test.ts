@@ -41,7 +41,7 @@ describe('T-721 shareat_diner', () => {
     const tables = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     expect(tables.map((r) => `${r.t}:${r.p}`)).toEqual(['diner_join_codes:SELECT', 'diner_participants:INSERT', 'diner_participants:SELECT']);
     expect(got['stores:SELECT']).toEqual(['code', 'id', 'name', 'org_id']);
-    expect(got['pos_stores:SELECT']).toEqual(['id', 'mode', 'org_id', 'store_id']);
+    expect(got['pos_stores:SELECT']).toEqual(['diner_app_enabled', 'id', 'mode', 'org_id', 'store_id']); // T-727: the store's own diner switch
     expect(got['table_sessions:SELECT']).toEqual(['heads_cashier', 'heads_server', 'id', 'mode', 'org_id', 'stand_id', 'status', 'store_id']);
     expect(got['pos_stands:SELECT']).toEqual(['id', 'name', 'number', 'org_id', 'store_id']);
     expect(got['business_rule_values:SELECT']).toEqual(['created_at', 'effective_from', 'id', 'key', 'org_id', 'value']);

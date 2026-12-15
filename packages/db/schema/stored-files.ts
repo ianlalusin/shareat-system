@@ -56,6 +56,8 @@ export const FILE_PURPOSES = [
   'staff_deduction_agreement',
   // T-659 S1 (migration 0299): the selfie taken at a face clock-in. Guarded: read only through its own audited rule (S3), never the shared one.
   'punch_photo',
+  // T-727 (migration 0324): the image of a diner app promo banner. Read by staff through the shared rule; the diner app gets it only as a short-lived signed link from a server function.
+  'diner_banner',
 ] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
