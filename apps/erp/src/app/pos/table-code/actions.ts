@@ -42,7 +42,7 @@ async function run(input: { storeId: string; sessionId: string }, reissue: boole
     );
     return { ok: true, view: viewOf(r), ...('signedOut' in r ? { signedOut: Number(r.signedOut) } : {}) };
   } catch (err) {
-    return { ok: false, error: actionErrorMessage(err, 'run') };
+    return { ok: false, error: actionErrorMessage(err, reissue ? 'newTableCodeAction' : 'tableCodeAction') };
   }
 }
 

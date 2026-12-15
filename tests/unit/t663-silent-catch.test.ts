@@ -2,7 +2,7 @@
  * T-663 R4 + R5, the server half of "stop blaming the internet":
  *  - R4: every exported Server Action in `apps/erp/src/app/pos/**\/actions.ts` ends in the house pattern (`try { ... } catch (err) { return { ok: false, error: actionErrorMessage(err, name) } }`),
  *    directly or through a file-local wrapper that does (Lobby's `atStore`, Table code's `run`). An action that can THROW past its own catch (a store lookup, a pairing read) is the real cause behind
- *    the client's "something went wrong" sentence. Baseline 0. The same check over the other `app/**\/actions.ts` is a ratchet: it only counts an action with no `catch` at all.
+ *    the client's "something went wrong" sentence. Baseline 0. The other `app/**\/actions.ts` must each have a `catch`, or be on a named list (result type with no error arm).
  *  - R5: no silent catch. An empty `catch {}` (or one holding only a comment) in `packages/*\/src` or an `actions.ts` is refused unless it is on the named allow-list (at most 5, each with its reason);
  *    the rest is a ratchet that only goes down.
  * Each case names the mutant it kills.
@@ -17,8 +17,14 @@ const POS = join(ROOT, 'apps/erp/src/app/pos');
 const APP = join(ROOT, 'apps/erp/src/app');
 
 /** Ratchets: lower these when a number drops; never raise one. */
-const NON_POS_ACTIONS_WITHOUT_CATCH_BASELINE = 3;
 const SILENT_CATCH_BASELINE = 4;
+
+/** Other ERP actions allowed to have no `catch`: their result type has no error arm. Named, each with its reason. */
+const NO_CATCH_ALLOWED: readonly { action: string; why: string }[] = [
+  { action: 'apps/erp/src/app/ap/actions.ts: checkInvoiceNumberAction', why: 'a live lookup typed { matches }: no error arm; the field shows nothing when the call fails' },
+  { action: 'apps/erp/src/app/items/actions.ts: suggestItemCodeAction', why: 'a live lookup typed ItemCodeSuggestion: no error arm; the field shows nothing when the call fails' },
+  { action: 'apps/erp/src/app/sign-in/actions.ts: signOutAction', why: 'returns void and ends in redirect(): there is no result to put an error in' },
+];
 
 /** R5 allow-list: a silent catch that is the right behaviour. `comment` is a fragment of the comment inside it. At most 5. */
 const SILENT_ALLOWED: readonly { file: string; comment: string; why: string }[] = [
@@ -130,10 +136,11 @@ describe('T-663 R4: every POS Server Action ends in the house pattern', () => {
     expect(actionsWithoutPattern(viaWrapper, HOUSE)).toEqual([]);
   });
 
-  it('other ERP actions with no catch at all only go down (ratchet)', () => {
+  it('every other ERP action has a catch, or is on the named list with its reason', () => {
     const files = walk(APP, (p) => isActions(p) && !p.startsWith(POS));
-    const count = files.flatMap((f) => actionsWithoutPattern(readFileSync(f, 'utf8'), /\bcatch\b/)).length;
-    expect(count).toBeLessThanOrEqual(NON_POS_ACTIONS_WITHOUT_CATCH_BASELINE);
+    const offenders = files.flatMap((f) => actionsWithoutPattern(readFileSync(f, 'utf8'), /\bcatch\b/).map((n) => `${rel(f)}: ${n}`));
+    expect(offenders.sort()).toEqual(NO_CATCH_ALLOWED.map((a) => a.action).sort());
+    for (const a of NO_CATCH_ALLOWED) expect(a.why.length).toBeGreaterThan(10);
   });
 });
 

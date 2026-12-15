@@ -443,7 +443,9 @@ export function errorMessage(err: unknown): string {
  */
 export function actionErrorMessage(err: unknown, action: string): string {
   rethrowNextControlFlow(err);
-  if (!isPresentable(err) && !hasStringCode(err)) logger.error({ err }, `${action} failed`);
+  // An AuthorizationError / AuthenticationError with no sentence of its own is an ordinary refusal, not a fault: not logged as an error.
+  const refusal = err instanceof Error && (err.name === 'AuthorizationError' || err.name === 'AuthenticationError');
+  if (!isPresentable(err) && !hasStringCode(err) && !refusal) logger.error({ err }, `${action} failed`);
   return errorMessage(err);
 }
 

@@ -73,3 +73,12 @@ describe('actionErrorMessage: the line every action catch ends in', () => {
     expect(spy).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('actionErrorMessage: an ordinary permission refusal is not a fault', () => {
+  it('an AuthorizationError with no sentence of its own is not logged as an error [kills: every refusal floods the error log]', () => {
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const denied = Object.assign(new Error("authorize: role 'staff' may not 'serve_pos_ticket'"), { name: 'AuthorizationError' });
+    actionErrorMessage(denied, 'serveLineAction');
+    expect(spy).not.toHaveBeenCalled();
+  });
+});
