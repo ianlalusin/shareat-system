@@ -20,7 +20,7 @@ const safeLink = (url: string | null): string | null => (url !== null && /^https
 function ThankYou({ done }: { done: Done }) {
   const link = safeLink(done.googleReviewUrl);
   return (
-    <Card className={`mt-4 space-y-3 text-center ${MOTION.sheetUp}`}>
+    <Card className={`mt-4 space-y-4 text-center ${MOTION.sheetUp}`}>
       <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground ${MOTION.checkPop}`} aria-hidden="true">
         <Check className="h-8 w-8" />
       </div>
@@ -112,7 +112,7 @@ function FeedbackScreen() {
             maxLength={NAME_MAX}
             autoComplete="given-name"
             onChange={(e) => setName(e.target.value)}
-            className="mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base"
+            className="mt-2 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base"
           />
         </label>
         {error ? <ErrorLine>{error}</ErrorLine> : null}

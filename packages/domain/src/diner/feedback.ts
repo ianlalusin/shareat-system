@@ -202,7 +202,9 @@ export const FEEDBACK_REPORT_MAX_DAYS = 366;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 function dayOf(raw: unknown, what: string): string {
   const t = typeof raw === 'string' ? raw.trim() : '';
-  const ok = DAY.test(t) && new Date(`${t}T00:00:00Z`).toISOString().slice(0, 10) === t;
+  const [y = 0, m = 0, d = 0] = DAY.test(t) ? t.split('-').map(Number) : [];
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  const ok = DAY.test(t) && probe.getUTCFullYear() === y && probe.getUTCMonth() === m - 1 && probe.getUTCDate() === d;
   if (!ok) throw refuse(`feedback report: ${what} is not a date`, `Choose a valid ${what} date.`);
   return t;
 }
@@ -224,7 +226,7 @@ export async function listFeedback(tx: Tx, actor: Actor, input: { storeIds: read
   for (const storeId of storeIds) await authorize(tx, actor, 'manage_customer_app', { storeId });
   const fromDay = dayOf(input.fromDay, 'from');
   const toDay = dayOf(input.toDay, 'to');
-  if (fromDay > toDay) throw refuse('feedback report: from after to', 'The from date must be on or before the to date.');
+  if (fromDay.localeCompare(toDay) > 0) throw refuse('feedback report: from after to', 'The from date must be on or before the to date.');
   if ((Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000 >= FEEDBACK_REPORT_MAX_DAYS) throw refuse('feedback report: range too long', `Choose at most ${FEEDBACK_REPORT_MAX_DAYS} days at a time.`);
   const stars = [...new Set((input.stars ?? []).map((s) => feedbackRating(s)))].sort();
   const filter = { storeIds, fromDay, toDay, stars };
