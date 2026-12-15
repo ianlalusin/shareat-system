@@ -5,7 +5,7 @@
  * One organisation per call, inside the caller's transaction. LISTING the organisations is the scheduler glue's job under
  * `systemTransaction` (DEF-742), not this module's: nothing here opens a transaction. Rows are never deleted.
  */
-import { dinerJoinRepo, lobbyRepo, type Tx } from '@shareat/db';
+import { dinerFeedbackRepo, dinerJoinRepo, lobbyRepo, type Tx } from '@shareat/db';
 import { DINER_PURGE_AFTER_HOURS } from '../diner/constants';
 import { expireSeatedBirthdayRequests, expireStaleBirthdayRequests } from './birthday';
 import { LOBBY_ENTRY_TTL_HOURS } from './checkin';
@@ -44,6 +44,8 @@ export async function purgeLobbyPersonalData(tx: Tx, orgId: string): Promise<{ e
   const entriesPurged = await lobbyRepo.purgeClosedEntries(tx, orgId, LOBBY_PURGE_AFTER_HOURS);
   // T-721: the diner table join keeps its phones the same way: hashes nulled 24 h after the table closes, rows kept for counts.
   const dinerParticipantsPurged = await dinerJoinRepo.purgeParticipants(tx, orgId, DINER_PURGE_AFTER_HOURS);
+  // T-731: feedback keeps its stars and words but loses the link to a purged participant.
+  await dinerFeedbackRepo.unlinkPurgedParticipants(tx, orgId);
   return { entriesPurged, birthdayNamesPurged, dinerParticipantsPurged };
 }
 

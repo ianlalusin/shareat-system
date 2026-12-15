@@ -4,7 +4,7 @@
  */
 import { RefusalError, refuse } from '../shared/refusal';
 
-export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_OLD_QR', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT'] as const;
+export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_OLD_QR', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT', 'DINER_FEEDBACK_SENT', 'DINER_FEEDBACK_CLOSED', 'DINER_FEEDBACK_BAD'] as const;
 export type DinerRefusalCode = (typeof DINER_REFUSAL_CODES)[number];
 
 export class DinerRefusal extends RefusalError {
@@ -24,6 +24,10 @@ export const DINER_SENTENCES: Record<DinerRefusalCode, string> = {
   DINER_FULL: 'This table is full. Ask your server.',
   DINER_OFF: "Ordering from your phone isn't on at this store.",
   DINER_BAD_INPUT: "That code doesn't match an open table. Check the slip or ask your server.",
+  // T-731: feedback. The BAD sentence is the default; the feedback module passes its own for each field.
+  DINER_FEEDBACK_SENT: 'You already sent feedback for this visit. Thank you!',
+  DINER_FEEDBACK_CLOSED: 'This visit has ended.',
+  DINER_FEEDBACK_BAD: 'Please choose 1 to 5 stars.',
 };
 
 /** `detail` goes to the log message only, never to the diner. */

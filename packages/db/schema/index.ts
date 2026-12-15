@@ -174,6 +174,7 @@ export * from './settlement-loan-statements';
 export * from './daily-reviews';
 export * from './diner-join';
 export * from './diner-banners';
+export * from './diner-feedback';
 // T-725 R0 - the v1 replay harness's runs and links (migration 0322).
 export * from './v1-replay';
 // T-519 S1 - staff deduction agreements and the recoveries taken under them (migration 0236).

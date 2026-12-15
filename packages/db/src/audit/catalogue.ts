@@ -289,6 +289,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('diner_join.reissued', 'order', 'normal', 'store', 'diner_join_codes', 'T-721'),
   // T-727: an ERP manager ended a live table code from the Table codes page (entity = the code row; payload: table, version, how many phones were signed out - never the code).
   def('diner_join.cleared', 'order', 'normal', 'store', 'diner_join_codes', 'T-727'),
+  // T-731: a manager acknowledged a low-star diner feedback alert on the POS (entity = the feedback row; payload: stars, table - never the diner's words or name).
+  def('diner_feedback.alert_acknowledged', 'order', 'low', 'store', 'diner_feedback', 'T-731'),
+  // T-731: the store's Google review link was set, changed or cleared (entity = the pos_stores row; before/after: the link, a public web address).
+  def('diner_app.review_link_set', 'settings', 'low', 'store', 'pos_stores', 'T-731'),
   // T-727: the store's diner-app switch (entity = the pos_stores row; before/after the flag).
   def('diner_app.store_set', 'settings', 'normal', 'store', 'pos_stores', 'T-727'),
   // T-727: a diner app banner was added, edited (image, tap, link, order, on/off) or set inactive (entity = the banner row; payload: click, order, active - never the image bytes).

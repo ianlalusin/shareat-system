@@ -41,12 +41,14 @@ describe('T-721 shareat_diner', () => {
     const tables = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     expect(tables.map((r) => `${r.t}:${r.p}`)).toEqual(['diner_join_codes:SELECT', 'diner_participants:INSERT', 'diner_participants:SELECT']);
     expect(got['stores:SELECT']).toEqual(['code', 'id', 'name', 'org_id']);
-    expect(got['pos_stores:SELECT']).toEqual(['diner_app_enabled', 'id', 'mode', 'org_id', 'store_id']); // T-727: the store's own diner switch
+    expect(got['pos_stores:SELECT']).toEqual(['diner_app_enabled', 'google_review_url', 'id', 'mode', 'org_id', 'store_id']); // T-727: the store's own diner switch; T-731: its Google review link
+    expect(got['diner_feedback:SELECT']).toEqual(['id', 'org_id', 'participant_id', 'rating', 'session_id', 'store_id']); // T-731: never the suggestion or the name
+    expect(got['diner_feedback:INSERT']).toEqual(['alert', 'name', 'org_id', 'participant_id', 'rating', 'session_id', 'store_id', 'suggestion']);
     expect(got['table_sessions:SELECT']).toEqual(['heads_cashier', 'heads_server', 'id', 'mode', 'org_id', 'stand_id', 'status', 'store_id']);
     expect(got['pos_stands:SELECT']).toEqual(['id', 'name', 'number', 'org_id', 'store_id']);
     expect(got['business_rule_values:SELECT']).toEqual(['created_at', 'effective_from', 'id', 'key', 'org_id', 'value']);
     expect(got['diner_participants:UPDATE']).toEqual(['ip_hash']);
-    expect(Object.keys(got).filter((k) => k.endsWith(':INSERT') || k.endsWith(':UPDATE')).sort()).toEqual(['diner_participants:INSERT', 'diner_participants:UPDATE']);
+    expect(Object.keys(got).filter((k) => k.endsWith(':INSERT') || k.endsWith(':UPDATE')).sort()).toEqual(['diner_feedback:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']);
     expect(Object.keys(got).filter((k) => k.endsWith(':DELETE') || k.endsWith(':TRUNCATE'))).toEqual([]);
     const touched = new Set(cols.map((r) => r.t));
     for (const forbidden of ['table_session_lines', 'persons', 'audit_log', 'pos_sales_receipts', 'journal_entries']) expect(touched.has(forbidden), forbidden).toBe(false);
