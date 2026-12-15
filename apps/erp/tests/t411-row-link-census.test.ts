@@ -18,6 +18,8 @@ const TABLE_RULE_FILE = 'components/ui/Table.tsx';
 
 /** Files whose rows open a record. Paths relative to `apps/erp/src`. */
 const ROW_LINK: readonly string[] = [
+  'app/customers/price-lists/page.tsx', // table batch 3: a price list row opens the list
+  'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
   'app/admin/stores/page.tsx',
   'app/admin/users/page.tsx',
   'app/ap/invoices/[id]/page.tsx',
@@ -56,6 +58,10 @@ const ROW_LINK: readonly string[] = [
 
 /** Tables with no row destination: reports, editing grids, read-only detail lines. Untouched by T-411. */
 const NO_ROW_TARGET: readonly string[] = [
+  // table batch 3: leave decisions, cap lines and recurring templates each carry their own forms; no row has one destination
+  'app/attendance/leave/page.tsx',
+  'app/budgets/page.tsx',
+  'app/expenses/recurring/page.tsx',
   // T-675: the client half of DataTable (the same rows, paged); same rule
   'components/ui/PagedTable.tsx',
   // UX batch 1a: the charges table (a row per charge, its own Book button); no row has one destination

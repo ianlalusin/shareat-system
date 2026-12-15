@@ -33,7 +33,7 @@ import {
 import { Page } from '@/components/shell/Page';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CertificateView } from './CertificateView';
-import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea , FormSection, FormModal, DialogActions} from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea , FormSection, FormModal, DialogActions, Table, Td, Th } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 
@@ -285,35 +285,47 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                     Nothing is waiting in this period.
                   </p>
                 ) : (
-                  <ul className="space-y-2">
+                  <Table label="Leave waiting for a decision">
+                    <thead>
+                      <tr>
+                        <Th>Person</Th>
+                        <Th>Kind</Th>
+                        <Th>Dates</Th>
+                        <Th>Status</Th>
+                      </tr>
+                    </thead>
                     {pending.map((g) => (
-                      <li key={g.requestId} className="space-y-2 rounded border border-warning p-4">
-                        <RequestHead group={g} kinds={kinds} />
-                        <PendingFacts group={g} balance={balances.get(`${g.personId}:${(g.dates[0] ?? g.restDays[0] ?? today).slice(0, 4)}`)} />
-                        <div className="flex flex-wrap items-end gap-4">
-                          <form action={approveLeaveAction} className="flex flex-wrap items-end gap-2">
-                            <input type="hidden" name="requestId" value={g.requestId} />
-                            <Select name="pay" defaultValue="" aria-label="Pay">
-                              <option value="">Pay as the kind decides</option>
-                              <option value="paid">Approve as paid</option>
-                              <option value="unpaid">Approve as unpaid</option>
-                            </Select>
-                            <Button type="submit" variant="primary">
-                              Approve
-                            </Button>
-                          </form>
-                          <form action={rejectLeaveAction} className="flex flex-wrap items-end gap-2">
-                            <input type="hidden" name="requestId" value={g.requestId} />
-                            <Input name="reason" placeholder="Reason (optional)" aria-label="Reason" />
-                            <Button type="submit" variant="secondary">
-                              Reject
-                            </Button>
-                          </form>
-                          <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
-                        </div>
-                      </li>
+                      <tbody key={g.requestId}>
+                        <RequestCells group={g} kinds={kinds} />
+                        <tr>
+                          <Td colSpan={4} className="space-y-2">
+                            <PendingFacts group={g} balance={balances.get(`${g.personId}:${(g.dates[0] ?? g.restDays[0] ?? today).slice(0, 4)}`)} />
+                            <div className="flex flex-wrap items-end gap-4">
+                              <form action={approveLeaveAction} className="flex flex-wrap items-end gap-2">
+                                <input type="hidden" name="requestId" value={g.requestId} />
+                                <Select name="pay" defaultValue="" aria-label="Pay">
+                                  <option value="">Pay as the kind decides</option>
+                                  <option value="paid">Approve as paid</option>
+                                  <option value="unpaid">Approve as unpaid</option>
+                                </Select>
+                                <Button type="submit" variant="primary">
+                                  Approve
+                                </Button>
+                              </form>
+                              <form action={rejectLeaveAction} className="flex flex-wrap items-end gap-2">
+                                <input type="hidden" name="requestId" value={g.requestId} />
+                                <Input name="reason" placeholder="Reason (optional)" aria-label="Reason" />
+                                <Button type="submit" variant="secondary">
+                                  Reject
+                                </Button>
+                              </form>
+                              <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
+                            </div>
+                          </Td>
+                        </tr>
+                      </tbody>
                     ))}
-                  </ul>
+                  </Table>
                 )}
               </div>
 
@@ -326,25 +338,37 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                     No approved leave in this period.
                   </p>
                 ) : (
-                  <ul className="space-y-2">
+                  <Table label="Approved leave">
+                    <thead>
+                      <tr>
+                        <Th>Person</Th>
+                        <Th>Kind</Th>
+                        <Th>Dates</Th>
+                        <Th>Status</Th>
+                      </tr>
+                    </thead>
                     {approved.map((g) => (
-                      <li key={g.requestId} className="space-y-2 rounded border border-surface-border p-4">
-                        <RequestHead group={g} kinds={kinds} />
-                        <div className="flex flex-wrap items-end gap-4">
-                          <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="flex flex-wrap items-end gap-2">
-                            <input type="hidden" name="requestId" value={g.requestId} />
-                            <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
-                              <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} placeholder="Why void it?" />
-                            </Field>
-                            <Button type="submit" variant="secondary">
-                              Void
-                            </Button>
-                          </CheckedForm>
-                          <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
-                        </div>
-                      </li>
+                      <tbody key={g.requestId}>
+                        <RequestCells group={g} kinds={kinds} />
+                        <tr>
+                          <Td colSpan={4}>
+                            <div className="flex flex-wrap items-end gap-4">
+                              <CheckedForm rules={ATTENDANCE_LEAVE_VOID_RULES} action={voidLeaveAction} className="flex flex-wrap items-end gap-2">
+                                <input type="hidden" name="requestId" value={g.requestId} />
+                                <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
+                                  <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} placeholder="Why void it?" />
+                                </Field>
+                                <Button type="submit" variant="secondary">
+                                  Void
+                                </Button>
+                              </CheckedForm>
+                              <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
+                            </div>
+                          </Td>
+                        </tr>
+                      </tbody>
                     ))}
-                  </ul>
+                  </Table>
                 )}
               </div>
 
@@ -427,24 +451,21 @@ function PayBadge({ paid }: { paid: boolean }) {
   return <Badge tone={paid ? 'success' : 'closed'} label={paid ? 'Paid' : 'Unpaid'} className="ml-2" />;
 }
 
-function RequestHead({ group, kinds }: { group: RequestGroup; kinds: readonly { code: string; label: string }[] }) {
+function RequestCells({ group, kinds }: { group: RequestGroup; kinds: readonly { code: string; label: string }[] }) {
   return (
-    <div className="space-y-1">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="font-medium">
-          {group.personName} · {labelFor(kinds, group.leaveType)}
-        </span>
-        <span>
-          <Badge status={group.status} />
-          {group.status === 'approved' && <PayBadge paid={group.paid} />}
-          {group.clash && <Badge tone="warning" label="Punches that day" className="ml-2" />}
-        </span>
-      </div>
-      <p className="text-xs tabular-nums text-neutral-500">
+    <tr>
+      <Td className="font-medium">{group.personName}</Td>
+      <Td>{labelFor(kinds, group.leaveType)}</Td>
+      <Td className="text-xs tabular-nums text-muted">
         {group.dates.map(formatBusinessDayLong).join(', ') || '—'}
         {group.restDays.length > 0 ? ` · rest days: ${group.restDays.map(formatBusinessDayLong).join(', ')}` : ''}
-      </p>
-    </div>
+      </Td>
+      <Td>
+        <Badge status={group.status} />
+        {group.status === 'approved' && <PayBadge paid={group.paid} />}
+        {group.clash && <Badge tone="warning" label="Punches that day" className="ml-2" />}
+      </Td>
+    </tr>
   );
 }
 

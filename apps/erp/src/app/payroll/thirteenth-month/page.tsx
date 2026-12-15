@@ -8,7 +8,7 @@ import { cashAccountsFor, payrollStoresFor, payoutsFor, peso, preview, runsFor }
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: '13th-month pay — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -176,43 +176,61 @@ export default async function ThirteenthMonthPage({
             No 13th-month run yet at this store.
           </p>
         ) : (
-          runs.map((run) => (
-            <div key={run.id} className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-sm font-medium">{run.year}</span>
-                <Badge status={run.status} />
-                {run.voidReason && <span className="text-xs text-neutral-500">Voided: {run.voidReason}</span>}
-              </div>
-
-              {run.id === latest?.id && latestPayouts.length > 0 && (
-                <ul className="text-xs text-neutral-600 dark:text-neutral-400">
-                  {latestPayouts.map((p) => (
-                    <li key={p.id}>
-                      {p.personName} — net <span className="font-mono">{peso(Number(p.netPay))}</span>
-                      {compare(money(p.advanceRecovered), ZERO) > 0 && ` (advance −${peso(Number(p.advanceRecovered))})`}
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {run.status === 'posted' && (
-                <form action={void13thMonthRunAction} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="storeId" value={storeId} />
-                  <input type="hidden" name="year" value={run.year} />
-                  <input type="hidden" name="runId" value={run.id} />
-                  <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
-                  <ConfirmDestructive
-                    tier="admin-pin"
-                    label="Void 13th-month run"
-                    consequence="Voids this 13th-month run and reverses its entries. An administrator must approve with their own PIN."
-                  />
-                  <span className="text-xs text-neutral-500">
-                    Reverses the entries, so the year is payable again.
-                  </span>
-                </form>
-              )}
-            </div>
-          ))
+          <Table label="13th-month runs">
+            <thead>
+              <tr>
+                <Th>Year</Th>
+                <Th>Status</Th>
+                <Th>Note</Th>
+              </tr>
+            </thead>
+            {runs.map((run) => {
+              const showPayouts = run.id === latest?.id && latestPayouts.length > 0;
+              return (
+                <tbody key={run.id}>
+                  <tr>
+                    <Td className="font-medium tabular-nums">{run.year}</Td>
+                    <Td>
+                      <Badge status={run.status} />
+                    </Td>
+                    <Td className="text-xs text-muted">{run.voidReason ? `Voided: ${run.voidReason}` : '—'}</Td>
+                  </tr>
+                  {(showPayouts || run.status === 'posted') && (
+                    <tr>
+                      <Td colSpan={3} className="space-y-2 !border-t-0 !pt-0">
+                        {showPayouts && (
+                          <ul className="text-xs text-neutral-600 dark:text-neutral-400">
+                            {latestPayouts.map((p) => (
+                              <li key={p.id}>
+                                {p.personName} — net <span className="font-mono">{peso(Number(p.netPay))}</span>
+                                {compare(money(p.advanceRecovered), ZERO) > 0 && ` (advance −${peso(Number(p.advanceRecovered))})`}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {run.status === 'posted' && (
+                          <form action={void13thMonthRunAction} className="flex flex-wrap items-end gap-2">
+                            <input type="hidden" name="storeId" value={storeId} />
+                            <input type="hidden" name="year" value={run.year} />
+                            <input type="hidden" name="runId" value={run.id} />
+                            <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
+                            <ConfirmDestructive
+                              tier="admin-pin"
+                              label="Void 13th-month run"
+                              consequence="Voids this 13th-month run and reverses its entries. An administrator must approve with their own PIN."
+                            />
+                            <span className="text-xs text-neutral-500">
+                              Reverses the entries, so the year is payable again.
+                            </span>
+                          </form>
+                        )}
+                      </Td>
+                    </tr>
+                  )}
+                </tbody>
+              );
+            })}
+          </Table>
         )}
       </section>
     </Page>
