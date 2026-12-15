@@ -51,7 +51,7 @@ export interface DinerRequestView {
   readonly id: string;
   readonly kind: DinerRequestKind;
   readonly status: DinerRequestStatus;
-  readonly lines: readonly { readonly name: string; readonly variantLabel: string | null; readonly optionNames: readonly string[]; readonly qty: number }[];
+  readonly lines: readonly { readonly itemId: string; readonly variantId: string; readonly optionValueIds: readonly string[]; readonly name: string; readonly variantLabel: string | null; readonly optionNames: readonly string[]; readonly qty: number }[];
   readonly createdAt: string;
   /** Present when declined: the reason staff gave. */
   readonly declineReason: string | null;
@@ -61,7 +61,7 @@ const viewOf = (r: dinerOrdersRepo.OwnRequest): DinerRequestView => ({
   id: r.id,
   kind: r.kind,
   status: r.status,
-  lines: r.lines.map((l) => ({ name: l.name, variantLabel: l.variantLabel, optionNames: l.optionNames, qty: l.qty })),
+  lines: r.lines.map((l) => ({ itemId: l.itemId, variantId: l.variantId, optionValueIds: l.optionValueIds, name: l.name, variantLabel: l.variantLabel, optionNames: l.optionNames, qty: l.qty })),
   createdAt: r.createdAt.toISOString(),
   declineReason: r.declineReason,
 });

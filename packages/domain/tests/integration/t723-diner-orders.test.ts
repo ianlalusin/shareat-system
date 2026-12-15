@@ -108,7 +108,7 @@ describe('T-723 sending a request (the phone)', () => {
     const { request, replay } = await send(t, { lines: [pork()] });
     expect(replay).toBe(false);
     expect(request).toMatchObject({ kind: 'addon', status: 'pending' });
-    expect(request.lines).toEqual([{ name: 'Pork belly', variantLabel: null, optionNames: [], qty: 1 }]);
+    expect(request.lines).toEqual([{ itemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId, optionValueIds: [], name: 'Pork belly', variantLabel: null, optionNames: [], qty: 1 }]);
     expect(await linesOf(t.sessionId)).toEqual([]);
     const [row] = await sql<{ lines: unknown }[]>`select lines from diner_order_requests where id = ${request.id}`;
     expect(JSON.stringify(row!.lines)).not.toMatch(/price|amount|250/i);

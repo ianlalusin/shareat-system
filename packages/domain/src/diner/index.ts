@@ -1,5 +1,5 @@
 export * from './constants';
-export { DinerRefusal, DINER_REFUSAL_CODES, DINER_SENTENCES, dinerRefusal } from './refusal';
+export { DinerRefusal, DINER_REFUSAL_CODES, DINER_SENTENCES, dinerRefusal, dinerOrderRefusal } from './refusal';
 export type { DinerRefusalCode } from './refusal';
 export { signJoinToken, verifyJoinToken, joinUrlFor, secretUsable } from './qr';
 export type { JoinTokenPayload, JoinLinkDeps } from './qr';

@@ -59,7 +59,7 @@ export function TabBar() {
                 <Icon className={`h-5 w-5 ${active ? 'text-primary' : ''}`} />
                 {label}
                 {href === '/cart' && count > 0 ? (
-                  <span className="absolute right-3 top-1.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-[10px] font-bold text-primary-foreground">
+                  <span key={count} className="motion-pop absolute right-3 top-1.5 min-w-[18px] rounded-full bg-primary px-1 text-center text-[10px] font-bold text-primary-foreground">
                     {count}
                   </span>
                 ) : null}
@@ -75,6 +75,7 @@ export function TabBar() {
 /** Page frame: brand header, notice strip, one centred phone-width column, bottom tabs once a table is joined. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { session } = useSession();
+  const pathname = usePathname();
   return (
     <div className="mx-auto flex min-h-screen max-w-md flex-col">
       <header className="flex items-center justify-between gap-3 px-4 py-3">
@@ -95,7 +96,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <NoticeStrip />
-      <main className={`flex-1 px-4 pt-2 ${session ? 'pb-24' : 'pb-8'}`}>{children}</main>
+      <main key={pathname} className={`motion-screen flex-1 px-4 pt-2 ${session ? 'pb-24' : 'pb-8'}`}>
+        {children}
+      </main>
       {session ? <TabBar /> : null}
       {session ? <PromoBannerOverlay /> : null}
     </div>
