@@ -1,6 +1,7 @@
 import type {
   Bill,
   FeedbackOutcome,
+  FeedbackState,
   MenuItem,
   Member,
   Order,
@@ -30,7 +31,10 @@ export interface CustomerData {
     participantId: string,
     rating: number,
     text: string,
+    name?: string,
   ): Promise<Result<FeedbackOutcome>>;
+  /** T-731: one feedback per phone per visit; on a reload the screen asks whether this phone already sent it. */
+  getFeedbackState(sessionId: string, participantId: string): Promise<Result<FeedbackState>>;
   requestSignUpCode(phone: string): Promise<Result<{ code: string }>>;
   signUp(input: SignUpInput): Promise<Result<Member>>;
   signIn(phone: string, password: string): Promise<Result<Member>>;
