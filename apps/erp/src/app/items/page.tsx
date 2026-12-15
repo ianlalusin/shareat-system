@@ -1,4 +1,4 @@
-import { CheckedForm } from '@/components/forms';
+import { CheckedForm, EditableRecord } from '@/components/forms';
 import { ITEMS_APPROVE_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requireSession } from '../../lib/session';
 import { requirePageAccess } from '../../lib/page-access';
@@ -290,7 +290,7 @@ export default async function ItemsPage({
               </thead>
               <tbody>
                 {rows.map(({ item: i, indented }) => (
-                  <LinkRow key={i.id} id={`item-${i.id}`} className="scroll-mt-24 border-b border-neutral-100 last:border-0 dark:border-neutral-900">
+                  <LinkRow key={i.id} id={`item-${i.id}`} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
                     <td className="px-4 py-2 font-mono text-xs">{i.code}</td>
                     <td className={indented ? 'py-2 pl-8 pr-4' : 'px-4 py-2'}>
                       {indented && <span aria-hidden="true" className="mr-1 text-muted">↳</span>}
@@ -302,33 +302,43 @@ export default async function ItemsPage({
                     <td className="px-4 py-2 font-mono text-xs">{i.barcode ?? '—'}</td>
                     <td className="px-4 py-2">{itemKindLabel(i.kind)}</td>
                     <td className="px-4 py-2">
-                      {mayEditCategory && i.status !== 'merged' ? (
-                        // T-728 S1: ONE small form per row, posted to the item's one save (saveItemAction); the hidden fields send the person back to this chip, search and row.
-                        <RowAction>
-                          <form action={saveItemAction} className="flex flex-wrap items-center gap-2">
-                            <input type="hidden" name="itemId" value={i.id} />
-                            <input type="hidden" name="returnList" value="1" />
-                            <input type="hidden" name="retKind" value={kind ?? ''} />
-                            <input type="hidden" name="retQ" value={q} />
-                            <input type="hidden" name="o_expenseCategoryId" value={i.expenseCategoryId ?? ''} />
-                            <input type="hidden" name="o_expenseSubcategoryId" value={i.expenseSubcategoryId ?? ''} />
-                            <Select name="expenseCategoryId" aria-label={`Category of ${i.name}`} defaultValue={i.expenseCategoryId ?? ''} className="min-w-[10rem]">
-                              <option value="">{i.isPurchasable ? 'Choose a category…' : '(none)'}</option>
-                              {categoryOptions.map((c) => (
-                                <option key={c.id} value={c.id}>{c.label}</option>
-                              ))}
-                            </Select>
-                            <div className="min-w-[10rem] flex-1 [&>select]:mt-0">
-                              <SubcategorySelect options={subcategoryOptions} defaultCategoryId={i.expenseCategoryId ?? ''} defaultValue={i.expenseSubcategoryId ?? ''} />
-                            </div>
-                            <Button type="submit" variant="secondary" icon={null}>Save</Button>
-                          </form>
+                      <span className="text-xs">
+                        {i.expenseCategoryId ? (categoryLabel.get(i.expenseCategoryId) ?? 'A retired category') : '—'}
+                        {i.expenseSubcategoryId ? ` · ${subcategoryName.get(i.expenseSubcategoryId) ?? 'A retired sub-category'}` : ''}
+                      </span>
+                      {mayEditCategory && i.status !== 'merged' && (
+                        // T-728 S1: the item's one save (saveItemAction) in a small dialog; the hidden fields send the person back to this chip, search and row.
+                        <RowAction className="ml-2">
+                          <EditableRecord
+                            action={saveItemAction}
+                            label={`${i.name} category`}
+                            editText="Change"
+                            quiet
+                            typed={null}
+                            hidden={{
+                              itemId: i.id,
+                              returnList: '1',
+                              retKind: kind ?? '',
+                              retQ: q,
+                              o_expenseCategoryId: i.expenseCategoryId ?? '',
+                              o_expenseSubcategoryId: i.expenseSubcategoryId ?? '',
+                            }}
+                          >
+                            <FormGrid>
+                              <Field width="long" label="Bought under">
+                                <Select name="expenseCategoryId" defaultValue={i.expenseCategoryId ?? ''} className="w-full">
+                                  <option value="">{i.isPurchasable ? 'Choose a category…' : '(none)'}</option>
+                                  {categoryOptions.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.label}</option>
+                                  ))}
+                                </Select>
+                              </Field>
+                              <Field width="long" label="Sub-category">
+                                <SubcategorySelect options={subcategoryOptions} defaultCategoryId={i.expenseCategoryId ?? ''} defaultValue={i.expenseSubcategoryId ?? ''} />
+                              </Field>
+                            </FormGrid>
+                          </EditableRecord>
                         </RowAction>
-                      ) : (
-                        <span className="text-xs">
-                          {i.expenseCategoryId ? (categoryLabel.get(i.expenseCategoryId) ?? 'A retired category') : '—'}
-                          {i.expenseSubcategoryId ? ` · ${subcategoryName.get(i.expenseSubcategoryId) ?? 'A retired sub-category'}` : ''}
-                        </span>
                       )}
                     </td>
                     <td className="px-4 py-2">{i.baseUnit}</td>

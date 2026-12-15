@@ -21,11 +21,13 @@ describe('the items table', () => {
     expect(heads.slice(0, 5)).toEqual(['Code', 'Item', 'Barcode', 'Kind', 'Category']);
   });
 
-  it('the Category cell is a form on saveItemAction that carries the opened values and the way back. Mutant: a field is dropped', () => {
-    const form = page.slice(page.indexOf('<form action={saveItemAction}'), page.indexOf('</form>', page.indexOf('<form action={saveItemAction}')));
-    for (const name of ['itemId', 'returnList', 'retKind', 'retQ', 'o_expenseCategoryId', 'o_expenseSubcategoryId', 'expenseCategoryId']) expect(form, name).toContain(`name="${name}"`);
-    expect(form).toContain('<SubcategorySelect');
-    expect(form).toContain('>Save</Button>');
+  it('the Category cell is an EditableRecord on saveItemAction that carries the opened values and the way back. Mutant: a field is dropped', () => {
+    const at = page.indexOf('<EditableRecord');
+    const rec = page.slice(at, page.indexOf('</EditableRecord>', at));
+    expect(rec).toContain('action={saveItemAction}');
+    for (const key of ['itemId', 'returnList', 'retKind', 'retQ', 'o_expenseCategoryId', 'o_expenseSubcategoryId']) expect(rec, key).toMatch(new RegExp(`\\b${key}:`));
+    expect(rec).toContain('name="expenseCategoryId"');
+    expect(rec).toContain('<SubcategorySelect');
     expect(page).toContain('id={`item-${i.id}`}');
   });
 

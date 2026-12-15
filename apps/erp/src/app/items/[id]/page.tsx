@@ -232,8 +232,8 @@ export default async function ItemDetailPage({
                         </>
                       )}
                       {may.barcode && (
-                        <div className="space-y-1">
-                          <FormGrid layout="grid">
+                        <div className="space-y-2">
+                          <FormGrid>
                             <Field width="code" label="Barcode">
                               <Input id={ITEM_EDIT_FIELD_IDS.barcode} name="barcode" type="text" inputMode="text" autoComplete="off" defaultValue={item.barcode ?? ''} placeholder="Scan or type" className="w-full font-mono" />
                             </Field>
