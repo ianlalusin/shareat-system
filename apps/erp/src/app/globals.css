@@ -1073,4 +1073,6 @@ html { scrollbar-gutter: stable; }
   border-top-width: 0;
 }
 .erp-workspace [data-table-wrap] { border-bottom: 1px solid var(--erp-divider); }
+/* Ian 15 Dec: tables have square corners (sharp), whatever wrapper draws them. */
+.erp-workspace :is([data-table-wrap], div:has(> table), section:has(> table), table) { border-radius: 0; }
 .erp-workspace table :is(td, th) { border-color: var(--erp-divider); }
