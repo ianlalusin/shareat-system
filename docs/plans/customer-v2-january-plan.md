@@ -21,7 +21,7 @@ Status: DRAFT for Ian, 14 Dec 2026 (BOSS). Supersedes the Customer timing in `po
 - Every v1 record ends in exactly one of: landed in v2, or listed as refused with a plain reason. No third state.
 - A daily match report per store and per kind: v1 total vs v2 total (sales, cash, expenses, wastage, payroll...), green when equal to the centavo, red with the difference.
 - A gap is fixed in v2 (its import, its schema, its rules) and the day is replayed again. v1 is never changed.
-- Switch day: v1 entry stops at a cut-off time, one last replay, the match report all green, then v2 is live and v1 is read-only.
+- Switch day: v1 entry stops at a cut-off time, one last replay, the match report all green, set the store's "Last day on v1" (Settings > Old POS link, T-724) so the bridge and day feed stop, then v2 is live and v1 is read-only.
 
 ## Why "copy" means copy the screens and rules, not the code
 v1 CUSTOMER talks to POS v1's Firebase: table PINs in `pinRegistry`, the menu in `catalogCache/main`, diner orders as kitchen tickets POS v1 reads. Once Lipa runs POS v2, nothing writes or reads those, so a copied v1 app would show a stale menu and its orders would go nowhere (row 523 forbids that mix). v2 already has the screens as a skeleton (apps/customer: join, menu, cart, orders, bill, feedback, account) on fixtures, and the lobby is live on Postgres. So: copy v1's look, flow and rules screen by screen into apps/customer, and give it a real Postgres back end that POS v2 (ERP `/pos`) shares.
@@ -33,9 +33,9 @@ v1 CUSTOMER talks to POS v1's Firebase: table PINs in `pinRegistry`, the menu in
 | C2 | Live menu for the diner: the store's menu, prices (its price list), photos, sold-out, from ERP menu tables. Read-only API. | Customer, ERP data |
 | C3 | Diner orders: add-ons and refills from the phone land in POS v2 as a pending ticket; server confirms; billed at confirm (Ian 14 Dec; v1's bill-on-serve not copied). Server re-prices; no double orders on a retry. Refill cooldowns and first-serving rule as ERP business rules. | Customer, POS, ERP settings |
 | C4 | Order status + running bill on the phone (no payment from phone); "Call staff" / "Add griller" requests show on POS. | Customer, POS |
-| C5 | Feedback: one per table visit; 1-2 stars alert the manager on POS; 4-5 stars offered the Google review link; ERP feedback report. | Customer, POS alert, ERP report |
+| C5 | Feedback: one per PHONE per table visit (Ian 15 Dec: a table can send several reviews, each device only one; keyed on the T-721 participant/device);  1-2 stars alert the manager on POS; 4-5 stars offered the Google review link; ERP feedback report. | Customer, POS alert, ERP report |
 | C6 | ERP controls for the app: on/off per store, seat limit, cooldowns, promo banner (v1 flash ads), feedback report. | ERP |
-| C8 | Loyalty: copy the v1 members (phone, name, consent, points, reward history) into v2 once, read-only from v1; member sign-in on the diner app; redeem code applied by the cashier at bill-out on POS v2; points earned on paid bills; rewards and earn rate set in ERP; 3-year inactive delete job. Before C7. | Customer, POS, ERP, DB |
+| C8 | Loyalty: copy the v1 members (phone, name, consent, points, reward history) into v2, read-only from v1, AND keep them current through January as a replay kind (Ian 15 Dec: "add the points to replay so our v2 updates as well as points are added to v1 loyalty"): every v1 member, points earn/redeem and reward change lands in v2 with the rest of the replay, wiped and redone with it, so on switch day v2 balances equal v1; member sign-in on the diner app; redeem code applied by the cashier at bill-out on POS v2; points earned on paid bills; rewards and earn rate set in ERP; 3-year inactive delete job. Before C7. | Customer, POS, ERP, DB |
 | C7 | Ship: order.shareat.net, the Android app (net.shareat.order), lobby hands over to the table app after seating, Lipa test day with real phones, then the switch per `docs/runbooks/pos-lipa-switch.md` (customer app added to its checklist). | Ops |
 
 ## Where v1 CUSTOMER's 13 admin screens go (ERP unless a cashier/server does it with the diner there)
@@ -51,6 +51,9 @@ v1 CUSTOMER talks to POS v1's Firebase: table PINs in `pinRegistry`, the menu in
 | Privacy cleanup | nightly job | missing, C1 |
 | Staff login / "000000" shortcut | ERP sign-in | exists; shortcut dropped |
 | TV ads, games on/off, recipe moderation, ghost hunt, guest photos | ERP, later | missing; off at Lipa (decision C) |
+
+## Customer-facing motion (Ian, 15 Dec 2026)
+"add a nice animation to all customer facing ux": every diner screen (join, menu, cart, orders, bill, feedback, banner) gets smooth, short motion: screen and sheet transitions, add-to-cart feedback, status changes, success states. Rules: 150-300 ms, ease-out, transform/opacity only (no layout jank), respects prefers-reduced-motion, never delays a tap. Each C-slice builds its own screens with motion; one shared motion kit in apps/customer (no new dependency unless the app already has one).
 
 ## Not in January (proposed)
 - Pay from phone, push notifications, reservations (never planned).
