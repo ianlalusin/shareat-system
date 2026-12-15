@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1889` 13. Decision log
-- `1890–1909` 14. Amendment protocol
-- `1910–1914` 15. Engineering standards — the industry practices this project follows
-  - `1915–1920` 15.1 Build order: walking skeleton first
-  - `1921–1932` 15.2 Golden-master testing — the most important practice here
-  - `1933–1941` 15.3 Strangler Fig, not big-bang cutover
-  - `1942–1946` 15.4 No dual-write
-  - `1947–1955` 15.5 Expand/contract migrations
-  - `1956–1964` 15.6 Observability from day zero, not later
-  - `1965–1969` 15.7 CI gates
-  - `1970–1974` 15.8 Backups and a tested restore
-  - `1975–1979` 15.9 Twelve-Factor config
-  - `1980–1987` 15.10 Append-only ledgers — but not event sourcing
-  - `1988–1992` 15.11 Defence in depth
-  - `1993–2021` 15.12 Skills are lenses, not assurance
-  - `2022–2028` 15.13 Reconciliation is a permanent feature
-- `2029–2033` 16. The accounting spine
-  - `2034–2065` 16.0 What we are actually fixing — the diagnosis
-  - `2066–2109` 16.1 The ten invariants — non-negotiable
-  - `2110–2124` 16.2 The oracle: how "correct" is tested
-  - `2125–2146` 16.3 The model — header + lines, not legs
-  - `2147–2166` 16.4 Deliberately simpler than ERPNext
-  - `2167–2236` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2237–2261` 16.6 What v1 already gets right — preserve the intent
-  - `2262–2283` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2284–2298` 16.8 What v1's accounting already gets right
-  - `2299–2342` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2343–2393` 16.10 Posting patterns — one canonical pattern per business event
-  - `2394–2426` 16.11 Inventory's accounting integration
+- `1350–1890` 13. Decision log
+- `1891–1910` 14. Amendment protocol
+- `1911–1915` 15. Engineering standards — the industry practices this project follows
+  - `1916–1921` 15.1 Build order: walking skeleton first
+  - `1922–1933` 15.2 Golden-master testing — the most important practice here
+  - `1934–1942` 15.3 Strangler Fig, not big-bang cutover
+  - `1943–1947` 15.4 No dual-write
+  - `1948–1956` 15.5 Expand/contract migrations
+  - `1957–1965` 15.6 Observability from day zero, not later
+  - `1966–1970` 15.7 CI gates
+  - `1971–1975` 15.8 Backups and a tested restore
+  - `1976–1980` 15.9 Twelve-Factor config
+  - `1981–1988` 15.10 Append-only ledgers — but not event sourcing
+  - `1989–1993` 15.11 Defence in depth
+  - `1994–2022` 15.12 Skills are lenses, not assurance
+  - `2023–2029` 15.13 Reconciliation is a permanent feature
+- `2030–2034` 16. The accounting spine
+  - `2035–2066` 16.0 What we are actually fixing — the diagnosis
+  - `2067–2110` 16.1 The ten invariants — non-negotiable
+  - `2111–2125` 16.2 The oracle: how "correct" is tested
+  - `2126–2147` 16.3 The model — header + lines, not legs
+  - `2148–2167` 16.4 Deliberately simpler than ERPNext
+  - `2168–2237` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2238–2262` 16.6 What v1 already gets right — preserve the intent
+  - `2263–2284` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2285–2299` 16.8 What v1's accounting already gets right
+  - `2300–2343` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2344–2394` 16.10 Posting patterns — one canonical pattern per business event
+  - `2395–2427` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1886,6 +1886,7 @@ just a patch.**
 | 553 | 2026-12-15 | **NO ADD-ON SWITCH: EVERY À LA CARTE ITEM CAN BE ORDERED BY AN UNLI TABLE, PAID EXTRA; A CATEGORY CAN BE CHANGED IN THE MENU ROW AND FOR MANY ITEMS AT ONCE (T-730, migration 0326).** Ian, 15 Dec 2026: "drop add-ons, use à la carte only", confirmed "go" on (1) no "Add-ons" category and (2) no Add-on switch. Rulings: (1) one menu category per item stays (`menu_items.category_id`). (2) `menu_items.sold_in_package_session` stays as a column (POS, replay and reports read it) but is DERIVED: true for an à la carte item, false for a package or refill, enforced by CHECK `menu_items_unli_order_matches_type`; the migration backfills it; `createMenuItem` / `editMenuItem` set it from the type and no longer take it as input; `addonFlagAction`, `AddonSwitch`, the row badge and the "Add-ons only" chip are deleted. Shortcut: drop the column in a later cleanup once POS and replay read the type. (3) The v1 replay no longer makes an "Add-ons" category: an item whose v1 sub-category is empty or a built-in name goes to "Other" (a note says so). The live "Add-ons" category is not deleted by code: Ian moves its items and retires it himself (retire stays refused while items remain). (4) "Add-on sales" in the Z / sales day still means "à la carte sold to unli tables". (5) Menu > À la carte: each row has a category select (à la carte categories only, built-ins hidden) that saves on change through `editMenuItem`; the batch bar gains "Move to category" with a preview line; Menu > Categories: each active category has "Add items" (searchable checklist of items in other categories, max 200, new domain `moveMenuItemsToCategory`, one transaction, an audit row per item, all or nothing, built-in or retired target and package or refill items refused). Spec: `docs/tasks/730-menu-category-quick-edit-and-no-addons.md`. | A hand-set add-on switch per item (it could drift from the type), an Add-ons category as a stand-in for the switch, and moving items one at a time on the item page. | Yes - `menu_items.sold_in_package_session` stays as a column and is back-filled from the type by migration 0326; no data is dropped. |
 | 555 | 2026-12-15 | **THE DINER'S LIVE MENU, WITH PHOTOS, FROM THE SAME PROJECTION POS USES (T-722, diner app C2, migration 0328).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/722-diner-live-menu.md). There is ONE menu: `loadStoreMenu` / `ProjectedStoreMenu`, filtered for a phone by `loadDinerMenu`. A seated diner is priced on the STORE channel (online prices are for delivery apps). Shown: `diner_orderable`, active, orderable on the store channel right now (a closed daypart or a withdrawn price hides the size), routed to a station, in ERP category order; a package is never listed on a phone (it is sold at the till); refills appear in a Refills section ONLY for a table sold a package, and only that package's. A size marked sold out today (`menu_sold_out`, judged by the POS's own `businessDateOf`) stays on the list greyed "Sold out" and cannot be added. Sizes and choice groups with their min and max are enforced on the phone; the server re-checks them in C3 and prices there (a phone price is display only). Photos are NEW: one optional photo per item in `menu_item_photos` (a pointer; the bytes stay in the file broker, purpose `menu_item_photo`, capability `manage_menu`, audited `menu_item.photo_set` / `menu_item.photo_removed`). The diner role gets SELECT on the menu catalogue, column-level on `menu_sold_out` (not who or why), `menu_item_photos` (not the file) and `pos_day_closes` (a date), plus a VIEW of the table's live package line, and the rule `pos.business_day_start_hour` through its one-key widening of the restrictive policy; NEVER anything on `stored_files` (staff face photos, T-659): a photo is signed server-side under the system principal for rows of `menu_item_photos` only, for 120 seconds, per request, behind the same cookie checks. The phone re-reads when the menu's content hash changes, polled every 30 seconds while the page is open and visible; no Firestore. | One source means a price or a sold-out change made on the POS or in the ERP is what a diner sees, never a second copy that can drift. The diner role stays a leaf that can read only what a menu needs, so a leaked table cookie exposes a menu and nothing else. | Yes - `menu_item_photos` is standing configuration (kept at cutover); the diner role's grants and the one-key policy widening are pinned by test; C3 (ordering) adds the server-side re-check and pricing. |
 | 557 | 2026-12-16 | **THE DINER ORDERS ADD-ONS AND REFILLS FROM THE PHONE AS A REQUEST A SERVER CONFIRMS; BILLED AT CONFIRM (T-723, diner app C3, migration 0330).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/723-diner-orders.md). A diner NEVER writes a bill line: the phone sends a request (table `diner_order_requests`, role `shareat_diner`: INSERT and SELECT of its own rows only, by column grant and restrictive RLS on the participant). A server or cashier sees it under "From phones" and Confirms (the existing `addLines` / `requestRefill` price it from the menu, route it to the kitchen, audit it; the lines are billed AT confirm; line ids derive from the request id so a retried confirm writes nothing twice) or Declines with a reason the table reads. Who may confirm: whoever `addLines` / `requestRefill` already allow (`record_sale` or `request_pos_refill`), nothing stricter. The phone request id is its idempotency key (same id and content = the stored answer). Checked at request time as the diner role: table open, participant valid, store switch on, item orderable and not sold out, option min/max, the staff line and order caps (exported `LINE_QTY_MAX` / `LINES_PER_ORDER_MAX`, not a second copy), at most `customer.max_pending_requests` waiting (default 5). Refills copy v1 and are HARD for diners: package table only, that package only, a meat one at a time, sides up to `pos.refill_side_max`, and the store pacing (first serving, in the kitchen, cooldown: "Your next refill can be asked in N min."; staff stay advisory). Pacing is judged per TABLE (a line records no participant). A pending request expires after `customer.request_expiry_minutes` (default 15) and when the table closes. Decline reason is free text until a preset list exists. The phone shows Waiting for staff, Confirmed, Declined (reason) or Expired, polled every 5 s while visible. Every customer screen has short motion: 150 to 300 ms, transform and opacity only, none under prefers-reduced-motion (pinned by a test on the stylesheet). New audit actions `pos.diner_request_confirmed` / `pos.diner_request_declined`. |
+| 558 | 2026-12-16 | **THE DINER SEES ITS ORDERS MOVE TO SERVED, THE TABLE'S BILL AS THE TILL SHOWS IT, AND CAN CALL STAFF OR ASK FOR A GRILLER; ALL REQUESTS, NO PAYMENT (T-733, diner app C4, migration 0331).** Ian/BOSS, 14-15 Dec 2026 (rulings in docs/tasks/733-diner-status-bill-requests.md). | (1) **Status**: a phone order reads Sent, Confirmed, then Partly served / Served (or Declined with the reason, Expired); the served step is read through the view `diner_request_progress` (units asked and served of the request's own confirmed lines), never a grant on the lines table; same 5 s polling as T-723. (2) **Running bill, read-only**: `loadDinerBill` prices the table's lines, discounts and charges (read through the participant-scoped views `diner_bill_lines`, `diner_bill_discounts`, `diner_bill_charges`, `diner_bill_context`) with `priceBill`, the SAME step `getSessionBill` and `completeSale` use (`priceSession` underneath; the live-line rules are the one `foldLiveLines`); the diner role reads two more rules for it, `tax.vat_percent` and `pos.senior_pwd_discount_percent`. A refill is never on it; no payment, tip or split; the phone says ask your server to bill out. (3) **Call staff**: table `diner_service_requests`, kind `call_staff`, optional preset reason (water, utensils, bill out, something else); AT MOST ONE open call per table (partial unique index; a second tap anywhere at the table answers "Staff has been called."); acknowledged on the POS under "From phones" (Server screen and till, with a per-table count), audited `pos.diner_call_acknowledged`. (4) **Add griller**: kind `griller`; shown only where the org's active griller charge (T-727 `is_griller`) is switched on at the store, with its configured price; the phone sends no money. Staff Review opens the POS `GrillerConfirm` with that price, "Griller is set" confirms (`confirmDinerGriller` writes the charge through `writeCharge`, the body of the till's `addCharge`, charge id derived from the request id, once) or Decline with a reason the table reads (`pos.diner_griller_confirmed` / `pos.diner_griller_declined`). Who answers a call or a griller: `record_sale` (cashier, manager, admin) OR `confirm_pos_heads` (the Server position); NOT `request_pos_refill`, so kitchen-only staff are refused. v1's griller-visibility rule was not readable on the build machine (no CUSTOMER repo there): the show rule is store-sells-a-griller at a dine-in table, no new business rule; the open-griller limit reuses `customer.max_pending_requests`. The diner reads its own table's service requests and its own participant's order requests. | Yes - `diner_service_requests` is purge-class operational data; the views and grants are pinned by test; the griller charge is an ordinary till charge. |
 
 ## 14. Amendment protocol
 
