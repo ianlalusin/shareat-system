@@ -22,6 +22,7 @@ import { isUniqueViolation, lockOpenSession, RECENTLY_SERVED_HOURS, serveLeftove
 import { earlierUsesOfCard } from './senior-repeat';
 import { standLabel } from './stand-label';
 import { lowerStockForSale } from './sale-usage';
+import { freeVouchersOfSession } from '../vouchers/free';
 import { evaluateAfterSale } from '../stock/auto-sold-out';
 import { foldRefillPacing } from './refill-pacing';
 import { getRefillTimings } from './refill-timings';
@@ -88,6 +89,8 @@ export async function voidUnpaidSession(tx: Tx, actor: Actor, input: VoidInput):
   await posV2Repo.markLinesCancelled(tx, actor.orgId, input.storeId, queued);
   await posV2Repo.markSessionVoided(tx, actor.orgId, input.storeId, session.id, { voidedBy: approverId, voidedAtDevice: at, voidReason: reason!, voidedOffline: offline });
   await posChangeRequestRepo.closePendingOfSession(tx, actor.orgId, input.storeId, session.id, actor.personId); // T-681 audit L6: no request dangles on a voided table
+  // T-729 ruling 5: an UNPAID void gives every voucher redeemed on the table back (a paid bill never reaches here).
+  await freeVouchersOfSession(tx, actor, { sessionId: session.id, pairingId, at });
   await audit(tx, actor, 'pos.session_voided', {
     storeId: input.storeId, entityId: session.id, pairingId, at,
     before: { status: 'open', linesCancelled: queued.length, discountsRemoved: discounts.length, chargesRemoved: charges.length },

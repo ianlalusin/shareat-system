@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1887` 13. Decision log
-- `1888–1907` 14. Amendment protocol
-- `1908–1912` 15. Engineering standards — the industry practices this project follows
-  - `1913–1918` 15.1 Build order: walking skeleton first
-  - `1919–1930` 15.2 Golden-master testing — the most important practice here
-  - `1931–1939` 15.3 Strangler Fig, not big-bang cutover
-  - `1940–1944` 15.4 No dual-write
-  - `1945–1953` 15.5 Expand/contract migrations
-  - `1954–1962` 15.6 Observability from day zero, not later
-  - `1963–1967` 15.7 CI gates
-  - `1968–1972` 15.8 Backups and a tested restore
-  - `1973–1977` 15.9 Twelve-Factor config
-  - `1978–1985` 15.10 Append-only ledgers — but not event sourcing
-  - `1986–1990` 15.11 Defence in depth
-  - `1991–2019` 15.12 Skills are lenses, not assurance
-  - `2020–2026` 15.13 Reconciliation is a permanent feature
-- `2027–2031` 16. The accounting spine
-  - `2032–2063` 16.0 What we are actually fixing — the diagnosis
-  - `2064–2107` 16.1 The ten invariants — non-negotiable
-  - `2108–2122` 16.2 The oracle: how "correct" is tested
-  - `2123–2144` 16.3 The model — header + lines, not legs
-  - `2145–2164` 16.4 Deliberately simpler than ERPNext
-  - `2165–2234` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2235–2259` 16.6 What v1 already gets right — preserve the intent
-  - `2260–2281` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2282–2296` 16.8 What v1's accounting already gets right
-  - `2297–2340` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2341–2391` 16.10 Posting patterns — one canonical pattern per business event
-  - `2392–2424` 16.11 Inventory's accounting integration
+- `1350–1888` 13. Decision log
+- `1889–1908` 14. Amendment protocol
+- `1909–1913` 15. Engineering standards — the industry practices this project follows
+  - `1914–1919` 15.1 Build order: walking skeleton first
+  - `1920–1931` 15.2 Golden-master testing — the most important practice here
+  - `1932–1940` 15.3 Strangler Fig, not big-bang cutover
+  - `1941–1945` 15.4 No dual-write
+  - `1946–1954` 15.5 Expand/contract migrations
+  - `1955–1963` 15.6 Observability from day zero, not later
+  - `1964–1968` 15.7 CI gates
+  - `1969–1973` 15.8 Backups and a tested restore
+  - `1974–1978` 15.9 Twelve-Factor config
+  - `1979–1986` 15.10 Append-only ledgers — but not event sourcing
+  - `1987–1991` 15.11 Defence in depth
+  - `1992–2020` 15.12 Skills are lenses, not assurance
+  - `2021–2027` 15.13 Reconciliation is a permanent feature
+- `2028–2032` 16. The accounting spine
+  - `2033–2064` 16.0 What we are actually fixing — the diagnosis
+  - `2065–2108` 16.1 The ten invariants — non-negotiable
+  - `2109–2123` 16.2 The oracle: how "correct" is tested
+  - `2124–2145` 16.3 The model — header + lines, not legs
+  - `2146–2165` 16.4 Deliberately simpler than ERPNext
+  - `2166–2235` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2236–2260` 16.6 What v1 already gets right — preserve the intent
+  - `2261–2282` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2283–2297` 16.8 What v1's accounting already gets right
+  - `2298–2341` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2342–2392` 16.10 Posting patterns — one canonical pattern per business event
+  - `2393–2425` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1884,6 +1884,7 @@ just a patch.**
 | 551 | 2026-12-15 | **THE DINER APP HAS A SWITCH PER STORE, ONE GRILLER CHARGE, A STAFF CONFIRM BEFORE A GRILLER IS ADDED, AND PROMO BANNERS (T-727, diner app C6, migration 0324).** Ian/BOSS, 15 Dec 2026. (1) `customer.app_enabled` stays the company master; new `pos_stores.diner_app_enabled` (default off) is the store's own switch; the app works only when BOTH are on AND the store's POS mode is test or live, through one helper (`dinerAppOnForStore`) and one sentence. (3) `charge_options.is_griller` marks THE griller charge (one active per org, partial unique index); nothing is found by name or id. (4) The POS charge sheet opens one reusable modal (`GrillerConfirm`) before adding it; a staff check, not a rule, so the existing charge action and capabilities are unchanged. (5) Banners live in `diner_banners`; capability `manage_customer_app` (store scope; admin yes, manager no, an area manager by position grant); the diner reads them only through a system-principal server function returning 300-second signed links, and the diner role gets NO grant on `stored_files` or `diner_banners`. Table codes can be ended from the ERP (audited `diner_join.cleared`). The refill pacing fields were NOT rebuilt: they already live on Refill rules. | The diner app must be switchable store by store (Lipa first) without touching the others. A griller is a physical resource, so staff confirm it is free before it is billed. The diner never gets database access to files; it gets short-lived links from the server, so staff photos in the same table stay unreachable. Rejected: one switch for every store; finding the griller by its name (breaks on a rename); a banner table readable by the diner role. | Yes - `diner_banners` is a purge table; `pos_stores.diner_app_enabled` and `charge_options.is_griller` are plain columns that copy over. |
 | 552 | 2026-12-15 | **THE ITEMS LIST LEADS WITH THE CODE, EDITS THE EXPENSE CATEGORY IN THE ROW FOR EVERY KIND, CARRIES THE MAKER'S BARCODE, AND PRINTS QR LABELS OF THE ITEM CODE (T-728, migration 0325).** Ian, 15 Dec 2026; BOSS ruling. (1) "Category" on the items list is the item's EXPENSE category and sub-category (T-502), which every item already carries; it is orthogonal to kind, so the quick edit applies to every kind, services included. (2) No new category concept: the row posts to `saveItemAction` (the Edit item save, same capability, same stale-form check), and returns to the same kind chip, search and row. (3) The barcode is the MAKER's (EAN/UPC or any printed code), optional, at most one per item, unique per organisation ignoring case (`items.barcode`, `items_org_barcode_key`, shape 4-64 letters/digits/dots/dashes), written only by `setItemBarcode` (`manage_items`, audited `item.barcode_set`); our own printed QR labels encode the item CODE, so there is no second generated identifier. (4) Scanning is keyboard input: a scanner types the code and presses Enter into the Items search; exactly one item whose barcode or code equals the search opens straight away, two matches show the list. No camera scanning. (5) Out of scope, later and separate: scanning at stock counts, receiving and the POS retail sale. | The business wants to find, label and file an item from the list itself, without opening each one, and to use the scanners it already owns. Reusing the expense category and the one item save keeps one rule owner per fact; making the code (not the maker's barcode) the QR payload means a label can be printed for items that have no barcode at all. Rejected: a separate retail-only category; a generated second identifier on every item; camera scanning in this task. | Yes - `items.barcode` is a plain column that copies over; the label sheet stores nothing. |
 | 553 | 2026-12-15 | **NO ADD-ON SWITCH: EVERY À LA CARTE ITEM CAN BE ORDERED BY AN UNLI TABLE, PAID EXTRA; A CATEGORY CAN BE CHANGED IN THE MENU ROW AND FOR MANY ITEMS AT ONCE (T-730, migration 0326).** Ian, 15 Dec 2026: "drop add-ons, use à la carte only", confirmed "go" on (1) no "Add-ons" category and (2) no Add-on switch. Rulings: (1) one menu category per item stays (`menu_items.category_id`). (2) `menu_items.sold_in_package_session` stays as a column (POS, replay and reports read it) but is DERIVED: true for an à la carte item, false for a package or refill, enforced by CHECK `menu_items_unli_order_matches_type`; the migration backfills it; `createMenuItem` / `editMenuItem` set it from the type and no longer take it as input; `addonFlagAction`, `AddonSwitch`, the row badge and the "Add-ons only" chip are deleted. Shortcut: drop the column in a later cleanup once POS and replay read the type. (3) The v1 replay no longer makes an "Add-ons" category: an item whose v1 sub-category is empty or a built-in name goes to "Other" (a note says so). The live "Add-ons" category is not deleted by code: Ian moves its items and retires it himself (retire stays refused while items remain). (4) "Add-on sales" in the Z / sales day still means "à la carte sold to unli tables". (5) Menu > À la carte: each row has a category select (à la carte categories only, built-ins hidden) that saves on change through `editMenuItem`; the batch bar gains "Move to category" with a preview line; Menu > Categories: each active category has "Add items" (searchable checklist of items in other categories, max 200, new domain `moveMenuItemsToCategory`, one transaction, an audit row per item, all or nothing, built-in or retired target and package or refill items refused). Spec: `docs/tasks/730-menu-category-quick-edit-and-no-addons.md`. | A hand-set add-on switch per item (it could drift from the type), an Add-ons category as a stand-in for the switch, and moving items one at a time on the item page. | Yes - `menu_items.sold_in_package_session` stays as a column and is back-filled from the type by migration 0326; no data is dropped. |
+| 554 | 2026-12-16 | **A ONE-TIME PROMO OR COMPLAINT VOUCHER GIVES ONE FREE ITEM AND IS MARKETING COST AT FOOD COST, NOT REVENUE (T-729, migration 0327).** A voucher is an 8-character code (or its QR) that redeems ONE free à la carte menu item ONCE, separate from loyalty. The bill line is at ₱0, so no revenue and no discount is recorded; the FIFO cost of the stock the item used posts **Dr 6650 Marketing and advertising / Cr inventory** (source `pos_voucher_usage`), never COGS and never 4950. Promo and complaint both use 6650; the split is read from the voucher records. Expiry is derived (active and past `expires_at`), not stored. An unpaid void or a removed line frees the voucher; a paid bill keeps it used even if refunded. New capability `manage_vouchers` (owner only by default) issues, cancels and reports; redeeming needs only `record_sale`. **Narrows row 45** ("points and vouchers are contra-revenue"): row 45 now covers loyalty points and any future SOLD voucher (2145 stays reserved); free-item promo/complaint vouchers are marketing expense. **Row 74 stands**: till comps stay contra-revenue (4950). | Ian, 15 Dec 2026: "build it in v2, promos and complaints, count as marketing cost", then "yes record vouchers as marketing cost". | Yes: migration 0327 (`voucher_batches`, `vouchers`, `table_session_lines.voucher_id`, the `manage_vouchers` owner backfill). Shortcut: when `stock.lower_at_each_sale` is off, or the item uses no stock, no cost posts for the voucher line (the count variance absorbs it); revisit if vouchers are used where the setting is off. |
 
 ## 14. Amendment protocol
 

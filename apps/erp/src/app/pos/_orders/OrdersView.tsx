@@ -40,6 +40,8 @@ export interface OrdersViewProps {
   correctHeads?: { onCorrect: (sessionId: string) => void; note: string | null };
   /** T-721: the "Table code" button of an open dine-in table (the code a diner joins with). `note` set (offline): drawn off and says why. Absent: no button. */
   tableCode?: { onOpen: (sessionId: string) => void; note: string | null };
+  /** T-729 S4: the "Voucher" button of an open bill (one-time promo or complaint code). `note` set (offline): drawn off and says why. Absent: no button. */
+  voucher?: { onOpen: (sessionId: string) => void; note: string | null };
 }
 
 // Plain literals: the touch-target census reads them. `min-h-12` is 3rem (POS_TOUCH), `min-h-16` is 4rem; both come from the spacing scale.
@@ -161,9 +163,11 @@ interface PanelProps {
   correctNote?: string | null;
   onTableCode?: () => void;
   tableCodeNote?: string | null;
+  onVoucher?: () => void;
+  voucherNote?: string | null;
 }
 
-function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote }: PanelProps) {
+function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLine, onPay, onVoid, voidBlockedNote, onUnlockHeads, unlockNote, onCorrectHeads, correctNote, onTableCode, tableCodeNote, onVoucher, voucherNote }: PanelProps) {
   const lines = session?.lines.filter((l) => !l.cancelled) ?? [];
   // T-671 S1 (v1 pending_verification): a dine-in package table is not billed until a server has counted the heads.
   const headsLock = tile.needsHeads && tile.paid !== true;
@@ -222,6 +226,14 @@ function Panel({ tile, session, readOnly, nowMs, onHeads, onAddItems, onCancelLi
           <button type="button" data-erp-size="free" className={SECONDARY} onClick={onAddItems}>
             Add items
           </button>
+          {onVoucher && tile.paid !== true ? (
+            <div className="space-y-2">
+              <button type="button" data-erp-size="free" className={SECONDARY} disabled={!!voucherNote} aria-disabled={!!voucherNote} onClick={onVoucher}>
+                Voucher
+              </button>
+              {voucherNote ? <p className="text-xs text-muted">{voucherNote}</p> : null}
+            </div>
+          ) : null}
           <button type="button" data-erp-size="free" className={PAY} disabled={!canPay} aria-disabled={!canPay} onClick={onPay}>
             {tile.paid ? 'Paid, sending' : 'Pay'}
           </button>
@@ -304,6 +316,7 @@ export function OrdersView(p: OrdersViewProps) {
           {...(p.onPay ? { onPay: () => p.onPay!(selected.sessionId) } : {})}
           {...(p.unlockHeads ? { onUnlockHeads: () => p.unlockHeads!.onUnlock(selected.sessionId), unlockNote: p.unlockHeads.note } : {})}
           {...(p.correctHeads ? { onCorrectHeads: () => p.correctHeads!.onCorrect(selected.sessionId), correctNote: p.correctHeads.note } : {})}
+          {...(p.voucher ? { onVoucher: () => p.voucher!.onOpen(selected.sessionId), voucherNote: p.voucher.note } : {})}
           {...(p.tableCode ? { onTableCode: () => p.tableCode!.onOpen(selected.sessionId), tableCodeNote: p.tableCode.note } : {})}
           {...(p.voidTable ? { onVoid: () => p.voidTable!.onVoid(selected.sessionId), voidBlockedNote: p.voidTable.blockedNote } : {})}
         />
