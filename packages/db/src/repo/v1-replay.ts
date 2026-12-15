@@ -220,3 +220,44 @@ export async function actorSignInFacts(
     .where(and(eq(sessions.personId, personId), isNull(sessions.endedAt), sql`${sessions.expiresAt} > now()`));
   return { usable: p?.kind === 'person' && p.accountStatus === 'active', liveCredentials: c?.n ?? 0, liveSessions: s?.n ?? 0 };
 }
+
+/**
+ * T-732: what v2 holds for the `supplier_invoice` kind, per store and invoice date (the link's business date = the v1 receipt date): live (not voided) invoices the replay made, their
+ * total, and `extra` counts (strings): how many are verified, still pending, and landed WITHOUT a proof photo (`receipt_file_id` null).
+ */
+export async function supplierInvoiceTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
+           coalesce(sum(si.total_amount), 0)::text as amount,
+           count(*) filter (where si.status = 'verified')::int as verified,
+           count(*) filter (where si.status = 'pending')::int as pending,
+           count(*) filter (where si.receipt_file_id is null)::int as no_photo
+    from v1_replay_links l
+    join supplier_invoices si on si.id = l.v2_id and si.org_id = l.org_id and si.status <> 'voided'
+    where l.org_id = ${orgId} and l.kind = 'supplier_invoice' and l.state = 'landed' and l.v2_table = 'supplier_invoices'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
+    extra: { verified: String(r['verified']), pending: String(r['pending']), noPhoto: String(r['no_photo']) },
+  }));
+}
+
+/** T-732 preflight: the fiscal periods that touch [from, to], oldest first, as plain dates and status. */
+export async function periodsOverlapping(tx: Tx, orgId: string, from: string, to: string): Promise<{ startsOn: string; endsOn: string; status: string }[]> {
+  const rows = await tx.execute(sql`
+    select starts_on::text as starts_on, ends_on::text as ends_on, status::text as status
+    from fiscal_periods
+    where org_id = ${orgId} and starts_on <= ${to} and ends_on >= ${from}
+    order by starts_on`);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({ startsOn: String(r['starts_on']), endsOn: String(r['ends_on']), status: String(r['status']) }));
+}

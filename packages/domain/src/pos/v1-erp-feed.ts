@@ -70,11 +70,12 @@ function withTimeout<T>(p: Promise<T>): Promise<T> {
 
 type QueryLike = {
   where(field: unknown, op: '>=' | '<=', value: string): QueryLike;
-  get(): Promise<{ docs: { id: string; data(): Record<string, unknown> }[] }>;
+  get(): Promise<{ docs: { id: string; ref: { path: string }; data(): Record<string, unknown> }[] }>;
 };
 type FirestoreLike = {
   doc(path: string): { get(): Promise<{ exists: boolean; data(): Record<string, unknown> | undefined }> };
   collection(path: string): QueryLike;
+  collectionGroup(id: string): QueryLike;
 };
 
 let cached: { path: string; db: FirestoreLike } | null = null;
@@ -157,6 +158,10 @@ export interface V1ErpDoc {
 /** T-725: lists the documents of one v1 collection whose ids fall in [fromId, toId]. Read-only: only `.get()`. */
 export interface V1ErpDocLister {
   list(collectionPath: string, fromId: string, toId: string): Promise<V1ErpDoc[]>;
+  /** T-732: the documents of one collection whose FIELD `field` is in [from, to] (expenses, receipts: auto-ids, so the id cannot be ranged). Read-only. */
+  listByField?(collectionPath: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
+  /** T-732: the same over a collection GROUP (`paymentsIndex`); a document's `path` is its full path. Read-only. */
+  listGroup?(collectionGroup: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
 }
 
 /** Firestore Timestamp -> milliseconds, recursively, so `JSON` and the content hash see plain values. */
@@ -185,6 +190,26 @@ export function liveV1ErpDocLister(): V1ErpDocLister | null {
       } catch (err) {
         if (err instanceof V1ErpUnavailableError) throw err;
         throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
+      }
+    },
+    async listByField(collectionPath, field, from, to) {
+      try {
+        const db = await firestore(keyPath);
+        const snap = await withTimeout(db.collection(collectionPath).where(field, '>=', from).where(field, '<=', to).get());
+        return snap.docs.map((d) => ({ path: `${collectionPath}/${d.id}`, data: plain(d.data()) as Record<string, unknown> }));
+      } catch (err) {
+        if (err instanceof V1ErpUnavailableError) throw err;
+        throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
+      }
+    },
+    async listGroup(collectionGroup, field, from, to) {
+      try {
+        const db = await firestore(keyPath);
+        const snap = await withTimeout(db.collectionGroup(collectionGroup).where(field, '>=', from).where(field, '<=', to).get());
+        return snap.docs.map((d) => ({ path: d.ref.path, data: plain(d.data()) as Record<string, unknown> }));
+      } catch (err) {
+        if (err instanceof V1ErpUnavailableError) throw err;
+        throw new V1ErpUnavailableError(`v1 ERP group list of ${collectionGroup} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
       }
     },
   };

@@ -7,3 +7,6 @@ export { ensureReplayActor, REPLAY_ACTOR_NAME } from './actor';
 export { replayRun, wipeReplay, livePorts, v1ContentHash, MAX_REPLAY_DAYS, type ReplayInput, type ReplayResult, type ReplayPorts } from './run';
 export { salesDayKind } from './sales-day';
 export { remittanceKind, hasRemittance, liveShortageCharge } from './remittance';
+export { supplierInvoiceKind, RECEIPT_DATE_FIELD } from './supplier-invoice';
+export { preparePhoto, shrinkJpegToFit, type V1PhotoReader, type V1PhotoRead, type PhotoOutcome } from './photo';
+export { loadPreflight, type ReplayPreflightItem } from './preflight';

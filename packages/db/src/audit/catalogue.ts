@@ -232,6 +232,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
 // T-725: the v1 replay. A sales day the replay landed (entity = the sales_days row; the after-image keeps the v1 path and provenance), and a wipe (entity = the replay run).
   def('replay.sales_day_landed', 'money', 'normal', 'store', 'sales_days', 'T-725'),
   def('replay.remittance_landed', 'money', 'normal', 'store', 'remittances', 'T-726'),
+  // T-732: a supplier invoice the replay landed (entity = the supplier_invoices row; the after-image keeps the v1 path, status, photo outcome and provenance).
+  def('replay.supplier_invoice_landed', 'money', 'normal', 'store', 'supplier_invoices', 'T-732'),
   def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),
   // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
   def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),

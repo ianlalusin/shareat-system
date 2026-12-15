@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
-import { loadCellRecords, loadGaps, loadMatch, type GapRow, type MatchRow } from '@shareat/domain';
+import { loadCellRecords, loadGaps, loadMatch, loadPreflight, type GapRow, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
@@ -14,7 +14,7 @@ import { replayAction, wipeAction } from './actions';
 export const metadata = { title: 'Replay v1 - Shareat System' };
 export const dynamic = 'force-dynamic';
 
-const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance' };
+const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice' };
 const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', ap_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,6 +62,8 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadCellRecords(tx, actor, { kind: openKind, storeId: openStore, businessDate: openDate }))
       : null;
 
+  // T-732: the preflight card for the money kinds. No v1 photo reader is wired on the server yet, so photos are reported as unreadable.
+  const preflight = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadPreflight(tx, actor, { from, to, photosReadable: false }));
   const gapsTab = sp.tab === 'gaps';
   const gaps = gapsTab ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadGaps(tx, actor, { from, to })) : [];
   const rangeQuery = range.toString();
@@ -91,6 +93,13 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
           <Badge tone="danger" label="Differs" />
         ),
       filterValue: (r) => (r.state === 'green' ? 'Match' : r.state === 'amber' ? 'Waiting' : 'Differs'),
+    },
+    {
+      key: 'notes',
+      header: 'Notes',
+      sortable: false,
+      searchable: false,
+      cell: (r) => [...(r.expected > 0 ? [`${r.expected} expected (not carried by v2)`] : []), ...r.flags].join('; '),
     },
     {
       key: 'why',
@@ -158,6 +167,18 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
           <ConfirmDestructive tier="confirm" label="Wipe these days" consequence="This withdraws every sales day and remittance the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
         </form>
       </div>
+
+      <section className="space-y-2" data-replay-preflight>
+        <h2 className="text-lg font-medium">Before replaying supplier invoices</h2>
+        <ul className="space-y-2 text-sm">
+          {preflight.map((i) => (
+            <li key={i.key} className="flex flex-wrap items-center gap-2">
+              <Badge tone={i.state === 'green' ? 'success' : i.state === 'amber' ? 'warning' : 'danger'} label={i.label} />
+              <span>{i.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <SectionTabs
         label="Replay sections"
