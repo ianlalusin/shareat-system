@@ -17,6 +17,7 @@
  * Firestore or it was never written. Landmine #14 is closed at the source, not at the screen.
  */
 import { useEffect, useRef, useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithCustomToken, onAuthStateChanged, type User } from 'firebase/auth';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { requestPersistentStorage, terminalFirebase } from '../../lib/terminal/firebase';
@@ -197,10 +198,9 @@ export default function ClockTerminalPage() {
     } catch (err) {
       // ⚠️ T-180 finding 3: a device CANNOT begin authenticating offline. Saying so plainly is the
       // difference between "this terminal is broken" and "plug it in for ten seconds".
-      setPairError(
-        `Pairing failed. A terminal must sign in once while online before it can work offline, ` +
-          `so check the connection and try again. (${err instanceof Error ? err.message : String(err)})`,
-      );
+      // Only a network failure gets the offline hint; the raw message is never shown (T-663).
+      const network = (err as { code?: unknown } | null)?.code === 'auth/network-request-failed';
+      setPairError(network ? 'Pairing failed. A terminal must sign in once while online before it can work offline, so check the connection and try again.' : `Pairing failed. ${actionFailureSentence(err)}`);
     }
   }
 

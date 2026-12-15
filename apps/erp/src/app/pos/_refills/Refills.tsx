@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
@@ -24,7 +25,6 @@ import { refillTables, seatedFor, type RefillTable, type RefillTableSource } fro
 import type { HeadsSource } from './heads';
 
 const CLOCK_MS = 15_000;
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 // Plain literals: the touch-target census reads them.
 const ACT = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-3 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const COUNT_CARD = 'min-h-16 w-full rounded-2xl border border-danger bg-danger-soft p-3 text-left text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-70';
@@ -69,10 +69,11 @@ export function Refills() {
     setCountProblem(null);
     try {
       const r = await confirmHeadsAction({ storeId, sessionId, headsServer: count });
+      if (isNavigating(r)) return;
       if (!r.ok) setCountProblem(r.error);
       else setOpen(null);
-    } catch {
-      setCountProblem(NO_CONNECTION);
+    } catch (err) {
+      setCountProblem(actionFailureSentence(err, pos.online));
     } finally {
       setBusy(false);
     }

@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { peso } from '@/lib/format';
 import { changePackagesAction, requestChangeAction } from '../refills/actions';
 
@@ -17,7 +18,6 @@ export const CHANGE_REASONS: readonly { key: string; label: string }[] = [
   { key: 'item_unavailable', label: 'Item Unavailable' },
   { key: 'other', label: 'Other' },
 ];
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 // Plain literals: the touch-target census reads them.
 const TAB = 'min-h-12 flex-1 inline-flex items-center justify-center rounded-full border px-4 text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
 const STEP = 'min-h-14 min-w-14 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-2xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
@@ -43,10 +43,11 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
     void changePackagesAction({ storeId })
       .then((r) => {
         if (!live) return;
+        if (isNavigating(r)) return;
         if (r.ok) setPackages(r.packages);
         else setProblem(r.error);
       })
-      .catch(() => live && setProblem(NO_CONNECTION));
+      .catch((err) => live && setProblem(actionFailureSentence(err)));
     return () => {
       live = false;
     };
@@ -61,10 +62,11 @@ export function ChangeSheet({ storeId, sessionId, label, currentHeads, currentPa
     setProblem(null);
     try {
       const r = await requestChangeAction({ storeId, sessionId, kind: tab, ...(tab === 'heads' ? { heads } : { variantId: variantId ?? '' }), reasonKey: reason, ...(other ? { reasonNote: note } : {}) });
+      if (isNavigating(r)) return;
       if (!r.ok) setProblem(r.error);
       else onSent(`Request sent for ${label}. The cashier will approve it.`);
-    } catch {
-      setProblem(NO_CONNECTION);
+    } catch (err) {
+      setProblem(actionFailureSentence(err));
     } finally {
       setBusy(false);
     }
