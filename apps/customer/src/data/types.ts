@@ -17,19 +17,59 @@ export interface TableSession {
   tableLabel: string;
 }
 
+/** One choice on an item (a flavour, a sauce): its price change is display only. */
+export interface MenuOption {
+  id: string;
+  name: string;
+  /** Signed text, two decimals ('0.00' for none). */
+  priceDelta: Money;
+}
+
+/** A group of choices with its rule: pick at least min and at most max (single = one pick). */
+export interface MenuOptionGroup {
+  id: string;
+  name: string;
+  mode: 'single' | 'multi';
+  min: number;
+  max: number;
+  values: MenuOption[];
+}
+
+/** One size of an item. The price is null for a refill (included in the package). */
+export interface MenuVariant {
+  id: string;
+  label: string | null;
+  price: Money | null;
+  soldOut: boolean;
+  optionGroups: MenuOptionGroup[];
+}
+
 export interface MenuItem {
   id: string;
   name: string;
+  /** The ERP category's name (the tab). A refill carries 'Refills'. */
   category: string;
-  /** `refill` items are included in the package and price `'0.00'`. */
+  /** A refill is included in the package and priced 0.00. */
   kind: 'addon' | 'refill';
+  /** Display only. The price of the first size that is not sold out (else the first size); C3 prices on the server. */
   price: Money;
+  description?: string | null;
+  /** Greyed and refused on add. */
+  soldOut?: boolean;
+  /** Where the square thumbnail comes from; absent = a clean text card, no placeholder art. */
+  photoUrl?: string | null;
+  /** Sizes and choices as the store menu says. Absent in the sample fixture (one size, no choices). */
+  variants?: MenuVariant[];
 }
 
 /** A cart/order line carries an item and a quantity only. Never a price: the server prices from its own menu. */
 export interface OrderLine {
   itemId: string;
   qty: number;
+  /** The size chosen on the option sheet (T-722). Absent = the item's only size. */
+  variantId?: string;
+  /** The choices made on the option sheet (T-722), by id. Absent = none. */
+  optionIds?: string[];
 }
 
 export type OrderStatus = 'preparing' | 'partly_served' | 'served' | 'cancelled';

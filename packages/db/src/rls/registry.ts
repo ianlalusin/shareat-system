@@ -1425,6 +1425,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-681 S3: a server's request to change an org's own table (guest count or package) and the cashier's decision; org-scoped through the session's store.",
   },
+  menu_item_photos: {
+    scope: 'org_column',
+    reason: 'T-722: an org’s own menu item photos; org-scoped. The public diner role reads item_id and updated_at only, through the same org policy; the file itself is never in its reach.',
+  },
   diner_join_codes: {
     scope: 'org_column',
     reason: 'T-721: the live table code of an org’s own dine-in session and its re-issue history; org-scoped, and the public diner role reads it only through the same org policy.',

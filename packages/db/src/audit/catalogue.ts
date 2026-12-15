@@ -418,6 +418,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('menu_category_edit', 'menu_price', 'normal', 'org', 'menu_categories', 'T-401'),
   def('menu_item_create', 'menu_price', 'normal', 'org', 'menu_items', 'T-401'),
   def('menu_item_edit', 'menu_price', 'normal', 'org', 'menu_items', 'T-401'),
+  // T-722: a menu item's photo set, replaced or removed (the diner menu shows it). Org-scoped; ids only, never the image or its path.
+  def('menu_item.photo_set', 'menu_price', 'normal', 'org', 'menu_item_photos', 'T-722'),
+  def('menu_item.photo_removed', 'menu_price', 'normal', 'org', 'menu_item_photos', 'T-722'),
   def('menu_variant_create', 'menu_price', 'normal', 'org', 'menu_item_variants', 'T-401'),
   def('menu_variant_edit', 'menu_price', 'normal', 'org', 'menu_item_variants', 'T-401'),
   def('menu_offer_set', 'menu_price', 'high', 'store', 'menu_offers', 'T-401'),

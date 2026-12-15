@@ -9,6 +9,7 @@
  * sent". Quantities stay TEXT all the way to the domain. Each action redirects for itself (guard G1b: no wrapper redirects).
  */
 import { authorize, can } from '@shareat/auth';
+import { refuse } from '@shareat/db';
 import { MENU_ITEM_EDIT_RULES, MENU_OPTION_GROUP_RULES, MENU_OPTION_VALUE_RULES } from '@shareat/domain/field-rules';
 import {
   assertFieldRules,
@@ -19,7 +20,9 @@ import {
   editOptionGroup,
   editOptionValue,
   linkOptionGroup,
+  removeMenuItemPhoto,
   setDepletionRule,
+  setMenuItemPhoto,
   setAllowedFlavours,
   setPackageRefills,
   unlinkOptionGroup,
@@ -28,6 +31,7 @@ import type { MenuDepletionMode, MenuSelectionMode, MenuStatus } from '@shareat/
 import { requireActor } from '../../../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
+import { resolveUploadedFile } from '@/lib/uploaded-file';
 import { isUuid, manilaInstant, menuErrorMessage, opt, requireId, str, wholeNumber, withOrgPrincipal } from '../../lib';
 import { MENU_ITEM, MENU_OPTION_GROUP, MENU_OPTION_VALUE } from './typed-forms';
 
@@ -72,6 +76,39 @@ export async function editItemAction(fd: FormData): Promise<void> {
     return await redirectWithFlash(path, {}, { error: menuErrorMessage(err), typed: keepTyping(fd, MENU_ITEM, menuItemId, { actorId: actor.personId }) });
   }
   return await redirectWithFlash(path, {}, { ok: 'Item saved.' });
+}
+
+/**
+ * T-722 rule 6 - the item's photo (shown to a diner as a square thumbnail). Its own per-record action, as the staff photo's: the control uploaded the image on pick
+ * (photoFileId), or with JavaScript off the file itself arrives under photo. setMenuItemPhoto authorizes manage_menu first, claims the file and writes one audit row.
+ */
+export async function setItemPhotoAction(fd: FormData): Promise<void> {
+  const { menuItemId, path, valid } = where(fd);
+  const actor = await requireActor(path);
+  if (!valid) return await redirectWithFlash(path, {}, { error: OPEN_FIRST });
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      await authorize(tx, actor, 'manage_menu', {});
+      const fileId = await resolveUploadedFile(tx, actor, fd, 'photo', { purpose: 'menu_item_photo', storeId: null });
+      if (!fileId) throw refuse('setItemPhotoAction: no photo chosen.', 'Choose or take a photo first.');
+      return setMenuItemPhoto(actor, { itemId: menuItemId, fileId }, tx);
+    });
+  } catch (err) {
+    return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
+  }
+  return await redirectWithFlash(path, {}, { ok: 'Photo saved. Diners see it on the menu within a minute.' });
+}
+
+export async function removeItemPhotoAction(fd: FormData): Promise<void> {
+  const { menuItemId, path, valid } = where(fd);
+  const actor = await requireActor(path);
+  if (!valid) return await redirectWithFlash(path, {}, { error: OPEN_FIRST });
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => removeMenuItemPhoto(actor, { itemId: menuItemId }, tx));
+  } catch (err) {
+    return await redirectWithFlash(path, {}, { error: menuErrorMessage(err) });
+  }
+  return await redirectWithFlash(path, {}, { ok: 'Photo removed.' });
 }
 
 export async function addVariantAction(fd: FormData): Promise<void> {
