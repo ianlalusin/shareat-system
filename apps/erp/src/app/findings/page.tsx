@@ -30,8 +30,7 @@ import { currentPeriod } from '../fixed-assets/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
-import { Button, Field, FlashBanner, Input, Select } from '@/components/ui';
-import { ChevronIcon } from '@/components/shell/icons';
+import { Badge, Button, Field, FlashBanner, Input, Select, Table, Th, Td, NumTd } from '@/components/ui';
 import { FINDINGS_MISSED_MONTH_RULES, FINDINGS_MISSING_PERIOD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -268,54 +267,64 @@ function FindingGroup({
   period: string;
   tone: 'hard' | 'soft';
 }) {
-  const border = tone === 'hard' ? 'border-danger' : 'border-warning';
   return (
     <section className="space-y-4">
       <div>
         <h2 className="text-sm font-medium">{title}</h2>
         <p className="max-w-2xl text-xs text-neutral-500 dark:text-neutral-500">{blurb}</p>
       </div>
-      {rows.map((f) => (
-        <details key={f.key} className={`group rounded-[20px] border bg-surface ${border}`}>
-          <summary className="flex cursor-pointer list-none items-start justify-between gap-2 p-4 [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0">
-              <span className="flex flex-wrap items-baseline gap-2">
-                <span className="text-sm font-medium">{findingTitle(f.kind)}</span>
-                {f.status === 'acknowledged' && (
-                  <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">
-                    accepted {f.acknowledgementAgeDays ?? 0} {(f.acknowledgementAgeDays ?? 0) === 1 ? 'day' : 'days'} ago
-                  </span>
+      <Table label={title}>
+        <thead>
+          <tr>
+            <Th>Finding</Th>
+            <Th>Detail</Th>
+            <Th>Fix</Th>
+            <Th>Action</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((f) => (
+            <tr key={f.key} className="align-top">
+              <Td>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">{findingTitle(f.kind)}</span>
+                  <Badge tone={tone === 'hard' ? 'danger' : 'warning'} label={tone === 'hard' ? 'Blocks a close' : 'Overdue'} />
+                  {f.status === 'acknowledged' && (
+                    <span className="rounded-full bg-canvas px-2 py-0.5 text-xs text-muted">
+                      accepted {f.acknowledgementAgeDays ?? 0} {(f.acknowledgementAgeDays ?? 0) === 1 ? 'day' : 'days'} ago
+                    </span>
+                  )}
+                </div>
+              </Td>
+              <Td className="text-muted">{f.detail}</Td>
+              <Td>
+                <FixLinks kind={f.kind} storeId={f.storeId} />
+              </Td>
+              <Td>
+                {f.status === 'open' ? (
+                  <form action={acknowledgeFindingAction} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="findingKey" value={f.key} />
+                    <input type="hidden" name="period" value={period} />
+                    <Input
+                      name="note"
+                      placeholder="Why is this acceptable for now?"
+                      className="w-full min-w-0 flex-1 basis-48"
+                    />
+                    <Button type="submit" variant="secondary">
+                      Accept for now
+                    </Button>
+                  </form>
+                ) : (
+                  <p className="text-xs text-muted">
+                    Accepted for now. It is still counted above, and it leaves this list only when the
+                    problem is fixed.
+                  </p>
                 )}
-              </span>
-              <span className="mt-1 block truncate text-xs text-muted">{f.detail}</span>
-            </span>
-            <ChevronIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
-          </summary>
-          <div className="space-y-2 border-t border-surface-border p-4">
-            <p className="text-sm">{f.detail}</p>
-            <FixLinks kind={f.kind} storeId={f.storeId} />
-            {f.status === 'open' ? (
-              <form action={acknowledgeFindingAction} className="flex flex-wrap items-end gap-2">
-                <input type="hidden" name="findingKey" value={f.key} />
-                <input type="hidden" name="period" value={period} />
-                <Input
-                  name="note"
-                  placeholder="Why is this acceptable for now?"
-                  className="w-full min-w-0 flex-1 basis-72"
-                />
-                <Button type="submit" variant="secondary">
-                  Accept for now
-                </Button>
-              </form>
-            ) : (
-              <p className="text-xs text-muted">
-                Accepted for now. It is still counted above, and it leaves this list only when the
-                problem is fixed.
-              </p>
-            )}
-          </div>
-        </details>
-      ))}
+              </Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
     </section>
   );
 }
@@ -355,39 +364,45 @@ function MissingPeriodsSection({
           automatically. An administrator can create each one, with a reason.
         </p>
       </div>
-      {pieces.map((p) => {
-        const label = p.whole
-          ? monthLabel(p.yearMonth)
-          : `${formatBusinessDayLong(p.startsOn)} to ${formatBusinessDayLong(p.endsOn)} (part of ${monthLabel(p.yearMonth)})`;
-        return (
-          <details key={`${p.startsOn}-${p.endsOn}`} className="group rounded-[20px] border border-warning bg-surface">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm [&::-webkit-details-marker]:hidden">
-              <span>
-                <span className="font-medium">{label}</span>
-                <span className="ml-2 text-muted">will be created as {p.targetStatus}</span>
-              </span>
-              <ChevronIcon className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-warning/40 p-4">
-              {canCreate ? (
-                <CheckedForm rules={FINDINGS_MISSING_PERIOD_RULES} action={createMissingClosedPeriodAction} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="period" value={period} />
-                  <input type="hidden" name="startsOn" value={p.startsOn} />
-                  <input type="hidden" name="endsOn" value={p.endsOn} />
-                  <Field label="Reason" rule={FINDINGS_MISSING_PERIOD_RULES.reason} className="w-full flex-1 basis-72">
-                    <Input {...nativeAttrs(FINDINGS_MISSING_PERIOD_RULES.reason)} placeholder="Why is this being created now?" className="w-full min-w-0" />
-                  </Field>
-                  <Button type="submit" variant="secondary" icon={null}>
-                    Create the missing month
-                  </Button>
-                </CheckedForm>
-              ) : (
-                <p className="text-xs text-muted">Only an administrator can create a missing month.</p>
-              )}
-            </div>
-          </details>
-        );
-      })}
+      <Table label="Months missing inside closed books">
+        <thead>
+          <tr>
+            <Th>Missing</Th>
+            <Th>Will be created as</Th>
+            <Th>Action</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {pieces.map((p) => {
+            const label = p.whole
+              ? monthLabel(p.yearMonth)
+              : `${formatBusinessDayLong(p.startsOn)} to ${formatBusinessDayLong(p.endsOn)} (part of ${monthLabel(p.yearMonth)})`;
+            return (
+              <tr key={`${p.startsOn}-${p.endsOn}`} className="align-top">
+                <Td className="font-medium">{label}</Td>
+                <Td className="text-muted">{p.targetStatus}</Td>
+                <Td>
+                  {canCreate ? (
+                    <CheckedForm rules={FINDINGS_MISSING_PERIOD_RULES} action={createMissingClosedPeriodAction} className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="period" value={period} />
+                      <input type="hidden" name="startsOn" value={p.startsOn} />
+                      <input type="hidden" name="endsOn" value={p.endsOn} />
+                      <Field label="Reason" rule={FINDINGS_MISSING_PERIOD_RULES.reason} className="w-full flex-1 basis-48">
+                        <Input {...nativeAttrs(FINDINGS_MISSING_PERIOD_RULES.reason)} placeholder="Why is this being created now?" className="w-full min-w-0" />
+                      </Field>
+                      <Button type="submit" variant="secondary" icon={null}>
+                        Create the missing month
+                      </Button>
+                    </CheckedForm>
+                  ) : (
+                    <p className="text-xs text-muted">Only an administrator can create a missing month.</p>
+                  )}
+                </Td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </Table>
     </section>
   );
 }
@@ -423,39 +438,42 @@ function ScheduledChargesMissedSection({
       {!canBook ? (
         <p className="text-xs text-neutral-500">Only an administrator can book a missed month.</p>
       ) : (
-        rows.map((r) => (
-          <details
-            key={`${r.schedule}-${r.subjectId}-${r.belongsToPeriod}`}
-            className="group rounded-[20px] border border-warning bg-surface"
-          >
-            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2 text-sm [&::-webkit-details-marker]:hidden">
-              <span className="min-w-0">
-                <span className="font-medium">{r.subjectName}</span>
-                <span className="ml-2 text-muted">
-                  {monthLabel(r.belongsToPeriod)} · {peso(Number(r.amount))}
-                </span>
-              </span>
-              <ChevronIcon className="h-4 w-4 shrink-0 text-muted transition group-open:rotate-180" />
-            </summary>
-            <div className="border-t border-warning/40 p-4">
-              <p className="mb-2 text-xs text-muted">
-                Will be booked in {monthLabel(currentPeriod())}.
-              </p>
-              <CheckedForm rules={FINDINGS_MISSED_MONTH_RULES} action={bookMissedMonthAction} className="flex flex-wrap items-end gap-2">
-                <input type="hidden" name="period" value={period} />
-                <input type="hidden" name="schedule" value={r.schedule} />
-                <input type="hidden" name="subjectId" value={r.subjectId} />
-                <input type="hidden" name="belongsToPeriod" value={r.belongsToPeriod} />
-                <Field label="Reason" rule={FINDINGS_MISSED_MONTH_RULES.reason} className="w-full flex-1 basis-72">
-                  <Input {...nativeAttrs(FINDINGS_MISSED_MONTH_RULES.reason)} placeholder="Why is this being booked now?" className="w-full min-w-0" />
-                </Field>
-                <Button type="submit" variant="secondary">
-                  Book it
-                </Button>
-              </CheckedForm>
-            </div>
-          </details>
-        ))
+        <Table label="Scheduled charges missed in closed months">
+          <thead>
+            <tr>
+              <Th>Charge</Th>
+              <Th>Month</Th>
+              <Th numeric>Amount</Th>
+              <Th>Action</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={`${r.schedule}-${r.subjectId}-${r.belongsToPeriod}`} className="align-top">
+                <Td className="font-medium">{r.subjectName}</Td>
+                <Td className="text-muted">{monthLabel(r.belongsToPeriod)}</Td>
+                <NumTd>{peso(Number(r.amount))}</NumTd>
+                <Td>
+                  <p className="mb-2 text-xs text-muted">
+                    Will be booked in {monthLabel(currentPeriod())}.
+                  </p>
+                  <CheckedForm rules={FINDINGS_MISSED_MONTH_RULES} action={bookMissedMonthAction} className="flex flex-wrap items-end gap-2">
+                    <input type="hidden" name="period" value={period} />
+                    <input type="hidden" name="schedule" value={r.schedule} />
+                    <input type="hidden" name="subjectId" value={r.subjectId} />
+                    <input type="hidden" name="belongsToPeriod" value={r.belongsToPeriod} />
+                    <Field label="Reason" rule={FINDINGS_MISSED_MONTH_RULES.reason} className="w-full flex-1 basis-48">
+                      <Input {...nativeAttrs(FINDINGS_MISSED_MONTH_RULES.reason)} placeholder="Why is this being booked now?" className="w-full min-w-0" />
+                    </Field>
+                    <Button type="submit" variant="secondary">
+                      Book it
+                    </Button>
+                  </CheckedForm>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
       )}
     </section>
   );

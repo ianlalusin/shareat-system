@@ -238,7 +238,15 @@ function Grid({ data, storeId, canPrice, canPair, q, clearHref }: { data: Prices
           </div>
         </section>
       ))}
-      {byCategory.length === 0 && <p className="text-sm text-muted">There are no active items to price yet.</p>}
+      {byCategory.length === 0 && (
+        <p className="text-sm text-muted">
+          There are no items to price yet. Add items on the{' '}
+          <Link href="/menu" className={NAV_LINK}>
+            menu
+          </Link>
+          ; each one appears here, ready for a counter and an online price.
+        </p>
+      )}
     </>
   );
 }
@@ -674,78 +682,108 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
       <h2 className="text-lg font-semibold">Option prices</h2>
       <p className="text-sm text-muted">
         What picking an option adds to (or, with a minus sign, takes off) the price. An option with no price here is not offered at this store.
+        {canPrice ? ' Tap a price to change it.' : ''}
       </p>
-      {data.optionValues.map((o) => (
-        <div key={o.id} className="space-y-4 rounded-[14px] border border-surface-border p-4">
-          <p className="font-medium">{o.label}</p>
-          <div className="grid gap-4 md:grid-cols-2">
-            {CHANNELS.map((ch) => {
-              const row = data.optionInForce.find((r) => r.optionValueId === o.id && r.channel === ch);
-              const later = data.optionScheduled.filter((r) => r.optionValueId === o.id && r.channel === ch);
-              return (
-                <div key={ch} className="space-y-4 rounded-[10px] bg-canvas p-4">
-                  <h3 className="text-sm font-semibold">{CHANNEL_LABEL[ch]}</h3>
-                  <span className={row ? 'font-medium tabular-nums' : 'text-muted'}>{row ? row.priceDelta : 'Not offered'}</span>
-                  {later.map((s) => (
-                    <div key={s.id} className="flex flex-wrap items-center gap-2 text-sm">
-                      <Badge tone="info" label="Scheduled" />
-                      <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${s.withdrawn ? 'Withdrawn' : (s.priceDelta ?? '')}`}</span>
-                      {canPrice && (
-                        <form action={cancelScheduledOptionPriceAction}>
-                          <input type="hidden" name="storeId" value={storeId} />
-                          <input type="hidden" name="optionOfferId" value={s.id} />
-                          <Button type="submit" variant="ghost" aria-label="Cancel the scheduled price">
-                            Clear
-                          </Button>
+      {/* One row per option, like the item prices above: the price is the button that opens its form (Table turns into cards on a phone). */}
+      <Table label="Option prices">
+        <thead>
+          <tr>
+            <Th>Option</Th>
+            {CHANNELS.map((ch) => (
+              <Th key={ch} numeric>
+                {CHANNEL_LABEL[ch]}
+              </Th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.optionValues.map((o) => (
+            <tr key={o.id}>
+              <Td className="align-top font-medium">{o.label}</Td>
+              {CHANNELS.map((ch) => {
+                const row = data.optionInForce.find((r) => r.optionValueId === o.id && r.channel === ch);
+                const later = data.optionScheduled.filter((r) => r.optionValueId === o.id && r.channel === ch);
+                const figure = row ? row.priceDelta : 'Not offered';
+                const hidden = (
+                  <>
+                    <input type="hidden" name="storeId" value={storeId} />
+                    <input type="hidden" name="optionValueId" value={o.id} />
+                    <input type="hidden" name="channel" value={ch} />
+                  </>
+                );
+                return (
+                  <Td key={ch} className="align-top text-right tabular-nums">
+                    <div className="flex flex-col items-end gap-2">
+                      {canPrice ? (
+                        <FormModal
+                          trigger={figure}
+                          triggerIcon={null}
+                          triggerVariant="ghost"
+                          triggerClassName={row ? FIGURE_TRIGGER : SET_PRICE_TRIGGER}
+                          triggerLabel={`${figure}: set the ${CHANNEL_SHORT[ch]} price of ${o.label}`}
+                          title={`Price of ${o.label}: ${CHANNEL_LABEL[ch]}`}
+                          size="md"
+                        >
+                          <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={setOptionPriceAction} className="space-y-4">
+                            {hidden}
+                            <FormGrid>
+                              <Field label="Price change" className="text-sm" rule={MENU_OPTION_PRICE_RULES.priceDelta}>
+                                <Input {...nativeAttrs(MENU_OPTION_PRICE_RULES.priceDelta)} className="w-full" />
+                              </Field>
+                              <details className="text-sm">
+                                <summary className="inline-flex min-h-6 cursor-pointer items-center gap-1 underline"><ChevronIcon aria-hidden="true" className="h-4 w-4 -rotate-90 transition-transform [details[open]_&]:rotate-0" />Schedule for later</summary>
+                                <Field label="From (Manila time, empty = now)" className="text-sm">
+                                  <Input type="datetime-local" name="effectiveFrom" className="w-full" />
+                                </Field>
+                              </details>
+                            </FormGrid>
+                            <DialogActions>
+                              <Button type="submit" variant="primary">
+                                Save
+                              </Button>
+                            </DialogActions>
+                          </CheckedForm>
+                        </FormModal>
+                      ) : (
+                        <span className={row ? 'font-medium' : 'text-muted'}>{figure}</span>
+                      )}
+                      {later.map((s) => (
+                        <div key={s.id} className="flex flex-wrap items-center justify-end gap-2 text-sm">
+                          <Badge tone="info" label="Scheduled" />
+                          <span>{`${formatBusinessDateTime(s.effectiveFrom, { dateStyle: 'long', timeStyle: 'short' })}: ${s.withdrawn ? 'Withdrawn' : (s.priceDelta ?? '')}`}</span>
+                          {canPrice && (
+                            <form action={cancelScheduledOptionPriceAction}>
+                              <input type="hidden" name="storeId" value={storeId} />
+                              <input type="hidden" name="optionOfferId" value={s.id} />
+                              <Button type="submit" variant="ghost" aria-label="Cancel the scheduled price">
+                                Clear
+                              </Button>
+                            </form>
+                          )}
+                        </div>
+                      ))}
+                      {/* UX-P1b: Withdraw asks first, like the other Withdraw buttons on this page. Same action, withdraw=1. */}
+                      {canPrice && row && (
+                        <form action={setOptionPriceAction}>
+                          {hidden}
+                          <input type="hidden" name="withdraw" value="1" />
+                          <ConfirmDestructive
+                            tier="confirm"
+                            quiet
+                            label="Withdraw"
+                            name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}
+                            consequence={`Stops offering ${o.label} at the ${CHANNEL_LABEL[ch]} price. It is not offered there until you set a new price.`}
+                          />
                         </form>
                       )}
                     </div>
-                  ))}
-                  {canPrice && (
-                    <CheckedForm rules={MENU_OPTION_PRICE_RULES} action={setOptionPriceAction} className="space-y-4">
-                      <input type="hidden" name="storeId" value={storeId} />
-                      <input type="hidden" name="optionValueId" value={o.id} />
-                      <input type="hidden" name="channel" value={ch} />
-                      <FormGrid>
-                        <Field label="Price change" className="text-sm" rule={MENU_OPTION_PRICE_RULES.priceDelta}>
-                          <Input {...nativeAttrs(MENU_OPTION_PRICE_RULES.priceDelta)} className="w-full" />
-                        </Field>
-                        <details className="text-sm">
-                          <summary className="inline-flex min-h-6 cursor-pointer items-center gap-1 underline"><ChevronIcon aria-hidden="true" className="h-4 w-4 -rotate-90 transition-transform [details[open]_&]:rotate-0" />Schedule for later</summary>
-                          <Field label="From (Manila time, empty = now)" className="text-sm">
-                            <Input type="datetime-local" name="effectiveFrom" className="w-full" />
-                          </Field>
-                        </details>
-                      </FormGrid>
-                      <div className="flex flex-wrap gap-4">
-                        <Button type="submit" variant="secondary">
-                          Save
-                        </Button>
-                      </div>
-                    </CheckedForm>
-                  )}
-                  {/* UX-P1b: Withdraw asks first, like the other four Withdraw buttons on this page. Its own form (a form cannot nest), posting the same action with withdraw=1. */}
-                  {canPrice && row && (
-                    <form action={setOptionPriceAction}>
-                      <input type="hidden" name="storeId" value={storeId} />
-                      <input type="hidden" name="optionValueId" value={o.id} />
-                      <input type="hidden" name="channel" value={ch} />
-                      <input type="hidden" name="withdraw" value="1" />
-                      <ConfirmDestructive
-                        tier="confirm"
-                        quiet
-                        label="Withdraw"
-                        name={`Withdraw the ${CHANNEL_LABEL[ch]} price of ${o.label}`}
-                        consequence={`Stops offering ${o.label} at the ${CHANNEL_LABEL[ch]} price. It is not offered there until you set a new price.`}
-                      />
-                    </form>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+                  </Td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </Table>
     </section>
   );
 }

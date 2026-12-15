@@ -7,10 +7,9 @@ import { typedFor } from '../../../lib/keep-typing';
 import { DOCUMENT_KIND_EDIT } from './typed-forms';
 import { createKindAction, renameKindAction, retireTemplateAction, setKindStatusAction } from './actions';
 import { Page } from '@/components/shell/Page';
-import { ACTION_LINK } from '@/components/action-link';
 import { DOCUMENT_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, EmptyState, Field, FlashBanner, Input } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, EmptyState, Field, FlashBanner, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Document templates — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -60,9 +59,20 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
       ) : (
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Templates</h2>
-          {active.map((t) => (
-            <TemplateCard key={t.id} template={t} versions={history.get(t.id)} />
-          ))}
+          <Table label="Document templates">
+            <thead>
+              <tr>
+                <Th>Template</Th>
+                <Th>Kind</Th>
+                <Th>Version</Th>
+                <Th>Saved</Th>
+                <Th>Actions</Th>
+              </tr>
+            </thead>
+            {active.map((t) => (
+              <TemplateRows key={t.id} template={t} versions={history.get(t.id)} />
+            ))}
+          </Table>
         </section>
       )}
 
@@ -70,17 +80,28 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
         <section className="space-y-4">
           <h2 className="text-lg font-semibold">Retired</h2>
           <p className="text-sm text-muted">Not offered for new documents. Documents already issued from them are untouched.</p>
-          {retired.map((t) => (
-            <article key={t.id} className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-medium">{t.name}</h3>
-                <Badge tone="closed" label="Retired" />
-                <span className="text-muted">
-                  {t.kindName} · version {t.latest.versionNo}
-                </span>
-              </div>
-            </article>
-          ))}
+          <Table label="Retired templates">
+            <thead>
+              <tr>
+                <Th>Template</Th>
+                <Th>Kind</Th>
+                <Th>Version</Th>
+                <Th>Status</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {retired.map((t) => (
+                <tr key={t.id}>
+                  <Td className="font-medium">{t.name}</Td>
+                  <Td className="text-muted">{t.kindName}</Td>
+                  <Td className="tabular-nums text-muted">Version {t.latest.versionNo}</Td>
+                  <Td>
+                    <Badge tone="closed" label="Retired" />
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         </section>
       )}
 
@@ -154,41 +175,50 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
   );
 }
 
-function TemplateCard({ template, versions }: { template: TemplateListItem; versions: Awaited<ReturnType<typeof listDocumentTemplateVersions>> | undefined }) {
+function TemplateRows({ template, versions }: { template: TemplateListItem; versions: Awaited<ReturnType<typeof listDocumentTemplateVersions>> | undefined }) {
   const older = (versions ?? []).filter((v) => v.versionNo !== template.latest.versionNo);
   return (
-    <article className="space-y-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-medium">{template.name}</h3>
-        <Badge tone="info" label={`Version ${template.latest.versionNo}`} />
-        <span className="text-sm text-muted">
-          {template.kindName} · saved {formatBusinessDateTime(template.latest.createdAt, { dateStyle: 'medium' })} by {template.latest.createdByName}
-        </span>
-      </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <a href={`/documents/templates/${template.id}`} className={ACTION_LINK}>
-          Edit and preview
-        </a>
-        <form action={retireTemplateAction}>
-          <input type="hidden" name="templateId" value={template.id} />
-          <Button type="submit">Retire</Button>
-        </form>
-      </div>
+    <tbody>
+      <LinkRow>
+        <Td className="font-medium">{template.name}</Td>
+        <Td className="text-muted">{template.kindName}</Td>
+        <Td>
+          <Badge tone="info" label={`Version ${template.latest.versionNo}`} />
+        </Td>
+        <Td className="text-muted">
+          {formatBusinessDateTime(template.latest.createdAt, { dateStyle: 'medium' })} by {template.latest.createdByName}
+        </Td>
+        <Td>
+          <div className="flex flex-wrap items-center gap-4">
+            <RowLink href={`/documents/templates/${template.id}`}>Edit and preview</RowLink>
+            <RowAction>
+              <form action={retireTemplateAction}>
+                <input type="hidden" name="templateId" value={template.id} />
+                <Button type="submit">Retire</Button>
+              </form>
+            </RowAction>
+          </div>
+        </Td>
+      </LinkRow>
       {older.length > 0 && (
-        <details className="text-sm">
-          <summary className="inline-flex min-h-8 cursor-pointer items-center text-neutral-600 dark:text-neutral-400">Earlier versions ({older.length})</summary>
-          <ul className="mt-2 space-y-2">
-            {older.map((v) => (
-              <li key={v.id}>
-                <p className="font-medium">
-                  Version {v.versionNo} <span className="font-normal text-muted">· {formatBusinessDateTime(v.createdAt, { dateStyle: 'medium' })} · {v.createdByName}</span>
-                </p>
-                <pre className="mt-1 whitespace-pre-wrap rounded-md bg-canvas p-4 font-mono text-xs">{v.body}</pre>
-              </li>
-            ))}
-          </ul>
-        </details>
+        <tr>
+          <Td colSpan={5} className="!border-t-0 !pt-0">
+            <details className="text-sm">
+              <summary className="inline-flex min-h-8 cursor-pointer items-center text-neutral-600 dark:text-neutral-400">Earlier versions ({older.length})</summary>
+              <ul className="mt-2 space-y-2">
+                {older.map((v) => (
+                  <li key={v.id}>
+                    <p className="font-medium">
+                      Version {v.versionNo} <span className="font-normal text-muted">· {formatBusinessDateTime(v.createdAt, { dateStyle: 'medium' })} · {v.createdByName}</span>
+                    </p>
+                    <pre className="mt-1 whitespace-pre-wrap rounded-md bg-canvas p-4 font-mono text-xs">{v.body}</pre>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </Td>
+        </tr>
       )}
-    </article>
+    </tbody>
   );
 }

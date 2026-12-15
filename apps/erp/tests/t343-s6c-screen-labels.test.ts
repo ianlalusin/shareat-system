@@ -603,19 +603,19 @@ vi.mock('../src/app/commissary/discrepancies/actions', () => ({
   resolveDiscrepancyAction: vi.fn(),
 }));
 
-/** The Nth `<article>` block (0-indexed), matching `rows[N]`'s render order. */
+/** The Nth record block (0-indexed), matching `rows[N]`'s render order: one `<tbody>` per discrepancy. */
 function articleAt(html: string, n: number): string {
-  const parts = html.split('<article');
+  const parts = html.split('<tbody');
   const part = parts[n + 1];
-  expect(part, `expected an <article> at index ${n}`).toBeTruthy();
-  return '<article' + part!;
+  expect(part, `expected a record <tbody> at index ${n}`).toBeTruthy();
+  return '<tbody' + part!;
 }
 
-/** The row's own status `<span className="text-xs text-neutral-500">`. */
+/** The record's own status cell (the 4th cell of its first row): the Badge word plus any disposition suffix. */
 function statusSpanOf(articleHtml: string): string {
-  const m = /<span class="text-xs text-neutral-500">([\s\S]*?)<\/span>/.exec(articleHtml);
-  expect(m, 'expected the status span').toBeTruthy();
-  return stripTags(m![1]!);
+  const cells = [...articleHtml.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)];
+  expect(cells.length, 'expected the status cell').toBeGreaterThanOrEqual(4);
+  return stripTags(cells[3]![1]!).trim();
 }
 
 describe('D1 — a resolved late_receipt row shows "Late receipt" in the status line and the resolved sentence; an open, undecided row offers every disposition and shows no disposition suffix', () => {
