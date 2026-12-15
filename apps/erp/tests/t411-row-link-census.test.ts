@@ -64,6 +64,10 @@ const NO_ROW_TARGET: readonly string[] = [
   // table batch 3: leave decisions, cap lines and recurring templates each carry their own forms; no row has one destination
   'app/budgets/page.tsx',
   'app/expenses/recurring/page.tsx',
+  // table batch 4: reimbursements owed, leave kinds and opening figures carry a pay form or a Retire/Remove form per row; no row has one destination
+  'app/expenses/reimbursements/page.tsx',
+  'app/settings/attendance/page.tsx',
+  'app/opening-balances/balance-sheet/page.tsx',
   // T-675: the client half of DataTable (the same rows, paged); same rule
   'components/ui/PagedTable.tsx',
   // UX tables batch 2: records whose cells are forms or per-row controls; fix links sit in cells, no row has one destination

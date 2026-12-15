@@ -8,7 +8,7 @@ import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { EXPENSE_REIMBURSEMENT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { Button, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Button, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Reimbursements — Shareat System' };
@@ -70,69 +70,70 @@ export default async function ReimbursementsPage({
               Nobody is owed a reimbursement at this store.
             </p>
           ) : (
-            <ul className="space-y-2">
+            <Table label="Reimbursements owed">
+              <thead>
+                <tr>
+                  <Th>Person</Th>
+                  <Th numeric>Owed</Th>
+                </tr>
+              </thead>
               {owed.map((row) => (
-                <li
-                  key={row.employeeId}
-                  className="rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-                >
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{row.displayName}</span>
-                    <span className="text-sm">
-                      <span className="text-neutral-500 dark:text-neutral-400">Owed </span>
-                      <span className="font-mono tabular-nums">{peso(row.outstanding)}</span>
-                    </span>
-                  </div>
-
-                  {accounts.length === 0 ? (
-                    <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-400">
-                      This store has no account to pay from.
-                    </p>
-                  ) : (
-                    <details className="mt-2">
-                      <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-sm font-medium">
-                        Pay
-                      </summary>
-                      <CheckedForm rules={EXPENSE_REIMBURSEMENT_RULES} action={payReimbursementAction} className="mt-2">
-                        <input type="hidden" name="storeId" value={store.id} />
-                        <input type="hidden" name="employeeId" value={row.employeeId} />
-                        {/* Minted per render, so a double click or a replayed POST posts once. */}
-                        <input type="hidden" name="payoutId" value={crypto.randomUUID()} />
-                        <FormGrid>
-                        <Field label="Amount" rule={EXPENSE_REIMBURSEMENT_RULES.amount}>
-                          <Input {...nativeAttrs(EXPENSE_REIMBURSEMENT_RULES.amount)} defaultValue={row.outstanding} />
-                        </Field>
-                        <Field label="Date" rule={EXPENSE_REIMBURSEMENT_RULES.on}>
-                          <Input {...nativeAttrs(EXPENSE_REIMBURSEMENT_RULES.on)} type="date" defaultValue={today} />
-                        </Field>
-                        <Field label="Pay from" rule={EXPENSE_REIMBURSEMENT_RULES.fromMoneyAccountId}>
-                          <Select {...nativeAttrs(EXPENSE_REIMBURSEMENT_RULES.fromMoneyAccountId)}>
-                            {accounts.map((a) => (
-                              <option key={a.id} value={a.id}>
-                                {a.name}
-                              </option>
-                            ))}
-                          </Select>
-                        </Field>
-                        <label className="flex flex-col gap-1">
-                          <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Memo (optional)</span>
-                          <Input name="memo" />
-                        </label>
-                        {closed.length > 0 && (
-                          <ClosedMonthOverride closedMonths={closed} dateFieldName="on" initialDate={today} />
-                        )}
-                        <div className="col-span-full">
-                          <Button type="submit" variant="primary">
-                            Pay {row.displayName}
-                          </Button>
-                        </div>
-                        </FormGrid>
-                      </CheckedForm>
-                    </details>
-                  )}
-                </li>
+                <tbody key={row.employeeId}>
+                  <tr>
+                    <Td className="font-medium">{row.displayName}</Td>
+                    <NumTd className="font-mono">{peso(row.outstanding)}</NumTd>
+                  </tr>
+                  <tr>
+                    <Td colSpan={2} className="!border-t-0 !pt-0">
+                      {accounts.length === 0 ? (
+                        <p className="text-xs text-muted">This store has no account to pay from.</p>
+                      ) : (
+                        <details>
+                          <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-sm font-medium">
+                            Pay
+                          </summary>
+                          <CheckedForm rules={EXPENSE_REIMBURSEMENT_RULES} action={payReimbursementAction} className="mt-2">
+                            <input type="hidden" name="storeId" value={store.id} />
+                            <input type="hidden" name="employeeId" value={row.employeeId} />
+                            {/* Minted per render, so a double click or a replayed POST posts once. */}
+                            <input type="hidden" name="payoutId" value={crypto.randomUUID()} />
+                            <FormGrid>
+                            <Field label="Amount" rule={EXPENSE_REIMBURSEMENT_RULES.amount}>
+                              <Input {...nativeAttrs(EXPENSE_REIMBURSEMENT_RULES.amount)} defaultValue={row.outstanding} />
+                            </Field>
+                            <Field label="Date" rule={EXPENSE_REIMBURSEMENT_RULES.on}>
+                              <Input {...nativeAttrs(EXPENSE_REIMBURSEMENT_RULES.on)} type="date" defaultValue={today} />
+                            </Field>
+                            <Field label="Pay from" rule={EXPENSE_REIMBURSEMENT_RULES.fromMoneyAccountId}>
+                              <Select {...nativeAttrs(EXPENSE_REIMBURSEMENT_RULES.fromMoneyAccountId)}>
+                                {accounts.map((a) => (
+                                  <option key={a.id} value={a.id}>
+                                    {a.name}
+                                  </option>
+                                ))}
+                              </Select>
+                            </Field>
+                            <label className="flex flex-col gap-1">
+                              <span className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Memo (optional)</span>
+                              <Input name="memo" />
+                            </label>
+                            {closed.length > 0 && (
+                              <ClosedMonthOverride closedMonths={closed} dateFieldName="on" initialDate={today} />
+                            )}
+                            <div className="col-span-full">
+                              <Button type="submit" variant="primary">
+                                Pay {row.displayName}
+                              </Button>
+                            </div>
+                            </FormGrid>
+                          </CheckedForm>
+                        </details>
+                      )}
+                    </Td>
+                  </tr>
+                </tbody>
               ))}
-            </ul>
+            </Table>
           )}
         </>
       )}

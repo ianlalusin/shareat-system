@@ -27,7 +27,7 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { CUTOVER_ASSET_RULES, CUTOVER_FIGURE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -352,36 +352,40 @@ export default async function OpeningPage({
             Nothing yet. Everything you add stays editable until you post.
           </p>
         ) : (
-          drafts.map((d) => (
-            <div
-              key={d.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-            >
-              <div className="min-w-0">
-                <span className="text-xs text-neutral-500 dark:text-neutral-500">
-                  {accountLabel(d.accountCode)}
-                </span>{' '}
-                <span className="text-sm">{d.memo}</span>
-                <span className="ml-2 text-xs text-neutral-500 dark:text-neutral-500">
-                  {storeName(d.storeId)}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-sm tabular-nums">
-                  {compare(money(d.debit), ZERO) > 0 ? peso(Number(d.debit)) : `(${peso(Number(d.credit))})`}
-                </span>
-                {/* A draft was never final, so removing one is a delete rather than a reversal. */}
-                <form action={removeOpeningFigureAction}>
-                  <input type="hidden" name="entryId" value={d.id} />
-                  <ConfirmDestructive
-                    tier="admin-pin"
-                    label="Remove opening figure"
-                    consequence="Removes this opening figure. An administrator must approve with their own PIN."
-                  />
-                </form>
-              </div>
-            </div>
-          ))
+          <Table label="Opening figures entered so far">
+            <thead>
+              <tr>
+                <Th>Account</Th>
+                <Th>Memo</Th>
+                <Th>Store</Th>
+                <Th numeric>Amount</Th>
+                <Th>Action</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {drafts.map((d) => (
+                <tr key={d.id}>
+                  <Td className="text-xs text-muted">{accountLabel(d.accountCode)}</Td>
+                  <Td>{d.memo}</Td>
+                  <Td className="text-xs text-muted">{storeName(d.storeId)}</Td>
+                  <NumTd className="font-mono">
+                    {compare(money(d.debit), ZERO) > 0 ? peso(Number(d.debit)) : `(${peso(Number(d.credit))})`}
+                  </NumTd>
+                  <Td>
+                    {/* A draft was never final, so removing one is a delete rather than a reversal. */}
+                    <form action={removeOpeningFigureAction}>
+                      <input type="hidden" name="entryId" value={d.id} />
+                      <ConfirmDestructive
+                        tier="admin-pin"
+                        label="Remove opening figure"
+                        consequence="Removes this opening figure. An administrator must approve with their own PIN."
+                      />
+                    </form>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         )}
       </section>
 
