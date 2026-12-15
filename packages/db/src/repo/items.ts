@@ -14,7 +14,7 @@
  *
  * and the conversion factor comes from the LINE, never from the item — see `schema/items.ts`.
  */
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { recordGone } from './record-gone';
 import {
@@ -53,6 +53,8 @@ export interface ItemRow {
   expenseCategoryId: string | null;
   /** T-502 section 11: the optional middle level under the category. */
   expenseSubcategoryId: string | null;
+  /** T-728: the maker's barcode (EAN/UPC or any printed code), or null. Not our item code. */
+  barcode: string | null;
   /** T-391 S1: the default buying unit and its ratio to the base unit; both null or both set. */
   purchaseUnit: PurchaseUnit | null;
   purchaseFactor: string | null;
@@ -91,6 +93,13 @@ export async function getItemById(tx: Tx, orgId: string, id: string): Promise<It
     .where(and(eq(items.id, id), eq(items.orgId, orgId)))
     .limit(1);
   return row as ItemRow | undefined;
+}
+
+/** T-728 S4. The named items of one org, any status, in no particular order (the caller keeps its own order). At most a few hundred ids. */
+export async function listItemsByIds(tx: Tx, orgId: string, ids: readonly string[]): Promise<ItemRow[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx.select().from(items).where(and(eq(items.orgId, orgId), inArray(items.id, [...ids])));
+  return rows as ItemRow[];
 }
 
 export async function listItems(
@@ -154,6 +163,8 @@ export async function updateItem(
     /** T-502 S1: written by `setItemExpenseCategory` alone. */
     expenseCategoryId: string | null;
     expenseSubcategoryId: string | null;
+    /** T-728: written by `setItemBarcode` alone. */
+    barcode: string | null;
   }>,
 ): Promise<void> {
   const updated = await tx
@@ -907,6 +918,15 @@ export async function findItemByName(tx: Tx, orgId: string, name: string): Promi
     mergedIntoName: r.w_name ?? null,
     mergedIntoCode: r.w_code ?? null,
   };
+}
+
+/** T-728. The item (any status) that already carries `barcode`, ignoring case (the same key as `items_org_barcode_key`), or nothing. */
+export async function findItemByBarcode(tx: Tx, orgId: string, barcode: string): Promise<{ id: string; name: string; code: string } | undefined> {
+  const rows = (await tx.execute(sql`
+    select id, name, code from items where org_id = ${orgId} and barcode is not null and upper(barcode) = upper(${barcode}) limit 1
+  `)) as unknown as Record<string, string>[];
+  const r = rows[0];
+  return r ? { id: String(r.id), name: String(r.name), code: String(r.code) } : undefined;
 }
 
 /** T-502 (gap 5): does the item have any row the service-kind trigger cares about? The one definition is the database trigger; this is the page's courtesy read. */

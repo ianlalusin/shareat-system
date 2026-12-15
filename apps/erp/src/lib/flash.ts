@@ -97,7 +97,7 @@ const PERIOD = /^\d{4}-?\d{2}$/;
 const YEAR = /^\d{4}$/;
 const CAP = /^[a-z][a-z0-9_]{0,63}$/;
 /** R7: the one anchor shape in use, a closed set like NAV_SHAPES. */
-const ANCHOR = /^store-[0-9a-f-]{36}$/;
+const ANCHOR = /^(store|item)-[0-9a-f-]{36}$/; // T-728: `item-<uuid>` returns an items-list quick edit to its own row
 
 const NAV_SHAPES = {
   store: UUID,
@@ -122,7 +122,10 @@ const NAV_SHAPES = {
   // to its first tab, so any lowercase word is safe here; only a path or an odd character is refused.
   tab: /^[a-z][a-z0-9_-]{0,39}$/,
   // The production page's record kind (slice / cook / convert): a second strip beside its status tabs, kept so a refused Save stays on it.
-  kind: /^(slice|cook|convert)$/,
+  // T-728: also the items page's kind chip (an item kind), so a quick edit on the list returns to the same chip.
+  kind: /^(slice|cook|convert|raw_material|supply|retail|meat_slab|meat_sliced|service)$/,
+  // T-728: the items page's search text, kept across a quick edit. A search is already in that page's address; control characters never.
+  q: /^[^\x00-\x1f\x7f]{1,100}$/,
   start: ISO_DATE,
   end: ISO_DATE,
   date: ISO_DATE,

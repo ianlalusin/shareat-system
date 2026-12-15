@@ -1400,6 +1400,58 @@ export async function setItemExpenseCategory(
   return { changed: true };
 }
 
+/** T-728. The shape a barcode may have; the same rule as the database CHECK `items_barcode_shape_check`. */
+export const ITEM_BARCODE_RE = /^[0-9A-Za-z.-]{4,64}$/;
+
+/** T-728. Trimmed; blank means "no barcode" (null). */
+export function normaliseItemBarcode(raw: string | null | undefined): string | null {
+  const b = (raw ?? '').trim();
+  return b === '' ? null : b;
+}
+
+/**
+ * ⭐ T-728 S2. Set, change or clear the maker's barcode of an item (EAN/UPC or any code a supplier prints). `manage_items`, like the other
+ * per-item facts (the three flags). Blank clears it. One barcode names one item per organisation, ignoring case: a duplicate is refused in
+ * words naming the other item; `items_org_barcode_key` is the backstop for a race. Audited `item.barcode_set`, only when it changed.
+ */
+export async function setItemBarcode(
+  tx: Tx,
+  actor: Actor,
+  input: { itemId: string; barcode: string | null },
+): Promise<{ changed: boolean }> {
+  await authorize(tx, actor, 'manage_items', {});
+  const item = await itemsRepo.getItemById(tx, actor.orgId, input.itemId);
+  if (!item) throw gone(`setItemBarcode: item ${input.itemId} does not exist.`, 'item');
+  const barcode = normaliseItemBarcode(input.barcode);
+  if ((item.barcode ?? null)?.toUpperCase() === barcode?.toUpperCase()) return { changed: false };
+  if (barcode !== null) {
+    if (item.status === 'merged') {
+      const s = 'This item was merged into another, so it cannot take a barcode. Put the barcode on the item it was merged into.';
+      throw refuse(`setItemBarcode: item ${item.id} is merged`, s, 'barcode');
+    }
+    if (!ITEM_BARCODE_RE.test(barcode)) {
+      const s = 'A barcode is 4 to 64 letters, digits, dots or dashes, with no spaces. Scan it again or type it as printed.';
+      throw refuse(`setItemBarcode: bad shape for item ${item.id}`, s, 'barcode');
+    }
+    const other = await itemsRepo.findItemByBarcode(tx, actor.orgId, barcode);
+    if (other && other.id !== item.id) {
+      const s = `Barcode ${barcode} is already on ${other.name} (${other.code}).`;
+      throw refuse(`setItemBarcode: barcode already on ${other.id}`, s, 'barcode');
+    }
+  }
+  await itemsRepo.updateItem(tx, actor.orgId, input.itemId, { barcode });
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'item.barcode_set',
+    storeId: null,
+    entityId: input.itemId,
+    before: { barcode: item.barcode ?? null },
+    after: { barcode },
+    source: 'web',
+  });
+  return { changed: true };
+}
+
 /** What the admin review queue reads. Any manager may LOOK; an admin decides (T-502 S2). */
 export async function pendingItemRequests(tx: Tx, actor: Actor): Promise<ItemRequestRow[]> {
   const run = async (trx: Tx) => {
