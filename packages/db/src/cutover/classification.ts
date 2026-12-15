@@ -1763,6 +1763,14 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-721: the phones that joined a pilot table (hashes only, nulled 24 h after the table closes). Born in v2; purged with the sessions they hang off.',
   },
+  voucher_batches: {
+    class: 'purge',
+    reason: 'T-729: the issue runs of one-time promo and complaint vouchers. Born in v2 (v1 has no such feature), and the pilot stores issue fresh ones at go-live; nothing to migrate.',
+  },
+  vouchers: {
+    class: 'purge',
+    reason: 'T-729: the codes of the pilot vouchers and where each was used. Born in v2; purged with the pilot sessions and receipts they point at.',
+  },
   diner_order_requests: {
     class: 'purge',
     reason: 'T-723: what the phones of a pilot table asked for, before staff confirmed or declined it (the confirmed lines live in table_session_lines). Born in v2 (v1 billed on serve from a Firestore order); purged with the sessions it hangs off.',

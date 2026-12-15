@@ -1,0 +1,51 @@
+import qrcode from 'qrcode-generator';
+import { loadVoucherBatch } from '@shareat/domain';
+import { toBusinessDate } from '@shareat/core/datetime';
+import { requirePageAccess } from '@/lib/page-access';
+import { Page } from '@/components/shell/Page';
+import { NAV_LINK } from '@/components/action-link';
+import { withActorPrincipal } from '../../../expenses/lib';
+import { PrintButton } from '../../PrintButton';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * The card sheet (T-729 S3): one card per UNUSED code, with the code in big letters and a QR holding the code text only. The QR is drawn on the server as inline SVG, so
+ * the codes never leave the page. Only active codes are printed: a used or cancelled card would be a trap on the counter.
+ */
+export default async function VoucherPrintPage({ params }: { params: Promise<{ batchId: string }> }) {
+  const { batchId } = await params;
+  const { actor, refusal } = await requirePageAccess('/vouchers');
+  if (refusal) return refusal;
+  const { batch, codes } = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadVoucherBatch(tx, actor, batchId));
+  const cards = codes.filter((c) => c.status === 'active' && !c.expired);
+  const svgOf = (code: string): string => {
+    const qr = qrcode(0, 'M');
+    qr.addData(code);
+    qr.make();
+    return qr.createSvgTag({ cellSize: 3, margin: 0, scalable: true });
+  };
+  return (
+    <Page density="table">
+      <style>{'@media print { header, nav, aside { display: none !important; } }'}</style>
+      <div className="flex flex-wrap items-center gap-4 print:hidden">
+        <a className={NAV_LINK} href={`/vouchers/${batch.id}`}>
+          Back to the batch
+        </a>
+        <PrintButton />
+        <span className="text-sm text-muted">{cards.length} cards (unused and not expired).</span>
+      </div>
+      <div className="grid grid-cols-2 gap-4 print:gap-2 md:grid-cols-3" data-voucher-cards>
+        {cards.map((c) => (
+          <div key={c.id} className="break-inside-avoid space-y-2 rounded-lg border border-neutral-400 p-4 text-center">
+            <p className="text-sm font-medium">Shareat voucher</p>
+            <p className="text-sm">One free {batch.itemName}</p>
+            <div className="mx-auto size-28" dangerouslySetInnerHTML={{ __html: svgOf(c.code) }} />
+            <p className="font-mono text-xl font-semibold tracking-widest">{c.code}</p>
+            <p className="text-xs">Use once, until {toBusinessDate(new Date(batch.expiresAt))}</p>
+          </div>
+        ))}
+      </div>
+    </Page>
+  );
+}

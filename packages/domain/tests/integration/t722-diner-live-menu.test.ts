@@ -325,6 +325,36 @@ describe('T-722 photos', () => {
     await expect(signDinerMenuPhoto({ orgId: fx.orgId, ...x }, fx.menu.pork.itemId)).rejects.toMatchObject({ code: 'DINER_ENDED' });
   });
 
+  it('✗ a photo link is granted only for an item in THIS diner\'s menu: another store\'s item, an inactive item and a package are refused [kills: photo check by "has a photo anywhere in the org"]', async () => {
+    setStorageDriver(inMemoryDriver());
+    const fx = await fixture();
+    await appOn(fx);
+    const x = await table(fx);
+    const y = await table(fx, { package: true });
+    const withPhoto = async (itemId: string) => {
+      const fileId = await pick(fx);
+      await asOrg(fx.orgId, (tx) => setMenuItemPhoto(fx.admin, { itemId, fileId }, tx));
+    };
+    // another store's item: priced and routed at store B only, so store A's phone is not shown it
+    const storeB = await sellable(fx, 'Store B only');
+    await sql`insert into menu_offers (org_id, store_id, variant_id, channel, daypart_id, amount, bundle_heads, extra_head_amount, withdrawn, created_by)
+              values (${fx.orgId}, ${fx.store2Id}, ${storeB.variantId}, 'store', ${null}, 90, ${null}, ${null}, false, ${fx.personId})`;
+    // an item shown at store A, then retired
+    const retired = await sellable(fx, 'Retired special');
+    await insOffer(fx, retired.variantId, '70.00');
+    await sql`insert into kitchen_routes (org_id, store_id, menu_item_id, station_id, created_by) values (${fx.orgId}, ${fx.storeId}, ${retired.itemId}, ${fx.grill}, ${fx.personId})`;
+    expect((await menuOf(fx, x)).items.map((i) => i.name), 'control: shown while active').toContain('Retired special');
+    await sql`insert into menu_offers (org_id, store_id, variant_id, channel, amount, withdrawn, created_by) values (${fx.orgId}, ${fx.storeId}, ${retired.variantId}, 'store', null, true, ${fx.personId})`; // the retire guard wants the offer withdrawn first
+    await sql`update menu_items set status = 'retired' where id = ${retired.itemId}`;
+    expect((await menuOf(fx, x)).items.map((i) => i.name), 'control: gone from the menu once retired').not.toContain('Retired special');
+    for (const id of [storeB.itemId, retired.itemId, fx.menu.unli.itemId, fx.menu.pork.itemId]) await withPhoto(id);
+    expect(await signDinerMenuPhoto({ orgId: fx.orgId, ...x }, fx.menu.pork.itemId), 'control: an item in the menu with a photo is signed').not.toBeNull();
+    for (const [what, id] of [['another store\'s item', storeB.itemId], ['an inactive item', retired.itemId], ['a package', fx.menu.unli.itemId]] as const) {
+      expect(await signDinerMenuPhoto({ orgId: fx.orgId, ...x }, id), what).toBeNull();
+      expect(await signDinerMenuPhoto({ orgId: fx.orgId, ...y }, id), `${what} (package table)`).toBeNull();
+    }
+  });
+
   it('✗ a photo of ANOTHER org is never signed for this org\'s phone [kills: cross-org photo]', async () => {
     setStorageDriver(inMemoryDriver());
     const a = await fixture();

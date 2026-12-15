@@ -1437,6 +1437,14 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-721: the phones (device and address hashes only) that joined an org’s own table; org-scoped like the session they joined.',
   },
+  voucher_batches: {
+    scope: 'org_column',
+    reason: 'T-729: the issue runs of an org’s own vouchers (item, stores, expiry); org-scoped. Only manage_vouchers holders read it through the Vouchers page.',
+  },
+  vouchers: {
+    scope: 'org_column',
+    reason: 'T-729: the codes of an org’s own vouchers and where each was used; org-scoped. A cashier redeems one by its code under record_sale; the code itself is the authority.',
+  },
   diner_order_requests: {
     scope: 'org_column',
     reason: 'T-723: the add-on and refill requests of an org’s own diners; org-scoped, and the public diner role is further held to its own participant by two restrictive policies.',

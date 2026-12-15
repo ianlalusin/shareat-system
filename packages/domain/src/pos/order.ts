@@ -36,6 +36,7 @@ import {
 import { gateLineAction, type LineApprovalInput } from './line-approval';
 import { postSaleApprover } from './tender-correction';
 import { isSoldOut, soldOutSentence, soldOutToday } from './sold-out';
+import { freeVouchersForLines } from '../vouchers/free';
 
 type SessionRow = posV2Repo.TableSessionRow;
 
@@ -91,7 +92,7 @@ class MenuAt {
 }
 
 /** The menu's answer for one item at one time: the item, its variant and the store offer, or a plain refusal. */
-function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: string | undefined) {
+export function offerFor(menu: ProjectedStoreMenu, itemId: string, variantId: string | undefined) {
   const item = menu.menu.items.find((i) => i.id === itemId);
   if (!item) {
     const off = menu.menu.notOnPos.find((n) => n.itemId === itemId);
@@ -139,7 +140,7 @@ function optionDelta(item: ProjectedItem, variant: ProjectedVariant, chosen: rea
 }
 
 /** The name stored on a line (and printed on the outage slip): the item, then its size, then the chosen options. */
-const lineName = (item: ProjectedItem, variant: ProjectedVariant, names: readonly string[]): string =>
+export const lineName = (item: ProjectedItem, variant: ProjectedVariant, names: readonly string[]): string =>
   `${item.name}${variant.label ? ` - ${variant.label}` : ''}${names.length ? ` + ${names.join(', ')}` : ''}`;
 
 /**
@@ -745,6 +746,8 @@ async function cancelRemaining(tx: Tx, actor: Actor, o: { storeId: string; pairi
   // T-576: with the rule on, a manager's PIN (or approval) is needed; off, this returns {} and nothing below changes.
   const gate = await gateLineAction(tx, actor, { storeId: o.storeId, pairingId: o.pairingId, sessionId: line.sessionId, lineIds: [line.id], action: 'line.cancelled', targetId: line.id, deps: o.deps, input: o.input });
   await posV2Repo.markLinesCancelled(tx, actor.orgId, o.storeId, [line.id]);
+  // T-729 ruling 5: a voucher line removed from an UNPAID bill gives the voucher back (the session is open here). A served line is refused above, so a served voucher stays used.
+  if (line.voucherId) await freeVouchersForLines(tx, actor, { lineIds: [line.id], pairingId: o.pairingId, at: new Date() });
   await audit(tx, actor, 'pos.line_cancelled', {
     storeId: o.storeId, entityId: line.id, pairingId: o.pairingId, at: new Date(),
     before: { status: 'queued', name: line.name, qty: line.qty, servedQty: line.servedQty },

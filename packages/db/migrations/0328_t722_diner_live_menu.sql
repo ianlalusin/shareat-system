@@ -1,5 +1,5 @@
 -- 0328 - T-722 (diner app slice C2): the live menu on a diner's phone, with photos. Spec: docs/tasks/722-diner-live-menu.md. Hand-authored per ADR-012 s5.
--- Journal idx 324 (0323 is T-721); `when` = 0323's (1813980707084) + 1 x 86400000 = 1814067107084.
+-- Journal idx 328 (0327 is the entry before it); `when` = 0327's (1814326307084) + 86400000 = 1814412707084.
 --
 -- WHAT IT ADDS
 --   menu_item_photos         one optional photo per menu item (a pointer to a stored file; the bytes stay in the file broker). The diner role reads item_id and updated_at only.
@@ -60,7 +60,7 @@ GRANT SELECT, INSERT, DELETE ON "menu_item_photos" TO "shareat_app";
 GRANT UPDATE ("stored_file_id", "updated_by", "updated_at") ON "menu_item_photos" TO "shareat_app";
 --> statement-breakpoint
 
--- the photo's file purpose (12 current values: 0299's 11 + 'diner_banner' from 0324 + 'menu_item_photo')
+-- the photo's file purpose (13 current values: 0299's 11 + 'diner_banner' from 0324 + 'menu_item_photo')
 ALTER TABLE "stored_files" DROP CONSTRAINT "stored_files_purpose_check";
 --> statement-breakpoint
 ALTER TABLE "stored_files" ADD CONSTRAINT "stored_files_purpose_check" CHECK ("purpose" IN ('receipt_photo', 'ar_collection_proof', 'memo_document', 'wastage_dispute', 'onboarding_document', 'staff_photo', 'staff_signature', 'leave_document', 'channel_settlement_file', 'staff_deduction_agreement', 'punch_photo', 'diner_banner', 'menu_item_photo')) NOT VALID;
