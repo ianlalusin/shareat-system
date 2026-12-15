@@ -12,6 +12,6 @@ export { orgDinerAppOn } from './switches';
 export type { DinerCodeView } from './admin';
 export { createDinerBanner, updateDinerBanner, deactivateDinerBanner, loadDinerBanners, DINER_BANNER_LINK_MAX } from './banners';
 export type { DinerBannerView } from './banners';
-export { submitDinerFeedback, getDinerFeedbackState, listFeedbackAlerts, acknowledgeFeedbackAlert, listFeedback, setStoreReviewLink, cleanDinerText, feedbackRating, outcomeOf, FEEDBACK_REPORT_ROWS, FEEDBACK_REPORT_MAX_DAYS } from './feedback';
+export { submitDinerFeedback, getDinerFeedbackState, listFeedbackAlerts, countFeedbackAlerts, acknowledgeFeedbackAlert, listFeedback, setStoreReviewLink, cleanDinerText, feedbackRating, outcomeOf, FEEDBACK_REPORT_ROWS, FEEDBACK_REPORT_MAX_DAYS } from './feedback';
 export type { DinerFeedbackWho, DinerFeedbackOutcome, DinerFeedbackState, FeedbackView, FeedbackReport } from './feedback';
 export { parseHttpsLink, DINER_LINK_MAX } from './links';

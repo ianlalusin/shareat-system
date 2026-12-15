@@ -86,6 +86,7 @@ async function readFeedbackRules(tx: Tx, orgId: string, onDate: string = toBusin
 /** The participant and the table, judged. Any failure is DINER_ENDED (the phone goes back to the join screen) except an off switch (DINER_OFF). */
 async function seatOf(tx: Tx, who: DinerFeedbackWho) {
   const p = await dinerJoinRepo.getParticipant(tx, who.orgId, who.participantId);
+  if (p && p.purged) throw dinerRefusal('DINER_FEEDBACK_CLOSED', 'feedback: participant purged (visit ended long ago)');
   if (!p || p.revoked || p.sessionId !== who.sessionId) throw dinerRefusal('DINER_ENDED', 'feedback: participant revoked or not of this table');
   const session = await dinerFeedbackRepo.getSessionForFeedback(tx, who.orgId, who.sessionId);
   if (!session || session.mode !== 'dine_in') throw dinerRefusal('DINER_ENDED', 'feedback: not a dine-in table');
@@ -109,7 +110,8 @@ export async function submitDinerFeedback(who: DinerFeedbackWho, input: { rating
 
   if (before.status !== 'open') {
     const ago = await withSystemOrgPrincipal(who.orgId, (tx) => dinerFeedbackRepo.sessionClosedAgoSeconds(tx, who.orgId, before.storeId, who.sessionId));
-    if (ago === null || ago > before.rules.hoursAfterClose * 3600) throw dinerRefusal('DINER_FEEDBACK_CLOSED', 'feedback: table closed longer ago than the window');
+    // null = closed but no closing moment on record yet (paid offline, receipt not synced): inside the window.
+    if (ago !== null && ago > before.rules.hoursAfterClose * 3600) throw dinerRefusal('DINER_FEEDBACK_CLOSED', 'feedback: table closed longer ago than the window');
   }
 
   const alert = rating <= before.rules.alertMaxStars;
@@ -164,6 +166,13 @@ const viewOf = (r: dinerFeedbackRepo.FeedbackRow): FeedbackView => ({
   acknowledgedAt: r.acknowledgedAt,
   acknowledgedByName: r.acknowledgedByName,
 });
+
+/** How many alerts nobody has acknowledged at the store (the POS badge). Gated by `manage_diner_feedback` at the store. A COUNT, not the rows. */
+export async function countFeedbackAlerts(tx: Tx, actor: Actor, input: { storeId: unknown }): Promise<{ count: number }> {
+  const storeId = uuidInput(input.storeId, 'That store');
+  await authorize(tx, actor, 'manage_diner_feedback', { storeId });
+  return { count: await dinerFeedbackRepo.countOpenAlerts(tx, actor.orgId, storeId) };
+}
 
 /** The store's feedback alerts nobody has acknowledged yet, longest-waiting first. Gated by `manage_diner_feedback` at the store. */
 export async function listFeedbackAlerts(tx: Tx, actor: Actor, input: { storeId: unknown }): Promise<{ alerts: FeedbackView[]; count: number }> {

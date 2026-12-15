@@ -2,10 +2,10 @@
 
 /**
  * T-731 S3 - the POS Feedback tab's Server Actions. Online only.
- * ⛔ No rule here: `listFeedbackAlerts` and `acknowledgeFeedbackAlert` authorize `manage_diner_feedback` at the store and own every refusal sentence. The store is `actionStore(...)`:
+ * ⛔ No rule here: `countFeedbackAlerts` and `acknowledgeFeedbackAlert` authorize `manage_diner_feedback` at the store and own every refusal sentence. The store is `actionStore(...)`:
  * on a paired tablet the pairing's store wins. A refusal comes back as a RESULT, never a thrown error.
  */
-import { acknowledgeFeedbackAlert, listFeedbackAlerts } from '@shareat/domain';
+import { acknowledgeFeedbackAlert, countFeedbackAlerts } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -22,7 +22,7 @@ export async function feedbackAlertCountAction(input: { storeId: string }): Prom
   const store = await actionStore(actor, isRecord(input) ? input.storeId : undefined);
   if ('error' in store) return { ok: false, error: store.error };
   try {
-    const r = await withOrgPrincipal(actor.orgId, (tx) => listFeedbackAlerts(tx, actor, { storeId: store.storeId }));
+    const r = await withOrgPrincipal(actor.orgId, (tx) => countFeedbackAlerts(tx, actor, { storeId: store.storeId }));
     return { ok: true, count: r.count };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };

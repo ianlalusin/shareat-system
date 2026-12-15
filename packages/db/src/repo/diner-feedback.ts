@@ -7,6 +7,7 @@
  */
 import { sql } from 'drizzle-orm';
 import type { Tx } from '../client';
+import { sessionClosedAtSql } from './diner-join';
 
 type Row = Record<string, unknown>;
 const rowsOf = (r: unknown): Row[] => r as Row[];
@@ -74,7 +75,7 @@ export async function insertFeedback(
 export async function sessionClosedAgoSeconds(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<number | null> {
   const [r] = rowsOf(
     await tx.execute(sql`
-      select extract(epoch from (now() - coalesce(s.voided_at_device, (select max(r.received_at) from pos_sales_receipts r where r.store_id = s.store_id and r.table_session_id = s.id))))::float8 as ago
+      select greatest(0, extract(epoch from (now() - ${sessionClosedAtSql})))::float8 as ago
         from table_sessions s where s.org_id = ${orgId} and s.store_id = ${storeId} and s.id = ${sessionId} and s.status <> 'open' limit 1`),
   );
   return r && r.ago !== null && r.ago !== undefined ? Number(r.ago) : null;
@@ -124,6 +125,12 @@ const SELECT_FEEDBACK = sql`
     join table_sessions ts on ts.store_id = f.store_id and ts.id = f.session_id
     left join pos_stands sd on sd.store_id = ts.store_id and sd.id = ts.stand_id
     left join persons ap on ap.org_id = f.org_id and ap.id = f.alert_acknowledged_by`;
+
+/** How many UNACKNOWLEDGED alerts the store has (the POS badge: a count, never the rows). */
+export async function countOpenAlerts(tx: Tx, orgId: string, storeId: string): Promise<number> {
+  const [r] = rowsOf(await tx.execute(sql`select count(*)::int as n from diner_feedback where org_id = ${orgId} and store_id = ${storeId} and alert and alert_acknowledged_at is null`));
+  return Number(r?.n ?? 0);
+}
 
 /** The store's UNACKNOWLEDGED alerts, oldest first (the one waiting longest is first). */
 export async function listOpenAlerts(tx: Tx, orgId: string, storeId: string): Promise<FeedbackRow[]> {

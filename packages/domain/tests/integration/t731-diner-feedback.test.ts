@@ -7,13 +7,14 @@ import { afterAll, describe, expect, it } from 'vitest';
  * suggestion or name; authorize removed from listFeedbackAlerts / acknowledgeFeedbackAlert / listFeedback / setStoreReviewLink; the purge not unlinking the participant; the report not filtering by store.
  */
 import { AuthorizationError } from '@shareat/auth';
-import { RefusalError, withDinerPrincipal } from '@shareat/db';
+import { RefusalError, dinerFeedbackRepo, withDinerPrincipal, withSystemOrgPrincipal } from '@shareat/db';
 import {
   acknowledgeFeedbackAlert,
   getDinerFeedbackState,
   issueDinerJoinCode,
   joinTableByCode,
   listFeedback,
+  countFeedbackAlerts,
   listFeedbackAlerts,
   setStoreReviewLink,
   submitDinerFeedback,
@@ -116,6 +117,37 @@ describe('ruling 2: open, or closed within the window', () => {
     expect((await rows(f)).length).toBe(2);
   });
 
+  it('a void time in the future (tablet clock ahead) is clamped to now: it still closes the window, never negative [kills: tablet clock trusted as is]', async () => {
+    const f = await fixture();
+    await appOn(f);
+    const a = await tableWithPhones(f, 1);
+    await closeTable(f, a.sessionId, -5);
+    const ago = await withSystemOrgPrincipal(f.orgId, (tx) => dinerFeedbackRepo.sessionClosedAgoSeconds(tx, f.orgId, f.storeId, a.sessionId));
+    expect(ago).not.toBeNull();
+    expect(ago!).toBeGreaterThanOrEqual(0);
+    expect(ago!).toBeLessThan(60);
+    await submitDinerFeedback(a.phones[0]!, { rating: 4 });
+  });
+
+  it('a paid table whose receipt has not synced yet (no closing moment on record) is inside the window [kills: null treated as outside]', async () => {
+    const f = await fixture();
+    await appOn(f);
+    const a = await tableWithPhones(f, 1);
+    await sql`update table_sessions set status = 'paid' where id = ${a.sessionId}`;
+    await submitDinerFeedback(a.phones[0]!, { rating: 5 });
+    expect((await rows(f)).length).toBe(1);
+  });
+
+  it('a purged participant gets the plain "This visit has ended." refusal, not a database error [kills: purged_at not checked]', async () => {
+    const f = await fixture();
+    await appOn(f);
+    const a = await tableWithPhones(f, 1);
+    await sql`update diner_participants set device_hash = null, ip_hash = null, purged_at = now() where id = ${a.phones[0]!.participantId}`;
+    expect(await refusalOf(submitDinerFeedback(a.phones[0]!, { rating: 5 }))).toBe('This visit has ended.');
+    await expect(getDinerFeedbackState(a.phones[0]!)).rejects.toMatchObject({ code: 'DINER_FEEDBACK_CLOSED' });
+    expect((await rows(f)).length).toBe(0);
+  });
+
   it('a revoked phone and an app that is off are refused before anything is written [kills: participant not checked / switches not consulted]', async () => {
     const f = await fixture();
     await appOn(f);
@@ -159,6 +191,20 @@ describe('ruling 3: low stars alert a manager', () => {
     const [a] = await sql<{ payload: string }[]>`select (before::text || after::text) as payload from audit_log where org_id = ${f.orgId} and action = 'diner_feedback.alert_acknowledged'`;
     expect(a!.payload).not.toContain('Cold food');
     expect(a!.payload).not.toContain('Ben');
+  });
+
+  it('the POS badge is a COUNT of open alerts (not the rows); it drops on acknowledge and is gated [kills: badge loading rows / authorize removed]', async () => {
+    const f = await fixture();
+    await appOn(f);
+    const { phones } = await tableWithPhones(f, 3);
+    await submitDinerFeedback(phones[0]!, { rating: 1 });
+    await submitDinerFeedback(phones[1]!, { rating: 2 });
+    await submitDinerFeedback(phones[2]!, { rating: 5 });
+    expect(await asOrg(f.orgId, (tx) => countFeedbackAlerts(tx, f.manager, { storeId: f.storeId }))).toEqual({ count: 2 });
+    const list = await asOrg(f.orgId, (tx) => listFeedbackAlerts(tx, f.manager, { storeId: f.storeId }));
+    await asOrg(f.orgId, (tx) => acknowledgeFeedbackAlert(tx, f.manager, { storeId: f.storeId, feedbackId: list.alerts[0]!.id }));
+    expect(await asOrg(f.orgId, (tx) => countFeedbackAlerts(tx, f.manager, { storeId: f.storeId }))).toEqual({ count: 1 });
+    await expect(asOrg(f.orgId, (tx) => countFeedbackAlerts(tx, f.counter, { storeId: f.storeId }))).rejects.toBeInstanceOf(AuthorizationError);
   });
 
   it('a 5-star feedback is not an alert and cannot be acknowledged [kills: ack of a non-alert]', async () => {
