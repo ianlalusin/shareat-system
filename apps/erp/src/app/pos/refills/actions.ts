@@ -6,7 +6,7 @@
  * The tablet does NOT use these: it sends `refill.requested` through the outbox. A domain refusal comes back as a RESULT, never a thrown error.
  */
 import { can } from '@shareat/auth';
-import { addLines, confirmDinerRequest, confirmHeads, correctHeads, declineDinerRequest, decideChange, dinerRequestCounts, listChangePackages, listDinerRequestsForPos, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
+import { acknowledgeDinerCall, addLines, confirmDinerGriller, confirmDinerRequest, declineDinerGriller, dinerServiceCounts, listDinerServiceForPos, confirmHeads, correctHeads, declineDinerRequest, decideChange, dinerRequestCounts, listChangePackages, listDinerRequestsForPos, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { errorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -196,6 +196,62 @@ export async function declinePhoneRequestAction(input: { storeId: string; reques
   if ('error' in store) return { ok: false, error: store.error };
   try {
     const r = await withOrgPrincipal(actor.orgId, (tx) => declineDinerRequest(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId, reason: input.reason }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-733 - the table service requests of the "From phones" queue: a table's Call staff and Add griller, plus the griller's configured amount (what GrillerConfirm shows) and how many wait per table. */
+export type PhoneServiceRow = { id: string; sessionId: string; tableLabel: string; kind: 'call_staff' | 'griller'; reasonLabel: string | null; createdAt: string };
+export async function listPhoneServiceAction(input: { storeId: string }): Promise<{ ok: true; rows: PhoneServiceRow[]; grillerAmount: string | null; counts: Record<string, number> } | { ok: false; error: string }> {
+  const actor = await requireActor(ROUTE);
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    return await withOrgPrincipal(actor.orgId, async (tx) => {
+      const r = await listDinerServiceForPos(tx, actor, { storeId: store.storeId, pairingId: null });
+      const counts = await dinerServiceCounts(tx, actor, { storeId: store.storeId });
+      return { ok: true as const, rows: r.rows, grillerAmount: r.grillerAmount, counts };
+    });
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-733 - acknowledge a table's call. Closes it; audited. */
+export async function acknowledgePhoneCallAction(input: { storeId: string; requestId: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => acknowledgeDinerCall(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-733 - confirm a table's Add griller (after the server pressed "Griller is set" in GrillerConfirm): the store's griller charge is added to the bill at its configured amount, the same way the till adds it. */
+export async function confirmPhoneGrillerAction(input: { storeId: string; requestId: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => confirmDinerGriller(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
+}
+
+/** T-733 - decline a table's Add griller with a reason the table reads on their phone. Nothing is billed. */
+export async function declinePhoneGrillerAction(input: { storeId: string; requestId: string; reason: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  const store = await actionStore(actor, input?.storeId);
+  if ('error' in store) return { ok: false, error: store.error };
+  try {
+    const r = await withOrgPrincipal(actor.orgId, (tx) => declineDinerGriller(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId, reason: input.reason }));
     return { ok: true, wrote: r.wrote };
   } catch (err) {
     return { ok: false, error: errorMessage(err) };
