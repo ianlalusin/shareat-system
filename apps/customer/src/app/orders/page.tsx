@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { RequireSession } from '@/components/app-shell';
+import { ServicePanel } from '@/components/service-panel';
 import { Button, Card, ErrorLine, PageTitle } from '@/components/ui';
 import { useDemoControls } from '@/data/provider';
 import type { MenuItem, Order, OrderStatus } from '@/data/types';
+import { STEPS, stepOf } from '@/lib/order-steps';
 import { useLive } from '@/lib/use-live';
 
-/** T-723 rule 7: a phone order is Waiting for staff, then Confirmed, or Declined (with the reason) or Expired. The sample app's kitchen steps keep their own words. */
+/** T-733 rule 1: a phone order is Sent, then Confirmed, then Served (or Partly served), or Declined (with the reason) or Expired. The sample app's kitchen steps keep their own words. */
 const STATUS_LABEL: Record<OrderStatus, string> = {
-  waiting: 'Waiting for staff',
+  waiting: 'Sent',
   confirmed: 'Confirmed',
   declined: 'Declined',
   expired: 'Expired',
@@ -40,6 +42,7 @@ function OrdersScreen() {
   return (
     <div>
       <PageTitle hint="Updates show up here when your server confirms or the kitchen serves.">Your orders</PageTitle>
+      <ServicePanel />
       {orders.error ? <ErrorLine>{orders.error}</ErrorLine> : null}
       {!orders.loading && list.length === 0 && !orders.error ? (
         <Card className="text-center">
@@ -54,10 +57,19 @@ function OrdersScreen() {
           <Card key={order.orderId} className="motion-item">
             <div className="flex items-center justify-between">
               <p className="font-semibold">{order.kind === 'refill' ? 'Refill' : 'Order'} {list.length - i}</p>
-              <span key={order.status} className={`motion-pop rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[order.status]}`}>
+              <span key={order.status} className={`motion-pop rounded-full px-3 py-2 text-xs font-semibold ${STATUS_STYLE[order.status]}`}>
                 {STATUS_LABEL[order.status]}
               </span>
             </div>
+            {stepOf(order.status) !== null ? (
+              <ol className="mt-2 flex gap-2 text-xs" aria-label="Progress">
+                {STEPS.map((s, n) => (
+                  <li key={s} aria-current={n === stepOf(order.status) ? 'step' : undefined} className={`flex-1 rounded-full px-2 py-2 text-center ${n <= (stepOf(order.status) ?? 0) ? 'bg-primary/20 font-semibold' : 'bg-muted text-muted-foreground'}`}>
+                    {s}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
             <ul className="mt-2 space-y-2 text-sm">
               {order.lines.map((l) => (
                 <li key={`${l.itemId}|${l.variantId ?? ''}|${(l.optionIds ?? []).join(',')}`} className="flex justify-between gap-2">
