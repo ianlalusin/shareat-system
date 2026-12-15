@@ -12,7 +12,8 @@ export const MENU_CATEGORY_RULES = defineFieldRules('menu.category', {
 
 /** Add an item (/menu, super-admin). */
 export const MENU_ITEM_ADD_RULES = defineFieldRules('menu.createItem', {
-  categoryId: { label: 'The category', kind: 'text', requires: 'Choose a category for the item.' },
+  // Optional here: a package or refill has no category field (the server files it under its built-in category); an a la carte item still needs one (createItemAction, createMenuItem).
+  categoryId: { label: 'The category', optional: true, kind: 'text', requires: 'Choose a category for the item.' },
   name: { label: 'The item name', kind: 'text', requires: 'An item needs a name.' },
 });
 

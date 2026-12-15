@@ -79,6 +79,7 @@ export default async function SettingsPage() {
             hint="Whether a channel’s money arrives that day or waits for the platform to pay."
             writeCap="manage_store_settings"
           />
+          <SettingsRow href="/settings/customer-app" title="Customer app" also="Diner app, Banners, Table codes" hint="Switch the diner phone app on for a store, set its promo banners and end a table code." writeCap="manage_customer_app" />
           <SettingsRow href="/settings/wastage-monitor" title="Wastage Monitor" hint="Who answers for a wasted or refunded order at each store." writeCap="manage_store_settings" />
           <SettingsRow href="/settings/face-clock" title="Face clock-in" also="Camera clock-in, Face trial" hint="Switch a store between the scanner and the camera, and read how the camera trial is going." writeCap="manage_store_settings" />
           <SettingsRow href="/settings/attendance" title="Attendance & payroll" hint="Shift hours, late policy, overtime, holiday pay and the pay period." writeCap="manage_store_settings" />

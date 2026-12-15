@@ -123,6 +123,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/items/[id]',
   '/items/at-store',
   '/items/import',
+  '/items/labels',
   '/kitchen',
   '/liabilities',
   '/liabilities/[id]',
@@ -186,6 +187,7 @@ export const CRUMB_PAGES: readonly string[] = [
   '/settings/social',
   '/settings/attendance',
   '/settings/business-rules',
+  '/settings/customer-app', // T-727
   '/settings/expense-categories',
   '/settings/face-clock',
   '/settings/organization',

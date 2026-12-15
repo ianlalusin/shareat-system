@@ -99,6 +99,7 @@ remainingOf
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
+resetWrongTriesForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
 retireMenuItem

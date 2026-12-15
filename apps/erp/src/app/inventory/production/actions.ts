@@ -9,7 +9,11 @@
 import { redirectWithFlash } from '@/lib/flash';
 import { inventoryNav } from '../nav';
 
-const nav = (fd: FormData) => inventoryNav(fd, ['all', 'draft', 'posted', 'void']);
+// The kind strip (slice / cook / convert) rides in a hidden field too, so a refused Save stays on the kind the person was on.
+const nav = (fd: FormData) => {
+  const kind = fd.get('kind');
+  return { ...inventoryNav(fd, ['all', 'draft', 'posted', 'void']), ...(kind === 'slice' || kind === 'cook' || kind === 'convert' ? { kind } : {}) };
+};
 import { revalidatePath } from 'next/cache';
 import {
   assertFieldRules,

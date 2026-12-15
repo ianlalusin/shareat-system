@@ -8,7 +8,7 @@ export interface SnapshotPaymentPart {
   tenders: { id: string; name: string; kind: string }[];
   discountPresets: { id: string; name: string; valueType: string; value: string }[];
   /** T-627: the store's charges; empty in a snapshot cached before they existed (the till then offers a custom charge only). */
-  chargePresets: { id: string; name: string; amount: string; perUnit: boolean }[];
+  chargePresets: { id: string; name: string; amount: string; perUnit: boolean; /** T-727: the org's griller charge (present, true, on that one only). */ isGriller?: true }[];
   rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number };
   staff: { personId: string; displayName: string }[];
 }

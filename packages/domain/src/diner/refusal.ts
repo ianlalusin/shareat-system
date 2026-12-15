@@ -1,0 +1,33 @@
+/**
+ * T-721 - the diner table join's typed refusals. A refusal carries a machine `code` (tests, logs) and ONE plain sentence the diner reads. No database wording ever
+ * reaches `userMessage`; no sentence says which limit or switch stopped them beyond what the diner can act on.
+ */
+import { RefusalError, refuse } from '../shared/refusal';
+
+export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_OLD_QR', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT'] as const;
+export type DinerRefusalCode = (typeof DINER_REFUSAL_CODES)[number];
+
+export class DinerRefusal extends RefusalError {
+  readonly code: DinerRefusalCode;
+  constructor(code: DinerRefusalCode, message: string, userMessage: string) {
+    super(message, userMessage);
+    this.name = 'DinerRefusal';
+    this.code = code;
+  }
+}
+
+export const DINER_SENTENCES: Record<DinerRefusalCode, string> = {
+  DINER_NO_MATCH: "That code doesn't match an open table. Check the slip or ask your server.",
+  DINER_ENDED: "This table's code has ended. Ask your server for a new slip.",
+  DINER_OLD_QR: 'Use the latest slip from your server.',
+  DINER_TOO_MANY: 'Too many tries. Wait a few minutes, then try again.',
+  DINER_FULL: 'This table is full. Ask your server.',
+  DINER_OFF: "Ordering from your phone isn't on at this store.",
+  DINER_BAD_INPUT: "That code doesn't match an open table. Check the slip or ask your server.",
+};
+
+/** `detail` goes to the log message only, never to the diner. */
+export function dinerRefusal(code: DinerRefusalCode, detail?: string): DinerRefusal {
+  const r = refuse(detail ? `${code}: ${detail}` : code, DINER_SENTENCES[code]);
+  return new DinerRefusal(code, r.message, r.userMessage);
+}

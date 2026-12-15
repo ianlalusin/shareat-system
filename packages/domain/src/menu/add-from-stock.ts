@@ -68,7 +68,7 @@ export async function addStockItemToMenu(
       name: item.name,
       itemType: 'a_la_carte',
       soldALaCarte: true,
-      soldInPackageSession: false,
+      soldInPackageSession: true, // T-730: derived from the type (a la carte)
       dinerOrderable: true,
       refillIsSide: false,
       sortOrder: await menuRepo.nextSortOrder(trx, { kind: 'items', orgId: actor.orgId, categoryId: category.id }, MENU_ORDER_STEP),

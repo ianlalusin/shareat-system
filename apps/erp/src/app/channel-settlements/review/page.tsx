@@ -273,17 +273,24 @@ export default async function ReviewSettlementDaysPage({ searchParams }: { searc
       {data.list.pandagoOnly.length > 0 ? (
         <section className="space-y-2" aria-label="PandaGO only invoices">
           <h2 className="text-lg font-semibold">Foodpanda invoices with PandaGO only</h2>
-          <ul className="space-y-2">
-            {data.list.pandagoOnly.map((p) => (
-              <li key={p.uploadId} className="space-y-1 rounded-[20px] border border-surface-border p-4 text-sm">
-                <p className="font-medium">
-                  {p.unreadable ? p.storeName : `${p.storeName}, invoice ${p.invoiceNumber ?? 'with no number'}`}
-                </p>
-                <p>{p.sentence}</p>
-                {p.unreadable ? null : <p>{p.dateNote}</p>}
-              </li>
-            ))}
-          </ul>
+          <Table label="Foodpanda invoices with PandaGO only">
+            <thead>
+              <tr>
+                <Th>Store and invoice</Th>
+                <Th>What happened</Th>
+                <Th>Dates</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.list.pandagoOnly.map((p) => (
+                <tr key={p.uploadId}>
+                  <Td className="font-medium">{p.unreadable ? p.storeName : `${p.storeName}, invoice ${p.invoiceNumber ?? 'with no number'}`}</Td>
+                  <Td>{p.sentence}</Td>
+                  <Td>{p.unreadable ? null : p.dateNote}</Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
         </section>
       ) : null}
 

@@ -1150,7 +1150,7 @@ export async function countSubmittedAtStores(tx: Tx, orgId: string, storeIds: re
   return Number(rows[0]?.n ?? 0);
 }
 
-/** T-726 (0323): sets or clears the day's plain-text note (the caller has trimmed it and checked the 1000-character limit). Open or submitted days only, like every edit. */
+/** T-726 (0329): sets or clears the day's plain-text note (the caller has trimmed it and checked the 1000-character limit). Open or submitted days only, like every edit. */
 export async function setNote(tx: Tx, orgId: string, id: string, note: string | null): Promise<void> {
   const updated = await tx
     .update(salesDays)

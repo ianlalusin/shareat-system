@@ -21,7 +21,7 @@ import {
 } from './lib';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { Page } from '@/components/shell/Page';
-import { Banner, Button, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions } from '@/components/ui';
+import { Badge, Banner, Button, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions, NumTd, Table, Td, Th } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
@@ -151,68 +151,59 @@ export default async function RecurringExpensesPage({
                 None yet. Add the store&rsquo;s fixed bills below.
               </p>
             ) : (
-              <div className="space-y-2">
+              <Table label="Recurring templates">
+                <thead>
+                  <tr>
+                    <Th>Template</Th>
+                    <Th numeric>Default amount</Th>
+                    <Th>Next due</Th>
+                    <Th>Status</Th>
+                  </tr>
+                </thead>
                 {templates.map((t) => {
                   const overdue = t.status === 'active' && t.nextDueDate <= now;
                   return (
-                    <div
-                      key={t.id}
-                      className={`space-y-2 rounded-lg border p-4 dark:border-neutral-800 ${
-                        t.status === 'paused'
-                          ? 'border-neutral-200 opacity-60'
-                          : 'border-neutral-200'
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                        <span className="font-medium">
+                    <tbody key={t.id} className={t.status === 'paused' ? 'opacity-60' : undefined}>
+                      <tr>
+                        <Td className="font-medium">
                           {t.name}
-                          <span className="ml-2 text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                          <span className="ml-2 text-xs font-normal text-muted">
                             {INTERVAL_LABEL[t.interval] ?? t.interval} · {anchorLabel(t.interval, t.anchorDay)}
                           </span>
-                        </span>
-                        <span className="tabular-nums">
-                          {peso(t.defaultAmount)}{' '}
-                          <span className="text-xs text-neutral-500 dark:text-neutral-400">default</span>
-                        </span>
-                      </div>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                        next due <strong>{formatBusinessDayLong(t.nextDueDate)}</strong>
-                        {overdue && <span className="ml-1 text-warning-ink">· due now</span>}
-                        {/* ⭐ The job catches up ONE period per nightly run, deliberately — three
-                            drafts on one morning is noise. Saying how far behind a template is
-                            stops a normal catch-up being read as a stuck job. */}
-                        {periodsBehind(t.interval, t.anchorDay, t.nextDueDate, now) > 1 && (
-                          <span className="ml-1 text-warning-ink">
-                            · {periodsBehind(t.interval, t.anchorDay, t.nextDueDate, now)} periods behind,
-                            catching up one each night
-                          </span>
-                        )}
-                        {!t.supplierId && (
-                          <span className="ml-1 text-warning-ink">
-                            · no supplier, so it cannot draft
-                          </span>
-                        )}
-                        {t.status === 'paused' && <span className="ml-1">· paused</span>}
-                        {t.tillIsDeliberate && (
-                          // ⚠️ Called out on the row, because it is the one setting v1 built a whole
-                          // routing module to prevent happening by accident.
-                          <span className="ml-1 text-warning-ink">
-                            · pays from the cashier till, on purpose
-                          </span>
-                        )}
-                        {t.lastDraftedExpenseId ? (
-                          <>
-                            {' '}
-                            · last drafted{' '}
-                            <Link href={`/expenses/${t.lastDraftedExpenseId}`} className="underline underline-offset-2">
-                              that expense
-                            </Link>
-                          </>
-                        ) : (
-                          ' · has never produced anything'
-                        )}
-                      </p>
-
+                        </Td>
+                        <NumTd>{peso(t.defaultAmount)}</NumTd>
+                        <Td className="text-xs text-muted">
+                          next due <strong>{formatBusinessDayLong(t.nextDueDate)}</strong>
+                          {overdue && <span className="ml-1 text-warning-ink">· due now</span>}
+                          {/* ⭐ The job catches up ONE period per nightly run, deliberately — three
+                              drafts on one morning is noise. Saying how far behind a template is
+                              stops a normal catch-up being read as a stuck job. */}
+                          {periodsBehind(t.interval, t.anchorDay, t.nextDueDate, now) > 1 && (
+                            <span className="ml-1 text-warning-ink">
+                              · {periodsBehind(t.interval, t.anchorDay, t.nextDueDate, now)} periods behind,
+                              catching up one each night
+                            </span>
+                          )}
+                          {!t.supplierId && (
+                            <span className="ml-1 text-warning-ink">
+                              · no supplier, so it cannot draft
+                            </span>
+                          )}
+                          {t.tillIsDeliberate && (
+                            // ⚠️ Called out on the row, because it is the one setting v1 built a whole
+                            // routing module to prevent happening by accident.
+                            <span className="ml-1 text-warning-ink">
+                              · pays from the cashier till, on purpose
+                            </span>
+                          )}
+                          <LastDrafted expenseId={t.lastDraftedExpenseId} />
+                        </Td>
+                        <Td>
+                          <Badge tone={t.status === 'paused' ? 'closed' : 'success'} label={t.status === 'paused' ? 'Paused' : 'Active'} />
+                        </Td>
+                      </tr>
+                      <tr>
+                        <Td colSpan={4} className="!border-t-0 !pt-0">
                       {/* T-389: a reopened (or too-long-to-keep) template must be visible, so its <details> opens. */}
                       <details open={typedFor(sp, RECURRING_TEMPLATE_EDIT, t.id, actor.personId) !== null}>
                         <summary className="cursor-pointer text-xs text-neutral-500 dark:text-neutral-400">
@@ -258,10 +249,12 @@ export default async function RecurringExpensesPage({
                           </div>
                         </div>
                       </details>
-                    </div>
+                        </Td>
+                      </tr>
+                    </tbody>
                   );
                 })}
-              </div>
+              </Table>
             )}
           </section>
         </>
@@ -270,6 +263,26 @@ export default async function RecurringExpensesPage({
   );
 }
 
+
+/** Where the last bill came from, or that there is none yet. */
+function LastDrafted({ expenseId }: { expenseId: string | null }) {
+  // The span gives the link a resolvable font size for the touch-target census (a bare fragment has none).
+  return (
+    <span className="text-xs">
+      {expenseId ? (
+        <>
+          {' '}
+          · last drafted{' '}
+          <Link href={`/expenses/${expenseId}`} className="inline-flex min-h-6 items-center underline underline-offset-2">
+            that expense
+          </Link>
+        </>
+      ) : (
+        <> · has never produced anything</>
+      )}
+    </span>
+  );
+}
 
 const INPUT =
   'rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-950';

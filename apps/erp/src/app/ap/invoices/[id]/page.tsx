@@ -486,73 +486,77 @@ return (
       {payments.length > 0 && (
         <section className="space-y-2">
           <h2 className="font-medium">Payments against this bill</h2>
-          <ul className="space-y-2">
+          <Table label="Payments against this bill">
+            <thead>
+              <tr>
+                <Th>Date</Th>
+                <Th numeric>Payment</Th>
+                <Th numeric>Applied to this bill</Th>
+                <Th>From</Th>
+                <Th>Reference</Th>
+                <Th>Status</Th>
+              </tr>
+            </thead>
             {payments.map((p) => (
-              <li key={p.paymentId} className="rounded-lg border border-neutral-200 p-4 text-sm dark:border-neutral-800">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <span className="font-medium">{formatBusinessDayLong(p.businessDate)}</span>
-                  <span className="font-mono tabular-nums">{peso(p.amount)}</span>
-                </div>
-                <dl className="mt-1 grid gap-x-4 gap-y-0.5 text-xs text-neutral-500 sm:grid-cols-2 dark:text-neutral-400">
-                  <div>Applied to this bill: <span className="font-mono tabular-nums">{peso(p.appliedHere)}</span></div>
-                  <div>From: {p.moneyAccountName}</div>
-                  {p.referenceNo && <div>Reference: {p.referenceNo}</div>}
-                  <div>
+              <tbody key={p.paymentId}>
+                <tr>
+                  <Td className="font-medium">{formatBusinessDayLong(p.businessDate)}</Td>
+                  <NumTd className="font-mono">{peso(p.amount)}</NumTd>
+                  <NumTd className="font-mono">{peso(p.appliedHere)}</NumTd>
+                  <Td>{p.moneyAccountName}</Td>
+                  <Td>{p.referenceNo ?? ''}</Td>
+                  <Td className="text-xs text-muted">
                     {p.status === 'voided'
                       ? `Voided — ${p.voidReason ?? 'no reason recorded'}`
                       : p.status === 'posted'
                         ? 'Posted'
                         : p.status}
-                  </div>
-                </dl>
-                {p.otherBills.length > 0 && (
-                  <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                    Also pays{' '}
-                    {p.otherBills.map((b, i) => (
-                      <span key={b.invoiceId}>
-                        {i > 0 && ', '}
-                        <a href={`/ap/invoices/${b.invoiceId}`} className={ACTION_LINK}>{billName(b)}</a>
-                      </span>
-                    ))}
-                  </p>
-                )}
-                {p.status === 'posted' && canVoid.has(p.paymentId) && (
-                  <details className="mt-2">
-                    <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-sm font-medium">
-                      Void this payment
-                    </summary>
-                    <CheckedForm rules={PAYMENT_VOID_RULES} action={voidPaymentAction} quietSummary className="mt-2 space-y-4">
-                      <input type="hidden" name="paymentId" value={p.paymentId} />
-                      <input type="hidden" name="supplierId" value={p.supplierId} />
-                      <input type="hidden" name="invoiceId" value={invoice.id} />
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                        The payment is reversed, not deleted, and the bills it paid are owed again.
-                        {p.otherBills.length > 0 && ` This also re-opens ${p.otherBills.map(billName).join(', ')}.`}
-                      </p>
-                      <Field label="Reason" rule={PAYMENT_VOID_RULES.reason}>
-                        <Input {...nativeAttrs(PAYMENT_VOID_RULES.reason)} className="w-full" />
-                      </Field>
-                      {!p.periodOpen && (
-                        <Field
-                          label="Reversal date"
-                          hint="This payment is in a closed month. The reversal is dated in an open month."
-                          rule={PAYMENT_VOID_RULES.voidOn}
-                        >
-                          {/* Only a closed-month payment shows this box, and then it is required: the rule is optional because a form without the box must still pass. */}
-                          <Input type="date" required {...nativeAttrs(PAYMENT_VOID_RULES.voidOn)} defaultValue={today} className="w-full" />
-                        </Field>
+                  </Td>
+                </tr>
+                {(p.otherBills.length > 0 || (p.status === 'posted' && canVoid.has(p.paymentId))) && (
+                  <tr>
+                    <Td colSpan={6} className="!border-t-0 !pt-0">
+                      <AlsoPays bills={p.otherBills} billName={billName} />
+                      {p.status === 'posted' && canVoid.has(p.paymentId) && (
+                        <details>
+                          <summary className="inline-flex min-h-[44px] cursor-pointer items-center px-1 text-sm font-medium">
+                            Void this payment
+                          </summary>
+                          <CheckedForm rules={PAYMENT_VOID_RULES} action={voidPaymentAction} quietSummary className="mt-2 space-y-4">
+                            <input type="hidden" name="paymentId" value={p.paymentId} />
+                            <input type="hidden" name="supplierId" value={p.supplierId} />
+                            <input type="hidden" name="invoiceId" value={invoice.id} />
+                            <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                              The payment is reversed, not deleted, and the bills it paid are owed again.
+                              {p.otherBills.length > 0 && ` This also re-opens ${p.otherBills.map(billName).join(', ')}.`}
+                            </p>
+                            <Field label="Reason" rule={PAYMENT_VOID_RULES.reason}>
+                              <Input {...nativeAttrs(PAYMENT_VOID_RULES.reason)} className="w-full" />
+                            </Field>
+                            {!p.periodOpen && (
+                              <Field
+                                label="Reversal date"
+                                hint="This payment is in a closed month. The reversal is dated in an open month."
+                                rule={PAYMENT_VOID_RULES.voidOn}
+                              >
+                                {/* Only a closed-month payment shows this box, and then it is required: the rule is optional because a form without the box must still pass. */}
+                                <Input type="date" required {...nativeAttrs(PAYMENT_VOID_RULES.voidOn)} defaultValue={today} className="w-full" />
+                              </Field>
+                            )}
+                            <ConfirmDestructive
+                              tier="admin-pin"
+                              label="Void payment"
+                              consequence="Reverses this payment, and the bills it paid are owed again. An administrator must approve with their own PIN."
+                            />
+                          </CheckedForm>
+                        </details>
                       )}
-                      <ConfirmDestructive
-                        tier="admin-pin"
-                        label="Void payment"
-                        consequence="Reverses this payment, and the bills it paid are owed again. An administrator must approve with their own PIN."
-                      />
-                    </CheckedForm>
-                  </details>
+                    </Td>
+                  </tr>
                 )}
-              </li>
+              </tbody>
             ))}
-          </ul>
+          </Table>
         </section>
       )}
 
@@ -663,6 +667,22 @@ function Field({ label, hint, rule, children }: { label: string; hint?: string; 
 }
 
 const VAT_TYPE_LABEL = { vatable: 'Vatable', zero_rated: 'Zero-rated', exempt: 'Exempt', non_vat: 'Non-VAT' } as const;
+
+/** Where the other bills this payment also covers can be opened. A helper, so the table row holds no link of its own. */
+function AlsoPays({ bills, billName }: { bills: { invoiceId: string; invoiceNo: string | null }[]; billName: (b: { invoiceId: string; invoiceNo: string | null }) => string }) {
+  if (bills.length === 0) return null;
+  return (
+    <p className="text-xs text-muted">
+      Also pays{' '}
+      {bills.map((b, i) => (
+        <span key={b.invoiceId}>
+          {i > 0 && ', '}
+          <a href={`/ap/invoices/${b.invoiceId}`} className={ACTION_LINK}>{billName(b)}</a>
+        </span>
+      ))}
+    </p>
+  );
+}
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (

@@ -5,7 +5,7 @@
  * The v1 shapes are the read-only source's output (`V1MenuSetup`); v1 is read as REQUIREMENTS, never as design (bible 1.2d). The mapping table is at the top of
  * `load-store-setup.ts`. Names are the key everywhere (matched within the store, case-insensitive); v1 document ids only link v1 rows to each other and are never printed.
  */
-import { normalizePosV1Alias } from '@shareat/domain';
+import { builtInCategoryKind, normalizePosV1Alias } from '@shareat/domain';
 
 export interface V1Station { readonly id: string; readonly name: string; readonly sortOrder: number; readonly isActive: boolean; readonly slaMinutes: number | null; readonly printOnOutage: boolean }
 /** `days` are v1's full day names ("Monday"); empty = every day. */
@@ -264,7 +264,12 @@ export function planStoreMenu(v1: V1MenuSetup): MenuPlan {
     const name = grouped ? i.groupName!.trim() : i.variantLabel?.trim() ? `${i.name.trim()} (${i.variantLabel.trim()})` : i.name.trim();
     const label = grouped ? i.variantLabel!.trim() : null;
     if (i.hasModifiers) withModifiers++;
-    const cur = itemRows.get(key(name)) ?? { name, category: i.subCategory?.trim() || 'Add-ons', sortOrder: 0, stationName: null, dinerOrderable: false, variants: [] };
+    // A v1 sub-category named like a built-in group (Packages, Refills) cannot be an owner category in v2: the item goes to Other, said plainly.
+    const v1Category = i.subCategory?.trim() || 'Other';
+    const noLongerACategory = builtInCategoryKind(v1Category) ? 'is a built-in group in v2' : /^add[\s-]?ons?$/i.test(v1Category) ? 'is not a category in v2 (every à la carte item is an add-on, T-730)' : null;
+    const category = noLongerACategory ? 'Other' : v1Category;
+    if (noLongerACategory && !itemRows.has(key(name))) notes.push(`Item ${name}: its v1 sub-category "${v1Category}" ${noLongerACategory}, so it goes in Other`);
+    const cur = itemRows.get(key(name)) ?? { name, category, sortOrder: 0, stationName: null, dinerOrderable: false, variants: [] };
     if (cur.variants.some((v) => (v.label === null ? '' : key(v.label)) === (label === null ? '' : key(label)))) { gap(`Item ${i.name} (same name twice in v1)`); continue; }
     cur.variants.push({ label, amount });
     itemStationIds.set(key(name), [...(itemStationIds.get(key(name)) ?? []), i.stationId]);

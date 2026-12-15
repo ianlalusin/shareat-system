@@ -155,6 +155,12 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       return seat(table, deviceId);
     },
 
+    // T-727: the demo has no promo banner; the real one comes from the store's Customer app settings in the ERP.
+    async getBanners(sessionId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      return succeed([]);
+    },
+
     async getMenu(sessionId) {
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       return succeed(DEMO_MENU.map((m) => ({ ...m })));

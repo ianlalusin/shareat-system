@@ -549,3 +549,60 @@ describe('M1 - the form posts what it was opened with; the save judges what the 
     90_000,
   );
 });
+
+// T-728 - the barcode on the Edit form, and the quick category edit posted from the items LIST.
+describe('T-728 - barcode and list quick edit through saveItemAction', () => {
+  const barcodeOf = async (id: string) => (await sql<{ barcode: string | null }[]>`select barcode from items where id = ${id}`)[0]!.barcode;
+  const post = async (who: Person, fields: Record<string, string | string[]>) => {
+    resetJar();
+    h.actor = who;
+    const signal = await captureRedirect(() => actions.saveItemAction(fd(fields)));
+    return { url: signal.url, flash: outcomeOf(signal).flash };
+  };
+
+  it(
+    'a manager sets the barcode from the item page; a duplicate names the other item and marks the barcode field; blank clears it',
+    async () => {
+      const f = await fixture('t728bc');
+      const a = await insertItem(f, 'Coke 1.5L', 'COKE-001');
+      const b = await insertItem(f, 'Sprite 1.5L', 'SPRI-001');
+      const ok = await post(f.manager, { itemId: a, barcode: ' 4800016644221 ', o_barcode: '' });
+      expect(ok.flash.error).toBeUndefined();
+      expect(ok.flash.ok).toBe('Saved: Barcode.');
+      expect(await barcodeOf(a)).toBe('4800016644221');
+      const dup = await post(f.manager, { itemId: b, barcode: '4800016644221', o_barcode: '' });
+      expect(dup.flash.error).toBe('Barcode 4800016644221 is already on Coke 1.5L (COKE-001).');
+      expect((dup.flash as Record<string, string | undefined>)['field']).toBe('item-barcode');
+      expect(await barcodeOf(b)).toBeNull();
+      const cleared = await post(f.manager, { itemId: a, barcode: '', o_barcode: '4800016644221' });
+      expect(cleared.flash.ok).toBe('Saved: Barcode.');
+      expect(await barcodeOf(a)).toBeNull();
+    },
+    90_000,
+  );
+
+  it(
+    'the list quick edit saves the category and returns to /items on the same kind chip and search, at the same row; a refusal returns there too',
+    async () => {
+      const f = await fixture('t728list');
+      const id = await insertItem(f, 'Pork belly', 'PORK-001');
+      const back = { returnList: '1', retKind: 'raw_material', retQ: 'pork' };
+      const ok = await post(f.admin, { itemId: id, expenseCategoryId: f.catX, expenseSubcategoryId: '', o_expenseCategoryId: '', o_expenseSubcategoryId: '', ...back });
+      const u = new URL(ok.url, 'http://x.test');
+      expect(u.pathname).toBe('/items');
+      expect(u.searchParams.get('kind')).toBe('raw_material');
+      expect(u.searchParams.get('q')).toBe('pork');
+      expect(u.hash).toBe(`#item-${id}`);
+      expect(ok.flash.ok).toBe('Saved: Expense category.');
+      expect((await rowOf(id)).expense_category_id).toBe(f.catX);
+      // a manager is not an admin: the category change is refused in words, back on the list, nothing saved
+      const refused = await post(f.manager, { itemId: id, expenseCategoryId: f.catY, expenseSubcategoryId: '', o_expenseCategoryId: f.catX, o_expenseSubcategoryId: '', ...back });
+      const r = new URL(refused.url, 'http://x.test');
+      expect(r.pathname).toBe('/items');
+      expect(r.hash).toBe(`#item-${id}`);
+      expect(refused.flash.error).toBe("Only an admin can change an item's expense category.");
+      expect((await rowOf(id)).expense_category_id).toBe(f.catX);
+    },
+    90_000,
+  );
+});

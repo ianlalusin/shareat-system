@@ -195,6 +195,7 @@ const COMMANDS: Record<string, string> = {
   'Override': 'overrides a verified day',
   'Move to reviewing': 'moves a status',
   'Add store': 'opening a store is a status change',
+  'Add items': 'T-730 S3 (NEEDS BOSS APPROVAL): moves the ticked a la carte items into this category in one transaction (a batch category change, not a record edit)',
   'Create the missing month': 'creates a period',
   'Make default': 'changes which record is default',
   'Discard': 'discards a record',

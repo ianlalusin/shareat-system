@@ -16,9 +16,6 @@
     "app/budgets/page.tsx": [
       20
     ],
-    "app/commissary/discrepancies/page.tsx": [
-      20
-    ],
     "app/commissary/orders/page.tsx": [
       16,
       20,
@@ -41,7 +38,6 @@
       20
     ],
     "app/expenses/recurring/page.tsx": [
-      16,
       16
     ],
     "app/expenses/[id]/page.tsx": [
@@ -149,9 +145,6 @@
     "app/customers/[customerId]/AutoAllocateCollectionForm.tsx": [
       "intrinsic checkbox/radio box, independent of font size — not resolvable from source (Ian’s ruling, §6.1)"
     ],
-    "app/customers/price-lists/page.tsx": [
-      "ancestry truncated — no font size resolvable"
-    ],
     "app/expenses/recurring/page.tsx": [
       "intrinsic checkbox/radio box, independent of font size — not resolvable from source (Ian’s ruling, §6.1)",
       "intrinsic checkbox/radio box, independent of font size — not resolvable from source (Ian’s ruling, §6.1)"
@@ -223,16 +216,13 @@
     "app/admin/users/page.tsx": [
       "ancestry truncated — no font size resolvable"
     ],
-    "app/findings/page.tsx": [
-      "an ancestor className could not be resolved statically"
-    ],
     "app/staff/StaffViews.tsx": [
       "ancestry truncated — no font size resolvable"
     ]
   },
   "_totals": {
-    "fail": 46,
-    "unresolved": 44,
-    "total": 2191
+    "fail": 44,
+    "unresolved": 42,
+    "total": 2211
   }
 }

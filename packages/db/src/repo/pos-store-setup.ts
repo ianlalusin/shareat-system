@@ -151,11 +151,17 @@ export async function insertChargeOption(tx: Tx, input: { orgId: string; name: s
 }
 
 /** The name is never changed (the 0287 guard refuses it): a rename is retire + add. */
-export async function updateChargeOptionRow(tx: Tx, orgId: string, id: string, set: { amount?: Money; perUnit?: boolean; status?: 'active' | 'retired' }): Promise<void> {
+export async function updateChargeOptionRow(tx: Tx, orgId: string, id: string, set: { amount?: Money; perUnit?: boolean; status?: 'active' | 'retired'; isGriller?: boolean }): Promise<void> {
   await tx
     .update(chargeOptions)
     .set({ ...set, updatedAt: new Date() })
     .where(and(eq(chargeOptions.orgId, orgId), eq(chargeOptions.id, id)));
+}
+
+/** T-727: the org's ACTIVE griller charge (at most one: the partial unique index `charge_options_one_griller_key`), or undefined. */
+export async function findActiveGriller(tx: Tx, orgId: string): Promise<ChargeOptionRow | undefined> {
+  const [row] = await tx.select().from(chargeOptions).where(and(eq(chargeOptions.orgId, orgId), eq(chargeOptions.isGriller, true), eq(chargeOptions.status, 'active')));
+  return row;
 }
 
 /** The stores that have this option switched ON (an ACTIVE row), each once. */

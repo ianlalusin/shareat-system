@@ -1,5 +1,5 @@
 /**
- * T-726 R1a (BUILDER) - the sales_day kind completed (four classes, note, v1_checks) and the remittance kind, against real Postgres (TEST_DATABASE_URL, migration 0323).
+ * T-726 R1a (BUILDER) - the sales_day kind completed (four classes, note, v1_checks) and the remittance kind, against real Postgres (TEST_DATABASE_URL, migration 0329).
  * docs/tasks/726-replay-r1a-sales-day-complete.md. The v1 reader is injected: nothing here touches Firestore.
  *
  * Every leg names the mutant it kills:

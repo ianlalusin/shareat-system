@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer';
 }
 
 export const RULE_REGISTRY = {
@@ -333,6 +333,27 @@ export const RULE_REGISTRY = {
     max: '50',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'daily_review',
+  },
+  // T-721 (diner app C1) - the Customer app group. No seed row: the reader falls back to these defaults until an admin sets a value (like daily_review.*). The rules are per ORGANISATION; the per-store gate is the store's POS mode (test or live).
+  'customer.app_enabled': {
+    label: 'Diners can order from their phone',
+    help: 'When On, a diner at an open dine-in table can join it from their phone with the table code or by scanning the QR on the slip, at every store whose new POS is on. When Off, the table code button on the POS says so and diners are told ordering from the phone is not on.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'customer',
+  },
+  'customer.join_code_hours': {
+    label: 'Hours a table code stays valid (hours)',
+    help: 'A table code and its QR stop working this many hours after the cashier made them, or as soon as the table is paid or voided, or a new code is made. Everyone then has to join again with the new slip.',
+    unit: 'hours',
+    default: '2',
+    min: '1',
+    max: '12',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'customer',
   },
   'daily_review.cash_difference_tolerance': {
     label: 'Cash difference the daily review lets pass (₱)',

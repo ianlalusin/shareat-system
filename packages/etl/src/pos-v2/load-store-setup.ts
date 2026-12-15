@@ -20,7 +20,7 @@
  *   storeRefills + root refills (isEnabled, requiresFlavor, allowedFlavorIds, kitchenLocationId) -> refill item (free offer) routed to its station
  *   storeFlavors + root flavors (isEnabled)                        -> option values of the refill's single-choice group "Flavour" (a store switch = an option offer, +0.00)
  *   inventory where isAddon (name, groupName+variantLabel, subCategory, sellingPrice, kitchenLocationId, customerEnabled)
- *                                                                  -> a-la-carte item sold alone and in a package session, category = subCategory ("Add-ons" if none)
+ *                                                                  -> a-la-carte item sold alone and in a package session, category = subCategory ("Other" if none, T-730)
  *   storeModesOfPayment (name, type)                               -> tender: cash = made; wallet = matched by v1 name and its alias filled, else listed (needs a money account)
  *   Not copied, reported: charges, reservation deposits, staff and PINs, printers, receipt text, online prices, modifier groups, packages' own flavour lists (v1 never enforced them).
  *

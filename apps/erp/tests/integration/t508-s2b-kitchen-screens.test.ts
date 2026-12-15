@@ -66,8 +66,8 @@ async function fixture(hint: string) {
   const drinksCat = await mkCategory('Drinks');
   const mkItem = async (categoryId: string, name: string, offeredAt: string | null) => {
     const [i] = await sql<{ id: string }[]>`
-      insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, created_by)
-      values (${orgId}, ${categoryId}, ${name}, 'a_la_carte', true, ${admin.personId}) returning id`;
+      insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, created_by)
+      values (${orgId}, ${categoryId}, ${name}, 'a_la_carte', true, true, ${admin.personId}) returning id`;
     const [v] = await sql<{ id: string }[]>`insert into menu_item_variants (org_id, menu_item_id, is_default, created_by) values (${orgId}, ${i!.id}, true, ${admin.personId}) returning id`;
     if (offeredAt) {
       await sql`insert into menu_depletion_rules (org_id, variant_id, mode, created_by) values (${orgId}, ${v!.id}, 'no_stock', ${admin.personId})`;

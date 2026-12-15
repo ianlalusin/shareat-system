@@ -105,7 +105,7 @@ export const v1ReplayLinks = pgTable(
     reason: text('reason'),
     /** The record's money in v1, pesos with two decimals; null when the kind has none. */
     v1Amount: numeric('v1_amount', { precision: 14, scale: 2 }),
-    /** T-726 (0323): {field: value} v1 held for a field another v2 record owns; the match compares it once that kind has landed. */
+    /** T-726 (0329): {field: value} v1 held for a field another v2 record owns; the match compares it once that kind has landed. */
     v1Checks: jsonb('v1_checks').$type<Record<string, unknown>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

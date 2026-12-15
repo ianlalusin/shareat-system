@@ -10,7 +10,7 @@
 import { createHash } from 'node:crypto';
 import { and, asc, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import { accessRepo, daypartsRepo, menuRepo, refuse, schema, type Tx } from '@shareat/db';
-import { allowedFlavoursOf, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow } from '@shareat/domain';
+import { allowedFlavoursOf, builtInCategoryKind, loadLiveStoreOffers, type LiveOfferFault, type NotOfferedNow } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { businessDayRange, parseBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
@@ -157,13 +157,14 @@ export interface CategoryRow {
   status: 'active' | 'retired';
 }
 
-/** Every category, in the order they were arranged (T-651: sort order, then name, then id). */
+/** Every category the owner manages, in the order they were arranged (T-651: sort order, then name, then id). The built-in ones (packages, refills, flavours) are left out. */
 export async function listCategories(tx: Tx, orgId: string): Promise<CategoryRow[]> {
-  return tx
+  const all = await tx
     .select({ id: schema.menuCategories.id, name: schema.menuCategories.name, sortOrder: schema.menuCategories.sortOrder, status: schema.menuCategories.status })
     .from(schema.menuCategories)
     .where(eq(schema.menuCategories.orgId, orgId))
     .orderBy(asc(schema.menuCategories.sortOrder), asc(sql`lower(${schema.menuCategories.name})`), asc(schema.menuCategories.id));
+  return all.filter((c) => !builtInCategoryKind(c.name));
 }
 
 export interface OverviewItem {
@@ -320,6 +321,11 @@ export async function loadItemPage(tx: Tx, actor: Actor, itemId: string): Promis
   if (!item) return null;
   const now = await menuRepo.dbNow(tx);
   const categories = await listCategories(tx, orgId);
+  // The item's own category even when it is a hidden built-in (legacy data), so the page can keep it selected instead of silently moving the item.
+  const [category] = await tx
+    .select({ id: schema.menuCategories.id, name: schema.menuCategories.name, sortOrder: schema.menuCategories.sortOrder, status: schema.menuCategories.status })
+    .from(schema.menuCategories)
+    .where(and(eq(schema.menuCategories.orgId, orgId), eq(schema.menuCategories.id, item.categoryId)));
   const variants = await menuRepo.variantsOfItem(tx, orgId, item.id);
   const variantIds = variants.map((v) => v.id);
 
@@ -455,7 +461,7 @@ export async function loadItemPage(tx: Tx, actor: Actor, itemId: string): Promis
     .where(and(eq(schema.menuItems.orgId, orgId), eq(schema.menuItems.categoryId, item.categoryId), eq(schema.menuItems.status, 'active')))
     .orderBy(asc(schema.menuItems.sortOrder), asc(sql`lower(${schema.menuItems.name})`), asc(schema.menuItems.id));
   const position = { at: siblings.findIndex((s) => s.id === item.id) + 1, of: siblings.length };
-  return { now, item, category: categories.find((c) => c.id === item.categoryId), categories, variants, optionGroups, allGroups, refillChoices, refillsByVariant, flavourList, flavoursByVariant, flavoursForItem, rules, position, stores, offers };
+  return { now, item, category, categories, variants, optionGroups, allGroups, refillChoices, refillsByVariant, flavourList, flavoursByVariant, flavoursForItem, rules, position, stores, offers };
 }
 
 export interface ScheduledOffer {
