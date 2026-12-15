@@ -263,3 +263,9 @@ packages/domain/src/replay/{supplier-invoice,expense,supplier-payment,kinds,cons
 
 ## FOR IAN
 Planner-researcher job, docs only. The spec adds three replay kinds (supplier bills with photos, expenses, supplier payments) in the same shape as R1a, wires the R1a "waiting for expense / supplier payment" cells to turn green or red, and names every refusal — including the retired `other` / `ar_collection` methods (row 277). Two limits to know: (1) the old system's source code isn't on the machine this was written on, so v1 field names that no document already evidences are marked **TO CONFIRM** and Slice 0 reads them first; (2) the real blockers are your answers to questions 1 (who verifies old bills), 2 (photo access) and 3 (spending with no bill).
+
+## Ian's rulings, 16 Dec 2026 (BOSS recommendations accepted)
+- **Q1 — (b).** The replay actor, and only it, may mark a replayed supplier bill verified when v1 shows it verified; the v1 verifier's name and date are written in the replay log; no "checked the paper" ticks are claimed. Behind a `v1_replay_settings` boolean, default OFF; Ian turns it on. Built in S2, not S1.
+- **Q3.** Expenses with no bill are refused and listed on the Gaps tab with counts; Ian decides per batch after seeing the count. No invented bills.
+- **Q4-Q9** as BOSS ruled (shrink photos, keep no original; owner spending lands as draft; grey expected refusals; money kinds off the button by default; preflight checks open months; date-mismatch expenses refused and listed).
+- **Q2 photos — probe 16 Dec:** the ERP read key (`CAPTURE_ERP_SA_KEY_FILE`, service account `shareat-system@studio-7300228488-a394e`) reads Firestore but gets **403 on Storage** (bucket `studio-7300228488-a394e.firebasestorage.app`). Ian must grant that service account **Storage Object Viewer** on that bucket. Until then invoices land without photos, flagged.
