@@ -24,6 +24,10 @@ describe('R7: one row per database error class', () => {
     ['57P02', 'The server lost its database connection. Try again in a minute.'],
     ['57P03', 'The server lost its database connection. Try again in a minute.'],
     ['42501', 'You are not allowed to change that here.'],
+    ['55P03', 'Someone else is changing this right now. Try again in a moment.'],
+    ['53000', 'The server is busy. Try again in a moment.'],
+    ['53200', 'The server is busy. Try again in a moment.'],
+    ['53300', 'The server is busy. Try again in a moment.'],
   ];
   for (const [code, sentence] of ROWS) {
     it(`${code} is its own sentence, and the raw text is still logged [kills: ${code} falls through to the generic fallback]`, () => {

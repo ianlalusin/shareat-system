@@ -36,6 +36,12 @@ describe('actionFailureSentence', () => {
     expect(actionFailureSentence(new TypeError('Load failed'))).toBe(OFFLINE_SENTENCE);
   });
 
+  it('a TypeError that merely mentions fetch/network/load is NOT offline [kills: loose regex on the message]', () => {
+    expect(actionFailureSentence(new TypeError("Cannot read properties of undefined (reading 'fetchedAt')"))).toBe(SERVER_FAILED_SENTENCE);
+    expect(actionFailureSentence(new TypeError('networkState is not a function'))).toBe(SERVER_FAILED_SENTENCE);
+    expect(actionFailureSentence(new TypeError('Load failed for module x'))).toBe(SERVER_FAILED_SENTENCE);
+  });
+
   it('a TypeError that is a code bug is NOT offline', () => {
     expect(actionFailureSentence(new TypeError("Cannot read properties of undefined (reading 'ok')"))).toBe(SERVER_FAILED_SENTENCE);
   });

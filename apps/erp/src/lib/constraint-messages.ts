@@ -315,11 +315,15 @@ const SOMEONE_ELSE_CHANGED = 'Someone else changed this at the same moment. Try 
 const TOOK_TOO_LONG = 'That took too long and was stopped. Try again; if it keeps happening, tell a manager.';
 const LOST_CONNECTION = 'The server lost its database connection. Try again in a minute.';
 const NOT_ALLOWED_HERE = 'You are not allowed to change that here.';
+const LOCKED_BY_OTHER = 'Someone else is changing this right now. Try again in a moment.';
+const SERVER_BUSY = 'The server is busy. Try again in a moment.';
 function databaseClassMessage(code: string): string | undefined {
   if (code === '40001' || code === '40P01') return SOMEONE_ELSE_CHANGED; // serialization failure, deadlock
   if (code === '57014') return TOOK_TOO_LONG; // query cancelled (statement timeout)
   if (code.startsWith('08') || code === '57P01' || code === '57P02' || code === '57P03') return LOST_CONNECTION; // connection exception; admin shutdown, crash shutdown, cannot connect now
   if (code === '42501') return NOT_ALLOWED_HERE; // insufficient privilege
+  if (code === '55P03') return LOCKED_BY_OTHER; // lock not available (lock timeout)
+  if (code.startsWith('53')) return SERVER_BUSY; // class 53: out of resources (memory, disk, too many connections)
   return undefined;
 }
 

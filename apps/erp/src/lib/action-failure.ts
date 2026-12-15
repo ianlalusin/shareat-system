@@ -14,6 +14,9 @@ export function isNavigating(result: unknown): result is undefined {
   return result === undefined;
 }
 
+/** The exact messages browsers give a fetch that never got an answer (Chrome, Firefox, Safari). A code-bug TypeError that merely mentions "fetch" is NOT offline. */
+const FETCH_FAILURE_MESSAGES = new Set(['Failed to fetch', 'NetworkError when attempting to fetch resource.', 'Load failed']);
+
 /**
  * The sentence for a caught error. First match wins: a Next redirect / not-found is RE-THROWN (never shown, R2); a page from before a deploy; offline (the screen's own `online`,
  * the browser, or a fetch-level failure); anything else is the server's fault. The raw message is never shown (production masks it; in dev it can carry SQL). Logs once.
@@ -22,6 +25,6 @@ export function actionFailureSentence(err: unknown, online?: boolean): string {
   rethrowNextControlFlow(err);
   console.error('[action failed]', err);
   if (isStaleActionError(err)) return STALE_ACTION_SENTENCE;
-  const offline = online === false || (typeof navigator !== 'undefined' && navigator.onLine === false) || (err instanceof TypeError && /fetch|network|load failed/i.test(err.message));
+  const offline = online === false || (typeof navigator !== 'undefined' && navigator.onLine === false) || (err instanceof TypeError && FETCH_FAILURE_MESSAGES.has(err.message));
   return offline ? OFFLINE_SENTENCE : SERVER_FAILED_SENTENCE;
 }

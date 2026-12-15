@@ -201,7 +201,15 @@ export default function ClockTerminalPage() {
       // difference between "this terminal is broken" and "plug it in for ten seconds".
       // Only a network failure gets the offline hint; the raw message is never shown (T-663).
       const network = (err as { code?: unknown } | null)?.code === 'auth/network-request-failed';
-      setPairError(network ? 'Pairing failed. A terminal must sign in once while online before it can work offline, so check the connection and try again.' : `Pairing failed. ${actionFailureSentence(err)}`);
+      const code = (err as { code?: unknown } | null)?.code;
+      const badToken = code === 'auth/invalid-custom-token' || code === 'auth/custom-token-mismatch' || code === 'auth/user-token-expired';
+      setPairError(
+        network
+          ? 'Pairing failed. A terminal must sign in once while online before it can work offline, so check the connection and try again.'
+          : badToken
+            ? 'This pairing code is not valid or has expired. Ask a manager for a new one.'
+            : `Pairing failed. ${actionFailureSentence(err)}`,
+      );
     }
   }
 
