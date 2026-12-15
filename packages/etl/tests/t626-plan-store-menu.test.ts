@@ -86,15 +86,21 @@ describe('a la carte, payment methods, money', () => {
     const p = planStoreMenu({ ...EMPTY, items: [item('Charcoal', { isAddon: false }), item('Tea S', { kind: 'variant', groupName: 'Tea', variantLabel: 'S' }), item('Tea L', { kind: 'variant', groupName: 'Tea', variantLabel: 'L', sellingPrice: 80, customerEnabled: true }), item('Pie', { subCategory: null })] });
     expect(p.items.map((i) => [i.name, i.category, i.variants.map((v) => `${v.label}:${v.amount}`), i.dinerOrderable])).toEqual([
       ['Tea', 'Drinks', ['S:50.00', 'L:80.00'], true],
-      ['Pie', 'Add-ons', ['null:50.00'], false],
+      ['Pie', 'Other', ['null:50.00'], false],
     ]);
   });
-  it('a v1 sub-category named like a built-in group (Packages, Refills) goes to Add-ons with a plain note; Flavors is an ordinary category', () => {
+  it('a v1 sub-category named like a built-in group (Packages, Refills) goes to Other with a plain note; Flavors is an ordinary category', () => {
     const item = (name: string, subCategory: string) => ({ name, groupName: null, variantLabel: null, kind: 'single', subCategory, sellingPrice: 50, isActive: true, isArchived: false, isAddon: true, stationId: null, customerEnabled: false, hasModifiers: false });
     const p = planStoreMenu({ ...EMPTY, items: [item('Combo', ' Packages '), item('Rice', 'refills'), item('Syrup', 'Flavors')] });
-    expect(p.items.map((i) => [i.name, i.category])).toEqual([['Combo', 'Add-ons'], ['Rice', 'Add-ons'], ['Syrup', 'Flavors']]);
-    expect(p.notes).toEqual(['Item Combo: its v1 sub-category "Packages" is a built-in group in v2, so it goes in Add-ons', 'Item Rice: its v1 sub-category "refills" is a built-in group in v2, so it goes in Add-ons']);
+    expect(p.items.map((i) => [i.name, i.category])).toEqual([['Combo', 'Other'], ['Rice', 'Other'], ['Syrup', 'Flavors']]);
+    expect(p.notes).toEqual(['Item Combo: its v1 sub-category "Packages" is a built-in group in v2, so it goes in Other', 'Item Rice: its v1 sub-category "refills" is a built-in group in v2, so it goes in Other']);
     expect(p.gaps.filter((g) => g.includes('sub-category'))).toEqual([]);
+  });
+  it('T-730: a v1 sub-category literally called Add-ons / Addons never becomes a v2 category: Other, with a note [kills: an Add-ons category re-created by the replay]', () => {
+    const item = (name: string, subCategory: string) => ({ name, groupName: null, variantLabel: null, kind: 'single', subCategory, sellingPrice: 50, isActive: true, isArchived: false, isAddon: true, stationId: null, customerEnabled: false, hasModifiers: false });
+    const p = planStoreMenu({ ...EMPTY, items: [item('Egg', 'Add-ons'), item('Rice', ' addon '), item('Syrup', 'Flavors')] });
+    expect(p.items.map((i) => [i.name, i.category])).toEqual([['Egg', 'Other'], ['Rice', 'Other'], ['Syrup', 'Flavors']]);
+    expect(p.notes).toEqual(['Item Egg: its v1 sub-category "Add-ons" is not a category in v2 (every à la carte item is an add-on, T-730), so it goes in Other', 'Item Rice: its v1 sub-category "addon" is not a category in v2 (every à la carte item is an add-on, T-730), so it goes in Other']);
   });
   it('cash is cash, everything else is a wallet, keyed by its v1 name; archived ones are left out', () => {
     const p = planStoreMenu({ ...EMPTY, payModes: [

@@ -1,11 +1,11 @@
 /**
- * T-729 (migration 0325) - one-time promo and complaint vouchers: a code that gives one free a-la-carte item, once, booked as marketing cost (not revenue, not a discount).
+ * T-729 (migration 0327) - one-time promo and complaint vouchers: a code that gives one free a-la-carte item, once, booked as marketing cost (not revenue, not a discount).
  * docs/tasks/729-promo-and-complaint-vouchers.md.
  *
  * `voucher_batches`: one issue run (reason, name, the one free item, the stores it works at, the expiry). Never edited.
  * `vouchers`: one row per code. Stored status is active | used | cancelled; "expired" is DERIVED (active and now() > the batch's expires_at), never stored.
  *
- * NOTE: hand-added in migration 0325 - ENABLE + FORCE RLS and the org policies, the shape CHECKs (code, status, used_* all set iff used, cancelled_* iff cancelled), the partial unique
+ * NOTE: hand-added in migration 0327 - ENABLE + FORCE RLS and the org policies, the shape CHECKs (code, status, used_* all set iff used, cancelled_* iff cancelled), the partial unique
  * index vouchers_used_line_key (one live line per voucher), the trigger voucher_batches_item_check (the item must be a-la-carte), the grants, and
  * table_session_lines.voucher_id (declared in pos-v2.ts).
  */
@@ -82,6 +82,6 @@ export const vouchers = pgTable(
     foreignKey({ columns: [t.orgId, t.usedStoreId], foreignColumns: [stores.orgId, stores.id], name: 'vouchers_used_store_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.usedBy], foreignColumns: [persons.orgId, persons.id], name: 'vouchers_used_by_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.cancelledBy], foreignColumns: [persons.orgId, persons.id], name: 'vouchers_cancelled_by_same_org_fk' }).onDelete('restrict'),
-    // NOTE: the composite FKs (used_store_id, used_session_id) -> table_sessions (store_id, id) and (used_store_id, used_line_id) -> table_session_lines (store_id, id) are hand-added in migration 0325 (nullable composites).
+    // NOTE: the composite FKs (used_store_id, used_session_id) -> table_sessions (store_id, id) and (used_store_id, used_line_id) -> table_session_lines (store_id, id) are hand-added in migration 0327 (nullable composites).
   ],
 );

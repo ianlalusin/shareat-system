@@ -21,10 +21,9 @@ async function stockItem(c: Cast, name: string, flags: { retail: boolean; wholes
     values (${c.orgId}, ${`${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'A')}-${String(1 + Math.floor(Math.random() * 998)).padStart(3, '0')}`}, ${name}, 'raw_material', 'pcs', ${flags.retail}, ${flags.wholesale}, ${c.admin.personId}) returning id`;
   return s!.id;
 }
-async function directItem(c: Cast, name: string, stockId: string, price: string | null, opts: { addon?: boolean } = {}): Promise<{ itemId: string; variantId: string }> {
+async function directItem(c: Cast, name: string, stockId: string, price: string | null): Promise<{ itemId: string; variantId: string }> {
   const { itemId, variantId } = await rawItem(c, 'a_la_carte', name);
   await sql`insert into menu_depletion_rules (org_id, variant_id, mode, item_id, quantity_per_sale, created_by) values (${c.orgId}, ${variantId}, 'direct', ${stockId}, 1, ${c.admin.personId})`;
-  if (opts.addon) await sql`update menu_items set sold_in_package_session = true where id = ${itemId}`;
   if (price !== null) await asOrg(c.orgId, (tx) => setMenuOffer(c.admin, { storeId: c.storeA, variantId, channel: 'store', amount: price }, tx));
   return { itemId, variantId };
 }
@@ -86,12 +85,12 @@ describe('T-672 S4 loadItems - the list\'s scope', () => {
   it('carries the add-on flag, today\'s sold-out mark, and the online price as a rule with its amount [kills: flags read wrong / online not loaded]', async () => {
     const c = await cast('s4-flags');
     const stock = await stockItem(c, 'Coke can', { retail: true, wholesale: false });
-    const coke = await directItem(c, 'Coke', stock, '150.00', { addon: true });
+    const coke = await directItem(c, 'Coke', stock, '150.00');
     await sql`insert into pos_stores (org_id, store_id, mode, live_from, changed_by) values (${c.orgId}, ${c.storeA}, 'live', '2026-01-01', ${c.admin.personId})`;
     await asOrg(c.orgId, (tx) => markSoldOut(tx, c.admin, { storeId: c.storeA, menuItemId: coke.itemId }));
     await asOrg(c.orgId, (tx) => setOnlinePriceRuleBatch(c.admin, { storeId: c.storeA, variantIds: [coke.variantId], rule: { kind: 'pesos', amount: '5' } }, tx));
     const row = (await load(c)).data.items[0]!;
-    expect(row).toMatchObject({ name: 'Coke', isAddon: true, soldOut: true, storePrice: '150.00', on: true });
+    expect(row).toMatchObject({ name: 'Coke', soldOut: true, storePrice: '150.00', on: true });
     expect(row.online).toEqual({ text: 'Store + ₱5', amount: '155.00', kind: 'pesos', figure: '5' });
   });
 

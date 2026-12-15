@@ -1270,7 +1270,7 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   run_legacy_replay: { super_admin: true, admin: true, manager: false, staff: false },
   // T-727: the diner app's store switch, banners and table codes. Admin yes, manager no (an area manager is given it by position, Access defaults).
   manage_customer_app: { super_admin: true, admin: true, manager: false, staff: false },
-  // T-729: issue, cancel and report vouchers. Owner (super admin) only, like manage_ai_hub: matrix-held, so the OWNER BACKFILL in migration 0325 gives existing owners the grant.
+  // T-729: issue, cancel and report vouchers. Owner (super admin) only, like manage_ai_hub: matrix-held, so the OWNER BACKFILL in migration 0327 gives existing owners the grant.
   manage_vouchers: { super_admin: true, admin: false, manager: false, staff: false },
   // T-502 S2 (R2, R3; Ian 31 Oct, 2A): any admin decides an item request. ROLE ONLY - the matrix is the only way to hold it, so it is never in the adminless-manager fallback.
   approve_item_request: { super_admin: true, admin: true, manager: false, staff: false },

@@ -1,6 +1,6 @@
 /**
- * T-729 - the 0325 owner backfill for `manage_vouchers` (the tenth super-admin-only capability), same shape as t510-s2-pair-backfill.test.ts.
- * The block between the B0325 markers runs as the migration role in a transaction that is ALWAYS rolled back.
+ * T-729 - the 0327 owner backfill for `manage_vouchers` (the tenth super-admin-only capability), same shape as t510-s2-pair-backfill.test.ts.
+ * The block between the B0327 markers runs as the migration role in a transaction that is ALWAYS rolled back.
  */
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
@@ -27,14 +27,14 @@ afterAll(async () => {
 type Tx = postgres.TransactionSql;
 class Rollback extends Error {}
 
-const NINE = ['approve_item', 'post_journal_entry', 'cross_org_access', 'view_franchise_sales', 'unlink_store_from_pos', 'verify_own_sales_day', 'add_menu_item', 'pair_menu_dayparts', 'manage_ai_hub'] as const; // the nine an owner holds before 0325 (the name NINE is kept from the t640 original)
+const NINE = ['approve_item', 'post_journal_entry', 'cross_org_access', 'view_franchise_sales', 'unlink_store_from_pos', 'verify_own_sales_day', 'add_menu_item', 'pair_menu_dayparts', 'manage_ai_hub'] as const; // the nine an owner holds before 0327 (the name NINE is kept from the t640 original)
 const NEW_GRANT = 'manage_vouchers';
-const MIGRATION = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'migrations', '0325_t729_vouchers.sql');
+const MIGRATION = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'migrations', '0327_t729_vouchers.sql');
 
 function backfillBlock(): string {
   const text = readFileSync(MIGRATION, 'utf8');
-  const begin = text.indexOf('-- B0325:begin');
-  const end = text.indexOf('-- B0325:end');
+  const begin = text.indexOf('-- B0327:begin');
+  const end = text.indexOf('-- B0327:end');
   expect(begin).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(begin);
   return text.slice(begin, end).replace(/-->\s*statement-breakpoint/g, '');
@@ -54,7 +54,7 @@ async function rolledBack(fn: (t: Tx) => Promise<void>): Promise<void> {
   }
 }
 
-describe('B0325 - one live manage_vouchers grant per existing owner, and nobody else', () => {
+describe('B0327 - one live manage_vouchers grant per existing owner, and nobody else', () => {
   it('X (admin + the nine) and W (already held) end with exactly one; Y (one grant), Z (one revoked), V (demoted manager), U (only eight of the nine) with none; a second run adds nothing [kills: a wrong count in HAVING, a missing role check, a non-idempotent insert]', async () => {
     const block = backfillBlock();
     await rolledBack(async (t) => {

@@ -22,7 +22,7 @@ export const ratesWith = (tolerance: bigint): Required<Pick<SaleSpec, 'deps'>>['
 export async function hundredItem(f: Fx, price = '100.00', name = 'Garlic rice set'): Promise<Item> {
   const [item] = await sql<{ id: string }[]>`
     insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-    values (${f.orgId}, ${f.categoryId}, ${`${name} ${uuid().slice(0, 6)}`}, 'a_la_carte', true, false, true, 0, 'active', ${f.personId}) returning id`;
+    values (${f.orgId}, ${f.categoryId}, ${`${name} ${uuid().slice(0, 6)}`}, 'a_la_carte', true, true, true, 0, 'active', ${f.personId}) returning id`;
   const [variant] = await sql<{ id: string }[]>`
     insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by) values (${f.orgId}, ${item!.id}, null, true, 0, 'active', ${f.personId}) returning id`;
   await insRule(f, variant!.id);

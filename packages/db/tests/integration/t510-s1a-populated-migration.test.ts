@@ -89,7 +89,7 @@ beforeAll(async () => {
   const [cat] = await db<{ id: string }[]>`insert into menu_categories (org_id, name, sort_order, status, created_by) values (${orgId}, 'Cat', 0, 'active', ${person!.id}) returning id`;
   const [item] = await db<{ id: string }[]>`
     insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-    values (${orgId}, ${cat!.id}, 'Item', 'a_la_carte', true, false, true, 0, 'active', ${person!.id}) returning id`;
+    values (${orgId}, ${cat!.id}, 'Item', 'a_la_carte', true, true, true, 0, 'active', ${person!.id}) returning id`;
   const [variant] = await db<{ id: string }[]>`
     insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by) values (${orgId}, ${item!.id}, null, true, 0, 'active', ${person!.id}) returning id`;
   await db`insert into menu_depletion_rules (org_id, variant_id, mode, item_id, quantity_per_sale, created_by) values (${orgId}, ${variant!.id}, 'direct', ${stock!.id}, 0.2, ${person!.id})`;

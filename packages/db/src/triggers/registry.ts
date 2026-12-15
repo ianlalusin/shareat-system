@@ -1541,7 +1541,7 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     table: 'voucher_batches',
     mode: 'origin',
     kind: 'validator',
-    reason: 'A voucher batch may only give away an a-la-carte menu item of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0325, T-729).',
+    reason: 'A voucher batch may only give away an a-la-carte menu item of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0327, T-729).',
   },
   table_session_lines_guard: {
     table: 'table_session_lines',

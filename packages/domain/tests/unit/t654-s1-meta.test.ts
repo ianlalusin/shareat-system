@@ -133,7 +133,7 @@ const variant = (over: Record<string, unknown> = {}) => ({
   channels: { store: { orderable: true, amount: '120.00', bundleHeads: null, extraHeadAmount: null }, online: { orderable: false, notOffered: 'no_offer' } },
   ...over,
 });
-const item = (over: Record<string, unknown> = {}) => ({ id: 'i1', categoryId: 'c1', name: 'Chicken Inasal', description: null, itemType: 'dish', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder: 1, variants: [variant()], stationId: null, ...over });
+const item = (over: Record<string, unknown> = {}) => ({ id: 'i1', categoryId: 'c1', name: 'Chicken Inasal', description: null, itemType: 'dish', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder: 1, variants: [variant()], stationId: null, ...over });
 
 describe('menuToText (what the model reads about the menu)', () => {
   it('lists what is on sale with its price, packages with heads and refills; leaves out what is not orderable and shows no cost or stock [kills: an item that is not on sale listed]', () => {

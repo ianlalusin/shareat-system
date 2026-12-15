@@ -14,7 +14,7 @@ describe('manage_vouchers cell, pinned by hand', () => {
     expect(CAPABILITY_AREA.manage_vouchers).toBe('sales');
     expect(CAPABILITY_LABEL.manage_vouchers.length).toBeGreaterThan(10);
   });
-  it('it is in the derived super-admin-only set, so new owners get it at creation and migration 0325 backfills the old ones [kills: a cell edit that silently drops it from the set]', () => {
+  it('it is in the derived super-admin-only set, so new owners get it at creation and migration 0327 backfills the old ones [kills: a cell edit that silently drops it from the set]', () => {
     expect(SUPER_ADMIN_ONLY_CAPABILITIES).toContain('manage_vouchers');
   });
   it('it is NOT role-only (the owner holds it as an owner grant, so role-only would lock the owner out) [kills: role-only]', () => {

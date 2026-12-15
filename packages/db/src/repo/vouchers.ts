@@ -1,5 +1,5 @@
 /**
- * T-729 (migration 0325) - the only place SQL is written for one-time promo and complaint vouchers: `voucher_batches` and `vouchers`.
+ * T-729 (migration 0327) - the only place SQL is written for one-time promo and complaint vouchers: `voucher_batches` and `vouchers`.
  * docs/tasks/729-promo-and-complaint-vouchers.md.
  *
  * Every function filters by org explicitly as well as by RLS. Times are the DATABASE's clock (`now()`). A voucher is EXPIRED when it is `active` and `now() > batch.expires_at`:

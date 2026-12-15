@@ -18,7 +18,7 @@ const REASON = { promo: 'Promo', complaint: 'Complaint' } as const;
 
 /**
  * `/vouchers` (T-729 S3): one-time vouchers for ONE free single menu item, given as a promo or to settle a complaint. The batches and what became of them, a button to issue
- * more, and the month's cost. The food cost of a used voucher is booked to Marketing, not to sales (bible row 552).
+ * more, and the month's cost. The food cost of a used voucher is booked to Marketing, not to sales (bible row 554).
  */
 export default async function VouchersPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; month?: string }> }) {
   const sp = await withFlash(searchParams);

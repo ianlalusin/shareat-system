@@ -1,21 +1,21 @@
 /**
  * T-672 S4 - the À la carte & add-ons tab: dishes and drinks grouped by category, one compact row each. TWO prices on every row (Store price, an inline cell; Online price,
- * its rule in words with the peso amount and a small window to change it), stock on hand at this store, the kitchen select, the Add-on switch (the flag the POS add-on
- * picker reads), "Sold out today", status, and the On switch. A checkbox column feeds the batch bar ("Online price for N items: Store price + 5").
+ * its rule in words with the peso amount and a small window to change it), stock on hand at this store, the kitchen select, the category select (T-730: quick edit; every à la carte item is an unli add-on, so there is no switch), "Sold out today", status, and the On switch. A checkbox column feeds the batch bar ("Online price for N items: Store price + 5").
  * On a phone a row is two lines: price, On, Edit, then ⋯ with everything else.
  */
 import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import { Badge, cell, MenuRow, StatusBadge, RowActions, RowHead, RowNameLink, SheetEditButton, type RowControl, type SheetItem } from '@/components/ui';
-import { AddToMenuButton, BatchBar, BatchProvider, AddonSwitch, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
+import { AddToMenuButton, BatchBar, BatchProvider, CategoryPick, OnlinePriceCell, RowCheck, SelectCategory, SoldOutSwitch } from './ItemControls';
 import { KitchenPick, PriceCell, RowSwitch } from './PackageControls';
 import { stockWords } from './items-helpers';
 import { PAIR_WORDS } from './setup-helpers';
 import type { ItemRow } from './items-data';
 import type { OnePageData } from './one-page-data';
+import type { CategoryChoice } from './ItemControls';
 
 const GRID =
-  'md:grid md:grid-cols-[1.75rem_minmax(6rem,1.5fr)_6.5rem_6.5rem_3.5rem_minmax(6rem,1fr)_4.5rem_4.5rem_6rem_5rem_4rem] md:items-center md:gap-x-2';
+  'md:grid md:grid-cols-[1.75rem_minmax(6rem,1.5fr)_6.5rem_6.5rem_3.5rem_minmax(6rem,1fr)_8rem_4.5rem_6rem_5rem_4rem] md:items-center md:gap-x-2';
 
 function Status({ row }: { row: ItemRow }) {
   if (row.status === 'off') return <Badge tone="closed" label="Off" />;
@@ -35,10 +35,12 @@ function priceLock(d: OnePageData, r: ItemRow): string | null {
   return null;
 }
 
+const MANAGE_LOCK = (d: OnePageData): string | null => (d.canManage ? null : 'Only a menu manager can change this.');
+
 const EDIT_LINK = 'inline-flex min-h-11 items-center rounded-[12px] border border-field-border px-4 text-sm font-semibold hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink max-md:px-4';
 
-/** The row's controls in PHONE priority order (store price, On, Edit); online price, kitchen, add-on and sold out are reached through the ⋯ sheet on a phone. */
-function controls(data: OnePageData, r: ItemRow): RowControl[] {
+/** The row's controls in PHONE priority order (store price, On, Edit); online price, kitchen, category and sold out are reached through the ⋯ sheet on a phone. */
+function controls(data: OnePageData, r: ItemRow, moveTo: CategoryChoice[]): RowControl[] {
   const lock = priceLock(data, r);
   const onLock = r.mayFlip ? null : data.canPrice ? 'This store prices by menu hours, so only a super admin can switch it on or off.' : 'You can see this but not change it.';
   return [
@@ -88,10 +90,10 @@ function controls(data: OnePageData, r: ItemRow): RowControl[] {
       ),
     },
     {
-      key: 'addon',
+      key: 'category',
       node: (
-        <div className={cell(7)}>
-          <AddonSwitch itemId={r.itemId} name={r.name} on={r.isAddon} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} />
+        <div className={`min-w-0 ${cell(7)}`}>
+          <CategoryPick itemId={r.itemId} name={r.name} categoryId={r.categoryId} categoryName={r.categoryName} options={moveTo} lockedBecause={MANAGE_LOCK(data)} />
         </div>
       ),
     },
@@ -133,7 +135,8 @@ function NotOnMenuYet({ data, rows }: { data: OnePageData; rows: ItemRow[] }) {
   );
 }
 
-export function ItemsTab({ data, rows: allRows }: { data: OnePageData; rows: ItemRow[] }) {
+/** `moveTo`: the active owner categories an item can move to (built-ins left out). Empty = the row shows its category as plain text and the batch bar has no Move. */
+export function ItemsTab({ data, rows: allRows, moveTo = [] }: { data: OnePageData; rows: ItemRow[]; moveTo?: CategoryChoice[] }) {
   const notYet = allRows.filter((r) => r.virtual !== null);
   const rows = allRows.filter((r) => r.virtual === null);
   const groups = data.itemCategories.map((c) => ({ category: c, rows: rows.filter((r) => r.categoryId === c.id) })).filter((g) => g.rows.length > 0);
@@ -148,7 +151,7 @@ export function ItemsTab({ data, rows: allRows }: { data: OnePageData; rows: Ite
           <span>Online price</span>
           <span>Stock (base unit)</span>
           <span>Kitchen</span>
-          <span>Add-on</span>
+          <span>Category</span>
           <span>Sold out</span>
           <span>Status</span>
           <span>{`On at ${data.storeName}`}</span>
@@ -174,7 +177,6 @@ export function ItemsTab({ data, rows: allRows }: { data: OnePageData; rows: Ite
                           <RowNameLink id={r.itemId} href={`/menu/items/${r.itemId}`}>
                             {r.name}
                           </RowNameLink>
-                          {r.isAddon && <Badge tone="info" label="Add-on" />}
                           {r.soldOut && <SoldOutBadge why={r.soldOutWhy} />}
                         </div>
                         <p className="truncate text-xs text-muted md:hidden">{`Online ${r.online.text}${r.online.amount ? ` ₱${r.online.amount.replace(/\.00$/, '')}` : ''} · Stock ${stockWords(r.onHand, r.onHandUnit)}`}</p>
@@ -185,13 +187,13 @@ export function ItemsTab({ data, rows: allRows }: { data: OnePageData; rows: Ite
                     </span>
                   </RowHead>
                   <RowActions
-                    controls={controls(data, r)}
+                    controls={controls(data, r, moveTo)}
                     more={{
                       name: r.name,
                       items: [
                         { key: 'online', label: 'Online price', value: `${r.online.text}${r.online.amount ? ` · ₱${r.online.amount.replace(/\.00$/, '')}` : ''}`, node: <OnlinePriceCell storeId={data.storeId} name={r.name} variantIds={[r.variantId]} view={r.online} storePrice={r.storePrice} lockedBecause={priceLock(data, r)} /> },
                         { key: 'kitchen', label: 'Kitchen station', value: data.stations.find((x) => x.id === r.stationId)?.name ?? 'Pick a station', node: <KitchenPick storeId={data.storeId} itemId={r.itemId} stationId={r.stationId} stations={data.stations} lockedBecause={data.canKitchen ? null : 'You can see the kitchen station but not change it.'} /> },
-                        { key: 'addon', label: 'Add-on', node: <AddonSwitch itemId={r.itemId} name={r.name} on={r.isAddon} lockedBecause={data.canManage ? null : 'Only a menu manager can change this.'} /> },
+                        { key: 'category', label: 'Category', value: r.categoryName, node: <CategoryPick itemId={r.itemId} name={r.name} categoryId={r.categoryId} categoryName={r.categoryName} options={moveTo} lockedBecause={MANAGE_LOCK(data)} /> },
                         { key: 'soldout', label: 'Sold out today', node: <SoldOutSwitch storeId={data.storeId} itemId={r.itemId} variantId={r.soldOutVariantId} name={r.name} soldOut={r.soldOut} auto={r.soldOutWhy?.auto === true} explain lockedBecause={data.canSell ? null : 'Only people who take orders at this store can mark an item sold out.'} /> },
                         { key: 'edit', node: <SheetEditButton id={r.itemId} label="Edit item" /> },
                       ] satisfies SheetItem[],
@@ -216,7 +218,7 @@ export function ItemsTab({ data, rows: allRows }: { data: OnePageData; rows: Ite
             </Link>
           )}
         </p>
-        <BatchBar storeId={data.storeId} rows={rows.map((r) => ({ id: r.variantId, name: r.name, storeAmount: r.storePrice, needsSuperAdmin: data.canPrice && !r.mayFlip }))} lockedBecause={priceBlock} />
+        <BatchBar storeId={data.storeId} rows={rows.map((r) => ({ id: r.variantId, itemId: r.itemId, name: r.name, storeAmount: r.storePrice, needsSuperAdmin: data.canPrice && !r.mayFlip }))} lockedBecause={priceBlock} moveTo={moveTo} moveLockedBecause={MANAGE_LOCK(data)} />
       </div>
     </BatchProvider>
   );

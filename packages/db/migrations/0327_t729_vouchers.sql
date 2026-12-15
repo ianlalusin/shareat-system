@@ -1,6 +1,6 @@
--- 0325 - T-729: one-time promo and complaint vouchers (a free item, booked as marketing cost). Spec: docs/tasks/729-promo-and-complaint-vouchers.md S1. Hand-authored per ADR-012 s5.
--- Journal idx 325 (0324 is T-727); `when` = 0324's (1814067107084) + 1 x 86400000 = 1814153507084.
--- NUMBER MAY BE RENUMBERED AT MERGE: the capability list inside log_break_glass_approval below is restated from 0324's; whichever migration merges last must carry every
+-- 0327 - T-729: one-time promo and complaint vouchers (a free item, booked as marketing cost). Spec: docs/tasks/729-promo-and-complaint-vouchers.md S1. Hand-authored per ADR-012 s5.
+-- Journal idx 327 (0324 is T-727, 0325 T-728, 0326 T-730); `when` = 0326's (1814239907084) + 1 x 86400000 = 1814326307084.
+-- Renumbered from 0325 at the merge with main. The capability list inside log_break_glass_approval below is restated from 0324's (0325/0326 do not touch it); whichever migration merges last must carry every
 -- capability of the ones before it (the T-398 S6 pin test fails until the list equals CAPABILITIES).
 --
 -- WHAT IT ADDS
@@ -11,7 +11,7 @@
 --   table_session_lines.voucher_id   the voucher a free line was redeemed with (set at insert, frozen afterwards by the existing line guard). Plain FK + index, NOT unique: a
 --                              freed voucher is used again on a new line while the old (cancelled) line keeps its voucher_id as history; "one live line per voucher" is held by vouchers_used_line_key.
 --   voucher_batches_item_check trigger   the batch's item must be an a-la-carte menu item of the same organisation (a package or a refill is refused, 23514).
---   manage_vouchers            capability, super admin only (the owner). OWNER BACKFILL below (B0325, same shape as B0284), and log_break_glass_approval re-created with the capability list.
+--   manage_vouchers            capability, super admin only (the owner). OWNER BACKFILL below (B0327, same shape as B0284), and log_break_glass_approval re-created with the capability list.
 -- GRANTS to shareat_app: voucher_batches SELECT, INSERT (never edited). vouchers SELECT, INSERT and UPDATE of the status / used_* / cancelled_* columns only (code, batch, org never change).
 -- RLS: both tables org_id = app_current_org(), ENABLE + FORCE. Composite same-org FKs from birth.
 -- LOCK BUDGET: lock_timeout 5s first; two new empty tables, one nullable ADD COLUMN (metadata only), one index on table_session_lines (a pilot table, a few thousand rows), one trigger function.
@@ -138,8 +138,8 @@ GRANT UPDATE ("status", "used_store_id", "used_session_id", "used_line_id", "use
 
 -- The owner BACKFILL for manage_vouchers, the tenth super-admin-only capability (same shape and reasoning as B0284): SUPER_ADMIN_ONLY_CAPABILITIES is materialised as person_grants once, at
 -- createFirstAdmin, so an organisation created before today holds nine. Every existing OWNER (an active admin holding all NINE current super-admin-only grants) is granted the tenth.
--- Idempotent. Test: packages/db/tests/integration/t729-voucher-backfill.test.ts runs the block between the B0325 markers in a rolled-back transaction.
--- B0325:begin
+-- Idempotent. Test: packages/db/tests/integration/t729-voucher-backfill.test.ts runs the block between the B0327 markers in a rolled-back transaction.
+-- B0327:begin
 SET LOCAL row_security = off;
 --> statement-breakpoint
 INSERT INTO "person_grants" ("person_id", "grant_name", "granted_by", "grant_source")
@@ -156,7 +156,7 @@ SELECT g."person_id", 'manage_vouchers', NULL, 'owner'
 HAVING count(DISTINCT g."grant_name") = 9;
 --> statement-breakpoint
 SET LOCAL row_security = on;
--- B0325:end
+-- B0327:end
 --> statement-breakpoint
 
 -- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-729 adds manage_vouchers. Body identical to 0324 otherwise (grants survive CREATE OR REPLACE).

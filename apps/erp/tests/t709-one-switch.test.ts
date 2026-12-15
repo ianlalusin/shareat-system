@@ -43,6 +43,7 @@ const CHECKBOX_ALLOWLIST: Record<string, string> = {
   'app/inventory/counts/page.tsx': 'pick which rooms to count (multi-select)',
   'app/inventory/production/recipes/recipe-form.tsx': 'pick which stores make a recipe (multi-select)',
   'app/inventory/production/[id]/page.tsx': 'pick which output lines are slicer-paid (selection)',
+  'app/menu/AddItemsModal.tsx': 'tick the items to move into a category (multi-select, T-730)',
   'app/menu/DaypartsSection.tsx': 'pick the days of a menu-hours window (multi-select)',
   'app/menu/EditPackageWindow.tsx': 'pick which refills and flavours a package allows (multi-select)',
   'app/menu/ItemControls.tsx': 'row selection for a bulk change',

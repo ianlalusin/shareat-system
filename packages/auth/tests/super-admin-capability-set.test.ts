@@ -31,7 +31,7 @@ import { CAPABILITIES, CAPABILITY_MATRIX, SUPER_ADMIN_ONLY_CAPABILITIES } from '
  * backfill in migration 0188; T-401 (2026-10-13) adds `add_menu_item`, WITH the backfill in migration 0196 (B0196, tested by
  * packages/db/tests/integration/t401-s1-add-menu-item-backfill.test.ts); T-510 S2 (2026-11-05) adds `pair_menu_dayparts`, WITH the backfill in
  * migration 0234 (B0234, tested by packages/db/tests/integration/t510-s2-pair-backfill.test.ts); T-640 (2026-11-25) adds `manage_ai_hub`, WITH the backfill in migration 0284 (B0284, tested by
- * packages/db/tests/integration/t640-ai-hub-backfill.test.ts); T-729 (2026-12-16) adds `manage_vouchers`, WITH the backfill in migration 0325 (B0325, tested by
+ * packages/db/tests/integration/t640-ai-hub-backfill.test.ts); T-729 (2026-12-16) adds `manage_vouchers`, WITH the backfill in migration 0327 (B0325, tested by
  * packages/db/tests/integration/t729-voucher-backfill.test.ts). ⛔ Do not update this to make the test pass.
  */
 const PINNED = ['add_menu_item', 'approve_item', 'cross_org_access', 'manage_ai_hub', 'manage_vouchers', 'pair_menu_dayparts', 'post_journal_entry', 'unlink_store_from_pos', 'verify_own_sales_day', 'view_franchise_sales'];

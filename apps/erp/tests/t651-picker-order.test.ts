@@ -15,7 +15,7 @@ const variant = (n: number, label: string | null, sortOrder: number, isDefault: 
   id: id(n), label, isDefault, sortOrder, channels: { store: live, online: off }, optionGroups: [], refillItemIds: [],
 });
 const item = (n: number, categoryId: string, name: string, sortOrder: number, variants: Variant[]): Item => ({
-  id: id(n), categoryId, name, description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder, variants, stationId: null,
+  id: id(n), categoryId, name, description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder, variants, stationId: null,
 });
 
 describe('T-651: POS picker order', () => {

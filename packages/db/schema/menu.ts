@@ -113,7 +113,7 @@ export const menuCategories = pgTable(
   ],
 );
 
-/** R2: `a_la_carte | package | refill`; add-on is the flag `sold_in_package_session`, not a type. */
+/** R2: `a_la_carte | package | refill`. T-730: `sold_in_package_session` is DERIVED (= item_type is a_la_carte; "can an unli table order it"), kept for POS/replay/reports. */
 export const menuItems = pgTable(
   'menu_items',
   {
@@ -154,6 +154,8 @@ export const menuItems = pgTable(
       'menu_items_refill_not_sold_check',
       sql`${t.itemType} <> 'refill' OR (NOT ${t.soldALaCarte} AND NOT ${t.soldInPackageSession})`,
     ),
+    // T-730, migration 0326: the column equals (item_type = 'a_la_carte').
+    check('menu_items_unli_order_matches_type', sql`${t.soldInPackageSession} = (${t.itemType} = 'a_la_carte')`),
     foreignKey({
       columns: [t.orgId, t.categoryId],
       foreignColumns: [menuCategories.orgId, menuCategories.id],
