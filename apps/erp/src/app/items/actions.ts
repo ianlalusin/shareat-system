@@ -216,6 +216,12 @@ export async function saveItemAction(formData: FormData): Promise<void> {
   if (has('o_baseUnit')) opened.baseUnit = op('baseUnit') as BaseUnit;
   if (Object.keys(opened).length > 0) input.opened = opened;
 
+  // T-728 S1: the quick category edit on the items LIST posts `returnList` (and the kind chip and search it was opened on), so the person
+  // lands back on that same view and row; the item page's own form does not, and returns to the item.
+  const onList = has('returnList');
+  const listNav = { ...(str(formData, 'retKind') ? { kind: str(formData, 'retKind') } : {}), ...(str(formData, 'retQ') ? { q: str(formData, 'retQ') } : {}) };
+  const rowAnchor = { anchor: `item-${itemId}` };
+
   let message = '';
   try {
     const { changed } = await withOrgPrincipal(actor.orgId, (tx) => saveItem(tx, actor, input));
@@ -231,6 +237,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
     // The chip list's mirrored inputs are hidden, so the browser's `__changed` never names them: keep them whenever the list was on the form.
     const raw = formData.get('__changed');
     if (has('aliasSent') && typeof raw === 'string') formData.set('__changed', [raw, 'aliasKeep', 'aliasAdd'].filter(Boolean).join(','));
+    if (onList) return await redirectWithFlash('/items', listNav, { error: sentence }, rowAnchor);
     return await redirectWithFlash(
       `/items/${itemId}`,
       {},
@@ -241,6 +248,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
       },
     );
   }
+  if (onList) return await redirectWithFlash('/items', listNav, { ok: message }, rowAnchor);
   return await redirectWithFlash(`/items/${itemId}`, {}, { ok: message });
 }
 

@@ -9,6 +9,7 @@ import {
   mergeItemPairAction,
   rejectItemRequestAction,
   requestItemAction,
+  saveItemAction,
   suggestItemCodeAction,
   undoDuplicateDismissalAction,
 } from './actions';
@@ -35,7 +36,7 @@ import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, statusLabel } from '@/components/ui';
+import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
@@ -68,6 +69,7 @@ export default async function ItemsPage({
     expenseSubcategoryOptions(actor.orgId),
   ]);
   const categoryLabel = new Map(categoryOptions.map((c) => [c.id, c.label]));
+  const subcategoryName = new Map(subcategoryOptions.map((s) => [s.id, s.name]));
   // T-645: search the loaded list; a variation whose parent is filtered out is shown flat (arrangeFamilies).
   const matched = items.filter((i) =>
     matchesQuery(q, i.name, i.code, itemKindLabel(i.kind), i.expenseCategoryId ? categoryLabel.get(i.expenseCategoryId) : null),
@@ -77,6 +79,8 @@ export default async function ItemsPage({
   // T-386 R10. Presentation aids only (the domain stays the enforcement): who gets the override inputs, and what each pending
   // request would be coded if approved right now (its stored code is only the requester's frozen preview).
   const [canOverride, willBe, canImport] = await Promise.all([mayApproveItem(actor), pendingRequestCodes(actor, requests), mayDecideItemRequests(actor)]);
+  // T-728 S1: the same bar `saveItemAction` enforces for a category change (an admin who decides item requests). Presentation aid only.
+  const mayEditCategory = canImport;
 
   return (
     <Page density="table">
@@ -257,9 +261,12 @@ export default async function ItemsPage({
             <table data-card-title="Item" data-card-subtitle="Kind" data-card-keys="Code" className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th scope="col" className="px-4 py-2 font-medium">Item</th>
+                  {/* T-728: the code leads the row (it is what a scanner or a label names), then the item. */}
                   <th scope="col" className="px-4 py-2 font-medium">Code</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Item</th>
                   <th scope="col" className="px-4 py-2 font-medium">Kind</th>
+                  {/* T-728 S1: the item's expense category, edited in the row by whoever may keep the catalogue. */}
+                  <th scope="col" className="px-4 py-2 font-medium">Category</th>
                   <th scope="col" className="px-4 py-2 font-medium">Priced per</th>
                   {/* DEF-130. The org's default — a store may differ; see the item's page. */}
                   <th scope="col" className="px-4 py-2 font-medium">Sold as</th>
@@ -267,7 +274,8 @@ export default async function ItemsPage({
               </thead>
               <tbody>
                 {rows.map(({ item: i, indented }) => (
-                  <LinkRow key={i.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
+                  <LinkRow key={i.id} id={`item-${i.id}`} className="scroll-mt-24 border-b border-neutral-100 last:border-0 dark:border-neutral-900">
+                    <td className="px-4 py-2 font-mono text-xs">{i.code}</td>
                     <td className={indented ? 'py-2 pl-8 pr-4' : 'px-4 py-2'}>
                       {indented && <span aria-hidden="true" className="mr-1 text-muted">↳</span>}
                       <RowLink href={`/items/${i.id}`}>{i.name}</RowLink>
@@ -275,8 +283,37 @@ export default async function ItemsPage({
                         <span className="ml-2 text-xs text-neutral-500">({statusLabel(i.status)})</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs">{i.code}</td>
                     <td className="px-4 py-2">{itemKindLabel(i.kind)}</td>
+                    <td className="px-4 py-2">
+                      {mayEditCategory && i.status !== 'merged' ? (
+                        // T-728 S1: ONE small form per row, posted to the item's one save (saveItemAction); the hidden fields send the person back to this chip, search and row.
+                        <RowAction>
+                          <form action={saveItemAction} className="flex flex-wrap items-center gap-2">
+                            <input type="hidden" name="itemId" value={i.id} />
+                            <input type="hidden" name="returnList" value="1" />
+                            <input type="hidden" name="retKind" value={kind ?? ''} />
+                            <input type="hidden" name="retQ" value={q} />
+                            <input type="hidden" name="o_expenseCategoryId" value={i.expenseCategoryId ?? ''} />
+                            <input type="hidden" name="o_expenseSubcategoryId" value={i.expenseSubcategoryId ?? ''} />
+                            <Select name="expenseCategoryId" aria-label={`Category of ${i.name}`} defaultValue={i.expenseCategoryId ?? ''} className="min-w-[10rem]">
+                              <option value="">{i.isPurchasable ? 'Choose a category…' : '(none)'}</option>
+                              {categoryOptions.map((c) => (
+                                <option key={c.id} value={c.id}>{c.label}</option>
+                              ))}
+                            </Select>
+                            <div className="min-w-[10rem] flex-1 [&>select]:mt-0">
+                              <SubcategorySelect options={subcategoryOptions} defaultCategoryId={i.expenseCategoryId ?? ''} defaultValue={i.expenseSubcategoryId ?? ''} />
+                            </div>
+                            <Button type="submit" variant="secondary" icon={null}>Save</Button>
+                          </form>
+                        </RowAction>
+                      ) : (
+                        <span className="text-xs">
+                          {i.expenseCategoryId ? (categoryLabel.get(i.expenseCategoryId) ?? 'A retired category') : '—'}
+                          {i.expenseSubcategoryId ? ` · ${subcategoryName.get(i.expenseSubcategoryId) ?? 'A retired sub-category'}` : ''}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-2">{i.baseUnit}</td>
                     <td className="px-4 py-2 text-xs text-neutral-600 dark:text-neutral-400">{soldAsLabel(i)}</td>
                   </LinkRow>
