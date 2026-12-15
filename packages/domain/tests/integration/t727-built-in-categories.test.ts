@@ -1,5 +1,5 @@
 /**
- * Ian, 15 Dec 2026: packages, refills and flavours are basic business assets, not categories the owner arranges. The data keeps them as
+ * Ian, 15 Dec 2026: packages and refills are basic business assets, not categories the owner arranges. The data keeps them as
  * built-in categories (POS and the v1 replay may group by them); the domain refuses to add, rename or retire one, keeps an a la carte item
  * out of one, and files every new package / refill under its own, made on first use. Real Postgres. Each case says [kills: ...].
  */
@@ -21,7 +21,7 @@ const builtIn = async (orgId: string, like: string) =>
 describe('built-in categories: the guards', () => {
   it('a category cannot be created with a built-in name, in any spelling [kills: guard missing / exact-case only]', async () => {
     const c = await cast('bi-create');
-    for (const name of ['Packages', 'refill', 'FLAVORS', ' Flavour ']) {
+    for (const name of ['Packages', 'refill', 'PACKAGE', ' Refills ']) {
       const r = await attempt(() => asOrg(c.orgId, (tx) => createMenuCategory(c.admin, { name }, tx)));
       expect(refused(r), name).toMatch(/built-in/);
     }

@@ -1,5 +1,5 @@
 /**
- * Packages, refills and flavours are basic business assets, not categories the owner arranges (Ian, 15 Dec 2026).
+ * Packages and refills are basic business assets, not categories the owner arranges (Ian, 15 Dec 2026).
  * The data keeps them as categories (the POS and the v1 replay group by them); the owner never sees or edits them in Menu > Categories.
  */
 import type { Actor } from '@shareat/auth';
@@ -8,22 +8,21 @@ import { refuse } from '../shared/refusal';
 import { audit } from './shared';
 import { MENU_ORDER_STEP } from './order';
 
-export type BuiltInCategoryKind = 'package' | 'refill' | 'flavour';
+export type BuiltInCategoryKind = 'package' | 'refill';
 
 /**
  * shortcut: identified by name (no schema column); rename into or out of these names is refused so the name stays stable; upgrade to a column if a fourth built-in appears.
- * Trimmed, case-ignored, singular or plural, flavor or flavour.
+ * Trimmed, case-ignored, singular or plural. Flavours are only the option group, never a category, so an owner's own "Flavors" add-on category is left alone.
  */
 export function builtInCategoryKind(name: string): BuiltInCategoryKind | null {
-  const m = /^(package|refill|flavou?r)s?$/.exec(name.trim().replace(/\s+/g, ' ').toLowerCase());
-  if (!m) return null;
-  return m[1] === 'package' ? 'package' : m[1] === 'refill' ? 'refill' : 'flavour';
+  const m = /^(package|refill)s?$/.exec(name.trim().replace(/\s+/g, ' ').toLowerCase());
+  return m ? (m[1] as BuiltInCategoryKind) : null;
 }
 
-const CANONICAL_NAME: Record<BuiltInCategoryKind, string> = { package: 'Packages', refill: 'Refills', flavour: 'Flavours' };
+const CANONICAL_NAME: Record<BuiltInCategoryKind, string> = { package: 'Packages', refill: 'Refills' };
 
 export const BUILT_IN_NAME_REFUSAL = (name: string): string =>
-  `"${name}" is a built-in group (packages, refills and flavours have their own tabs), so it cannot be added, renamed or retired as a category.`;
+  `"${name}" is a built-in group (packages and refills have their own tabs), so it cannot be added, renamed or retired as a category.`;
 
 /** The built-in category of a kind: the org's one active category with that name, made (with its audit row) when there is none. */
 export async function ensureBuiltInCategory(trx: Tx, actor: Actor, kind: BuiltInCategoryKind): Promise<{ id: string }> {

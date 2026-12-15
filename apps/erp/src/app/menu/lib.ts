@@ -321,6 +321,11 @@ export async function loadItemPage(tx: Tx, actor: Actor, itemId: string): Promis
   if (!item) return null;
   const now = await menuRepo.dbNow(tx);
   const categories = await listCategories(tx, orgId);
+  // The item's own category even when it is a hidden built-in (legacy data), so the page can keep it selected instead of silently moving the item.
+  const [category] = await tx
+    .select({ id: schema.menuCategories.id, name: schema.menuCategories.name, sortOrder: schema.menuCategories.sortOrder, status: schema.menuCategories.status })
+    .from(schema.menuCategories)
+    .where(and(eq(schema.menuCategories.orgId, orgId), eq(schema.menuCategories.id, item.categoryId)));
   const variants = await menuRepo.variantsOfItem(tx, orgId, item.id);
   const variantIds = variants.map((v) => v.id);
 
@@ -456,7 +461,7 @@ export async function loadItemPage(tx: Tx, actor: Actor, itemId: string): Promis
     .where(and(eq(schema.menuItems.orgId, orgId), eq(schema.menuItems.categoryId, item.categoryId), eq(schema.menuItems.status, 'active')))
     .orderBy(asc(schema.menuItems.sortOrder), asc(sql`lower(${schema.menuItems.name})`), asc(schema.menuItems.id));
   const position = { at: siblings.findIndex((s) => s.id === item.id) + 1, of: siblings.length };
-  return { now, item, category: categories.find((c) => c.id === item.categoryId), categories, variants, optionGroups, allGroups, refillChoices, refillsByVariant, flavourList, flavoursByVariant, flavoursForItem, rules, position, stores, offers };
+  return { now, item, category, categories, variants, optionGroups, allGroups, refillChoices, refillsByVariant, flavourList, flavoursByVariant, flavoursForItem, rules, position, stores, offers };
 }
 
 export interface ScheduledOffer {

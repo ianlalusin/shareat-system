@@ -133,6 +133,8 @@ describe('built-in categories stay out of the owner\'s screens (Ian, 15 Dec 2026
     expect(src('app/menu/AddItemFields.tsx')).toContain("{type === 'a_la_carte' && children}");
     const itemPage = src('app/menu/items/[id]/page.tsx');
     expect(itemPage).toContain("{item.itemType === 'a_la_carte' && (\n                <Field label=\"Category\"");
+    // [kills: a hidden built-in current category missing from the select, so saving another field silently moves the item]
+    expect(itemPage).toContain('!data.categories.some((c) => c.id === data.category!.id)');
     expect(src('app/menu/actions.ts')).toContain("itemType === 'a_la_carte' ? requireId(fd, 'categoryId'");
   });
 });

@@ -89,6 +89,13 @@ describe('a la carte, payment methods, money', () => {
       ['Pie', 'Add-ons', ['null:50.00'], false],
     ]);
   });
+  it('a v1 sub-category named like a built-in group (Packages, Refills) goes to Add-ons with a plain note; Flavors is an ordinary category', () => {
+    const item = (name: string, subCategory: string) => ({ name, groupName: null, variantLabel: null, kind: 'single', subCategory, sellingPrice: 50, isActive: true, isArchived: false, isAddon: true, stationId: null, customerEnabled: false, hasModifiers: false });
+    const p = planStoreMenu({ ...EMPTY, items: [item('Combo', ' Packages '), item('Rice', 'refills'), item('Syrup', 'Flavors')] });
+    expect(p.items.map((i) => [i.name, i.category])).toEqual([['Combo', 'Add-ons'], ['Rice', 'Add-ons'], ['Syrup', 'Flavors']]);
+    expect(p.notes).toEqual(['Item Combo: its v1 sub-category "Packages" is a built-in group in v2, so it goes in Add-ons', 'Item Rice: its v1 sub-category "refills" is a built-in group in v2, so it goes in Add-ons']);
+    expect(p.gaps.filter((g) => g.includes('sub-category'))).toEqual([]);
+  });
   it('cash is cash, everything else is a wallet, keyed by its v1 name; archived ones are left out', () => {
     const p = planStoreMenu({ ...EMPTY, payModes: [
       { name: 'Cash', type: 'cash', isActive: true, isArchived: false }, { name: 'QRPH', type: 'online', isActive: true, isArchived: false }, { name: 'Old', type: 'other', isActive: true, isArchived: true },

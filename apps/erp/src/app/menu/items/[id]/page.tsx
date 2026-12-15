@@ -123,7 +123,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
             summary={[
               { label: 'Name', value: item.name },
               { label: 'Description', value: item.description },
-              ...(item.itemType === 'a_la_carte' ? [{ label: 'Category', value: data.categories.find((c) => c.id === item.categoryId)?.name }] : []),
+              ...(item.itemType === 'a_la_carte' ? [{ label: 'Category', value: data.category?.name }] : []),
               { label: 'Status', value: item.status === 'active' ? 'Active' : 'Retired' },
               ...(item.itemType === 'refill' ? [{ label: 'Refill', value: item.refillIsSide ? 'Other refill (keeps a quantity)' : 'Meat (one per request)' }] : []),
             ]}
@@ -138,7 +138,8 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               {item.itemType === 'a_la_carte' && (
                 <Field label="Category" className="text-sm">
                   <Select name="categoryId" defaultValue={item.categoryId} className="w-full">
-                    {data.categories
+                    {/* The item's current category is always an option, even a hidden built-in one, so saving another field never moves the item. */}
+                    {[...(data.category && !data.categories.some((c) => c.id === data.category!.id) ? [data.category] : []), ...data.categories]
                       .filter((c) => c.status === 'active' || c.id === item.categoryId)
                       .map((c) => (
                         <option key={c.id} value={c.id}>

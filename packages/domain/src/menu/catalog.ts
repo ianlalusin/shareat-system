@@ -152,7 +152,7 @@ async function categoryForNewItem(trx: Tx, actor: Actor, itemType: MenuItemType,
 async function requireALaCarteCategory(trx: Tx, actor: Actor, id: string) {
   const row = await requireCategory(trx, actor, id);
   if (builtInCategoryKind(row.name)) {
-    throw refuse(`menu: "${row.name}" is a built-in category.`, `"${row.name}" is for packages, refills and flavours only. Choose another category for an a la carte item.`);
+    throw refuse(`menu: "${row.name}" is a built-in category.`, `"${row.name}" is for packages and refills only. Choose another category for an a la carte item.`);
   }
   return row;
 }
