@@ -62,7 +62,6 @@ const ROW_LINK: readonly string[] = [
 /** Tables with no row destination: reports, editing grids, read-only detail lines. Untouched by T-411. */
 const NO_ROW_TARGET: readonly string[] = [
   // table batch 3: leave decisions, cap lines and recurring templates each carry their own forms; no row has one destination
-  'app/attendance/leave/page.tsx',
   'app/budgets/page.tsx',
   'app/expenses/recurring/page.tsx',
   // T-675: the client half of DataTable (the same rows, paged); same rule
