@@ -115,6 +115,8 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
   renameItem:
     'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
+  setItemBarcode:
+    'INTERNAL — T-728 S2: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction.',
   setItemExpenseCategory:
     'INTERNAL — T-689 S1: saveItem (packages/domain/src/items/save-item.ts), the one save behind the Edit item button of the item page (saveItemAction in apps/erp/src/app/items/actions.ts), is its only caller; it diffs the form and calls this rule owner only for a changed field, in one transaction. The per-block actions that called it were deleted.',
   setItemVariantOf:
