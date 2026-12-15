@@ -230,7 +230,7 @@ export async function updateChargeOptionAction(fd: FormData): Promise<void> {
     await withOrgPrincipal(actor.orgId, (tx) => authorize(tx, actor, 'manage_menu', {}));
     const checked = assertFieldRules(POS_CHARGE_AMOUNT_RULES, fd);
     const r = await withOrgPrincipal(actor.orgId, (tx) =>
-      updateChargeOption(tx, actor, { chargeOptionId: str(fd, 'chargeOptionId'), amount: checked.amount, perUnit: str(fd, 'perUnit') === 'on' }),
+      updateChargeOption(tx, actor, { chargeOptionId: str(fd, 'chargeOptionId'), amount: checked.amount, perUnit: str(fd, 'perUnit') === 'on', isGriller: str(fd, 'isGriller') === 'on' }),
     );
     ok =
       r.outcome === 'unchanged'

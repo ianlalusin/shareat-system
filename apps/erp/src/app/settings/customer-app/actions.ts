@@ -1,0 +1,106 @@
+'use server';
+
+/**
+ * Server actions for `/settings/customer-app`. T-727.
+ *
+ * ⛔ The gate is `authorize(manage_customer_app)` INSIDE each domain function (`setStoreDinerApp`, `createDinerBanner`, `updateDinerBanner`, `deactivateDinerBanner`,
+ * `endDinerJoinCode`): a gate here would protect only this caller. These read the form, call the domain and show its sentence. The banner image goes through the shared upload path
+ * (`resolveUploadedFile` -> `uploadFile`, purpose `diner_banner`, which authorizes `manage_customer_app` too), then the domain claims it.
+ */
+import { revalidatePath } from 'next/cache';
+import { createDinerBanner, deactivateDinerBanner, endDinerJoinCode, setStoreDinerApp, updateDinerBanner } from '@shareat/domain';
+import { requireActor } from '../../../lib/session';
+import { errorMessage } from '../../../lib/constraint-messages';
+import { resolveUploadedFile } from '@/lib/uploaded-file';
+import { redirectWithFlash } from '@/lib/flash';
+import { keepTyping } from '@/lib/keep-typing';
+import { withOrgPrincipal } from './lib';
+import { DINER_BANNER_EDIT } from './typed-forms';
+
+const PAGE = '/settings/customer-app';
+
+function str(fd: FormData, key: string): string {
+  const v = fd.get(key);
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+/** The sort-order box: blank means 0; a number is passed as a number and judged by the domain. */
+function orderOf(fd: FormData): number | string {
+  const raw = str(fd, 'sortOrder');
+  if (raw === '') return 0;
+  return /^\d+$/.test(raw) ? Number(raw) : raw;
+}
+
+export async function setStoreDinerAppAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  const enabled = str(fd, 'enabled') === 'on';
+  let r: { outcome: 'changed' | 'unchanged' };
+  try {
+    r = await withOrgPrincipal(actor.orgId, (tx) => setStoreDinerApp(tx, actor, { storeId, enabled }));
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, {
+    ok: r.outcome === 'unchanged' ? 'Nothing changed.' : enabled ? 'The diner app is on at this store.' : 'The diner app is off at this store. Phones already joined are signed out on their next tap.',
+  });
+}
+
+export async function createBannerAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  try {
+    await withOrgPrincipal(actor.orgId, async (tx) => {
+      const storedFileId = await resolveUploadedFile(tx, actor, fd, 'image', { purpose: 'diner_banner', storeId });
+      return createDinerBanner(tx, actor, { storeId, storedFileId, clickBehavior: str(fd, 'clickBehavior'), linkUrl: str(fd, 'linkUrl'), sortOrder: orderOf(fd), active: str(fd, 'active') === 'on' });
+    });
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, { ok: 'Banner added.' });
+}
+
+export async function updateBannerAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  const bannerId = str(fd, 'bannerId');
+  let r: { outcome: 'updated' | 'unchanged' };
+  try {
+    r = await withOrgPrincipal(actor.orgId, async (tx) => {
+      const storedFileId = await resolveUploadedFile(tx, actor, fd, 'image', { purpose: 'diner_banner', storeId });
+      return updateDinerBanner(tx, actor, { storeId, bannerId, storedFileId: storedFileId ?? undefined, clickBehavior: str(fd, 'clickBehavior'), linkUrl: str(fd, 'linkUrl'), sortOrder: orderOf(fd), active: str(fd, 'active') === 'on' });
+    });
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, DINER_BANNER_EDIT, bannerId, { actorId: actor.personId, stale: false }) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, { ok: r.outcome === 'unchanged' ? 'Nothing changed.' : 'Banner saved.' });
+}
+
+/** "Delete" a banner: it is set inactive and the row is kept. */
+export async function deactivateBannerAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  try {
+    await withOrgPrincipal(actor.orgId, (tx) => deactivateDinerBanner(tx, actor, { storeId, bannerId: str(fd, 'bannerId') }));
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, { ok: 'Banner set inactive. Diners stop seeing it.' });
+}
+
+export async function endCodeAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  let signedOut: number;
+  try {
+    ({ signedOut } = await withOrgPrincipal(actor.orgId, (tx) => endDinerJoinCode(tx, actor, { storeId, codeId: str(fd, 'codeId') })));
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, { ok: signedOut === 0 ? 'Code ended. No phones had joined.' : `Code ended. ${signedOut} ${signedOut === 1 ? 'phone is' : 'phones are'} signed out.` });
+}

@@ -1,0 +1,58 @@
+import { requirePageAccess } from '../../../lib/page-access';
+import { viewingStoreId } from '@/lib/viewing-store';
+import { Page } from '@/components/shell/Page';
+import { EmptyState, FlashBanner } from '@/components/ui';
+import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { listStores, loadCustomerApp } from './lib';
+import { StoreSwitchSection } from './StoreSwitchSection';
+import { BannersSection } from './BannersSection';
+import { TableCodesSection } from './TableCodesSection';
+import { DINER_BANNER_EDIT } from './typed-forms';
+
+export const metadata = { title: 'Customer app — Shareat System' };
+export const dynamic = 'force-dynamic';
+
+interface SearchParams {
+  store?: string;
+}
+
+/**
+ * `/settings/customer-app` - T-727 (diner app C6). Ian, 14 Dec 2026: "all the control is on erp".
+ *
+ * ONE home for the diner app's controls at the store chosen in the top bar (no page-level store picker): the store's switch, its promo banners and its live table codes. The
+ * company-wide rules (`customer.app_enabled`, `customer.join_code_hours`) stay in Business rules and the refill pacing stays on Refill rules: both are linked, not copied.
+ * Gate: `manage_customer_app` (route-capability); every write authorizes it again inside the domain function.
+ *
+ * busiest-first: the store's table codes are what staff reach for mid-service, but the page is three short stacked panels (a read-only summary rail first, then the two
+ * records that are edited), so it is exempt from the split-layout order rule; the switch, the thing every visit starts with, is first.
+ */
+export default async function CustomerAppPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const sp = await withFlash(searchParams);
+  const { actor, refusal } = await requirePageAccess('/settings/customer-app');
+  if (refusal) return refusal;
+  const stores = await listStores(actor.orgId);
+  const storeId = await viewingStoreId(sp.store, stores); // T-711: ?store= or the top bar's store
+  const description = 'The phone ordering app for diners at this store: switch it on, show a promo banner, and end a table code.';
+  if (!storeId) {
+    return (
+      <Page density="table" title="Customer app" description={description}>
+        <EmptyState illustration="magnifier" title="No stores yet" body="Create a store under Stores first. The customer app is set up per store." />
+      </Page>
+    );
+  }
+  const store = stores.find((s) => s.id === storeId);
+  const view = await loadCustomerApp(actor, storeId);
+  return (
+    <Page density="table" title="Customer app" description={description}>
+      <FlashBanner flash={sp} />
+      <StoreSwitchSection storeId={storeId} storeName={store?.name ?? 'this store'} view={view} />
+      <BannersSection
+        storeId={storeId}
+        banners={view.banners}
+        typedOf={Object.fromEntries(view.banners.map((b) => [b.id, typedFor(sp, DINER_BANNER_EDIT, b.id, actor.personId)]))}
+      />
+      <TableCodesSection storeId={storeId} codes={view.codes} />
+    </Page>
+  );
+}

@@ -78,7 +78,10 @@ export function ChargeOptionsSection({
           <tbody>
             {active.map((o) => (
               <tr key={o.id} data-charge-option>
-                <Td className="font-medium">{o.name}</Td>
+                <Td className="font-medium">
+                  {o.name}
+                  {o.isGriller ? <span className="ml-2 inline-flex rounded-full bg-canvas px-2 py-0.5 text-xs font-normal text-muted">Griller</span> : null}
+                </Td>
                 <Td className="tabular-nums">{chargeText(o, peso)}</Td>
                 <NumTd className={o.storesOn > 0 ? undefined : 'text-muted'}>{o.storesOn > 0 ? o.storesOn : 'Not used yet'}</NumTd>
                 <Td className="text-right whitespace-nowrap">
@@ -115,6 +118,8 @@ export function ChargeOptionsSection({
                           </Field>
                         </FormGrid>
                         <SwitchField name="perUnit" defaultOn={o.perUnit} label="The cashier enters how many" />
+                        <SwitchField name="isGriller" defaultOn={o.isGriller} label="This is the griller charge" />
+                        <p className="text-xs text-muted">Staff confirm a griller is free and set up before it is added to a bill. The diner app&apos;s Add griller button uses this price. Only one charge can be the griller charge.</p>
                         <p className="text-xs text-muted">
                           Applies to every store from the next charge added. A charge already on a table keeps its amount. The name stays: to rename it, retire it and add a new one.
                         </p>
