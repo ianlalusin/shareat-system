@@ -31,6 +31,8 @@ export interface PosDeps {
   readonly readRules?: (tx: Tx, orgId: string, businessDate: string) => Promise<PosRules>;
   /** Tests only: the clock `currentBusinessDate` uses before the first Z. */
   readonly now?: () => Date;
+  /** T-733: where the date of the store's last Z comes from when the caller is not the staff role (the diner's phone reads it through its own view). Absent = the day-close table. */
+  readonly readLastZ?: (tx: Tx, orgId: string, storeId: string) => Promise<string | undefined>;
 }
 
 export async function readRules(tx: Tx, orgId: string, businessDate: string, deps: PosDeps | undefined): Promise<PosRules> {
@@ -51,7 +53,7 @@ export async function businessDateOf(tx: Tx, orgId: string, storeId: string, dep
   const now = at ?? (deps?.now ? deps.now() : new Date());
   const { businessDayStartHour } = await readRules(tx, orgId, toBusinessDate(now), deps);
   const byClock = startHourDate(now, businessDayStartHour);
-  const lastZ = await posV2Repo.lastDayCloseBusinessDate(tx, orgId, storeId);
+  const lastZ = await (deps?.readLastZ ?? posV2Repo.lastDayCloseBusinessDate)(tx, orgId, storeId);
   if (!lastZ) return byClock;
   const afterZ = addDays(parseBusinessDate(lastZ), 1);
   return afterZ > byClock ? afterZ : byClock;
@@ -170,14 +172,29 @@ export type LoadedLine = posV2Repo.TableSessionLineRow & { discounts: posV2Repo.
  * counts (they read the rows directly); it is not here, so no bill, receipt, discount, X/Z or refund can ever pick it up.
  */
 export async function loadLiveLines(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<LoadedLine[]> {
-  const lines = (await posV2Repo.listSessionLines(tx, orgId, storeId, sessionId))
-    .filter((l) => l.kind !== 'refill')
-    .filter((l) => l.cancelledQty < l.qty)
-    .map((l) => ({ ...l, qty: l.qty - l.cancelledQty }));
-  const discounts = (await posV2Repo.listLineDiscounts(tx, orgId, storeId, lines.map((l) => l.id))).filter((d) => d.status === 'active');
-  return lines.map((l) => ({ ...l, discounts: discounts.filter((d) => d.sessionLineId === l.id) }));
+  const rows = await posV2Repo.listSessionLines(tx, orgId, storeId, sessionId);
+  const discounts = await posV2Repo.listLineDiscounts(tx, orgId, storeId, liveLineRows(rows).map((l) => l.id));
+  return foldLiveLines(rows, discounts);
 }
 
+/**
+ * T-733: the two rules of `loadLiveLines` as pure functions, so the diner's phone (which reads the same rows through its own views) bills from the SAME rules and never a copy:
+ * a refill is never on the bill, a line with nothing left after cancels is dropped, and what is charged is `qty - cancelledQty`.
+ */
+export const liveLineRows = <R extends { kind: string; qty: number; cancelledQty: number }>(rows: readonly R[]): R[] => rows.filter((l) => l.kind !== 'refill').filter((l) => l.cancelledQty < l.qty);
+export function foldLiveLines<R extends { id: string; kind: string; qty: number; cancelledQty: number }, D extends { sessionLineId: string; status: string }>(rows: readonly R[], discounts: readonly D[]): (R & { discounts: D[] })[] {
+  const active = discounts.filter((d) => d.status === 'active');
+  return liveLineRows(rows).map((l) => ({ ...l, qty: l.qty - l.cancelledQty, discounts: active.filter((d) => d.sessionLineId === l.id) }));
+}
+
+/** What the bill arithmetic reads of a line (T-733: a till row and a diner view row both fit). */
+export interface BillableLine {
+  readonly id: string;
+  readonly qty: number;
+  readonly unitPrice: string;
+  readonly bundleHeads: number | null;
+  readonly discounts: readonly { readonly id: string; readonly kind: PriceDiscountInput['kind']; readonly valueType: PriceDiscountInput['valueType']; readonly value: string; readonly qty: number }[];
+}
 /** T-627: the table's ACTIVE store charges, in creation order. */
 export type LoadedCharge = posV2Repo.TableSessionChargeRow;
 export async function loadLiveCharges(tx: Tx, orgId: string, storeId: string, sessionId: string): Promise<LoadedCharge[]> {
@@ -199,7 +216,7 @@ export const headsLocked = (session: { mode: string; headsServer: number | null 
 
 export const billedHeads = (headsCashier: number, headsServer: number | null): number => Math.max(headsCashier, headsServer ?? 0);
 
-export function snapshotOf(lines: readonly LoadedLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly LoadedCharge[] = []): PriceSnapshot {
+export function snapshotOf(lines: readonly BillableLine[], vatRegistered: boolean, rules: Pick<PosRules, 'vatPercentBasisPoints' | 'scPwdPercentBasisPoints'>, charges: readonly { readonly id: string; readonly unitAmount: string; readonly qty: number }[] = []): PriceSnapshot {
   return {
     charges: charges.map((c) => ({ chargeId: c.id, unitAmount: c.unitAmount, qty: c.qty })),
     vatRegistered,

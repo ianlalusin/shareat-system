@@ -50,6 +50,14 @@ async function resolveCharge(tx: Tx, actor: Actor, input: AddChargeInput): Promi
 export async function addCharge(tx: Tx, actor: Actor, input: AddChargeInput): Promise<{ wrote: boolean }> {
   await authorize(tx, actor, 'record_sale', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, false);
+  return writeCharge(tx, actor, input, pairingId);
+}
+
+/**
+ * T-733: the body of `addCharge` AFTER its right and context checks - the one place a charge is written to a table. `addCharge` (the till) and the answer to a diner's Add griller (`confirmDinerGriller`,
+ * where a server who holds `confirm_pos_heads` rather than `record_sale` may confirm) both come here, so a griller added from a phone lands exactly as one a cashier adds. The CALLER authorizes.
+ */
+export async function writeCharge(tx: Tx, actor: Actor, input: AddChargeInput, pairingId: string | null): Promise<{ wrote: boolean }> {
   const chargeId = uuidInput(input.chargeId, 'The charge id');
   const sessionId = uuidInput(input.sessionId, 'The table id');
   const at = deviceTime(input.addedAtDevice, 'The time of the charge');

@@ -37,7 +37,7 @@ repo is not on this machine, the C:\Users\ianla\webapps\CUSTOMER copy is not nee
   reason, status open|acknowledged|confirmed|declined, created_at, handled_by/at, decline_reason). RLS like
   T-723's request table; one open `call_staff` per session (partial unique). Domain submit/ack/confirm/decline;
   griller confirm calls the SAME domain function GrillerConfirm uses. Migration: next number after 0330 at build
-  time (0331; renumbered at merge). Bible row next free.
+  time (0332). Bible row next free.
 - **S2 Customer app**: status list, running bill sheet, Call staff button + reason sheet, Add griller button.
 - **S3 POS**: requests appear in the "From phones" queue on the till and Server screen with a per-table badge;
   call → Acknowledge; griller → opens GrillerConfirm prefilled → confirm/decline.
