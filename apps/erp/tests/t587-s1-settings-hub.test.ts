@@ -40,30 +40,32 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 
 type Row = { section: string; label: string; href: string; also?: string };
 const ROWS: Row[] = [
-  { section: 'This store', label: 'Menu hours', href: '/menu?tab=hours' },
-  { section: 'This store', label: 'Tables, discounts and charges', href: '/admin/stores', also: 'Table names, Discounts, Charges' }, // T-655
-  { section: 'This store', label: 'Kitchen stations', href: '/menu?tab=kitchen', also: 'Kitchen setup' },
   { section: 'This store', label: 'Sales channels (walk-in, Grab, Foodpanda)', href: '/settings/sales-channels' },
   { section: 'This store', label: 'Customer app', href: '/settings/customer-app', also: 'Diner app, Banners, Table codes' }, // T-727
   { section: 'This store', label: 'Wastage Monitor', href: '/settings/wastage-monitor' },
   { section: 'This store', label: 'Face clock-in', href: '/settings/face-clock', also: 'Camera clock-in, Face trial' }, // T-659 S3
   { section: 'This store', label: 'Attendance &amp; payroll', href: '/settings/attendance' },
-  { section: 'This store', label: 'Spending limits', href: '/budgets', also: 'Budgets, Expense budgets' },
-  { section: 'This store', label: 'Recurring bills', href: '/expenses/recurring' },
-  { section: 'This store', label: 'Store positions', href: '/staff?view=positions' },
   { section: 'Company', label: 'Organisation', href: '/settings/organization' },
   { section: 'Company', label: 'Expense categories', href: '/settings/expense-categories' },
   { section: 'Company', label: 'Business rules', href: '/settings/business-rules' },
   { section: 'Company', label: 'Inbox pages', href: '/settings/social' }, // T-654
   { section: 'Company', label: 'Payroll rates', href: '/payroll/rates' },
   { section: 'Company', label: 'Usage tolerance', href: '/settings/usage-tolerance' },
-  { section: 'Company', label: 'Stores', href: '/admin/stores' },
+  { section: 'Company', label: 'Stores', href: '/admin/stores', also: 'Table names, Discounts, Charges' }, // T-732: the old "Tables, discounts and charges" row merged into this one
   { section: 'People and access', label: 'Users and roles', href: '/admin/users' },
   { section: 'People and access', label: 'Position access defaults', href: '/admin/access-defaults' },
   { section: 'Devices and connections', label: 'Tablets', href: '/settings/tablets' },
   { section: 'Devices and connections', label: 'Clock terminals', href: '/attendance/terminals' },
-  { section: 'Devices and connections', label: 'Failed clock punches', href: '/attendance/lane', also: 'Clock lane' },
   { section: 'Devices and connections', label: 'Old POS (v1) link', href: '/settings/pos-link', also: 'POS link, v1 link' },
+];
+// T-732: settings with another home, named once in the "Elsewhere" band as plain links (not rows) so the hub is not crowded.
+const MOVED = [
+  { label: 'Menu hours', href: '/menu?tab=hours' },
+  { label: 'Kitchen stations', href: '/menu?tab=kitchen' },
+  { label: 'Spending limits', href: '/budgets' },
+  { label: 'Recurring bills', href: '/expenses/recurring' },
+  { label: 'Store positions', href: '/staff?view=positions' },
+  { label: 'Failed clock punches', href: '/attendance/lane' },
 ];
 const SECTIONS = ['This store', 'Company', 'People and access', 'Devices and connections'];
 
@@ -94,7 +96,6 @@ describe('T-587 S1 hub - admin sees everything, in four sections', () => {
     for (const r of ROWS) {
       const i = SECTIONS.indexOf(r.section);
       const end = i + 1 < SECTIONS.length ? at[i + 1]! : html.length;
-      // T-655: /admin/stores is linked twice (the "Tables, discounts and charges" row and "Stores"), so look inside the section, not for the first match.
       const inSection = html.slice(at[i]!, end);
       expect(inSection.includes(`href="${r.href}"`), `${r.label} under ${r.section}`).toBe(true);
     }
@@ -110,10 +111,20 @@ describe('T-587 S1 hub - admin sees everything, in four sections', () => {
     expect(html).toContain('Menu hours');
   });
 
+  it('a setting with another home is a plain link in the Elsewhere band, not a row, and /admin/stores is one row [kills: the hub crowded again]', async () => {
+    const html = await render('admin');
+    const band = html.slice(html.indexOf('Elsewhere'));
+    for (const m of MOVED) {
+      expect(band, m.label).toContain(`href="${m.href}"`);
+      expect(html.slice(0, html.indexOf('Elsewhere')), m.label).not.toContain(`href="${m.href}"`);
+    }
+    expect(html.match(/href="\/admin\/stores"/g)?.length).toBe(1);
+  });
+
   it('every row is one link with a 44px floor and a visible focus ring [kills: a card or a small target]', async () => {
     const html = await render('admin');
     const anchors = html.match(/<a [^>]*>/g) ?? [];
-    expect(anchors.length).toBe(ROWS.length);
+    expect(anchors.length).toBe(ROWS.length + MOVED.length);
     for (const a of anchors) {
       expect(a).toContain('min-h-11');
       expect(a).toContain('focus-visible:ring-2');
@@ -139,13 +150,13 @@ describe('T-587 S1 hub - a store manager sees only what the route map lets a man
     for (const href of ADMIN_ONLY) expect(rowLink(html, href), href).toBe(false);
     expect(html).not.toContain('People and access');
     expect(html).toContain('This store');
-    for (const href of ['/menu?tab=hours', '/menu?tab=kitchen', '/settings/sales-channels', '/settings/wastage-monitor', '/settings/attendance', '/staff?view=positions'])
+    for (const href of ['/settings/sales-channels', '/settings/wastage-monitor', '/settings/attendance', ...MOVED.map((m) => m.href)])
       expect(rowLink(html, href), href).toBe(true);
   });
 
   it('shows a row exactly when the sidebar map says the manager may open it [kills: a second permission list]', async () => {
     const html = await render('manager');
-    for (const r of ROWS) {
+    for (const r of [...ROWS, ...MOVED]) {
       const accepted = capabilitiesForRoute(r.href.split('?')[0]!);
       const allowed = accepted.length === 0 || accepted.some((c) => CAPABILITY_MATRIX[c].manager);
       expect(rowLink(html, r.href), r.href).toBe(allowed);
@@ -165,11 +176,11 @@ describe('T-587 S1 hub - a cashier gets the refusal, no links', () => {
 describe('T-587 S1 hub - source shape the guards depend on', () => {
   it('every row href is a literal at its call site, so nav-route-reachability can see it [kills: hrefs mapped from an array]', () => {
     const src = read('apps/erp/src/app/settings/page.tsx');
-    for (const r of ROWS) expect(src, r.href).toContain(`href="${r.href}"`);
+    for (const r of [...ROWS, ...MOVED]) expect(src, r.href).toContain(`href="${r.href}"`);
   });
 
   it('every row route has a real page, so no row is a dead link', () => {
-    for (const r of ROWS) {
+    for (const r of [...ROWS, ...MOVED]) {
       const p = r.href.split('?')[0]!;
       expect(() => read(`apps/erp/src/app${p}/page.tsx`), p).not.toThrow();
     }
