@@ -7,7 +7,7 @@ import { cookbookShortcut } from './recipes/lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ActionIcon } from '@/components/ui/action-icons';
-import { Badge, Banner, Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Tabs } from '@/components/ui';
+import { Badge, Banner, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Tabs } from '@/components/ui';
 import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
