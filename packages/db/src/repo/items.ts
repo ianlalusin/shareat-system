@@ -14,7 +14,7 @@
  *
  * and the conversion factor comes from the LINE, never from the item — see `schema/items.ts`.
  */
-import { and, asc, eq, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { recordGone } from './record-gone';
 import {
@@ -93,6 +93,13 @@ export async function getItemById(tx: Tx, orgId: string, id: string): Promise<It
     .where(and(eq(items.id, id), eq(items.orgId, orgId)))
     .limit(1);
   return row as ItemRow | undefined;
+}
+
+/** T-728 S4. The named items of one org, any status, in no particular order (the caller keeps its own order). At most a few hundred ids. */
+export async function listItemsByIds(tx: Tx, orgId: string, ids: readonly string[]): Promise<ItemRow[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx.select().from(items).where(and(eq(items.orgId, orgId), inArray(items.id, [...ids])));
+  return rows as ItemRow[];
 }
 
 export async function listItems(

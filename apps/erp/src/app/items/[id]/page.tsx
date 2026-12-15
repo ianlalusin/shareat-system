@@ -161,6 +161,9 @@ export default async function ItemDetailPage({
             </p>
           )}
           </div>
+          <div className="flex flex-wrap items-center gap-4 max-sm:w-full">
+          {/* T-728 S4: one QR label for this item (its code). The sheet has its own page; the read gate is /items'. */}
+          <a href={`/items/labels?ids=${item.id}`} className={NAV_LINK}>Print label</a>
           {mayEdit && (
             <div className="max-sm:w-full max-sm:[&>span]:flex max-sm:[&>span>button]:w-full">
               <EditableRecord
@@ -313,6 +316,7 @@ export default async function ItemDetailPage({
               </EditableRecord>
             </div>
           )}
+          </div>
         </div>
       </div>
 

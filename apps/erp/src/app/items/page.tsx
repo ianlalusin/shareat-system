@@ -23,6 +23,7 @@ import {
   itemKindCounts,
   findExactItem,
   listItems,
+  MAX_LABELS,
   mayApproveItem,
   mayDecideItemRequests,
   parseKindFilter,
@@ -260,6 +261,13 @@ export default async function ItemsPage({
           <KeepParams params={{ kind }} />
         </FilterRow>
         <SearchCount q={q} shown={matched.length} total={items.length} />
+        {/* T-728 S4: a QR label sheet of the rows shown (this kind chip and search), at most MAX_LABELS. */}
+        {rows.length > 0 && (
+          <p className="text-xs text-muted">
+            <a href={`/items/labels?ids=${rows.slice(0, MAX_LABELS).map((r) => r.item.id).join(',')}`} className={NAV_LINK}>Print labels</a>
+            {rows.length > MAX_LABELS ? ` Prints the first ${MAX_LABELS} of the ${rows.length} shown.` : ` Prints the ${rows.length} shown.`}
+          </p>
+        )}
         {q && items.length > 0 && matched.length === 0 ? (
           <NoMatches q={q} clearHref={clearSearchHref('/items', { kind })} />
         ) : items.length > 0 ? (

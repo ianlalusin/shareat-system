@@ -13,6 +13,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { APP_ROLE, transaction, type Tx } from '@shareat/db';
+import { itemsRepo } from '@shareat/db';
 import { fieldOfRefusal, saveItem, setItemBarcode } from '@shareat/domain';
 
 config({ path: '.env.local' });
@@ -140,5 +141,18 @@ describe('T-728 S2 - item barcode, domain', () => {
     const id = await w.item('Coke 1.5L');
     const r = await asOrg(w.orgId, (tx) => saveItem(tx, w.admin, { itemId: id, barcode: '4800016644221' }));
     expect(r.changed).toEqual(['Barcode']);
+  });
+});
+
+describe('T-728 S4 - listItemsByIds', () => {
+  it('returns only the named items of this org, and nothing for no ids', async () => {
+    const a = await world('bc-ids-a');
+    const b = await world('bc-ids-b');
+    const a1 = await a.item('Alpha');
+    await a.item('Beta');
+    const b1 = await b.item('Gamma');
+    const got = await asOrg(a.orgId, (tx) => itemsRepo.listItemsByIds(tx, a.orgId, [a1, b1]));
+    expect(got.map((i) => i.id)).toEqual([a1]);
+    expect(await asOrg(a.orgId, (tx) => itemsRepo.listItemsByIds(tx, a.orgId, []))).toEqual([]);
   });
 });
