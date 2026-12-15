@@ -21,6 +21,7 @@ const ROW_LINK: readonly string[] = [
   'app/customers/price-lists/page.tsx', // table batch 3: a price list row opens the list
   'app/documents/templates/page.tsx', // table batch 3: a template row opens its editor
   'app/admin/stores/page.tsx',
+  'app/commissary/discrepancies/page.tsx', // view order link; the decide forms sit in a second full-width row
   'app/admin/users/page.tsx',
   'app/ap/invoices/[id]/page.tsx',
   'app/ap/page.tsx',
@@ -28,6 +29,7 @@ const ROW_LINK: readonly string[] = [
   'app/ap/vat/page.tsx', // T-408, swept at the 2026-10-16 combined release
   'app/ap/suppliers/[id]/page.tsx',
   'app/ap/suppliers/page.tsx',
+  'app/attendance/leave/page.tsx', // own leave requests: Details is the row link, Cancel sits in RowAction
   'app/attendance/page.tsx',
   'app/cash-requests/page.tsx',
   'app/channel-settlements/page.tsx',
@@ -53,6 +55,7 @@ const ROW_LINK: readonly string[] = [
   'app/trade/orders/page.tsx',
   'app/wastage/page.tsx',
   'app/payroll/statutory-payments/month/page.tsx', // T-193 S6: payment rows link to the payment page
+  'app/reports/dual-run/page.tsx', // each store-week row opens the week
   'app/reports/expense-items/page.tsx', // T-502 S5: item rows open the bill lines behind them, drill rows open the bill
 ];
 
@@ -64,6 +67,10 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/expenses/recurring/page.tsx',
   // T-675: the client half of DataTable (the same rows, paged); same rule
   'components/ui/PagedTable.tsx',
+  // UX tables batch 2: records whose cells are forms or per-row controls; fix links sit in cells, no row has one destination
+  'app/findings/page.tsx',
+  'app/menu/requests/page.tsx',
+  'app/payroll/separations/page.tsx',
   // UX batch 1a: the charges table (a row per charge, its own Book button); no row has one destination
   'app/channel-settlements/review/DayDetail.tsx',
   // T-647: the wide-screen menu price table; each price is its own button that opens its form, and no row has one destination
@@ -94,6 +101,7 @@ const NO_ROW_TARGET: readonly string[] = [
   'app/admin/pos-tablets/ChargeOptionsSection.tsx', // T-634: the brand's charge list; each row's own Change and Retire controls, no row destination
   'app/admin/pos-tablets/ChargesSection.tsx', // T-634: the store's on/off switch per charge, no row destination
   'app/attendance/lane/page.tsx',
+  'app/reports/dual-run/[store]/[week]/page.tsx', // comparison lines, no row destination
   'app/attendance/terminals/page.tsx',
   'app/franchise/access-log/page.tsx', // T-398 S6d: the owner's log, no per-row record page
   'app/franchise/views.tsx', // T-398 S6d: franchisor sales/stock result tables, no per-row record page

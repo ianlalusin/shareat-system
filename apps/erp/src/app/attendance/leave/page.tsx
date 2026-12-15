@@ -33,7 +33,7 @@ import {
 import { Page } from '@/components/shell/Page';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CertificateView } from './CertificateView';
-import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea , FormSection, FormModal, DialogActions, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, Field, FlashBanner, FormGrid, Input, Select, Textarea , FormSection, FormModal, DialogActions, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 
@@ -213,36 +213,52 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
         )}
 
         {mine.requests.length > 0 && (
-          <ul className="space-y-2">
-            {mine.requests.map((r) => (
-              <li key={r.requestId} className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border p-4 text-sm">
-                <span>
-                  <span className="tabular-nums">
+          <Table label="My leave requests">
+            <thead>
+              <tr>
+                <Th>Dates</Th>
+                <Th>Leave type</Th>
+                <Th>Status</Th>
+                <Th>Proof</Th>
+                <Th>Actions</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {mine.requests.map((r) => (
+                <LinkRow key={r.requestId}>
+                  <Td className="tabular-nums">
                     {r.firstDate === r.lastDate ? formatBusinessDayLong(r.firstDate) : `${formatBusinessDayLong(r.firstDate)} to ${formatBusinessDayLong(r.lastDate)}`}
                     <span className="text-neutral-500"> ({r.dayCount} {r.dayCount === 1 ? 'day' : 'days'})</span>
-                  </span>
-                  {' · '}
-                  {labelFor(mine.types, r.leaveType)}
-                </span>
-                <span className="flex flex-wrap items-center gap-2">
-                  <Badge status={r.status} />
-                  {r.status === 'approved' && <PayBadge paid={r.paid === true} />}
-                  {r.hasProof && <span className="text-xs text-neutral-500">Proof attached</span>}
-                  <a href={`/attendance/leave?request=${r.requestId}`} className={ACTION_LINK}>
-                    Details
-                  </a>
-                  {r.status === 'pending' && (
-                    <form action={cancelLeaveAction}>
-                      <input type="hidden" name="requestId" value={r.requestId} />
-                      <Button type="submit" variant="secondary">
-                        Cancel
-                      </Button>
-                    </form>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  </Td>
+                  <Td>{labelFor(mine.types, r.leaveType)}</Td>
+                  <Td>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Badge status={r.status} />
+                      {r.status === 'approved' && <PayBadge paid={r.paid === true} />}
+                    </span>
+                  </Td>
+                  <Td className="text-xs text-neutral-500">{r.hasProof ? 'Proof attached' : null}</Td>
+                  <Td>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <RowLink href={`/attendance/leave?request=${r.requestId}`}>
+                        Details
+                      </RowLink>
+                      {r.status === 'pending' && (
+                        <RowAction>
+                          <form action={cancelLeaveAction}>
+                            <input type="hidden" name="requestId" value={r.requestId} />
+                            <Button type="submit" variant="secondary">
+                              Cancel
+                            </Button>
+                          </form>
+                        </RowAction>
+                      )}
+                    </span>
+                  </Td>
+                </LinkRow>
+              ))}
+            </tbody>
+          </Table>
         )}
       </section>
 

@@ -5,7 +5,7 @@ import { reportScope, runReport } from '../lib';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { Page } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, Select } from '@/components/ui';
+import { Button, FlashBanner, LinkRow, RowLink, Select, Table, Td, Th } from '@/components/ui';
 import { FAMILY_LABEL, VerdictBadge } from './ui';
 
 export const metadata = { title: 'Dual run — Shareat System' };
@@ -64,30 +64,39 @@ export default async function DualRunOverviewPage({ searchParams }: { searchPara
       {rows.length === 0 ? (
         <EmptyState message="No compare report yet for this selection." />
       ) : (
-        <ul className="flex flex-col gap-2">
-          {rows.map((r) => {
-            const differing = FAMILIES.filter((f) => (r.families[f] ?? 0) > 0);
-            return (
-              <li key={r.reportId} className="rounded-lg border border-surface-border bg-surface p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <Link href={`/reports/dual-run/${encodeURIComponent(r.storeCode)}/${r.weekStart}`} className="inline-flex min-h-11 items-center text-sm font-semibold underline">
+        <Table label="Dual run reports">
+          <thead>
+            <tr>
+              <Th>Store and week</Th>
+              <Th>Compared</Th>
+              <Th>Versions</Th>
+              <Th>Lines that differ</Th>
+              <Th>Verdict</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const differing = FAMILIES.filter((f) => (r.families[f] ?? 0) > 0);
+              return (
+                <LinkRow key={r.reportId}>
+                  <Td>
+                    <RowLink href={`/reports/dual-run/${encodeURIComponent(r.storeCode)}/${r.weekStart}`} className="font-semibold">
                       {r.storeName} · week of {formatBusinessDayLong(r.weekStart)}
-                    </Link>
-                    <p className="text-xs text-muted">
-                      to {formatBusinessDayLong(r.through)} · {r.comparedDays} compared day{r.comparedDays === 1 ? '' : 's'}
-                      {r.versionCount > 1 ? ` · ${r.versionCount} versions` : ''}
-                    </p>
-                  </div>
-                  <VerdictBadge verdict={r.verdict} />
-                </div>
-                <p className="mt-2 text-xs text-muted">
-                  Lines that differ: {differing.length === 0 ? 'none' : differing.map((f) => `${FAMILY_LABEL[f]} ${r.families[f]}`).join(' · ')}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+                    </RowLink>
+                  </Td>
+                  <Td className="text-muted">
+                    to {formatBusinessDayLong(r.through)} · {r.comparedDays} compared day{r.comparedDays === 1 ? '' : 's'}
+                  </Td>
+                  <Td className="text-muted">{r.versionCount > 1 ? `${r.versionCount} versions` : ''}</Td>
+                  <Td className="text-muted">{differing.length === 0 ? 'none' : differing.map((f) => `${FAMILY_LABEL[f]} ${r.families[f]}`).join(' · ')}</Td>
+                  <Td>
+                    <VerdictBadge verdict={r.verdict} />
+                  </Td>
+                </LinkRow>
+              );
+            })}
+          </tbody>
+        </Table>
       )}
     </Page>
   );

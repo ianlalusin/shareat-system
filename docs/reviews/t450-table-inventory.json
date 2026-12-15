@@ -80,7 +80,7 @@
   {
     "file": "apps/erp/src/app/attendance/leave/page.tsx",
     "tables": 0,
-    "sharedTables": 2,
+    "sharedTables": 3,
     "headerless": 0
   },
   {
@@ -122,7 +122,7 @@
   {
     "file": "apps/erp/src/app/channel-settlements/review/page.tsx",
     "tables": 0,
-    "sharedTables": 3,
+    "sharedTables": 4,
     "headerless": 0
   },
   {
@@ -135,6 +135,12 @@
     "file": "apps/erp/src/app/commissary/catalogue/page.tsx",
     "tables": 3,
     "sharedTables": 0,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/commissary/discrepancies/page.tsx",
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
@@ -201,6 +207,12 @@
     "file": "apps/erp/src/app/expenses/recurring/page.tsx",
     "tables": 0,
     "sharedTables": 1,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/findings/page.tsx",
+    "tables": 0,
+    "sharedTables": 3,
     "headerless": 0
   },
   {
@@ -296,7 +308,7 @@
   {
     "file": "apps/erp/src/app/items/page.tsx",
     "tables": 1,
-    "sharedTables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -344,7 +356,13 @@
   {
     "file": "apps/erp/src/app/menu/prices/page.tsx",
     "tables": 0,
-    "sharedTables": 1,
+    "sharedTables": 2,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/menu/requests/page.tsx",
+    "tables": 0,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
@@ -387,6 +405,12 @@
     "file": "apps/erp/src/app/payroll/page.tsx",
     "tables": 0,
     "sharedTables": 2,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/payroll/separations/page.tsx",
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {
@@ -447,6 +471,18 @@
     "file": "apps/erp/src/app/remittance/page.tsx",
     "tables": 1,
     "sharedTables": 0,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/reports/dual-run/[store]/[week]/page.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/reports/dual-run/page.tsx",
+    "tables": 0,
+    "sharedTables": 1,
     "headerless": 0
   },
   {

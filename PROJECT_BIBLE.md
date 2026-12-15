@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1885` 13. Decision log
-- `1886–1905` 14. Amendment protocol
-- `1906–1910` 15. Engineering standards — the industry practices this project follows
-  - `1911–1916` 15.1 Build order: walking skeleton first
-  - `1917–1928` 15.2 Golden-master testing — the most important practice here
-  - `1929–1937` 15.3 Strangler Fig, not big-bang cutover
-  - `1938–1942` 15.4 No dual-write
-  - `1943–1951` 15.5 Expand/contract migrations
-  - `1952–1960` 15.6 Observability from day zero, not later
-  - `1961–1965` 15.7 CI gates
-  - `1966–1970` 15.8 Backups and a tested restore
-  - `1971–1975` 15.9 Twelve-Factor config
-  - `1976–1983` 15.10 Append-only ledgers — but not event sourcing
-  - `1984–1988` 15.11 Defence in depth
-  - `1989–2017` 15.12 Skills are lenses, not assurance
-  - `2018–2024` 15.13 Reconciliation is a permanent feature
-- `2025–2029` 16. The accounting spine
-  - `2030–2061` 16.0 What we are actually fixing — the diagnosis
-  - `2062–2105` 16.1 The ten invariants — non-negotiable
-  - `2106–2120` 16.2 The oracle: how "correct" is tested
-  - `2121–2142` 16.3 The model — header + lines, not legs
-  - `2143–2162` 16.4 Deliberately simpler than ERPNext
-  - `2163–2232` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2233–2257` 16.6 What v1 already gets right — preserve the intent
-  - `2258–2279` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2280–2294` 16.8 What v1's accounting already gets right
-  - `2295–2338` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2339–2389` 16.10 Posting patterns — one canonical pattern per business event
-  - `2390–2422` 16.11 Inventory's accounting integration
+- `1350–1886` 13. Decision log
+- `1887–1906` 14. Amendment protocol
+- `1907–1911` 15. Engineering standards — the industry practices this project follows
+  - `1912–1917` 15.1 Build order: walking skeleton first
+  - `1918–1929` 15.2 Golden-master testing — the most important practice here
+  - `1930–1938` 15.3 Strangler Fig, not big-bang cutover
+  - `1939–1943` 15.4 No dual-write
+  - `1944–1952` 15.5 Expand/contract migrations
+  - `1953–1961` 15.6 Observability from day zero, not later
+  - `1962–1966` 15.7 CI gates
+  - `1967–1971` 15.8 Backups and a tested restore
+  - `1972–1976` 15.9 Twelve-Factor config
+  - `1977–1984` 15.10 Append-only ledgers — but not event sourcing
+  - `1985–1989` 15.11 Defence in depth
+  - `1990–2018` 15.12 Skills are lenses, not assurance
+  - `2019–2025` 15.13 Reconciliation is a permanent feature
+- `2026–2030` 16. The accounting spine
+  - `2031–2062` 16.0 What we are actually fixing — the diagnosis
+  - `2063–2106` 16.1 The ten invariants — non-negotiable
+  - `2107–2121` 16.2 The oracle: how "correct" is tested
+  - `2122–2143` 16.3 The model — header + lines, not legs
+  - `2144–2163` 16.4 Deliberately simpler than ERPNext
+  - `2164–2233` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2234–2258` 16.6 What v1 already gets right — preserve the intent
+  - `2259–2280` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2281–2295` 16.8 What v1's accounting already gets right
+  - `2296–2339` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2340–2390` 16.10 Posting patterns — one canonical pattern per business event
+  - `2391–2423` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1882,6 +1882,7 @@ just a patch.**
 | 549 | 2026-12-14 | **THE DAILY REVIEW GAINS RULES 6-10, EVERY LIMIT IS A BUSINESS RULE, AND THE DAY IS A RANGE (T-717 S2, no migration).** Ian, 13 Dec 2026 (T-717). Five more detectors, same shape as slice 1 and still read-only: `daily_cash_difference` (a closing till count, or a remittance variance, short or over by MORE than the tolerance), `daily_refund_void` (per cashier per day: refunds + voided tables above a count, or refunds above an amount), `daily_late_edit` (a record of an earlier day voided or edited today: sales days, expenses, channel settlements, staged settlement days and re-opened wastages), `daily_missing` (no sales day submitted, no POS day imported for a linked store, a clock-in with no time-out, a payout file with no recorded figure to match), `daily_advance` (a salary advance above N times the person's median, or to someone with an earlier advance more than N days old still unrepaid). The five limits are business rules in the existing "Daily review" group with plain labels and help (`daily_review.cash_difference_tolerance` 50.00 pesos, `refund_void_max_count` 3, `refund_void_max_amount` 2000.00 pesos, `advance_usual_multiplier` 2 times, `advance_overdue_days` 60 days; none has a seed row, each is read with its default until an admin sets one) and /daily-review links to them ("Change the limits", only for people who can edit business rules). Every rule's day filter is now a range on the raw timestamp column (`col >= Manila midnight and col < next Manila midnight`) instead of `(col at time zone ...)::date = day`, which defeated the indexes (slice 1 audit, finding 2). A wastage change is not audited except a settlement void re-opening it, so rule 8 can only cover that for wastages. | A review that cannot be tuned gets ignored or switched off; a hard-coded limit is a business rule nobody can change. A range filter keeps the indexes usable as the audit log and sales tables grow. Back-dating, missing records and cash differences are the other half of what a manager's eye catches, and the review should find them the morning after. | Yes - the new rules are read-only additions; remove them from `reviewDay` and the page labels. The range filter is a pure rewrite of the same condition. |
 | 550 | 2026-12-14 | **A DINER JOINS AN OPEN DINE-IN TABLE FROM THEIR PHONE WITH A 6-CHARACTER CODE OR A QR, ON POSTGRES (T-721, diner app C1, migration 0323).** Ian, 14 Dec 2026 (decisions 1-3: the customer app is for diners only; the POS is for shift staff; all control is in the ERP; copy v1's rules and improve). A code is issued only for an OPEN dine-in table, lives for the rule `customer.join_code_hours` (default 2) or until the table is paid or voided, and one live code exists per table; "New code" bumps the version, ends the old code, signs every phone out and kills the old QR (`v` must equal the live version). Seats = the table's billed heads; a device keeps its slot. Wrong codes only are counted: 40 per 10 min per address (/64), 30 per code, and 1000 per 10 min across all addresses pauses joining by code for the rest of the window (QR joins keep working; one error log line per window). The switch is the org rule `customer.app_enabled` (default Off; per ORGANISATION because business rules are org-wide) AND the store's POS mode test or live. Public routes run as the NOLOGIN role `shareat_diner` (column grants only, and it reads only `customer.%` rows of the business rules by a restrictive policy; both pinned by test). Participants' device and address hashes are nulled 24 h after the table closes. The lobby hand-off link is now the table's join link (DEF-1019); production never uses the fixture data (DEF-1026). | Ian's decisions 1-3: the customer app is for diners only, the POS for shift staff, all control in the ERP; copy v1's rules and improve them. A code is a short-lived bearer of one table, so it ends with the table, is guessed against hard limits, and a re-issue must sign everyone out. | Yes - the two new tables are born in v2 and purge at cutover; the rule `customer.app_enabled` is org-wide because business rules are org-wide (a per-store switch would need a per-store rules table: revisit with C6). |
 | 551 | 2026-12-15 | **THE DINER APP HAS A SWITCH PER STORE, ONE GRILLER CHARGE, A STAFF CONFIRM BEFORE A GRILLER IS ADDED, AND PROMO BANNERS (T-727, diner app C6, migration 0324).** Ian/BOSS, 15 Dec 2026. (1) `customer.app_enabled` stays the company master; new `pos_stores.diner_app_enabled` (default off) is the store's own switch; the app works only when BOTH are on AND the store's POS mode is test or live, through one helper (`dinerAppOnForStore`) and one sentence. (3) `charge_options.is_griller` marks THE griller charge (one active per org, partial unique index); nothing is found by name or id. (4) The POS charge sheet opens one reusable modal (`GrillerConfirm`) before adding it; a staff check, not a rule, so the existing charge action and capabilities are unchanged. (5) Banners live in `diner_banners`; capability `manage_customer_app` (store scope; admin yes, manager no, an area manager by position grant); the diner reads them only through a system-principal server function returning 300-second signed links, and the diner role gets NO grant on `stored_files` or `diner_banners`. Table codes can be ended from the ERP (audited `diner_join.cleared`). The refill pacing fields were NOT rebuilt: they already live on Refill rules. | The diner app must be switchable store by store (Lipa first) without touching the others. A griller is a physical resource, so staff confirm it is free before it is billed. The diner never gets database access to files; it gets short-lived links from the server, so staff photos in the same table stay unreachable. Rejected: one switch for every store; finding the griller by its name (breaks on a rename); a banner table readable by the diner role. | Yes - `diner_banners` is a purge table; `pos_stores.diner_app_enabled` and `charge_options.is_griller` are plain columns that copy over. |
+| 552 | 2026-12-15 | **THE ITEMS LIST LEADS WITH THE CODE, EDITS THE EXPENSE CATEGORY IN THE ROW FOR EVERY KIND, CARRIES THE MAKER'S BARCODE, AND PRINTS QR LABELS OF THE ITEM CODE (T-728, migration 0325).** Ian, 15 Dec 2026; BOSS ruling. (1) "Category" on the items list is the item's EXPENSE category and sub-category (T-502), which every item already carries; it is orthogonal to kind, so the quick edit applies to every kind, services included. (2) No new category concept: the row posts to `saveItemAction` (the Edit item save, same capability, same stale-form check), and returns to the same kind chip, search and row. (3) The barcode is the MAKER's (EAN/UPC or any printed code), optional, at most one per item, unique per organisation ignoring case (`items.barcode`, `items_org_barcode_key`, shape 4-64 letters/digits/dots/dashes), written only by `setItemBarcode` (`manage_items`, audited `item.barcode_set`); our own printed QR labels encode the item CODE, so there is no second generated identifier. (4) Scanning is keyboard input: a scanner types the code and presses Enter into the Items search; exactly one item whose barcode or code equals the search opens straight away, two matches show the list. No camera scanning. (5) Out of scope, later and separate: scanning at stock counts, receiving and the POS retail sale. | The business wants to find, label and file an item from the list itself, without opening each one, and to use the scanners it already owns. Reusing the expense category and the one item save keeps one rule owner per fact; making the code (not the maker's barcode) the QR payload means a label can be printed for items that have no barcode at all. Rejected: a separate retail-only category; a generated second identifier on every item; camera scanning in this task. | Yes - `items.barcode` is a plain column that copies over; the label sheet stores nothing. |
 
 ## 14. Amendment protocol
 

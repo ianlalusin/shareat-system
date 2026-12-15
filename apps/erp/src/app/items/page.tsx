@@ -1,4 +1,4 @@
-import { CheckedForm } from '@/components/forms';
+import { CheckedForm, EditableRecord } from '@/components/forms';
 import { ITEMS_APPROVE_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requireSession } from '../../lib/session';
 import { requirePageAccess } from '../../lib/page-access';
@@ -9,6 +9,7 @@ import {
   mergeItemPairAction,
   rejectItemRequestAction,
   requestItemAction,
+  saveItemAction,
   suggestItemCodeAction,
   undoDuplicateDismissalAction,
 } from './actions';
@@ -20,7 +21,9 @@ import {
   expenseCategoryOptions,
   expenseSubcategoryOptions,
   itemKindCounts,
+  findExactItem,
   listItems,
+  MAX_LABELS,
   mayApproveItem,
   mayDecideItemRequests,
   parseKindFilter,
@@ -32,10 +35,13 @@ import {
 import { arrangeFamilies } from './family';
 import { BASE_UNITS, ITEM_KINDS, ITEM_KIND_LABEL, itemKindLabel } from '@shareat/db';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
+import { typedFor } from '@/lib/keep-typing';
+import { ITEM_EDIT } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, statusLabel } from '@/components/ui';
+import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
@@ -67,16 +73,23 @@ export default async function ItemsPage({
     expenseCategoryOptions(actor.orgId),
     expenseSubcategoryOptions(actor.orgId),
   ]);
+  // T-728 S3: a scanner types a barcode or an item code and presses Enter, which arrives here as the search. Exactly one item with that
+  // barcode or code opens straight away (looked up across every kind, so a kind chip never hides it); anything else is the ordinary list.
+  const scanned = q ? findExactItem(kind ? await listItems(actor.orgId, true) : items, q) : undefined;
+  if (scanned) redirect(`/items/${scanned.id}`);
   const categoryLabel = new Map(categoryOptions.map((c) => [c.id, c.label]));
+  const subcategoryName = new Map(subcategoryOptions.map((s) => [s.id, s.name]));
   // T-645: search the loaded list; a variation whose parent is filtered out is shown flat (arrangeFamilies).
   const matched = items.filter((i) =>
-    matchesQuery(q, i.name, i.code, itemKindLabel(i.kind), i.expenseCategoryId ? categoryLabel.get(i.expenseCategoryId) : null),
+    matchesQuery(q, i.name, i.code, i.barcode, itemKindLabel(i.kind), i.expenseCategoryId ? categoryLabel.get(i.expenseCategoryId) : null),
   );
   const rows = arrangeFamilies(matched);
   const totalItems = Object.values(kindCounts).reduce((a, b) => a + b, 0);
   // T-386 R10. Presentation aids only (the domain stays the enforcement): who gets the override inputs, and what each pending
   // request would be coded if approved right now (its stored code is only the requester's frozen preview).
   const [canOverride, willBe, canImport] = await Promise.all([mayApproveItem(actor), pendingRequestCodes(actor, requests), mayDecideItemRequests(actor)]);
+  // T-728 S1: the same bar `saveItemAction` enforces for a category change (an admin who decides item requests). Presentation aid only.
+  const mayEditCategory = canImport;
 
   return (
     <Page density="table">
@@ -246,10 +259,17 @@ export default async function ItemsPage({
         </nav>
         {/* T-645: the search keeps the kind chip that is active. */}
         <FilterRow submitLabel="Search">
-          <SearchBox q={q} placeholder="Name, code, kind, category…" />
+          <SearchBox q={q} placeholder="Name, code, barcode, kind, category…" />
           <KeepParams params={{ kind }} />
         </FilterRow>
         <SearchCount q={q} shown={matched.length} total={items.length} />
+        {/* T-728 S4: a QR label sheet of the rows shown (this kind chip and search), at most MAX_LABELS. */}
+        {rows.length > 0 && (
+          <p className="text-xs text-muted">
+            <a href={`/items/labels?ids=${rows.slice(0, MAX_LABELS).map((r) => r.item.id).join(',')}`} className={NAV_LINK}>Print labels</a>
+            {rows.length > MAX_LABELS ? ` Prints the first ${MAX_LABELS} of the ${rows.length} shown.` : ` Prints the ${rows.length} shown.`}
+          </p>
+        )}
         {q && items.length > 0 && matched.length === 0 ? (
           <NoMatches q={q} clearHref={clearSearchHref('/items', { kind })} />
         ) : items.length > 0 ? (
@@ -257,9 +277,14 @@ export default async function ItemsPage({
             <table data-card-title="Item" data-card-subtitle="Kind" data-card-keys="Code" className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-neutral-200 bg-neutral-50 text-left dark:border-neutral-800 dark:bg-neutral-900">
-                  <th scope="col" className="px-4 py-2 font-medium">Item</th>
+                  {/* T-728: the code leads the row (it is what a scanner or a label names), then the item. */}
                   <th scope="col" className="px-4 py-2 font-medium">Code</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Item</th>
+                  {/* T-728 S2: the maker's barcode, so a scanner can find the row. */}
+                  <th scope="col" className="px-4 py-2 font-medium">Barcode</th>
                   <th scope="col" className="px-4 py-2 font-medium">Kind</th>
+                  {/* T-728 S1: the item's expense category, edited in the row by whoever may keep the catalogue. */}
+                  <th scope="col" className="px-4 py-2 font-medium">Category</th>
                   <th scope="col" className="px-4 py-2 font-medium">Priced per</th>
                   {/* DEF-130. The org's default — a store may differ; see the item's page. */}
                   <th scope="col" className="px-4 py-2 font-medium">Sold as</th>
@@ -267,7 +292,8 @@ export default async function ItemsPage({
               </thead>
               <tbody>
                 {rows.map(({ item: i, indented }) => (
-                  <LinkRow key={i.id} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
+                  <LinkRow key={i.id} id={`item-${i.id}`} className="border-b border-neutral-100 last:border-0 dark:border-neutral-900">
+                    <td className="px-4 py-2 font-mono text-xs">{i.code}</td>
                     <td className={indented ? 'py-2 pl-8 pr-4' : 'px-4 py-2'}>
                       {indented && <span aria-hidden="true" className="mr-1 text-muted">↳</span>}
                       <RowLink href={`/items/${i.id}`}>{i.name}</RowLink>
@@ -275,8 +301,48 @@ export default async function ItemsPage({
                         <span className="ml-2 text-xs text-neutral-500">({statusLabel(i.status)})</span>
                       )}
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs">{i.code}</td>
+                    <td className="px-4 py-2 font-mono text-xs">{i.barcode ?? '—'}</td>
                     <td className="px-4 py-2">{itemKindLabel(i.kind)}</td>
+                    <td className="px-4 py-2">
+                      <span className="text-xs">
+                        {i.expenseCategoryId ? (categoryLabel.get(i.expenseCategoryId) ?? 'A retired category') : '—'}
+                        {i.expenseSubcategoryId ? ` · ${subcategoryName.get(i.expenseSubcategoryId) ?? 'A retired sub-category'}` : ''}
+                      </span>
+                      {mayEditCategory && i.status !== 'merged' && (
+                        // T-728 S1: the item's one save (saveItemAction) in a small dialog; the hidden fields send the person back to this chip, search and row.
+                        <RowAction className="ml-2">
+                          <EditableRecord
+                            action={saveItemAction}
+                            label={`${i.name} category`}
+                            editText="Change"
+                            quiet
+                            typed={typedFor(sp, ITEM_EDIT, i.id, actor.personId)}
+                            hidden={{
+                              itemId: i.id,
+                              returnList: '1',
+                              retKind: kind ?? '',
+                              retQ: q,
+                              o_expenseCategoryId: i.expenseCategoryId ?? '',
+                              o_expenseSubcategoryId: i.expenseSubcategoryId ?? '',
+                            }}
+                          >
+                            <FormGrid>
+                              <Field width="long" label="Bought under">
+                                <Select name="expenseCategoryId" defaultValue={i.expenseCategoryId ?? ''} className="w-full">
+                                  <option value="">{i.isPurchasable ? 'Choose a category…' : '(none)'}</option>
+                                  {categoryOptions.map((c) => (
+                                    <option key={c.id} value={c.id}>{c.label}</option>
+                                  ))}
+                                </Select>
+                              </Field>
+                              <Field width="long" label="Sub-category">
+                                <SubcategorySelect options={subcategoryOptions} defaultCategoryId={i.expenseCategoryId ?? ''} defaultValue={i.expenseSubcategoryId ?? ''} />
+                              </Field>
+                            </FormGrid>
+                          </EditableRecord>
+                        </RowAction>
+                      )}
+                    </td>
                     <td className="px-4 py-2">{i.baseUnit}</td>
                     <td className="px-4 py-2 text-xs text-neutral-600 dark:text-neutral-400">{soldAsLabel(i)}</td>
                   </LinkRow>
@@ -397,9 +463,18 @@ export default async function ItemsPage({
             {requests.length === 1 ? 'One item is' : `${requests.length} items are`} waiting for an
             admin
           </h2>
-          <ul className="space-y-2">
+          <Table label="Items waiting for an admin">
+            <thead>
+              <tr>
+                <Th>Item</Th>
+                <Th>Details</Th>
+                <Th>Decision</Th>
+              </tr>
+            </thead>
+            <tbody>
             {requests.map((r) => (
-              <li key={r.id} className="rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+              <tr key={r.id}>
+                <Td className="align-top">
                 <div className="font-medium">{r.name}</div>
                 {(() => {
                   const w = willBe.get(r.id);
@@ -419,6 +494,8 @@ export default async function ItemsPage({
                     </div>
                   );
                 })()}
+                </Td>
+                <Td className="align-top">
                 <div className="text-xs text-neutral-500 dark:text-neutral-400">
                   {itemKindLabel(r.kind)} · measured in {r.baseUnit} · {soldAsLabel(r)}
                   {r.reason ? ` · ${r.reason}` : ''}
@@ -428,7 +505,9 @@ export default async function ItemsPage({
                     {r.similarWarning}
                   </Banner>
                 )}
-                <div className="mt-2 flex flex-wrap items-end gap-2">
+                </Td>
+                <Td className="align-top">
+                <div className="flex flex-wrap items-end gap-2">
                   <CheckedForm rules={ITEMS_APPROVE_RULES} action={approveItemRequestAction} className="flex flex-wrap items-end gap-2 gap-y-2">
                     <input type="hidden" name="requestId" value={r.id} />
                     {/* T-378 R5: the approver confirms the unit (pre-selected to the requester's choice) and the three ticks. */}
@@ -488,9 +567,11 @@ export default async function ItemsPage({
                     </Button>
                   </CheckedForm>
                 </div>
-              </li>
+                </Td>
+              </tr>
             ))}
-          </ul>
+            </tbody>
+          </Table>
         </section>
       )}
 
