@@ -21,6 +21,7 @@ import {
   expenseCategoryOptions,
   expenseSubcategoryOptions,
   itemKindCounts,
+  findExactItem,
   listItems,
   mayApproveItem,
   mayDecideItemRequests,
@@ -33,6 +34,7 @@ import {
 import { arrangeFamilies } from './family';
 import { BASE_UNITS, ITEM_KINDS, ITEM_KIND_LABEL, itemKindLabel } from '@shareat/db';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
 import { Page, PageHeader } from '@/components/shell/Page';
@@ -68,11 +70,15 @@ export default async function ItemsPage({
     expenseCategoryOptions(actor.orgId),
     expenseSubcategoryOptions(actor.orgId),
   ]);
+  // T-728 S3: a scanner types a barcode or an item code and presses Enter, which arrives here as the search. Exactly one item with that
+  // barcode or code opens straight away (looked up across every kind, so a kind chip never hides it); anything else is the ordinary list.
+  const scanned = q ? findExactItem(kind ? await listItems(actor.orgId, true) : items, q) : undefined;
+  if (scanned) redirect(`/items/${scanned.id}`);
   const categoryLabel = new Map(categoryOptions.map((c) => [c.id, c.label]));
   const subcategoryName = new Map(subcategoryOptions.map((s) => [s.id, s.name]));
   // T-645: search the loaded list; a variation whose parent is filtered out is shown flat (arrangeFamilies).
   const matched = items.filter((i) =>
-    matchesQuery(q, i.name, i.code, itemKindLabel(i.kind), i.expenseCategoryId ? categoryLabel.get(i.expenseCategoryId) : null),
+    matchesQuery(q, i.name, i.code, i.barcode, itemKindLabel(i.kind), i.expenseCategoryId ? categoryLabel.get(i.expenseCategoryId) : null),
   );
   const rows = arrangeFamilies(matched);
   const totalItems = Object.values(kindCounts).reduce((a, b) => a + b, 0);
@@ -250,7 +256,7 @@ export default async function ItemsPage({
         </nav>
         {/* T-645: the search keeps the kind chip that is active. */}
         <FilterRow submitLabel="Search">
-          <SearchBox q={q} placeholder="Name, code, kind, category…" />
+          <SearchBox q={q} placeholder="Name, code, barcode, kind, category…" />
           <KeepParams params={{ kind }} />
         </FilterRow>
         <SearchCount q={q} shown={matched.length} total={items.length} />

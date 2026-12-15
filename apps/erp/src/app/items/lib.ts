@@ -66,6 +66,7 @@ export async function listItems(orgId: string, includeInactive = true, kind?: It
 }
 
 export { parseKindFilter } from './family';
+export { findExactItem } from './scan'; // T-728 S3
 
 /** T-443 R3. Per-kind counts over the same rows the table lists, for the filter chips. */
 export async function itemKindCounts(orgId: string, includeInactive = true): Promise<Record<string, number>> {
