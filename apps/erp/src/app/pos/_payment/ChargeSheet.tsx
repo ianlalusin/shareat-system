@@ -11,6 +11,7 @@ import { nativeAttrs, POS_CHARGE_RULES } from '@shareat/domain/field-rules';
 import { Dialog } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { AmountPad } from './AmountPad';
+import { GrillerConfirm } from './GrillerConfirm';
 import { amountCents, appendAmountKey, CHARGE_QTY_MAX, checkCharge } from './logic';
 import type { ChargePresetLike } from './bill';
 
@@ -33,8 +34,10 @@ export interface ChargeAdd {
   qty: number;
 }
 
-export function ChargeSheet({ presets, onClose, onAdd }: { presets: readonly ChargePresetLike[]; onClose: () => void; onAdd: (add: ChargeAdd) => Promise<string | null> }) {
+export function ChargeSheet({ presets, tableLabel = null, onClose, onAdd }: { presets: readonly ChargePresetLike[]; /** T-727: the table's label, shown in the griller confirm; null for take-out. */ tableLabel?: string | null; onClose: () => void; onAdd: (add: ChargeAdd) => Promise<string | null> }) {
   const [choice, setChoice] = useState<Choice | null>(null);
+  // T-727 rule 4: picking the griller charge asks first; nothing is added until "Griller is set" is pressed.
+  const [grillerAsk, setGrillerAsk] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -60,8 +63,19 @@ export function ChargeSheet({ presets, onClose, onAdd }: { presets: readonly Cha
     setQty(1);
     setError(null);
   };
+  const grillerPreset = grillerAsk ? presets.find((p) => p.id === grillerAsk) : undefined;
+  const addGriller = async () => {
+    if (!grillerPreset) return;
+    setBusy(true);
+    setError(null);
+    const message = await onAdd({ presetId: grillerPreset.id, qty: 1 });
+    setBusy(false);
+    if (message) setError(message);
+    else onClose();
+  };
 
   return (
+    <>
     <Dialog
       open
       onClose={onClose}
@@ -85,7 +99,7 @@ export function ChargeSheet({ presets, onClose, onAdd }: { presets: readonly Cha
             {presets.map((p) => {
               const on = choice?.type === 'preset' && choice.presetId === p.id;
               return (
-                <button key={p.id} type="button" data-erp-size="free" aria-pressed={on} className={`${CHOICE} ${on ? chosen : idle}`} onClick={() => pick({ type: 'preset', presetId: p.id })}>
+                <button key={p.id} type="button" data-erp-size="free" aria-pressed={on} className={`${CHOICE} ${on ? chosen : idle}`} onClick={() => (p.isGriller ? (setError(null), setGrillerAsk(p.id)) : pick({ type: 'preset', presetId: p.id }))}>
                   <span className="block truncate">{p.name}</span>
                   <span className="block text-sm font-normal tabular-nums text-muted">{p.perUnit ? `${peso(p.amount)} each` : peso(p.amount)}</span>
                 </button>
@@ -126,5 +140,7 @@ export function ChargeSheet({ presets, onClose, onAdd }: { presets: readonly Cha
         ) : null}
       </div>
     </Dialog>
+    {grillerPreset ? <GrillerConfirm tableLabel={tableLabel} amount={grillerPreset.amount} busy={busy} error={error} onConfirm={addGriller} onCancel={() => { setGrillerAsk(null); setError(null); }} /> : null}
+    </>
   );
 }

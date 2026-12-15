@@ -714,7 +714,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
         />
       ) : null}
 
-      {chargeSheet ? <ChargeSheet presets={p.chargePresets ?? []} onClose={() => setChargeSheet(false)} onAdd={addCharge} /> : null}
+      {chargeSheet ? <ChargeSheet presets={p.chargePresets ?? []} tableLabel={p.isTakeOut ? null : p.label} onClose={() => setChargeSheet(false)} onAdd={addCharge} /> : null}
 
       {removing ? <ManagerPinDialog title="Remove this discount?" description="A manager PIN is needed to remove a discount." confirmLabel="Remove discount" onClose={() => setRemoving(null)} onConfirm={(pin) => removeDiscount(removing, pin)} /> : null}
 
