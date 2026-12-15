@@ -172,6 +172,12 @@ export const items = pgTable(
     expenseCategoryId: uuid('expense_category_id'),
     /** T-502 section 11 (0224). Optional middle level under the category; REQUIRED at approval when the category has an active one. Trigger `items_subcategory_matches_category`. */
     expenseSubcategoryId: uuid('expense_subcategory_id'),
+    /**
+     * T-728 S2 (migration 0325). The MAKER's barcode (EAN/UPC or any printed code a supplier uses): optional, one per item, unique per org
+     * ignoring case. Not our own item code (that is what our QR labels encode). Written by `setItemBarcode` alone.
+     * The partial unique index `items_org_barcode_key` below is WHERE barcode IS NOT NULL: a plain one would refuse two items that both have none.
+     */
+    barcode: text('barcode'),
     notes: text('notes'),
     createdBy: uuid('created_by')
       .notNull()
@@ -185,6 +191,8 @@ export const items = pgTable(
     /** ⛔ "Pork Belly" and "pork belly" are ONE thing — case-insensitive, because 187
      *  duplicate names across v1's stores is exactly how a price chart stops summing. */
     uniqueIndex('items_org_name_key').on(t.orgId, sql`lower(${t.name})`),
+    // T-728 S2 (0325): one barcode names one item per org, ignoring case.
+    uniqueIndex('items_org_barcode_key').on(t.orgId, sql`upper(${t.barcode})`).where(sql`${t.barcode} IS NOT NULL`),
     index('items_org_status_idx').on(t.orgId, t.status),
     // T-443 R1 (0210): partial in the SQL (WHERE variant_of_item_id IS NOT NULL); the FK check and "list its variations" use it.
     index('items_variant_of_idx').on(t.variantOfItemId),
@@ -193,6 +201,8 @@ export const items = pgTable(
     // T-386 S6 (migration 0192): 4 letters/digits, a dash, 3 digits, never 000. Added NOT VALID then validated.
     check('items_code_shape_check', sql`${t.code} ~ '^[A-Z0-9]{4}-[0-9]{3}$' and right(${t.code}, 3) <> '000'`),
     check('items_name_not_blank_check', sql`length(trim(${t.name})) > 0`),
+    // T-728 S2 (0325): 4-64 letters, digits, dots or dashes; NULL is fine.
+    check('items_barcode_shape_check', sql`${t.barcode} IS NULL OR ${t.barcode} ~ '^[0-9A-Za-z.-]{4,64}$'`),
     // T-502 S1 (0224): the service shape (R6). items_kind_check itself is hand-written SQL (a text enum has no CHECK in the builder).
     // NOTE: trigger items_name_alias_guard hand-added in migration 0224 (an item cannot take a name an alias holds, R5); the
     // service_item_never_stocked triggers live on the stock tables.

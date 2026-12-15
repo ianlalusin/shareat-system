@@ -320,7 +320,7 @@
   {
     "file": "apps/erp/src/app/menu/prices/page.tsx",
     "tables": 0,
-    "sharedTables": 1,
+    "sharedTables": 2,
     "headerless": 0
   },
   {
