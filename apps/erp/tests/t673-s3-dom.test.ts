@@ -27,7 +27,7 @@ vi.mock('../src/app/menu/package-actions', () => ({
 vi.mock('../src/app/menu/item-actions', () => ({
   onlinePriceAction: make('online'),
   soldOutTodayAction: make('soldout'),
-  addonFlagAction: make('addon'),
+  moveCategoryAction: make('moveCat'),
   addToMenuAction: make('addToMenu'),
   startFlavourListTabAction: make('startFlavours'),
   addFlavourTabAction: make('addFlavour'),
@@ -88,7 +88,6 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   onHand: '24.000000',
   onHandUnit: 'pcs',
   stationId: 'st1',
-  isAddon: false,
   soldOut: false,
   soldOutWhy: null,
   soldOutVariantId: null,

@@ -22,7 +22,7 @@ function base(over: Record<string, unknown> = {}): any {
   return {
     categories: [{ id: 'c1', name: 'Mains', parentId: null, sortOrder: 1, status: 'active' }],
     items: [
-      { id: 'i1', categoryId: 'c1', name: 'Burger', description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder: 1, status: 'active' },
+      { id: 'i1', categoryId: 'c1', name: 'Burger', description: null, itemType: 'a_la_carte', soldALaCarte: true, soldInPackageSession: true, dinerOrderable: true, sortOrder: 1, status: 'active' },
       { id: 'ip', categoryId: 'c1', name: 'Unli', description: null, itemType: 'package', soldALaCarte: true, soldInPackageSession: false, dinerOrderable: true, sortOrder: 2, status: 'active' },
       { id: 'r1', categoryId: 'c1', name: 'Pork', description: null, itemType: 'refill', soldALaCarte: false, soldInPackageSession: false, dinerOrderable: true, sortOrder: 3, status: 'active' },
       { id: 'r2', categoryId: 'c1', name: 'Beef', description: null, itemType: 'refill', soldALaCarte: false, soldInPackageSession: false, dinerOrderable: true, sortOrder: 4, status: 'active' },

@@ -32,7 +32,6 @@ export interface ItemRow {
   /** The stock item's base unit ("kg", "pcs"): the number above is in it. Null when stock is not tracked. */
   onHandUnit: string | null;
   stationId: string | null;
-  isAddon: boolean;
   soldOut: boolean;
   /** T-673 S3: WHY it is sold out. 'auto' = the system marked it at zero stock; otherwise a person did, with their name and the time. Null when not sold out. */
   soldOutWhy: { auto: boolean; by: string; at: string } | null;
@@ -155,7 +154,6 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
         onHand,
         onHandUnit: unit,
         stationId: i.stationOf(it.itemId),
-        isAddon: meta.soldInPackageSession,
         soldOut: isSoldOut(marks, it.itemId, v.variantId),
         soldOutWhy: soldOutWhyOf(whyMarks, it.itemId, v.variantId, i.canSeeWho ?? false),
         soldOutVariantId: many ? v.variantId : null,
@@ -193,7 +191,6 @@ export async function loadItems(i: ItemsInput): Promise<ItemsData> {
       onHand: null,
       onHandUnit: s.baseUnit,
       stationId: null,
-      isAddon: false,
       soldOut: false,
       soldOutWhy: null,
       soldOutVariantId: null,

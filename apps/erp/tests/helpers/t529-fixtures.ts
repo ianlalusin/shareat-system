@@ -32,7 +32,7 @@ export const IT = {
 export const VAR = { unli: id(930), premium: id(931) } as const;
 
 const item = (idv: string, name: string, itemType: Item['itemType'], sortOrder: number, o: { stationId?: string | null; variant?: Partial<Variant>; vid?: string } = {}): Item => ({
-  id: idv, categoryId: id(990), name, description: null, itemType, soldALaCarte: itemType === 'a_la_carte', soldInPackageSession: false, dinerOrderable: true, sortOrder,
+  id: idv, categoryId: id(990), name, description: null, itemType, soldALaCarte: itemType === 'a_la_carte', soldInPackageSession: itemType === 'a_la_carte', dinerOrderable: true, sortOrder,
   stationId: o.stationId ?? null,
   variants: [{ id: o.vid ?? idv, label: null, isDefault: true, sortOrder: 1, channels: { store: live(itemType === 'refill' ? null : '100.00'), online: noOnline }, optionGroups: [], refillItemIds: [], ...o.variant }],
 });

@@ -27,7 +27,7 @@ vi.mock('../src/app/menu/package-actions', () => ({
 vi.mock('../src/app/menu/item-actions', () => ({
   onlinePriceAction: make('online'),
   soldOutTodayAction: make('soldout'),
-  addonFlagAction: make('addon'),
+  moveCategoryAction: make('moveCat'),
   addToMenuAction: make('addToMenu'),
   startFlavourListTabAction: make('startFlavours'),
   addFlavourTabAction: make('addFlavour'),
@@ -39,7 +39,7 @@ vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k
 
 import { ItemsTab } from '../src/app/menu/ItemsTab';
 import { FlavoursTab } from '../src/app/menu/FlavoursTab';
-import { OnlinePriceCell, AddonSwitch, SoldOutSwitch } from '../src/app/menu/ItemControls';
+import { OnlinePriceCell, CategoryPick, SoldOutSwitch } from '../src/app/menu/ItemControls';
 import type { OnePageData } from '../src/app/menu/one-page-data';
 import type { ItemRow, FlavourRow } from '../src/app/menu/items-data';
 
@@ -97,7 +97,6 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
   onHand: '24.000000',
   onHandUnit: 'pcs',
   stationId: 'st1',
-  isAddon: false,
   soldOut: false,
   soldOutWhy: null,
   soldOutVariantId: null,
@@ -110,7 +109,7 @@ const item = (o: Partial<ItemRow> & { variantId: string; name: string }): ItemRo
 });
 const rows: ItemRow[] = [
   item({ variantId: V1, name: 'Coke' }),
-  item({ variantId: V2, name: 'Sprite', storePrice: '120.00', onHand: null, isAddon: true, soldOut: true, soldOutWhy: { auto: false, by: 'Ana', at: '2:05 pm' } }),
+  item({ variantId: V2, name: 'Sprite', storePrice: '120.00', onHand: null, soldOut: true, soldOutWhy: { auto: false, by: 'Ana', at: '2:05 pm' } }),
   item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides', storePrice: '80.00', slots: [{ daypartId: null, daypartName: null, amount: '80.00', bundleHeads: null, extraHeadAmount: null }] }),
 ];
 const data = {
@@ -218,12 +217,12 @@ describe('Items tab - two prices on every row', () => {
     expect(text(host)).toContain('Stock (base unit)');
     expect(text(host.querySelector(`#row-${V2} [title^="On hand"]`))).toBe('—');
   });
-  it('the Add-on and Sold out today badges and switches reflect the row [kills: flags read from the wrong row]', async () => {
+  it('the Sold out today badge and switch reflect the row, and there is NO Add-on switch or badge any more (T-730) [kills: flags read from the wrong row / add-on switch left]', async () => {
     const host = await mount(h(ItemsTab, { data, rows }));
     const sprite = host.querySelector(`#row-${V2}`)!;
-    expect(text(sprite)).toContain('Add-on');
+    expect(text(host)).not.toContain('Add-on');
+    expect(host.querySelector('[role="switch"][aria-label$="is an add-on"]')).toBeNull();
     expect(text(sprite)).toContain('Sold out');
-    expect(sprite.querySelector('[role="switch"][aria-label="Sprite is an add-on"]')?.getAttribute('aria-checked')).toBe('true');
     expect(sprite.querySelector('[role="switch"][aria-label="Sprite sold out today"]')?.getAttribute('aria-checked')).toBe('true');
     const coke = host.querySelector(`#row-${V1}`)!;
     expect(coke.querySelector('[role="switch"][aria-label="Coke sold out today"]')?.getAttribute('aria-checked')).toBe('false');
@@ -238,11 +237,12 @@ describe('Items tab - two prices on every row', () => {
     const li = host.querySelector(`#row-${V1}`)!;
     const shown = [...li.querySelectorAll('[data-row-control][data-phone="show"]')].map((n) => n.getAttribute('data-row-control'));
     expect(shown).toEqual(['price', 'on', 'edit']);
+    expect([...li.querySelectorAll('[data-row-control]')].map((n) => n.getAttribute('data-row-control'))).toContain('category');
     expect(li.querySelector('[data-row-more]')).not.toBeNull();
   });
 });
 
-describe('Sold out today and Add-on switches', () => {
+describe('Sold out today switch', () => {
   it('Sold out today sends the store, the item, and soldOut=1 (and 0 to put it back); a sized dish sends its size [kills: wrong flag / store missing / size dropped]', async () => {
     const host = await mount(h(SoldOutSwitch, { storeId: S, itemId: 'i1', variantId: V1, name: 'Coke', soldOut: false, lockedBecause: null }));
     await click(host.querySelector('[role="switch"]'));
@@ -263,11 +263,6 @@ describe('Sold out today and Add-on switches', () => {
     const host2 = await mount(h(SoldOutSwitch, { storeId: S, itemId: 'i1', variantId: null, name: 'Coke', soldOut: false, lockedBecause: null }));
     await click(host2.querySelector('[role="switch"]'));
     expect(text(host2.querySelector('[role="alert"]'))).toBe('You cannot mark items sold out here.');
-  });
-  it('the Add-on switch sends the item and the direction [kills: direction inverted]', async () => {
-    const host = await mount(h(AddonSwitch, { itemId: 'i1', name: 'Coke', on: false, lockedBecause: null }));
-    await click(host.querySelector('[role="switch"]'));
-    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ itemId: 'i1', mode: 'on' });
   });
 });
 
@@ -512,5 +507,71 @@ describe('Flavours tab', () => {
     const host = await mount(h(FlavoursTab, { data: { ...fdata, canManage: false } as OnePageData, rows: flavours, hasAny: true }));
     expect(host.querySelector<HTMLInputElement>('input[aria-label="New flavour"]')?.disabled).toBe(true);
     expect(byLabel(host, 'Rename Garlic')).toHaveProperty('disabled', true);
+  });
+});
+
+describe('T-730 S2 - the category in the row and in the batch bar', () => {
+  const MOVE_TO = [{ id: 'cat-drinks', name: 'Drinks' }, { id: 'cat-sides', name: 'Sides' }, { id: 'cat-extra', name: 'Extras' }];
+  const catSelect = (root: ParentNode, name: string) => root.querySelector<HTMLSelectElement>(`select[aria-label="Category of ${name}"]`);
+  const choose = async (sel: HTMLSelectElement, value: string) => act(async () => {
+    sel.value = value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  it('each row has a category select on its current category; picking another sends the item and the category at once [kills: select that does not save / wrong item]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows, moveTo: MOVE_TO }));
+    const sel = catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!;
+    expect(sel.value).toBe('cat-drinks');
+    expect([...sel.options].map((o) => o.textContent)).toEqual(['Drinks', 'Sides', 'Extras']);
+    await choose(sel, 'cat-extra');
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.name).toBe('moveCat');
+    expect(Object.fromEntries(calls[0]!.fd.entries())).toEqual({ itemId: `item-${V1}`, categoryId: 'cat-extra' });
+  });
+  it('a refusal is said under the select and the select goes back [kills: a refused move that looks saved]', async () => {
+    state.answer = { ok: false, error: '"Packages" is for packages and refills only.' };
+    const host = await mount(h(ItemsTab, { data, rows, moveTo: MOVE_TO }));
+    const sel = catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!;
+    await choose(sel, 'cat-extra');
+    expect(text(host.querySelector(`#row-${V1} [role="alert"]`))).toBe('"Packages" is for packages and refills only.');
+    expect(catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!.value).toBe('cat-drinks');
+  });
+  it('a person who may not manage the menu sees it disabled with the reason [kills: lock ignored]', async () => {
+    const host = await mount(h(ItemsTab, { data: { ...data, canManage: false } as OnePageData, rows, moveTo: MOVE_TO }));
+    const sel = catSelect(host.querySelector(`#row-${V1}`)!, 'Coke')!;
+    expect(sel.disabled).toBe(true);
+    expect(sel.title).toBe('Only a menu manager can change this.');
+  });
+  it('the batch bar moves the ticked items: "Move 2 items to Extras", ONE call with each item once [kills: one call per item / a sized dish sent twice]', async () => {
+    const two = [item({ variantId: V1, name: 'Coke' }), item({ variantId: V2, name: 'Coke (L)', itemId: `item-${V1}` }), item({ variantId: V3, name: 'Fries', categoryId: 'cat-sides', categoryName: 'Sides' })];
+    const host = await mount(h(ItemsTab, { data, rows: two, moveTo: MOVE_TO }));
+    const tick = async (name: string) => click([...host.querySelectorAll('label')].find((l) => l.textContent === `Select ${name}`)?.querySelector('input') ?? null);
+    await tick('Coke');
+    await tick('Coke (L)');
+    await tick('Fries');
+    const block = host.querySelector('[data-move-block]')!;
+    const sel = block.querySelector<HTMLSelectElement>('select[aria-label="Move the ticked items to category"]')!;
+    const move = [...block.querySelectorAll('button')].find((b) => b.textContent === 'Move') as HTMLButtonElement;
+    expect(move.disabled).toBe(true);
+    await choose(sel, 'cat-extra');
+    expect(text(block.querySelector('[role="status"]'))).toBe('Move 2 items to Extras');
+    state.answer = { ok: true, message: 'Moved 2 items to the new category.' };
+    await click(move);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.fd.getAll('itemId')).toEqual([`item-${V1}`, `item-${V3}`]);
+    expect(calls[0]!.fd.get('categoryId')).toBe('cat-extra');
+    expect(text(host.querySelector('section[aria-label="Online price for the ticked items"]'))).toContain('Moved 2 items to the new category.');
+    expect(host.querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
+  });
+  it('without a category list there is no Move block (the Items tab of a store with no owner categories) [kills: an empty select offered]', async () => {
+    const host = await mount(h(ItemsTab, { data, rows }));
+    await click([...host.querySelectorAll('label')].find((l) => l.textContent === 'Select Coke')?.querySelector('input') ?? null);
+    expect(host.querySelector('[data-move-block]')).toBeNull();
+    expect(host.querySelector('select[aria-label^="Category of"]')).toBeNull();
+  });
+  it('CategoryPick keeps a retired current category as a disabled option [kills: the select jumping to the first category]', async () => {
+    const host = await mount(h(CategoryPick, { itemId: 'i1', name: 'Coke', categoryId: 'cat-old', categoryName: 'Old', options: MOVE_TO, lockedBecause: null }));
+    const sel = host.querySelector('select')!;
+    expect(sel.value).toBe('cat-old');
+    expect([...sel.options].map((o) => o.textContent)).toEqual(['Old', 'Drinks', 'Sides', 'Extras']);
   });
 });

@@ -295,7 +295,7 @@ describe('I8 -- item_type is fixed once a variant has an offer; names are unique
     const f = await menuFixture('i8a');
     await insRule(f, f.variantId);
     await insOffer(f, f.variantId, '10.00');
-    const err = await refusal(() => sql`update menu_items set item_type = 'package' where id = ${f.itemId}`);
+    const err = await refusal(() => sql`update menu_items set item_type = 'package', sold_in_package_session = false where id = ${f.itemId}`); // flag follows the type so only the offer guard can refuse
     expect(err, 'item_type changed after an offer existed').toBeDefined();
     expect(err!.message).toMatch(/item_type|type/i);
     const [row] = await sql<{ item_type: string }[]>`select item_type from menu_items where id = ${f.itemId}`;
@@ -304,14 +304,14 @@ describe('I8 -- item_type is fixed once a variant has an offer; names are unique
 
   it('type change with a variant but NO offer is allowed (the guard is about offers, not variants)', async () => {
     const f = await menuFixture('i8b');
-    const err = await refusal(() => sql`update menu_items set item_type = 'package' where id = ${f.itemId}`);
+    const err = await refusal(() => sql`update menu_items set item_type = 'package', sold_in_package_session = false where id = ${f.itemId}`); // T-730: the flag follows the type
     expect(err, `no offer yet, change must pass: ${err?.message}`).toBeUndefined();
   });
 
   it('a withdrawn-only history still counts as "has an offer" (a row exists): type change refused', async () => {
     const f = await menuFixture('i8c');
     await insWithdrawn(f, f.variantId);
-    expect(await refusal(() => sql`update menu_items set item_type = 'package' where id = ${f.itemId}`)).toBeDefined();
+    expect(await refusal(() => sql`update menu_items set item_type = 'package', sold_in_package_session = false where id = ${f.itemId}`)).toBeDefined();
   });
 
   it('a refill and an a_la_carte item both named "Pork" are accepted', async () => {

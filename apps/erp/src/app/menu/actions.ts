@@ -6,14 +6,15 @@
  * Thin adapters: read the form, call the domain (packages/domain/src/menu), redirect with a banner. The gate lives INSIDE the
  * domain function (`manage_menu`, `add_menu_item`), not here. A blank text box means "not sent".
  */
-import { assertFieldRules, createMenuCategory, createMenuItem, editMenuCategory, retireMenuCategory, setNoStockForPackagesAndRefills } from '@shareat/domain';
+import { assertFieldRules, createMenuCategory, createMenuItem, editMenuCategory, moveMenuItemsToCategory, retireMenuCategory, setNoStockForPackagesAndRefills } from '@shareat/domain';
 import { authorize, can } from '@shareat/auth';
 import { MENU_CATEGORY_RULES, MENU_ITEM_ADD_RULES } from '@shareat/domain/field-rules';
 import type { MenuItemType } from '@shareat/db/schema';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
-import { menuErrorMessage, opt, requireId, str, withOrgPrincipal } from './lib';
+import { refuse } from '@shareat/db';
+import { isUuid, menuErrorMessage, opt, requireId, str, withOrgPrincipal } from './lib';
 import { MENU_CATEGORY } from './typed-forms';
 import { loadDestructiveTarget, retypeRefusalError } from '@/lib/destructive';
 import { retypeMatches } from '@/lib/retype';
@@ -113,4 +114,19 @@ export async function setNoStockForPackagesAndRefillsAction(fd: FormData): Promi
   const word = (n: number) => (n === 1 ? 'variant' : 'variants');
   const note = skipped.length > 0 ? ` ${skipped.length} ${word(skipped.length)} skipped because a change is already scheduled: ${names}.` : '';
   return await redirectWithFlash(PATH, backOf(fd), { ok: `Set ${changed} ${word(changed)} to Uses no stock.${note}` });
+}
+
+/** T-730 S3: the Categories tab's "Add items": every ticked à la carte item (`itemId` repeats) moves into `categoryId` in one transaction; one refusal moves none. */
+export async function addItemsToCategoryAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PATH);
+  let moved: number;
+  try {
+    const categoryId = requireId(fd, 'categoryId', 'Choose a category.');
+    const itemIds = fd.getAll('itemId').filter((v): v is string => typeof v === 'string' && v !== '');
+    if (!itemIds.every(isUuid)) throw refuse('menu form: an itemId is not an id.', 'Reload the page and try again.');
+    moved = (await withOrgPrincipal(actor.orgId, (tx) => moveMenuItemsToCategory(actor, { categoryId, itemIds }, tx))).moved;
+  } catch (err) {
+    return await redirectWithFlash(PATH, backOf(fd), { error: menuErrorMessage(err) });
+  }
+  return await redirectWithFlash(PATH, backOf(fd), { ok: moved === 1 ? 'Moved 1 item into the category.' : `Moved ${moved} items into the category.` });
 }
