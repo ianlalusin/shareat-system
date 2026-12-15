@@ -54,10 +54,10 @@ describe('built-in categories: the guards', () => {
     await asOrg(c.orgId, (tx) => createMenuItem(c.superAdmin, { name: 'Basic', itemType: 'refill' }, tx));
     const [cat] = await builtIn(c.orgId, 'refill%');
     const into = await attempt(() => asOrg(c.orgId, (tx) => createMenuItem(c.superAdmin, { categoryId: cat!.id, name: 'Soda', itemType: 'a_la_carte' }, tx)));
-    expect(refused(into)).toMatch(/built-in|packages, refills/);
+    expect(refused(into)).toMatch(/built-in|packages and refills/);
     const made = await asOrg(c.orgId, (tx) => createMenuItem(c.superAdmin, { categoryId: c.categoryId, name: 'Soda', itemType: 'a_la_carte' }, tx));
     const moved = await attempt(() => asOrg(c.orgId, (tx) => editMenuItem(c.admin, { id: made.id, categoryId: cat!.id }, tx)));
-    expect(refused(moved)).toMatch(/packages, refills/);
+    expect(refused(moved)).toMatch(/packages and refills/);
     const missing = await attempt(() => asOrg(c.orgId, (tx) => createMenuItem(c.superAdmin, { name: 'Tea', itemType: 'a_la_carte' }, tx)));
     expect(refused(missing)).toMatch(/Choose a category/);
   });
