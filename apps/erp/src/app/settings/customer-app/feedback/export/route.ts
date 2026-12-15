@@ -2,7 +2,6 @@ import { AuthorizationError } from '@shareat/auth';
 import { RefusalError } from '@shareat/db';
 import { requireActor } from '@/lib/session';
 import { csvResponse } from '@/lib/csv';
-import { viewingStoreId } from '@/lib/viewing-store';
 import { filterOf, heldCustomerAppStores, loadReport } from '../lib';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +16,7 @@ export async function GET(request: Request): Promise<Response> {
   const q = { store: url.searchParams.get('store') ?? undefined, from: url.searchParams.get('from') ?? undefined, to: url.searchParams.get('to') ?? undefined, stars: url.searchParams.getAll('stars') };
   try {
     const stores = await heldCustomerAppStores(actor);
-    const f = filterOf(q, stores, await viewingStoreId(undefined, stores));
+    const f = filterOf(q, stores, q.store);
     const report = await loadReport(actor, f);
     const rows = report.rows.map((r) => [r.createdAt.toISOString(), r.day, r.storeName, r.tableLabel, r.rating, r.suggestion ?? '', r.name ?? '']);
     return csvResponse(`diner-feedback-${f.from}-to-${f.to}.csv`, HEADERS, rows, { bom: true, noStore: true });
