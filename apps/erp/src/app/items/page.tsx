@@ -35,7 +35,7 @@ import Link from 'next/link';
 import { NAV_LINK } from '@/components/action-link';
 import { withFlash } from '@/lib/flash';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, statusLabel } from '@/components/ui';
+import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
@@ -397,9 +397,18 @@ export default async function ItemsPage({
             {requests.length === 1 ? 'One item is' : `${requests.length} items are`} waiting for an
             admin
           </h2>
-          <ul className="space-y-2">
+          <Table label="Items waiting for an admin">
+            <thead>
+              <tr>
+                <Th>Item</Th>
+                <Th>Details</Th>
+                <Th>Decision</Th>
+              </tr>
+            </thead>
+            <tbody>
             {requests.map((r) => (
-              <li key={r.id} className="rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800">
+              <tr key={r.id}>
+                <Td className="align-top">
                 <div className="font-medium">{r.name}</div>
                 {(() => {
                   const w = willBe.get(r.id);
@@ -419,6 +428,8 @@ export default async function ItemsPage({
                     </div>
                   );
                 })()}
+                </Td>
+                <Td className="align-top">
                 <div className="text-xs text-neutral-500 dark:text-neutral-400">
                   {itemKindLabel(r.kind)} · measured in {r.baseUnit} · {soldAsLabel(r)}
                   {r.reason ? ` · ${r.reason}` : ''}
@@ -428,7 +439,9 @@ export default async function ItemsPage({
                     {r.similarWarning}
                   </Banner>
                 )}
-                <div className="mt-2 flex flex-wrap items-end gap-2">
+                </Td>
+                <Td className="align-top">
+                <div className="flex flex-wrap items-end gap-2">
                   <CheckedForm rules={ITEMS_APPROVE_RULES} action={approveItemRequestAction} className="flex flex-wrap items-end gap-2 gap-y-2">
                     <input type="hidden" name="requestId" value={r.id} />
                     {/* T-378 R5: the approver confirms the unit (pre-selected to the requester's choice) and the three ticks. */}
@@ -488,9 +501,11 @@ export default async function ItemsPage({
                     </Button>
                   </CheckedForm>
                 </div>
-              </li>
+                </Td>
+              </tr>
             ))}
-          </ul>
+            </tbody>
+          </Table>
         </section>
       )}
 
