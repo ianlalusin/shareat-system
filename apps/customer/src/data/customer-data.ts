@@ -20,6 +20,8 @@ export interface CustomerData {
   joinByPin(pin: string, deviceId: string): Promise<Result<TableSession>>;
   joinByQr(qrToken: string, deviceId: string): Promise<Result<TableSession>>;
   getMenu(sessionId: string): Promise<Result<MenuItem[]>>;
+  /** T-722: the store menu's content hash, polled while the menu is open; the phone re-reads the menu when it changes. */
+  getMenuHash(sessionId: string): Promise<Result<string>>;
   /** T-727: the store's active promo banners, first one shown once per session. */
   getBanners(sessionId: string): Promise<Result<PromoBanner[]>>;
   placeOrder(sessionId: string, lines: OrderLine[], clientRequestId: string): Promise<Result<Order>>;
