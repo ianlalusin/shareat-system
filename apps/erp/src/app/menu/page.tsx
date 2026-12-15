@@ -285,7 +285,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             ) : tab === 'kitchen' ? (
               <KitchenTab data={data} rows={routeRows} copyStores={copyStores} typedStations={typedStations} />
             ) : (
-              <ItemsTab data={data} rows={itemRows} />
+              <ItemsTab data={data} rows={itemRows} moveTo={extra.categories.filter((c) => c.status === 'active').map((c) => ({ id: c.id, name: c.name }))} />
             )}
             {(tab === 'packages' || tab === 'items') && <p className="text-xs text-muted">Price edits save on Enter and show on the tablets within a minute.</p>}
           </section>

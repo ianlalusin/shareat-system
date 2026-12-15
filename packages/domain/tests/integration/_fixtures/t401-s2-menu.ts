@@ -96,7 +96,7 @@ export async function cast(hint: string): Promise<Cast> {
 export async function rawItem(c: Cast, itemType: 'a_la_carte' | 'package' | 'refill' = 'a_la_carte', name?: string) {
   const [item] = await sql<{ id: string }[]>`
     insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-    values (${c.orgId}, ${c.categoryId}, ${name ?? uid('Item')}, ${itemType}, ${itemType === 'a_la_carte'}, false, true, 0, 'active', ${c.admin.personId}) returning id`;
+    values (${c.orgId}, ${c.categoryId}, ${name ?? uid('Item')}, ${itemType}, ${itemType === 'a_la_carte'}, ${itemType === 'a_la_carte'}, true, 0, 'active', ${c.admin.personId}) returning id`;
   const [variant] = await sql<{ id: string }[]>`
     insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by)
     values (${c.orgId}, ${item!.id}, null, true, 0, 'active', ${c.admin.personId}) returning id`;

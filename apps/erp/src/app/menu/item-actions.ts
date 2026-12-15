@@ -6,7 +6,7 @@
  * older page refuse exactly the same people. Each returns a result the row shows in words; `revalidatePath` redraws the page.
  */
 import { revalidatePath } from 'next/cache';
-import { addFlavour, addStockItemToMenu, clearSoldOutForRow, editFlavour, editMenuItem, markSoldOut, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
+import { addFlavour, addStockItemToMenu, clearSoldOutForRow, editFlavour, markSoldOut, moveMenuItemsToCategory, reorderMenuOptionValues, setOnlinePriceRuleBatch, switchOptionValue, startFlavourList } from '@shareat/domain';
 import { menuRepo, refuse } from '@shareat/db';
 import { can } from '@shareat/auth';
 import { assertFieldRules } from '@shareat/domain';
@@ -75,21 +75,21 @@ export async function soldOutTodayAction(fd: FormData): Promise<RowResult> {
   return done(soldOut ? 'Marked sold out for today. Every tablet greys it within seconds.' : 'Available again. Every tablet shows it within seconds.');
 }
 
-/** The Add-on switch: the `soldInPackageSession` flag the POS add-on picker reads (T-671 S5), through `editMenuItem` (`manage_menu`) with only that flag. */
-export async function addonFlagAction(fd: FormData): Promise<RowResult> {
+/**
+ * T-730 S2: move one or many à la carte items to a category (`itemId` repeats, `categoryId` is the target; built-in categories are never offered and the domain refuses them).
+ * One transaction through `moveMenuItemsToCategory` (`manage_menu`); all or nothing.
+ */
+export async function moveCategoryAction(fd: FormData): Promise<RowResult> {
   const actor = await requireActor(PATH);
-  const on = field(fd, 'mode') === 'on';
+  let moved = 0;
   try {
-    const id = needId(field(fd, 'itemId'));
-    await withOrgPrincipal(actor.orgId, async (tx) => {
-      const item = await menuRepo.getItem(tx, actor.orgId, id);
-      if (!item || item.itemType !== 'a_la_carte') throw refuse('menuOnePage: not an à la carte item.', 'Only an à la carte item can be an add-on. Reload the page and try again.');
-      await editMenuItem(actor, { id, soldInPackageSession: on }, tx);
-    });
+    const categoryId = needId(field(fd, 'categoryId'));
+    const itemIds = fd.getAll('itemId').filter((v): v is string => typeof v === 'string' && v !== '').map(needId);
+    moved = (await withOrgPrincipal(actor.orgId, (tx) => moveMenuItemsToCategory(actor, { categoryId, itemIds }, tx))).moved;
   } catch (err) {
     return fail(err);
   }
-  return done(on ? 'Now an add-on: a server can add it to a table from the phone.' : 'No longer an add-on.');
+  return done(moved === 0 ? 'Already in that category.' : moved === 1 ? 'Moved to the new category.' : `Moved ${moved} items to the new category.`);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

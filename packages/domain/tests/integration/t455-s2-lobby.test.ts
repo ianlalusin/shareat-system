@@ -124,7 +124,7 @@ async function orgFixture(hint: string) {
     insert into menu_categories (org_id, name, sort_order, status, created_by) values (${orgId}, ${uid('Cat')}, 0, 'active', ${staff.personId}) returning id`;
   const [item] = await sql<{ id: string }[]>`
     insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-    values (${orgId}, ${cat!.id}, ${uid('Pork')}, 'a_la_carte', true, false, true, 0, 'active', ${staff.personId}) returning id`;
+    values (${orgId}, ${cat!.id}, ${uid('Pork')}, 'a_la_carte', true, true, true, 0, 'active', ${staff.personId}) returning id`;
   const [variant] = await sql<{ id: string }[]>`
     insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by)
     values (${orgId}, ${item!.id}, null, true, 0, 'active', ${staff.personId}) returning id`;

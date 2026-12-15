@@ -175,7 +175,7 @@ describe('I11 -- org isolation', () => {
     const stmts: Record<(typeof MENU_TABLES)[number], (tx: postgres.TransactionSql) => Promise<unknown>> = {
       menu_categories: (tx) => tx`insert into menu_categories (org_id, name, sort_order, status, created_by) values (${A}, 'Sneaky', 0, 'active', ${by})`,
       menu_items: (tx) => tx`insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-                             values (${A}, ${b.categoryId}, 'Sneaky', 'a_la_carte', true, false, true, 0, 'active', ${by})`,
+                             values (${A}, ${b.categoryId}, 'Sneaky', 'a_la_carte', true, true, true, 0, 'active', ${by})`,
       menu_item_variants: (tx) => tx`insert into menu_item_variants (org_id, menu_item_id, label, is_default, sort_order, status, created_by)
                                      values (${A}, ${b.itemId}, 'Sneaky', false, 1, 'active', ${by})`,
       menu_option_groups: (tx) => tx`insert into menu_option_groups (org_id, name, selection_mode, min_selections, max_selections, status, created_by)
@@ -246,7 +246,7 @@ describe('I11 -- org isolation', () => {
       [
         'menu_items.category_id',
         () => sql`insert into menu_items (org_id, category_id, name, item_type, sold_a_la_carte, sold_in_package_session, diner_orderable, sort_order, status, created_by)
-                  values (${a.orgId}, ${b.categoryId}, 'Zed', 'a_la_carte', true, false, true, 0, 'active', ${a.personId})`,
+                  values (${a.orgId}, ${b.categoryId}, 'Zed', 'a_la_carte', true, true, true, 0, 'active', ${a.personId})`,
       ],
       [
         'menu_depletion_rules.item_id',

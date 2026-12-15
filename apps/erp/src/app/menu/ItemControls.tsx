@@ -2,13 +2,13 @@
 
 /**
  * T-672 S4 - the controls of the À la carte & add-ons tab that are not shared with Packages: the ONLINE price (its rule in words, the peso amount, and a small window to
- * change it), the Add-on and Sold out today switches, and the batch bar ("Online price for 6 items: Store price + 5 Apply", with a preview before Apply).
+ * change it), the category select, the Sold out today switch, and the batch bar ("Online price for 6 items: Store price + 5 Apply" and "Move 6 items to Drinks", each with a preview before Apply).
  * Each calls one server action and shows its answer in words; none leaves the page.
  */
 import { createContext, useContext, useMemo, useState, useTransition, type ReactNode } from 'react';
 import { Button, Checkbox, Dialog, Segmented, Select, Switch } from '@/components/ui';
 import { previewOnlinePrice, type OnlineRule } from '@shareat/domain/menu/online-price-rule';
-import { addToMenuAction, addonFlagAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
+import { addToMenuAction, moveCategoryAction, onlinePriceAction, soldOutTodayAction } from './item-actions';
 import type { RowResult } from './package-actions';
 import { batchPreview, itemsWords, ruleFromFields, ruleToFields, type PreviewRow, type RuleFields } from './items-helpers';
 import type { OnlineView } from './online-data';
@@ -18,12 +18,15 @@ const peso = (v: string): string => `₱${v.replace(/\.00$/, '')}`;
 function useAnswer() {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const run = (call: () => Promise<RowResult>, onOk?: (r: RowResult & { ok: true }) => void): void => {
+  const run = (call: () => Promise<RowResult>, onOk?: (r: RowResult & { ok: true }) => void, onFail?: () => void): void => {
     setError(null);
     start(async () => {
       const r = await call();
       if (r.ok) onOk?.(r);
-      else setError(r.error);
+      else {
+        setError(r.error);
+        onFail?.();
+      }
     });
   };
   return { pending, error, run, clear: () => setError(null) };
@@ -168,17 +171,37 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
 // ---------------------------------------------------------------------------------------------------------------------
 // Switches
 // ---------------------------------------------------------------------------------------------------------------------
-export function AddonSwitch({ itemId, name, on, lockedBecause }: { itemId: string; name: string; on: boolean; lockedBecause: string | null }) {
+export interface CategoryChoice {
+  id: string;
+  name: string;
+}
+
+/** T-730 S2: the row's category as a select; picking another saves at once through `editMenuItem` and a refusal is said under it (the select goes back). */
+export function CategoryPick({ itemId, name, categoryId, categoryName, options, lockedBecause }: { itemId: string; name: string; categoryId: string; categoryName: string; options: CategoryChoice[]; lockedBecause: string | null }) {
   const { pending, error, run } = useAnswer();
-  const flip = (): void => {
+  const [value, setValue] = useState(categoryId);
+  if (options.length === 0) return <span className="text-xs">{categoryName}</span>;
+  const change = (next: string): void => {
+    setValue(next);
     const fd = new FormData();
     fd.set('itemId', itemId);
-    fd.set('mode', on ? 'off' : 'on');
-    run(() => addonFlagAction(fd));
+    fd.set('categoryId', next);
+    run(() => moveCategoryAction(fd), undefined, () => setValue(categoryId));
   };
   return (
-    <div className="flex flex-col items-start">
-      <Switch on={on} label={`${name} is an add-on`} blockedBecause={lockedBecause} busy={pending} onToggle={flip} />
+    <div className="flex min-w-0 flex-col">
+      <Select aria-label={`Category of ${name}`} value={value} disabled={lockedBecause !== null || pending} title={lockedBecause ?? undefined} onChange={(e) => change(e.target.value)} className="w-full md:px-2">
+        {!options.some((o) => o.id === categoryId) && (
+          <option value={categoryId} disabled>
+            {categoryName}
+          </option>
+        )}
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </Select>
       {error && (
         <p role="alert" className="max-w-56 text-xs text-danger">
           {error}
@@ -344,7 +367,51 @@ export function SelectCategory({ ids, category }: { ids: string[]; category: str
   );
 }
 
-export function BatchBar({ storeId, rows, lockedBecause }: { storeId: string; rows: PreviewRow[]; lockedBecause: string | null }) {
+/** T-730 S2: "Move N items to [category] Apply": one transaction through `moveMenuItemsToCategory`; the preview line says what it will do before it does it. */
+function MoveBlock({ itemIds, options, lockedBecause, onSaid }: { itemIds: string[]; options: CategoryChoice[]; lockedBecause: string | null; onSaid: (m: string) => void }) {
+  const b = useBatch();
+  const [target, setTarget] = useState('');
+  const { pending, error, run } = useAnswer();
+  const picked = options.find((o) => o.id === target) ?? null;
+  const apply = (): void => {
+    const fd = new FormData();
+    fd.set('categoryId', target);
+    for (const id of itemIds) fd.append('itemId', id);
+    run(() => moveCategoryAction(fd), (r) => {
+      onSaid(r.message);
+      b.clear();
+      setTarget('');
+    });
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm" data-move-block>
+      <span className="font-semibold">Move to category:</span>
+      <Select aria-label="Move the ticked items to category" value={target} onChange={(e) => setTarget(e.target.value)} disabled={lockedBecause !== null || pending} title={lockedBecause ?? undefined} className="w-full max-w-56">
+        <option value="">Pick a category</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </Select>
+      <Button type="button" variant="primary" icon={null} disabled={pending || picked === null || lockedBecause !== null} title={lockedBecause ?? undefined} onClick={apply}>
+        Move
+      </Button>
+      {picked && (
+        <span className="text-xs text-muted" role="status">
+          {`Move ${itemsWords(itemIds.length)} to ${picked.name}`}
+        </span>
+      )}
+      {error && (
+        <p role="alert" className="w-full text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function BatchBar({ storeId, rows, lockedBecause, moveTo = [], moveLockedBecause = null }: { storeId: string; rows: (PreviewRow & { itemId?: string })[]; lockedBecause: string | null; moveTo?: CategoryChoice[]; moveLockedBecause?: string | null }) {
   const b = useBatch();
   const [sign, setSign] = useState<'+' | '-'>('+');
   const [unit, setUnit] = useState<'pesos' | 'percent'>('pesos');
@@ -353,6 +420,7 @@ export function BatchBar({ storeId, rows, lockedBecause }: { storeId: string; ro
   const [said, setSaid] = useState<string | null>(null);
   const ticked = rows.filter((r) => b.selected.has(r.id));
   if (ticked.length === 0 && !said) return null;
+  const tickedItems = [...new Set(ticked.flatMap((r) => (r.itemId ? [r.itemId] : [])))];
   const parsed = ruleFromFields({ kind: unit, sign, value });
   const lines = parsed.ok ? batchPreview(ticked, parsed.rule) : [];
   const blocked = lockedBecause ?? (!parsed.ok ? parsed.error : lines.some((l) => l.problem) ? 'Untick the items marked in red: they have no store price here, or the price would go below zero.' : null);
@@ -422,6 +490,7 @@ export function BatchBar({ storeId, rows, lockedBecause }: { storeId: string; ro
             </ul>
           )}
           {!parsed.ok && value !== '' && <p className="text-xs text-muted">{parsed.error}</p>}
+          {moveTo.length > 0 && <MoveBlock itemIds={tickedItems} options={moveTo} lockedBecause={moveLockedBecause} onSaid={setSaid} />}
         </>
       )}
       {error && (
