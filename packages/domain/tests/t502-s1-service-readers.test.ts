@@ -58,6 +58,8 @@ const READS_KIND = /items\.kind|\bi\.kind\b|item\.kind|branchItem\.kind|itemKind
  * ACCOUNT = maps kind to a ledger account: a service has none and the caller must refuse.
  */
 export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = {
+  // T-723: reads the diner menu-card kind ('addon'/'refill'), not items.kind.
+  'packages/domain/src/diner/orders.ts': 'LABEL',
   'packages/db/schema/items.ts': 'LABEL',
   'packages/db/src/index.ts': 'LABEL',
   'packages/db/src/repo/commissary-catalogue.ts': 'STOCK',
