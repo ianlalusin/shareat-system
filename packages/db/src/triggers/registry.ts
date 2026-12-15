@@ -1537,6 +1537,12 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     reason:
       'A table session moves only open -> paid | voided (23514); paid and voided are final; how it was opened (id, org, store, stand, mode, opened_*) never changes (0238, T-523 R4). Decides only from OLD/NEW.',
   },
+  voucher_batches_item_check: {
+    table: 'voucher_batches',
+    mode: 'origin',
+    kind: 'validator',
+    reason: 'A voucher batch may only give away an a-la-carte menu item of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0325, T-729).',
+  },
   table_session_lines_guard: {
     table: 'table_session_lines',
     mode: 'always',

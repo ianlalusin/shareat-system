@@ -307,6 +307,8 @@ export const tableSessionLines = pgTable(
     cancelledQty: integer('cancelled_qty').notNull().default(0),
     /** T-671 S4 (migration 0308): the part of served_qty that a PAYMENT marked served (not the kitchen). Never above served_qty, only goes up. The refill report leaves it out. */
     paidClearedQty: integer('paid_cleared_qty').notNull().default(0),
+    /** T-729 (migration 0325): the voucher a free (zero-price) line was redeemed with; NULL for every other line. Set at insert and frozen after. The FK to vouchers(id) and its index are hand-added in migration 0325. Declared last because 0325 added it last. */
+    voucherId: uuid('voucher_id'),
   },
   (t) => [
     check('table_session_lines_unit_price_finite_check', sql`${t.unitPrice} > '-Infinity'::numeric and ${t.unitPrice} < 'Infinity'::numeric`),

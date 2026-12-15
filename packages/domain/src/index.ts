@@ -186,6 +186,8 @@ export * from './lobby/checkin';
 export * from './lobby/staff';
 export * from './lobby/purge';
 export * from './diner';
+// T-729 - one-time promo and complaint vouchers.
+export * from './vouchers';
 export * from './lobby/birthday';
 export * from './lobby/claims';
 export { LobbyRefusal, LOBBY_REFUSAL_CODES } from './lobby/refusal';

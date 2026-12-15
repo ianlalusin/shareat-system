@@ -288,6 +288,11 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('diner_join.reissued', 'order', 'normal', 'store', 'diner_join_codes', 'T-721'),
   // T-727: an ERP manager ended a live table code from the Table codes page (entity = the code row; payload: table, version, how many phones were signed out - never the code).
   def('diner_join.cleared', 'order', 'normal', 'store', 'diner_join_codes', 'T-727'),
+  // T-729: one-time vouchers. Entity = the voucher (the batch for an issue). Payloads carry ids, counts, reason and store - NEVER the code text.
+  def('voucher.issued', 'order', 'normal', 'org', 'voucher_batches', 'T-729'),
+  def('voucher.cancelled', 'order', 'normal', 'org', 'vouchers', 'T-729'),
+  def('voucher.redeemed', 'order', 'normal', 'store', 'vouchers', 'T-729'),
+  def('voucher.freed', 'order', 'normal', 'store', 'vouchers', 'T-729'),
   // T-727: the store's diner-app switch (entity = the pos_stores row; before/after the flag).
   def('diner_app.store_set', 'settings', 'normal', 'store', 'pos_stores', 'T-727'),
   // T-727: a diner app banner was added, edited (image, tap, link, order, on/off) or set inactive (entity = the banner row; payload: click, order, active - never the image bytes).
