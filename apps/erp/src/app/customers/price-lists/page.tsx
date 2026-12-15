@@ -5,7 +5,7 @@ import { listLists } from '../lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, CardGrid, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { PRICE_LIST_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -65,47 +65,52 @@ export default async function PriceListsPage({
       <FlashBanner flash={sp} />
 
       {lists.length > 0 ? (
-        <CardGrid min="sm">
-          {lists.map((l) => (
-            <div key={l.id} className="rounded-lg border border-neutral-200 px-4 py-4 dark:border-neutral-800">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Link
-                  href={`/customers/price-lists/${l.id}`}
-                  className="underline underline-offset-2"
-                >
-                  {l.name}
-                </Link>
-                {l.isDefault && <Badge tone="success" label="Default" />}
-              </div>
-              {l.description && (
-                <div className="text-xs text-neutral-500 dark:text-neutral-500">
-                  {l.description}
-                </div>
-              )}
-              {/* T-649: one list is the default. A confirm first: it changes what every customer with no list of their own is charged. */}
-              <form action={setDefaultPriceListAction} className="mt-2">
-                {l.isDefault ? (
-                  <ConfirmDestructive
-                    tier="confirm"
-                    quiet
-                    label="Stop being default"
-                    consequence={`${l.name} stops being the default. A customer with no list of their own then has rates typed on each order.`}
-                  />
-                ) : (
-                  <>
-                    <input type="hidden" name="priceListId" value={l.id} />
-                    <ConfirmDestructive
-                      tier="confirm"
-                      quiet
-                      label="Make default"
-                      consequence={`Make ${l.name} the default list? A customer with no list of their own is then priced from it.${lists.some((x) => x.isDefault) ? ' The current default stops being the default.' : ''}`}
-                    />
-                  </>
-                )}
-              </form>
-            </div>
-          ))}
-        </CardGrid>
+        <Table label="Price lists">
+          <thead>
+            <tr>
+              <Th>Price list</Th>
+              <Th>Description</Th>
+              <Th>Default</Th>
+              <Th>Actions</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {lists.map((l) => (
+              <LinkRow key={l.id}>
+                <Td className="font-medium">
+                  <RowLink href={`/customers/price-lists/${l.id}`}>{l.name}</RowLink>
+                </Td>
+                <Td className="text-xs text-muted">{l.description ?? ''}</Td>
+                <Td>{l.isDefault && <Badge tone="success" label="Default" />}</Td>
+                <Td>
+                  <RowAction>
+                    {/* T-649: one list is the default. A confirm first: it changes what every customer with no list of their own is charged. */}
+                    <form action={setDefaultPriceListAction}>
+                      {l.isDefault ? (
+                        <ConfirmDestructive
+                          tier="confirm"
+                          quiet
+                          label="Stop being default"
+                          consequence={`${l.name} stops being the default. A customer with no list of their own then has rates typed on each order.`}
+                        />
+                      ) : (
+                        <>
+                          <input type="hidden" name="priceListId" value={l.id} />
+                          <ConfirmDestructive
+                            tier="confirm"
+                            quiet
+                            label="Make default"
+                            consequence={`Make ${l.name} the default list? A customer with no list of their own is then priced from it.${lists.some((x) => x.isDefault) ? ' The current default stops being the default.' : ''}`}
+                          />
+                        </>
+                      )}
+                    </form>
+                  </RowAction>
+                </Td>
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
       ) : (
         <p className="text-sm text-neutral-500 dark:text-neutral-400">No price lists yet.</p>
       )}

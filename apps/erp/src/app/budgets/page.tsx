@@ -28,7 +28,7 @@ import { BUDGET_CAP_EDIT } from './typed-forms';
 import { accountLabel } from '@/lib/account-label';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { BUDGET_CAP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, Select, SwitchField } from '@/components/ui';
+import { Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, Input, NumTd, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Budgets — Shareat System' };
@@ -156,6 +156,16 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                 {inGroups(budgets, (b) => b.categoryGroup).map(([group, groupBudgets]) => (
                 <div key={group} className="space-y-2">
                 <h3 className="text-sm font-semibold text-neutral-600 dark:text-neutral-400">{GROUP_LABEL[group] ?? group}</h3>
+                <Table label={`Caps: ${GROUP_LABEL[group] ?? group}`}>
+                  <thead>
+                    <tr>
+                      <Th>Category</Th>
+                      <Th numeric>Spent</Th>
+                      <Th numeric>Cap</Th>
+                      <Th numeric>Left</Th>
+                      <Th>Used</Th>
+                    </tr>
+                  </thead>
                 {groupBudgets.map((b) => {
                   // T-371 C4/R4: the decisions are made on re-minted database values, never a float — `capped` on the
                   // brand, the amber threshold ("past 90%") as consumed × 10 > cap × 9 in exact centavos. `pct` is only
@@ -165,35 +175,31 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                   const nearCap = capped && toCentavos(money(b.consumed)) * 10n > toCentavos(cap) * 9n;
                   const pct = capped ? Math.min(100, (Number(b.consumed) / Number(b.amount)) * 100) : 0;
                   return (
-                    <div
-                      key={b.id}
-                      className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-                        <span className="font-medium">
+                    <tbody key={b.id}>
+                      <tr>
+                        <Td className="font-medium">
                           {b.categoryLabel}
-                          <span className="ml-2 text-xs font-normal text-neutral-500 dark:text-neutral-400">
+                          <span className="ml-2 text-xs font-normal text-muted">
                             {b.accountCode ? accountLabel(b.accountCode) : 'no account set'}
                           </span>
-                        </span>
-                        <span className="tabular-nums">
-                          {peso(b.consumed)} of {peso(b.amount)} ·{' '}
-                          <strong className={b.overBudget ? 'text-danger' : ''}>
-                            {peso(b.remaining)} left
-                          </strong>
-                        </span>
-                      </div>
-
-                      {/* ⚠️ The bar tops out at 100% while the FIGURE above goes negative. A bar
-                          that keeps growing off the row tells you less than a number that says
-                          −₱750, and the number is the thing anyone acts on. */}
-                      <div className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
-                        <div
-                          className={`h-full ${b.overBudget ? 'border border-danger bg-danger-surface' : nearCap ? 'bg-warning' : 'bg-success'}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-
+                        </Td>
+                        <NumTd>{peso(b.consumed)}</NumTd>
+                        <NumTd>{peso(b.amount)}</NumTd>
+                        <NumTd className={b.overBudget ? 'font-semibold text-danger' : 'font-semibold'}>{peso(b.remaining)}</NumTd>
+                        <Td className="min-w-24">
+                          {/* ⚠️ The bar tops out at 100% while the FIGURE goes negative. A bar
+                              that keeps growing off the row tells you less than a number that says
+                              −₱750, and the number is the thing anyone acts on. */}
+                          <div className="h-2 w-full overflow-hidden rounded bg-neutral-200 dark:bg-neutral-800">
+                            <div
+                              className={`h-full ${b.overBudget ? 'border border-danger bg-danger-surface' : nearCap ? 'bg-warning' : 'bg-success'}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </Td>
+                      </tr>
+                      <tr>
+                        <Td colSpan={5} className="space-y-2 !border-t-0 !pt-0">
                       {b.overBudget && (
                         <p className="text-xs text-danger">
                           Over by {peso((Number(b.consumed) - Number(b.amount)).toFixed(2))}. Nothing was
@@ -236,9 +242,12 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
                           </form>
                         </div>
                       </details>
-                    </div>
+                        </Td>
+                      </tr>
+                    </tbody>
                   );
                 })}
+                </Table>
                 </div>
                 ))}
               </div>
@@ -258,16 +267,27 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
               <div className="space-y-2">
                 {inGroups(uncapped, (c) => c.group).map(([group, rows]) => (
                   <DisclosureCard key={group} id={`nocap-${group}`} title={GROUP_LABEL[group] ?? group} action={null} meta={`${rows.length} without a cap`}>
-                    <div className="grid gap-2 md:grid-cols-2">
-                      {rows.map((c) => (
-                        <details key={c.id} className="rounded border border-neutral-200 px-2 dark:border-neutral-800">
-                          <summary className="flex min-h-11 cursor-pointer items-center text-sm">{c.label}</summary>
-                          <div className="pb-2">
-                            <CapForm storeId={storeId} periodKey={periodKey} categoryId={c.id} />
-                          </div>
-                        </details>
-                      ))}
-                    </div>
+                    <Table label={`Categories with no cap: ${GROUP_LABEL[group] ?? group}`}>
+                      <thead>
+                        <tr>
+                          <Th>Category (open to set a cap)</Th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((c) => (
+                          <tr key={c.id}>
+                            <Td>
+                              <details>
+                                <summary className="flex min-h-11 cursor-pointer items-center text-sm">{c.label}</summary>
+                                <div className="pb-2">
+                                  <CapForm storeId={storeId} periodKey={periodKey} categoryId={c.id} />
+                                </div>
+                              </details>
+                            </Td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
                   </DisclosureCard>
                 ))}
               </div>
