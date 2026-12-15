@@ -37,6 +37,7 @@ describe('T-723 shareat_diner on diner_order_requests (migration 0330)', () => {
     const [d] = await sql<{ d: string }[]>`select pg_get_viewdef('diner_session_pacing'::regclass) d`;
     expect(d!.d).toContain('app_current_org()');
     expect(d!.d).toContain("'open'");
+    expect(d!.d, 'pinned to the bound participant\'s own table').toContain('app.diner_participant');
     const cols = await sql<{ c: string }[]>`select column_name c from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_name = 'pos_stores' and column_name like 'refill%' order by 1`;
     expect(cols.map((r) => r.c)).toEqual(['refill_cooldown_seconds', 'refill_first_serving_minutes', 'refill_kitchen_minutes']);
   });

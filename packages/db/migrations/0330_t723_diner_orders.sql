@@ -102,12 +102,13 @@ REVOKE ALL ON FUNCTION "diner_order_requests_bump_state"() FROM PUBLIC;
 CREATE TRIGGER "diner_order_requests_bump_state_trg" AFTER INSERT ON "diner_order_requests" FOR EACH ROW EXECUTE FUNCTION "diner_order_requests_bump_state"();
 --> statement-breakpoint
 
--- The package and refill lines of an OPEN dine-in table, exactly what the staff pacing reads (posV2Repo.refillPacingFacts). A plain (owner) view filtered by the transaction's own org.
+-- The package and refill lines of an OPEN dine-in table, exactly what the staff pacing reads (posV2Repo.refillPacingFacts). A plain (owner) view filtered by the transaction's own org AND by the one table the bound participant (app.diner_participant) sits at: a phone cannot read another table's pacing.
 CREATE VIEW "diner_session_pacing" AS
 	SELECT l."org_id", l."store_id", l."session_id", l."kind", l."menu_item_id", l."qty", l."served_qty", l."cancelled_qty", l."added_at_device", l."served_at_device"
 	  FROM "table_session_lines" l
 	  JOIN "table_sessions" s ON s."store_id" = l."store_id" AND s."id" = l."session_id"
-	 WHERE s."status" = 'open' AND s."mode" = 'dine_in' AND l."kind" IN ('package', 'refill') AND l."cancelled_qty" < l."qty" AND l."org_id" = app_current_org();
+	 WHERE s."status" = 'open' AND s."mode" = 'dine_in' AND l."kind" IN ('package', 'refill') AND l."cancelled_qty" < l."qty" AND l."org_id" = app_current_org()
+		   AND l."session_id" = (SELECT p."session_id" FROM "diner_participants" p WHERE p."org_id" = app_current_org() AND p."id"::text = current_setting('app.diner_participant', true));
 --> statement-breakpoint
 GRANT SELECT ON "diner_session_pacing" TO "shareat_diner";
 --> statement-breakpoint

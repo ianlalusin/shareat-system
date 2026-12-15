@@ -55,6 +55,11 @@ export async function bindParticipant(tx: Tx, participantId: string): Promise<vo
   await tx.execute(sql`select set_config('app.diner_participant', ${participantId}, true)`);
 }
 
+/** Serialises this phone's sends: the transaction holds a lock keyed on the participant until it ends, so the waiting-limit and duplicate-meat checks that follow cannot both pass on a stale count. */
+export async function lockParticipant(tx: Tx, participantId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${participantId}, 0))`);
+}
+
 export async function getOwn(tx: Tx, orgId: string, id: string): Promise<OwnRequest | undefined> {
   const [r] = rowsOf(await tx.execute(sql`select ${OWN_COLUMNS} from diner_order_requests where org_id = ${orgId} and id = ${id}`));
   return r ? ownOf(r) : undefined;

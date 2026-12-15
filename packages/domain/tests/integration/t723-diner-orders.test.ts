@@ -83,6 +83,8 @@ const refused = async (p: Promise<unknown>): Promise<DinerRefusal> => {
   }
   throw new Error('expected a refusal');
 };
+/** Opens several connections first, so the concurrent sends of a race test really overlap instead of the first finishing while the second is still connecting. */
+const warmPool = () => Promise.all([1, 2, 3, 4, 5, 6].map(() => withDinerPrincipal(f.orgId, async (tx) => tx.execute('select pg_sleep(0.2)' as never))));
 const pork = () => ({ variantId: f.menu.pork.variantId, qty: 1 });
 const rice = () => ({ variantId: f.menu.refillRice.variantId, qty: 1 });
 const confirm = (requestId: string, actor = f.counter) => asOrg(f.orgId, (tx) => confirmDinerRequest(tx, actor, { storeId: f.storeId, pairingId: f.pairingId, requestId }));
@@ -351,9 +353,52 @@ describe('T-723 decline and expiry', () => {
     expect((await refused(send(s, { lines: [pork()] }))).userMessage).toMatch(/already have 2 orders waiting/);
     await setRule('customer.max_pending_requests', '5');
   });
+
+  it('✗ four sends at the same moment from one phone at limit-1: exactly one lands, the rest get the waiting sentence [kills: race between the pending count and the insert]', async () => {
+    const x = await openTable();
+    const s = await join(x.sessionId, x.code, 'a');
+    await setRule('customer.max_pending_requests', '2');
+    await send(s, { lines: [pork()] });
+    await warmPool();
+    const results = await Promise.allSettled([1, 2, 3, 4].map(() => send(s, { lines: [pork()] })));
+    const no = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(results.filter((r) => r.status === 'fulfilled'), 'exactly one lands').toHaveLength(1);
+    expect(no).toHaveLength(3);
+    expect((no[0]!.reason as DinerRefusal).userMessage).toMatch(/already have 2 orders waiting/);
+    expect((await sql`select 1 from diner_order_requests where participant_id = ${s.participantId} and status = 'pending'`).length, 'never more than the limit').toBe(2);
+    await setRule('customer.max_pending_requests', '5');
+  });
+
+  it('✗ four refills of the same meat at the same moment from one phone: one lands, the rest are "already waiting" [kills: race on the same-meat check]', async () => {
+    const x = await openTable({ package: true });
+    const s = await join(x.sessionId, x.code, 'a');
+    await setTimings(0, 1, 1);
+    await warmPool();
+    const results = await Promise.allSettled([1, 2, 3, 4].map(() => send(s, { kind: 'refill', lines: [rice()] })));
+    const no = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    expect(results.filter((r) => r.status === 'fulfilled'), 'exactly one lands').toHaveLength(1);
+    expect(no).toHaveLength(3);
+    expect((no[0]!.reason as DinerRefusal).userMessage).toMatch(/already waiting/);
+    expect((await sql`select 1 from diner_order_requests where participant_id = ${s.participantId} and kind = 'refill'`).length).toBe(1);
+  });
 });
 
 describe('T-723 who sees what (RLS and capabilities)', () => {
+  it('✗ the pacing view shows a phone only its OWN table: another table\'s package and refill lines are invisible [kills: diner_session_pacing filtered by org only]', async () => {
+    const a = await openTable({ package: true });
+    const b = await openTable({ package: true });
+    const pa = await join(a.sessionId, a.code, 'a');
+    const view = (bound: string, sessionId: string) =>
+      withDinerPrincipal(f.orgId, async (tx) => {
+        await tx.execute(`select set_config('app.diner_participant', '${bound}', true)` as never);
+        return ((await tx.execute(`select 1 from diner_session_pacing where session_id = '${sessionId}'` as never)) as unknown as unknown[]).length;
+      });
+    expect(await view(pa.participantId, a.sessionId), 'its own table').toBeGreaterThan(0);
+    expect(await view(pa.participantId, b.sessionId), 'another table in the same store').toBe(0);
+    const unbound = await withDinerPrincipal(f.orgId, async (tx) => ((await tx.execute('select 1 from diner_session_pacing' as never)) as unknown as unknown[]).length);
+    expect(unbound, 'no participant bound = nothing').toBe(0);
+  });
+
   it('✗ a phone reads only its own requests; another phone of the same table cannot see them [kills: RLS own participant]', async () => {
     const x = await openTable();
     const a = await join(x.sessionId, x.code, 'a');

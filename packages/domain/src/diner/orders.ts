@@ -136,6 +136,7 @@ const minutesSentence = (ms: number): string => `Your next refill can be asked i
  */
 export async function submitDinerRequest(tx: Tx, a: DinerAccess, input: DinerRequestInput): Promise<{ request: DinerRequestView; replay: boolean }> {
   await dinerOrdersRepo.bindParticipant(tx, a.participantId); // FIRST: the two restrictive policies read it
+  await dinerOrdersRepo.lockParticipant(tx, a.participantId); // one send per phone at a time: the pending count and the same-meat check below read rows a parallel send is about to write
   const who = await checkDinerParticipant(tx, a);
   let requestId: string;
   try {
