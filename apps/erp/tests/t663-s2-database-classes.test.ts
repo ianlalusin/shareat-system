@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '@shareat/core/logger';
 import { RefusalError } from '@shareat/db';
-import { actionErrorMessage, errorMessage } from '../src/lib/constraint-messages';
+import { ACTION_BUG_SENTENCE, actionErrorMessage, errorMessage } from '../src/lib/constraint-messages';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -63,6 +63,22 @@ describe('actionErrorMessage: the line every action catch ends in', () => {
     const err = new TypeError("Cannot read properties of undefined (reading 'x')");
     actionErrorMessage(err, 'serveLineAction');
     expect(spy).toHaveBeenCalledWith({ err }, 'serveLineAction failed');
+  });
+
+  it('a codeless bug shows the fixed sentence, never its own text, and is still logged [kills: raw TypeError/ReferenceError/plain Error text on screen]', () => {
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    expect(ACTION_BUG_SENTENCE).toBe('Something went wrong on our side. Tell your manager.');
+    for (const err of [new TypeError("Cannot read properties of undefined (reading 'x')"), new ReferenceError('foo is not defined'), new Error('select * from secret_table')]) {
+      expect(actionErrorMessage(err, 'serveLineAction')).toBe(ACTION_BUG_SENTENCE);
+      expect(spy).toHaveBeenLastCalledWith({ err }, 'serveLineAction failed');
+    }
+    expect(spy).toHaveBeenCalledTimes(3);
+  });
+
+  it('a permission refusal keeps its own text, not the bug sentence [kills: Authorization/Authentication masked]', () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const denied = Object.assign(new Error('You may not do that.'), { name: 'AuthorizationError' });
+    expect(actionErrorMessage(denied, 'serveLineAction')).toBe('You may not do that.');
   });
 
   it('a refusal is the domain\'s own sentence and is NOT logged as an error', () => {

@@ -440,16 +440,22 @@ export function errorMessage(err: unknown): string {
   return databaseClassMessage((err as { code: string }).code) ?? DATABASE_ERROR_FALLBACK;
 }
 
+export const ACTION_BUG_SENTENCE = 'Something went wrong on our side. Tell your manager.';
+
 /**
  * T-663 R4/R5 - the one line every Server Action's `catch` ends in: `return { ok: false, error: actionErrorMessage(err, 'saveThingAction') }`.
  * A Next redirect / notFound thrown inside the `try` (an expired session) passes straight through; an error that is neither a refusal nor a database error (a bug, a crash)
- * is logged with the action's name first, because `errorMessage` shows its text but logs nothing for it. Database errors are logged inside `errorMessage` already.
+ * is logged with the action's name first and answers `ACTION_BUG_SENTENCE`, never its own text. Database errors are logged inside `errorMessage` already.
  */
 export function actionErrorMessage(err: unknown, action: string): string {
   rethrowNextControlFlow(err);
   // An AuthorizationError / AuthenticationError with no sentence of its own is an ordinary refusal, not a fault: not logged as an error.
   const refusal = err instanceof Error && (err.name === 'AuthorizationError' || err.name === 'AuthenticationError');
-  if (!isPresentable(err) && !hasStringCode(err) && !refusal) logger.error({ err }, `${action} failed`);
+  // Ian 16 Dec: a codeless error that is not a refusal (TypeError, ReferenceError, a plain Error) is a bug; its message is never shown, only logged.
+  if (!isPresentable(err) && !hasStringCode(err) && !refusal) {
+    logger.error({ err }, `${action} failed`);
+    return ACTION_BUG_SENTENCE;
+  }
   return errorMessage(err);
 }
 
