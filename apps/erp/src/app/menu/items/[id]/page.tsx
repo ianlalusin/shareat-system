@@ -89,7 +89,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
   return (
     <Page view="detail" sectioned density="table" className="space-y-4">
       <PageHeader title={item.name} description={<>
-            {`${TYPE_LABEL[item.itemType] ?? item.itemType} in ${data.category?.name ?? 'no category'}. ${item.description ?? ''}`}
+            {`${TYPE_LABEL[item.itemType] ?? item.itemType}${item.itemType === 'a_la_carte' ? ` in ${data.category?.name ?? 'no category'}` : ''}. ${item.description ?? ''}`}
           </>} actions={
         <div className="flex flex-wrap items-center gap-4 text-sm">
           <Badge status={item.status} />
@@ -114,7 +114,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
         <section className="space-y-4 rounded-[14px] border border-surface-border p-4">
           <h2 className="text-lg font-semibold">Item details</h2>
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
-            {item.status === 'active' ? `Position ${data.position.at} of ${data.position.of} in ${data.category?.name ?? 'its category'} ·` : 'A retired item has no place in the order ·'}
+            {item.status === 'active' ? `Position ${data.position.at} of ${data.position.of}${item.itemType === 'a_la_carte' ? ` in ${data.category?.name ?? 'its category'}` : ''} ·` : 'A retired item has no place in the order ·'}
             <Link href={`/menu/arrange?category=${item.categoryId}&menuItem=${item.id}`} className={NAV_LINK}>
               Arrange order
             </Link>
@@ -123,7 +123,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
             summary={[
               { label: 'Name', value: item.name },
               { label: 'Description', value: item.description },
-              { label: 'Category', value: data.categories.find((c) => c.id === item.categoryId)?.name },
+              ...(item.itemType === 'a_la_carte' ? [{ label: 'Category', value: data.category?.name }] : []),
               { label: 'Status', value: item.status === 'active' ? 'Active' : 'Retired' },
               ...(item.itemType === 'refill' ? [{ label: 'Refill', value: item.refillIsSide ? 'Other refill (keeps a quantity)' : 'Meat (one per request)' }] : []),
             ]}
@@ -135,17 +135,20 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               <Field label="Description" className="text-sm">
                 <Input name="description" defaultValue={item.description ?? ''} className="w-full" />
               </Field>
-              <Field label="Category" className="text-sm">
-                <Select name="categoryId" defaultValue={item.categoryId} className="w-full">
-                  {data.categories
-                    .filter((c) => c.status === 'active' || c.id === item.categoryId)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </Select>
-              </Field>
+              {item.itemType === 'a_la_carte' && (
+                <Field label="Category" className="text-sm">
+                  <Select name="categoryId" defaultValue={item.categoryId} className="w-full">
+                    {/* The item's current category is always an option, even a hidden built-in one, so saving another field never moves the item. */}
+                    {[...(data.category && !data.categories.some((c) => c.id === data.category!.id) ? [data.category] : []), ...data.categories]
+                      .filter((c) => c.status === 'active' || c.id === item.categoryId)
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+              )}
               <Field label="Status" className="text-sm">
                 <Select name="status" defaultValue={item.status} className="w-full">
                   <option value="active">Active</option>

@@ -79,7 +79,9 @@ export async function createItemAction(fd: FormData): Promise<void> {
   const actor = await requireActor(PATH);
   let created: { id: string };
   try {
-    const categoryId = requireId(fd, 'categoryId', 'Choose a category for the item.');
+    // A package or refill is filed under its built-in category by the domain; only an a la carte item picks one.
+    const itemType = str(fd, 'itemType') as MenuItemType;
+    const categoryId = itemType === 'a_la_carte' ? requireId(fd, 'categoryId', 'Choose a category for the item.') : undefined;
     const description = opt(fd, 'description');
     created = await withOrgPrincipal(actor.orgId, async (tx) => {
       // T-440 S9 (iii): `createMenuItem` also runs on a request's approval, so the field check stays here, and runs only for a caller
@@ -87,7 +89,7 @@ export async function createItemAction(fd: FormData): Promise<void> {
       if (await can(tx, actor, 'add_menu_item', {})) assertFieldRules(MENU_ITEM_ADD_RULES, fd);
       return createMenuItem(
         actor,
-        { categoryId, name: str(fd, 'name'), itemType: str(fd, 'itemType') as MenuItemType, ...(description !== undefined ? { description } : {}) },
+        { ...(categoryId ? { categoryId } : {}), name: str(fd, 'name'), itemType, ...(description !== undefined ? { description } : {}) },
         tx,
       );
     });

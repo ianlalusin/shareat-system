@@ -16,6 +16,7 @@ import { audit, changedFields, inTx, requireName } from './shared';
 import { MENU_ORDER_STEP } from './order';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { MENU_CATEGORY_RULES, MENU_VARIANT_RULES } from '../field-rules/menu';
+import { BUILT_IN_NAME_REFUSAL, builtInCategoryKind, ensureBuiltInCategory } from './built-in-categories';
 
 const text = (raw: unknown) => (typeof raw === 'string' ? raw.trim() : '');
 
@@ -33,6 +34,7 @@ export async function createMenuCategory(actor: Actor, input: CreateMenuCategory
     await authorize(trx, actor, 'manage_menu', {});
     assertFieldRules(MENU_CATEGORY_RULES, { name: input.name });
     const name = requireName(input.name, 'createMenuCategory', 'A category');
+    if (builtInCategoryKind(name)) throw refuse(`createMenuCategory: "${name}" is a built-in category name.`, BUILT_IN_NAME_REFUSAL(name));
     if (await menuRepo.findCategoryByName(trx, actor.orgId, name)) {
       throw refuse(`createMenuCategory: a category named "${name}" exists.`, `There is already a category called "${name}".`);
     }
@@ -62,6 +64,12 @@ export async function editMenuCategory(actor: Actor, input: EditMenuCategoryInpu
     await authorize(trx, actor, 'manage_menu', {});
     const row = await requireCategory(trx, actor, input.id);
     const name = input.name === undefined ? undefined : requireName(input.name, 'editMenuCategory', 'A category');
+    // A built-in is never renamed or retired; nothing else is renamed into one.
+    const renames = name !== undefined && name.toLowerCase() !== row.name.toLowerCase();
+    if (builtInCategoryKind(row.name) && (renames || input.status === 'retired')) {
+      throw refuse(`editMenuCategory: "${row.name}" is a built-in category.`, `"${row.name}" is a built-in group, so it cannot be renamed or retired.`);
+    }
+    if (renames && builtInCategoryKind(name)) throw refuse(`editMenuCategory: "${name}" is a built-in category name.`, BUILT_IN_NAME_REFUSAL(name));
     if (name !== undefined && name.toLowerCase() !== row.name.toLowerCase()) {
       const same = await menuRepo.findCategoryByName(trx, actor.orgId, name);
       if (same && same.id !== row.id) {
@@ -97,7 +105,8 @@ async function requireCategory(trx: Tx, actor: Actor, id: string) {
 // Items (R1, R2)
 // -------------------------------------------------------------------------------------------------------------------
 export interface CreateMenuItemInput {
-  categoryId: string;
+  /** A la carte only (required there). A package or refill goes to its built-in category, chosen by the server; a value sent for one is ignored. */
+  categoryId?: string;
   name: string;
   description?: string | null;
   itemType: MenuItemType;
@@ -133,6 +142,21 @@ function requireSideIsRefill(itemType: MenuItemType, refillIsSide: boolean, rawL
   }
 }
 
+/** A package or refill sits in its built-in category (made on first use); an a la carte item needs a real, non-built-in category. */
+async function categoryForNewItem(trx: Tx, actor: Actor, itemType: MenuItemType, chosen: string | undefined): Promise<string> {
+  if (itemType !== 'a_la_carte') return (await ensureBuiltInCategory(trx, actor, itemType)).id;
+  if (!chosen) throw refuse('createMenuItem: an a la carte item needs a category.', 'Choose a category for the item.');
+  return (await requireALaCarteCategory(trx, actor, chosen)).id;
+}
+
+async function requireALaCarteCategory(trx: Tx, actor: Actor, id: string) {
+  const row = await requireCategory(trx, actor, id);
+  if (builtInCategoryKind(row.name)) {
+    throw refuse(`menu: "${row.name}" is a built-in category.`, `"${row.name}" is for packages and refills only. Choose another category for an a la carte item.`);
+  }
+  return row;
+}
+
 /** Creates the item AND its default variant (unlabelled, active) in the caller's transaction. One audit row, naming both. */
 export async function createMenuItem(actor: Actor, input: CreateMenuItemInput, tx?: Tx): Promise<{ id: string; defaultVariantId: string }> {
   return inTx(tx, actor.orgId, async (trx) => {
@@ -143,13 +167,13 @@ export async function createMenuItem(actor: Actor, input: CreateMenuItemInput, t
     const soldInPackageSession = input.soldInPackageSession ?? false;
     requireRefillNotSold(itemType, soldALaCarte, soldInPackageSession, 'createMenuItem');
     requireSideIsRefill(itemType, input.refillIsSide ?? false, 'createMenuItem');
-    await requireCategory(trx, actor, input.categoryId);
+    const categoryId = await categoryForNewItem(trx, actor, itemType, input.categoryId);
     if (await menuRepo.findItemByTypeAndName(trx, actor.orgId, itemType, name)) {
       throw refuse(`createMenuItem: a ${itemType} item named "${name}" exists.`, `There is already an item called "${name}" of that type.`);
     }
     const item = await menuRepo.insertItem(trx, {
       orgId: actor.orgId,
-      categoryId: input.categoryId,
+      categoryId,
       name,
       description: text(input.description) || null,
       itemType,
@@ -157,7 +181,7 @@ export async function createMenuItem(actor: Actor, input: CreateMenuItemInput, t
       soldInPackageSession,
       dinerOrderable: input.dinerOrderable ?? true,
       refillIsSide: input.refillIsSide ?? false,
-      sortOrder: input.sortOrder ?? (await menuRepo.nextSortOrder(trx, { kind: 'items', orgId: actor.orgId, categoryId: input.categoryId }, MENU_ORDER_STEP)),
+      sortOrder: input.sortOrder ?? (await menuRepo.nextSortOrder(trx, { kind: 'items', orgId: actor.orgId, categoryId }, MENU_ORDER_STEP)),
       createdBy: actor.personId,
     });
     const variant = await menuRepo.insertVariant(trx, {
@@ -219,7 +243,14 @@ export async function editMenuItem(actor: Actor, input: EditMenuItemInput, tx?: 
       'editMenuItem',
     );
     requireSideIsRefill(patch.itemType ?? row.itemType, patch.refillIsSide ?? row.refillIsSide, 'editMenuItem');
-    if (patch.categoryId) await requireCategory(trx, actor, patch.categoryId);
+    const type = patch.itemType ?? row.itemType;
+    if (patch.categoryId || patch.itemType) {
+      const target = await requireCategory(trx, actor, patch.categoryId ?? row.categoryId);
+      if (type === 'a_la_carte') await requireALaCarteCategory(trx, actor, target.id);
+      else if (patch.categoryId && builtInCategoryKind(target.name) !== type) {
+        throw refuse(`editMenuItem: a ${type} stays in its own built-in category.`, 'A package or refill stays in its own built-in group; it cannot be moved to a category.');
+      }
+    }
     if (patch.name !== undefined || patch.itemType !== undefined) {
       const same = await menuRepo.findItemByTypeAndName(trx, actor.orgId, patch.itemType ?? row.itemType, patch.name ?? row.name);
       if (same && same.id !== row.id) {

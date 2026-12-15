@@ -89,6 +89,8 @@ function actionShapedExports(): Map<string, string> {
  * off the same day** by T-226, and the stale-exemption rule below is what forced their rows out.
  */
 const EXEMPT: Record<string, string> = {
+  ensureBuiltInCategory:
+    'INTERNAL — Ian 15 Dec (PR #510): `createMenuItem` (packages/domain/src/menu/catalog.ts) calls it to file a package or refill under its built-in category in the same transaction; the + Item screen and the v1 replay call `createMenuItem`. Not in the domain barrel.',
   resolveWastagesBySettlement:
     'INTERNAL — T-716: `approveDay` (packages/domain/src/settlement-intake/approve.ts) calls it right after the day is booked, in the same transaction; the settlement review screen (/channel-settlements/review) calls `approveDay`. Deliberately not in the domain barrel, so no screen can mark a wastage paid by the platform (guard: tests/unit/t716-platform-paid-only-by-settlement.test.ts).',
   resolveLateWastage:

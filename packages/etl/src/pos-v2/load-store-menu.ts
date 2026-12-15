@@ -131,9 +131,10 @@ export async function applyMenuPlan(sp: Tx, actor: Actor, storeId: string, plan:
       same();
       return { itemId: have.id, variantId: def.id };
     }
-    const cat = await ensureCategory(category);
-    if (!cat) { report.skipped.push(`${name} (its category could not be made)`); return undefined; }
-    const r = await step(name, (t) => createMenuItem(actor, { categoryId: cat, name, itemType: type, sortOrder, ...flags }, t));
+    // A package or refill goes to its built-in category, which the domain picks (and makes on first use); only an a la carte item needs one here.
+    const cat = type === 'a_la_carte' ? await ensureCategory(category) : undefined;
+    if (type === 'a_la_carte' && !cat) { report.skipped.push(`${name} (its category could not be made)`); return undefined; }
+    const r = await step(name, (t) => createMenuItem(actor, { ...(cat ? { categoryId: cat } : {}), name, itemType: type, sortOrder, ...flags }, t));
     if (!r) return undefined;
     made(part, name);
     return { itemId: r.id, variantId: r.defaultVariantId };

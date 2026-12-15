@@ -84,7 +84,7 @@ export async function withdrawMenuItemRequest(actor: Actor, input: { id: string 
 /** Creates the item (with its default variant) via `createMenuItem` and resolves the request, in one transaction. */
 export async function approveMenuItemRequest(
   actor: Actor,
-  input: { id: string; categoryId: string },
+  input: { id: string; categoryId?: string },
   tx?: Tx,
 ): Promise<{ itemId: string }> {
   return inTx(tx, actor.orgId, async (trx) => {

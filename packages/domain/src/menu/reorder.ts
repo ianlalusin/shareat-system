@@ -14,12 +14,14 @@ import { menuRepo, type Tx } from '@shareat/db';
 import { gone, refuse } from '../shared/refusal';
 import { MENU_ORDER_STEP } from './order';
 import { audit, inTx } from './shared';
+import { builtInCategoryKind } from './built-in-categories';
 
 const STALE = 'The list changed since you opened it. Reload and try again.';
 
 /** Checks the ids are exactly the list, writes 10, 20, 30... Returns the id order before, or null when nothing changed (nothing to audit). */
 async function reorder(trx: Tx, list: menuRepo.OrderList, ids: readonly string[], what: string): Promise<string[] | null> {
-  const rows = await menuRepo.orderedRows(trx, list, true);
+  // The built-in categories (packages, refills, flavours) are not the owner's to arrange: they are not part of the category list.
+  const rows = (await menuRepo.orderedRows(trx, list, true)).filter((r) => list.kind !== 'categories' || !builtInCategoryKind(r.label));
   const wanted = new Set(Array.isArray(ids) ? ids : []);
   if (!Array.isArray(ids) || wanted.size !== ids.length || ids.length !== rows.length || !rows.every((r) => wanted.has(r.id))) {
     throw refuse(`${what}: the ids are not exactly the ${rows.length} active rows of this list.`, STALE);

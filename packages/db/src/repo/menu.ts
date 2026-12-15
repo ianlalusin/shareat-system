@@ -140,6 +140,11 @@ export async function findCategoryByName(tx: Tx, orgId: string, name: string): P
   return row;
 }
 
+/** Every category of the org, any status (the built-in lookup reads names). */
+export async function listCategoriesOfOrg(tx: Tx, orgId: string): Promise<MenuCategoryRow[]> {
+  return tx.select().from(menuCategories).where(eq(menuCategories.orgId, orgId));
+}
+
 export async function insertCategory(
   tx: Tx,
   input: { orgId: string; name: string; parentId?: string | null; sortOrder?: number; createdBy: string },

@@ -156,15 +156,17 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                 {matches.length > 0 && <p className="text-sm">{`Looks like: ${matches.map((m) => m.name).join(', ')}`}</p>}
                 <div className="grid gap-4 md:grid-cols-3">
                   <form action={approveItemRequestAction} className="space-y-2">
-                    <Field label="Category for the new item" className="text-sm">
-                      <Select name="categoryId" defaultValue={q.categoryId ?? activeCategories[0]?.id} className="w-full">
-                        {activeCategories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
+                    {q.itemType === 'a_la_carte' && (
+                      <Field label="Category for the new item" className="text-sm">
+                        <Select name="categoryId" defaultValue={q.categoryId ?? activeCategories[0]?.id} className="w-full">
+                          {activeCategories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </Select>
+                      </Field>
+                    )}
                     <Button type="submit" name="id" value={q.id} variant="primary">
                       Approve
                     </Button>
