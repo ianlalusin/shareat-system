@@ -1,0 +1,75 @@
+/**
+ * T-663 R7 + R4/R5: the database error CLASSES a person can act on, and the one line every Server Action's catch ends in.
+ * Each case names the mutant it kills.
+ */
+import { redirect } from 'next/navigation';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { logger } from '@shareat/core/logger';
+import { RefusalError } from '@shareat/db';
+import { actionErrorMessage, errorMessage } from '../src/lib/constraint-messages';
+
+afterEach(() => vi.restoreAllMocks());
+
+const FALLBACK = 'The database refused that change for a reason this screen cannot show. The detail is in the server log.';
+const dbError = (code: string, raw = 'raw driver text select * from secret') => Object.assign(new Error(raw), { code });
+
+describe('R7: one row per database error class', () => {
+  const ROWS: Array<[string, string]> = [
+    ['40001', 'Someone else changed this at the same moment. Try again.'],
+    ['40P01', 'Someone else changed this at the same moment. Try again.'],
+    ['57014', 'That took too long and was stopped. Try again; if it keeps happening, tell a manager.'],
+    ['08000', 'The server lost its database connection. Try again in a minute.'],
+    ['08006', 'The server lost its database connection. Try again in a minute.'],
+    ['57P01', 'The server lost its database connection. Try again in a minute.'],
+    ['57P02', 'The server lost its database connection. Try again in a minute.'],
+    ['57P03', 'The server lost its database connection. Try again in a minute.'],
+    ['42501', 'You are not allowed to change that here.'],
+  ];
+  for (const [code, sentence] of ROWS) {
+    it(`${code} is its own sentence, and the raw text is still logged [kills: ${code} falls through to the generic fallback]`, () => {
+      const spy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+      expect(errorMessage(dbError(code))).toBe(sentence);
+      expect(spy).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it('any other database code keeps the generic fallback', () => {
+    vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    for (const code of ['22P02', '42P01', '23502', '57000', '09000']) expect(errorMessage(dbError(code))).toBe(FALLBACK);
+  });
+
+  it('a mapped refusal and a P0001 sentence still win over the classes (steps 1-3 unchanged)', () => {
+    expect(errorMessage(Object.assign(new Error('cash request x is not approved'), { code: 'P0001' }))).toBe('cash request x is not approved');
+  });
+});
+
+describe('actionErrorMessage: the line every action catch ends in', () => {
+  it('a redirect (an expired session) passes straight through, never becomes a sentence [kills: a redirect shown as an error]', () => {
+    let redirected: unknown;
+    try {
+      redirect('/sign-in');
+    } catch (e) {
+      redirected = e;
+    }
+    expect(() => actionErrorMessage(redirected, 'someAction')).toThrow(redirected as Error);
+  });
+
+  it('a crash that is neither a refusal nor a database error is logged with the action name first', () => {
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const err = new TypeError("Cannot read properties of undefined (reading 'x')");
+    actionErrorMessage(err, 'serveLineAction');
+    expect(spy).toHaveBeenCalledWith({ err }, 'serveLineAction failed');
+  });
+
+  it('a refusal is the domain\'s own sentence and is NOT logged as an error', () => {
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    expect(actionErrorMessage(new RefusalError('x', 'That line was cancelled.'), 'serveLineAction')).toBe('That line was cancelled.');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('a database error is logged once (by errorMessage), not twice', () => {
+    const spy = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    expect(actionErrorMessage(dbError('40001'), 'serveLineAction')).toBe('Someone else changed this at the same moment. Try again.');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

@@ -97,8 +97,9 @@ export async function draftReplyForConversation(run: TxRunner, orgId: string, co
   const giveUp = async (reason: 'unavailable' | 'empty'): Promise<SocialDraftOutcome> => {
     try {
       await run((tx) => socialRepo.setDraftState(tx, orgId, ready.claimedId, 'failed'));
-    } catch {
+    } catch (err) {
       // the state stays 'drafting': nothing else reads it but the claim, which is what stops a second draft
+      logger.error({ err }, 'social drafter: could not mark the draft failed');
     }
     return { drafted: false, reason };
   };

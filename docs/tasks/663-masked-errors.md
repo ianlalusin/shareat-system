@@ -125,3 +125,12 @@ WalletChecks, Reservations, Lobby `act`, ClaimDialog, BirthdayPrompt (2), `seat.
 TickTable (own `offlineOrFailedSentence`), UploadForm, EmailSignInForm + TerminalSignInForm ("Could not reach the server"), EditDialog + InlineCell ("That did not save"), AskErpLauncher ("check the connection"), ReceiptTable reprint. After: 0.
 Left alone on purpose (not a catch after an action, or true by an `online` flag): `line-approval.ts` APPROVAL_UNREACHABLE (a fetch wrapper that never throws, says "could not reach the server"), Lobby/Orders/PaymentPanel
 `e.message` catches around local event builders, TemplateEditor ("This could not be saved"), and every `*_NEEDS_INTERNET` / `*_OFFLINE` constant shown from an `online` flag.
+
+## Build notes (S2, builder, 16 Dec)
+- R4: the five `pos/**/actions.ts` files (35 exports) now put the store lookup and the pairing read INSIDE the `try`, and end in `catch (err) { return { ok: false, error: actionErrorMessage(err, '<name>') } }`
+  (Lobby's 16 exports through `atStore`, Table code through `run`; the guard follows a call to a file-local wrapper). `actionErrorMessage` (constraint-messages.ts) re-throws a Next redirect, logs
+  `<name> failed` for an error that is neither a refusal nor a database error, then `errorMessage`. `requireActor` stays outside: it redirects, nothing to catch.
+- R5: logged (were silent): ap/index.ts, commissary/catalogue.ts, social/drafter.ts, social/channels.ts (R8), and the ReceiptTable client reprint. Allow-list (5, reasons in the guard): privacy.ts, v1-feed.ts, snapshot.ts,
+  grab-payouts.ts, etl/run.ts. Baseline 4 left (platform probes in scripts: purge.ts x2 chmod, master-data/sheets.ts x2). The other `app/**/actions.ts` scan is a ratchet at 3 (actions with no `catch` at all).
+- R7: table in `constraint-messages.ts` `databaseClassMessage`, one test row per code in `apps/erp/tests/t663-s2-database-classes.test.ts`.
+- R8: `openWebhookSecrets` returns `{ secrets, unreadable }` + warn log (channel id only); `receiveWebhook` records `secret_unreadable`; the T-664 panel text is "This page's saved secret cannot be read. Reconnect the page."

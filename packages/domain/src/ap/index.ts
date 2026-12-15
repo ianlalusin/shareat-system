@@ -853,8 +853,8 @@ export async function verifyInvoice(
         let particulars = 'a draft expense';
         try {
           particulars = (await expensesRepo.getExpenseById(trx, actor.orgId, d.id))?.particulars ?? particulars;
-        } catch {
-          // keep the generic name
+        } catch (err) {
+          logger.warn({ err }, 'ap: could not read the draft expense name for the refusal sentence; the generic name is used');
         }
         const framed =
           typeof innerUserMessage === 'string' && innerUserMessage.trim() !== ''

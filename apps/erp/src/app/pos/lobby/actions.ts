@@ -12,7 +12,7 @@ import { refuse, type Tx } from '@shareat/db';
 import { acceptBirthday, approveClaim, approvedClaimsForSession, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
-import { errorMessage } from '@/lib/constraint-messages';
+import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
 import { BAD_BIRTHDAY, BAD_BIRTHDAY_REASON, BIRTHDAY_DECLINE_PRESETS, strictIso, type BirthdayView } from '../_lobby/birthday';
@@ -39,18 +39,18 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /** The one shape of every action: who is signed in, which store this tablet works at, then the domain call; a refusal becomes `{ ok: false, error }`. */
 async function atStore<T extends object>(input: unknown, run: (tx: Tx, actor: Actor, storeId: string) => Promise<T>, needsPairing = false): Promise<LobbyResult<T>> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, isRecord(input) ? input.storeId : undefined);
-  if ('error' in store) return { ok: false, error: store.error };
-  if (needsPairing) {
-    const pairing = await tabletPairing();
-    if (!pairing || pairing.orgId !== actor.orgId || pairing.storeId.toLowerCase() !== store.storeId) return { ok: false, error: NOT_PAIRED };
-  }
   try {
+    const store = await actionStore(actor, isRecord(input) ? input.storeId : undefined);
+    if ('error' in store) return { ok: false, error: store.error };
+    if (needsPairing) {
+      const pairing = await tabletPairing();
+      if (!pairing || pairing.orgId !== actor.orgId || pairing.storeId.toLowerCase() !== store.storeId) return { ok: false, error: NOT_PAIRED };
+    }
     return { ok: true, ...(await withOrgPrincipal(actor.orgId, (tx) => run(tx, actor, store.storeId))) };
   } catch (err) {
     const code = (err as { code?: unknown } | null)?.code;
     // The birthday request or discount claim is closed, or not this store's: a later try cannot succeed (the tablet drops its report). Anything else may be a passing fault.
-    return { ok: false, error: errorMessage(err), ...(code === 'LOBBY_BIRTHDAY_CLOSED' || code === 'LOBBY_CLAIM_CLOSED' || code === 'LOBBY_NOT_FOUND' ? { final: true as const } : {}) };
+    return { ok: false, error: actionErrorMessage(err, 'atStore'), ...(code === 'LOBBY_BIRTHDAY_CLOSED' || code === 'LOBBY_CLAIM_CLOSED' || code === 'LOBBY_NOT_FOUND' ? { final: true as const } : {}) };
   }
 }
 
