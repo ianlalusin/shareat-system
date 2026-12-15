@@ -44,6 +44,6 @@ describe('T-678 fix L8 - any staff member can open their OWN salary advances', (
 describe('T-678 fix UI - the store-limits button says what it does', () => {
   it('"Save limits", with its words kept (icon={null}), not an icon-only Save', () => {
     const page = src('app/salary-advances/page.tsx');
-    expect(page).toMatch(/icon=\{null\}>\s*Save limits\s*<\/Button>/);
+    expect(page).toMatch(/icon=\{null\}>\s*Save limits\s*<\/SubmitButton>/);
   });
 });

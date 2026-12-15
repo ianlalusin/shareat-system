@@ -5,6 +5,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash, type FlashFields } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckAllButtons, CheckedForm, EditableRecord } from '@/components/forms';
@@ -16,7 +17,7 @@ import {
   MENU_VARIANT_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Banner, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th } from '@/components/ui';
 import {
   addOptionValueAction,
   addVariantAction,
@@ -218,9 +219,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
             </FormModal>
@@ -303,9 +304,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                     </details>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </DialogActions>
                 </CheckedForm>
                 </FormModal>
@@ -336,9 +337,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                       <Checkbox key={r.id} name="refillItemIds" value={r.id} defaultChecked={ticked.has(r.id)} label={r.name} />
                     ))}
                     <CheckAllButtons name="refillItemIds" subject={`refills for ${v.label ?? 'Default'}`} />
-                    <Button type="submit" variant="secondary" icon={null}>
+                    <SubmitButton variant="secondary" icon={null}>
                       Save
-                    </Button>
+                    </SubmitButton>
                   </form>
                 )}
               </div>
@@ -505,9 +506,9 @@ function FlavourCard({
           <p className="text-sm text-muted">
             {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
           </p>
-          <Button type="submit" variant="secondary" icon={null}>
+          <SubmitButton variant="secondary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </form>
       )}
     </div>
@@ -549,9 +550,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </form>
           </FormModal>
@@ -579,9 +580,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -601,9 +602,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               <form action={unlinkOptionGroupAction}>
                 <input type="hidden" name="menuItemId" value={itemId} />
                 <input type="hidden" name="linkId" value={g.linkId} />
-                <Button type="submit" variant="ghost" aria-label={`Detach ${g.group.name} from this item`}>
+                <SubmitButton variant="ghost" aria-label={`Detach ${g.group.name} from this item`}>
                   Clear
-                </Button>
+                </SubmitButton>
               </form>
             )}
           </div>
@@ -618,9 +619,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                       <input type="hidden" name="menuItemId" value={itemId} />
                       <input type="hidden" name="id" value={v.id} />
                       <input type="hidden" name="status" value={v.status === 'active' ? 'retired' : 'active'} />
-                      <Button type="submit" variant="ghost" aria-label={`${v.status === 'active' ? 'Retire' : 'Restore'} ${v.name}`}>
+                      <SubmitButton variant="ghost" aria-label={`${v.status === 'active' ? 'Retire' : 'Restore'} ${v.name}`}>
                         {v.status === 'active' ? 'Retire' : 'Restore'}
-                      </Button>
+                      </SubmitButton>
                     </form>
                   )}
                 </div>
@@ -667,9 +668,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                     </Field>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </DialogActions>
                 </CheckedForm>
               </FormModal>

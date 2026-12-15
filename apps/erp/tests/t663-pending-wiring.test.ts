@@ -1,0 +1,173 @@
+/**
+ * T-663 R9 - every control that runs a server action shows it is working at once and cannot be pressed twice.
+ *
+ * The kit's one pending pattern is `SubmitButton` (`useFormStatus`: disabled, spinner, "Saving…" until the action answers).
+ * `ConfirmDestructive` and `Switch` carry it too. This guard scans the source, in three parts:
+ *
+ *   1. a `<Button type="submit">` inside a `<form action={fn}>` / `<CheckedForm action={fn}>` is refused (it would sit idle while the
+ *      action runs) unless it is on the named list below.
+ *   2. every such action form must hold a pending-wired control (`SubmitButton`, `ConfirmDestructive`, `Switch`) or be on a named list.
+ *   3. a client file that awaits a `*Action(` must bind a busy flag to `disabled` / `busy`, or be on a named list whose reason is
+ *      itself checked in the file that holds the pending state.
+ *
+ * Forms with `onSubmit` (the client forms) and GET filter forms (`action="/path"`) are not action forms: the first need their own
+ * busy flag (part 3 reads that), the second only navigate.
+ */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+
+const SRC = join(__dirname, '..', 'src');
+
+function tsxFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) tsxFiles(p, out);
+    else if (p.endsWith('.tsx') && !p.endsWith('.test.tsx')) out.push(p);
+  }
+  return out;
+}
+const rel = (f: string) => relative(SRC, f).split(sep).join('/');
+const line = (s: string, i: number) => s.slice(0, i).split('\n').length;
+
+const OPEN_ATTR = String.raw`(?:[^>=]|=>|=(?:"[^"]*"|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}))*`;
+export const SUBMIT_BUTTON = new RegExp(String.raw`<Button\b${OPEN_ATTR}type="submit"`);
+
+/** The body of every `<form action={...}>` / `<CheckedForm action={...}>` (a function action, no onSubmit), with its starting line. */
+export function actionForms(source: string): { line: number; body: string }[] {
+  const out: { line: number; body: string }[] = [];
+  const re = /<(?:form|CheckedForm)\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source))) {
+    let depth = 0;
+    let k = m.index;
+    for (; k < source.length; k++) {
+      const c = source[k]!;
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '>' && depth === 0) break;
+    }
+    const open = source.slice(m.index, k + 1);
+    if (!/\baction=\{/.test(open) || /\bonSubmit=/.test(open)) continue;
+    const tag = /^<(\w+)/.exec(open)![1]!;
+    const end = source.indexOf(`</${tag}>`, k);
+    if (end < 0) continue;
+    out.push({ line: line(source, m.index), body: source.slice(k, end) });
+  }
+  return out;
+}
+
+/** Client files that await a `...Action(`: the awaited call sits between "use client" and the end of the file. */
+export function callsAnAction(source: string): boolean {
+  return /^['"]use client['"]/m.test(source) && /\b\w+Action\s*\(/.test(source.replace(/\b(?:async\s+)?function\s+\w+Action\s*\(/g, ''));
+}
+const BUSY_BOUND = /\b(?:disabled|aria-busy|busy|pending)=\{[^}]*\b(?:busy|pending|saving|submitting|loading|working|sending|running|isPending|inFlight)\b/i;
+export function bindsBusy(source: string): boolean {
+  return BUSY_BOUND.test(source);
+}
+
+/** Part 1: a submit Button left inside an action form. `file:count` -> why it stays. */
+const BUTTON_STAYS: Record<string, string> = {
+  'app/items/page.tsx': 'the one button posts to a second action through `formAction`; SubmitButton has no formAction yet (one super-admin button)',
+};
+/** Part 2: an action form with no pending-wired control inside it. */
+const NO_PENDING_CONTROL: Record<string, string> = {
+  'app/commissary/orders/[id]/page.tsx:213': 'the Receive button sits in the page header and points at the form by id (form=); useFormStatus cannot see a button outside its form',
+  'app/inventory/deliveries/[id]/page.tsx:114': 'same: the Receive button is outside the form (form=)',
+  'app/trade/orders/[id]/page.tsx:206': 'same: the Receive button is outside the form (form=)',
+  'app/customers/page.tsx:204': 'a 22px "Confirm" text button whose measured size is pinned by action-link-sweep (geometry self-check); converting it moves a measured pin',
+  'app/settings/expense-categories/page.tsx:227': 'Retire/Reinstate are ACTION_LINK text buttons (the action-link sweep requires the file to use ACTION_LINK); a second one sits at ~L419 inside a form that already holds a SubmitButton',
+  'app/settings/ai-hub/FallbackOrder.tsx:134': 'a hidden form the drag-to-reorder list submits itself; there is no button, the list reorders on screen at once',
+};
+/** Part 3: a client file that awaits an action and shows its busy state elsewhere. Each reason is proven by `PROOF`. */
+const CLIENT_EXEMPT: Record<string, { why: string; file: string; proof: RegExp }> = {
+  'app/pos/_kitchen/Kitchen.tsx': {
+    why: 'optimistic: the line leaves the board at once and a ref refuses a second press; the cancel dialog carries its own busy flag',
+    file: 'app/pos/_kitchen/KitchenDialogs.tsx',
+    proof: /disabled=\{!ready \|\| busy\}/,
+  },
+  'app/pos/_orders/Orders.tsx': { why: 'the unlock and correct dialogs hold the busy flag', file: 'app/pos/_orders/OrderDialogs.tsx', proof: /const \[busy, setBusy\] = useState\(false\)/ },
+  'app/pos/_refills/Refills.tsx': { why: 'the count sheet receives `busy`', file: 'app/pos/_refills/Refills.tsx', proof: /<CountSheet [^>]*busy=\{busy\}/ },
+  'app/items/at-store/TickTable.tsx': { why: 'each toggle is a Switch given `busy`', file: 'app/items/at-store/TickTable.tsx', proof: /<Switch [^>]*busy=\{service \|\| busy\}/ },
+  'app/pos/_shell/PosShell.tsx': { why: 'sign-out runs in a transition and leaves the page', file: 'app/pos/_shell/PosShell.tsx', proof: /startTransition\(async \(\) => \{\s*await purgePosShell\(\);/ },
+  'app/pos/_kitchen/RecentlyServed.tsx': { why: 'a poll, no button runs it', file: 'app/pos/_kitchen/RecentlyServed.tsx', proof: /recentlyServedAction\(/ },
+  'app/pos/_lobby/ClaimsStrip.tsx': { why: 'a poll, no button runs it', file: 'app/pos/_lobby/ClaimsStrip.tsx', proof: /createClaimsPoller\(/ },
+  'app/items/ItemCodeField.tsx': { why: 'a read-only lookup while a name is typed; there is no button', file: 'app/items/ItemCodeField.tsx', proof: /suggestAction\(trimmed, itemId\)/ },
+  'components/forms/EditableRecord.tsx': { why: 'its Save is `RecordSave`, which reads the form status', file: 'components/forms/EditableRecord.tsx', proof: /function RecordSave[\s\S]*useFormStatus\(\)/ },
+};
+
+const files = tsxFiles(SRC);
+
+describe('T-663 R9: scanner controls', () => {
+  it('actionForms finds a function-action form and skips an onSubmit form and a GET form', () => {
+    const src = [
+      '<form action={save}><Button type="submit">Save</Button></form>',
+      '<form onSubmit={go} action={x}><Button type="submit">Go</Button></form>',
+      '<form method="get" action="/r"><Button type="submit">Run</Button></form>',
+    ].join('\n');
+    expect(actionForms(src).map((f) => f.line)).toEqual([1]);
+    expect(SUBMIT_BUTTON.test(actionForms(src)[0]!.body)).toBe(true);
+  });
+  it('bindsBusy accepts a busy-bound disabled and refuses a bare disabled', () => {
+    expect(bindsBusy('<button disabled={busy}>')).toBe(true);
+    expect(bindsBusy('<Switch busy={service || busy} />')).toBe(true);
+    expect(bindsBusy('<button disabled={!ready}>')).toBe(false);
+  });
+});
+
+describe('T-663 R9: server-action forms', () => {
+  it('no submit <Button> sits idle inside an action form [kills: a Save with no pending state]', () => {
+    const found: Record<string, number> = {};
+    for (const f of files) {
+      const n = actionForms(readFileSync(f, 'utf8')).filter((x) => SUBMIT_BUTTON.test(x.body)).length;
+      if (n > 0) found[rel(f)] = n;
+    }
+    expect(Object.keys(found).sort()).toEqual(Object.keys(BUTTON_STAYS).sort());
+  });
+
+  it('every action form holds a pending-wired control (SubmitButton, ConfirmDestructive, Switch, or SalesDayForm, whose Save is a SubmitButton) or is named', () => {
+    const lacking: string[] = [];
+    for (const f of files) {
+      for (const form of actionForms(readFileSync(f, 'utf8'))) {
+        if (!/<(?:SubmitButton|ConfirmDestructive|Switch|SalesDayForm)\b/.test(form.body) && !SUBMIT_BUTTON.test(form.body)) lacking.push(`${rel(f)}:${form.line}`);
+      }
+    }
+    expect(lacking.sort()).toEqual(Object.keys(NO_PENDING_CONTROL).sort());
+  });
+
+  it('the pending wiring is really in the kit (a mutant that removes it fails here)', () => {
+    const read = (p: string) => readFileSync(join(SRC, p), 'utf8');
+    expect(read('components/feedback/SubmitButton.tsx')).toMatch(/useFormStatus\(\)/);
+    expect(read('components/feedback/SubmitButton.tsx')).toMatch(/disabled=\{state\.disabled \|\| disabled \|\| blocked\}/);
+    expect(read('components/ui/ConfirmDestructive.tsx')).toMatch(/<SubmitButton\b/);
+    expect(read('components/ui/Switch.tsx')).toMatch(/disabled=\{[^}]*\|\| pending\}/);
+  });
+});
+
+describe('T-663 R9: SubmitButton carries what the converted buttons had', () => {
+  it('passes name, value, aria-label and the danger variant through to the button', () => {
+    const html = renderToStaticMarkup(createElement(SubmitButton, { children: 'Deny', name: 'decision', value: 'no', 'aria-label': 'Deny it', variant: 'danger' }));
+    expect(html).toMatch(/name="decision"/);
+    expect(html).toMatch(/value="no"/);
+    expect(html).toMatch(/aria-label="Deny it"/);
+    expect(html).toMatch(/border-danger/);
+  });
+});
+
+describe('T-663 R9: client files that await an action', () => {
+  it('each binds a busy flag to disabled/busy, or is named and its proof holds', () => {
+    const unnamed: string[] = [];
+    for (const f of files) {
+      const s = readFileSync(f, 'utf8');
+      if (!callsAnAction(s) || bindsBusy(s)) continue;
+      if (!(rel(f) in CLIENT_EXEMPT)) unnamed.push(rel(f));
+    }
+    expect(unnamed).toEqual([]);
+    for (const [file, e] of Object.entries(CLIENT_EXEMPT)) {
+      expect(readFileSync(join(SRC, e.file), 'utf8'), `${file}: ${e.why}`).toMatch(e.proof);
+    }
+  });
+});

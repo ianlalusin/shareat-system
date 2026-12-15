@@ -11,6 +11,7 @@ import { postPosCorrectionAction, recheckPosDayAction, reimportSalesDayAction, e
 import { withOrgPrincipal } from '../../expenses/lib';
 import { canOverrideClosedMonth } from '../../expenses/reimbursements/lib';
 import { closedMonthOf, closedMonths } from '../../../lib/period-override';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -24,7 +25,7 @@ import { DraftMark, DraftMemory, DraftSettle } from '../DraftMemory';
 import { CheckedForm, EditableRecord, FieldCheck, RuleCheck } from '@/components/forms';
 import { SALES_DAY_CORRECTION_RULES, SALES_DAY_EDIT_RULES, SALES_DAY_VOID_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, SwitchField } from '@/components/ui';
 
 export const metadata = { title: 'Sales day — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -380,9 +381,9 @@ export default async function SalesDayDetailPage({
               <Field label="Reason" rule={SALES_DAY_CORRECTION_RULES.reason} className="min-w-[16rem] flex-1">
                 <Input {...nativeAttrs(SALES_DAY_CORRECTION_RULES.reason)} placeholder="What changed in POS?" />
               </Field>
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Post correction
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           )}
         </section>
@@ -391,9 +392,9 @@ export default async function SalesDayDetailPage({
       {isFeedDay && day.status !== 'voided' && can.verify && storeLink && (
         <form action={recheckPosDayAction} className="space-y-2 text-sm">
           {hiddenIds}
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Check POS again
-          </Button>
+          </SubmitButton>
           <p className="text-neutral-600 dark:text-neutral-400">
             Asks POS what it says about this day now and stores the answer. Nothing is posted by checking.
           </p>
@@ -408,9 +409,9 @@ export default async function SalesDayDetailPage({
       {unverified && can.edit && isFeedDay && !feedStopped && (
         <form action={reimportSalesDayAction} className="space-y-2 text-sm">
           {hiddenIds}
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Re-import from POS
-          </Button>
+          </SubmitButton>
           <p className="text-neutral-600 dark:text-neutral-400">
             Brings in whatever POS says now. Platform sales you entered stay as they are.
           </p>
@@ -485,9 +486,9 @@ export default async function SalesDayDetailPage({
                 <input type="hidden" name="salesDayId" value={day.id} />
                 <input type="hidden" name="platform" value="1" />
                 {platformFields}
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </CheckedForm>
             );
           })()}
@@ -558,9 +559,9 @@ export default async function SalesDayDetailPage({
             <p className="text-neutral-600 dark:text-neutral-400">
               Verify &amp; post comes after this, on the submitted day.
             </p>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Submit
-            </Button>
+            </SubmitButton>
           </form>
         )}
 
@@ -587,9 +588,9 @@ export default async function SalesDayDetailPage({
                 <ClosedMonthOverride closedMonths={[closedMonth]} dateFieldName="salesDayDate" initialDate={day.businessDate} />
               </>
             )}
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Verify &amp; post
-            </Button>
+            </SubmitButton>
           </form>
         )}
       </section>

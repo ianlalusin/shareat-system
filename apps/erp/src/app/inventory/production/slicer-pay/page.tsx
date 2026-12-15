@@ -5,6 +5,7 @@ import { storePageScope } from '../../../../lib/store-scope';
 import { currentPeriod, periodsForMonth, peso, premiumSettingsFor } from '../../../payroll/lib';
 import { saveSlicerRateAction } from './actions';
 import { slicerPayData } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -165,9 +166,9 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
             </FormModal>

@@ -6,9 +6,10 @@ import { heldCapabilities } from '@shareat/auth';
 import { MENU_OPTION_VALUE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Banner, Button, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Badge, Banner, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { storesInScope, withOrgPrincipal } from '../lib';
 import { ArrangeList } from '../arrange/ArrangeList';
@@ -69,9 +70,9 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
           <p className="text-sm">You have no flavour list yet. Start one, add your flavours, then tick the flavours each package and refill allows.</p>
           {canManage ? (
             <form action={startFlavourListAction}>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Start your flavour list
-              </Button>
+              </SubmitButton>
             </form>
           ) : (
             <p className="text-sm text-muted">Only a menu manager can start it.</p>
@@ -88,9 +89,9 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                     <Input {...nativeAttrs(MENU_OPTION_VALUE_RULES.name)} className="w-full" />
                   </Field>
                 </FormGrid>
-                <Button type="submit" variant="secondary">
+                <SubmitButton variant="secondary">
                   Add flavour
-                </Button>
+                </SubmitButton>
               </CheckedForm>
             )}
             {active.length === 0 ? (
@@ -140,16 +141,16 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                     <Field label={`Rename ${v.name}`} className="text-sm" rule={MENU_OPTION_VALUE_RULES.name}>
                       <Input {...nativeAttrs(MENU_OPTION_VALUE_RULES.name)} placeholder={v.name} className="w-full" />
                     </Field>
-                    <Button type="submit" variant="secondary">
+                    <SubmitButton variant="secondary">
                       Rename
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                   <form action={setFlavourStatusAction}>
                     <input type="hidden" name="id" value={v.id} />
                     <input type="hidden" name="status" value="retired" />
-                    <Button type="submit" variant="secondary" aria-label={`Retire ${v.name}`}>
+                    <SubmitButton variant="secondary" aria-label={`Retire ${v.name}`}>
                       Retire
-                    </Button>
+                    </SubmitButton>
                   </form>
                 </div>
               ))}
@@ -162,9 +163,9 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
                       <input type="hidden" name="status" value="active" />
                       <span className="text-sm">{v.name}</span>
                       <Badge status="retired" />
-                      <Button type="submit" variant="secondary" aria-label={`Bring back ${v.name}`}>
+                      <SubmitButton variant="secondary" aria-label={`Bring back ${v.name}`}>
                         Bring back
-                      </Button>
+                      </SubmitButton>
                     </form>
                   ))}
                 </div>
@@ -216,9 +217,9 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
             ))}
           </div>
           <form action={mergeFlavoursAction}>
-            <Button type="submit" variant="primary" disabled={preview.clashes.length > 0}>
+            <SubmitButton variant="primary" disabled={preview.clashes.length > 0}>
               Use these flavours
-            </Button>
+            </SubmitButton>
           </form>
         </section>
       )}

@@ -7,6 +7,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { typedFor } from '../../../lib/keep-typing';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DocumentBlock } from '@/components/documents/DocumentDoc';
 import { WordingField } from '@/components/documents/WordingField';
 import { validateDoc } from '@shareat/domain/documents/doc';
@@ -16,7 +17,7 @@ import { DOCUMENT_REVISE } from '../typed-forms';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Textarea } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Textarea } from '@/components/ui';
 
 export const metadata = { title: 'Document — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -208,9 +209,9 @@ function SignatureCard({ slot, documentId, version, open, waitingFor }: { slot: 
               <Input {...nativeAttrs(DOCUMENT_SIGN_RULES.pin)} type="password" autoComplete="off" className="w-full" />
             </Field>
           </FormGrid>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Sign
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       )}
     </div>

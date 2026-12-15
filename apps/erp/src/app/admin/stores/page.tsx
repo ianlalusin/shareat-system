@@ -2,8 +2,9 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import { listStoresForAdmin } from './lib';
 import { createStoreAction } from './actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, FlashBanner, FormGrid, Field, Input, LinkRow, RowLink, Select , FormSection, FormModal, DialogActions} from '@/components/ui';
+import { Badge, FlashBanner, FormGrid, Field, Input, LinkRow, RowLink, Select, FormSection, FormModal, DialogActions } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_STORE_CREATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -97,9 +98,9 @@ export default async function StoresPage({
               </FormSection>
           </FormGrid>
           <DialogActions>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Add store
-            </Button>
+            </SubmitButton>
           </DialogActions>
         </CheckedForm>
         </FormModal>

@@ -34,6 +34,7 @@ import {
   type PunchIntent,
   type WorkedAs,
 } from '../../lib/terminal/lane';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Badge, Banner, Button, Textarea } from '@/components/ui';
 import { FaceClock } from './FaceClock';
 import { usePhotoBucket } from './PhotoBucketContext';
@@ -354,9 +355,9 @@ export default function ClockTerminalPage() {
         {pairError && <Banner tone="error">{pairError}</Banner>}
         <form action={pair} className="space-y-3">
           <Textarea name="token" rows={4} placeholder="Pairing token" className="w-full font-mono text-xs" />
-          <Button type="submit" variant="primary" className="w-full justify-center">
+          <SubmitButton variant="primary" className="w-full justify-center">
             Pair
-          </Button>
+          </SubmitButton>
         </form>
       </main>
     );

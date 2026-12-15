@@ -1,5 +1,6 @@
 'use client';
 import { INVENTORY_DELIVERY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 
 /**
@@ -285,9 +286,9 @@ export function NewDeliveryForm({
       </FormSection>
 
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

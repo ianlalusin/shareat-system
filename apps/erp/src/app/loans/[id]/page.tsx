@@ -7,11 +7,12 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { recordInScope } from '@/lib/store-scope';
 import { disburseLoanAction, recordPaymentAction, reverseEntryAction, updateLoanRepaymentAmountAction } from '../actions';
 import { METHOD_LABEL, getDetail, moneyAccounts, peso, repaymentAmountFor, today } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, ConfirmDestructive, FlashBanner, FormModal, Input, Select, statusLabel, DialogActions } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, statusLabel, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { LOAN_DRAW_RULES, LOAN_PAYMENT_RULES, LOAN_REPAYMENT_RULES, LOAN_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -152,9 +153,9 @@ export default async function LoanPage({
                 <Input type="date" {...nativeAttrs(LOAN_PAYMENT_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions className="sm:col-span-3">
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Record payment
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -254,9 +255,9 @@ export default async function LoanPage({
                 <Input type="date" {...nativeAttrs(LOAN_DRAW_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions className="sm:col-span-3">
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Record the draw
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -291,9 +292,9 @@ export default async function LoanPage({
                 className={INPUT}
               />
             </Field>
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Save
-            </Button>
+            </SubmitButton>
           </CheckedForm>
         </section>
       )}

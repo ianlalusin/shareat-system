@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { actionFailureSentence } from '@/lib/action-failure';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ASK_ERP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Banner, Button, Field, Textarea } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
@@ -283,9 +284,9 @@ export function AskErpLauncher() {
           <span className="text-xs tabular-nums text-muted">
             {count}/{ASK_ERP_RULES.question.max}
           </span>
-          <Button variant="primary" type="submit" icon={null} disabled={pending}>
+          <SubmitButton variant="primary" icon={null} disabled={pending}>
             Ask
-          </Button>
+          </SubmitButton>
         </div>
       </CheckedForm>
     </aside>

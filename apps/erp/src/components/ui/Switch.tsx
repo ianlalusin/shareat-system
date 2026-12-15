@@ -1,7 +1,10 @@
+'use client';
 /**
  * Switch - T-709 (Ian 2026-12-13): EVERY on/off in the app is this switch, red when on, gray when off. T-672 S3 (shared by the menu's Packages and Refills rows; T-674 reuses it across the ERP). A presentational on/off switch: the caller owns what a
- * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks. When blocked, the reason is also shown as visible small text under it.
+ * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. One hook: `useFormStatus`, so a switch inside a server `<form action>` is disabled while its action runs (T-663 R9). When blocked, the reason is also shown as visible small text under it.
  */
+import { useFormStatus } from 'react-dom';
+
 export interface SwitchProps {
   readonly on: boolean;
   readonly label: string;
@@ -24,6 +27,7 @@ export function SwitchTrack({ on }: { readonly on: boolean }) {
 }
 
 export function Switch({ on, label, onToggle, blockedBecause = null, busy = false, id }: SwitchProps) {
+  const { pending } = useFormStatus();
   return (
     <span className="inline-flex flex-col items-start">
     <button
@@ -33,7 +37,7 @@ export function Switch({ on, label, onToggle, blockedBecause = null, busy = fals
       aria-checked={on}
       aria-label={label}
       title={blockedBecause ?? (on ? 'Switch off' : 'Switch on')}
-      disabled={blockedBecause !== null || busy}
+      disabled={blockedBecause !== null || busy || pending}
       onClick={onToggle}
       className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50"
     >

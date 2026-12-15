@@ -134,3 +134,11 @@ Left alone on purpose (not a catch after an action, or true by an `online` flag)
   grab-payouts.ts, etl/run.ts. Baseline 4 left (platform probes in scripts: purge.ts x2 chmod, master-data/sheets.ts x2). The other `app/**/actions.ts` scan is a ratchet at 3 (actions with no `catch` at all).
 - R7: table in `constraint-messages.ts` `databaseClassMessage`, one test row per code in `apps/erp/tests/t663-s2-database-classes.test.ts`.
 - R8: `openWebhookSecrets` returns `{ secrets, unreadable }` + warn log (channel id only); `receiveWebhook` records `secret_unreadable`; the T-664 panel text is "This page's saved secret cannot be read. Reconnect the page."
+
+## Build notes (R9, builder, 16 Dec)
+- The spec's names are not kit exports: `useAnswer` is three private copies in `app/menu/*Controls.tsx` and `Button` has no `pending` prop. The kit's real pending pattern is `SubmitButton` (`useFormStatus`); R9 reuses it, no second pattern.
+- `SubmitButton` now takes any `ButtonVariant` plus `name`, `value`, `aria-label` (passed to the button). `ConfirmDestructive`'s confirming press is a `SubmitButton` ("Working…"); `Switch` reads the form status (so it is now a client component); `EditableRecord`'s Save is `RecordSave` (form status). All of these cover roughly 80 delete/retire forms and every record Save at once.
+- A codemod turned every `<Button type="submit">` inside a `<form action={fn}>` / `<CheckedForm action={fn}>` into `<SubmitButton>` (280 buttons in 130 files) and 7 raw `<button type="submit">` in action forms. Children that were `Pay {name}` became template strings.
+- Left, named in `apps/erp/tests/t663-pending-wiring.test.ts` with a reason each: one `formAction` button (items/page.tsx), three Receive buttons that sit outside their form (`form="..."`: commissary order, delivery, trade order), one hidden drag-reorder form (ai-hub). Client files that await an action keep their own busy flag, or are named with a proof (Kitchen is optimistic: the line leaves the board at once and a ref refuses a second press).
+- The `onSubmit` forms (sign-in, clock, imports) already bind `disabled={busy|pending}`; the guard's third part reads that.
+- Census totals in `touch-target-baseline.json` moved (fewer plain `<Button>` candidates); written with `CENSUS_WRITE=1` on `action-link-sweep` only.

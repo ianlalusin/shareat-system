@@ -36,7 +36,7 @@ import {
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
-import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, FormModal, DialogActions } from '@/components/ui';
+import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, FormModal, DialogActions } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
@@ -461,9 +461,9 @@ return (
           <RuleCheck id="ap.verify.supplierActive" facts={verifyFacts?.supplier} />
           <RuleCheck id="ap.verify.receiptPhoto" facts={verifyFacts?.receipt} />
           <RuleCheck id="ap.verify.draftsWouldPost" facts={verifyFacts?.drafts} />
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Verify &mdash; all four must be checked
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       )}
 
@@ -706,9 +706,9 @@ function LinesShell({ saved, invoiceId, typed, children }: { saved: boolean; inv
     <form action={setInvoiceLinesAction} className="space-y-2">
       <input type="hidden" name="invoiceId" value={invoiceId} />
       {children}
-      <Button type="submit" variant="secondary">
+      <SubmitButton variant="secondary">
         Save
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

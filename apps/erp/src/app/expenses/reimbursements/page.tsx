@@ -4,11 +4,12 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { payReimbursementAction } from './actions';
 import { canOverrideClosedMonth, listOwedAtStore, listPayFromAccounts, listPayableStores, peso } from './lib';
 import { closedMonths } from '../../../lib/period-override';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { EXPENSE_REIMBURSEMENT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
-import { Button, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Reimbursements — Shareat System' };
@@ -121,9 +122,7 @@ export default async function ReimbursementsPage({
                               <ClosedMonthOverride closedMonths={closed} dateFieldName="on" initialDate={today} />
                             )}
                             <div className="col-span-full">
-                              <Button type="submit" variant="primary">
-                                Pay {row.displayName}
-                              </Button>
+                              <SubmitButton variant="primary">Pay {row.displayName}</SubmitButton>
                             </div>
                             </FormGrid>
                           </CheckedForm>

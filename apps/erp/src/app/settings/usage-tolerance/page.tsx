@@ -2,9 +2,10 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
 import { setItemUsageToleranceAction, setOrgUsageToleranceAction } from './actions';
 import { percentOf, toleranceView } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
-import { Button, DialogActions, Field, FlashBanner, FormModal, Input, Select } from '@/components/ui';
+import { DialogActions, Field, FlashBanner, FormModal, Input, Select } from '@/components/ui';
 import { SETTINGS_ITEM_TOLERANCE_RULES, SETTINGS_ORG_TOLERANCE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
 export const metadata = { title: 'Usage tolerance — Shareat System' };
@@ -50,9 +51,9 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
               className="w-full"
             />
           </Field>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       </section>
 
@@ -89,9 +90,9 @@ export default async function UsageToleranceSettingsPage({ searchParams }: { sea
                 </Field>
               </div>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
