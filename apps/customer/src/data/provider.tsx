@@ -92,6 +92,10 @@ function parseSession(raw: string | null): TableSession | null {
 }
 
 const STATUS_TEXT: Record<OrderEvent['status'], string> = {
+  waiting: 'Your order was sent. Staff will confirm it shortly.',
+  confirmed: 'Your order was confirmed.',
+  declined: 'An order was declined by the store.',
+  expired: 'An order was not confirmed in time. Please ask your server.',
   preparing: 'Your order is being prepared.',
   partly_served: 'Part of your order is on its way to the table.',
   served: 'Your order has been served. Enjoy!',
