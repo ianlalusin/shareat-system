@@ -24,7 +24,7 @@ export const STATUS_TONE: Readonly<Record<string, Tone>> = Object.fromEntries([
   ...group('danger', ['void', 'voided', 'overdue', 'rejected', 'declined', 'failed', 'ai_failed', 'aborted', 'defaulted', 'written_off', 'suspended', 'no_show']),
   ...group('closed', [
     'closed', 'done', 'cancelled', 'removed', 'expired', 'reversed', 'disposed', 'merged', 'archived', 'inactive', 'locked', 'charged', 'income',
-    'resigned', 'terminated', 'retired', 'withdrawn', 'superseded_by_work', 'gone', 'ended',
+    'used', 'resigned', 'terminated', 'retired', 'withdrawn', 'superseded_by_work', 'gone', 'ended',
   ]),
 ]);
 

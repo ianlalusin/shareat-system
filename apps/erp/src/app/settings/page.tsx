@@ -32,8 +32,11 @@ export const dynamic = 'force-dynamic';
  * still the one authorized there. Where a route's read key IS its write key the pill can never show (a person without it never
  * sees the row), which is correct, not a gap.
  *
- * ⚠️ **Three rows are cross-links to screens that live elsewhere and stay there.** Positions in particular:
- * `/staff` already creates them, and moving that form here would be reinventing *towards* v1's layout.
+ * ⭐ **The hub lists only settings with no other home (Ian, 16 Dec 2026: "so it does not look so crowded").** A setting that is
+ * itself a sidebar entry, or one tab or link away from a sidebar entry's own page, is NOT a row here: Menu hours and Kitchen stations
+ * (Menu tabs), Spending limits (Budgets), Recurring bills, Store positions (Staff), Failed clock punches (Attendance). They are named
+ * once in the one-line "Elsewhere" band at the foot, so Find a setting and a manager looking here still reach them. /admin/stores was
+ * listed twice and is one row now. Clock terminals and Payroll rates stay: no sidebar page links to them.
  *
  * ⛔ **Every `href` below is a LITERAL at the call site, and it must stay that way.** The obvious shape for a hub —
  * one array mapped to `<a href={row.href}>` — is **invisible to `tests/unit/nav-route-reachability.test.ts`**, whose
@@ -70,9 +73,6 @@ export default async function SettingsPage() {
           panel never leaves a hole beside a tall one. */}
       <div className="lg:columns-2 lg:gap-4">
         <Section title="This store" held={held}>
-          <SettingsRow href="/menu?tab=hours" title="Menu hours" hint="The lunch and dinner hours a menu price can follow." writeCap="manage_store_settings" />
-          <SettingsRow href="/admin/stores" title="Tables, discounts and charges" also="Table names, Discounts, Charges" hint="Open a store to name its tables and set the discounts and charges the till offers there." writeCap="manage_stores" />
-          <SettingsRow href="/menu?tab=kitchen" title="Kitchen stations" also="Kitchen setup" hint="Which kitchen station cooks each item." writeCap="manage_store_settings" />
           <SettingsRow
             href="/settings/sales-channels"
             title="Sales channels (walk-in, Grab, Foodpanda)"
@@ -83,9 +83,6 @@ export default async function SettingsPage() {
           <SettingsRow href="/settings/wastage-monitor" title="Wastage Monitor" hint="Who answers for a wasted or refunded order at each store." writeCap="manage_store_settings" />
           <SettingsRow href="/settings/face-clock" title="Face clock-in" also="Camera clock-in, Face trial" hint="Switch a store between the scanner and the camera, and read how the camera trial is going." writeCap="manage_store_settings" />
           <SettingsRow href="/settings/attendance" title="Attendance & payroll" hint="Shift hours, late policy, overtime, holiday pay and the pay period." writeCap="manage_store_settings" />
-          <SettingsRow href="/budgets" title="Spending limits" also="Budgets, Expense budgets" hint="A spending cap per category, store and period." writeCap="manage_expense_budgets" />
-          <SettingsRow href="/expenses/recurring" title="Recurring bills" hint="Bills that repeat, kept as templates." writeCap="manage_recurring_expenses" />
-          <SettingsRow href="/staff?view=positions" title="Store positions" hint="The jobs this store’s people hold, set up on the Staff screen." writeCap="manage_store_settings" />
         </Section>
 
         <Section title="Company" held={held}>
@@ -96,7 +93,7 @@ export default async function SettingsPage() {
           <SettingsRow href="/settings/ai-hub" title="AI hub" hint="AI provider keys, which models answer, the spending cap and the AI switches." writeCap="manage_ai_hub" />
           <SettingsRow href="/payroll/rates" title="Payroll rates" hint="SSS, PhilHealth, Pag-IBIG and tax tables, and minimum wages." writeCap="manage_payroll_rates" />
           <SettingsRow href="/settings/usage-tolerance" title="Usage tolerance" hint="How far recorded stock usage may stray from what POS sales imply." writeCap="set_menu_depletion" />
-          <SettingsRow href="/admin/stores" title="Stores" hint="Open or close a store and set how it organises stock." writeCap="manage_stores" />
+          <SettingsRow href="/admin/stores" title="Stores" also="Table names, Discounts, Charges" hint="Open or close a store, name its tables, and set its discounts, charges and stock model." writeCap="manage_stores" />
         </Section>
 
         <Section title="People and access" held={held}>
@@ -112,10 +109,18 @@ export default async function SettingsPage() {
             writeCap="pair_pos_tablet"
           />
           <SettingsRow href="/attendance/terminals" title="Clock terminals" hint="Register a clock terminal and enrol cards or fingerprints." writeCap="provision_clock_terminal" />
-          <SettingsRow href="/attendance/lane" title="Failed clock punches" also="Clock lane" hint="Punches that did not post, waiting for a manager to look." writeCap={['manage_attendance', 'provision_clock_terminal']} />
           <SettingsRow href="/settings/pos-link" title="Old POS (v1) link" also="POS link, v1 link" hint="For stores still on the old POS (version 1): which POS store each one sells under." writeCap="manage_chart_of_accounts" />
         </Section>
       </div>
+
+      <Elsewhere held={held}>
+        <MovedLink href="/menu?tab=hours" label="Menu hours" where="Menu" />
+        <MovedLink href="/menu?tab=kitchen" label="Kitchen stations" where="Menu" />
+        <MovedLink href="/budgets" label="Spending limits" where="Budgets" />
+        <MovedLink href="/expenses/recurring" label="Recurring bills" where="Money" />
+        <MovedLink href="/staff?view=positions" label="Store positions" where="Staff" />
+        <MovedLink href="/attendance/lane" label="Failed clock punches" where="Attendance" />
+      </Elsewhere>
 
       {/* ⭐ Named rather than silently absent — the pattern `/expenses/recurring` set when its job was blocked. The reason it is not a form yet:
           four different things put a staff member into debt and none of them checks a limit, so a box here would look like a control without being
@@ -132,8 +137,8 @@ function Section({ title, held, children }: { title: string; held: ReadonlySet<s
   );
   if (rows.length === 0) return null;
   return (
-    <section data-settings-section className="mb-4 break-inside-avoid overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
-      <h2 className="border-b border-neutral-200 px-4 py-4 text-base font-semibold dark:border-neutral-800">{title}</h2>
+    <section data-settings-section className="mb-2 break-inside-avoid overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
+      <h2 className="border-b border-neutral-200 px-4 py-2 text-base font-semibold dark:border-neutral-800">{title}</h2>
       <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
         {rows.map((r) => (
           <li data-settings-row key={r.props.href}>{cloneElement(r, { viewOnly: viewOnly(r.props.writeCap, held) })}</li>
@@ -172,9 +177,38 @@ function SettingsRow({ href, title, hint, also, viewOnly }: RowProps) {
         <span className="block text-sm text-neutral-600 dark:text-neutral-400">{hint}</span>{' '}
         {also && <span className="block text-xs text-neutral-600 dark:text-neutral-400">{`Also called: ${also}`}</span>}
       </span>
-      <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-neutral-500">
-        <path d="M7 5l5 5-5 5" />
-      </svg>
     </a>
+  );
+}
+
+type MovedProps = { href: string; label: string; where: string };
+
+/** One compact band of plain links to settings that live on another screen. Shown only to a person who may open the route (hide, not tease). Each link is its own `data-settings-row`, so Find a setting still finds a moved one. */
+function Elsewhere({ held, children }: { held: ReadonlySet<string>; children: ReactNode }) {
+  const links = Children.toArray(children).filter(
+    (c): c is ReactElement<MovedProps> => isValidElement<MovedProps>(c) && navHrefAllowed(c.props.href.split('?')[0]!, held),
+  );
+  if (links.length === 0) return null;
+  return (
+    <section data-settings-section className="mb-2">
+      <div className="flex flex-wrap items-center gap-x-4 text-sm">
+        <h2 className="font-semibold">Elsewhere</h2>
+        <ul className="flex flex-wrap gap-x-4">
+          {links.map((l) => (
+            <li data-settings-row key={l.props.href}>{l}</li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+/** ⚠️ `href` is a variable here by necessity; the literal sits at the call site above, where the reachability guard reads it. */
+function MovedLink({ href, label, where }: MovedProps) {
+  return (
+    <>
+      <a href={href} className="inline-flex min-h-11 items-center underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">{label}</a>{' '}
+      <span className="text-neutral-600 dark:text-neutral-400">in {where}</span>
+    </>
   );
 }

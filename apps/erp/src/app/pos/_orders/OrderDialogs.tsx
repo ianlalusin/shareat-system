@@ -402,3 +402,62 @@ export function CorrectHeadsDialog({ label, current, onClose, onConfirm }: { lab
     </Dialog>
   );
 }
+
+/**
+ * T-729 S4: the cashier types (or scans into the box) a one-time voucher code. One box, Enter submits, the box is focused on open. A refusal ("already used at ... on ...",
+ * "expired", "not valid at this store") is shown here in the server's words and the dialog stays; success closes it and the free line shows on the bill at the next state read.
+ */
+export const VOUCHER_OFFLINE = 'Vouchers need the internet. Connect this tablet, then try again.';
+export function VoucherDialog({ label, onClose, onRedeem }: { label: string; onClose: () => void; onRedeem: (code: string) => Promise<string | null> }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const ready = code.trim().length > 0;
+  const submit = async () => {
+    if (!ready || busy) return;
+    setBusy(true);
+    setError(null);
+    const message = await onRedeem(code.trim());
+    setBusy(false);
+    if (message) setError(message);
+    else onClose();
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Voucher for ${label}`}
+      description="Type the code from the voucher. The free item is added to this bill at ₱0."
+      size="sm"
+      footer={
+        <div className="space-y-2">
+          {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
+          <button type="button" data-erp-size="free" className={SEND} disabled={!ready || busy} aria-disabled={!ready || busy} onClick={submit}>
+            {busy ? 'Checking…' : 'Use voucher'}
+          </button>
+        </div>
+      }
+    >
+      <label className="block space-y-2 text-sm font-semibold text-muted">
+        <span className="block">Voucher code</span>
+        <input
+          type="text"
+          data-erp-size="free"
+          className={FIELD}
+          value={code}
+          autoFocus
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              void submit();
+            }
+          }}
+        />
+      </label>
+    </Dialog>
+  );
+}

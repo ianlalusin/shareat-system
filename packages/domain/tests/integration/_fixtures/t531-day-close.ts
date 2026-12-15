@@ -165,6 +165,8 @@ export interface SaleSpec {
   deps?: Omit<Deps, 'now'>;
   /** T-558: edit the completeSale input after priceSession built it (e.g. a device total that differs from the server's). */
   mutate?: (input: Record<string, unknown>) => void;
+  /** T-729: awaited after the order lines and charges are on the table and before the device figures are priced (a voucher line added here is priced and paid like any other). */
+  afterLines?: (sessionId: string) => Promise<void>;
   /** T-575 follow-up: awaited after the table is prepared and before the completeSale transaction opens (lets two tills be prepared first). */
   beforeComplete?: () => Promise<void>;
   /** T-575 follow-up: awaited inside the completeSale transaction, after it returns and before commit (hold it open; throw to roll it back). */
@@ -217,6 +219,7 @@ export async function sell(f: World, o: SaleSpec): Promise<MadeSale> {
       }));
   }
 
+  await o.afterLines?.(sessionId);
   // The device's own figures: priceSession over what the database now holds (live lines, active discounts, active charges).
   const lines = await sql<{ id: string; qty: number; unit_price: string; bundle_heads: number | null }[]>`
     select id, qty, unit_price::text, bundle_heads from table_session_lines where session_id = ${sessionId} and kitchen_status <> 'cancelled' order by added_at, id`;

@@ -1559,6 +1559,27 @@ export const WORKED_EXAMPLES: readonly WorkedExample[] = [
   },
 
   // =========================================================================================
+  // pos_voucher_usage — v2-only, T-729. A one-time promo or complaint voucher gives one free item: the bill line is at
+  // zero (no revenue, no discount), and the FIFO cost of the stock it used is a MARKETING expense, not COGS.
+  // =========================================================================================
+  {
+    id: 'sale.voucher',
+    sourceType: 'pos_voucher_usage',
+    title: 'A free item given by a voucher — marketing cost at food cost, never revenue',
+    narrative: 'A cashier redeems a one-time voucher for a free Coke. The bill shows the Coke at ₱0.00, so no ' +
+      'revenue and no discount are recorded. FIFO relieved one Coke from the oldest layer at ₱38.00.',
+    input: { itemId: 'BEV-COKE', quantity: '1', relievedUnitCost: '38.00', receiptId: 'RCPT-2', voucherId: 'VCH-1' },
+    expect: [
+      D('6650', '38.00', null, { lineMemo: 'voucher free item (marketing)' }),
+      C('1310', '38.00', null, { lineMemo: 'inventory reduced' }),
+    ],
+    entryDate: '2026-12-16',
+    trap: 'Not 4950 (comps are contra-revenue: bible row 74) and not COGS: nothing was sold, so the cost of ' +
+      'the free item is marketing (6650). Nothing is posted to revenue, 4900, 4950 or any 5xxx account. When stock ' +
+      'is not lowered at each sale (or the item uses no stock) no cost posts at all; the count variance absorbs it.',
+  },
+
+  // =========================================================================================
   // wastage_expense — 16 legs. v2 wastage debits 5300 and credits inventory DIRECTLY —
   // COA-ALIGNMENT §2's "Retire" table explicitly retires v1's net-zero memo-pair
   // (income__wastage_writeoff_contra): "a real economic entry, no memo needed."

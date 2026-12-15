@@ -1,5 +1,5 @@
 -- 0328 - T-722 (diner app slice C2): the live menu on a diner's phone, with photos. Spec: docs/tasks/722-diner-live-menu.md. Hand-authored per ADR-012 s5.
--- Journal idx 328 (0326 is the entry before it); `when` = 0326's (1814239907084) + 2 x 86400000 = 1814412707084.
+-- Journal idx 328 (0327 is the entry before it); `when` = 0327's (1814326307084) + 86400000 = 1814412707084.
 --
 -- WHAT IT ADDS
 --   menu_item_photos         one optional photo per menu item (a pointer to a stored file; the bytes stay in the file broker). The diner role reads item_id and updated_at only.

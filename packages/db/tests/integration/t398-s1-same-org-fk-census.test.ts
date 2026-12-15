@@ -82,7 +82,9 @@ const ORG_LESS_PIN: readonly string[] = ['etl_quarantine', 'etl_reconciliation',
 // T-659 S4 (0314): +attendance_face_nonces.terminal_id (snapshot). 41 -> 42.
 // T-707 (0318): +pos_v1_store_links.v1_erp_store_id, +v1_erp_channel_links.v1_channel_id (external-key: old v1 ERP Firestore ids). 42 -> 44.
 // T-725 (0322): +v1_replay_links.v2_id (polymorphic), +v1_replay_runs.store_ids (snapshot). 44 -> 46.
-const NO_FK_PIN = { count: 46, sha256: '13099099c73e74d72f5c43c1f28b9e9faeb7719ee7f444af5c01e4dea2a1458f' } as const;
+// T-729 (0327): +voucher_batches.store_ids (snapshot, a uuid[]). 46 -> 47.
+// T-729 (0327): +vouchers.used_line_id (snapshot: no FK, it would cycle with table_session_lines.voucher_id and break the purge order). 47 -> 48.
+const NO_FK_PIN = { count: 48, sha256: '5b6a1803a9b9ffae1a2c0f9aca525264bae70c41841691adfe38292010cae420' } as const;
 // T-523 (0238): +pos_events.payload (snapshot). 10 -> 11.
 // T-584 (0259): +issued_document_versions.letterhead (snapshot). 11 -> 12.
 // T-511 S8b (0260): +settlement_uploads.prior_items (snapshot). 12 -> 13.

@@ -61,10 +61,10 @@ describe('U1 — CAPABILITY_AREA is keyed on exactly the 112 capabilities; every
     // ⭐ 100 -> 101 (T-385 S3): `verify_own_sales_day` joins CAPABILITY_AREA.
     // ⭐ T-511 S2a (2026-11-03): 120 -> 123 (+ upload_settlement_files in sales, edit_platform_store_code and edit_loan_repayment_amount in admin). RED until built.
     // T-512 (T-511 S5c), 7 Nov 2026, re-measured after rebase on main (T-523 0238 present), BOSS approved: 124 -> 125 (manage_business_rules in admin).
-    expect(Object.keys(_control).length, 'positive control: unmutated form has all 140 keys').toBe(140); // T-727: 139 -> 140 (+manage_customer_app, area admin, store).
+    expect(Object.keys(_control).length, 'positive control: unmutated form has all 141 keys').toBe(141); // T-729: 140 -> 141 (+manage_vouchers, area sales, org). Before: T-727: 139 -> 140 (+manage_customer_app, area admin, store).
     // T-725: 138 -> 139 (+run_legacy_replay, area admin). T-717: 137 -> 138 (+view_daily_review). // T-693: 136 -> 137 (+manage_licensee_agreements, org, super/admin yes, manager/staff no; ROLE ONLY). Before: T-654: 133 -> 135 (+manage_social_channels, area admin; +reply_social_messages, area customers). T-641: 132 -> 133 (+use_ask_erp). T-640: 131 -> 132 (+manage_ai_hub)
-    expect(Object.keys(_missingOne).length, 'exactly one key removed').toBe(139);
-    expect(Object.keys(_bogusKey).length, 'one excess key added').toBe(141);
+    expect(Object.keys(_missingOne).length, 'exactly one key removed').toBe(140);
+    expect(Object.keys(_bogusKey).length, 'one excess key added').toBe(142);
     // T-524: 125 -> 128 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
   });
 });
@@ -76,7 +76,7 @@ describe('U1 — CAPABILITY_AREA is keyed on exactly the 112 capabilities; every
 /** Typed out from §1's table directly — NOT built by importing/inverting CAPABILITY_AREA. */
 const ORACLE: Readonly<Record<CapabilityArea, readonly string[]>> = {
   sales: [
-    'record_sale', 'submit_sales_day', 'verify_sales_day', 'void_sales_day', 'record_statutory_discount',
+    'manage_vouchers', 'record_sale', 'submit_sales_day', 'verify_sales_day', 'void_sales_day', 'record_statutory_discount',
     'void_statutory_discount', 'accept_remittance', 'record_till_count', 'resolve_till_variance',
     'transfer_funds', 'record_order_wastage', 'resolve_order_wastage', 'charge_staff_for_wastage',
     'reverse_auto_charge',
@@ -195,7 +195,7 @@ describe('U2 — the literal per-area table matches CAPABILITY_AREA exactly', ()
     // ⭐ 101 -> 108 (T-401 S2): the seven menu capabilities, area sales.
     // T-193 S3: `remit_statutory` joins staff. Merge of main + T-193: re-measured.
     // ⭐ T-511 S2a (2026-11-03): 120 -> 123. T-510 S2: 123 -> 124. T-512 (T-511 S5c), 7 Nov 2026, re-measured after rebase on main (T-523 0238 present), BOSS approved: 124 -> 125 (manage_business_rules in admin).
-    expect(total).toBe(140); // T-727: 139 -> 140 (+manage_customer_app, admin, store).
+    expect(total).toBe(141); // T-729: 140 -> 141 (+manage_vouchers, sales, org). Before: T-727: 139 -> 140 (+manage_customer_app, admin, store).
     // T-725: 138 -> 139 (+run_legacy_replay, admin, org). T-717: 137 -> 138 (+view_daily_review, books, store). Before: T-693: 136 -> 137 (+manage_licensee_agreements, org, super/admin yes, manager/staff no; ROLE ONLY). Before: T-654: 133 -> 135 (+manage_social_channels admin, +reply_social_messages customers). T-641: 132 -> 133 (+use_ask_erp, area books). T-640: 131 -> 132 (+manage_ai_hub, area admin). Before: T-584: 128 -> 131 (+3 document capabilities, area staff)
     // T-524: 125 -> 128 (+request_pos_refill, serve_pos_ticket, confirm_pos_heads), re-measured after rebase on main (0238+0239 present), 7 Nov 2026, BOSS approved.
     // ⭐ 108 -> 109 (T-403): `manage_recipes` joins production.
