@@ -86,9 +86,11 @@ export function functionsOf(s: string): Fn[] {
   return out;
 }
 
-const HOUSE = /\bcatch \(err\)[\s\S]*actionErrorMessage\(err\b/;
+const CATCH = /\bcatch \(err\)[\s\S]*actionErrorMessage\(err\b/;
+/** The house pattern needs the `try` to come BEFORE any `await` but `requireActor` (which redirects, and must): a store or pairing read ahead of it is what threw past the catch. */
+const HOUSE = { test: (body: string) => CATCH.test(body) && !/\bawait\b/.test(body.slice(0, body.indexOf('try {')).replace(/await requireActor\([^)]*\)/g, '')) };
 /** Exports of one `actions.ts` that do NOT end in the house pattern, directly or through a local wrapper that does. `test` is the pattern to look for. */
-export function actionsWithoutPattern(source: string, test: RegExp): string[] {
+export function actionsWithoutPattern(source: string, test: { test: (body: string) => boolean }): string[] {
   const fns = functionsOf(source);
   const wrappers = fns.filter((f) => test.test(f.body)).map((f) => f.name);
   return fns.filter((f) => f.exported && !test.test(f.body) && !wrappers.some((w) => w !== f.name && new RegExp(`\\b${w}\\(`).test(f.body))).map((f) => f.name);
@@ -130,6 +132,8 @@ describe('T-663 R4: every POS Server Action ends in the house pattern', () => {
     const plain = "export async function bAction(): Promise<{ ok: boolean }> {\n  try {\n    return { ok: true };\n  } catch (err) {\n    return { ok: false, error: errorMessage(err) };\n  }\n}\n";
     const good = "export async function cAction(): Promise<{ ok: boolean }> {\n  try {\n    return { ok: true };\n  } catch (err) {\n    return { ok: false, error: actionErrorMessage(err, 'cAction') };\n  }\n}\n";
     const viaWrapper = `${good.replace('export async function cAction', 'async function run')}export async function dAction() {\n  return run();\n}\n`;
+    const lookupOutside = "export async function eAction(): Promise<{ ok: boolean }> {\n  const actor = await requireActor('/x');\n  const store = await actionStore(actor, 1);\n  try {\n    return { ok: true };\n  } catch (err) {\n    return { ok: false, error: actionErrorMessage(err, 'eAction') };\n  }\n}\n";
+    expect(actionsWithoutPattern(lookupOutside, HOUSE)).toEqual(['eAction']);
     expect(actionsWithoutPattern(none, HOUSE)).toEqual(['aAction']);
     expect(actionsWithoutPattern(plain, HOUSE)).toEqual(['bAction']);
     expect(actionsWithoutPattern(good, HOUSE)).toEqual([]);
