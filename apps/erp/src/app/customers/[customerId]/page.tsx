@@ -45,7 +45,7 @@ import { EditableRecord } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { CUSTOMER_PRICE_LIST } from '../typed-forms';
-import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, RowAction, RowLink, FormModal, Select } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, FormModal, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   CHARGE_VOID_RULES,
@@ -449,18 +449,27 @@ export default async function CustomerDetailPage({
             write-off is allowed and leaves the remainder outstanding. <strong>Void</strong> is a
             different act: it says the charge should never have existed, and reverses its entry.
           </p>
-          {charges
-            .filter((c) => c.status === 'posted' && canActOnCharge(c))
-            .map((c) => (
-              <div
-                key={c.chargeId}
-                className="space-y-2 rounded border border-neutral-200 p-4 text-sm dark:border-neutral-800"
-              >
-                <p className="font-medium">
-                  {c.referenceNo ?? formatBusinessDayLong(c.chargeDate)} &mdash; {peso(c.outstanding)} outstanding of{' '}
-                  {peso(c.totalAmount)}
-                  <span className="ml-2 text-xs font-normal text-neutral-500">{storeName(c.storeId)}</span>
-                </p>
+          <Table label="Charges that can be written off or voided">
+            <thead>
+              <tr>
+                <Th>Charge</Th>
+                <Th>Store</Th>
+                <Th numeric>Outstanding</Th>
+                <Th numeric>Total</Th>
+              </tr>
+            </thead>
+            {charges
+              .filter((c) => c.status === 'posted' && canActOnCharge(c))
+              .map((c) => (
+                <tbody key={c.chargeId}>
+                  <tr>
+                    <Td className="font-medium">{c.referenceNo ?? formatBusinessDayLong(c.chargeDate)}</Td>
+                    <Td className="text-xs text-muted">{storeName(c.storeId)}</Td>
+                    <NumTd className="font-mono">{peso(c.outstanding)}</NumTd>
+                    <NumTd className="font-mono">{peso(c.totalAmount)}</NumTd>
+                  </tr>
+                  <tr>
+                    <Td colSpan={4} className="!border-t-0 !pt-0 space-y-2">
                 {compare(money(c.outstanding), ZERO) > 0 && canWriteOffAt(c.storeId) && (
                   <CheckedForm rules={CHARGE_WRITE_OFF_RULES} action={writeOffChargeAction} className="flex flex-wrap items-end gap-2">
                     <input type="hidden" name="customerId" value={customerId} />
@@ -498,8 +507,11 @@ export default async function CustomerDetailPage({
                     />
                   </CheckedForm>
                 )}
-              </div>
-            ))}
+                    </Td>
+                  </tr>
+                </tbody>
+              ))}
+          </Table>
         </section>
       )}
 

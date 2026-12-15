@@ -7,7 +7,7 @@ import { cashAccountsFor, payrollStoresFor, peso, preview, separationsFor, workl
 import { Page } from '@/components/shell/Page';
 import { CheckedForm } from '@/components/forms';
 import { PAYROLL_SEPARATION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Badge, Banner, Button, ConfirmDestructive, Field, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 
@@ -197,32 +197,51 @@ export default async function SeparationsPage({
             No separation processed yet at this store.
           </p>
         ) : (
-          separations.map((s) => (
-            <div key={s.id} className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-sm font-medium">{s.personName}</span>
-                <span className="text-xs text-neutral-500">{CAUSE_LABELS[s.cause] ?? s.cause} · {formatBusinessDayLong(s.separationDate)}</span>
-                <Badge status={s.status} />
-                {s.voidReason && <span className="text-xs text-neutral-500">Voided: {s.voidReason}</span>}
-              </div>
-              <p className="text-xs text-neutral-600 dark:text-neutral-400">
-                13th month {peso(s.thirteenthMonthGross)} + separation pay {peso(s.separationPayAmount)} −
-                advance {peso(s.advanceRecovered)} = net {peso(s.netPay)}
-              </p>
-              {s.status === 'posted' && (
-                <form action={voidSeparationAction} className="flex flex-wrap items-end gap-2">
-                  <input type="hidden" name="storeId" value={storeId} />
-                  <input type="hidden" name="id" value={s.id} />
-                  <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
-                  <ConfirmDestructive
-                    tier="admin-pin"
-                    label="Void separation"
-                    consequence="Voids this separation and reverses its entries. An administrator must approve with their own PIN."
-                  />
-                </form>
-              )}
-            </div>
-          ))
+          <Table label="Processed separations">
+            <thead>
+              <tr>
+                <Th>Person</Th>
+                <Th>Cause / date</Th>
+                <Th>Status</Th>
+                <Th numeric>13th month</Th>
+                <Th numeric>Separation pay</Th>
+                <Th numeric>Advance recovered</Th>
+                <Th numeric>Net</Th>
+              </tr>
+            </thead>
+            {separations.map((s) => (
+              <tbody key={s.id}>
+                <tr className="align-top">
+                  <Td className="font-medium">{s.personName}</Td>
+                  <Td className="text-muted">{CAUSE_LABELS[s.cause] ?? s.cause} · {formatBusinessDayLong(s.separationDate)}</Td>
+                  <Td>
+                    <Badge status={s.status} />
+                    {s.voidReason && <p className="mt-2 text-xs text-muted">Voided: {s.voidReason}</p>}
+                  </Td>
+                  <NumTd>{peso(s.thirteenthMonthGross)}</NumTd>
+                  <NumTd>{peso(s.separationPayAmount)}</NumTd>
+                  <NumTd>{peso(s.advanceRecovered)}</NumTd>
+                  <NumTd className="font-semibold">{peso(s.netPay)}</NumTd>
+                </tr>
+                {s.status === 'posted' && (
+                  <tr>
+                    <Td colSpan={7} className="bg-canvas">
+                      <form action={voidSeparationAction} className="flex flex-wrap items-end gap-2">
+                        <input type="hidden" name="storeId" value={storeId} />
+                        <input type="hidden" name="id" value={s.id} />
+                        <Input name="reason" placeholder="Why void it?" className="min-w-0 flex-1 basis-48" />
+                        <ConfirmDestructive
+                          tier="admin-pin"
+                          label="Void separation"
+                          consequence="Voids this separation and reverses its entries. An administrator must approve with their own PIN."
+                        />
+                      </form>
+                    </Td>
+                  </tr>
+                )}
+              </tbody>
+            ))}
+          </Table>
         )}
       </section>
     </Page>

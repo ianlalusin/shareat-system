@@ -475,19 +475,26 @@ export default async function PayrollPage({
             No pay run yet at this store. Posting a preview creates the first run.
           </p>
         ) : (
-          runs.map((run) => (
-            <div
-              key={run.id}
-              className="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800"
-            >
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-sm font-medium">{periodLabel(run)}</span>
-                <Badge status={run.status} />
-                {run.voidReason && (
-                  <span className="text-xs text-neutral-500">Voided: {run.voidReason}</span>
-                )}
-              </div>
-
+          <Table label="Pay runs">
+            <thead>
+              <tr>
+                <Th>Period</Th>
+                <Th>Status</Th>
+                <Th>Notes</Th>
+              </tr>
+            </thead>
+            {runs.map((run) => (
+              <tbody key={run.id}>
+                <tr>
+                  <Td className="font-medium">{periodLabel(run)}</Td>
+                  <Td>
+                    <Badge status={run.status} />
+                  </Td>
+                  <Td className="text-xs text-muted">{run.voidReason ? `Voided: ${run.voidReason}` : ''}</Td>
+                </tr>
+                {((run.id === latest?.id && latestSlips.length > 0) || run.status === 'posted') && (
+                  <tr>
+                    <Td colSpan={3} className="!border-t-0 !pt-0 space-y-2">
               {run.id === latest?.id && latestSlips.length > 0 && (
                 <ul className="text-xs text-neutral-600 dark:text-neutral-400">
                   {latestSlips.map((s) => (
@@ -522,8 +529,12 @@ export default async function PayrollPage({
                   </span>
                 </form>
               )}
-            </div>
-          ))
+                    </Td>
+                  </tr>
+                )}
+              </tbody>
+            ))}
+          </Table>
         )}
       </section>
 
