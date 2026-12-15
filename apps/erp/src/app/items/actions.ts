@@ -165,6 +165,7 @@ const GATE_SENTENCES: Record<string, string> = {
   name: "Only a super-admin can rename, retire or restore an item.",
   code: "Only a super-admin can rename, retire or restore an item.",
   aliases: 'Only an admin can add or remove other names on an item.',
+  barcode: "Only a manager or admin can change an item's barcode.",
   category: "Only an admin can change an item's expense category.",
   subcategory: "Only an admin can change an item's expense category.",
   variant: 'Only a super-admin can group items as variations.',
@@ -197,6 +198,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
     const draft = str(formData, 'aliasDraft');
     input.aliasAdd = [...formData.getAll('aliasAdd').filter((v): v is string => typeof v === 'string'), ...(draft ? [draft] : [])].filter((a) => a.trim() !== '');
   }
+  if (has('barcode')) input.barcode = str(formData, 'barcode'); // T-728: blank clears it
   if (has('expenseCategoryId')) {
     input.expenseCategoryId = str(formData, 'expenseCategoryId') || null;
     input.expenseSubcategoryId = str(formData, 'expenseSubcategoryId') || null;
@@ -210,6 +212,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
   if (has('o_name')) opened.name = op('name') ?? '';
   if (has('o_code')) opened.code = op('code') ?? '';
   if (has('o_aliasIds')) opened.aliasIds = (op('aliasIds') ?? '').split(',').filter(Boolean);
+  if (has('o_barcode')) opened.barcode = op('barcode') || null;
   if (has('o_expenseCategoryId')) opened.expenseCategoryId = op('expenseCategoryId') || null;
   if (has('o_expenseSubcategoryId')) opened.expenseSubcategoryId = op('expenseSubcategoryId') || null;
   if (has('o_parentId')) opened.parentId = op('parentId') || null;

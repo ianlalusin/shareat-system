@@ -16,9 +16,9 @@ const page = readFileSync('apps/erp/src/app/items/page.tsx', 'utf8');
 const actions = readFileSync('apps/erp/src/app/items/actions.ts', 'utf8');
 
 describe('the items table', () => {
-  it('Code is the first column and Item the second. Mutant: the old order returns', () => {
+  it('Code is the first column and Item the second, then Barcode. Mutant: the old order returns', () => {
     const heads = [...page.slice(page.indexOf('<thead>'), page.indexOf('</thead>')).matchAll(/<th scope="col"[^>]*>([^<]+)</g)].map((m) => m[1]);
-    expect(heads.slice(0, 4)).toEqual(['Code', 'Item', 'Kind', 'Category']);
+    expect(heads.slice(0, 5)).toEqual(['Code', 'Item', 'Barcode', 'Kind', 'Category']);
   });
 
   it('the Category cell is a form on saveItemAction that carries the opened values and the way back. Mutant: a field is dropped', () => {

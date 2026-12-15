@@ -114,6 +114,7 @@ export default async function ItemDetailPage({
     flags: mayFlags,
     name: mayApproveItem,
     aliases: mayKeepCatalogue && item.status !== 'merged',
+    barcode: mayFlags && item.status !== 'merged', // T-728: manage_items, like the flags
     category: mayKeepCatalogue,
     variant: mayApproveItem && item.status !== 'merged' && variations.length === 0,
     unit: mayApproveItem && !unitLocked,
@@ -172,6 +173,7 @@ export default async function ItemDetailPage({
                   // M1: what this form is OPENED with. The save judges what the person changed against these, so a stale form never overwrites someone else's edit.
                   ...(may.name ? { o_name: item.name, o_code: item.code } : {}),
                   ...(may.aliases ? { o_aliasIds: aliases.map((a) => a.id).join(',') } : {}),
+                  ...(may.barcode ? { o_barcode: item.barcode ?? '' } : {}),
                   ...(may.category ? { o_expenseCategoryId: item.expenseCategoryId ?? '', o_expenseSubcategoryId: item.expenseSubcategoryId ?? '' } : {}),
                   ...(may.variant ? { o_parentId: item.variantOfItemId ?? '' } : {}),
                   ...(may.unit ? { o_baseUnit: item.baseUnit } : {}),
@@ -197,7 +199,7 @@ export default async function ItemDetailPage({
                     </section>
                   )}
 
-                  {(may.name || may.aliases) && (
+                  {(may.name || may.aliases || may.barcode) && (
                     <section aria-labelledby="edit-names" className="space-y-4">
                       <h2 id="edit-names" className="text-sm font-medium">Names</h2>
                       {may.name && (
@@ -225,6 +227,18 @@ export default async function ItemDetailPage({
                             retire this one.
                           </p>
                         </>
+                      )}
+                      {may.barcode && (
+                        <div className="space-y-1">
+                          <FormGrid layout="grid">
+                            <Field width="code" label="Barcode">
+                              <Input id={ITEM_EDIT_FIELD_IDS.barcode} name="barcode" type="text" inputMode="text" autoComplete="off" defaultValue={item.barcode ?? ''} placeholder="Scan or type" className="w-full font-mono" />
+                            </Field>
+                          </FormGrid>
+                          <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                            The maker&apos;s barcode on the pack (EAN or UPC), or any code a supplier prints. Optional, one per item. Our own labels use the item code, not this. Leave it empty to clear it.
+                          </p>
+                        </div>
                       )}
                       {may.aliases && (
                         <div className="space-y-1">
@@ -489,6 +503,7 @@ export default async function ItemDetailPage({
           rows={[
             { label: 'Name', value: item.name },
             { label: 'Code', value: item.code },
+            { label: 'Barcode', value: item.barcode },
             { label: 'Other names', value: aliases.map((a) => a.alias).join(', ') || null },
             { label: 'Bought under', value: categoryLabel },
             { label: 'Sub-category', value: subcategoryLabel },

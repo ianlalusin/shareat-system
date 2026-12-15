@@ -264,6 +264,8 @@ export default async function ItemsPage({
                   {/* T-728: the code leads the row (it is what a scanner or a label names), then the item. */}
                   <th scope="col" className="px-4 py-2 font-medium">Code</th>
                   <th scope="col" className="px-4 py-2 font-medium">Item</th>
+                  {/* T-728 S2: the maker's barcode, so a scanner can find the row. */}
+                  <th scope="col" className="px-4 py-2 font-medium">Barcode</th>
                   <th scope="col" className="px-4 py-2 font-medium">Kind</th>
                   {/* T-728 S1: the item's expense category, edited in the row by whoever may keep the catalogue. */}
                   <th scope="col" className="px-4 py-2 font-medium">Category</th>
@@ -283,6 +285,7 @@ export default async function ItemsPage({
                         <span className="ml-2 text-xs text-neutral-500">({statusLabel(i.status)})</span>
                       )}
                     </td>
+                    <td className="px-4 py-2 font-mono text-xs">{i.barcode ?? '—'}</td>
                     <td className="px-4 py-2">{itemKindLabel(i.kind)}</td>
                     <td className="px-4 py-2">
                       {mayEditCategory && i.status !== 'merged' ? (
