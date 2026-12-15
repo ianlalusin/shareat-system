@@ -7,7 +7,7 @@ import { masterLinksRepo, v1ReplayRepo, type Tx } from '@shareat/db';
 import { addDays } from '../../../etl/src/dual-run/week';
 
 export interface ReplayPreflightItem {
-  readonly key: 'periods' | 'suppliers' | 'photos' | 'verification';
+  readonly key: 'periods' | 'suppliers' | 'photos' | 'verification' | 'accounts';
   readonly label: string;
   readonly state: 'green' | 'amber' | 'red';
   readonly detail: string;
@@ -34,6 +34,8 @@ export async function loadPreflight(
   const periods = await v1ReplayRepo.periodsOverlapping(tx, actor.orgId, input.from, input.to);
   const gap = firstUncoveredDay(periods, input.from, input.to);
   const suppliers = (await masterLinksRepo.linksFor(tx, actor.orgId, 'supplier')).length;
+  const accounts = (await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account')).length;
+  const verifyOldBills = await v1ReplayRepo.getVerifyOldBills(tx, actor.orgId);
   return [
     gap === null
       ? { key: 'periods', label: 'Fiscal periods open', state: 'green', detail: `Every day from ${input.from} to ${input.to} is in an open month.` }
@@ -44,6 +46,11 @@ export async function loadPreflight(
     input.photosReadable
       ? { key: 'photos', label: 'Old photos readable', state: 'green', detail: 'The old ERP photo folder can be read.' }
       : { key: 'photos', label: 'Old photos readable', state: 'amber', detail: 'The old photo folder cannot be read on this server, so every invoice will land without its photo and v2 will not let anyone verify it until a photo is added.' },
-    { key: 'verification', label: 'Verification of old invoices', state: 'green', detail: 'Invoices land as pending. Nobody and nothing verifies them during the replay; a person verifies in v2.' },
+    verifyOldBills
+      ? { key: 'verification', label: 'Verification of old invoices', state: 'amber', detail: 'Verify old bills is ON: a bill v1 shows verified, whose photo was copied, is marked verified by the replay (v1 verifier and date in the log, no checklist ticks). Bills without a photo stay pending.' }
+      : { key: 'verification', label: 'Verification of old invoices', state: 'green', detail: 'Verify old bills is OFF: invoices land as pending and their expenses as drafts. A person verifies in v2 (that posts the drafts).' },
+    accounts > 0
+      ? { key: 'accounts', label: 'Money accounts linked', state: 'green', detail: `${accounts} old accounts are linked to v2 money accounts.` }
+      : { key: 'accounts', label: 'Money accounts linked', state: 'amber', detail: 'No old account is linked to a v2 money account, so online expenses will be refused. Cash expenses use the store cashier / office cash account.' },
   ];
 }

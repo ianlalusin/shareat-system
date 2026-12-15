@@ -8,12 +8,14 @@
  *  2. The proof photo is read through the INJECTED reader and copied through the upload broker (`uploadFile`), shrunk under the 1 MB image ceiling when needed. A photo that cannot be
  *     had never refuses the invoice: it lands WITHOUT a file and the link records why. Only an unshrinkable oversize image refuses ("photo too large to store").
  *  3. `recordInvoice` (the function the AP screen uses) makes the invoice as the replay actor, so every v2 rule applies and its sentence is the refusal. It lands PENDING always:
- *     there is NO replay self-verify path (BOSS ruling for S1; open question 1 is Ian's). A receipt v1 shows verified lands pending with `v1Status: 'verified'` saved on the link.
+ *     there is NO replay self-verify path UNLESS Ian's switch (`v1_replay_settings.verify_old_bills`, ruling Q1, default OFF) is ON: then the replay actor ALONE verifies a bill v1 shows
+ *     verified, and only when its photo was copied (`verifyByReplay` below, audited `ap_invoice.verified_by_replay`, no checklist ticks claimed). OFF: it lands pending with `v1Status: 'verified'` on the link.
  *  4. One `replay.supplier_invoice_landed` audit row keeps the v1 provenance (who made / verified it, when, the VAT rate v2 does not store) as text.
  *
  * A wipe voids the invoice through `voidInvoice` (which cascades its draft / posted expenses through the existing primitives), and only if the replay actor created it.
  */
 import { auditLogRepo, masterLinksRepo, apRepo, v1ReplayRepo, type Tx } from '@shareat/db';
+import { authorize } from '@shareat/auth';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { Actor } from '@shareat/auth';
 import { compare, moneyFromLegacyFloat, ZERO, type Money } from '@shareat/core/money';
@@ -54,6 +56,34 @@ function optionalMoney(v: unknown): string | undefined {
 function text(v: unknown): string | null {
   if (typeof v === 'number' && Number.isFinite(v)) return String(v);
   return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
+
+/**
+ * Ian's ruling Q1 (16 Dec 2026): the replay actor, and ONLY it, may mark a replayed bill verified when v1 shows it verified - behind the `verify_old_bills` switch (default OFF). The v1 verifier's
+ * name and date go to the audit row; no "checked the paper" ticks are claimed (the four attestations stay false; the bill is flagged `replay_verified`). Needs the photo to have been copied,
+ * as a person's verification would. The database judges the pair too (trigger `supplier_invoices_replay_verify_requires_actor`), so no other actor and no other state can take this path.
+ */
+export async function verifyByReplay(
+  tx: Tx,
+  actor: Actor,
+  input: { invoiceId: string; storeId: string; v1Status: string; photoStored: boolean; kept: Readonly<Record<string, unknown>>; v1Path: string },
+): Promise<{ verified: boolean }> {
+  if (input.v1Status !== 'verified' || !input.photoStored) return { verified: false };
+  if (!(await v1ReplayRepo.getVerifyOldBills(tx, actor.orgId))) return { verified: false };
+  if ((await v1ReplayRepo.getActorPersonId(tx, actor.orgId)) !== actor.personId) return { verified: false };
+  await authorize(tx, actor, 'verify_supplier_invoice', { storeId: input.storeId });
+  await apRepo.markInvoiceVerifiedByReplay(tx, actor.orgId, input.invoiceId, { verifiedBy: actor.personId });
+  const by = ['verifiedByName', 'verifiedBy', 'verifiedByUid'].map((f) => input.kept[f]).find((v) => typeof v === 'string' && v.trim() !== '');
+  await auditLogRepo.append(tx, actor.orgId, {
+    actorPersonId: actor.personId,
+    action: 'ap_invoice.verified_by_replay',
+    storeId: input.storeId,
+    entityId: input.invoiceId,
+    before: { status: 'pending' },
+    after: { status: 'verified', replayVerified: true, v1Path: input.v1Path, v1VerifiedBy: typeof by === 'string' ? by : null, v1VerifiedAt: input.kept['verifiedAt'] ?? null, attestations: 'none claimed' },
+    source: 'manual',
+  });
+  return { verified: true };
 }
 
 export const supplierInvoiceKind: ReplayKind = {
@@ -121,6 +151,7 @@ export const supplierInvoiceKind: ReplayKind = {
       ...(typeof data['isOfficialReceipt'] === 'boolean' ? { isOfficialReceipt: data['isOfficialReceipt'] } : {}),
     });
 
+    const replayVerified = (await verifyByReplay(tx, actor, { invoiceId: made.id, storeId: store.storeId, v1Status: verdict.status, photoStored: photo.state === 'stored', kept: verdict.kept, v1Path: doc.path })).verified;
     const invoice = await apRepo.getSupplierInvoiceById(tx, actor.orgId, made.id);
     await auditLogRepo.append(tx, actor.orgId, {
       actorPersonId: actor.personId,
@@ -137,6 +168,7 @@ export const supplierInvoiceKind: ReplayKind = {
         v1Kept: verdict.kept,
         photo: photo.state === 'stored' ? { state: 'stored', ref: verdict.photoRef, sha256: photo.sha256, v1Bytes: photo.originalBytes, v2Bytes: photo.bytes.length } : { state: photo.state, ref: verdict.photoRef },
         verifiedInV1: verdict.status === 'verified',
+        replayVerified,
       },
       source: 'manual',
     });
@@ -151,6 +183,7 @@ export const supplierInvoiceKind: ReplayKind = {
       v1Checks: {
         ...verdict.checks,
         ...(verdict.status === 'verified' ? { v1Status: 'verified' } : {}),
+        ...(replayVerified ? { replayVerified: true } : {}),
         photo: photoCheck,
         ...(made.duplicateWarning ? { duplicateWarning: made.duplicateWarning } : {}),
       },

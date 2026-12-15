@@ -333,6 +333,21 @@ export async function markInvoiceVerified(
   }
 }
 
+/**
+ * T-732 S2: the v1 REPLAY actor verifies a replayed bill v1 shows verified (Ian's ruling Q1; migration 0332). Sets the replay flag and leaves the four attestations FALSE:
+ * no person confirmed anything. The database judges the pair (verified_by = the stored replay actor AND the switch on).
+ */
+export async function markInvoiceVerifiedByReplay(tx: Tx, orgId: string, id: string, input: { verifiedBy: string }): Promise<void> {
+  const updated = await tx
+    .update(supplierInvoices)
+    .set({ status: 'verified', verifiedBy: input.verifiedBy, selfVerified: false, replayVerified: true, verifiedAt: sql`now()`, updatedAt: sql`now()` })
+    .where(and(eq(supplierInvoices.id, id), eq(supplierInvoices.orgId, orgId), eq(supplierInvoices.status, 'pending')))
+    .returning({ id: supplierInvoices.id });
+  if (updated.length === 0) {
+    throw recordGone(`markInvoiceVerifiedByReplay: supplier invoice ${id} does not exist, is not in org ${orgId}, or is not pending`, 'supplier invoice', 'pending');
+  }
+}
+
 export async function markInvoiceVoided(
   tx: Tx,
   orgId: string,

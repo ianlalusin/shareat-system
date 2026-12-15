@@ -13,7 +13,7 @@ import jpeg from 'jpeg-js';
 import { isImageContentType, MAX_IMAGE_BYTES, PURPOSE_LIMITS } from '../files/limits';
 import { fileBytesMatchType } from '../files/magic';
 
-export type V1PhotoRead = { readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly why: 'missing' | 'dead' };
+export type V1PhotoRead = { readonly ok: true; readonly bytes: Uint8Array } | { readonly ok: false; readonly why: 'missing' | 'dead' | 'unavailable' };
 
 /** Reads the bytes of a v1 photo from its v1 path or URL. Read-only; injected. */
 export interface V1PhotoReader {
@@ -167,7 +167,7 @@ export async function preparePhoto(reader: V1PhotoReader | undefined, ref: strin
   } catch {
     return { state: 'dead' };
   }
-  if (!read.ok) return { state: read.why === 'missing' ? 'none' : 'dead' };
+  if (!read.ok) return { state: read.why === 'missing' ? 'none' : read.why === 'unavailable' ? 'unavailable' : 'dead' };
   const original = read.bytes;
   if (original.length === 0) return { state: 'dead' };
   // The declared type is not trusted: the first bytes decide, as the broker does.

@@ -261,3 +261,93 @@ export async function periodsOverlapping(tx: Tx, orgId: string, from: string, to
     order by starts_on`);
   return (rows as unknown as Record<string, unknown>[]).map((r) => ({ startsOn: String(r['starts_on']), endsOn: String(r['ends_on']), status: String(r['status']) }));
 }
+
+/** T-732 S2: Ian's Verify-old-bills switch; false before the replay actor exists (no row). */
+export async function getVerifyOldBills(tx: Tx, orgId: string): Promise<boolean> {
+  const [row] = await tx.select({ on: v1ReplaySettings.verifyOldBills }).from(v1ReplaySettings).where(eq(v1ReplaySettings.orgId, orgId)).limit(1);
+  return row?.on === true;
+}
+
+/** Sets the switch (the row exists once the replay actor does). Returns the value it replaced, or undefined when there is no row. */
+export async function setVerifyOldBills(tx: Tx, orgId: string, on: boolean): Promise<boolean | undefined> {
+  const before = await tx.select({ on: v1ReplaySettings.verifyOldBills }).from(v1ReplaySettings).where(eq(v1ReplaySettings.orgId, orgId)).limit(1);
+  if (before.length === 0) return undefined;
+  await tx.update(v1ReplaySettings).set({ verifyOldBills: on }).where(eq(v1ReplaySettings.orgId, orgId));
+  return before[0]!.on;
+}
+
+/** The finished (succeeded) replay runs that touch [from, to]: the match calls a check "has run" when one covers its kind, store and day. */
+export async function finishedRunsOverlapping(tx: Tx, orgId: string, from: string, to: string): Promise<{ kinds: string[]; storeIds: string[]; dateFrom: string; dateTo: string }[]> {
+  const rows = await tx
+    .select({ kinds: v1ReplayRuns.kinds, storeIds: v1ReplayRuns.storeIds, dateFrom: v1ReplayRuns.dateFrom, dateTo: v1ReplayRuns.dateTo })
+    .from(v1ReplayRuns)
+    .where(and(eq(v1ReplayRuns.orgId, orgId), eq(v1ReplayRuns.mode, 'replay'), eq(v1ReplayRuns.status, 'succeeded'), lte(v1ReplayRuns.dateFrom, to), gte(v1ReplayRuns.dateTo, from)));
+  return rows.map((r) => ({ kinds: [...r.kinds], storeIds: [...r.storeIds], dateFrom: r.dateFrom, dateTo: r.dateTo }));
+}
+
+/**
+ * T-732 S2, kind `expense`: per store and business date, the live (not voided) expenses the replay made: count, sum of total_amount, and `extra` figures in pesos for the match:
+ * posted / draft counts, what left the CASHIER till in cash (posted only), online per v2 money account (`online.<id>`, posted only), credit and reimbursable, and the total per v2 group (`group.<G>`).
+ */
+export async function expenseTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const scope = sql`l.org_id = ${orgId} and l.kind = 'expense' and l.state = 'landed' and l.v2_table = 'expenses' and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}`;
+  const totals = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n, coalesce(sum(e.total_amount), 0)::text as amount,
+           count(*) filter (where e.status = 'posted')::int as posted, count(*) filter (where e.status = 'draft')::int as draft
+    from v1_replay_links l
+    join expenses e on e.id = l.v2_id and e.org_id = l.org_id and e.status <> 'voided'
+    where ${scope}
+    group by l.store_id, l.business_date`)) as unknown as Record<string, unknown>[];
+  const methods = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, p.method as method, p.money_account_id::text as account, ma.custodian as custodian,
+           coalesce(sum(p.amount), 0)::text as amount
+    from v1_replay_links l
+    join expenses e on e.id = l.v2_id and e.org_id = l.org_id and e.status = 'posted'
+    join expense_payments p on p.expense_id = e.id
+    left join money_accounts ma on ma.id = p.money_account_id
+    where ${scope}
+    group by l.store_id, l.business_date, p.method, p.money_account_id, ma.custodian`)) as unknown as Record<string, unknown>[];
+  const groups = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, c."group" as grp, coalesce(sum(e.total_amount), 0)::text as amount
+    from v1_replay_links l
+    join expenses e on e.id = l.v2_id and e.org_id = l.org_id and e.status <> 'voided'
+    join expense_categories c on c.id = e.category_id
+    where ${scope}
+    group by l.store_id, l.business_date, c."group"`)) as unknown as Record<string, unknown>[];
+  const key = (r: Record<string, unknown>) => `${String(r['store_id'])}|${String(r['business_date'])}`;
+  const out = new Map<string, { storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }>();
+  for (const r of totals) {
+    out.set(key(r), { storeId: String(r['store_id']), businessDate: String(r['business_date']), count: Number(r['n']), amount: String(r['amount']), extra: { posted: String(r['posted']), draft: String(r['draft']) } });
+  }
+  const add = (map: Record<string, string>, k: string, v: string) => {
+    map[k] = ((Math.round(Number(map[k] ?? '0') * 100) + Math.round(Number(v) * 100)) / 100).toFixed(2);
+  };
+  for (const r of methods) {
+    const o = out.get(key(r));
+    if (!o) continue;
+    const method = String(r['method']);
+    const amount = String(r['amount']);
+    if (method === 'cash' && r['custodian'] === 'cashier') add(o.extra, 'cashierCash', amount);
+    if (method === 'online') add(o.extra, 'online', amount);
+    if (method === 'online' && r['account']) add(o.extra, `online.${String(r['account'])}`, amount);
+    if (method === 'credit') add(o.extra, 'credit', amount);
+    if (method === 'reimbursable') add(o.extra, 'reimbursable', amount);
+  }
+  for (const r of groups) {
+    const o = out.get(key(r));
+    if (o) o.extra[`group.${String(r['grp'])}`] = String(r['amount']);
+  }
+  return [...out.values()].sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.storeId.localeCompare(b.storeId));
+}
+
+/** The expense category named `category` (normalised as the unique index is) with its group, or undefined. */
+export async function expenseCategoryByName(tx: Tx, orgId: string, category: string): Promise<{ id: string; group: string; category: string } | undefined> {
+  const rows = (await tx.execute(sql`select id::text as id, "group" as grp, category from expense_categories where org_id = ${orgId} and lower(trim(category)) = lower(trim(${category})) limit 1`)) as unknown as Record<string, unknown>[];
+  const r = rows[0];
+  return r ? { id: String(r['id']), group: String(r['grp']), category: String(r['category']) } : undefined;
+}

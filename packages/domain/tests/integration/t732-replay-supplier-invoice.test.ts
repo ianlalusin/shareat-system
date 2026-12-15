@@ -252,7 +252,7 @@ describe('T-732 C refusals', () => {
     expect(pre.find((i) => i.key === 'suppliers')).toMatchObject({ state: 'green' });
     expect(pre.find((i) => i.key === 'verification')).toMatchObject({ state: 'green' });
     const ok = await withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true }));
-    expect(ok.every((i) => i.state === 'green')).toBe(true);
+    expect(ok.filter((i) => i.key !== 'accounts').every((i) => i.state === 'green')).toBe(true); // S2: the money-account link item is amber in a world with no linked account
   });
 });
 

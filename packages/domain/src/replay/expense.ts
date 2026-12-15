@@ -1,0 +1,253 @@
+/**
+ * T-732 R1b S2 - the `expense` replay kind: a v1 ERP `stores/{id}/expenses/{id}` document becomes a v2 expense.
+ * docs/tasks/732-replay-r1b-expenses-and-supplier-money.md ("Kind 2") + "Ian's rulings, 16 Dec 2026".
+ *
+ * ## How an expense lands
+ *  1. `classifyExpense` (packages/etl/src/replay/v1-expense-fields.ts) judges every field: voided = "voided in v1" (grey); an unknown field refuses; a retired payment method refuses with its
+ *     row-277 reason (`other` written by v1's depreciation / amortization / disposal job = "re-made by a v2 job", grey; any other `other` = red AND listed on the Gaps tab; `ar_collection` =
+ *     "belongs to the channel settlement" when the expense is channel-settlement linked, red otherwise).
+ *  2. A v2 expense MUST name a supplier invoice (Ian, Q3): no `receiptId` = refused "no supplier invoice" and listed on the Gaps tab with its amount. No invented bills.
+ *  3. The invoice must have been replayed (`supplier_invoice` kind landed): otherwise it WAITS ("its invoice is not replayed yet", amber). The expense's supplier must equal its invoice's, and v1's
+ *     dayKey must equal the invoice date (v2 takes the date from the invoice: a different one is refused, never silently moved).
+ *  4. `createExpense` lands a DRAFT through the same function the Expenses screen uses (`requireItemised: false`: v1 receipts have no item lines). When the invoice is `verified`, `approveExpense`
+ *     posts it in the SAME transaction and a refusal from it is the record's refusal (rolled back). When the invoice is only pending the draft stays a draft and that is `landed`.
+ *  5. One `replay.expense_landed` audit row keeps the v1 provenance as text.
+ * A wipe voids a posted expense (`voidExpense`) or deletes a draft (`deleteExpenseDraft`), only if the replay actor created it.
+ */
+import { auditLogRepo, apRepo, expensesRepo, masterLinksRepo, moneyAccountsRepo, v1ReplayRepo, type Tx } from '@shareat/db';
+import type { V1ReplayLinkRow } from '@shareat/db/schema';
+import type { Actor } from '@shareat/auth';
+import { add, compare, moneyFromLegacyFloat, ZERO, type Money } from '@shareat/core/money';
+import { RefusalError } from '../shared/refusal';
+import { approveExpense, createExpense, deleteExpenseDraft, voidExpense, type CreateExpensePaymentInput } from '../expenses';
+import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
+import { classifyExpense, LIVE_METHODS, systemOtherKind } from '../../../etl/src/replay/v1-expense-fields';
+import { VOIDED_IN_V1, WAIT_INVOICE, WAIT_CASH_REQUEST } from './constants';
+import { accountLinkFor } from './sales-day';
+import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
+import { refuse } from '../shared/refusal';
+
+/** The v1 field the expenses are listed by (scripts/lib/v1-expense-export.ts). */
+export const EXPENSE_DATE_FIELD = 'dayKey';
+
+function moneyOf(v: unknown): Money | null {
+  return typeof v === 'number' && Number.isFinite(v) ? moneyFromLegacyFloat(v).value : null;
+}
+
+function text(v: unknown): string | null {
+  if (typeof v === 'number' && Number.isFinite(v)) return String(v);
+  return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
+
+function dateOf(doc: V1Doc): string {
+  const raw = doc.data[EXPENSE_DATE_FIELD];
+  return normaliseBusinessDate(raw) ?? (typeof raw === 'string' ? raw.trim() : '');
+}
+
+interface V1Payment {
+  readonly method: string;
+  readonly amount: Money | null;
+  readonly accountId: string | null;
+  readonly cashRequestIds: string[];
+  readonly otherType: unknown;
+  readonly staffId: string | null;
+  readonly staffName: string | null;
+}
+
+function paymentsOf(data: Readonly<Record<string, unknown>>): V1Payment[] | null {
+  const raw = data['payments'];
+  if (!Array.isArray(raw) || raw.length === 0) return null;
+  const docLevel = [...(Array.isArray(data['cashRequestIds']) ? (data['cashRequestIds'] as unknown[]) : []), data['cashRequestId']].map(text).filter((x): x is string => x !== null);
+  return raw.map((p): V1Payment => {
+    const row = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+    const ids = [...(Array.isArray(row['cashRequestIds']) ? (row['cashRequestIds'] as unknown[]) : []), row['cashRequestId']].map(text).filter((x): x is string => x !== null);
+    return { method: typeof row['method'] === 'string' ? row['method'].trim() : '', amount: moneyOf(row['amount']), accountId: text(row['accountId']), cashRequestIds: ids.length > 0 ? ids : raw.length === 1 ? docLevel : [], otherType: row['otherType'], staffId: text(row['staffId']), staffName: text(row['staffName']) };
+  });
+}
+
+const GAP_RECEIPT = 'gap.receiptId (no supplier invoice)';
+
+export const expenseKind: ReplayKind = {
+  kind: 'expense',
+  label: 'Expenses',
+  order: 40,
+
+  listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
+    if (!lister.listByField) throw refuse('replay: the v1 reader cannot list documents by a field', 'The old ERP reader cannot list documents by a field, which expenses need.');
+    return lister.listByField(`stores/${store.v1StoreId}/expenses`, EXPENSE_DATE_FIELD, from, to);
+  },
+
+  v1Amount(doc) {
+    if (classifyExpense(doc.data).voided) return null;
+    return moneyOf(doc.data['totalAmount']);
+  },
+
+  v1BusinessDate: dateOf,
+
+  async land(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, _ctx: ReplayContext): Promise<Landed | Refused> {
+    void _ctx;
+    const data = doc.data;
+    const verdict = classifyExpense(data);
+    if (verdict.voided) return { refused: `${VOIDED_IN_V1}${verdict.voidReason ? ` (${verdict.voidReason})` : ''}: v2 keeps no live expense for it` };
+    if (verdict.unknown.length > 0) return { refused: `unknown v1 field ${verdict.unknown.join(', ')}` };
+    if (verdict.status && !['posted', 'approved', 'pending'].includes(verdict.status)) return { refused: `unknown v1 status ${JSON.stringify(verdict.status)}` };
+
+    const dayKey = normaliseBusinessDate(data[EXPENSE_DATE_FIELD]);
+    if (!dayKey) return { refused: 'date is not a real date' };
+    const total = moneyOf(data['totalAmount']);
+    if (total === null || compare(total, ZERO) <= 0) return { refused: 'total must be greater than zero' };
+    const pesos = String(total);
+
+    const payments = paymentsOf(data);
+    if (!payments) return { refused: 'v1 recorded no payment on this expense' };
+    for (const p of payments) {
+      if (p.method === 'other') {
+        const sys = systemOtherKind(p.otherType);
+        if (sys) return { refused: `re-made by a v2 job: v1 wrote this ${sys} entry itself and v2's own ${sys} job makes it` };
+        return { refused: "'Other' is no longer a payment method. Choose how the money actually left: cash, online, credit or reimbursable.", v1Checks: { 'gap.other payment (not a v1 system entry)': pesos } };
+      }
+      if (p.method === 'ar_collection') {
+        const customers = await masterLinksRepo.linksFor(tx, actor.orgId, 'customer');
+        const v1Supplier = text(data['supplierId']);
+        const settled = data['channelSettlementId'] || data['settlementId'] || (v1Supplier && accountLinkFor(customers, v1Supplier, store.v1StoreId));
+        return settled
+          ? { refused: 'belongs to the channel settlement: the platform fee is recorded there, not as an expense' }
+          : { refused: 'That payment method is no longer used. A platform fee is recorded on the channel settlement.', v1Checks: { 'gap.ar_collection payment (no settlement)': pesos } };
+      }
+      if (!LIVE_METHODS.includes(p.method)) return { refused: `unknown v1 payment method ${JSON.stringify(p.method)}` };
+      if (p.amount === null || compare(p.amount, ZERO) <= 0) return { refused: 'a payment amount must be greater than zero' };
+    }
+    const paid = add(...payments.map((p) => p.amount!));
+    if (compare(paid, total) !== 0) return { refused: `payments (₱${String(paid)}) do not add up to the total (₱${pesos})` };
+
+    // The invoice (Q3): no receipt, no expense.
+    const receiptId = text(data['receiptId']);
+    if (!receiptId) return { refused: 'no supplier invoice: v1 recorded this spend without one', v1Checks: { [GAP_RECEIPT]: pesos } };
+    const invoiceLink = await v1ReplayRepo.getLink(tx, actor.orgId, 'supplier_invoice', `stores/${store.v1StoreId}/receipts/${receiptId}`);
+    if (!invoiceLink || invoiceLink.state !== 'landed' || !invoiceLink.v2Id) return { refused: `${WAIT_INVOICE}: run the supplier invoices first` };
+    const invoice = await apRepo.getSupplierInvoiceById(tx, actor.orgId, invoiceLink.v2Id);
+    if (!invoice || invoice.status === 'voided') return { refused: 'its invoice is voided in v2' };
+    if (invoice.invoiceDate !== dayKey) return { refused: `v1 dated this ${dayKey} but its invoice is dated ${invoice.invoiceDate}` };
+
+    const v1Supplier = text(data['supplierId']);
+    if (v1Supplier) {
+      const supplierLink = accountLinkFor(await masterLinksRepo.linksFor(tx, actor.orgId, 'supplier'), v1Supplier, store.v1StoreId);
+      if (supplierLink && supplierLink.v2Id !== invoice.supplierId) return { refused: "supplier differs from its invoice's supplier" };
+      if (!supplierLink) {
+        const customer = accountLinkFor(await masterLinksRepo.linksFor(tx, actor.orgId, 'customer'), v1Supplier, store.v1StoreId);
+        if (customer) return { refused: 'belongs to the channel settlement: channel-settlement expense (its supplier id is an AR customer)' };
+        return { refused: `supplier ${text(data['supplierName']) ?? v1Supplier} is not linked to a v2 supplier` };
+      }
+    }
+
+    // Category: the group is v1's snapshot, the category the exact name.
+    const group = text(data['expenseEntryGroup']);
+    const categoryName = text(data['category']);
+    if (!group || !categoryName) return { refused: 'v1 names no category or group for this expense', v1Checks: { 'gap.category (not in v2)': pesos } };
+    const category = group === 'OTHERS' ? undefined : await v1ReplayRepo.expenseCategoryByName(tx, actor.orgId, categoryName);
+    if (!category || category.group !== group) return { refused: `category ${group}/${categoryName} is not in v2`, v1Checks: { 'gap.category (not in v2)': pesos } };
+    const particulars = text(data['particulars']);
+    if (!particulars) return { refused: 'Particulars is required — what the spend was actually for.' };
+
+    // Where the money came from.
+    const accounts = await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId });
+    const oneAccount = (custodian: 'cashier' | 'office', label: string): { id: string } | string => {
+      const found = accounts.filter((a) => a.instrument === 'cash' && a.custodian === custodian);
+      if (found.length === 1) return found[0]!;
+      return `${store.name} has ${found.length} ${label} cash accounts in v2, so the replay cannot tell which one the cash left from`;
+    };
+    const moneyLinks = await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account');
+    const personLinks = await masterLinksRepo.linksFor(tx, actor.orgId, 'person');
+    const mapped: CreateExpensePaymentInput[] = [];
+    for (const p of payments) {
+      const amount = String(p.amount!);
+      if (p.method === 'cash') {
+        if (p.cashRequestIds.length > 1) return { refused: 'one payment draws on several cash requests, which v2 takes one at a time' };
+        if (p.cashRequestIds.length === 1) return { refused: `${WAIT_CASH_REQUEST}: run the cash requests first` };
+        const linked = p.accountId && p.accountId !== 'office' ? accountLinkFor(moneyLinks, p.accountId, store.v1StoreId) : undefined;
+        if (linked) {
+          mapped.push({ method: 'cash', amount, moneyAccountId: linked.v2Id });
+        } else {
+          const acct = oneAccount(p.accountId === 'office' ? 'office' : 'cashier', p.accountId === 'office' ? 'office' : 'cashier');
+          if (typeof acct === 'string') return { refused: acct };
+          mapped.push({ method: 'cash', amount, moneyAccountId: acct.id });
+        }
+      } else if (p.method === 'online') {
+        if (!p.accountId) return { refused: 'an online payment names no account in v1, and v2 needs the wallet it left' };
+        const link = accountLinkFor(moneyLinks, p.accountId, store.v1StoreId);
+        if (!link) return { refused: `v1 account ${p.accountId} is not linked to a v2 money account` };
+        mapped.push({ method: 'online', amount, moneyAccountId: link.v2Id });
+      } else if (p.method === 'credit') {
+        mapped.push({ method: 'credit', amount });
+      } else {
+        if (!p.staffId) return { refused: 'a reimbursable payment names no person in v1' };
+        const person = personLinks.find((l) => l.v1Id === p.staffId);
+        if (!person) return { refused: `v1 staff ${p.staffName ?? p.staffId} is not linked to a v2 person` };
+        mapped.push({ method: 'reimbursable', amount, staffId: person.v2Id });
+      }
+    }
+
+    const made = await createExpense(tx, actor, {
+      storeId: store.storeId,
+      businessDate: invoice.invoiceDate,
+      categoryId: category.id,
+      supplierId: invoice.supplierId,
+      supplierInvoiceId: invoice.id,
+      ownerId: null,
+      particulars,
+      payments: mapped,
+      requireItemised: false,
+    });
+
+    // Post in the same transaction when the invoice is verified. PERSONAL spending names no owner in v1: it stays a draft until a person picks one (Ian, Q5).
+    const needsOwner = group === 'PERSONAL';
+    let status: 'posted' | 'draft' = 'draft';
+    if (invoice.status === 'verified' && !needsOwner) {
+      try {
+        await approveExpense(tx, actor, made.id);
+        status = 'posted';
+      } catch (e) {
+        // The domain's own sentence is the refusal (closed month, overdraft, unmapped category ...); the whole record rolls back.
+        if (e instanceof RefusalError) return { refused: e.userMessage };
+        const message = e instanceof Error ? (e as { userMessage?: unknown }).userMessage : undefined;
+        if (typeof message === 'string' && message.trim() !== '') return { refused: message };
+        throw e;
+      }
+    }
+
+    await auditLogRepo.append(tx, actor.orgId, {
+      actorPersonId: actor.personId,
+      action: 'replay.expense_landed',
+      storeId: store.storeId,
+      entityId: made.id,
+      before: null,
+      after: { v1Path: doc.path, businessDate: dayKey, v1Total: pesos, status, invoiceId: invoice.id, ownerNeeded: needsOwner, v1Kept: verdict.kept },
+      source: 'manual',
+    });
+
+    return {
+      v2Table: 'expenses',
+      v2Id: made.id,
+      v1Checks: { ...verdict.checks, receiptId, v1Group: group, v1Category: categoryName, v2Status: status, ...(needsOwner ? { ownerNeeded: true } : {}) },
+    };
+  },
+
+  v2Totals(tx, orgId, input) {
+    return v1ReplayRepo.expenseTotalsOfLinks(tx, orgId, input);
+  },
+
+  async wipe(tx: Tx, actor: Actor, link: V1ReplayLinkRow, runId: string) {
+    if (link.v2Table !== 'expenses' || !link.v2Id) return { blocked: 'the link does not name an expense' };
+    const expense = await expensesRepo.getExpenseById(tx, actor.orgId, link.v2Id);
+    if (!expense || expense.status === 'voided') return 'wiped'; // nothing left to take back
+    if (expense.createdBy !== actor.personId) return { blocked: 'that expense was not created by the replay, so it is left alone' };
+    try {
+      if (expense.status === 'draft') await deleteExpenseDraft(tx, actor, expense.id);
+      else await voidExpense(tx, actor, expense.id, `Withdrawn by the v1 replay wipe (run ${runId})`);
+    } catch (e) {
+      if (e instanceof RefusalError) return { blocked: e.userMessage };
+      throw e;
+    }
+    return 'wiped';
+  },
+};
