@@ -19,6 +19,7 @@ const TABLE_RULE_FILE = 'components/ui/Table.tsx';
 /** Files whose rows open a record. Paths relative to `apps/erp/src`. */
 const ROW_LINK: readonly string[] = [
   'app/admin/stores/page.tsx',
+  'app/commissary/discrepancies/page.tsx', // view order link; the decide forms sit in a second full-width row
   'app/admin/users/page.tsx',
   'app/ap/invoices/[id]/page.tsx',
   'app/ap/page.tsx',
@@ -58,6 +59,10 @@ const ROW_LINK: readonly string[] = [
 const NO_ROW_TARGET: readonly string[] = [
   // T-675: the client half of DataTable (the same rows, paged); same rule
   'components/ui/PagedTable.tsx',
+  // UX tables batch 2: records whose cells are forms or per-row controls; fix links sit in cells, no row has one destination
+  'app/findings/page.tsx',
+  'app/menu/requests/page.tsx',
+  'app/payroll/separations/page.tsx',
   // UX batch 1a: the charges table (a row per charge, its own Book button); no row has one destination
   'app/channel-settlements/review/DayDetail.tsx',
   // T-647: the wide-screen menu price table; each price is its own button that opens its form, and no row has one destination

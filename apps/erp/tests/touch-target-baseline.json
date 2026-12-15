@@ -16,9 +16,6 @@
     "app/budgets/page.tsx": [
       20
     ],
-    "app/commissary/discrepancies/page.tsx": [
-      20
-    ],
     "app/commissary/orders/page.tsx": [
       16,
       20,
@@ -223,16 +220,13 @@
     "app/admin/users/page.tsx": [
       "ancestry truncated — no font size resolvable"
     ],
-    "app/findings/page.tsx": [
-      "an ancestor className could not be resolved statically"
-    ],
     "app/staff/StaffViews.tsx": [
       "ancestry truncated — no font size resolvable"
     ]
   },
   "_totals": {
-    "fail": 46,
-    "unresolved": 44,
-    "total": 2204
+    "fail": 45,
+    "unresolved": 43,
+    "total": 2199
   }
 }
