@@ -185,7 +185,7 @@ describe('T-511 S4 audit F3 - a counterpart that cannot be read back never block
     driver.files.delete(tbPath);
     const r = await ingest(w, w.managerA, csv(upload(TX).bytes));
     expect(r).toMatchObject({ kind: 'grab_transactions', alreadyUploaded: false, daysStaged: 15 });
-    const warning = r.warnings.find((x) => /could not be read back/i.test(x));
+    const warning = r.warnings.find((x) => /no longer in storage/i.test(x));
     expect(warning).toMatch(/Transfers file/);
     expect(warning).toMatch(/uploaded on \d{4}-\d{2}-\d{2}/);
     expect(warning).not.toMatch(UUID);
@@ -209,7 +209,7 @@ describe('T-511 S4 audit F3 - a counterpart that cannot be read back never block
     driver.files.delete(await storagePathOf(w.orgId, tr.uploadId));
     const r = await ingest(w, w.managerA, csv(upload(TX).bytes));
     expect(r).toMatchObject({ daysStaged: 0, waitingFor: 'transfers_file' });
-    expect(r.warnings.join(' | ')).toMatch(/could not be read back/i);
+    expect(r.warnings.join(' | ')).toMatch(/no longer in storage/i);
     expect(r.warnings.join(' | ')).toMatch(/waiting for the Transfers file/i);
   });
 });

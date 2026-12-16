@@ -64,8 +64,9 @@ describe('drainOutbox attempt cap', () => {
       }
     }
     expect(await attemptsOf(id)).toBe(0);
-    const [{ last_error }] = await sql<{ last_error: string }[]>`select last_error from mirror_outbox where id = ${id}::bigint`;
-    expect(last_error).toMatch(/access token/);
+    const row = (await sql<{ last_error: string }[]>`select last_error from mirror_outbox where id = ${id}::bigint`)[0];
+    expect(row).toBeDefined();
+    expect(row!.last_error).toMatch(/access token/);
     const ok = await asOrg(orgId, (tx) => drainOutbox(tx, { async publish() {} } as unknown as MirrorDriver));
     expect(ok.seen).toBe(1);
   });

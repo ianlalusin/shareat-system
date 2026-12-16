@@ -285,7 +285,7 @@ export default async function AttendanceSettingsPage({
       )}
 
       {leaveFailure && (
-        <p role="alert" className="rounded border border-red-300 p-3 text-sm text-red-700 dark:border-red-800 dark:text-red-300">
+        <p role="alert" className="rounded border border-red-300 p-2 text-sm text-red-700 dark:border-red-800 dark:text-red-300">
           Leave limits could not be loaded. {leaveFailure}
         </p>
       )}
