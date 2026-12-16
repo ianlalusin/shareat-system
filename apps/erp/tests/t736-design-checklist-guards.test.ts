@@ -143,7 +143,7 @@ describe('T-736 design checklist guards', () => {
       'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'a printed count sheet laid out for paper, not a screen table' },
       'erp/app/trade/orders/[id]/print/page.tsx': { n: 1, why: 'a printed trade order laid out for paper, not a screen table' },
       'erp/components/documents/DocumentDoc.tsx': { n: 1, why: 'the printed document body: tables are the author content inside the document sheet, which scrolls itself' },
-      'erp/components/ui/PagedTable.tsx': { n: 1, why: 'the shared paged table, phone cards via max-md:block; UNVERIFIED at 768px, needs a real render check' },
+      'erp/components/ui/PagedTable.tsx': { n: 1, why: 'the shared paged table, phone cards via max-md:block; render-checked at 768px (T-736, /dev/kit): the page body does not scroll sideways' },
     };
     const wrapper = /overflow-(?:x-)?auto|overflow-x-scroll|data-table-wrap|data-screen-scroll/;
     check(
