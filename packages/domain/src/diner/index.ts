@@ -1,5 +1,5 @@
 export * from './constants';
-export { DinerRefusal, DINER_REFUSAL_CODES, DINER_SENTENCES, dinerRefusal } from './refusal';
+export { DinerRefusal, DINER_REFUSAL_CODES, DINER_SENTENCES, dinerRefusal, dinerOrderRefusal } from './refusal';
 export type { DinerRefusalCode } from './refusal';
 export { signJoinToken, verifyJoinToken, joinUrlFor, secretUsable } from './qr';
 export type { JoinTokenPayload, JoinLinkDeps } from './qr';
@@ -13,5 +13,9 @@ export { signDinerMenuPhoto, DINER_PHOTO_LINK_SECONDS } from './menu-photo';
 export { setStoreDinerApp, listDinerCodes, endDinerJoinCode } from './admin';
 export { orgDinerAppOn } from './switches';
 export type { DinerCodeView } from './admin';
+export { submitDinerRequest, listDinerRequests } from './orders';
+export type { DinerRequestInput, DinerRequestLineInput, DinerRequestView, DinerAccess, DinerRequestKind, DinerRequestStatus } from './orders';
+export { listDinerRequestsForPos, dinerRequestCounts, confirmDinerRequest, declineDinerRequest, dinerRequestLineId } from './order-staff';
+export type { QueuedRequestView } from './order-staff';
 export { createDinerBanner, updateDinerBanner, deactivateDinerBanner, loadDinerBanners, DINER_BANNER_LINK_MAX } from './banners';
 export type { DinerBannerView } from './banners';

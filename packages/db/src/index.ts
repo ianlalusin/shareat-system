@@ -57,6 +57,7 @@ export type { Tx, Executor, Database } from './client';
 /** Asset categories — the const list and its derived union. Exported here rather than reached
  *  through a schema subpath so `packages/domain` has one import surface for the db package. */
 export { ASSET_CATEGORIES } from '../schema/fixed-assets';
+export type { DinerRequestLine, DinerOrderRequestRow } from '../schema/diner-orders';
 export { CUSTODIANS, MONEY_INSTRUMENTS } from '../schema/money-accounts';
 export type { AssetCategory } from '../schema/fixed-assets';
 export { FOUNDATION_ACCOUNTS } from '../schema/money-accounts';
@@ -392,6 +393,7 @@ export * as dinerMenuRepo from './repo/diner-menu';
 export * as dinerBannersRepo from './repo/diner-banners';
 // T-729 - one-time promo and complaint vouchers: the only place their SQL is written.
 export * as vouchersRepo from './repo/vouchers';
+export * as dinerOrdersRepo from './repo/diner-orders';
 // T-398 S6 - the franchisor's view of a franchisee (sales, stock), its access log and break-glass logging: the only place its SQL is written.
 export * as franchiseRepo from './repo/franchise';
 // T-693 - a licensee company: agreement, dated rate, monthly fee draft and the two SECURITY DEFINER readers.

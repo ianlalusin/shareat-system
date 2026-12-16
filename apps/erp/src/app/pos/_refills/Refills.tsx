@@ -19,6 +19,7 @@ import { addonAccess } from './addons';
 import { ChangeSheet } from './ChangeSheet';
 import { CountSheet } from './CountSheet';
 import { PhoneAddons } from './PhoneAddons';
+import { PhoneRequests } from '../_orders/PhoneRequests';
 import { RefillSheet } from './RefillSheet';
 import { refillTables, seatedFor, type RefillTable, type RefillTableSource } from './tables';
 import type { HeadsSource } from './heads';
@@ -100,6 +101,7 @@ export function Refills() {
         <p className="text-sm text-muted">Count each new table, then ask for refills. The kitchen sees them at once. Refills carry no price.</p>
       </div>
       {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
+      {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={pos.stateVersion} /> : null}
       {rawTables === null ? (
         <p className="text-sm text-muted">Waiting for the open tables…</p>
       ) : rows.length === 0 ? (

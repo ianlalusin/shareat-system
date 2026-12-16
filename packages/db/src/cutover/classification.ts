@@ -1771,6 +1771,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-729: the codes of the pilot vouchers and where each was used. Born in v2; purged with the pilot sessions and receipts they point at.',
   },
+  diner_order_requests: {
+    class: 'purge',
+    reason: 'T-723: what the phones of a pilot table asked for, before staff confirmed or declined it (the confirmed lines live in table_session_lines). Born in v2 (v1 billed on serve from a Firestore order); purged with the sessions it hangs off.',
+  },
   diner_banners: {
     class: 'purge',
     reason: 'T-727: the diner app promo banners a store set up (v1 kept them as Firestore flash ads, which Ian re-enters or re-uploads through the new screen). Born in v2; nothing to migrate, and the pilot stores rebuild theirs.',

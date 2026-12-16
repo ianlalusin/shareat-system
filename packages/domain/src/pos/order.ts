@@ -51,6 +51,9 @@ export interface LineInput {
   optionValueIds?: string[];
 }
 
+/** T-723: the caps on one order line and on one request, ONE copy: staff (addLines, requestRefill) and a diner's phone are held to the same two numbers. */
+export const LINE_QTY_MAX = 999;
+export const LINES_PER_ORDER_MAX = 100;
 const EXTRA_HEADS = 'extra-heads';
 const HEADS_MAX = 200;
 /** T-672 S3: a refill request queued on a tablet before a side became a meat is still honoured for this long (the item's kind is not versioned by time, so we cannot ask what it was when the tablet queued it). */
@@ -203,7 +206,7 @@ async function sameChoices(menus: MenuAt, at: Date, prior: posV2Repo.TableSessio
 
 function checkLineShape(l: LineInput): { lineId: string; qty: number; note: string | null; at: Date } {
   const lineId = uuidInput(l.lineId, 'The line id');
-  const qty = wholeNumber(l.qty, { what: 'The quantity', min: 1, max: 999 });
+  const qty = wholeNumber(l.qty, { what: 'The quantity', min: 1, max: LINE_QTY_MAX });
   const note = assertFieldRules(POS_LINE_NOTE_RULES, { note: l.note ?? '' }).note ?? null;
   return { lineId, qty, note, at: deviceTime(l.addedAtDevice, 'The time of the order') };
 }
@@ -218,7 +221,7 @@ const ONE_PACKAGE = 'This table already has a package. To change it, cancel the 
  * derived from the first (ruling 3), so a replay makes the same id. Returns how many session lines were written (0 = a full replay).
  */
 async function writeLines(tx: Tx, actor: Actor, ctx: { storeId: string; pairingId: string | null }, session: SessionRow, lines: LineInput[], addOnsOnly = false): Promise<{ written: posV2Repo.NewSessionLine[]; inputs: number }> {
-  if (!Array.isArray(lines) || lines.length < 1 || lines.length > 100) throw refuse('pos: bad line count', 'Add between 1 and 100 lines at a time.');
+  if (!Array.isArray(lines) || lines.length < 1 || lines.length > LINES_PER_ORDER_MAX) throw refuse('pos: bad line count', `Add between 1 and ${LINES_PER_ORDER_MAX} lines at a time.`);
   const menus = new MenuAt(tx, actor.orgId, ctx.storeId);
   const shaped = lines.map((l) => ({ l, ...checkLineShape(l) }));
   if (new Set(shaped.map((s) => s.lineId)).size !== shaped.length) throw refuse('pos: duplicate line id', 'The same line was sent twice.');
@@ -588,7 +591,7 @@ export async function requestRefill(
   await authorize(tx, actor, 'request_pos_refill', { storeId: input.storeId });
   const pairingId = await requireContext(tx, actor, input.storeId, input.pairingId, true);
   const sessionId = uuidInput(input.sessionId, 'The table id');
-  if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 100) throw refuse('pos: bad line count', 'Ask for between 1 and 100 refills at a time.');
+  if (!Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > LINES_PER_ORDER_MAX) throw refuse('pos: bad line count', `Ask for between 1 and ${LINES_PER_ORDER_MAX} refills at a time.`);
   const shaped = input.lines.map((l) => ({ l, ...checkLineShape(l) }));
   if (new Set(shaped.map((s) => s.l.menuItemId)).size !== shaped.length) throw refuse('pos: same meat twice', 'Each meat can be in a refill request only once.');
   const existing = new Map((await posV2Repo.getLinesByIds(tx, actor.orgId, input.storeId, shaped.map((s) => s.lineId))).map((r) => [r.id, r]));

@@ -29,7 +29,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     const rows = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     const t721 = new Set(['diner_join_codes', 'diner_participants']);
     const mine = rows.filter((r) => !t721.has(r.t));
-    expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package'].sort().map((t) => `${t}:SELECT`));
+    expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package', 'diner_session_pacing'].sort().map((t) => `${t}:SELECT`));
   });
 
   it('column-level only on menu_sold_out (not who marked it, not why), menu_item_photos (not the file, not who), pos_day_closes (a date) [kills: staff-only columns readable]', async () => {
@@ -51,7 +51,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     const writes = await sql<{ t: string; p: string }[]>`
       select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'
       union select table_name, privilege_type from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'`;
-    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_participants:INSERT', 'diner_participants:UPDATE']);
+    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']); // diner_order_requests: T-723 (0330)
   });
 
   it('stores.timezone and the three pos_day_closes columns are granted; the business-day hour is a RULE row the role may read (one key) [kills: widened policy]', async () => {

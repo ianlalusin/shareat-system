@@ -171,7 +171,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       return succeed('fixture');
     },
 
-    async placeOrder(sessionId, lines, clientRequestId) {
+    async placeOrder(sessionId, lines, clientRequestId) { // the sample app ignores the kind (add-ons and refills are one order here)
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       if (typeof clientRequestId !== 'string' || clientRequestId.length === 0) {
         return fail('Something went wrong sending your order. Please try again.');

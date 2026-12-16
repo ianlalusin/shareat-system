@@ -15,7 +15,7 @@
  * the shape CHECKs, the grants and the NOLOGIN role shareat_diner with ITS grants (pinned by packages/db/tests/integration/t721-diner-role.test.ts).
  */
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, integer, pgTable, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { organizations } from './organizations';
 import { persons } from './persons';
 import { posTabletPairings } from './pos-tablet-pairings';
@@ -79,6 +79,7 @@ export const dinerParticipants = pgTable(
     purgedAt: timestamp('purged_at', { withTimezone: true }),
   },
   (t) => [
+    unique('diner_participants_org_id_id_unique').on(t.orgId, t.id),
     uniqueIndex('diner_participants_live_device_key').on(t.sessionId, t.deviceHash).where(sql`${t.revokedAt} is null`),
     index('diner_participants_session_idx').on(t.sessionId),
     check('diner_participants_version_check', sql`${t.joinVersion} >= 1`),

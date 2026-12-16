@@ -54,6 +54,8 @@ export interface MenuItem {
   /** Display only. The price of the first size that is not sold out (else the first size); C3 prices on the server. */
   price: Money;
   description?: string | null;
+  /** T-723: a side refill (rice, cheese) keeps a quantity; a meat refill is one at a time. Only set on a refill from the live menu. */
+  side?: boolean;
   /** Greyed and refused on add. */
   soldOut?: boolean;
   /** Where the square thumbnail comes from; absent = a clean text card, no placeholder art. */
@@ -70,9 +72,15 @@ export interface OrderLine {
   variantId?: string;
   /** The choices made on the option sheet (T-722), by id. Absent = none. */
   optionIds?: string[];
+  /** T-723: the line's text as the store read it when the order was sent (name, size, choices). Only set on an order that came back from the server; display only. */
+  label?: string;
 }
 
-export type OrderStatus = 'preparing' | 'partly_served' | 'served' | 'cancelled';
+/**
+ * 'preparing', 'partly_served', 'served', 'cancelled' are the sample app's kitchen steps. T-723 (a phone order the server must confirm): 'waiting' = Waiting for staff, 'confirmed', 'declined'
+ * (with the reason in `declineReason`), 'expired'.
+ */
+export type OrderStatus = 'waiting' | 'confirmed' | 'declined' | 'expired' | 'preparing' | 'partly_served' | 'served' | 'cancelled';
 
 export interface Order {
   orderId: string;
@@ -80,6 +88,10 @@ export interface Order {
   lines: OrderLine[];
   status: OrderStatus;
   placedAt: number;
+  /** T-723: 'refill' for a refill request; absent = add-ons. */
+  kind?: 'addon' | 'refill';
+  /** T-723: the reason staff gave when the order was declined. */
+  declineReason?: string | null;
 }
 
 export interface BillLine {

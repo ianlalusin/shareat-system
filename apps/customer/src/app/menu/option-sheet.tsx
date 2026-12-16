@@ -22,8 +22,8 @@ export function OptionSheet({ item, onAdd, onClose }: { item: MenuItem; onAdd: (
   const blocked = variant.soldOut || missing.length > 0;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label={`Options for ${item.name}`}>
-      <div className="max-h-[90vh] w-full overflow-y-auto rounded-t-lg border border-border bg-card p-2 text-card-foreground">
+    <div className="motion-backdrop fixed inset-0 z-30 flex items-end bg-black/40" role="dialog" aria-modal="true" aria-label={`Options for ${item.name}`}>
+      <div className="motion-sheet max-h-[90vh] w-full overflow-y-auto rounded-t-lg border border-border bg-card p-2 text-card-foreground">
         <p className="px-2 py-2 text-base font-semibold">{item.name}</p>
         {variants.length > 1 ? (
           <fieldset className="mb-2">

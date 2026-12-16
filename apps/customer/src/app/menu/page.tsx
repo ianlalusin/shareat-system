@@ -59,7 +59,7 @@ function MenuScreen() {
             const pick = only ? { variantId: only.id } : undefined;
             const qty = plain ? (cart.lines.find((l) => l.itemId === item.id && (l.variantId ?? '') === (pick?.variantId ?? '') && !l.optionIds?.length)?.qty ?? 0) : 0;
             return (
-              <article key={item.id} aria-label={item.name} className={`flex items-center gap-2 rounded-lg border border-border bg-card p-2 text-card-foreground ${item.soldOut ? 'opacity-60' : ''}`}>
+              <article key={item.id} aria-label={item.name} className={`motion-item flex items-center gap-2 rounded-lg border border-border bg-card p-2 text-card-foreground ${item.soldOut ? 'opacity-60' : ''}`}>
                 {item.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed redirect from our own route; next/image would cache and proxy it
                   <img src={item.photoUrl} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-md object-cover" />
@@ -78,7 +78,9 @@ function MenuScreen() {
                     <Button variant="secondary" aria-label={`One less ${item.name}`} className="w-11 px-0" onClick={() => setCartQty(item.id, qty - 1, pick)}>
                       <Minus className="h-4 w-4" />
                     </Button>
-                    <span className="w-6 text-center font-semibold">{qty}</span>
+                    <span key={qty} className="motion-pop w-6 text-center font-semibold">
+                      {qty}
+                    </span>
                     <Button aria-label={`One more ${item.name}`} className="w-11 px-0" onClick={() => addToCart(item.id, pick)}>
                       <Plus className="h-4 w-4" />
                     </Button>

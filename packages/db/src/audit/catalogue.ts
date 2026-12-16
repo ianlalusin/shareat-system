@@ -302,6 +302,9 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('diner_banner.updated', 'settings', 'low', 'store', 'diner_banners', 'T-727'),
   def('diner_banner.deactivated', 'settings', 'low', 'store', 'diner_banners', 'T-727'),
   def('pos.refill_requested', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
+  // T-723: a server or cashier confirmed or declined a phone order (the confirm's lines carry their own pos.lines_added / pos.refill_requested rows).
+  def('pos.diner_request_confirmed', 'order', 'low', 'store', 'diner_order_requests', 'T-723'),
+  def('pos.diner_request_declined', 'order', 'low', 'store', 'diner_order_requests', 'T-723'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),

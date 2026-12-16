@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1890` 13. Decision log
-- `1891–1910` 14. Amendment protocol
-- `1911–1915` 15. Engineering standards — the industry practices this project follows
-  - `1916–1921` 15.1 Build order: walking skeleton first
-  - `1922–1933` 15.2 Golden-master testing — the most important practice here
-  - `1934–1942` 15.3 Strangler Fig, not big-bang cutover
-  - `1943–1947` 15.4 No dual-write
-  - `1948–1956` 15.5 Expand/contract migrations
-  - `1957–1965` 15.6 Observability from day zero, not later
-  - `1966–1970` 15.7 CI gates
-  - `1971–1975` 15.8 Backups and a tested restore
-  - `1976–1980` 15.9 Twelve-Factor config
-  - `1981–1988` 15.10 Append-only ledgers — but not event sourcing
-  - `1989–1993` 15.11 Defence in depth
-  - `1994–2022` 15.12 Skills are lenses, not assurance
-  - `2023–2029` 15.13 Reconciliation is a permanent feature
-- `2030–2034` 16. The accounting spine
-  - `2035–2066` 16.0 What we are actually fixing — the diagnosis
-  - `2067–2110` 16.1 The ten invariants — non-negotiable
-  - `2111–2125` 16.2 The oracle: how "correct" is tested
-  - `2126–2147` 16.3 The model — header + lines, not legs
-  - `2148–2167` 16.4 Deliberately simpler than ERPNext
-  - `2168–2237` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2238–2262` 16.6 What v1 already gets right — preserve the intent
-  - `2263–2284` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2285–2299` 16.8 What v1's accounting already gets right
-  - `2300–2343` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2344–2394` 16.10 Posting patterns — one canonical pattern per business event
-  - `2395–2427` 16.11 Inventory's accounting integration
+- `1350–1891` 13. Decision log
+- `1892–1911` 14. Amendment protocol
+- `1912–1916` 15. Engineering standards — the industry practices this project follows
+  - `1917–1922` 15.1 Build order: walking skeleton first
+  - `1923–1934` 15.2 Golden-master testing — the most important practice here
+  - `1935–1943` 15.3 Strangler Fig, not big-bang cutover
+  - `1944–1948` 15.4 No dual-write
+  - `1949–1957` 15.5 Expand/contract migrations
+  - `1958–1966` 15.6 Observability from day zero, not later
+  - `1967–1971` 15.7 CI gates
+  - `1972–1976` 15.8 Backups and a tested restore
+  - `1977–1981` 15.9 Twelve-Factor config
+  - `1982–1989` 15.10 Append-only ledgers — but not event sourcing
+  - `1990–1994` 15.11 Defence in depth
+  - `1995–2023` 15.12 Skills are lenses, not assurance
+  - `2024–2030` 15.13 Reconciliation is a permanent feature
+- `2031–2035` 16. The accounting spine
+  - `2036–2067` 16.0 What we are actually fixing — the diagnosis
+  - `2068–2111` 16.1 The ten invariants — non-negotiable
+  - `2112–2126` 16.2 The oracle: how "correct" is tested
+  - `2127–2148` 16.3 The model — header + lines, not legs
+  - `2149–2168` 16.4 Deliberately simpler than ERPNext
+  - `2169–2238` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2239–2263` 16.6 What v1 already gets right — preserve the intent
+  - `2264–2285` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2286–2300` 16.8 What v1's accounting already gets right
+  - `2301–2344` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2345–2395` 16.10 Posting patterns — one canonical pattern per business event
+  - `2396–2428` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1887,6 +1887,7 @@ just a patch.**
 | 554 | 2026-12-16 | **A ONE-TIME PROMO OR COMPLAINT VOUCHER GIVES ONE FREE ITEM AND IS MARKETING COST AT FOOD COST, NOT REVENUE (T-729, migration 0327).** A voucher is an 8-character code (or its QR) that redeems ONE free à la carte menu item ONCE, separate from loyalty. The bill line is at ₱0, so no revenue and no discount is recorded; the FIFO cost of the stock the item used posts **Dr 6650 Marketing and advertising / Cr inventory** (source `pos_voucher_usage`), never COGS and never 4950. Promo and complaint both use 6650; the split is read from the voucher records. Expiry is derived (active and past `expires_at`), not stored. An unpaid void or a removed line frees the voucher; a paid bill keeps it used even if refunded. New capability `manage_vouchers` (owner only by default) issues, cancels and reports; redeeming needs only `record_sale`. **Narrows row 45** ("points and vouchers are contra-revenue"): row 45 now covers loyalty points and any future SOLD voucher (2145 stays reserved); free-item promo/complaint vouchers are marketing expense. **Row 74 stands**: till comps stay contra-revenue (4950). | Ian, 15 Dec 2026: "build it in v2, promos and complaints, count as marketing cost", then "yes record vouchers as marketing cost". | Yes: migration 0327 (`voucher_batches`, `vouchers`, `table_session_lines.voucher_id`, the `manage_vouchers` owner backfill). Shortcut: when `stock.lower_at_each_sale` is off, or the item uses no stock, no cost posts for the voucher line (the count variance absorbs it); revisit if vouchers are used where the setting is off. |
 | 555 | 2026-12-15 | **THE DINER'S LIVE MENU, WITH PHOTOS, FROM THE SAME PROJECTION POS USES (T-722, diner app C2, migration 0328).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/722-diner-live-menu.md). There is ONE menu: `loadStoreMenu` / `ProjectedStoreMenu`, filtered for a phone by `loadDinerMenu`. A seated diner is priced on the STORE channel (online prices are for delivery apps). Shown: `diner_orderable`, active, orderable on the store channel right now (a closed daypart or a withdrawn price hides the size), routed to a station, in ERP category order; a package is never listed on a phone (it is sold at the till); refills appear in a Refills section ONLY for a table sold a package, and only that package's. A size marked sold out today (`menu_sold_out`, judged by the POS's own `businessDateOf`) stays on the list greyed "Sold out" and cannot be added. Sizes and choice groups with their min and max are enforced on the phone; the server re-checks them in C3 and prices there (a phone price is display only). Photos are NEW: one optional photo per item in `menu_item_photos` (a pointer; the bytes stay in the file broker, purpose `menu_item_photo`, capability `manage_menu`, audited `menu_item.photo_set` / `menu_item.photo_removed`). The diner role gets SELECT on the menu catalogue, column-level on `menu_sold_out` (not who or why), `menu_item_photos` (not the file) and `pos_day_closes` (a date), plus a VIEW of the table's live package line, and the rule `pos.business_day_start_hour` through its one-key widening of the restrictive policy; NEVER anything on `stored_files` (staff face photos, T-659): a photo is signed server-side under the system principal for rows of `menu_item_photos` only, for 120 seconds, per request, behind the same cookie checks. The phone re-reads when the menu's content hash changes, polled every 30 seconds while the page is open and visible; no Firestore. | One source means a price or a sold-out change made on the POS or in the ERP is what a diner sees, never a second copy that can drift. The diner role stays a leaf that can read only what a menu needs, so a leaked table cookie exposes a menu and nothing else. | Yes - `menu_item_photos` is standing configuration (kept at cutover); the diner role's grants and the one-key policy widening are pinned by test; C3 (ordering) adds the server-side re-check and pricing. |
 | 556 | 2026-12-14 | **EVERY v1 SALES-DAY FIELD IS IN ONE OF FOUR CLASSES, AND ONLY MONEY v2 HAS NO PLACE FOR REFUSES A DAY (T-726, R1a, migration 0329).** T-725's live scan landed 3 of 756 v1 days because the sales_day kind refused every field with no home on the sales day, but most of those facts live on ANOTHER v2 record. Ian, 14 Dec 2026, reproduced from the spec: (1) **OWN** (the sales figures, tenders, channels incl. `salesChannelBreakdown.branch_sales`, the per-account online remittance): the kind lands it and a mismatch is a refusal. (2) **CHECKED BY another kind** (remittance, expense, AP payment, AR collection, cash request, advance, supplier return): the day is NOT refused; v1's value is saved in the link's new `v1_checks` jsonb and the match page compares it with v2's figure once that kind has landed; until then the cell is **amber "Waiting for <kind>"**, never red. (3) **KEPT** (adjustment history, opening budget, VAT labels, provenance): stays in the replay record; text facts go into the day's new `sales_days.note` (`reportNotes`, then `notes`, then "Flagged in v1: <reason> (<who>, <date>)", joined by a blank line, clipped at 1000 with an ellipsis; editable on the day's Edit through `editSalesDay`, same gate and audit, field rule max 1000, unverified days only). (4) **GAP** (`plus.voidCashRetained`, `plus.otherCollections`, `otherPayments`/`otherPaymentSales`/`otherPaymentBreakdown`, `remittanceDiscrepancyOnline`): refuse only when non-zero, as "no v2 home for <field> (₱x)", amounts kept on the refused link for the **Gaps tab** on `/replay` - the list Ian decides from. A field in no class refuses the day ("unknown v1 field"), including an unknown key inside `less`/`plus`. **The remittance kind (order 20, after sales_day):** v1 keeps its remittance ON the sales day, so the kind reads the same documents and lands one v2 remittance through `createRemittance` (the function the Remittance screen uses) as the replay actor: date of `remittedAt`, cashier cash account to the destination mapped through `v1_master_links` (new entity `money_account`; unmapped = refused), reference `remittanceRefNo`, FIFO allocation to the replayed day, variance compared with `remittanceDiscrepancyCash` (a v2 variance different from v1's refuses the day and rolls everything back; a v1 overage is declared on the line), charged to the mapped person only when v1 holds a non-voided shortage charge, else open. "Sales day not replayed yet" refuses a day whose sales_day link is not landed. A wipe reverses only remittances the replay actor made (`reverseRemittance`), before the sales day. **Known limit, surfaced not hidden:** the remittance domain only remits a VERIFIED day, and the replay does not verify days (verifying posts revenue and needs a second person), so until a verification step is decided the remittance kind lands only days verified in v2 and otherwise refuses with the domain's own sentence. Audit: `replay.remittance_landed` (catalogue 404 -> 405). Spec `docs/tasks/726-replay-r1a-sales-day-complete.md`. | The replay exists to find the real gaps, so a day is refused only for money v2 cannot hold; a fact another record owns is compared with that record, not refused, and waits (amber) until that kind is replayed | Yes (a wipe reverses the remittances and voids the days the replay made; migration 0329 only adds two nullable columns and widens one CHECK) |
+| 557 | 2026-12-16 | **THE DINER ORDERS ADD-ONS AND REFILLS FROM THE PHONE AS A REQUEST A SERVER CONFIRMS; BILLED AT CONFIRM (T-723, diner app C3, migration 0330).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/723-diner-orders.md). A diner NEVER writes a bill line: the phone sends a request (table `diner_order_requests`, role `shareat_diner`: INSERT and SELECT of its own rows only, by column grant and restrictive RLS on the participant). A server or cashier sees it under "From phones" and Confirms (the existing `addLines` / `requestRefill` price it from the menu, route it to the kitchen, audit it; the lines are billed AT confirm; line ids derive from the request id so a retried confirm writes nothing twice) or Declines with a reason the table reads. Who may confirm: whoever `addLines` / `requestRefill` already allow (`record_sale` or `request_pos_refill`), nothing stricter. The phone request id is its idempotency key (same id and content = the stored answer). Checked at request time as the diner role: table open, participant valid, store switch on, item orderable and not sold out, option min/max, the staff line and order caps (exported `LINE_QTY_MAX` / `LINES_PER_ORDER_MAX`, not a second copy), at most `customer.max_pending_requests` waiting (default 5). Refills copy v1 and are HARD for diners: package table only, that package only, a meat one at a time, sides up to `pos.refill_side_max`, and the store pacing (first serving, in the kitchen, cooldown: "Your next refill can be asked in N min."; staff stay advisory). Pacing is judged per TABLE (a line records no participant). A pending request expires after `customer.request_expiry_minutes` (default 15) and when the table closes. Decline reason is free text until a preset list exists. The phone shows Waiting for staff, Confirmed, Declined (reason) or Expired, polled every 5 s while visible. Every customer screen has short motion: 150 to 300 ms, transform and opacity only, none under prefers-reduced-motion (pinned by a test on the stylesheet). New audit actions `pos.diner_request_confirmed` / `pos.diner_request_declined`.| A diner is anonymous and untrusted, so the phone only asks; staff confirm, and the existing `addLines` / `requestRefill` do the pricing, kitchen routing and audit, so no new write path to a bill exists. | Yes - migration 0330 only adds a table, a view, grants and one trigger; a rollback drops them and nothing else reads them. |
 
 ## 14. Amendment protocol
 
