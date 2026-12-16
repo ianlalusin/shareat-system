@@ -24,6 +24,7 @@ import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyExpense, LIVE_METHODS, systemOtherKind } from '../../../etl/src/replay/v1-expense-fields';
 import { SUB_CENTAVO_FLAG, VOIDED_IN_V1, WAIT_INVOICE, WAIT_CASH_REQUEST } from './constants';
 import { accountLinkFor } from './sales-day';
+import { dateTypeProblem } from './supplier-invoice';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 import { refuse } from '../shared/refusal';
 
@@ -82,7 +83,12 @@ export const expenseKind: ReplayKind = {
 
   listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
     if (!lister.listByField) throw refuse('replay: the v1 reader cannot list documents by a field', 'The old ERP reader cannot list documents by a field, which expenses need.');
-    return lister.listByField(`stores/${store.v1StoreId}/expenses`, EXPENSE_DATE_FIELD, from, to);
+    const listByField = lister.listByField.bind(lister);
+    const path = `stores/${store.v1StoreId}/expenses`;
+    return dateTypeProblem(lister, path, EXPENSE_DATE_FIELD, 'expense', 'expenses').then((problem) => {
+      if (problem) throw refuse(`replay: ${EXPENSE_DATE_FIELD} is not stored as text (${path})`, problem);
+      return listByField(path, EXPENSE_DATE_FIELD, from, to);
+    });
   },
 
   v1Amount(doc) {

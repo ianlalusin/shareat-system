@@ -37,10 +37,15 @@ export const RECEIPT_DATE_FIELD = 'receiptDate';
  * it returns NOTHING, which would look like "no invoices that month" and report every cell green. Returns the plain sentence to refuse with, or null when the type is text (or cannot be sampled).
  */
 export async function receiptDateTypeProblem(lister: V1Lister, v1StoreId: string): Promise<string | null> {
-  if (!lister.sampleFieldType) return 'The old ERP reader cannot check how the invoice date is stored, so the supplier invoices were not read (a date range could silently find nothing).';
-  const type = await lister.sampleFieldType(`stores/${v1StoreId}/receipts`, RECEIPT_DATE_FIELD);
+  return dateTypeProblem(lister, `stores/${v1StoreId}/receipts`, RECEIPT_DATE_FIELD, 'invoice', 'supplier invoices');
+}
+
+/** The same both-ends proof for any listed v1 date field (`scope: 'group'` samples a collection group). `noun` = "invoice date", `what` = what was not read. */
+export async function dateTypeProblem(lister: V1Lister, path: string, field: string, noun: string, what: string, scope: 'collection' | 'group' = 'collection'): Promise<string | null> {
+  if (!lister.sampleFieldType) return `The old ERP reader cannot check how the ${noun} date is stored, so the ${what} were not read (a date range could silently find nothing).`;
+  const type = await lister.sampleFieldType(path, field, scope);
   if (type === 'string' || type === 'empty') return null;
-  return `The old ERP stores the invoice date as a ${type === 'timestamp' ? 'timestamp' : type === 'number' ? 'number' : 'value that is not text'}, not as text, so asking it for a range of dates would find no invoices at all and look like an empty month. The supplier invoices were not read.`;
+  return `The old ERP stores the ${noun} date as a ${type === 'timestamp' ? 'timestamp' : type === 'number' ? 'number' : 'value that is not text'}, not as text, so asking it for a range of dates would find no ${what} at all and look like an empty month. The ${what} were not read.`;
 }
 
 /** The v1 statuses the replay knows. Anything else refuses, so a new v1 state is never silently mapped. */

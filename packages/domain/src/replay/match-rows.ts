@@ -205,7 +205,12 @@ export function buildMatchRows(input: {
         const t = v2Of.get(ownerKey);
         const v1Pay = pesoText(value);
         const v2Pay = t?.extra?.['cashFromCashier'] ?? '0.00';
-        if (field === 'less.apPaymentsCashier' && v1Pay !== null && toCentavos(money(v1Pay)) !== toCentavos(money(v2Pay))) mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), { field, v1: v1Pay, v2: v2Pay }]);
+        if (field === 'less.apPaymentsCashier' && v1Pay !== null && toCentavos(money(v1Pay)) !== toCentavos(money(v2Pay))) {
+          // Payments that wait (for an expense not replayed / not yet posted, or a cash request) are not in v2 yet, so the gap is "not landed yet" (amber), not wrong (red).
+          const waits = cellWaits.get(ownerKey);
+          if (waits && waits.size > 0) waiting.set(cellKey, new Set([...(waiting.get(cellKey) ?? []), ...waits]));
+          else mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), { field, v1: v1Pay, v2: v2Pay }]);
+        }
         continue;
       }
       const compareWith = owner === 'remittance' ? REMITTANCE_COMPARE[field] : undefined;

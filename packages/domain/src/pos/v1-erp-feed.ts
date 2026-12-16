@@ -162,8 +162,8 @@ export interface V1ErpDocLister {
   list(collectionPath: string, fromId: string, toId: string): Promise<V1ErpDoc[]>;
   /** T-732: the documents of one collection whose FIELD `field` is in [from, to] (expenses, receipts: auto-ids, so the id cannot be ranged). Read-only. */
   listByField?(collectionPath: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
-  /** T-732: the STORED TYPE of `field` on one sample document of the collection (a range query with text bounds finds nothing when the field is a Firestore Timestamp). 'empty' = no document carries the field. Read-only. */
-  sampleFieldType?(collectionPath: string, field: string): Promise<'string' | 'timestamp' | 'number' | 'other' | 'empty'>;
+  /** T-732: the STORED TYPE of `field` on the newest and oldest documents of the collection (`scope: 'group'` = a collection group) (a range query with text bounds finds nothing when the field is a Firestore Timestamp). 'empty' = no document carries the field. Read-only. */
+  sampleFieldType?(collectionPath: string, field: string, scope?: 'collection' | 'group'): Promise<'string' | 'timestamp' | 'number' | 'other' | 'empty'>;
   /** T-732: the same over a collection GROUP (`paymentsIndex`); a document's `path` is its full path. Read-only. */
   listGroup?(collectionGroup: string, field: string, from: string, to: string): Promise<V1ErpDoc[]>;
 }
@@ -206,13 +206,14 @@ export function liveV1ErpDocLister(): V1ErpDocLister | null {
         throw new V1ErpUnavailableError(`v1 ERP list of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));
       }
     },
-    async sampleFieldType(collectionPath, field) {
+    async sampleFieldType(collectionPath, field, scope = 'collection') {
       try {
         const db = await firestore(keyPath);
         // Both ends: a collection that was migrated half-way holds one type at one end and another at the other.
         const kindOf = (v: unknown): 'string' | 'timestamp' | 'number' | 'other' => (typeof v === 'string' ? 'string' : typeof v === 'number' ? 'number' : v && typeof v === 'object' && typeof (v as { toMillis?: unknown }).toMillis === 'function' ? 'timestamp' : 'other');
-        const newest = (await withTimeout(db.collection(collectionPath).orderBy(field, 'desc').limit(1).get())).docs[0];
-        const oldest = (await withTimeout(db.collection(collectionPath).orderBy(field, 'asc').limit(1).get())).docs[0];
+        const source = scope === 'group' ? db.collectionGroup(collectionPath) : db.collection(collectionPath);
+        const newest = (await withTimeout(source.orderBy(field, 'desc').limit(1).get())).docs[0];
+        const oldest = (await withTimeout(source.orderBy(field, 'asc').limit(1).get())).docs[0];
         if (!newest && !oldest) return 'empty';
         const types = new Set([newest, oldest].filter((d): d is NonNullable<typeof d> => Boolean(d)).map((d) => kindOf(d.data()[field])));
         return types.size === 1 ? [...types][0]! : 'other';

@@ -589,6 +589,18 @@ describe('T-732 audit fixes S3b', () => {
     expect(await probePhotoRead(bucket([]))).toEqual({ state: 'missing' });
   });
 
+  it('probePhotoRead gives up on a storage that never answers: state timeout, and the preflight photos item is amber saying so', async () => {
+    const { probePhotoRead } = await import('../../src/replay/photo-live');
+    const hung = { getFiles: () => new Promise<never>(() => undefined) };
+    const t0 = Date.now();
+    expect(await probePhotoRead(hung, 50)).toEqual({ state: 'timeout' });
+    expect(Date.now() - t0).toBeLessThan(2000);
+    const w = await world();
+    const item = (await withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true, photoProbe: async () => ({ state: 'timeout' }) }))).find((i) => i.key === 'photos')!;
+    expect(item.state).toBe('amber');
+    expect(item.detail).toMatch(/did not answer in time/);
+  });
+
   it('a sub-centavo fee, VAT or expense amount carries the flag; payment-level reference / note / accountName are kept on the record, not dropped', async () => {
     const w = await world();
     await replayRun(input(w, both), ports([

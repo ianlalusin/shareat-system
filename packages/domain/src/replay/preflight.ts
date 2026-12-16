@@ -30,7 +30,7 @@ export function firstUncoveredDay(periods: readonly { startsOn: string; endsOn: 
 export async function loadPreflight(
   tx: Tx,
   actor: Actor,
-  input: { readonly from: string; readonly to: string; /** Whether a v1 photo reader is wired on this server. */ readonly photosReadable: boolean; /** One real read through the live reader. When given it decides the photos item; absent, the item can only be amber. */ readonly photoProbe?: () => Promise<{ readonly state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable' }>; /** The v1 reader, to prove how the old ERP stores the invoice date. Absent = it cannot be proved here. */ readonly lister?: V1Lister },
+  input: { readonly from: string; readonly to: string; /** Whether a v1 photo reader is wired on this server. */ readonly photosReadable: boolean; /** One real read through the live reader. When given it decides the photos item; absent, the item can only be amber. */ readonly photoProbe?: () => Promise<{ readonly state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable' | 'timeout' }>; /** The v1 reader, to prove how the old ERP stores the invoice date. Absent = it cannot be proved here. */ readonly lister?: V1Lister },
 ): Promise<ReplayPreflightItem[]> {
   await authorize(tx, actor, 'run_legacy_replay');
   const periods = await v1ReplayRepo.periodsOverlapping(tx, actor.orgId, input.from, input.to);
@@ -72,12 +72,13 @@ export async function loadPreflight(
 }
 
 const PHOTO_AMBER = 'The old ERP photo folder was not proved readable, so invoices may land without their photo and v2 will not let anyone verify one until a photo is added. ';
-const PHOTO_CAUSE: Record<'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable', string> = {
+const PHOTO_CAUSE: Record<'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable' | 'timeout', string> = {
   no_key: 'No key for the old ERP storage is set on this server.',
   bad_key: 'The key for the old ERP storage could not be read or is not valid.',
   forbidden: 'The key is valid but has no permission to read the old photo folder (403).',
   missing: 'The old photo folder answered but holds nothing to read (404).',
   unavailable: 'The old photo folder could not be reached.',
+  timeout: 'The photo storage did not answer in time.',
 };
 
 /** Green only after one real read succeeded; an env var alone is never green. */

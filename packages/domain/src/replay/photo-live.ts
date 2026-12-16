@@ -103,11 +103,26 @@ export interface ProbeBucketLike {
 }
 
 export interface PhotoProbeResult {
-  readonly state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable';
+  readonly state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable' | 'timeout';
 }
 
 /** One real read (the metadata of one object) through the bucket, so "readable" is proved, never assumed from an env var. A stand-in bucket is injectable for tests. */
-export async function probePhotoRead(bucket: ProbeBucketLike): Promise<PhotoProbeResult> {
+export async function probePhotoRead(bucket: ProbeBucketLike, timeoutMs = PROBE_TIMEOUT_MS): Promise<PhotoProbeResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timedOut = new Promise<PhotoProbeResult>((resolve) => {
+    timer = setTimeout(() => resolve({ state: 'timeout' }), timeoutMs);
+  });
+  try {
+    return await Promise.race([readOne(bucket), timedOut]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The preflight page waits on the probe, so a storage that never answers must not hang it. */
+const PROBE_TIMEOUT_MS = 5000;
+
+async function readOne(bucket: ProbeBucketLike): Promise<PhotoProbeResult> {
   try {
     const [files] = await bucket.getFiles({ maxResults: 1, autoPaginate: false });
     const first = files[0];

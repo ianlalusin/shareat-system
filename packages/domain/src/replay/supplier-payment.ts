@@ -8,7 +8,8 @@
  *     (its invoice not verified), is an ordering WAIT (amber), never a failure; v2 allows only POSTED open items.
  *  3. v1's own unallocated figure (when it states one) must equal amount - allocated: v2 books that difference to 1240 (`ap_payment.overpayment`), so a disagreement is refused naming both.
  *  4. The payment lands through the LIVE `recordPayment` as the replay actor (authorize, open-item, drawer, float, period and posting rules all apply). Its `requestId` is a deterministic uuid v5 of the
- *     v1 path, so a double run is the domain's own replay: the first result comes back, other figures are refused ("changed in v1").
+ *     v1 path (plus the wipe generation: a wipe voids the payment but keeps its row, so the next run lands under a fresh id), so a double run is the domain's own replay: the first result comes back,
+ *     other figures are refused ("changed in v1").
  *  5. One `replay.supplier_payment_landed` audit row keeps the v1 provenance as text.
  * A wipe voids a posted payment (`voidPayment`, a reversal), only if the replay actor made it and no person has touched the payment or any expense it settles.
  */
@@ -22,8 +23,9 @@ import { RefusalError, refuse } from '../shared/refusal';
 import { recordPayment, voidPayment } from '../ap';
 import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyPayment } from '../../../etl/src/replay/v1-payment-fields';
-import { CHANGED_IN_V1, VOIDED_IN_V1, WAIT_CASH_REQUEST, WAIT_EXPENSE, WAIT_EXPENSE_POSTED } from './constants';
+import { CHANGED_IN_V1, SUB_CENTAVO_FLAG, VOIDED_IN_V1, WAIT_CASH_REQUEST, WAIT_EXPENSE, WAIT_EXPENSE_POSTED } from './constants';
 import { accountLinkFor } from './sales-day';
+import { dateTypeProblem } from './supplier-invoice';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 
 /** The v1 field the payments are listed by (the indexed field of `paymentsIndex`, TO CONFIRM by the S0 census). */
@@ -33,10 +35,13 @@ export const PAYMENT_GROUP = 'paymentsIndex';
 /** A fixed namespace: the v2 payment id is uuid v5(namespace, org + v1 path), so the same v1 payment always has the same v2 id (and two organisations never collide on one id). */
 const REPLAY_PAYMENT_NAMESPACE = '7c0a5e3a-5b6e-4a43-9a52-1f3d2b8f6e11';
 
-/** RFC 4122 uuid v5. */
-export function replayPaymentId(orgId: string, v1Path: string): string {
+/** The most wipes of one v1 payment the replay will step over (each wipe leaves a voided v2 payment behind, and the next run needs a fresh id). */
+const MAX_WIPE_GENERATIONS = 50;
+
+/** RFC 4122 uuid v5. Generation 0 is the first id; a wipe voids that payment (the row stays), so the next run lands under generation 1, and so on. */
+export function replayPaymentId(orgId: string, v1Path: string, generation = 0): string {
   const ns = Buffer.from(REPLAY_PAYMENT_NAMESPACE.replace(/-/g, ''), 'hex');
-  const h = createHash('sha1').update(ns).update(`${orgId}|${v1Path}`, 'utf8').digest();
+  const h = createHash('sha1').update(ns).update(generation === 0 ? `${orgId}|${v1Path}` : `${orgId}|${v1Path}|g${generation}`, 'utf8').digest();
   h[6] = (h[6]! & 0x0f) | 0x50;
   h[8] = (h[8]! & 0x3f) | 0x80;
   const hex = h.subarray(0, 16).toString('hex');
@@ -84,6 +89,8 @@ export const supplierPaymentKind: ReplayKind = {
 
   async listV1(lister: V1Lister, store: ReplayStore, from: string, to: string): Promise<V1Doc[]> {
     if (!lister.listGroup) throw refuse('replay: the v1 reader cannot list a collection group', 'The old ERP reader cannot list a collection group, which supplier payments need.');
+    const problem = await dateTypeProblem(lister, PAYMENT_GROUP, PAYMENT_DATE_FIELD, 'payment', 'supplier payments', 'group');
+    if (problem) throw refuse(`replay: ${PAYMENT_DATE_FIELD} is not stored as text (${PAYMENT_GROUP})`, problem);
     const docs = await lister.listGroup(PAYMENT_GROUP, PAYMENT_DATE_FIELD, from, to);
     // A collection group spans every store: keep this store's.
     return docs.filter((d) => d.path.startsWith(`stores/${store.v1StoreId}/`) || text(d.data['storeId']) === store.v1StoreId);
@@ -120,8 +127,11 @@ export const supplierPaymentKind: ReplayKind = {
     let allocated: Money = ZERO;
     let notReplayed = 0;
     let notPosted = 0;
+    const named = new Set<string>();
     for (const a of v1Allocations) {
       if (!a.apId || a.applied === null || compare(a.applied, ZERO) <= 0) return { refused: 'an allocation names no expense or no amount' };
+      if (named.has(a.apId)) return { refused: `two allocations name the same expense (${a.apId}); v2 settles an expense once per payment` };
+      named.add(a.apId);
       const link = await v1ReplayRepo.getLink(tx, actor.orgId, 'expense', `stores/${store.v1StoreId}/expenses/${a.apId}`);
       if (!link || link.state !== 'landed' || link.v2Table !== 'expenses' || !link.v2Id) {
         notReplayed += 1;
@@ -163,13 +173,26 @@ export const supplierPaymentKind: ReplayKind = {
     } else if (v1Account && v1Account !== 'office') {
       return { refused: `money account not linked: v1 account ${v1Account} has no v2 money account` };
     } else {
+      // Only a cash payment may fall back to the till / office safe: online, bank, e-wallet, check or an unknown label needs its own linked account.
+      const method = text(data['method']);
+      if (method && method.toLowerCase() !== 'cash') return { refused: `payment method ${method} has no linked v2 account` };
       const custodian = cashRequestId ? 'staff' : v1Account === 'office' ? 'office' : 'cashier';
       const accounts = (await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId })).filter((x) => x.instrument === 'cash' && x.custodian === custodian);
       if (accounts.length !== 1) return { refused: `money account not linked: ${store.name} has ${accounts.length} ${custodian} cash accounts in v2, so the replay cannot tell which one the money left from` };
       moneyAccountId = accounts[0]!.id;
     }
 
-    const requestId = replayPaymentId(actor.orgId, doc.path);
+    // A v1 figure with a part of a centavo is rounded here: say so on the match (amber), never silently.
+    const rows = Array.isArray(data['allocations']) ? (data['allocations'] as unknown[]) : [];
+    const subCentavo = [data['amount'], data['unallocated'], data['unallocatedAmount'], ...rows.map((r) => (r && typeof r === 'object' ? ((r as Record<string, unknown>)['amountApplied'] ?? (r as Record<string, unknown>)['amount']) : undefined))].some((v) => typeof v === 'number' && Number.isFinite(v) && moneyFromLegacyFloat(v).rounded);
+
+    // A wipe voids the payment but keeps the row, so its id is spent: step to the next generation until an id is unused or still live (a live one is the domain's own replay, never a second payment).
+    let generation = 0;
+    let requestId = replayPaymentId(actor.orgId, doc.path, generation);
+    while ((await apRepo.getApPaymentById(tx, actor.orgId, requestId))?.status === 'voided') {
+      if (++generation > MAX_WIPE_GENERATIONS) return { refused: `this payment has been wiped and re-run ${MAX_WIPE_GENERATIONS} times, which is more than the replay will step over` };
+      requestId = replayPaymentId(actor.orgId, doc.path, generation);
+    }
     let made: Awaited<ReturnType<typeof recordPayment>>;
     try {
       made = await recordPayment(tx, actor, {
@@ -186,7 +209,6 @@ export const supplierPaymentKind: ReplayKind = {
       });
     } catch (e) {
       if (e instanceof RefusalError && /different figures/.test(e.userMessage)) return { refused: `${CHANGED_IN_V1}: v2 already holds this payment with other figures` };
-      if (e instanceof RefusalError && /was voided|been voided/.test(e.userMessage)) return { refused: 'its v2 payment was voided since: wipe the replay to land it afresh' };
       throw e;
     }
 
@@ -203,7 +225,7 @@ export const supplierPaymentKind: ReplayKind = {
     return {
       v2Table: 'ap_payments',
       v2Id: made.paymentId,
-      v1Checks: { ...verdict.checks, v1Allocated: String(allocated), v1Unallocated: String(v2Unallocated), ...(made.warning ? { warning: made.warning } : {}) },
+      v1Checks: { ...verdict.checks, v1Allocated: String(allocated), v1Unallocated: String(v2Unallocated), ...(made.warning ? { warning: made.warning } : {}), ...(subCentavo ? { [SUB_CENTAVO_FLAG]: true } : {}) },
     };
   },
 

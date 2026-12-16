@@ -38,6 +38,12 @@ describe('T-732 S3 match - less.apPaymentsCashier goes live', () => {
     expect(cell(office, 'sales_day').state).toBe('red');
   });
 
+  it('payments that wait (expense not yet posted) make the day amber, not red, even though v2 holds less than v1 paid from the till (one payment landed, one waits)', () => {
+    const early = pay({ state: 'refused', v2Table: null, v2Id: null, reason: 'expense(s) not yet posted: 1 of the expenses it settles still wait for their invoices to be verified', v1Amount: null });
+    const rows = buildMatchRows({ links: [salesDay({ 'less.apPaymentsCashier': 1200 }), pay(), early], v2: [day, payTotals('600.00')], storeNames: names, builtKinds: BUILT });
+    expect(cell(rows, 'sales_day')).toMatchObject({ state: 'amber', waiting: ['invoice_verification'], mismatches: [] });
+  });
+
   it('voided in v1 is grey (expected) and an early payment is amber waiting for its expenses; neither turns the cell red', () => {
     const voided = pay({ v1Path: 'stores/V1/suppliers/S/payments/P2', state: 'refused', v2Table: null, v2Id: null, reason: 'voided in v1 (typo): v2 keeps no live payment for it', v1Amount: null });
     const early = pay({ v1Path: 'stores/V1/suppliers/S/payments/P3', state: 'refused', v2Table: null, v2Id: null, reason: 'expense(s) not yet posted: 1 of the expenses it settles still wait for their invoices to be verified', v1Amount: null });
@@ -66,6 +72,10 @@ describe('T-732 S3 - classification is total, the id is deterministic, the kind 
     expect(replayPaymentId('org-1', 'stores/V1/suppliers/S/payments/P1')).toBe(a);
     expect(replayPaymentId('org-2', 'stores/V1/suppliers/S/payments/P1')).not.toBe(a);
     expect(replayPaymentId('org-1', 'stores/V1/suppliers/S/payments/P2')).not.toBe(a);
+    const g1 = replayPaymentId('org-1', 'stores/V1/suppliers/S/payments/P1', 1);
+    expect(g1).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(g1).not.toBe(a);
+    expect(replayPaymentId('org-1', 'stores/V1/suppliers/S/payments/P1', 0)).toBe(a);
   });
 
   it('is registered at order 50, after expenses, is NOT a default kind and the ERP button replays DEFAULT_REPLAY_KINDS only', () => {

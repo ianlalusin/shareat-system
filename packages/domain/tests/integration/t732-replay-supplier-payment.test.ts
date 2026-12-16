@@ -256,6 +256,61 @@ describe('T-732 S3 C - refusals and waits', () => {
   });
 });
 
+describe('T-732 S3 audit fixes - method, dates, sub-centavo, duplicate allocation', () => {
+  it('a non-cash v1 method without a linked account is refused (never the till); cash, a linked account and no method land', async () => {
+    const w = await world();
+    const alloc = (id: string) => [{ apId: id, amountApplied: 100 }];
+    await landWith(w, [
+      expense('E1', 100), expense('E2', 100), expense('E3', 100), expense('E4', 100), expense('E5', 100),
+      payment('PO', 100, alloc('E1'), { method: 'online', dayKey: '2026-12-06' }),
+      payment('PB', 100, alloc('E2'), { method: 'Bank', dayKey: '2026-12-07' }),
+      payment('PC', 100, alloc('E3'), { method: 'cash', dayKey: '2026-12-08' }),
+      payment('PL', 100, alloc('E4'), { method: 'online', accountId: 'SAFE-B', dayKey: '2026-12-09' }),
+      payment('PN', 100, alloc('E5'), { dayKey: '2026-12-10' }),
+    ]);
+    expect((await payLink(w, 'PO'))).toMatchObject({ state: 'refused', reason: 'payment method online has no linked v2 account' });
+    expect((await payLink(w, 'PB'))).toMatchObject({ state: 'refused', reason: 'payment method Bank has no linked v2 account' });
+    for (const id of ['PC', 'PL', 'PN']) expect((await payLink(w, id))!.state, id).toBe('landed');
+    expect(await count('ap_payments', w)).toBe(3);
+  });
+
+  it('a date type that is not text (expense dayKey, or the paymentsIndex group) refuses the run; a reader that cannot sample refuses too', async () => {
+    const w = await world();
+    const docs = [receipt('R1'), expense('E1', 100), payment('P1', 100, [{ apId: 'E1', amountApplied: 100 }])];
+    const base = lister(docs);
+    await switchOn(w);
+    const run = (l: unknown, kinds: string[]) => replayRun(input(w, kinds), livePorts({ lister: l as never, lastDay: async () => null, ctx: { photos: photoReader } }));
+    const badExpense = await run({ ...base, sampleFieldType: async (p: string) => (p.endsWith('/expenses') ? 'timestamp' : 'string') }, ['supplier_invoice', 'expense']);
+    expect(badExpense.status).toBe('failed');
+    expect(badExpense.counts.errorNotes.join('|')).toMatch(/expense date as a timestamp, not as text/);
+    expect(await count('expenses', w)).toBe(0);
+    const scopes: string[] = [];
+    const badGroup = await run({ ...base, sampleFieldType: async (p: string, _f: string, scope?: string) => (scope === 'group' ? (scopes.push(p), 'other') : 'string') }, ['supplier_payment']);
+    expect(badGroup.status).toBe('failed');
+    expect(scopes).toContain('paymentsIndex');
+    expect(badGroup.counts.errorNotes.join('|')).toMatch(/payment date as a value that is not text/);
+    const { sampleFieldType: _drop, ...noSample } = base;
+    void _drop;
+    for (const kinds of [['expense'], ['supplier_payment']]) expect((await run(noSample, kinds)).status, kinds[0]).toBe('failed');
+    expect(await count('ap_payments', w)).toBe(0);
+  });
+
+  it('a sub-centavo payment amount is flagged amber on the match; two allocations to one expense refuse plainly', async () => {
+    const w = await world();
+    await landWith(w, [
+      expense('E1', 1000.01), expense('E2', 500),
+      payment('PS', 1000.005, [{ apId: 'E1', amountApplied: 1000.005 }]),
+      payment('PD', 400, [{ apId: 'E2', amountApplied: 200 }, { apId: 'E2', amountApplied: 200 }], { dayKey: '2026-12-07' }),
+    ]);
+    expect((await payLink(w, 'PS'))).toMatchObject({ state: 'landed' });
+    expect((await payLink(w, 'PS'))!.v1_checks).toMatchObject({ 'flag.sub-centavo total in v1': true });
+    const m = await matchOf(w);
+    expect(m.find((x) => x.businessDate === '2026-12-06')).toMatchObject({ state: 'amber' });
+    expect((await payLink(w, 'PD'))).toMatchObject({ state: 'refused', reason: expect.stringMatching(/^two allocations name the same expense \(E2\)/) });
+    expect(await count('ap_payments', w)).toBe(1);
+  });
+});
+
 describe('T-732 S3 D - wipe', () => {
   it('wipeReplay voids the replay payment (a reversal), payment first, then the expense and the invoice; every link is cleared', async () => {
     const w = await world();
@@ -266,6 +321,31 @@ describe('T-732 S3 D - wipe', () => {
     expect((await payRow(id)).status).toBe('voided');
     expect(await sql`select 1 from v1_replay_links where org_id = ${w.orgId}`).toHaveLength(0);
     expect(await sql`select 1 from journal_entries where org_id = ${w.orgId} and source_type = 'ap_payment' and source_id <> ${id}::text`).toHaveLength(0);
+  });
+
+  it('wipe then re-run lands a FRESH payment (the voided row keeps the first id); a re-run after that is idempotent', async () => {
+    const w = await world();
+    const docs = [expense('E1', 1200), payment('P1', 1200, [{ apId: 'E1', amountApplied: 1200 }])];
+    await landWith(w, docs);
+    const first = (await payLink(w, 'P1'))!.v2_id!;
+    expect(first).toBe(replayPaymentId(w.orgId, 'stores/V1LIPA/suppliers/SUP-A/payments/P1'));
+    await wipeReplay(input(w), ports([]));
+    expect((await payRow(first)).status).toBe('voided');
+    const again = await replayRun(input(w), ports([receipt('R1'), ...docs]));
+    expect(again.counts).toMatchObject({ landed: 3, refused: 0, errors: 0 });
+    const second = (await payLink(w, 'P1'))!.v2_id!;
+    expect(second).toBe(replayPaymentId(w.orgId, 'stores/V1LIPA/suppliers/SUP-A/payments/P1', 1));
+    expect(second).not.toBe(first);
+    expect((await payRow(second)).status).toBe('posted');
+    expect((await payRow(first)).status).toBe('voided');
+    expect(await count('ap_payments', w)).toBe(2);
+    const third = await replayRun(input(w), ports([receipt('R1'), ...docs]));
+    expect(third.counts).toMatchObject({ landed: 0, alreadyLanded: 3 });
+    expect(await count('ap_payments', w)).toBe(2);
+    // a second wipe and re-run steps to generation 2
+    await wipeReplay(input(w), ports([]));
+    await replayRun(input(w), ports([receipt('R1'), ...docs]));
+    expect((await payLink(w, 'P1'))!.v2_id).toBe(replayPaymentId(w.orgId, 'stores/V1LIPA/suppliers/SUP-A/payments/P1', 2));
   });
 
   it('is blocked for a payment a person made, for one a person touched, and for one settling a person-made expense; the replay keeps those links', async () => {
