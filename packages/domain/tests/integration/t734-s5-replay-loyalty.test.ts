@@ -53,21 +53,26 @@ type World = Awaited<ReturnType<typeof world>>;
 
 const nowMs = () => Date.now();
 const d = (path: string, data: Record<string, unknown>): V1Doc => ({ path, data });
+/** A Firestore Timestamp as the admin SDK hands it over once serialised: `{ _seconds, _nanoseconds }`. */
+const ts = (ms: number) => ({ _seconds: Math.floor(ms / 1000), _nanoseconds: (ms % 1000) * 1_000_000 });
 
 interface Fake {
   rewards: V1Doc[];
   members: V1Doc[];
   legacy: V1Doc[];
   ledger: Record<string, V1Doc[]>;
+  /** customers/{phone}/secrets/auth, by phone id. */
+  secrets: Record<string, V1Doc>;
   redemptions: V1Doc[];
   logs: V1Doc[];
 }
-const emptyFake = (): Fake => ({ rewards: [], members: [], legacy: [], ledger: {}, redemptions: [], logs: [] });
+const emptyFake = (): Fake => ({ rewards: [], members: [], legacy: [], ledger: {}, secrets: {}, redemptions: [], logs: [] });
 const readerOf = (f: Fake): LoyaltyV1Reader => ({
   rewards: async () => f.rewards,
   members: async () => f.members,
   legacyMembers: async () => f.legacy,
   ledgerOf: async (p) => f.ledger[p] ?? [],
+  secretOf: async (p) => f.secrets[p] ?? null,
   redemptions: async () => f.redemptions,
   logs: async () => f.logs,
 });
@@ -95,15 +100,16 @@ function tidy(w: World, pa: string, pb: string): Fake {
     d('loyaltyRewards/rw2', { name: '10% off', pointsCost: 40, type: 'percent', value: 10, isActive: true }),
   ];
   f.members = [
-    member(pa, { name: 'Mia', email: 'mia@example.com', passwordHash: '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234', pointsBalance: 100, bday: '1990-05-06' }),
+    member(pa, { name: 'Mia', email: 'mia@example.com', pointsBalance: 100, bday: '1990-05-06' }),
     member(pb, { name: 'Ben', pointsBalance: 5 }),
   ];
+  f.secrets[pa] = d(`customers/${pa}/secrets/auth`, { passwordHash: '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234' });
   f.ledger[pa] = [
-    entry(pa, 'e1', { type: 'earn', points: 30, receiptId: `RC-A-${w.erpId}`, storeId: w.erpId, createdAtMs: Date.UTC(2026, 10, 20) }),
-    entry(pa, 'e2', { type: 'earn', points: 20, receiptId: `RC-B-${w.erpId}`, createdAtMs: Date.UTC(2026, 10, 21) }),
-    entry(pa, 'e3', { type: 'redeem', points: 60, createdAtMs: Date.UTC(2026, 10, 22) }),
+    entry(pa, 'e1', { type: 'earn', points: 30, receiptId: `RC-A-${w.erpId}`, storeId: w.erpId, createdAt: ts(Date.UTC(2026, 10, 20)) }),
+    entry(pa, 'e2', { type: 'earn', points: 20, receiptId: `RC-B-${w.erpId}`, createdAt: ts(Date.UTC(2026, 10, 21)) }),
+    entry(pa, 'e3', { type: 'redeem', points: 60, createdAt: ts(Date.UTC(2026, 10, 22)) }),
   ];
-  f.ledger[pb] = [entry(pb, 'f1', { type: 'earn', points: 3, createdAtMs: Date.UTC(2026, 10, 23) })];
+  f.ledger[pb] = [entry(pb, 'f1', { type: 'earn', points: 3, createdAt: ts(Date.UTC(2026, 10, 23)) })];
   f.redemptions = [
     d('loyaltyRedemptions/c1', { code: 'ABCDEF', phone: pa, rewardId: 'rw1', pointsCost: 60, status: 'active', createdAtClientMs: nowMs(), expiresAtMs: nowMs() + HOUR, appliedStoreId: w.erpId, appliedSessionId: 'SESS-1' }),
     d('loyaltyRedemptions/c2', {
@@ -111,7 +117,7 @@ function tidy(w: World, pa: string, pb: string): Fake {
       appliedStoreId: w.posId, appliedSessionId: 'SESS-2', appliedReceiptId: 'RC-PAID',
     }),
   ];
-  f.logs = [d('loyaltyLogs/l1', { type: 'login', createdAtMs: nowMs() - 24 * HOUR, phone: pa })];
+  f.logs = [d('loyaltyLogs/l1', { type: 'login', createdAt: ts(nowMs() - 24 * HOUR), phone: pa })];
   return f;
 }
 
@@ -200,7 +206,7 @@ describe('T-734 S5 A2 settle: what the v1 ledger cannot explain becomes one v1_s
     const pa = phone();
     const f = emptyFake();
     f.members = [member(pa, { pointsBalance: 50 })];
-    f.ledger[pa] = [entry(pa, 'e1', { type: 'earn', points: 10, createdAtMs: nowMs() })];
+    f.ledger[pa] = [entry(pa, 'e1', { type: 'earn', points: 10, createdAt: ts(nowMs()) })];
     await replayRun(input(w, ['loyalty_member', 'loyalty_ledger']), ports(f));
     expect(await balanceOf(w.orgId, pa)).toBe(50);
     f.members = [member(pa, { pointsBalance: 58 })]; // +8 with no ledger entry
@@ -372,9 +378,9 @@ describe('T-734 S5 A7 privacy: no phone in a link, an audit row or a note', () =
     const [pa, pb] = [phone(), phone()];
     const f = tidy(w, pa, pb);
     f.logs = [
-      d('loyaltyLogs/l1', { type: 'login', createdAtMs: nowMs() - 24 * HOUR, phone: pa }),
-      d('loyaltyLogs/l2', { type: 'login_failed', createdAtMs: nowMs() - 100 * 24 * HOUR, phone: pa }),
-      d('loyaltyLogs/l3', { type: 'login_failed', createdAtMs: nowMs() - 10 * 24 * HOUR, phone: pb }),
+      d('loyaltyLogs/l1', { type: 'login', createdAt: ts(nowMs() - 24 * HOUR), phone: pa }),
+      d('loyaltyLogs/l2', { type: 'login_failed', createdAt: ts(nowMs() - 100 * 24 * HOUR), phone: pa }),
+      d('loyaltyLogs/l3', { type: 'login_failed', createdAt: ts(nowMs() - 10 * 24 * HOUR), phone: pb }),
     ];
     const r = await replayRun(input(w), ports(f));
     const links = await sql<{ v1_path: string }[]>`select v1_path from v1_replay_links where org_id = ${w.orgId}`;
@@ -397,5 +403,25 @@ describe('T-734 S5 A8 the v1 reader is injected: none connected means nothing is
     expect(r.counts.errorNotes.join(' ')).toContain('v1 loyalty reader is not connected');
     expect(await sql`select 1 from v1_replay_links where org_id = ${w.orgId}`).toHaveLength(0);
     expect(await sql`select 1 from loyalty_members where org_id = ${w.orgId}`).toHaveLength(0);
+  });
+});
+
+describe('T-734 S5b where the v1 password hash is read from', () => {
+  const H_SECRET = '$2b$10$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const H_LEGACY = '$2b$10$bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+  it('customers/{phone}/secrets/auth wins; the legacy field on the customer doc is the fallback; a member with neither has no login row [kills: reading only one place]', async () => {
+    const w = await world();
+    const [pa, pb, pc] = [phone(), phone(), phone()];
+    const f = emptyFake();
+    f.members = [member(pa, { passwordHash: H_LEGACY }), member(pb, { passwordHash: H_LEGACY }), member(pc)];
+    f.secrets[pa] = d(`customers/${pa}/secrets/auth`, { passwordHash: H_SECRET });
+    const r = await replayRun(input(w, ['loyalty_member']), ports(f));
+    expect(r.counts.errorNotes).toEqual([]);
+    const rows = await sql<{ v1: string; phone: string }[]>`select l.v1_bcrypt_hash v1, pi.value phone from loyalty_member_logins l join loyalty_members m on m.id = l.member_id join person_identities pi on pi.person_id = m.person_id where l.org_id = ${w.orgId} order by pi.value`;
+    const by = Object.fromEntries(rows.map((x) => [x.phone, x.v1]));
+    expect(by[plus63(pa)]).toBe(H_SECRET);
+    expect(by[plus63(pb)]).toBe(H_LEGACY);
+    expect(by[plus63(pc)]).toBeUndefined();
   });
 });

@@ -1,8 +1,8 @@
 /**
  * T-734 S5 - what a v1 loyalty document says, as plain checks (pure: no database, no clock). docs/tasks/734-loyalty-c8.md "S5 - Replay kinds", facts F1, F7, F10, F17-F18 and the S0 answers (e).
  *
- * v1's POS loyalty code was read for the S0 answers, but the LIVE documents have not been read by this build (the read-only key was not used here): the field names below are the ones the spec
- * quotes (`pointsBalance`, `passwordHash`, `applicableStoreIds` ...), and a few are read from two likely spellings. Anything this file cannot read is REFUSED with a sentence naming the field,
+ * The field names are the REAL ones from a read-only survey of the live documents in shareat-hub-v2 (16 Dec 2026; three documents per collection, so any field outside that list is optional):
+ * rewards, customers/{phone}, customers/{phone}/pointsLedger/*, loyaltyRedemptions, legacyLoyaltyCustomers, loyaltyLogs. Anything this file cannot read is REFUSED with a sentence naming the field,
  * never guessed, so the first live run shows the difference on the match page instead of landing a wrong number.
  */
 import { createHash } from 'node:crypto';
@@ -22,7 +22,7 @@ const num = (v: unknown): number | null => {
   return null;
 };
 
-/** Milliseconds since the epoch from a number (ms), an ISO string, or a Firestore-style `{_seconds}` / `{seconds}` object. */
+/** Milliseconds since the epoch from a number (ms), an ISO string, a Firestore Timestamp (`toMillis()`), or its plain form `{_seconds, _nanoseconds}` / `{seconds, nanoseconds}`. */
 export function msOf(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '') {
@@ -30,9 +30,15 @@ export function msOf(v: unknown): number | null {
     return Number.isNaN(t) ? null : t;
   }
   if (v && typeof v === 'object') {
-    const o = v as { _seconds?: unknown; seconds?: unknown };
-    const s = typeof o._seconds === 'number' ? o._seconds : typeof o.seconds === 'number' ? o.seconds : null;
-    return s === null ? null : s * 1000;
+    const o = v as { toMillis?: unknown; _seconds?: unknown; seconds?: unknown; _nanoseconds?: unknown; nanoseconds?: unknown };
+    if (typeof o.toMillis === 'function') {
+      const t = (o.toMillis as () => unknown).call(v);
+      return typeof t === 'number' && Number.isFinite(t) ? t : null;
+    }
+    const sec = typeof o._seconds === 'number' ? o._seconds : typeof o.seconds === 'number' ? o.seconds : null;
+    if (sec === null) return null;
+    const ns = typeof o._nanoseconds === 'number' ? o._nanoseconds : typeof o.nanoseconds === 'number' ? o.nanoseconds : 0;
+    return sec * 1000 + Math.floor(ns / 1e6);
   }
   return null;
 }
@@ -118,21 +124,34 @@ export interface V1Member {
   readonly balance: number;
 }
 
+/**
+ * The phone of a parked `legacyLoyaltyCustomers` record: the doc id when it is a phone, else the first of its `legacyIds` that is one. When nothing in the record is a phone this returns the id
+ * itself, so `parseMember` then refuses with "no phone".
+ */
+export function legacyPhoneId(id: string, data: Data): string {
+  if (normalizePhone(id)) return id;
+  const alt = strings(data['legacyIds']).find((x) => normalizePhone(x) !== null);
+  return alt ?? id;
+}
+
 export function parseMember(id: string, data: Data, legacy: boolean): Parsed<V1Member> {
   const phone = normalizePhone(id);
-  if (!phone) return bad('the v1 id is not a Philippine mobile number');
+  if (!phone) return bad(legacy ? 'the parked record has no phone (its id and legacyIds are not a Philippine mobile number)' : 'the v1 id is not a Philippine mobile number');
   const name = (str(data['name']) ?? 'Member').slice(0, 120);
+  // A parked record has no pointsBalance: legacyPoints and newPoints are two numbers whose meaning the survey could not settle, so it is REFUSED rather than guessed.
+  if (legacy && (data['pointsBalance'] === undefined || data['pointsBalance'] === null)) return bad('the parked record has no pointsBalance (legacyPoints / newPoints are not read: which one is the balance is not settled)');
   const rawBal = data['pointsBalance'] === undefined || data['pointsBalance'] === null ? 0 : num(data['pointsBalance']);
   if (rawBal === null || !Number.isInteger(rawBal)) return bad('pointsBalance is not a whole number');
   if (rawBal < 0) return bad('pointsBalance is below 0');
   const bday = str(data['bday']);
+  // The caller puts the hash of customers/{phone}/secrets/auth in `passwordHash` (the legacy field on the customer doc itself is the fallback); a parked record has none.
   const hash = legacy ? null : str(data['passwordHash']);
   return {
     ok: true,
     value: {
       phone,
       name,
-      email: str(data['email'])?.slice(0, 160) ?? null,
+      email: (str(data['email']) ?? strings(data['emails'])[0] ?? null)?.slice(0, 160) ?? null,
       address: str(data['address'])?.slice(0, 300) ?? null,
       birthday: bday && /^\d{4}-\d{2}-\d{2}/.test(bday) ? bday.slice(0, 10) : null,
       bcryptHash: hash && /^\$2[aby]\$/.test(hash) ? hash : null,
@@ -167,10 +186,11 @@ const LEDGER_TYPES: Readonly<Record<string, V1LedgerKind>> = {
 };
 
 export function parseLedgerEntry(data: Data): Parsed<V1LedgerEntry> {
-  const type = str(data['type']) ?? str(data['kind']);
+  const type = str(data['type']);
   const kind = type ? LEDGER_TYPES[type] : undefined;
   if (!kind) return bad(`the v1 ledger entry type "${type ?? 'none'}" is not one the replay knows`);
-  const raw = num(data['points'] ?? data['delta'] ?? data['amount']);
+  // `amount` on a v1 ledger entry is the bill's pesos, never the points: only `points` is read.
+  const raw = num(data['points']);
   if (raw === null || !Number.isInteger(raw)) return bad('the entry has no whole number of points');
   const magnitude = Math.abs(raw);
   let shortfall = 0;
@@ -189,7 +209,7 @@ export function parseLedgerEntry(data: Data): Parsed<V1LedgerEntry> {
       kind,
       points: sign * magnitude === 0 ? 0 : sign * magnitude,
       shortfall,
-      atMs: msOf(data['createdAtMs'] ?? data['createdAt'] ?? data['at'] ?? data['ts']),
+      atMs: msOf(data['createdAt']),
       receiptId: str(data['receiptId']),
       sessionId: str(data['sessionId']),
       storeId: str(data['storeId']),
@@ -227,8 +247,8 @@ export function parseRedemption(id: string, data: Data, now: Date): Parsed<V1Red
   if (!rewardId) return bad('the redemption names no reward');
   const cost = num(data['pointsCost']);
   if (cost === null || !Number.isInteger(cost) || cost <= 0) return bad('pointsCost is not a whole number above 0');
-  const created = msOf(data['createdAtClientMs'] ?? data['createdAtMs'] ?? data['createdAt']);
-  const expires = msOf(data['expiresAtMs'] ?? data['expiresAt']);
+  const created = msOf(data['createdAtClientMs'] ?? data['createdAt']);
+  const expires = msOf(data['expiresAtMs']);
   if (created === null || expires === null) return bad('the redemption has no created or expiry time');
   const appliedMs = msOf(data['appliedAtMs']);
   const receiptId = str(data['appliedReceiptId']);
@@ -252,8 +272,8 @@ export function parseRedemption(id: string, data: Data, now: Date): Parsed<V1Red
       createdAt: new Date(created),
       expiresAt: new Date(expires),
       appliedAt: appliedMs === null ? null : new Date(appliedMs),
-      storeId: str(data['appliedStoreId']) ?? str(data['storeId']),
-      sessionId: str(data['appliedSessionId']) ?? str(data['sessionId']) ?? id,
+      storeId: str(data['appliedStoreId']),
+      sessionId: str(data['appliedSessionId']) ?? str(data['id']) ?? id,
       receiptId,
       refunded,
     },
@@ -277,9 +297,8 @@ export interface V1Log {
 }
 
 export function parseLog(id: string, data: Data): Parsed<V1Log> {
-  const type = str(data['type']) ?? str(data['event']) ?? str(data['action']);
+  const type = str(data['type']);
   if (!type) return bad('the log row has no type');
-  const ok = data['success'] ?? data['ok'];
-  const failure = ok === false || /fail|wrong|invalid|denied/i.test(type);
-  return { ok: true, value: { type: type.slice(0, 60), atMs: msOf(data['createdAtMs'] ?? data['createdAt'] ?? data['at'] ?? data['ts']), failure, phone: normalizePhone(str(data['phone']) ?? '') } };
+  const failure = /fail|wrong|invalid|denied/i.test(type);
+  return { ok: true, value: { type: type.slice(0, 60), atMs: msOf(data['createdAt']), failure, phone: normalizePhone(str(data['phone']) ?? '') } };
 }
