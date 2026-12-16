@@ -63,13 +63,14 @@ import * as domain from '@shareat/domain';
 import { postEntry, reverseEntry } from '@shareat/domain';
 import { serialiseKeysCsv, type KeyRow } from '../../../etl/src/dual-run/keys';
 import { v1SalesDay } from '../../../etl/tests/fixtures/t392-v1-sales-day';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}${Date.now().toString(36)}${++seq}`.toUpperCase();
+const uid = (p: string) => `${p}${uniqueStamp36()}${++seq}`.toUpperCase();
 const sha256 = (t: string): string => createHash('sha256').update(t).digest('hex');
 
 const L = 'b9DzsnPbr1BUnY88lyT4';

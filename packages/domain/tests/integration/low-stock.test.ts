@@ -7,6 +7,7 @@ import { ensureAutoOrderLines, replenishAfterUsage, suggestFor } from '../../src
 import { listOrderMessages, postOrderMessage } from '../../src/commissary/messages';
 import { quantity } from '../../src/stock/quantity';
 import { testItemCode } from './_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-175 — low stock becomes an order, and the order has a conversation.
@@ -402,7 +403,7 @@ describe('T-223 / DEF-186 — the caller the auto-order never had', () => {
     // internal order. ⛔ That is a note, exactly like "not a buyer store" — never an exception that
     // would reach a caller who has already committed a usage post.
     const [orphan] = await sql<{ id: string }[]>`
-      insert into stores (org_id, code, name) values (${orgA}, ${'ORPH-' + Date.now()}, 'Orphan Branch') returning id`;
+      insert into stores (org_id, code, name) values (${orgA}, ${'ORPH-' + uniqueStamp()}, 'Orphan Branch') returning id`;
     await sql`
       insert into commissary_links (org_id, commissary_store_id, branch_store_id, created_by)
       values (${orgA}, ${commissary}, ${orphan!.id}, ${personA})`;

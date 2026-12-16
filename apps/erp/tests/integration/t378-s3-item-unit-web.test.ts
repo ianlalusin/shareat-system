@@ -56,10 +56,11 @@ vi.mock('@/components/shell/PageDescription', () => ({ PageDescription: () => nu
 import { BASE_UNITS } from '@shareat/db';
 import { paramsOf } from '../helpers/flash-jar';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 const LOCKED_SENTENCE =
   "This item's unit can no longer change: it already has stock, counts, invoices, recipes, prices or orders " +

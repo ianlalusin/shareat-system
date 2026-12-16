@@ -28,6 +28,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -120,7 +121,7 @@ async function applyTarget(sql: ReturnType<typeof postgres>): Promise<void> {
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function newOrgAndStore(sqlx: ReturnType<typeof postgres>, code: string) {
   const [org] = await sqlx<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
@@ -309,7 +310,7 @@ describe('T-346 S1 / migration 0162 — backfills stores.opening_date (M1)', () 
 describe('T-346 S2 / migration 0163 — the in-service fill trigger, its guard, and the shape CHECK (I9)', () => {
   const sql9 = postgres(baseUrl!, { max: 5 });
   let seq9 = 0;
-  const uid9 = (p: string) => `i9-${p}-${Date.now()}-${++seq9}`;
+  const uid9 = (p: string) => `i9-${p}-${uniqueStamp()}-${++seq9}`;
 
   afterAll(async () => {
     await sql9.end({ timeout: 5 });

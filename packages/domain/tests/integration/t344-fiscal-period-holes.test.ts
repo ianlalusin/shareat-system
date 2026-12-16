@@ -34,10 +34,11 @@ import { closeDb, transaction, withOrgPrincipal, APP_ROLE, type Tx } from '@shar
 import { runFiscalPeriodSeed, closeYear, closePeriod, postEntry } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import { journalRepo } from '@shareat/db';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 const NOW = Date.parse('2026-08-31T20:00:00Z'); // 2026-09-01 04:00 Asia/Manila, M = '2026-09'.
 

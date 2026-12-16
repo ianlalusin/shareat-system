@@ -33,10 +33,11 @@ import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { payReimbursement } from '@shareat/domain';
 import { postEntry } from '../../src/ledger/post-entry';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 10 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const newPayoutId = () => crypto.randomUUID();
 
 afterAll(async () => {

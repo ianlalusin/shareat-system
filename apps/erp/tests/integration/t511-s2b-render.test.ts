@@ -47,10 +47,11 @@ vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await import
 import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { createLoan } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

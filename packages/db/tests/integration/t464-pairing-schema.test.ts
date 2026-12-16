@@ -18,6 +18,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error('Refusing to run: the database name must contain "_test".');
 
 import { APP_ROLE, closeDb, employmentRepo, posTabletPairingsRepo, transaction, type Tx } from '@shareat/db';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 afterAll(async () => {
@@ -26,7 +27,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function fixture() {
   const code = uid('t464s');

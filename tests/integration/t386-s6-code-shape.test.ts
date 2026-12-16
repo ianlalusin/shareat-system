@@ -8,6 +8,7 @@ import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { createItem } from '@shareat/domain';
 import { testItemCode } from '../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../helpers/unique-id';
 
 /**
  * T-386 S6 - `docs/tasks/386-item-code-auto-suggest.md` R12 / S6. TESTER file.
@@ -45,7 +46,7 @@ const CONSTRAINT = 'items_code_shape_check';
 const S_SHAPE = 'An item code is 4 letters or numbers, a dash and 3 digits, like CHWN-001.';
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function mkOrg(hint: string) {
   const code = uid(`t386s6-${hint}`);

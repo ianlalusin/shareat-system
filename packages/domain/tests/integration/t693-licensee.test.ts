@@ -24,6 +24,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { createFirstAdmin, createOrganization, setUpPartnerCompany, type PartnerSetupInput } from '../../src/organizations';
 import { listLicensees, feeFor, percentToFraction, loadLicenceOverview, prepareLicenceFee, setLicenceBillingDay, setLicenceRate, viewLicenseeSales, voidLicenceFeeDraft } from '../../src/licence';
 import * as licenceModule from '../../src/licence';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 6 });
 afterAll(async () => {
@@ -32,7 +33,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 
 /** The first day of the month before this one, and its last day. */
 function lastMonth(): { first: string; days: (n: number) => string } {

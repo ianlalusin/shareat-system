@@ -9,6 +9,7 @@ import { closeDb, transaction, APP_ROLE, RefusalError, type Tx } from '@shareat/
 import type { Actor } from '@shareat/auth';
 import { approveExpense, createExpense, previewInvoiceDrafts } from '@shareat/domain';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-503 (DEF-807) - TESTER. docs/tasks/503-def807-split-draw-scope.md section 3.
@@ -26,7 +27,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 6 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

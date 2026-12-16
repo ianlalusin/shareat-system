@@ -48,6 +48,7 @@ import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
 import { AuthorizationError, flushSecurityEvents, type Actor } from '@shareat/auth';
 import { approveClaim } from '../../src/lobby/claims';
 import { LobbyRefusal } from '../../src/lobby/refusal';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -57,7 +58,7 @@ afterAll(async () => {
 
 // ------------------------------------------------------------------------------------------------ helpers
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {

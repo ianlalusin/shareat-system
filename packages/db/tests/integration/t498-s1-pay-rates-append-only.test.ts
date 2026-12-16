@@ -23,10 +23,11 @@ if (!isTestDatabaseUrl(url)) {
 import { APP_ROLE } from '../../src/rls/registry';
 import { transaction, type Tx } from '../../src/client';
 import * as payrollRepo from '../../src/repo/payroll';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let MIGRATING_ROLE: string;
 
 beforeAll(async () => {

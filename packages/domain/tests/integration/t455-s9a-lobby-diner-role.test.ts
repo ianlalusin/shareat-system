@@ -24,6 +24,7 @@ import { sql as dsql } from 'drizzle-orm';
 import { cancelMyBirthday, readMyBirthday, requestBirthday } from '../../src/lobby/birthday';
 import { cancelMyEntry, checkIn, getMyEntry } from '../../src/lobby/checkin';
 import { cancelMyClaim, listMyClaims, submitClaim } from '../../src/lobby/claims';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 afterAll(async () => {
@@ -32,7 +33,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 let orgId = '';
 let storeId = '';
 let variantId = '';

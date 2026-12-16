@@ -17,6 +17,7 @@ import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { switchVariantOn } from '@shareat/domain';
 import type { Actor, Capability } from '@shareat/auth';
 import { grantEverydayPositionAccess } from './staff-everyday-access';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -28,7 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 export const sql = postgres(url, { max: 5 });
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const itemCode = () => `${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'A')}-${String(1 + Math.floor(Math.random() * 998)).padStart(3, '0')}`;
 
 export interface Cast {

@@ -33,12 +33,13 @@ import type { PosReceiptBridgePort } from '../../src/pos/receipt-bridge-port';
 import { posV1SalesBody } from '../../../db/src/pos-v1/fixtures';
 import { DEC_NOW, FakePort, NOW, YESTERDAY, receipt, sha } from './_fixtures/pos-bridge';
 import { insertTenderRaw } from '../../../db/tests/integration/_fixtures/t629-tender';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 vi.setConfig({ testTimeout: 90_000, hookTimeout: 90_000 });
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const NEXT = '2027-01-13T22:30:00.000Z';
 
 afterAll(async () => {

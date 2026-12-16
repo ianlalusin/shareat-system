@@ -16,6 +16,7 @@ import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { seedCanonicalPositions, setPositionDefault } from '@shareat/domain';
 import { gridDataForStore } from '../../src/app/admin/access-defaults/lib';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-318 D3 — `gridDataForStore` end to end against real Postgres: does the batched overlap query
@@ -33,7 +34,7 @@ import { gridDataForStore } from '../../src/app/admin/access-defaults/lib';
  */
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

@@ -79,6 +79,7 @@ import {
 import type { LocationLike } from '../../src/stock-locations/rules';
 import { testItemCode } from './_fixtures/item-code';
 import { ensureSlicerPerson } from './_fixtures/t635-slicer';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 // `listUsableItems` does not exist at HEAD (T-383 S2b). Read off the namespace so L1 fails on its BEHAVIOUR (TypeError at call
 // time), not the whole file at import.
@@ -92,7 +93,7 @@ const listUsableItems = (tx: Tx, orgId: string, storeId: string): Promise<Usable
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -41,7 +42,7 @@ function backfillBlock(): string {
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function rolledBack(fn: (t: Tx) => Promise<void>): Promise<void> {
   try {

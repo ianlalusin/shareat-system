@@ -25,6 +25,7 @@ if (!isTestDatabaseUrl(baseUrl)) {
   throw new Error(`Refusing to run against ${redactDbUrl(baseUrl)} - the database name must contain "_test".`);
 }
 import { APP_ROLE } from '../../src/rls/registry';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(baseUrl, { max: 3 });
 afterAll(async () => {
@@ -35,7 +36,7 @@ type Tx = postgres.TransactionSql;
 type Err = Error & { code?: string };
 class Rollback extends Error {}
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const HASH = 'a'.repeat(64);
 
 async function rolledBack(fn: (t: Tx) => Promise<void>) {

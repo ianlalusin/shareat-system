@@ -29,6 +29,7 @@ import { setItemTickAction, type TickActionResult } from '../../src/app/items/at
 import { loadItemsAtStore } from '../../src/app/items/at-store/lib';
 import ItemsAtStorePage from '../../src/app/items/at-store/page';
 import { deliveryFormData } from '../../src/app/inventory/deliveries/lib';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 afterAll(async () => {
   await closeDb();
@@ -134,7 +135,7 @@ describe('T-696 S3 rows - what the table reads', () => {
 
   it('search matches the name', async () => {
     const c = await cast('s3-search');
-    const needle = `Zxq${Date.now()}`;
+    const needle = `Zxq${uniqueStamp()}`;
     const hit = await stockItem(c, { name: `${needle} belly` });
     await stockItem(c, {});
     const r = await load(c.manager, c.storeA, { q: needle });
