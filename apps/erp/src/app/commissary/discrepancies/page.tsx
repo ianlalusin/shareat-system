@@ -13,6 +13,9 @@ import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, Input, Link
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Transit discrepancies — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -21,6 +24,9 @@ interface SearchParams {
   store?: string;
   error?: string;
   all?: string;
+  from?: string;
+  to?: string;
+  page?: string;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -36,6 +42,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores, storeId } = scope;
   const includeResolved = sp.all === '1';
+  // T-737 S4: unresolved discrepancies always all show (they block a sales day); the resolved ones open on this month, 50 a page.
+  const lp = readListParams(sp, [], monthRange(toBusinessDate()));
+  const { fromAt, toAt } = rangeInstants(lp);
 
   if (!storeId) {
     return (
@@ -46,9 +55,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
     );
   }
 
-  const { rows, people, recount = [] } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { open, resolved, people, recount = [] } = await withOrgPrincipal(actor.orgId, async (tx) => {
     const [list, persons, recountRows] = await Promise.all([
-      lowStockRepo.discrepancyList(tx, actor.orgId, storeId, includeResolved),
+      lowStockRepo.discrepancyList(tx, actor.orgId, storeId, { includeResolved, page: lp.page, ...(fromAt ? { fromAt } : {}), ...(toAt ? { toAt } : {}) }),
       tx
         .select({ id: schema.persons.id, name: schema.persons.displayName })
         .from(schema.persons)
@@ -56,10 +65,11 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
         .orderBy(asc(schema.persons.displayName)),
       lowStockRepo.branchRecountList(tx, actor.orgId, storeId),
     ]);
-    return { rows: list, people: persons, recount: recountRows };
+    return { open: list.open, resolved: list.resolved, people: persons, recount: recountRows };
   });
 
-  const blocking = rows.filter((r) => r.status !== 'resolved').length;
+  const rows = [...open, ...resolved.rows];
+  const blocking = open.length;
   // **The BUSINESS date, not `toISOString()`.** Manila is UTC+8, so at 2am local a UTC
   // slice offers YESTERDAY — and a manager deferring "to today" would get a date already past,
   // which blocks again immediately and burns their one allowed deferral. Caught on this
@@ -80,6 +90,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
       <FilterRow className="mt-4">
         <input type="hidden" name="store" value={storeId} />
         <SwitchField name="all" value="1" defaultOn={includeResolved} label="Include resolved" />
+        {includeResolved ? <ListRangeFields from={lp.from} to={lp.to} q="" /> : null}
       </FilterRow>
 
       {/*
@@ -253,6 +264,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
           </Table>
         </div>
       )}
+      {includeResolved ? <ListPager label="Resolved discrepancies" page={resolved.page} pageSize={resolved.pageSize} total={resolved.total} hrefFor={(p) => listHref('/commissary/discrepancies', { store: storeId, all: '1', from: lp.from, to: lp.to }, p, ['from', 'to'])} /> : null}
 
       {recount.length > 0 && (
         <section className="mt-8">

@@ -25,17 +25,18 @@ export interface UsageFormData {
   readonly locations: { id: string; code: string; name: string }[];
   readonly departments: { id: string; code: string; name: string }[];
   readonly items: UsageItemOption[];
-  readonly records: Awaited<ReturnType<typeof stockUsageRepo.listUsageRecords>>;
+  /** T-737 S4: one page of the register plus the tab counts. */
+  readonly records: Awaited<ReturnType<typeof stockUsageRepo.listUsageRecordsPage>>;
 }
 
-/** Everything the register + "New record" form needs, in one org-scoped transaction. */
-export async function usageScreenData(orgId: string, storeId: string): Promise<UsageFormData> {
+/** Everything the register + "New record" form needs, in one org-scoped transaction; the register is one page (`f`: tab, used-on range, page). */
+export async function usageScreenData(orgId: string, storeId: string, f: stockUsageRepo.UsageRecordsFilter = {}): Promise<UsageFormData> {
   return withOrgPrincipal(orgId, async (tx) => {
     const [locations, departments, itemRows, records] = await Promise.all([
       stockUsageRepo.listOperatingLocations(tx, storeId),
       stockUsageRepo.listDepartments(tx, orgId),
       itemsRepo.listUsableItems(tx, orgId, storeId),
-      stockUsageRepo.listUsageRecords(tx, storeId),
+      stockUsageRepo.listUsageRecordsPage(tx, storeId, f),
     ]);
     return {
       locations,

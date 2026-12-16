@@ -486,13 +486,16 @@ export interface DiscrepancyListRow {
   readonly direction: 'short' | 'over';
 }
 
-export async function discrepancyList(
-  tx: Tx,
-  orgId: string,
-  storeId: string,
-  includeResolved: boolean,
-): Promise<DiscrepancyListRow[]> {
-  const rows = (await tx.execute(sql`
+export interface DiscrepancyListFilter {
+  /** Also return the resolved ones, one page of them (50), newest first. */
+  includeResolved?: boolean;
+  /** Raised-at range of the RESOLVED ones, as instants: `fromAt` included, `toAt` excluded. Open ones are never filtered. */
+  fromAt?: Date;
+  toAt?: Date;
+  page?: number;
+}
+
+const DISCREPANCY_SELECT = sql`
     select d.id, d.direction, d.status, d.disposition, d.quantity::text, d.value::text,
            d.deferred_to::text as "deferredTo", d.note,
            i.name as "itemName", l.unit,
@@ -502,13 +505,36 @@ export async function discrepancyList(
     join trade_order_lines l on l.id = d.order_line_id
     join items i on i.id = l.item_id
     join trade_orders o on o.id = d.order_id
-    left join stores bs on bs.id = o.requested_by_store_id
-    where d.org_id = ${orgId} and d.store_id = ${storeId}
-      ${includeResolved ? sql`` : sql`and d.status <> 'resolved'`}
-    order by d.created_at desc
-    limit 200
+    left join stores bs on bs.id = o.requested_by_store_id`;
+
+/**
+ * T-737 S4: a store's transit discrepancies. `open` = every unresolved one, never hidden or capped (they block opening a sales day, and
+ * trade_discrepancies_blocking_idx serves them); `resolved` = one page (50) of the finished ones inside a raised-at range
+ * (trade_discrepancies_store_created_idx, 0344), only when asked for. The old silent `limit 200` is gone.
+ */
+export async function discrepancyList(
+  tx: Tx,
+  orgId: string,
+  storeId: string,
+  f: DiscrepancyListFilter = {},
+): Promise<{ open: DiscrepancyListRow[]; resolved: Paged<DiscrepancyListRow> }> {
+  const open = (await tx.execute(sql`${DISCREPANCY_SELECT}
+    where d.org_id = ${orgId} and d.store_id = ${storeId} and d.status <> 'resolved'
+    order by d.created_at desc, d.id desc
   `)) as unknown as DiscrepancyListRow[];
-  return rows;
+  if (!f.includeResolved) return { open, resolved: { rows: [], total: 0, page: 1, pageSize: LIST_PAGE_SIZE } };
+  const where = sql`d.org_id = ${orgId} and d.store_id = ${storeId} and d.status = 'resolved'
+      ${f.fromAt ? sql`and d.created_at >= ${f.fromAt.toISOString()}::timestamptz` : sql``}
+      ${f.toAt ? sql`and d.created_at < ${f.toAt.toISOString()}::timestamptz` : sql``}`;
+  const [c] = (await tx.execute(sql`select count(*)::int as n from trade_discrepancies d where ${where}`)) as unknown as { n: number }[];
+  const total = Number(c?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
+  const rows = (await tx.execute(sql`${DISCREPANCY_SELECT}
+    where ${where}
+    order by d.created_at desc, d.id desc
+    limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}
+  `)) as unknown as DiscrepancyListRow[];
+  return { open, resolved: { rows, total, page, pageSize: LIST_PAGE_SIZE } };
 }
 
 // ---- the branch's own recount list (T-374 S6 / DEF-574) -----------------------------------------

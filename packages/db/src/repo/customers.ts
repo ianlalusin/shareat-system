@@ -111,6 +111,13 @@ export async function listCustomers(tx: Tx, orgId: string): Promise<CustomerRow[
   return rows as CustomerRow[];
 }
 
+/** T-737 S4: id -> name for just these customers (the aging report names the few it lists, it does not load every customer). */
+export async function customerNames(tx: Tx, orgId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx.select({ id: customers.id, name: customers.name }).from(customers).where(and(eq(customers.orgId, orgId), inArray(customers.id, [...ids])));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 /** T-435: the comma-separated bound ids of a store list (callers handle the empty list: an empty `in ()` is a syntax error). */
 function storeList(storeIds: readonly string[]) {
   return sql.join(storeIds.map((i) => sql`${i}`), sql`, `);

@@ -44,6 +44,10 @@ import {
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { typedFor } from '@/lib/keep-typing';
 import { CUSTOMER_PRICE_LIST } from '../typed-forms';
 import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, FormModal, Select, Table, Td, Th } from '@/components/ui';
@@ -90,6 +94,12 @@ export const dynamic = 'force-dynamic';
  * helper. `authorize()` in the domain stays the real gate; this only decides what renders.
  */
 interface SearchParams {
+  from?: string;
+  to?: string;
+  q?: string;
+  page?: string;
+  /** The collections' own page (the charges use `page`). */
+  cpage?: string;
   error?: string;
   ok?: string;
   /** Which store's receivables are being settled. AR is store-scoped, exactly as AP is. */
@@ -137,15 +147,23 @@ export default async function CustomerDetailPage({
       ? sp.store
       : (storeOptions[0]?.storeId ?? '');
 
-  const [charges, collections, openItems, wallets, owedHere, spendableHere] = await Promise.all([
-    listCharges(actor, customerId),
-    listCollections(actor, customerId),
+  // T-737 S4: charges and collections open on this month, 50 a page; a reference-no lookup finds one from any month; an unpaid charge always shows.
+  const month = monthRange(today());
+  const lp = readListParams(sp, [], month);
+  const range = lookupRange(lp, month);
+  const rangeArg = { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}), ...(lp.q ? { q: lp.q } : {}) };
+  const cp = readListParams({ ...sp, page: sp.cpage }).page;
+  const [chargesPage, collectionsPage, openItems, wallets, owedHere, spendableHere] = await Promise.all([
+    listCharges(actor, customerId, { ...rangeArg, alsoOpen: true, page: lp.page }),
+    listCollections(actor, customerId, { ...rangeArg, page: cp }),
     storeId ? openItemsFor(actor, customerId, storeId) : Promise.resolve([]),
     storeId ? moneyAccountsFor(actor, storeId) : Promise.resolve([]),
     storeId ? getPosition(actor, customerId, storeId) : Promise.resolve('0.00'),
     storeId ? spendableCreditAt(actor, customerId, storeId) : Promise.resolve('0.00'),
   ]);
 
+  const charges = chargesPage.rows;
+  const collections = collectionsPage.rows;
   // Photo links only for receipts this viewer can actually open (the same check the route makes).
   const viewableReceipts = await withOrgPrincipal(orgId, (tx) =>
     canReadFiles(tx, actor, collections.map((c) => c.receiptFileId).filter((x): x is string => !!x)),
@@ -364,13 +382,17 @@ export default async function CustomerDetailPage({
       ) : (
         <p className="rounded-lg border border-neutral-200 p-4 text-sm text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
           Nothing outstanding — there is no open charge to collect against.
-          {charges.length === 0 && ' This customer has never been charged.'}
+          {chargesPage.total === 0 && !lp.q && ' This customer has no charges in this range.'}
         </p>
       )}
 
       {/* ------------------------------------------------------------------------------ Charges */}
       <section className="space-y-2">
         <h2 className="font-medium">Charges</h2>
+        <FilterRow>
+          {sp.store ? <input type="hidden" name="store" value={sp.store} /> : null}
+          <ListRangeFields from={lp.from} to={lp.to} q={lp.q} lookupLabel="Reference no." lookupPlaceholder="Charge or payment reference" />
+        </FilterRow>
         {charges.length > 0 ? (
           <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Charges" className="w-full min-w-[720px] border-collapse text-sm">
@@ -434,10 +456,11 @@ export default async function CustomerDetailPage({
           </div>
         ) : (
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
-            No charges yet. A charge is raised when a trade order is dispatched — dispatch is the
+            No charges in this range. A charge is raised when a trade order is dispatched — dispatch is the
             billing event.
           </p>
         )}
+        <ListPager label="Charges" page={chargesPage.page} pageSize={chargesPage.pageSize} total={chargesPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from, to: lp.to, q: lp.q, cpage: collectionsPage.page > 1 ? String(collectionsPage.page) : undefined }, p, ['from', 'to'])} />
       </section>
 
       {/* --------------------------------------------------------- Write off / void a charge */}
@@ -610,8 +633,9 @@ export default async function CustomerDetailPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">Nothing has been collected yet.</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">Nothing collected in this range.</p>
         )}
+        <ListPager label="Collections" page={collectionsPage.page} pageSize={collectionsPage.pageSize} total={collectionsPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from, to: lp.to, q: lp.q, cpage: String(p) }, 1, ['from', 'to'])} />
       </section>
 
     </Page>

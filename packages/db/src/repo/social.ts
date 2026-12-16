@@ -15,6 +15,7 @@ import { persons } from '../../schema/persons';
 import { stores } from '../../schema/stores';
 import { APP_ROLE } from '../rls/principal';
 import * as auditLogRepo from './audit-log';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 
 /** The display name of the per-org "system" person the AI drafter runs as (ai_calls.person_id needs a real persons row). */
 export const DRAFTER_SYSTEM_NAME = 'Messenger drafter (system)';
@@ -379,8 +380,33 @@ export interface ConversationRow {
 }
 
 /** Conversations of the given stores (null = every store of the org), newest customer message first. The last message is the last real message (not a draft). */
-export async function listConversations(tx: Tx, orgId: string, storeIds: readonly string[] | null, status: 'open' | 'done' | 'all'): Promise<ConversationRow[]> {
-  if (storeIds !== null && storeIds.length === 0) return [];
+export interface ConversationsFilter {
+  status: 'open' | 'done' | 'all';
+  /** Newest-customer-message range as instants (`fromAt` included, `toAt` excluded). Applies to the finished (`done`) conversations only: an open one is waiting for an answer and never hides. */
+  fromAt?: Date;
+  toAt?: Date;
+  /** The customer's name (every word, case-insensitive). */
+  q?: string;
+  page?: number;
+}
+
+/**
+ * T-737 S4: one page (50) of the conversations of the given stores (null = every store of the org). Open ones always show (no range), finished ones take the range
+ * (social_conversations_org_status_idx: org, status, last_inbound_at). The old silent `limit 200` is gone.
+ */
+export async function listConversations(tx: Tx, orgId: string, storeIds: readonly string[] | null, f: ConversationsFilter): Promise<Paged<ConversationRow>> {
+  if (storeIds !== null && storeIds.length === 0) return { rows: [], total: 0, page: 1, pageSize: LIST_PAGE_SIZE };
+  const { status } = f;
+  const name = searchCondition(f.q ?? '', [sql`lower(c.display_name)`]);
+  const where = sql`c.org_id = ${orgId}
+      ${storeIds === null ? sql`` : sql`and ch.store_id in (${sql.join(storeIds.map((id) => sql`${id}`), sql`, `)})`}
+      ${status === 'all' ? sql`` : sql`and c.status = ${status}`}
+      ${f.fromAt ? sql`and (c.status = 'open' or c.last_inbound_at >= ${f.fromAt.toISOString()}::timestamptz)` : sql``}
+      ${f.toAt ? sql`and (c.status = 'open' or c.last_inbound_at < ${f.toAt.toISOString()}::timestamptz)` : sql``}
+      ${name ? sql`and ${name}` : sql``}`;
+  const [cnt] = (await tx.execute(sql`select count(*)::int as n from social_conversations c join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id where ${where}`)) as unknown as { n: number }[];
+  const total = Number(cnt?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
   const rows = await tx.execute(sql`
     select c.id, c.org_id, c.channel_id, ch.store_id, s.name as store_name, ch.page_name, c.external_user_id, c.display_name,
            c.last_inbound_at, c.window_ends_at, c.status, lm.body as last_body, lm.direction as last_direction
@@ -392,12 +418,10 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
       where m.conversation_id = c.id and m.org_id = c.org_id and m.kind = 'message' and (m.send_status is null or m.send_status = 'sent')
       order by m.created_at desc, m.id desc limit 1
     ) lm on true
-    where c.org_id = ${orgId}
-      ${storeIds === null ? sql`` : sql`and ch.store_id in (${sql.join(storeIds.map((id) => sql`${id}`), sql`, `)})`}
-      ${status === 'all' ? sql`` : sql`and c.status = ${status}`}
+    where ${where}
     order by c.last_inbound_at desc, c.id desc
-    limit 200`);
-  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
+    limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}`);
+  const mapped = (rows as unknown as Record<string, unknown>[]).map((r) => ({
     id: r.id as string,
     orgId: r.org_id as string,
     channelId: r.channel_id as string,
@@ -412,6 +436,7 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
     lastBody: (r.last_body as string | null) ?? null,
     lastDirection: (r.last_direction as 'in' | 'out' | null) ?? null,
   }));
+  return { rows: mapped, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 /**

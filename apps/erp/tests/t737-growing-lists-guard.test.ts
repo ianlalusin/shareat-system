@@ -42,16 +42,7 @@ const BOUNDED = /\b(page|limit|offset|pageSize|from|to|range|lp)\b|,\s*\d+\s*$/;
 
 /** `path::call` -> why this page still loads the whole table. Only ever shrinks. */
 const OFFENDERS: Readonly<Record<string, string>> = {
-  'admin/users/page.tsx::listUsers': 'persons with a login: every user of the org, no search box yet (S4 next batch: server search on name)',
-  'commissary/discrepancies/page.tsx::discrepancyList': 'commissary stock discrepancies of one store, resolved ones optional (S4 next batch: date range)',
-  'customers/[customerId]/page.tsx::listCharges': "one customer's invoices (AR charges): whole history, SQL builds balances per row (S4 next batch)",
-  'customers/[customerId]/page.tsx::listCollections': "one customer's payments (AR collections): whole history (S4 next batch)",
-  'inbox/page.tsx::listInbox': 'customer message conversations: status tab only, no range (S4 next batch)',
-  'inventory/usage/page.tsx::usageScreenData': 'stock usage records of one store loaded with the entry form (S4 next batch: split the list from the form)',
-  'reports/ap-aging/page.tsx::listSuppliers': 'aging report needs every supplier with a balance to total correctly; pages with the report rework',
-  'reports/ar-aging/page.tsx::listCustomers': 'aging report needs every customer with a balance to total correctly; pages with the report rework',
-  'vouchers/page.tsx::listVoucherBatches': 'voucher batches (a few a month, each aggregated over its codes); S4 next batch: range + paging',
-  'wastage/page.tsx::listOpen': 'open (unsettled) wastage orders: must all show, never hidden behind a range; bounded by being open',
+  'wastage/page.tsx::listOpen': 'BOUNDED: unsettled wastage orders of ONE store; a wastage order is settled at the latest by the 15-day backstop (order_wastages_backstop_idx), so the list holds at most about 15 days of one store\'s wastage orders (tens of rows) and must all show, never hidden behind a range or page',
 };
 
 function pagesUnder(dir: string): string[] {

@@ -7,7 +7,8 @@
  * ⭐ The domain module (`packages/domain/src/stock/usage-records.ts`) owns the rules; this file only
  * reads rows and writes what the domain decided (bible §4.3).
  */
-import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, notInArray, or, sql, type SQL } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 import { stockUsageLines, stockUsageRecords, type UsageKind, type UsageStatus } from '../../schema/stock-usage';
 import { departments, stockLocations } from '../../schema/stock-locations';
 import { items } from '../../schema/items';
@@ -150,7 +151,33 @@ export interface UsageRecordListRow {
 
 /** Newest first, per store. Two queries rather than one join-and-group — a record with zero lines
  *  (never happens in practice, but nothing here assumes it cannot) still has to appear once. */
-export async function listUsageRecords(tx: Tx, storeId: string): Promise<UsageRecordListRow[]> {
+export interface UsageRecordsFilter {
+  /** One status tab; omitted = all. */
+  status?: UsageStatus;
+  /** used_on range, YYYY-MM-DD, both ends included. Drafts are never filtered by it (a draft waits for a manager, it must not hide). */
+  from?: string;
+  to?: string;
+  page?: number;
+}
+
+/**
+ * T-737 S4: one page (50) of a store's usage records, newest first (usage_store_used_idx, 0344), plus how many sit in each tab: drafts over every date,
+ * posted and void inside the range. The old register loaded every record the store ever made.
+ */
+export async function listUsageRecordsPage(tx: Tx, storeId: string, f: UsageRecordsFilter = {}): Promise<Paged<UsageRecordListRow> & { counts: { all: number; draft: number; posted: number; void: number } }> {
+  const inRange = and(f.from ? gte(stockUsageRecords.usedOn, f.from) : undefined, f.to ? lte(stockUsageRecords.usedOn, f.to) : undefined);
+  const visible = and(eq(stockUsageRecords.storeId, storeId), inRange ? or(eq(stockUsageRecords.status, 'draft'), inRange) : undefined);
+  const where = and(visible, f.status ? eq(stockUsageRecords.status, f.status) : undefined);
+  const grouped = await tx.select({ status: stockUsageRecords.status, n: sql<number>`count(*)::int` }).from(stockUsageRecords).where(visible).groupBy(stockUsageRecords.status);
+  const by = (s: UsageStatus) => grouped.find((g) => g.status === s)?.n ?? 0;
+  const counts = { all: grouped.reduce((a, g) => a + g.n, 0), draft: by('draft'), posted: by('posted'), void: by('void') };
+  const total = f.status ? by(f.status) : counts.all;
+  const page = clampPage(f.page ?? 1, total);
+  const list = await listUsageRecordRows(tx, where, page);
+  return { rows: list, total, page, pageSize: LIST_PAGE_SIZE, counts };
+}
+
+async function listUsageRecordRows(tx: Tx, where: SQL | undefined, page: number): Promise<UsageRecordListRow[]> {
   const rows = await tx
     .select({
       id: stockUsageRecords.id,
@@ -163,8 +190,10 @@ export async function listUsageRecords(tx: Tx, storeId: string): Promise<UsageRe
     })
     .from(stockUsageRecords)
     .innerJoin(stockLocations, eq(stockLocations.id, stockUsageRecords.locationId))
-    .where(eq(stockUsageRecords.storeId, storeId))
-    .orderBy(desc(stockUsageRecords.createdAt));
+    .where(where)
+    .orderBy(desc(stockUsageRecords.usedOn), desc(stockUsageRecords.createdAt), desc(stockUsageRecords.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
 
   if (rows.length === 0) return [];
 
