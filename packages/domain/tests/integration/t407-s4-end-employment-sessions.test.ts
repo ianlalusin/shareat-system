@@ -82,10 +82,11 @@ import {
   type Actor,
 } from '@shareat/auth';
 import { endEmployment } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let pinSeq = 0;
 
 afterAll(async () => {

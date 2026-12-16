@@ -15,6 +15,10 @@
  * its price is the bundle amount allocated exactly over N heads (the extra centavo to the earliest heads); discounts take heads in
  * creation order, so two seniors are two different heads.
  *
+ * T-734 loyalty rewards (docs/tasks/734-loyalty-c8.md S4, v1 tax.ts:176-186): a reward is a BILL-LEVEL discount taken AFTER the line discounts, each one compounding on what is still owed.
+ * Fixed: its pesos, never more than what is owed. Percent: the percent of what is owed, half-up to the centavo. It never digs into the VAT-exempt senior/PWD share (the VAT split must stay
+ * exact), so it is capped at the vatable part left. `total` is AFTER it; `discountTotal` is the line discounts only; subtotal - discountTotal - loyaltyDiscount = total.
+ *
  * T-627 store charges (leftover, an extra griller; docs/tasks/627-pos-charges.md): each active charge is qty x unit amount, exact centavos. They are added AFTER discounts and
  * VAT, sit OUTSIDE the VAT base, are never discounted and never part of the senior/PWD base (as v1): `total` and `vat` do not move, `amountDue = total + chargeTotal`.
  */
@@ -44,6 +48,12 @@ export interface PriceChargeInput {
   readonly unitAmount: string;
   readonly qty: number;
 }
+/** T-734: a loyalty reward on the bill, as the code was made (the snapshot of the reward: kind and value never change after the code exists). `value`: pesos for fixed, a percent for percent. */
+export interface PriceLoyaltyInput {
+  readonly redemptionId: string;
+  readonly kind: 'fixed' | 'percent';
+  readonly value: string;
+}
 export interface PriceSnapshot {
   /** organizations.tax_type = 'vat' */
   readonly vatRegistered: boolean;
@@ -53,6 +63,8 @@ export interface PriceSnapshot {
   readonly lines: readonly PriceLineInput[];
   /** T-627: the ACTIVE store charges, in creation order. Absent = none. */
   readonly charges?: readonly PriceChargeInput[];
+  /** T-734: the loyalty rewards applied to the table, in the order they were applied. Absent = none. */
+  readonly loyalty?: readonly PriceLoyaltyInput[];
 }
 export interface PricedCharge {
   readonly chargeId: string;
@@ -66,6 +78,11 @@ export interface PricedDiscount {
   /** '0.00' except senior/PWD on a VAT org. */
   readonly vatRemoved: Money;
   readonly discountAmount: Money;
+}
+/** T-734 */
+export interface PricedLoyalty {
+  readonly redemptionId: string;
+  readonly amount: Money;
 }
 export interface PricedLine {
   readonly lineId: string;
@@ -85,8 +102,11 @@ export interface PricedSession {
   readonly lines: PricedLine[];
   readonly subtotal: Money;
   readonly discountTotal: Money;
-  /** The goods: subtotal - discounts. Store charges are NOT in it (they sit outside the VAT base). */
+  /** The goods: subtotal - discounts - loyalty rewards. Store charges are NOT in it (they sit outside the VAT base). */
   readonly total: Money;
+  /** T-734: what the loyalty rewards took off, after the line discounts (not in `discountTotal`). '0.00' when none. */
+  readonly loyaltyDiscount: Money;
+  readonly loyalty: PricedLoyalty[];
   readonly vat: PricedVat;
   /** T-627 */
   readonly charges: PricedCharge[];
@@ -152,7 +172,27 @@ export function priceSession(snapshot: PriceSnapshot): PricedSession {
   });
   const subtotal = lines.reduce((a, l) => a + toCentavos(l.gross), 0n);
   const discountTotal = lines.reduce((a, l) => a + toCentavos(l.discountTotal), 0n);
-  const total = subtotal - discountTotal;
+  const totalBeforeLoyalty = subtotal - discountTotal;
+  // T-734: rewards, compounding after the line discounts; never into the VAT-exempt share (so the vatable part below never goes negative).
+  let vatableLeft = totalBeforeLoyalty - coveredNet;
+  let loyaltyTotal = 0n;
+  const loyalty: PricedLoyalty[] = (snapshot.loyalty ?? []).map((l) => {
+    const owed = totalBeforeLoyalty - loyaltyTotal;
+    let want: bigint;
+    if (l.kind === 'fixed') {
+      want = toCentavos(money(l.value));
+    } else {
+      const v = scaled(l.value);
+      want = halfUp(owed * v.n, 100n * 10n ** v.scale);
+    }
+    const amount = want < owed ? want : owed;
+    const capped = amount < vatableLeft ? amount : vatableLeft;
+    const taken = capped > 0n ? capped : 0n;
+    vatableLeft -= taken;
+    loyaltyTotal += taken;
+    return { redemptionId: l.redemptionId, amount: fromCentavos(taken) };
+  });
+  const total = totalBeforeLoyalty - loyaltyTotal;
   // vatable + VAT = restNet exactly, so the identity holds to the centavo with nothing left over.
   const restNet = total - coveredNet;
   const vatAmount = snapshot.vatRegistered ? halfUp(restNet * vatBp, 10000n + vatBp) : 0n;
@@ -162,7 +202,7 @@ export function priceSession(snapshot: PriceSnapshot): PricedSession {
   const charges: PricedCharge[] = (snapshot.charges ?? []).map((c) => ({ chargeId: c.chargeId, amount: fromCentavos(BigInt(c.qty) * toCentavos(money(c.unitAmount))) }));
   const chargeTotal = charges.reduce((a, c) => a + toCentavos(c.amount), 0n);
   return {
-    lines, subtotal: fromCentavos(subtotal), discountTotal: fromCentavos(discountTotal), total: fromCentavos(total), vat,
+    lines, subtotal: fromCentavos(subtotal), discountTotal: fromCentavos(discountTotal), total: fromCentavos(total), loyaltyDiscount: fromCentavos(loyaltyTotal), loyalty, vat,
     charges, chargeTotal: fromCentavos(chargeTotal), amountDue: fromCentavos(total + chargeTotal),
   };
 }

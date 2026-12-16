@@ -41,13 +41,14 @@ import { AuthorizationError, type Actor } from '@shareat/auth';
 import { parseStoreMap } from '../../../etl/src/master-data/store-map';
 import { planItems } from '../../../etl/src/master-data/items-plan';
 import { key } from '../../../etl/src/master-data/keys';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}${Date.now().toString(36)}${++seq}`.toUpperCase();
+const uid = (p: string) => `${p}${uniqueStamp36()}${++seq}`.toUpperCase();
 
 const L = 'b9DzsnPbr1BUnY88lyT4';
 const M = 'dZUyvX4q824JBSVDAfE9';

@@ -7,6 +7,7 @@ import { seedChartOfAccounts } from '../../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../../db/seed/expense-categories';
 import { postEntry } from '../../../src/ledger/post-entry';
 import { itemiseLegacy } from './legacy-itemise';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 /**
  * T-475 S1 (TESTER) - one fixture for the AP live-check integration tests. A fresh org per call (fresh ids, runs on any `_test`
@@ -15,7 +16,7 @@ import { itemiseLegacy } from './legacy-itemise';
  * people are role + store-scope rows, as in t376-s1-verify-override-web.test.ts.
  */
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

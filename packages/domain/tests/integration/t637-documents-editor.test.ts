@@ -40,10 +40,11 @@ import {
   type DocNode,
 } from '@shareat/domain';
 import { documentFixture, type DocFixture } from './_fixtures/t584-documents';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 let seq = 0;
-const uniq = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uniq = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

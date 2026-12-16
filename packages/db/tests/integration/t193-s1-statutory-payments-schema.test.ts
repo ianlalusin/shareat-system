@@ -19,6 +19,7 @@ import { join } from 'node:path';
 
 import { APP_ROLE } from '../../src/rls/registry';
 import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -32,7 +33,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 type PgErr = Error & { code?: string; constraint_name?: string };
 async function refusal(fn: () => PromiseLike<unknown>): Promise<PgErr | undefined> {
   try {

@@ -104,6 +104,8 @@ export const SALES_DAY_ACCOUNTS = {
   /** ⚠️ Comps post HERE, not to 4900 and never to a marketing expense. Ian confirmed directly:
    *  comps are revenue foregone, not a cost incurred (bible row 74). */
   COMPS: '4950',
+  /** T-734: loyalty points redeemed at the till - the reward's value as a bill-level discount. Contra-revenue (bible rows 45, 273), NOT 4900 (senior/PWD/preset), NOT 4950 (comps, refunds), NOT 6650 (T-729 free-item vouchers). Earning posts nothing. */
+  LOYALTY: '4910',
   /** T-375 (W11): POS refunds of a day - contra-revenue, the account comps use, never comps themselves. */
   REFUNDS: '4950',
   /** ⭐ A FLOAT, not revenue and not AP. It fills on collection and empties when payroll
@@ -156,6 +158,11 @@ export interface RouteSalesDayInput {
    * Dr cash / Cr 2170). On the collected side of check 3 and posted as a `Dr 2170` line. Absent = 0: a typed or feed day never has any.
    */
   depositsApplied?: Money;
+  /**
+   * T-734: loyalty rewards taken off the day's bills (the Z's sum of the receipts' bill-level reward discounts). A discount like the three above, but posted to its OWN account 4910
+   * (contra-revenue), never 4900: on the collected side of check 3 and a `Dr 4910` line. Absent = 0: a typed or feed day never has any.
+   */
+  loyaltyDiscount?: Money;
   /**
    * T-558: true only for a day derived from POS receipts (`source = 'pos_receipts'`). A receipt can be paid a few centavos short of the server's total and is
    * recorded anyway, so such a day's tenders may come up short of what was sold; the shortfall (revenue - discounts - tenders, from the day's own figures) posts as
@@ -261,12 +268,14 @@ export function routeSalesDay(input: RouteSalesDayInput): RouteSalesDayResult {
   const discountsTotal = add(input.seniorDiscount, input.pwdDiscount, input.otherDiscount);
   const refunds = input.refunds ?? money('0');
   const depositsApplied = input.depositsApplied ?? money('0');
+  const loyaltyDiscount = input.loyaltyDiscount ?? money('0');
   let collectedSide = add(
     input.cashCollected,
     input.onlineCollected,
     input.creditSales,
     nonRemittedTotal,
     discountsTotal,
+    loyaltyDiscount,
     input.comps,
     refunds,
     depositsApplied,
@@ -283,7 +292,7 @@ export function routeSalesDay(input: RouteSalesDayInput): RouteSalesDayResult {
       reason:
         `the day does not reconcile: collected ${input.cashCollected} cash + ` +
         `${input.onlineCollected} online + ${input.creditSales} credit + ${nonRemittedTotal} ` +
-        `non-remitted, plus ${discountsTotal} discounts + ${input.comps} comps + ${refunds} refunds + ${depositsApplied} deposits applied = ${collectedSide}; ` +
+        `non-remitted, plus ${discountsTotal} discounts + ${loyaltyDiscount} loyalty rewards + ${input.comps} comps + ${refunds} refunds + ${depositsApplied} deposits applied = ${collectedSide}; ` +
         `but gross sales ${input.totalSales} + service charge ${input.serviceCharge} + other ` +
         `charges ${input.otherCharges} = ${earnedSide}`,
     };
@@ -341,6 +350,9 @@ export function routeSalesDay(input: RouteSalesDayInput): RouteSalesDayResult {
       amount: discountsTotal,
       lineMemo: 'senior, PWD and other discounts',
     });
+  }
+  if (!isZero(loyaltyDiscount)) {
+    lines.push({ accountCode: SALES_DAY_ACCOUNTS.LOYALTY, side: 'debit', amount: loyaltyDiscount, lineMemo: 'loyalty points redeemed (POS)' });
   }
   if (!isZero(input.comps)) {
     lines.push({ accountCode: SALES_DAY_ACCOUNTS.COMPS, side: 'debit', amount: input.comps, lineMemo: 'comps' });

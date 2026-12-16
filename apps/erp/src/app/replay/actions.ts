@@ -4,11 +4,12 @@
  * Server actions for `/replay`. T-725. The gate (`run_legacy_replay`), every rule and every refusal sentence live in the domain (`replayRun`, `wipeReplay`); an action reads the form, calls once and
  * redirects AFTER its `try`. v1 is only ever READ, through the key already on the server (`V1_ERP_FIRESTORE_KEY_PATH`).
  */
-import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, liveV1ErpDocLister, liveV1PhotoReader, livePorts, replayRun, setVerifyOldBills, wipeReplay, type ReplayCounts } from '@shareat/domain';
+import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, checkV1Drift, dismissDrift, liveV1ErpDocLister, liveV1PhotoReader, livePorts, replayRun, setVerifyOldBills, wipeReplay, type DriftReport, type ReplayCounts } from '@shareat/domain';
+import { toBusinessDate } from '@shareat/core/datetime';
 import { withActorPrincipal } from '../expenses/lib';
 import { revalidatePath } from 'next/cache';
 import { requireActor } from '../../lib/session';
-import { errorMessage } from '../../lib/constraint-messages';
+import { actionErrorMessage, errorMessage } from '../../lib/constraint-messages';
 import { redirectWithFlash, type Nav } from '../../lib/flash';
 
 const PAGE = '/replay';
@@ -76,6 +77,45 @@ export async function setVerifyOldBillsAction(fd: FormData): Promise<void> {
     flash = { ok: r.changed ? `Verify old bills is now ${on ? 'ON' : 'OFF'}.` : `Verify old bills was already ${on ? 'ON' : 'OFF'}.` };
   } catch (err) {
     flash = { error: errorMessage(err) };
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, nav(fd), flash);
+}
+
+function driftSentence(r: DriftReport): string {
+  const found = r.added + r.edited + r.deleted;
+  const parts = [`${r.stores} ${r.stores === 1 ? 'store' : 'stores'} compared`, `${r.reads} v1 ${r.reads === 1 ? 'record' : 'records'} read`];
+  parts.push(found === 0 ? 'nothing changed in v1' : `${r.added} added, ${r.edited} edited, ${r.deleted} deleted in v1`);
+  if (r.cleared > 0) parts.push(`${r.cleared} cleared`);
+  if (r.errors.length > 0) parts.push(`${r.errors.length} could not be read: ${r.errors[0]!.storeName} ${r.errors[0]!.message}`);
+  return `Check done: ${parts.join(', ')}.`;
+}
+
+/** "Check now" (T-735): compares v1 with what the replay copied. Reads v1, writes only the findings; lands and posts nothing. Gate (`run_legacy_replay`) and every rule live in the domain. */
+export async function checkDriftAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  let flash: { ok: string } | { error: string };
+  try {
+    const lister = liveV1ErpDocLister();
+    if (!lister) throw new Error('The old ERP is not connected on this server (V1_ERP_FIRESTORE_KEY_PATH is not set), so there is nothing to read.');
+    const r = await checkV1Drift(actor, { today: toBusinessDate() }, { lister });
+    flash = r.errors.length > 0 ? { error: driftSentence(r) } : { ok: driftSentence(r) };
+  } catch (err) {
+    flash = { error: actionErrorMessage(err, 'checkDriftAction') };
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, nav(fd), flash);
+}
+
+/** Sets aside one finding about a record deleted in v1, with a reason. Only deleted ones; audited in the domain. */
+export async function dismissDriftAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  let flash: { ok: string } | { error: string };
+  try {
+    await withActorPrincipal(actor.orgId, actor.personId, (tx) => dismissDrift(tx, actor, { driftId: str(fd, 'driftId'), reason: str(fd, 'reason') }));
+    flash = { ok: 'Set aside. The reason is in the audit log.' };
+  } catch (err) {
+    flash = { error: actionErrorMessage(err, 'dismissDriftAction') };
   }
   revalidatePath(PAGE);
   return await redirectWithFlash(PAGE, nav(fd), flash);

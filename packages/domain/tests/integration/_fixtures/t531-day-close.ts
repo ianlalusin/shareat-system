@@ -228,7 +228,11 @@ export async function sell(f: World, o: SaleSpec): Promise<MadeSale> {
      where session_line_id = any(${lines.map((l) => l.id)}) and status = 'active' order by applied_at_device, id`;
   const chargeRows = await sql<{ id: string; unit_amount: string; qty: number }[]>`
     select id, unit_amount::text, qty from table_session_charges where session_id = ${sessionId} and status = 'active' order by added_at_device, id`;
+  // T-734 S4: the loyalty rewards applied to the table (the till reads them from the table's bill).
+  const loyaltyRows = await sql<{ id: string; reward_kind: string; reward_value: string }[]>`
+    select id, reward_kind, reward_value::text from loyalty_redemptions where session_id = ${sessionId} and status = 'applied' order by applied_at, id`;
   const snap: PriceSnapshot = {
+    ...(loyaltyRows.length > 0 ? { loyalty: loyaltyRows.map((r) => ({ redemptionId: r.id, kind: r.reward_kind as 'fixed' | 'percent', value: r.reward_value })) } : {}),
     charges: chargeRows.map((c) => ({ chargeId: c.id, unitAmount: c.unit_amount, qty: c.qty })),
     vatRegistered: true, vatPercentBasisPoints: 1200n, scPwdPercentBasisPoints: 2000n,
     lines: lines.map((l) => ({

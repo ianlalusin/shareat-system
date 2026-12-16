@@ -49,6 +49,7 @@ const PURGE_MODULE_PATH = '../../src/cutover/purge';
 // during T-347's RED phase).
 const REPORT_DIR = mkdtempSync(join(tmpdir(), 'shareat-cutover-purge-report-'));
 import { freshDumpDir } from '../../../../tests/integration/t402-s3-audit-dump';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 const subprocessEnv = (dbName: string) => ({
   ...process.env,
   DATABASE_URL: scratchUrl(dbName),
@@ -90,7 +91,7 @@ async function migrateToHead(sql: ReturnType<typeof postgres>): Promise<void> {
 /** T-390 R8: the purge records C2 as performed by a person; set to the fixture's person right after each seedFixture. */
 const PERFORMER = { id: '', orgId: '' };
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 interface Fixture {
   orgId: string;

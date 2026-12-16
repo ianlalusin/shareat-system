@@ -34,10 +34,11 @@ import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import { createPaymentOption, setPaymentOptionStatus, updatePaymentOption } from '../../src/pos/payment-options';
 import { setTenderActive, switchOnPaymentOption, updateTender } from '../../src/pos/tenders';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

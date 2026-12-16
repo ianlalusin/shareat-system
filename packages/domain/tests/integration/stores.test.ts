@@ -23,6 +23,7 @@ import {
   storeReadiness,
   updateStoreDetails,
 } from '../../src/stores/service';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -30,7 +31,7 @@ if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 const sql = postgres(url, { max: 3 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 let orgA: string, orgB: string;
 let adminA: Actor, admin2A: Actor, managerA: Actor, staffA: Actor;

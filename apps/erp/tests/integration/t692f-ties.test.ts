@@ -17,6 +17,7 @@ import { listTodaysSalesReceipts } from '@shareat/domain';
 import { commissaryKpisRepo, posV2Repo, remittanceRepo, tillShiftsRepo } from '@shareat/db';
 import { TILES, makeCtx, type StoreRef, type TileCtx } from '../../src/app/dashboard/tiles';
 import { D1, D2, asOrg, clockAt, close, closeAll, manila, pinOf, porkSale, sell, sql, world, type World } from '../../../../packages/domain/tests/integration/_fixtures/t531-day-close';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 afterAll(closeAll);
 
@@ -96,7 +97,7 @@ describe('the batched reads equal the one-store reads they replaced', () => {
     const acct = async (code: string) => (await sql<{ id: string }[]>`select id from accounts where org_id = ${w.orgId} and code = ${code}`)[0]!.id;
     const [rev] = await sql<{ code: string }[]>`select code from accounts where org_id = ${w.orgId} and code ~ '^4' and is_postable order by code limit 1`;
     await sql.begin(async (t) => {
-      const [e] = await t<{ id: string }[]>`insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status) values (${w.orgId}, ${D1}, ${period!.id}, 'test', ${'t692f-' + Date.now()}, 'draft') returning id`;
+      const [e] = await t<{ id: string }[]>`insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status) values (${w.orgId}, ${D1}, ${period!.id}, 'test', ${'t692f-' + uniqueStamp()}, 'draft') returning id`;
       await t`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 1, ${await acct('1110')}, ${w.storeId}, 250, 0)`;
       await t`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 2, ${await acct(rev!.code)}, ${w.storeId}, 0, 250)`;
       await t`update journal_entries set status = 'posted', posted_at = now() where id = ${e!.id}`;
