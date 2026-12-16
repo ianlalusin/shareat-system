@@ -2,7 +2,7 @@
  * v1_drift - T-735 S1 (migration 0338). docs/tasks/735-v1-nightly-drift-check.md. The only place SQL is written for the nightly v1 drift findings.
  * Every function runs under the caller's org principal (`withOrgPrincipal`). Nothing here reads v1 or decides what counts as drift: the domain does.
  */
-import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { v1Drift, type V1DriftChange, type V1DriftRow } from '../../schema/v1-drift';
 import { stores } from '../../schema/stores';
@@ -33,11 +33,12 @@ export async function listOpenInWindow(tx: Tx, orgId: string, w: OpenDriftWindow
     );
 }
 
+/** An ORG-WIDE finding (a loyalty member, migration 0346) carries neither a store nor a business date: both null, together (the table's pair CHECK). */
 export interface DriftFinding {
-  readonly storeId: string;
+  readonly storeId: string | null;
   readonly kind: string;
   readonly v1Path: string;
-  readonly businessDate: string;
+  readonly businessDate: string | null;
   readonly change: V1DriftChange;
 }
 
@@ -48,7 +49,8 @@ export async function upsertOpen(tx: Tx, orgId: string, f: DriftFinding): Promis
     .values({ orgId, ...f })
     .onConflictDoUpdate({
       target: [v1Drift.orgId, v1Drift.kind, v1Drift.v1Path],
-      targetWhere: isNull(v1Drift.clearedAt),
+      // Two partial unique indexes (0346): the store-scoped one and the org-wide one; the predicate picks the one this row belongs to.
+      targetWhere: and(isNull(v1Drift.clearedAt), f.storeId === null ? isNull(v1Drift.storeId) : isNotNull(v1Drift.storeId)),
       set: { businessDate: f.businessDate, change: f.change, lastSeenAt: sql`now()` },
     })
     .returning({ isNew: sql<boolean>`(xmax = 0)` });
@@ -73,22 +75,39 @@ export async function dismissDeleted(tx: Tx, orgId: string, id: string, personId
   return row;
 }
 
-export type OpenDriftRow = V1DriftRow & { storeName: string };
+/** The open ORG-WIDE findings (no store, no date) of one kind: the window of an org kind is the whole kind. */
+export async function listOpenOrgWide(tx: Tx, orgId: string, kind: string): Promise<V1DriftRow[]> {
+  return tx.select().from(v1Drift).where(and(eq(v1Drift.orgId, orgId), eq(v1Drift.kind, kind), isNull(v1Drift.storeId), isNull(v1Drift.clearedAt)));
+}
+
+/** Paths of org-wide DELETED findings a person already dismissed: the check never reopens them. */
+export async function dismissedDeletedPathsOrgWide(tx: Tx, orgId: string, kind: string): Promise<Set<string>> {
+  const rows = await tx
+    .select({ v1Path: v1Drift.v1Path })
+    .from(v1Drift)
+    .where(and(eq(v1Drift.orgId, orgId), eq(v1Drift.kind, kind), isNull(v1Drift.storeId), eq(v1Drift.change, 'deleted'), sql`${v1Drift.clearedBy} is not null`));
+  return new Set(rows.map((r) => r.v1Path));
+}
+
+/** storeName is null for an org-wide finding. */
+export type OpenDriftRow = V1DriftRow & { storeName: string | null };
 
 /** Every open finding of the org (optionally of some stores), oldest business date first. */
 export async function listOpen(tx: Tx, orgId: string, input: { readonly storeIds?: readonly string[] } = {}): Promise<OpenDriftRow[]> {
+  // shortcut: with storeIds set, org-wide (store_id null) rows are dropped; they only show where storeIds is unset (the org-admin replay page). Upgrade if a per-store view must list them.
   const where = [eq(v1Drift.orgId, orgId), isNull(v1Drift.clearedAt)];
   if (input.storeIds && input.storeIds.length > 0) where.push(inArray(v1Drift.storeId, [...input.storeIds]));
   const rows = await tx
     .select({ drift: v1Drift, storeName: stores.name })
     .from(v1Drift)
-    .innerJoin(stores, and(eq(stores.id, v1Drift.storeId), eq(stores.orgId, v1Drift.orgId)))
+    .leftJoin(stores, and(eq(stores.id, v1Drift.storeId), eq(stores.orgId, v1Drift.orgId)))
     .where(and(...where))
     .orderBy(asc(v1Drift.businessDate), asc(v1Drift.v1Path));
   return rows.map((r) => ({ ...r.drift, storeName: r.storeName }));
 }
 
 export async function countOpen(tx: Tx, orgId: string, input: { readonly storeIds?: readonly string[] } = {}): Promise<number> {
+  // shortcut: with storeIds set, org-wide (store_id null) rows are dropped; they only show where storeIds is unset (the org-admin replay page). Upgrade if a per-store view must list them.
   const where = [eq(v1Drift.orgId, orgId), isNull(v1Drift.clearedAt)];
   if (input.storeIds && input.storeIds.length > 0) where.push(inArray(v1Drift.storeId, [...input.storeIds]));
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(v1Drift).where(and(...where));

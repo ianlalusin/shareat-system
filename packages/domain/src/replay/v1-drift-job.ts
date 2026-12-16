@@ -15,8 +15,9 @@ import { toBusinessDate } from '@shareat/core';
 import { withOrgPrincipal, type SchedulerFailure } from '@shareat/db';
 import { runJobForOrg, listOrgsToRun, type JobOutcome } from '../scheduler';
 import { liveV1ErpDocLister } from '../pos/v1-erp-feed';
+import { liveLoyaltyReader } from './loyalty-live';
 import { compareDrift, readDriftRules } from './drift';
-import type { ReplayKind, V1Lister } from './types';
+import type { ReplayContext, ReplayKind, V1Lister } from './types';
 
 export interface V1DriftSweepResult {
   readonly outcomes: JobOutcome[];
@@ -30,6 +31,8 @@ export async function v1DriftSweep(options: {
   /** Injected in every test; absent = the live read-only v1 lister. */
   lister?: V1Lister | null;
   kinds?: Readonly<Record<string, ReplayKind>>;
+  /** The replay context the org-wide (loyalty) pass reads through. Injected in every test; absent = the live reader when `V1_POS_FIRESTORE_KEY_PATH` is set, else none (the pass says so). */
+  ctx?: ReplayContext;
 }): Promise<V1DriftSweepResult> {
   const { now } = options;
   const trigger = options.trigger ?? 'cron';
@@ -54,8 +57,10 @@ export async function v1DriftSweep(options: {
             const f: SchedulerFailure = { subjectId: org.id, subjectName: 'v1 connection', reason: 'The old ERP is not connected on this server (V1_ERP_FIRESTORE_KEY_PATH is not set), so nothing was compared.' };
             return { posted: 0, skipped: 0, failures: [f], detail: 'v1 not connected' };
           }
-          const r = await compareDrift(org.id, { today }, { lister, ...(options.kinds ? { kinds: options.kinds } : {}) }, windowDays);
-          const failures: SchedulerFailure[] = r.errors.map((e) => ({ subjectId: e.storeId, subjectName: `${e.storeName} ${e.kind}`, reason: e.message }));
+          const loyalty = options.ctx ? null : liveLoyaltyReader();
+          const ctx: ReplayContext | undefined = options.ctx ?? (loyalty ? { loyaltyReader: loyalty.reader } : undefined);
+          const r = await compareDrift(org.id, { today }, { lister, ...(options.kinds ? { kinds: options.kinds } : {}), ...(ctx ? { ctx } : {}) }, windowDays);
+          const failures: SchedulerFailure[] = r.errors.map((e) => ({ subjectId: e.storeId ?? org.id, subjectName: `${e.storeName} ${e.kind}`, reason: e.message }));
           for (const n of r.notes) failures.push({ subjectId: org.id, subjectName: 'note', reason: n, kind: 'notice' });
           return {
             posted: r.added + r.edited + r.deleted,

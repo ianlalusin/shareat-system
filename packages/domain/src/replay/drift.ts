@@ -5,7 +5,7 @@
  * Every v1 record the replay copies is copied ONCE. If staff add, edit or delete a v1 record afterwards, v2 must not silently disagree. This lists v1 (the replay's own `kind.listV1`, read-only)
  * and compares it with `v1_replay_links`, the replay's memory of what it judged:
  *   - added:   a v1 document with no link;
- *   - edited:  the link's `v1_hash` differs from the canonical hash of the document now (`v1ContentHash`, the replay's own);
+ *   - edited:  the link's `v1_hash` differs from the canonical hash of the document now (`v1ContentHash`, the replay's own); for loyalty members only the BALANCE and STATUS count (`orgChanged`);
  *   - deleted: a link (landed or refused) whose v1 path is absent from the listing.
  * The baseline is the links, never "last night", so a missed night is covered by the next run.
  *
@@ -23,6 +23,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, posV1Repo, v1DriftRepo, v1ReplayRepo, withOrgPrincipal, type Tx } from '@shareat/db';
+import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { addDays, parseBusinessDate } from '@shareat/core/datetime';
 import { refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
@@ -31,10 +32,14 @@ import { loadRuleBook } from '../business-rules/rules';
 import { CHANGED_IN_V1 } from './constants';
 import { REPLAY_KINDS } from './kinds';
 import { v1ContentHash } from './run';
-import { isOrgKind, type AnyReplayKind, type ReplayKind, type ReplayStore, type V1Doc, type V1Lister } from './types';
+import { isOrgKind, type AnyReplayKind, type OrgReplayKind, type ReplayContext, type ReplayKind, type ReplayStore, type V1Doc, type V1Lister } from './types';
 
 /** A store is still checked this many days after its "Last day on v1", to catch late edits to its final week. */
 export const DRIFT_TAIL_DAYS = 7;
+/** The org-wide kinds the nightly check covers. Members only (BOSS, 16 Dec 2026): a member's balance or status changing is the signal; the replay re-run settles the ledger, so the ledger, rewards and redemptions are not read nightly. */
+export const DRIFT_ORG_KINDS: readonly string[] = ['loyalty_member'];
+/** Most v1 documents one night may read org-wide (T-735 spec, "Reads"). The org-wide pass is skipped, with a recorded reason, when it would push the night past this. */
+export const DRIFT_READ_BUDGET = 50_000;
 /** How the check words an automatic clearing on the finding. */
 export const DRIFT_AGREE_AGAIN = 'v1 and the replay agree again';
 
@@ -42,6 +47,10 @@ export interface DriftDeps {
   readonly lister: V1Lister;
   /** The replay kinds; absent = the real registry. A test passes its own. */
   readonly kinds?: Readonly<Record<string, AnyReplayKind>>;
+  /** The replay context an org-wide kind lists through (its `loyaltyReader`). Absent, the org-wide pass says so and is skipped. */
+  readonly ctx?: ReplayContext;
+  /** A night's read ceiling; absent = DRIFT_READ_BUDGET. A test passes a small one. */
+  readonly readBudget?: number;
 }
 
 export interface DriftInput {
@@ -62,7 +71,7 @@ export interface DriftReport {
   /** Findings cleared because v1 and the links agree again. */
   readonly cleared: number;
   /** A store or kind whose listing failed: said, never read as a deletion. */
-  readonly errors: readonly { readonly storeId: string; readonly storeName: string; readonly kind: string; readonly message: string }[];
+  readonly errors: readonly { readonly scope: 'store' | 'org'; /** null for an org-wide kind (loyalty): it has no store. */ readonly storeId: string | null; readonly storeName: string; readonly kind: string; readonly message: string }[];
   /** Per-store line for the job's detail: one entry per store compared or skipped, with the plain reason. */
   readonly notes: readonly string[];
 }
@@ -114,7 +123,7 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
   let edited = 0;
   let deleted = 0;
   let cleared = 0;
-  const errors: { storeId: string; storeName: string; kind: string; message: string }[] = [];
+  const errors: DriftReport['errors'][number][] = [];
   const notes: string[] = [];
 
   for (const link of live) {
@@ -139,13 +148,13 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
     storesDone += 1;
     for (const { kindName, from } of todo) {
       const kind = kinds[kindName];
-      // Org-wide kinds (loyalty) have no store or date; the footprint never lists them, so they are not drift-checked here.
+      // Org-wide kinds (loyalty) have no store or date; the footprint never lists them. They are checked once for the organisation, below the store loop.
       if (!kind || isOrgKind(kind)) continue;
       let docs: V1Doc[];
       try {
         docs = await kind.listV1(lister, store, from, to);
       } catch (e) {
-        errors.push({ storeId: store.storeId, storeName: store.name, kind: kindName, message: sentenceOf(e) });
+        errors.push({ scope: 'store', storeId: store.storeId, storeName: store.name, kind: kindName, message: sentenceOf(e) });
         continue;
       }
       // The reader's range is advisory; the window is ours (the replay's own rule).
@@ -160,7 +169,90 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
       cleared += r.cleared;
     }
   }
+  // The org-wide kinds: one pass for the organisation, outside the store loop. A named list of stores ("Check now" for some stores) is a store question, so it skips this.
+  if (!wanted) {
+    for (const kindName of DRIFT_ORG_KINDS) {
+      const kind = kinds[kindName];
+      if (!kind || !isOrgKind(kind)) continue;
+      const links = await withOrgPrincipal(orgId, (tx) => v1ReplayRepo.listLinks(tx, orgId, { kinds: [kind.kind] }));
+      if (links.length === 0) continue; // never replayed for this organisation: nothing to drift from
+      const budget = deps.readBudget ?? DRIFT_READ_BUDGET;
+      // Each live member costs two reads (the customer and its secrets/auth); the parked list one. The links known so far are the best guess before the list is read.
+      const estimate = links.length * 2;
+      if (reads + estimate > budget) {
+        notes.push(`${kind.label}: not checked tonight - about ${estimate} v1 reads on top of the ${reads} already made would pass the ${budget} a night may use`);
+        continue;
+      }
+      if (!deps.ctx?.loyaltyReader) {
+        notes.push(`${kind.label}: not checked - no v1 loyalty reader is connected on this server (set V1_POS_FIRESTORE_KEY_PATH to a read-only key file for the v1 loyalty project)`);
+        continue;
+      }
+      let docs: V1Doc[];
+      try {
+        docs = await kind.listOrg(deps.ctx, orgId);
+      } catch (e) {
+        errors.push({ scope: 'org', storeId: null, storeName: 'All stores', kind: kindName, message: sentenceOf(e) });
+        continue;
+      }
+      reads += docs.length + docs.filter((d) => !d.path.startsWith(LEGACY_PREFIX)).length;
+      const r = await withOrgPrincipal(orgId, (tx) => compareOrgKind(tx, orgId, kind, docs, links));
+      added += r.added;
+      edited += r.edited;
+      deleted += r.deleted;
+      cleared += r.cleared;
+    }
+  }
   return { stores: storesDone, reads, added, edited, deleted, cleared, errors, notes };
+}
+
+/** The v1 path prefix of a parked (legacy) loyalty member: it has no secrets/auth read. */
+const LEGACY_PREFIX = 'legacyLoyaltyCustomers/';
+
+/**
+ * Has an org-wide record changed in a way drift cares about? Members: BALANCE + STATUS only (BOSS ruling, T-735). The link already holds what the replay read as the balance (`v1_amount`, from `v1Amount`),
+ * and a parked record that was claimed reads as no amount at all (parseMember refuses it), so comparing the two covers both; a name, phone-metadata or last-visit edit does not flag.
+ */
+function orgChanged(kind: OrgReplayKind, link: V1ReplayLinkRow, doc: V1Doc): boolean {
+  return (link.v1Amount ?? null) !== (kind.v1Amount(doc) ?? null);
+}
+
+/** One org-wide kind, ONE transaction: the same three findings as a store kind, with no store and no date. A changed balance is only flagged here: the replay re-run settles it (replayBalanceOf), the check never does. */
+async function compareOrgKind(tx: Tx, orgId: string, kind: OrgReplayKind, docs: readonly V1Doc[], links: readonly V1ReplayLinkRow[]) {
+  const byPath = new Map(links.map((l) => [l.v1Path, l]));
+  const docPaths = new Set(docs.map((d) => d.path));
+  const dismissed = await v1DriftRepo.dismissedDeletedPathsOrgWide(tx, orgId, kind.kind);
+  const seen = new Set<string>();
+  let added = 0;
+  let edited = 0;
+  let deleted = 0;
+  for (const doc of docs) {
+    const link = byPath.get(doc.path);
+    if (!link) {
+      await v1DriftRepo.upsertOpen(tx, orgId, { storeId: null, kind: kind.kind, v1Path: doc.path, businessDate: null, change: 'added' });
+      seen.add(doc.path);
+      added += 1;
+    } else if (orgChanged(kind, link, doc)) {
+      await v1DriftRepo.upsertOpen(tx, orgId, { storeId: null, kind: kind.kind, v1Path: doc.path, businessDate: null, change: 'edited' });
+      if (link.state === 'landed' && link.reason !== CHANGED_IN_V1) await v1ReplayRepo.setLinkReason(tx, orgId, link.id, CHANGED_IN_V1);
+      seen.add(doc.path);
+      edited += 1;
+    }
+  }
+  for (const link of links) {
+    if (docPaths.has(link.v1Path) || dismissed.has(link.v1Path)) continue;
+    await v1DriftRepo.upsertOpen(tx, orgId, { storeId: null, kind: kind.kind, v1Path: link.v1Path, businessDate: null, change: 'deleted' });
+    seen.add(link.v1Path);
+    deleted += 1;
+  }
+  let cleared = 0;
+  for (const open of await v1DriftRepo.listOpenOrgWide(tx, orgId, kind.kind)) {
+    if (seen.has(open.v1Path)) continue;
+    await v1DriftRepo.clearAuto(tx, orgId, open.id, DRIFT_AGREE_AGAIN);
+    const flagged = byPath.get(open.v1Path);
+    if (flagged && flagged.reason === CHANGED_IN_V1) await v1ReplayRepo.setLinkReason(tx, orgId, flagged.id, null);
+    cleared += 1;
+  }
+  return { added, edited, deleted, cleared };
 }
 
 /** One store, one kind, one window, in ONE transaction: the findings, the flag, and the clearing of what no longer holds. */

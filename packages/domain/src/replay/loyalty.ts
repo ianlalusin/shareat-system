@@ -44,7 +44,7 @@ import {
 } from './loyalty-v1';
 import type { LoyaltyV1Reader, OrgReplayKind, V1Doc, WipeBlocked } from './types';
 
-const NO_READER = 'The v1 loyalty reader is not connected, so no loyalty record can be read. Nothing was changed.';
+const NO_READER = 'The v1 loyalty reader is not connected (V1_POS_FIRESTORE_KEY_PATH is not set, or its file is missing), so no loyalty record can be read. Nothing was changed.';
 const WITHDRAWN = 'Withdrawn by the v1 replay wipe';
 
 const needReader = (ctx: { loyaltyReader?: LoyaltyV1Reader }): LoyaltyV1Reader => {

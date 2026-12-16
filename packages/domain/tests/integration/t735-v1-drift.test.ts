@@ -23,6 +23,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { RULE_REGISTRY } from '../../src/business-rules/registry';
 import { RefusalError } from '../../src/shared/refusal';
+import type { OrgReplayKind } from '../../src/replay/types';
 import { REPLAY_KINDS, checkV1Drift, countOpenDrift, dismissDrift, loadDrift, v1ContentHash, v1DriftSweep, type ReplayKind, type V1Doc, type V1Lister } from '../../src/replay';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
@@ -419,5 +420,229 @@ describe('T-735 D10 the data shape', () => {
     ]);
     expect(RULE_REGISTRY['replay.drift_window_days']).toMatchObject({ min: '7', max: '92', unit: 'days' });
     expect(RULE_REGISTRY['replay.drift_check_enabled']).toMatchObject({ default: '0', unit: 'flag' });
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// S2 (migration 0346): the org-wide loyalty MEMBERS. Mutants this block kills:
+//  L1 a member whose v1 points changed is not flagged `edited` (or flagged twice), an unchanged one is, a new parked one is not `added`, a vanished one is not `deleted`, v1 reverting leaves the finding open
+//  L2 a v2-native member or a refused (claimed) parked record is flagged; the check lands/settles anything
+//  L3 org isolation; the reads of the org pass are not counted; a pass over budget is truncated silently instead of skipped with a reason
+//  L4 the table: store_id set with business_date null accepted; two open findings for one org-wide path; two for one store path
+// ---------------------------------------------------------------------------------------------------------------------
+interface LoyaltyFake {
+  members: V1Doc[];
+  legacy: V1Doc[];
+  secrets: Record<string, V1Doc>;
+}
+const reader = (f: LoyaltyFake) => ({
+  rewards: async () => [],
+  members: async () => f.members,
+  legacyMembers: async () => f.legacy,
+  ledgerOf: async () => [],
+  secretOf: async (p: string) => f.secrets[p] ?? null,
+  redemptions: async () => [],
+  logs: async () => [],
+});
+const mem = (id: string, data: Record<string, unknown> = {}): V1Doc => ({ path: `customers/${id}`, data: { name: 'Mia', pointsBalance: 100, ...data } });
+const parked = (id: string, data: Record<string, unknown> = {}): V1Doc => ({ path: `legacyLoyaltyCustomers/${id}`, data: { name: 'Old', status: 'parked', newPoints: 40, ...data } });
+const memberKind = () => REPLAY_KINDS['loyalty_member'] as OrgReplayKind;
+let phoneN = 0;
+const phoneId = () => `0917${String((Date.now() % 1_000_000) * 7 + ++phoneN).padStart(7, '0').slice(-7)}`;
+
+/** Links as the replay would have left them for what the fake v1 holds now. */
+async function replayedMembers(w: World, f: LoyaltyFake, refused: readonly string[] = []) {
+  const docs = await memberKind().listOrg({ loyaltyReader: reader(f) }, w.orgId);
+  for (const d of docs) {
+    const isRefused = refused.some((r) => d.path.endsWith(r));
+    await sql`
+      insert into v1_replay_links (org_id, run_id, kind, store_id, business_date, v1_path, v1_hash, v1_amount, state, v2_table, v2_id, reason)
+      values (${w.orgId}, ${w.runId}, 'loyalty_member', null, null, ${d.path}, ${v1ContentHash(d.data)}, ${memberKind().v1Amount(d)}, ${isRefused ? 'refused' : 'landed'}, ${isRefused ? null : 'loyalty_members'}, ${isRefused ? null : '00000000-0000-4000-8000-000000000746'}, ${isRefused ? 'already claimed in v1' : null})`;
+  }
+  return docs;
+}
+const loyaltyDeps = (f: LoyaltyFake, extra: { readBudget?: number } = {}) => ({ lister: { list: async () => [] } as V1Lister, ctx: { loyaltyReader: reader(f) }, ...extra });
+const orgWideOpen = (w: World) =>
+  sql<{ v1_path: string; change: string; store_id: string | null; business_date: string | null }[]>`
+    select v1_path, change, store_id, business_date::text as business_date from v1_drift where org_id = ${w.orgId} and cleared_at is null and store_id is null order by v1_path`;
+
+describe('T-735 S2 L1/L2 loyalty members: edited / added / deleted, nothing else', () => {
+  it('a changed balance is ONE edited finding (no store, no date) and the link turns red; unchanged, native and claimed members raise nothing; v1 reverting clears it', async () => {
+    const w = await world();
+    const [pa, pb, pc] = [phoneId(), phoneId(), phoneId()];
+    const f: LoyaltyFake = { members: [mem(pa), mem(pb, { pointsBalance: 5 })], legacy: [parked(pc, { status: 'claimed' })], secrets: {} };
+    await replayedMembers(w, f, [pc]);
+    const before = await counts(w);
+    const deps = loyaltyDeps(f);
+    const quiet = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([quiet.added, quiet.edited, quiet.deleted]).toEqual([0, 0, 0]);
+    expect(await orgWideOpen(w)).toHaveLength(0);
+
+    f.members[0] = mem(pa, { pointsBalance: 130 });
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([r.added, r.edited, r.deleted]).toEqual([0, 1, 0]);
+    const open = await orgWideOpen(w);
+    expect(open).toHaveLength(1);
+    expect(open[0]).toMatchObject({ change: 'edited', store_id: null, business_date: null });
+    const [flag] = await sql<{ reason: string | null }[]>`select reason from v1_replay_links where org_id = ${w.orgId} and v1_path = ${open[0]!.v1_path}`;
+    expect(flag!.reason).toBe('changed in v1');
+    // a second night over the same state: still ONE finding (the org-wide unique index upserts)
+    await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect(await orgWideOpen(w)).toHaveLength(1);
+    // the check settles nothing: only the link flag differs
+    expect({ ...(await counts(w)) }).toEqual(before);
+    // v1 reverts: the finding clears and the flag comes off
+    f.members[0] = mem(pa);
+    const back = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect(back.cleared).toBe(1);
+    expect(await orgWideOpen(w)).toHaveLength(0);
+    expect((await sql<{ reason: string | null }[]>`select reason from v1_replay_links where org_id = ${w.orgId} and v1_path = ${open[0]!.v1_path}`)[0]!.reason).toBeNull();
+  });
+
+  it('a new parked member is added; a member gone from v1 is deleted and a dismissal sticks (audited with no store)', async () => {
+    const w = await world();
+    const [pa, pb] = [phoneId(), phoneId()];
+    const f: LoyaltyFake = { members: [mem(pa), mem(pb)], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    f.legacy = [parked(phoneId())];
+    f.members = [f.members[0]!];
+    const deps = loyaltyDeps(f);
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([r.added, r.edited, r.deleted]).toEqual([1, 0, 1]);
+    const open = await orgWideOpen(w);
+    expect(open.map((o) => o.change).sort()).toEqual(['added', 'deleted']);
+    const rows = await withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w)));
+    expect(rows.every((x) => x.storeName === null && x.businessDate === null)).toBe(true);
+    const del = rows.find((x) => x.change === 'deleted')!;
+    await withOrgPrincipal(w.orgId, (tx) => dismissDrift(tx, actorOf(w), { driftId: del.id, reason: 'Member asked to be removed in v1' }));
+    await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect((await orgWideOpen(w)).map((o) => o.change)).toEqual(['added']);
+    expect(await sql`select 1 from audit_log where org_id = ${w.orgId} and action = 'replay.drift_dismissed' and store_id is null`).toHaveLength(1);
+  });
+
+  it('no replayed members = nothing to compare and no v1 read of the org kinds; no reader = a plain note, not an error', async () => {
+    const w = await world();
+    const f: LoyaltyFake = { members: [mem(phoneId())], legacy: [], secrets: {} };
+    const r0 = await checkV1Drift(actorOf(w), { today: TODAY }, loyaltyDeps(f));
+    expect(r0.reads).toBe(0);
+    expect(await orgWideOpen(w)).toHaveLength(0);
+    await replayedMembers(w, f);
+    const r1 = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: { list: async () => [] } });
+    expect(r1.errors).toEqual([]);
+    expect(r1.notes.join(' ')).toContain('no v1 loyalty reader');
+  });
+});
+
+describe('T-735 S2 L3 isolation, reads and the budget', () => {
+  it("another organisation's members are neither compared nor shown", async () => {
+    const w = await world();
+    const other = await world();
+    const [pa, px] = [phoneId(), phoneId()];
+    const f: LoyaltyFake = { members: [mem(pa)], legacy: [], secrets: {} };
+    const g: LoyaltyFake = { members: [mem(px)], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    await replayedMembers(other, g);
+    f.members[0] = mem(pa, { pointsBalance: 7 });
+    await checkV1Drift(actorOf(w), { today: TODAY }, loyaltyDeps(f));
+    expect(await orgWideOpen(w)).toHaveLength(1);
+    expect(await orgWideOpen(other)).toHaveLength(0);
+    expect(await withOrgPrincipal(other.orgId, (tx) => loadDrift(tx, actorOf(other)))).toHaveLength(0);
+  });
+
+  it('the org pass counts its reads (a live member = the customer and its secrets/auth, a parked one = one) and a pass over the budget is skipped WITH the reason', async () => {
+    const w = await world();
+    const f: LoyaltyFake = { members: [mem(phoneId()), mem(phoneId())], legacy: [parked(phoneId())], secrets: {} };
+    await replayedMembers(w, f);
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, loyaltyDeps(f));
+    expect(r.reads).toBe(2 * 2 + 1);
+    const skipped = await checkV1Drift(actorOf(w), { today: TODAY }, loyaltyDeps(f, { readBudget: 5 }));
+    expect(skipped.reads).toBe(0);
+    expect(skipped.notes.join(' ')).toMatch(/Loyalty members: not checked tonight.*5/);
+    expect(skipped.edited + skipped.added + skipped.deleted + skipped.cleared).toBe(0);
+    expect(await orgWideOpen(w)).toHaveLength(0);
+  });
+});
+
+describe('T-735 S2 L4 the table after migration 0346', () => {
+  it('store_id and business_date are set together or not at all; one open finding per path for each shape', async () => {
+    const w = await world();
+    const ins = (store: string | null, date: string | null, path: string, kind = 'loyalty_member') =>
+      sql`insert into v1_drift (org_id, store_id, kind, v1_path, business_date, change) values (${w.orgId}, ${store}, ${kind}, ${path}, ${date}, 'edited')`;
+    await expect(ins(w.storeId, null, 'p/1')).rejects.toThrow(/v1_drift_org_wide_pair_check/);
+    await expect(ins(null, '2026-12-05', 'p/2')).rejects.toThrow(/v1_drift_org_wide_pair_check/);
+    await ins(null, null, 'customers/h:1');
+    await expect(ins(null, null, 'customers/h:1')).rejects.toThrow(/v1_drift_open_org_wide_key/);
+    await ins(w.storeId, '2026-12-05', 'stores/x/salesDays/2026-12-05', 'sales_day');
+    await expect(ins(w.storeId, '2026-12-06', 'stores/x/salesDays/2026-12-05', 'sales_day')).rejects.toThrow(/v1_drift_open_org_kind_path_key/);
+    // a cleared org-wide row frees the path
+    await sql`update v1_drift set cleared_at = now(), clear_reason = 'agree again' where org_id = ${w.orgId} and store_id is null`;
+    await ins(null, null, 'customers/h:1');
+  });
+
+  it('migration 0346 is the one journal entry after 0342, 4 days on, with a lock timeout', () => {
+    const dir = join(__dirname, '..', '..', '..', 'db', 'migrations');
+    const file = readdirSync(dir).find((n) => n.startsWith('0346_'))!;
+    const text = readFileSync(join(dir, file), 'utf8');
+    expect(text).toMatch(/SET LOCAL lock_timeout/);
+    expect(text).toContain('1815967907084');
+  });
+});
+
+describe('T-734/T-735 the sweep hands the loyalty reader through (ctx)', () => {
+  it('v1DriftSweep with a ctx compares members; without one it says no reader is connected and names V1_POS_FIRESTORE_KEY_PATH', async () => {
+    const w = await world();
+    const f: LoyaltyFake = { members: [mem(phoneId())], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    const now = new Date('2026-12-19T18:30:00Z');
+    const none = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'manual', lister: { list: async () => [] } as V1Lister, ctx: {} });
+    expect(none.outcomes[0]!.failures.map((x) => x.reason).join(' ')).toContain('V1_POS_FIRESTORE_KEY_PATH');
+    f.members[0] = mem(f.members[0]!.path.split('/')[1]!, { pointsBalance: 999 });
+    const withCtx = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'manual', lister: { list: async () => [] } as V1Lister, ctx: { loyaltyReader: reader(f) } });
+    expect(withCtx.outcomes[0]!.posted).toBe(1);
+    expect(await orgWideOpen(w)).toHaveLength(1);
+  });
+});
+
+describe('T-735 S2 audit rulings: members drift on balance + status only; org-wide error shape; org-wide rows and storeIds', () => {
+  it('a name, email or last-visit change raises nothing; a points change is edited; parked -> claimed is edited', async () => {
+    const w = await world();
+    const [pa, pb] = [phoneId(), phoneId()];
+    const f: LoyaltyFake = { members: [mem(pa)], legacy: [parked(pb)], secrets: {} };
+    await replayedMembers(w, f);
+    const deps = loyaltyDeps(f);
+    f.members[0] = mem(pa, { name: 'Mia R.', email: 'mia@example.com', lastVisit: '2026-12-01', updatedAt: 999 });
+    const noise = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([noise.added, noise.edited, noise.deleted]).toEqual([0, 0, 0]);
+    expect(await orgWideOpen(w)).toHaveLength(0);
+    f.members[0] = mem(pa, { pointsBalance: 101 });
+    expect((await checkV1Drift(actorOf(w), { today: TODAY }, deps)).edited).toBe(1);
+    f.members[0] = mem(pa);
+    f.legacy[0] = parked(pb, { status: 'claimed' });
+    const claimed = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([claimed.edited, claimed.cleared]).toEqual([1, 1]);
+    expect(await orgWideOpen(w)).toHaveLength(1);
+  });
+
+  it('a failing org-wide read is reported with no store (scope org, storeId null), and the job names the organisation', async () => {
+    const w = await world();
+    const f: LoyaltyFake = { members: [mem(phoneId())], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    const broken = { ...reader(f), members: async () => { throw new Error('v1 unreachable'); } };
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: { list: async () => [] } as V1Lister, ctx: { loyaltyReader: broken } });
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatchObject({ scope: 'org', storeId: null, storeName: 'All stores', kind: 'loyalty_member' });
+  });
+
+  it('org-wide findings show on the org-admin path (no storeIds) and not under a storeIds filter', async () => {
+    const w = await world();
+    const pa = phoneId();
+    const f: LoyaltyFake = { members: [mem(pa)], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    f.members[0] = mem(pa, { pointsBalance: 7 });
+    await checkV1Drift(actorOf(w), { today: TODAY }, loyaltyDeps(f));
+    expect(await withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w)))).toHaveLength(1);
+    expect(await withOrgPrincipal(w.orgId, (tx) => countOpenDrift(tx, actorOf(w)))).toBe(1);
+    const some = await withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w), { storeIds: [w.storeId] }));
+    expect(some).toHaveLength(0);
   });
 });
