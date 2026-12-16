@@ -216,14 +216,27 @@ jobs:
         run: |
           ssh -i ~/.ssh/deploy_key "${{ env.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" bash -s <<'REMOTE'
             set -euo pipefail
+            # T-663 S-12: keep the last reply so a failure says WHAT the app answered (status and the first 1000 bytes of the health body), not just "failed".
+            # The health route answers with no secrets; the body is printed with control characters stripped.
+            BODY="$(mktemp)"
+            code="no-reply"
             for i in 1 2 3 4 5 6; do
-              if curl -fsS -o /dev/null http://127.0.0.1:9008/api/health; then
+              code="$(curl -sS -o "$BODY" -w '%{http_code}' http://127.0.0.1:9008/api/health 2>"$BODY.err" || true)"
+              if [ "$code" = "200" ]; then
                 echo "healthy after ${i} attempt(s)"
+                rm -f "$BODY" "$BODY.err"
                 exit 0
               fi
               sleep 5
             done
-            echo "health check failed after 30s — restart did not bring the app up" >&2
+            echo "health check failed after 30s — restart did not bring the app up. Last status: ${code}" >&2
+            echo "--- last health response body (first 1000 bytes) ---" >&2
+            head -c 1000 "$BODY" | tr -d '\000-\010\013\014\016-\037' >&2 || true
+            echo >&2
+            echo "--- curl stderr ---" >&2
+            head -c 500 "$BODY.err" >&2 || true
+            echo >&2
+            rm -f "$BODY" "$BODY.err"
             exit 1
           REMOTE
 

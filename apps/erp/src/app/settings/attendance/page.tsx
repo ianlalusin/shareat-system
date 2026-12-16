@@ -1,6 +1,8 @@
 import { requirePageAccess } from '../../../lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { addShiftDays, toShiftDay } from '@shareat/domain';
+import { AuthorizationError } from '@shareat/auth';
+import { serverFailureSentence } from '@/lib/server-failure';
 import { addLeaveTypeAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
 import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -89,7 +91,13 @@ export default async function AttendanceSettingsPage({
 
   const cfg = await liveConfigFor(actor.orgId, storeId);
   const defaultEffectiveFrom = addShiftDays(toShiftDay(), 1);
-  const leave = await leaveSettingsFor(actor, storeId).catch(() => null);
+  // T-663 S-15: no manage_attendance here = no leave panel (normal). Any other failure is logged once and SAID on the page, not shown as an empty panel.
+  let leaveFailure: string | null = null;
+  const leave = await leaveSettingsFor(actor, storeId).catch((err: unknown) => {
+    if (err instanceof AuthorizationError) return null;
+    leaveFailure = serverFailureSentence(err);
+    return null;
+  });
 
   return (
     <Page density="table" title="Attendance & payroll settings" description={DESCRIPTION}>
@@ -274,6 +282,12 @@ export default async function AttendanceSettingsPage({
 
           </div>
         </EditableRecord>
+      )}
+
+      {leaveFailure && (
+        <p role="alert" className="rounded border border-red-300 p-2 text-sm text-red-700 dark:border-red-800 dark:text-red-300">
+          Leave limits could not be loaded. {leaveFailure}
+        </p>
       )}
 
       {leave && (
