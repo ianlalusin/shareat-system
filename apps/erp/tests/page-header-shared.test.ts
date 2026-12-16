@@ -5,8 +5,8 @@
  * title and description take the full width and the buttons wrap in their own row under them. A page that
  * hand-writes its own `<h1>` re-creates the squeezed-text-column bug (the /expenses/recurring phone screenshot).
  *
- * This is a ratchet, not a ban: HAND_ROLLED lists every page.tsx that still writes its own `<h1>` today (the POS
- * is a kiosk with its own shell and is out of scope). A page NOT on the list may not hand-write an `<h1>`; a page
+ * This is a ratchet, not a ban: HAND_ROLLED lists every .tsx file under app/ (pages AND their client components) that still writes its own `<h1>` today (the POS
+ * is a kiosk with its own shell and is out of scope). A file NOT on the list may not hand-write an `<h1>`; a file
  * ON the list that no longer does must be deleted from it. The list only ever shrinks.
  */
 import { readdirSync, readFileSync } from 'node:fs';
@@ -43,6 +43,7 @@ const HAND_ROLLED: readonly string[] = [
   'documents/[id]/page.tsx',
   'documents/new/page.tsx',
   'documents/page.tsx',
+  'error.tsx',
   'expenses/[id]/page.tsx',
   'expenses/new/page.tsx',
   'findings/scorecard/page.tsx',
@@ -51,6 +52,7 @@ const HAND_ROLLED: readonly string[] = [
   'franchise/access-log/page.tsx',
   'franchise/sales/page.tsx',
   'franchise/stock/page.tsx',
+  'global-error.tsx',
   'inventory/counts/[id]/page.tsx',
   'inventory/counts/page.tsx',
   'inventory/deliveries/[id]/page.tsx',
@@ -74,6 +76,7 @@ const HAND_ROLLED: readonly string[] = [
   'menu/refill-rules/page.tsx',
   'money-accounts/page.tsx',
   'money-transfers/page.tsx',
+  'not-found.tsx',
   'opening-balances/balance-sheet/page.tsx',
   'opening-balances/page.tsx',
   'opening-balances/stock-count/page.tsx',
@@ -128,13 +131,13 @@ const HAND_ROLLED: readonly string[] = [
   'wastage/page.tsx',
 ];
 
-function pagesWithOwnH1(dir: string, out: string[] = []): string[] {
+function filesWithOwnH1(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, e.name);
     if (e.isDirectory()) {
       if (path === join(appRoot, 'pos')) continue; // the kiosk has its own shell
-      pagesWithOwnH1(path, out);
-    } else if (e.name === 'page.tsx' && readFileSync(path, 'utf8').includes('<h1')) {
+      filesWithOwnH1(path, out);
+    } else if (e.name.endsWith('.tsx') && readFileSync(path, 'utf8').includes('<h1')) {
       out.push(relative(appRoot, path).replaceAll('\\', '/'));
     }
   }
@@ -142,7 +145,10 @@ function pagesWithOwnH1(dir: string, out: string[] = []): string[] {
 }
 
 describe('the shared page header (ratchet)', () => {
+  it('hard ceiling: the list only shrinks (lower this number as batches land)', () => {
+    expect(HAND_ROLLED.length).toBeLessThanOrEqual(112);
+  });
   it('no page outside the list hand-writes an <h1>, and none on the list has stopped without being removed', () => {
-    expect(pagesWithOwnH1(appRoot)).toEqual([...HAND_ROLLED].sort());
+    expect(filesWithOwnH1(appRoot)).toEqual([...HAND_ROLLED].sort());
   });
 });
