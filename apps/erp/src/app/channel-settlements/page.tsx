@@ -472,7 +472,7 @@ export default async function ChannelSettlementsPage({
                     </td>
                     <td className="px-2 py-2 text-right">
                       {s.status === 'posted' && (
-                        <CheckedForm rules={CHANNEL_SETTLEMENT_VOID_RULES} action={voidSettlementAction} className="flex justify-end gap-1">
+                        <CheckedForm rules={CHANNEL_SETTLEMENT_VOID_RULES} action={voidSettlementAction} className="flex flex-col items-end gap-1">
                           <input type="hidden" name="settlementId" value={s.id} />
                           {/* A void without a reason is a gap, so the reason is part of the same
                               control rather than a confirmation step that can be skipped. */}
@@ -481,6 +481,7 @@ export default async function ChannelSettlementsPage({
                           </Field>
                           <ConfirmDestructive
                             tier="admin-pin"
+                            quiet
                             label="Void settlement"
                             consequence="Reverses this settlement. An administrator must approve with their own PIN."
                           />
