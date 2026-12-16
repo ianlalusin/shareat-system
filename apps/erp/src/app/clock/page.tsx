@@ -17,6 +17,7 @@
  * Firestore or it was never written. Landmine #14 is closed at the source, not at the screen.
  */
 import { useEffect, useRef, useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithCustomToken, onAuthStateChanged, type User } from 'firebase/auth';
 import { disableNetwork, enableNetwork } from 'firebase/firestore';
 import { requestPersistentStorage, terminalFirebase } from '../../lib/terminal/firebase';
@@ -33,6 +34,7 @@ import {
   type PunchIntent,
   type WorkedAs,
 } from '../../lib/terminal/lane';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Badge, Banner, Button, Textarea } from '@/components/ui';
 import { FaceClock } from './FaceClock';
 import { usePhotoBucket } from './PhotoBucketContext';
@@ -197,9 +199,16 @@ export default function ClockTerminalPage() {
     } catch (err) {
       // ⚠️ T-180 finding 3: a device CANNOT begin authenticating offline. Saying so plainly is the
       // difference between "this terminal is broken" and "plug it in for ten seconds".
+      // Only a network failure gets the offline hint; the raw message is never shown (T-663).
+      const network = (err as { code?: unknown } | null)?.code === 'auth/network-request-failed';
+      const code = (err as { code?: unknown } | null)?.code;
+      const badToken = code === 'auth/invalid-custom-token' || code === 'auth/custom-token-mismatch' || code === 'auth/user-token-expired';
       setPairError(
-        `Pairing failed. A terminal must sign in once while online before it can work offline, ` +
-          `so check the connection and try again. (${err instanceof Error ? err.message : String(err)})`,
+        network
+          ? 'Pairing failed. A terminal must sign in once while online before it can work offline, so check the connection and try again.'
+          : badToken
+            ? 'This pairing code is not valid or has expired. Ask a manager for a new one.'
+            : `Pairing failed. ${actionFailureSentence(err)}`,
       );
     }
   }
@@ -354,9 +363,9 @@ export default function ClockTerminalPage() {
         {pairError && <Banner tone="error">{pairError}</Banner>}
         <form action={pair} className="space-y-3">
           <Textarea name="token" rows={4} placeholder="Pairing token" className="w-full font-mono text-xs" />
-          <Button type="submit" variant="primary" className="w-full justify-center">
+          <SubmitButton variant="primary" className="w-full justify-center">
             Pair
-          </Button>
+          </SubmitButton>
         </form>
       </main>
     );

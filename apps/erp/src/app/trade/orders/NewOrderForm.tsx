@@ -1,5 +1,6 @@
 'use client';
 import { TRADE_ORDER_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 
 /**
@@ -286,9 +287,9 @@ export function NewOrderForm({
       </FormSection>
 
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save draft
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

@@ -27,6 +27,7 @@ import { heldCapabilities } from '@shareat/auth';
 // T-345 Amendment R3.4 — the Manila month, not UTC.
 import { listStores } from '../expenses/lib';
 import { currentPeriod } from '../fixed-assets/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
@@ -168,9 +169,7 @@ export default async function FindingsPage({
             <span className="font-medium">{monthLabel(period)} is ready to close.</span> Close it
             only once the month&apos;s remittance has actually arrived.
           </div>
-          <Button type="submit" variant="primary">
-            Close {monthLabel(period)}
-          </Button>
+          <SubmitButton variant="primary">Close {monthLabel(period)}</SubmitButton>
         </form>
       )}
 
@@ -310,9 +309,9 @@ function FindingGroup({
                       placeholder="Why is this acceptable for now?"
                       className="w-full min-w-0 flex-1 basis-48"
                     />
-                    <Button type="submit" variant="secondary">
+                    <SubmitButton variant="secondary">
                       Accept for now
-                    </Button>
+                    </SubmitButton>
                   </form>
                 ) : (
                   <p className="text-xs text-muted">
@@ -390,9 +389,9 @@ function MissingPeriodsSection({
                       <Field label="Reason" rule={FINDINGS_MISSING_PERIOD_RULES.reason} className="w-full flex-1 basis-48">
                         <Input {...nativeAttrs(FINDINGS_MISSING_PERIOD_RULES.reason)} placeholder="Why is this being created now?" className="w-full min-w-0" />
                       </Field>
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Create the missing month
-                      </Button>
+                      </SubmitButton>
                     </CheckedForm>
                   ) : (
                     <p className="text-xs text-muted">Only an administrator can create a missing month.</p>
@@ -465,9 +464,9 @@ function ScheduledChargesMissedSection({
                     <Field label="Reason" rule={FINDINGS_MISSED_MONTH_RULES.reason} className="w-full flex-1 basis-48">
                       <Input {...nativeAttrs(FINDINGS_MISSED_MONTH_RULES.reason)} placeholder="Why is this being booked now?" className="w-full min-w-0" />
                     </Field>
-                    <Button type="submit" variant="secondary">
+                    <SubmitButton variant="secondary">
                       Book it
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                 </Td>
               </tr>

@@ -4,6 +4,7 @@ import {
   ATTENDANCE_LEAVE_VOID_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
@@ -203,9 +204,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   </FormSection>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Request leave
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
             </FormModal>
@@ -247,9 +248,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                         <RowAction>
                           <form action={cancelLeaveAction}>
                             <input type="hidden" name="requestId" value={r.requestId} />
-                            <Button type="submit" variant="secondary">
+                            <SubmitButton variant="secondary">
                               Cancel
-                            </Button>
+                            </SubmitButton>
                           </form>
                         </RowAction>
                       )}
@@ -324,16 +325,16 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                                   <option value="paid">Approve as paid</option>
                                   <option value="unpaid">Approve as unpaid</option>
                                 </Select>
-                                <Button type="submit" variant="primary">
+                                <SubmitButton variant="primary">
                                   Approve
-                                </Button>
+                                </SubmitButton>
                               </form>
                               <form action={rejectLeaveAction} className="flex flex-wrap items-end gap-2">
                                 <input type="hidden" name="requestId" value={g.requestId} />
                                 <Input name="reason" placeholder="Reason (optional)" aria-label="Reason" />
-                                <Button type="submit" variant="secondary">
+                                <SubmitButton variant="secondary">
                                   Reject
-                                </Button>
+                                </SubmitButton>
                               </form>
                               <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
                             </div>
@@ -374,9 +375,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                                 <Field label="Reason to void" rule={ATTENDANCE_LEAVE_VOID_RULES.reason}>
                                   <Input {...nativeAttrs(ATTENDANCE_LEAVE_VOID_RULES.reason)} placeholder="Why void it?" />
                                 </Field>
-                                <Button type="submit" variant="secondary">
+                                <SubmitButton variant="secondary">
                                   Void
-                                </Button>
+                                </SubmitButton>
                               </CheckedForm>
                               <Certificate group={g} storeId={storeId ?? ''} proofFileId={proofFileIds.get(g.requestId) ?? null} />
                             </div>
@@ -432,9 +433,9 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Record absence
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
               </FormModal>
@@ -492,9 +493,9 @@ function Certificate({ group, storeId, proofFileId }: { group: RequestGroup; sto
       <form action={attachLeaveDocumentAction} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="requestId" value={group.requestId} />
         <PhotoUpload name="certificate" purpose="leave_document" label="Medical certificate" storeId={storeId} />
-        <Button type="submit" variant="secondary">
+        <SubmitButton variant="secondary">
           Attach certificate
-        </Button>
+        </SubmitButton>
       </form>
       {group.hasProof && !proofFileId && <span className="text-xs text-neutral-500">Proof attached</span>}
       {proofFileId && <CertificateView fileId={proofFileId} />}

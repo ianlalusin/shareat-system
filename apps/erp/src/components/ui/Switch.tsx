@@ -1,7 +1,9 @@
 /**
  * Switch - T-709 (Ian 2026-12-13): EVERY on/off in the app is this switch, red when on, gray when off. T-672 S3 (shared by the menu's Packages and Refills rows; T-674 reuses it across the ERP). A presentational on/off switch: the caller owns what a
- * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks. When blocked, the reason is also shown as visible small text under it.
+ * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks here (ui-token-discipline guard 10): the pending read lives in feedback/PendingFieldset (a disabled fieldset around the button), so a switch inside a server `<form action>` is disabled while its action runs (T-663 R9). When blocked, the reason is also shown as visible small text under it.
  */
+import { PendingFieldset } from '@/components/feedback/PendingFieldset';
+
 export interface SwitchProps {
   readonly on: boolean;
   readonly label: string;
@@ -26,6 +28,7 @@ export function SwitchTrack({ on }: { readonly on: boolean }) {
 export function Switch({ on, label, onToggle, blockedBecause = null, busy = false, id }: SwitchProps) {
   return (
     <span className="inline-flex flex-col items-start">
+    <PendingFieldset>
     <button
       id={id}
       type={onToggle ? 'button' : 'submit'}
@@ -40,6 +43,7 @@ export function Switch({ on, label, onToggle, blockedBecause = null, busy = fals
       <SwitchTrack on={on} />
       <span className="text-xs font-semibold max-sm:sr-only">{on ? 'On' : 'Off'}</span>
     </button>
+    </PendingFieldset>
     {blockedBecause !== null && (
       <span data-switch-reason className="text-xs text-muted">
         {blockedBecause}

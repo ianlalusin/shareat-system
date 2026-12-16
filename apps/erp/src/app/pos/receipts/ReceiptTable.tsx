@@ -18,12 +18,11 @@ import { usePos } from '../_shell/pos-context';
 import { CorrectPayment } from './CorrectPayment';
 import { RefundReceipt } from './RefundReceipt';
 import { receiptPaperAction, reprintReceiptAction, type ListTodaysSalesReceipts, type ReceiptPaperResult, type ReprintResult } from './actions';
-import { isStaleActionError, STALE_ACTION_SENTENCE } from '@/lib/stale-action';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { receiptLinesFromPaper } from './receipt-paper-view';
 import type { RefundSlipContext } from './refund-slip';
 
 export const RECEIPT_NEEDS_INTERNET = 'This needs the internet.';
-export const REPRINT_NOT_RECORDED = 'The reprint could not be recorded, so it was not printed. Try again.';
 export const REPRINT_FAILED = 'The receipt did not print. Tap Reprint again.';
 
 // Plain literals: the touch-target census reads them.
@@ -107,8 +106,8 @@ function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, lay
     if (!online) return;
     let live = true;
     void (loadPaper ?? receiptPaperAction)({ storeId, receiptId: row.receiptId }).then(
-      (a) => live && setShown(a.ok ? { state: 'ready', lines: receiptLinesFromPaper(a.paper, context, layout), printText: receiptLinesFromPaper(a.printPaper ?? a.paper, context, layout) } : { state: 'error', error: a.error }),
-      (err: unknown) => live && setShown({ state: 'error', error: isStaleActionError(err) ? STALE_ACTION_SENTENCE : 'The receipt could not be loaded. Check the internet and try again.' }),
+      (a) => live && !isNavigating(a) && setShown(a.ok ? { state: 'ready', lines: receiptLinesFromPaper(a.paper, context, layout), printText: receiptLinesFromPaper(a.printPaper ?? a.paper, context, layout) } : { state: 'error', error: a.error }),
+      (err: unknown) => live && setShown({ state: 'error', error: actionFailureSentence(err, online) }),
     );
     return () => {
       live = false;
@@ -122,7 +121,7 @@ function ReceiptDialog({ row, paired, storeId, tenders, canApprove, context, lay
     try {
       recorded = await (recordReprint ?? reprintReceiptAction)({ storeId, receiptId: row.receiptId, copies: 1 });
     } catch (err) {
-      setNotice(isStaleActionError(err) ? STALE_ACTION_SENTENCE : REPRINT_NOT_RECORDED);
+      setNotice(`${actionFailureSentence(err, online)} Nothing was printed.`);
       return;
     }
     if (!recorded.ok) {

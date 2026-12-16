@@ -7,7 +7,7 @@
  */
 import { issueDinerJoinCode, reissueDinerJoinCode, type IssuedDinerCode } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
-import { errorMessage } from '@/lib/constraint-messages';
+import { actionErrorMessage } from '@/lib/constraint-messages';
 import { tabletPairing } from '@/lib/pos-api';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
@@ -31,9 +31,9 @@ const viewOf = (v: IssuedDinerCode): TableCodeView => ({ code: v.code, version: 
 
 async function run(input: { storeId: string; sessionId: string }, reissue: boolean): Promise<TableCodeResult> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const pairing = await tabletPairing();
     const pairingId = pairing && pairing.orgId === actor.orgId && pairing.storeId.toLowerCase() === store.storeId ? pairing.pairingId : null;
     const sessionId = typeof input?.sessionId === 'string' ? input.sessionId : '';
@@ -42,7 +42,7 @@ async function run(input: { storeId: string; sessionId: string }, reissue: boole
     );
     return { ok: true, view: viewOf(r), ...('signedOut' in r ? { signedOut: Number(r.signedOut) } : {}) };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, reissue ? 'newTableCodeAction' : 'tableCodeAction') };
   }
 }
 

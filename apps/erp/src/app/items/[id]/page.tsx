@@ -19,9 +19,10 @@ import { BASE_UNITS, itemKindLabel } from '@shareat/db';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT, ITEM_EDIT_FIELD_IDS, ITEM_PRICING, ITEM_STORE_SELLABILITY } from '../typed-forms';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ChipListField, EditableRecord, RecordSummary } from '@/components/forms';
-import { Badge, Banner, Button, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DisclosureCard, Field, FlashBanner, FormGrid, HelpTip, Input, Select, SplitWorkspace, SwitchField, statusLabel } from '@/components/ui';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -418,9 +419,9 @@ export default async function ItemDetailPage({
                           <form action={clearStoreSellabilityAction}>
                             <input type="hidden" name="itemId" value={item.id} />
                             <input type="hidden" name="storeId" value={s.storeId} />
-                            <Button type="submit" variant="ghost">
+                            <SubmitButton variant="ghost">
                               Clear
-                            </Button>
+                            </SubmitButton>
                           </form>
                         ) : null
                       }
@@ -487,9 +488,9 @@ export default async function ItemDetailPage({
                         />
                       </label>
                     </div>
-                    <Button type="submit" variant="secondary" className="mt-4">
+                    <SubmitButton variant="secondary" className="mt-4">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </form>
                   </DisclosureCard>
                   )}
@@ -721,7 +722,7 @@ export default async function ItemDetailPage({
             <form action={setItemStatusAction}>
               <input type="hidden" name="itemId" value={item.id} />
               <input type="hidden" name="status" value="active" />
-              <Button type="submit" variant="secondary">Restore</Button>
+              <SubmitButton variant="secondary">Restore</SubmitButton>
             </form>
           )}
         </section>

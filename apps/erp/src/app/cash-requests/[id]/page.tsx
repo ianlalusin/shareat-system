@@ -17,6 +17,7 @@ import {
   today,
   withOrgPrincipal,
 } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   CASH_REQUEST_APPROVE_RULES,
@@ -29,7 +30,7 @@ import {
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, FlashBanner, FormModal, Input, Select, DialogActions, Field, FormGrid } from '@/components/ui';
+import { FlashBanner, FormModal, Input, Select, DialogActions, Field, FormGrid } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -140,9 +141,9 @@ export default async function CashRequestPage({
                   className="w-full rounded-[10px] border border-field-border bg-field px-4 py-2 min-h-11 text-sm text-ink"
                 />
               </Field>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Approve
-              </Button>
+              </SubmitButton>
             </CheckedForm>
 
             <CheckedForm rules={CASH_REQUEST_REFUSE_RULES} action={decideAction} className="space-y-4">
@@ -151,9 +152,9 @@ export default async function CashRequestPage({
               <Field label="Refuse, because" hint="A refusal without a reason is not recorded." rule={CASH_REQUEST_REFUSE_RULES.reason}>
                 <Input {...nativeAttrs(CASH_REQUEST_REFUSE_RULES.reason)} className="w-full" />
               </Field>
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Refuse
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           </div>
         </section>
@@ -198,9 +199,9 @@ export default async function CashRequestPage({
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Release
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -257,9 +258,9 @@ export default async function CashRequestPage({
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Record
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -281,9 +282,9 @@ export default async function CashRequestPage({
             <Field label="Because" hint="Optional.">
               <Input name="reason" className="w-full" />
             </Field>
-            <Button type="submit" variant="danger">
+            <SubmitButton variant="danger">
               Withdraw
-            </Button>
+            </SubmitButton>
           </form>
         </section>
       )}

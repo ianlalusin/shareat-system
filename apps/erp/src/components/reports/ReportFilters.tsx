@@ -11,7 +11,8 @@
  * Component page with the new searchParams. No client JavaScript, no "use client",
  * nothing to hydrate — this is presentation, matching this file's Scope note.
  */
-import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -85,9 +86,9 @@ export function ReportFilters({
         </Field>
       </FormGrid>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Apply
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </form>
   );

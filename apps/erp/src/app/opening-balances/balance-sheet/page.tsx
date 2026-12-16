@@ -23,11 +23,12 @@ import {
   loadTieOut,
   peso,
 } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
+import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, NumTd, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { CUTOVER_ASSET_RULES, CUTOVER_FIGURE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -63,7 +64,6 @@ export default async function OpeningPage({
   ]);
   const tieSteps = progress.steps.filter((x) => ['C3P', 'C4', 'C5'].includes(x.def.code));
   const INPUT = 'mt-1 w-full rounded border border-neutral-300 px-4 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900';
-  const BUTTON = 'rounded bg-neutral-900 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-900';
 
   const residual = Number(gaps.residual);
   // T-371 C4: balanced is decided in centavos on the minted figure; `residual` is display-only.
@@ -142,9 +142,9 @@ export default async function OpeningPage({
           </FormGrid>
           <Input type="text" name="memo" placeholder="What this is (optional)" className="w-full" />
           <DialogActions>
-            <Button type="submit" variant="primary" className="w-full sm:w-auto">
+            <SubmitButton variant="primary" className="w-full sm:w-auto">
               Save
-            </Button>
+            </SubmitButton>
           </DialogActions>
         </CheckedForm>
         </FormModal>
@@ -231,9 +231,9 @@ export default async function OpeningPage({
               <span className="text-sm">
                 {store.name} <span className="text-xs text-neutral-500">counted at cost {peso(Number(value))}</span>
               </span>
-              <button type="submit" className={BUTTON}>
+              <SubmitButton variant="primary" icon={null}>
                 Value the count
-              </button>
+              </SubmitButton>
             </form>
           ))}
         </div>
@@ -263,9 +263,9 @@ export default async function OpeningPage({
                     <input {...nativeAttrs(CUTOVER_ASSET_RULES.salvageValue)} placeholder="0.00" className={INPUT} />
                   </Field>
                 </FormGrid>
-                <button type="submit" className={BUTTON}>
+                <SubmitButton variant="primary" icon={null}>
                   Save
-                </button>
+                </SubmitButton>
               </CheckedForm>
             ))}
           </div>
@@ -328,9 +328,9 @@ export default async function OpeningPage({
                     <input type="hidden" name="returnTo" value="/opening-balances/balance-sheet" />
                     <input type="hidden" name="storeId" value="" />
                     <input type="text" name="note" placeholder="Which old-system lists you compared (optional)" className={INPUT} />
-                    <button type="submit" className={BUTTON}>
+                    <SubmitButton variant="primary" icon={null}>
                       I confirm this is done
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
               </div>

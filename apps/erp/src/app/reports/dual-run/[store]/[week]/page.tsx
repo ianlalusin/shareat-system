@@ -4,11 +4,12 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { dualRunWeekView, mayRecordDualRunDisposition } from '@shareat/domain';
 import { reportScope, runReport } from '../../../lib';
 import { recordDualRunDispositionAction } from '../../actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EmptyState } from '@/components/reports/EmptyState';
 import { Page } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, Field, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Field, FlashBanner, FormGrid, Input, NumTd, Select, Table, Td, Textarea, Th } from '@/components/ui';
 import { REPORTS_DUAL_RUN_DISPOSITION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FAMILY_LABEL, VerdictBadge, isMonday, manilaDateTime, peso } from '../../ui';
 
@@ -235,9 +236,9 @@ export default async function DualRunWeekPage({
                                 <Textarea {...nativeAttrs(REPORTS_DUAL_RUN_DISPOSITION_RULES.note)} className="w-full" />
                               </Field>
                             </FormGrid>
-                            <Button type="submit" variant="primary">
+                            <SubmitButton variant="primary">
                               Record
-                            </Button>
+                            </SubmitButton>
                           </CheckedForm>
                         ) : null}
                       </Td>

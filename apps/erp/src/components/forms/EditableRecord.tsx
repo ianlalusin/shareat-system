@@ -29,6 +29,7 @@ import { CheckSummary } from './CheckSummary';
 import { CHECKED_FORM_INITIAL, checkContextValue, checkedFormReducer, onCheckedSubmit, watchFormReset } from './check-state';
 import { focusControl, readNamedValues, ruledTarget } from './check-dom';
 import { clearErrorMarks, ERROR_MARK_ATTR, markErrorField } from './error-mark';
+import { useFormStatus } from 'react-dom';
 import { plainNumberEntry } from '@/lib/number-entry';
 import { useRuleHost } from './useRuleHost';
 
@@ -413,6 +414,17 @@ export function RecordSummary({ rows }: { rows: ReadonlyArray<SummaryRow> }) {
 }
 
 /** The presentational tree: no hooks, so the editing state is reachable in server render tests. */
+/** T-663 R9: Save is disabled and says "Saving…" from the moment it is pressed until the action answers (the form's own pending state), so it cannot be pressed twice. */
+function RecordSave({ blocked, label }: { blocked: boolean; label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" className={PRIMARY} disabled={blocked || pending} aria-busy={pending ? 'true' : undefined} data-check-aware="true">
+      <ActionIcon name="save" />
+      {pending ? 'Saving…' : label}
+    </button>
+  );
+}
+
 export function EditableRecordView({
   mode,
   message,
@@ -475,10 +487,7 @@ export function EditableRecordView({
           {editing ? (
             <DialogActions>
               <CheckSummary active={check?.active === true} summary={check?.summary ?? null} className="w-full text-left" />
-              <button type="submit" className={PRIMARY} disabled={blocked} data-check-aware="true">
-                <ActionIcon name="save" />
-                {saveLabel}
-              </button>
+              <RecordSave blocked={blocked} label={saveLabel} />
               <button type="button" className={SECONDARY} onClick={onCancel} aria-label="Cancel" data-tip="Cancel">
                 <ActionIcon name="close" />
               </button>

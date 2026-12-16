@@ -17,6 +17,7 @@ import { commissaryCatalogueRepo, commissaryRepo, customersRepo, expensesRepo, i
 import { LINK_STATUSES } from '@shareat/db/schema';
 import { authorize, type Actor } from '@shareat/auth';
 import { decimal, type Decimal } from '@shareat/core/money';
+import { logger } from '@shareat/core/logger';
 import { gone, refuse } from '../shared/refusal';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { MANUAL_COST_PATTERN } from '../shared/manual-cost-pattern';
@@ -291,8 +292,9 @@ export async function upsertMap(
         const branchStore = stores.get(input.branchStoreId);
         if (branchStore) branchName = `${branchStore.name} (${branchStore.code})`;
         if (commissaryStore) commissaryName = `${commissaryStore.name} (${commissaryStore.code})`;
-      } catch {
+      } catch (err) {
         // Falls back to the deictic phrases already set above.
+        logger.warn({ err }, 'commissary: could not read the store names for the refusal sentence; the generic phrases are used');
       }
       throw refuse(
         'upsertMap: this branch has no active link to that commissary — link the two stores ' +

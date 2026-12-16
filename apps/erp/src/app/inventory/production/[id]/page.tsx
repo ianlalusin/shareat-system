@@ -4,10 +4,11 @@ import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
 import { confirmSlicingAction, postProductionAction, unconfirmSlicingAction, updateSliceDraftAction, voidProductionAction } from '../actions';
 import { productionRecordDetail } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
-import { Banner, Button, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel } from '@/components/ui';
+import { Banner, Checkbox, ConfirmDestructive, Field, FlashBanner, Input, Select, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_PRODUCTION_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -103,9 +104,9 @@ export default async function ProductionRecordPage({
                     <Checkbox key={l.id} name="paidLineId" value={l.id} defaultChecked={l.isPaid} label={`${l.itemName} — ${l.quantity} ${l.unit}`} />
                   ))}
               </fieldset>
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Save
-              </Button>
+              </SubmitButton>
             </form>
           ) : (
             <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
@@ -130,9 +131,9 @@ export default async function ProductionRecordPage({
               {!record.confirmedAt && record.performedByPersonId !== actor.personId && (
                 <form action={confirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Confirm this slicing
-                  </Button>
+                  </SubmitButton>
                 </form>
               )}
               {!record.confirmedAt && record.performedByPersonId === actor.personId && (
@@ -141,9 +142,9 @@ export default async function ProductionRecordPage({
               {record.confirmedAt && (
                 <form action={unconfirmSlicingAction}>
                   <input type="hidden" name="recordId" value={record.id} />
-                  <Button type="submit" variant="secondary">
+                  <SubmitButton variant="secondary">
                     Take back confirmation
-                  </Button>
+                  </SubmitButton>
                 </form>
               )}
             </div>
@@ -155,9 +156,9 @@ export default async function ProductionRecordPage({
         {record.status === 'draft' && (
           <form action={postProductionAction}>
             <input type="hidden" name="recordId" value={record.id} />
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Post
-            </Button>
+            </SubmitButton>
           </form>
         )}
         {record.status === 'posted' && (

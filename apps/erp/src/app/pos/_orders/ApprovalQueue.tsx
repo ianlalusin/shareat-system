@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { decideChangeAction, previewChangeAction } from '../refills/actions';
 
@@ -25,7 +26,6 @@ export interface ChangeRequestRow {
   billedHeads: number;
 }
 
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 // Plain literals: the touch-target census reads them.
 const GO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const NO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-danger bg-surface px-4 text-base font-semibold text-danger hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
@@ -48,10 +48,11 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
     setConfirm({ id, decision: 'approve' });
     try {
       const r = await previewChangeAction({ storeId, requestId: id });
+      if (isNavigating(r)) return;
       if (r.ok) setPreview({ id, blocked: r.blocked, notes: r.notes });
       else setProblem({ id, text: r.error });
-    } catch {
-      setProblem({ id, text: NO_CONNECTION });
+    } catch (err) {
+      setProblem({ id, text: actionFailureSentence(err, online) });
     }
   };
   const decide = async (id: string, decision: 'approve' | 'reject') => {
@@ -59,11 +60,12 @@ export function ApprovalQueue({ storeId, rows, online }: { storeId: string; rows
     setProblem(null);
     try {
       const r = await decideChangeAction({ storeId, requestId: id, decision });
+      if (isNavigating(r)) return;
       if (!r.ok) setProblem({ id, text: r.error });
       setConfirm(null);
       setPreview(null);
-    } catch {
-      setProblem({ id, text: NO_CONNECTION });
+    } catch (err) {
+      setProblem({ id, text: actionFailureSentence(err, online) });
     } finally {
       setBusy(false);
     }

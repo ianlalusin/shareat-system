@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { LIABILITY_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { add, compare, money, ZERO } from '@shareat/core/money';
 import { LIABILITY_CATEGORIES } from '@shareat/db/schema';
@@ -11,7 +12,7 @@ import { CATEGORY_LABEL, listRegister, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
-import { Banner, Button, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions } from '@/components/ui';
+import { Banner, Field, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, RowLink, Select, DialogActions } from '@/components/ui';
 
 export const metadata = { title: 'Liabilities — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -109,9 +110,9 @@ export default async function LiabilitiesPage({
               </FormGrid>
             </FormSection>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Record obligation
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>

@@ -11,10 +11,11 @@ import {
 } from './actions';
 import { locationsPageData } from './lib';
 import { RoomPresets } from './RoomPresets';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_LOCATION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, RowActions, Select, SwitchField, Tabs, statusLabel } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, RowActions, Select, SwitchField, Tabs, statusLabel } from '@/components/ui';
 import { LinkRowBar, pickTab } from '../ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -117,9 +118,9 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                   <SwitchField name="isDefault" label="Make it the default" />
                 </div>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
             </FormModal>
@@ -153,9 +154,9 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
           <form action={setupRoomsAction} className="mt-4">
             <input type="hidden" name="storeId" value={storeId} />
             <input type="hidden" name="tab" value={tab} />
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Set up rooms
-            </Button>
+            </SubmitButton>
           </form>
         </section>
       ) : (
@@ -276,9 +277,9 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                                     <input type="hidden" name="storeId" value={storeId} />
                                     <input type="hidden" name="tab" value={tab} />
                                     <input type="hidden" name="id" value={loc.id} />
-                                    <Button type="submit" variant="secondary" icon={null} className="text-xs">
+                                    <SubmitButton variant="secondary" icon={null} className="text-xs">
                                       Reactivate
-                                    </Button>
+                                    </SubmitButton>
                                   </form>
                                 ),
                               },
@@ -297,9 +298,9 @@ export default async function StockLocationsPage({ searchParams }: { searchParam
                                       <input type="hidden" name="storeId" value={storeId} />
                                       <input type="hidden" name="tab" value={tab} />
                                       <input type="hidden" name="id" value={loc.id} />
-                                      <Button type="submit" variant="secondary" icon={null} className="text-xs">
+                                      <SubmitButton variant="secondary" icon={null} className="text-xs">
                                         Make default
-                                      </Button>
+                                      </SubmitButton>
                                     </form>
                                   ),
                                 },

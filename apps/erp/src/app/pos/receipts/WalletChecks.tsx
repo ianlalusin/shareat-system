@@ -7,6 +7,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner, Dialog, Table, Td, NumTd, Th } from '@/components/ui';
 import { peso } from '@/lib/format';
 import { usePos } from '../_shell/pos-context';
@@ -49,12 +50,13 @@ export function WalletChecks({ storeId, payments, check }: { storeId: string; pa
     setBusy(true);
     try {
       const answer = await (check ?? checkWalletPaymentAction)({ storeId, paymentId: asking.paymentId });
+      if (isNavigating(answer)) return;
       if (answer.ok) {
         close();
         router.refresh();
       } else setProblem(answer.error);
-    } catch {
-      setProblem('The payment could not be marked as checked. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
     }

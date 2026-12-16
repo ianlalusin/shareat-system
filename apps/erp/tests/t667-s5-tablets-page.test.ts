@@ -262,7 +262,7 @@ describe('T-676 R7 the page shows who is signed in on each tablet, and the per-s
 
   it('the limit action is gated and audited by the domain (manage_store_settings), and the card has a 44 px Save', () => {
     expect(read('apps/erp/src/app/settings/tablets/actions.ts')).toMatch(/setMaxCashierSessions\(tx, actor/);
-    expect(read('apps/erp/src/app/settings/tablets/StoreCard.tsx')).toMatch(/Save[\s\S]{0,40}<\/Button>/);
+    expect(read('apps/erp/src/app/settings/tablets/StoreCard.tsx')).toMatch(/Save[\s\S]{0,40}<\/(?:Submit)?Button>/);
   });
 });
 
@@ -303,7 +303,7 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
     expect(card).toMatch(/const BTN = 'min-h-11'/);
     expect((card.match(/triggerClassName=\{BTN\}/g) ?? []).length).toBeGreaterThanOrEqual(2); // Rename, Printer paper; Issue PIN is in StaffList
     expect(card).toMatch(/<summary className="[^"]*min-h-11/);
-    expect(list).toMatch(/<Button type="submit" variant="primary" className="min-h-11">\s*Clear the lock/);
+    expect(list).toMatch(/<SubmitButton variant="primary" className="min-h-11">\s*Clear the lock/);
     for (const m of list.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
     expect(list).toMatch(/const BTN = 'min-h-11'/);
     expect(list).toContain('triggerClassName={BTN}');

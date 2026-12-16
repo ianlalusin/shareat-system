@@ -1,3 +1,4 @@
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { ITEMS_APPROVE_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requireSession } from '../../lib/session';
@@ -219,7 +220,7 @@ export default async function ItemsPage({
                 </Field>
               )}
               <DialogActions>
-                <Button type="submit" variant="primary">Request item</Button>
+                <SubmitButton variant="primary">Request item</SubmitButton>
                 <Button type="submit" variant="primary" formAction={createItemAction}>
                   Add directly (super-admin)
                 </Button>
@@ -415,9 +416,9 @@ export default async function ItemsPage({
                         </label>
                       ))}
                     </fieldset>
-                    <Button type="submit" variant="secondary" icon={null}>
+                    <SubmitButton variant="secondary" icon={null}>
                       Keep this one
-                    </Button>
+                    </SubmitButton>
                   </form>
                 )}
                 {/* T-443 R2: a real pair (Samyang Cheese / Samyang 4 Cheese) is dismissed, not merged, and stops being suggested. */}
@@ -425,9 +426,9 @@ export default async function ItemsPage({
                   <input type="hidden" name="itemAId" value={d.aId} />
                   <input type="hidden" name="itemBId" value={d.bId} />
                   <Input name="note" placeholder="Note (optional)" className="min-w-[10rem]" />
-                  <Button type="submit" variant="ghost">
+                  <SubmitButton variant="ghost">
                     Different items — stop asking
-                  </Button>
+                  </SubmitButton>
                 </form>
               </li>
             ))}
@@ -449,7 +450,7 @@ export default async function ItemsPage({
                 {d.note ? <span className="text-xs text-neutral-500 dark:text-neutral-400">— {d.note}</span> : null}
                 <form action={undoDuplicateDismissalAction}>
                   <input type="hidden" name="dismissalId" value={d.id} />
-                  <Button type="submit" variant="ghost">Undo</Button>
+                  <SubmitButton variant="ghost">Undo</SubmitButton>
                 </form>
               </li>
             ))}
@@ -557,14 +558,14 @@ export default async function ItemsPage({
                     <SwitchField name="isPurchasable" defaultOn={r.isPurchasable} label="Bought" />
                     <SwitchField name="sellableRetail" defaultOn={r.sellableRetail} label="Sold à la carte" />
                     <SwitchField name="sellableWholesale" defaultOn={r.sellableWholesale} label="Sold to other stores/buyers" />
-                    <Button type="submit" variant="secondary">Approve</Button>
+                    <SubmitButton variant="secondary">Approve</SubmitButton>
                   </CheckedForm>
                   <CheckedForm rules={ITEMS_REJECT_RULES} action={rejectItemRequestAction} className="flex flex-wrap items-end gap-2 gap-y-2">
                     <input type="hidden" name="requestId" value={r.id} />
                     <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Why not?</span>} rule={ITEMS_REJECT_RULES.note}><Input {...nativeAttrs(ITEMS_REJECT_RULES.note)}   placeholder="Why not?" /></Field>
-                    <Button type="submit" variant="danger">
+                    <SubmitButton variant="danger">
                       Reject
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                 </div>
                 </Td>

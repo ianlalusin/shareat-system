@@ -8,7 +8,7 @@ import { checkWalletPayment, receiptPaperOf, recordReceiptReprint, type listToda
 import { tabletPairing } from '@/lib/pos-api';
 import { splitPaper } from './receipt-paper-view';
 import { requireActor } from '@/lib/session';
-import { errorMessage } from '@/lib/constraint-messages';
+import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
 
@@ -16,13 +16,13 @@ export type CheckResult = { ok: true } | { ok: false; error: string };
 
 export async function checkWalletPaymentAction(input: { storeId: string; paymentId: string }): Promise<CheckResult> {
   const actor = await requireActor('/pos/receipts');
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     await withOrgPrincipal(actor.orgId, (tx) => checkWalletPayment(tx, actor, { storeId: store.storeId, paymentId: String(input.paymentId ?? '') }));
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, 'checkWalletPaymentAction') };
   }
 }
 
@@ -36,14 +36,14 @@ export type ReceiptPaperResult = { ok: true; paper: ReceiptPaper; printPaper?: R
 
 export async function receiptPaperAction(input: { storeId: string; receiptId: string }): Promise<ReceiptPaperResult> {
   const actor = await requireActor('/pos/receipts');
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const paper = await withOrgPrincipal(actor.orgId, (tx) => receiptPaperOf(tx, actor, { storeId: store.storeId, receiptId: String(input.receiptId ?? '') }));
     const pairing = await tabletPairing();
     return { ok: true, ...splitPaper(paper, !!pairing && pairing.orgId === actor.orgId) };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, 'receiptPaperAction') };
   }
 }
 
@@ -54,15 +54,15 @@ export type ReprintResult = { ok: true } | { ok: false; error: string };
 
 export async function reprintReceiptAction(input: { storeId: string; receiptId: string; copies: number }): Promise<ReprintResult> {
   const actor = await requireActor('/pos/receipts');
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const pairing = await tabletPairing();
     await withOrgPrincipal(actor.orgId, (tx) =>
       recordReceiptReprint(tx, actor, { storeId: store.storeId, receiptId: String(input.receiptId ?? ''), copies: Number(input.copies), pairingId: pairing && pairing.orgId === actor.orgId ? pairing.pairingId : null }),
     );
     return { ok: true };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, 'reprintReceiptAction') };
   }
 }

@@ -11,8 +11,9 @@ import {
   type CommissaryChoice,
 } from './lib';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone } from '@/components/ui';
+import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_ORDER_NEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -233,9 +234,9 @@ function NewOrderForm({ choice, branchStoreId }: { choice: CommissaryChoice; bra
         </p>
       </div>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save draft
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
     </FormModal>
