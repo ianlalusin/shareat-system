@@ -11,7 +11,8 @@
  * on purpose — that file belongs to the T-160 lane (docs/tasks/169 §"do not edit"), so a location
  * read this module needs lives here instead of adding a second writer to a file another lane owns.
  */
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, notInArray, sql } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 import { countLines, countSessionLocations, countSessions, type CountSessionStatus } from '../../schema/count-sessions';
 import { items } from '../../schema/items';
 import { persons } from '../../schema/persons';
@@ -158,8 +159,32 @@ export async function getCountSession(tx: Tx, orgId: string, id: string): Promis
   return { ...session, locations };
 }
 
-/** Newest first, with room names and how many lines have been counted so far. */
-export async function listCountSessions(tx: Tx, storeId: string): Promise<CountSessionListRow[]> {
+const IN_PROGRESS: readonly CountSessionStatus[] = ['open', 'counting', 'reviewing'];
+
+export interface CountSessionsPageFilter {
+  /** 'progress' = open, counting or reviewing (no date range: a count in progress is never hidden); 'finished' = every other status. */
+  group: 'progress' | 'finished';
+  /** counted_on range for 'finished', YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  page?: number;
+}
+
+/**
+ * T-737 S4: one page (50) of a store's count sessions, newest first, with room names and the lines counted so far. The finished ones take a
+ * counted_on range (count_sessions_store_counted_idx, 0343); the ones in progress are always all there (few, and one must never hide).
+ */
+export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSessionsPageFilter): Promise<Paged<CountSessionListRow>> {
+  const group = f.group === 'progress' ? inArray(countSessions.status, [...IN_PROGRESS]) : notInArray(countSessions.status, [...IN_PROGRESS]);
+  const where = and(
+    eq(countSessions.storeId, storeId),
+    group,
+    f.group === 'finished' && f.from ? gte(countSessions.countedOn, f.from) : undefined,
+    f.group === 'finished' && f.to ? lte(countSessions.countedOn, f.to) : undefined,
+  );
+  const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(countSessions).where(where);
+  const total = c?.n ?? 0;
+  const page = clampPage(f.page ?? 1, total);
   const sessions = await tx
     .select({
       id: countSessions.id,
@@ -170,9 +195,11 @@ export async function listCountSessions(tx: Tx, storeId: string): Promise<CountS
       openedAt: countSessions.openedAt,
     })
     .from(countSessions)
-    .where(eq(countSessions.storeId, storeId))
-    .orderBy(desc(countSessions.openedAt));
-  if (sessions.length === 0) return [];
+    .where(where)
+    .orderBy(desc(countSessions.countedOn), desc(countSessions.openedAt), desc(countSessions.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  if (sessions.length === 0) return { rows: [], total, page, pageSize: LIST_PAGE_SIZE };
 
   const ids = sessions.map((s) => s.id);
   const [locRows, lineCounts] = await Promise.all([
@@ -196,11 +223,12 @@ export async function listCountSessions(tx: Tx, storeId: string): Promise<CountS
   }
   const lineCountBySession = new Map(lineCounts.map((r) => [r.sessionId, r.n]));
 
-  return sessions.map((s) => ({
+  const rows = sessions.map((s) => ({
     ...s,
-    locations: (locBySession.get(s.id) ?? []).sort((a, b) => a.name.localeCompare(b.name)),
+    locations: (locBySession.get(s.id) ?? []).sort((x, y) => x.name.localeCompare(y.name)),
     lineCount: lineCountBySession.get(s.id) ?? 0,
   }));
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 export async function setCountSessionStatus(tx: Tx, id: string, status: CountSessionStatus): Promise<void> {

@@ -2073,6 +2073,13 @@
       "when": 1815535907084,
       "tag": "0341_t737_s3_receipts_org_issued_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1815708707084,
+      "tag": "0343_t737_s4_batch1_list_indexes",
+      "breakpoints": true
     }
   ]
 }

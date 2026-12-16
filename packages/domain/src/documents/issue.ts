@@ -12,7 +12,7 @@
  * edited in place (R7). The number is `DOC-YYYY-NNNN`, per organisation per year, allocated under an advisory lock.
  */
 import { authorize, can, type Actor } from '@shareat/auth';
-import { auditLogRepo, documentsRepo, storesRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, documentsRepo, storesRepo, type Paged, type Tx } from '@shareat/db';
 import type { DocumentLetterhead, SignatureSlot } from '@shareat/db/schema';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { DOCUMENT_REASON_RULES } from '../field-rules/documents';
@@ -330,6 +330,30 @@ export async function listIssuedDocuments(
     ...(filter.kindId ? { kindId: filter.kindId } : {}),
   });
   return rows.map(summarise);
+}
+
+/**
+ * T-737 S4: one page (50) of the documents list, in the database: store / kind, the issued-at range (`fromAt` inclusive, `toAt` exclusive) and the
+ * number lookup `q` (the document number starts with it). Same access scope as `listIssuedDocuments`.
+ */
+export async function listIssuedDocumentsPage(
+  tx: Tx,
+  actor: Actor,
+  filter: { storeId?: string; kindId?: string; fromAt?: Date; toAt?: Date; q?: string; page?: number } = {},
+): Promise<Paged<IssuedDocumentSummary>> {
+  if (filter.storeId) await authorize(tx, actor, 'view_documents', { storeId: filter.storeId });
+  const scope = await scopeOf(tx, actor, 'view_documents');
+  const found = await documentsRepo.listDocumentsPage(tx, actor.orgId, {
+    storeIds: scope.storeIds,
+    includeOrgWide: scope.includeOrgWide && !filter.storeId,
+    ...(filter.storeId ? { storeId: filter.storeId } : {}),
+    ...(filter.kindId ? { kindId: filter.kindId } : {}),
+    ...(filter.fromAt ? { fromAt: filter.fromAt } : {}),
+    ...(filter.toAt ? { toAt: filter.toAt } : {}),
+    ...(filter.q ? { q: filter.q } : {}),
+    ...(filter.page ? { page: filter.page } : {}),
+  });
+  return { ...found, rows: found.rows.map(summarise) };
 }
 
 /** One document with every version, each with its own signatures. */

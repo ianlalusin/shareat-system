@@ -78,3 +78,18 @@ export function listHref(path: string, params: Record<string, string | undefined
   const s = qs.toString();
   return s ? `${path}?${s}` : path;
 }
+
+/**
+ * The date range a dated list with a lookup box actually uses (T-737 S4). Opens on `month`; a lookup (`q`) finds a record from any month,
+ * unless the person narrowed the dates themselves: a form that still shows the default month is not "narrowed", so the range is dropped.
+ */
+export function lookupRange(p: Pick<ListParams, 'q' | 'from' | 'to' | 'rangeDefaulted'>, month: { from: string; to: string }): { from: string | undefined; to: string | undefined } {
+  const untouched = p.rangeDefaulted || (p.from === month.from && p.to === month.to);
+  return p.q && untouched ? { from: undefined, to: undefined } : { from: p.from, to: p.to };
+}
+
+/** A business-date range as instants: `fromAt` = the start of `from` (Manila), `toAt` = the start of the day AFTER `to` (so `to` is included). Manila is UTC+8, no daylight saving. */
+export function rangeInstants(range: { from: string | undefined; to: string | undefined }): { fromAt: Date | undefined; toAt: Date | undefined } {
+  const toAt = range.to ? new Date(new Date(`${range.to}T00:00:00+08:00`).getTime() + 86_400_000) : undefined;
+  return { fromAt: range.from ? new Date(`${range.from}T00:00:00+08:00`) : undefined, toAt };
+}
