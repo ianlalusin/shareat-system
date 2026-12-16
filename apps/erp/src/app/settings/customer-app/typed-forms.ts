@@ -9,6 +9,11 @@ export const DINER_STORE_SWITCH_EDIT = defineTypedForm({
   fields: ['enabled'],
 });
 
+export const DINER_REVIEW_LINK_EDIT = defineTypedForm({
+  form: 'dinerApp.reviewLink',
+  fields: ['url'],
+});
+
 export const DINER_BANNER_EDIT = defineTypedForm({
   form: 'dinerBanner.edit',
   fields: ['clickBehavior', 'linkUrl', 'sortOrder', 'active'],

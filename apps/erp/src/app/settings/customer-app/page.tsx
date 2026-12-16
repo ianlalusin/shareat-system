@@ -8,7 +8,8 @@ import { listStores, loadCustomerApp } from './lib';
 import { StoreSwitchSection } from './StoreSwitchSection';
 import { BannersSection } from './BannersSection';
 import { TableCodesSection } from './TableCodesSection';
-import { DINER_BANNER_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
+import { ReviewLinkSection } from './ReviewLinkSection';
+import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
 
 export const metadata = { title: 'Customer app — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -52,6 +53,7 @@ export default async function CustomerAppPage({ searchParams }: { searchParams: 
         banners={view.banners}
         typedOf={Object.fromEntries(view.banners.map((b) => [b.id, typedFor(sp, DINER_BANNER_EDIT, b.id, actor.personId)]))}
       />
+      <ReviewLinkSection storeId={storeId} view={view} typed={typedFor(sp, DINER_REVIEW_LINK_EDIT, storeId, actor.personId)} />
       <TableCodesSection storeId={storeId} codes={view.codes} />
     </Page>
   );

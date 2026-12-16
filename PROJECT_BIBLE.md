@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1891` 13. Decision log
-- `1892–1911` 14. Amendment protocol
-- `1912–1916` 15. Engineering standards — the industry practices this project follows
-  - `1917–1922` 15.1 Build order: walking skeleton first
-  - `1923–1934` 15.2 Golden-master testing — the most important practice here
-  - `1935–1943` 15.3 Strangler Fig, not big-bang cutover
-  - `1944–1948` 15.4 No dual-write
-  - `1949–1957` 15.5 Expand/contract migrations
-  - `1958–1966` 15.6 Observability from day zero, not later
-  - `1967–1971` 15.7 CI gates
-  - `1972–1976` 15.8 Backups and a tested restore
-  - `1977–1981` 15.9 Twelve-Factor config
-  - `1982–1989` 15.10 Append-only ledgers — but not event sourcing
-  - `1990–1994` 15.11 Defence in depth
-  - `1995–2023` 15.12 Skills are lenses, not assurance
-  - `2024–2030` 15.13 Reconciliation is a permanent feature
-- `2031–2035` 16. The accounting spine
-  - `2036–2067` 16.0 What we are actually fixing — the diagnosis
-  - `2068–2111` 16.1 The ten invariants — non-negotiable
-  - `2112–2126` 16.2 The oracle: how "correct" is tested
-  - `2127–2148` 16.3 The model — header + lines, not legs
-  - `2149–2168` 16.4 Deliberately simpler than ERPNext
-  - `2169–2238` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2239–2263` 16.6 What v1 already gets right — preserve the intent
-  - `2264–2285` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2286–2300` 16.8 What v1's accounting already gets right
-  - `2301–2344` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2345–2395` 16.10 Posting patterns — one canonical pattern per business event
-  - `2396–2428` 16.11 Inventory's accounting integration
+- `1350–1892` 13. Decision log
+- `1893–1912` 14. Amendment protocol
+- `1913–1917` 15. Engineering standards — the industry practices this project follows
+  - `1918–1923` 15.1 Build order: walking skeleton first
+  - `1924–1935` 15.2 Golden-master testing — the most important practice here
+  - `1936–1944` 15.3 Strangler Fig, not big-bang cutover
+  - `1945–1949` 15.4 No dual-write
+  - `1950–1958` 15.5 Expand/contract migrations
+  - `1959–1967` 15.6 Observability from day zero, not later
+  - `1968–1972` 15.7 CI gates
+  - `1973–1977` 15.8 Backups and a tested restore
+  - `1978–1982` 15.9 Twelve-Factor config
+  - `1983–1990` 15.10 Append-only ledgers — but not event sourcing
+  - `1991–1995` 15.11 Defence in depth
+  - `1996–2024` 15.12 Skills are lenses, not assurance
+  - `2025–2031` 15.13 Reconciliation is a permanent feature
+- `2032–2036` 16. The accounting spine
+  - `2037–2068` 16.0 What we are actually fixing — the diagnosis
+  - `2069–2112` 16.1 The ten invariants — non-negotiable
+  - `2113–2127` 16.2 The oracle: how "correct" is tested
+  - `2128–2149` 16.3 The model — header + lines, not legs
+  - `2150–2169` 16.4 Deliberately simpler than ERPNext
+  - `2170–2239` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2240–2264` 16.6 What v1 already gets right — preserve the intent
+  - `2265–2286` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2287–2301` 16.8 What v1's accounting already gets right
+  - `2302–2345` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2346–2396` 16.10 Posting patterns — one canonical pattern per business event
+  - `2397–2429` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1888,6 +1888,7 @@ just a patch.**
 | 555 | 2026-12-15 | **THE DINER'S LIVE MENU, WITH PHOTOS, FROM THE SAME PROJECTION POS USES (T-722, diner app C2, migration 0328).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/722-diner-live-menu.md). There is ONE menu: `loadStoreMenu` / `ProjectedStoreMenu`, filtered for a phone by `loadDinerMenu`. A seated diner is priced on the STORE channel (online prices are for delivery apps). Shown: `diner_orderable`, active, orderable on the store channel right now (a closed daypart or a withdrawn price hides the size), routed to a station, in ERP category order; a package is never listed on a phone (it is sold at the till); refills appear in a Refills section ONLY for a table sold a package, and only that package's. A size marked sold out today (`menu_sold_out`, judged by the POS's own `businessDateOf`) stays on the list greyed "Sold out" and cannot be added. Sizes and choice groups with their min and max are enforced on the phone; the server re-checks them in C3 and prices there (a phone price is display only). Photos are NEW: one optional photo per item in `menu_item_photos` (a pointer; the bytes stay in the file broker, purpose `menu_item_photo`, capability `manage_menu`, audited `menu_item.photo_set` / `menu_item.photo_removed`). The diner role gets SELECT on the menu catalogue, column-level on `menu_sold_out` (not who or why), `menu_item_photos` (not the file) and `pos_day_closes` (a date), plus a VIEW of the table's live package line, and the rule `pos.business_day_start_hour` through its one-key widening of the restrictive policy; NEVER anything on `stored_files` (staff face photos, T-659): a photo is signed server-side under the system principal for rows of `menu_item_photos` only, for 120 seconds, per request, behind the same cookie checks. The phone re-reads when the menu's content hash changes, polled every 30 seconds while the page is open and visible; no Firestore. | One source means a price or a sold-out change made on the POS or in the ERP is what a diner sees, never a second copy that can drift. The diner role stays a leaf that can read only what a menu needs, so a leaked table cookie exposes a menu and nothing else. | Yes - `menu_item_photos` is standing configuration (kept at cutover); the diner role's grants and the one-key policy widening are pinned by test; C3 (ordering) adds the server-side re-check and pricing. |
 | 556 | 2026-12-14 | **EVERY v1 SALES-DAY FIELD IS IN ONE OF FOUR CLASSES, AND ONLY MONEY v2 HAS NO PLACE FOR REFUSES A DAY (T-726, R1a, migration 0329).** T-725's live scan landed 3 of 756 v1 days because the sales_day kind refused every field with no home on the sales day, but most of those facts live on ANOTHER v2 record. Ian, 14 Dec 2026, reproduced from the spec: (1) **OWN** (the sales figures, tenders, channels incl. `salesChannelBreakdown.branch_sales`, the per-account online remittance): the kind lands it and a mismatch is a refusal. (2) **CHECKED BY another kind** (remittance, expense, AP payment, AR collection, cash request, advance, supplier return): the day is NOT refused; v1's value is saved in the link's new `v1_checks` jsonb and the match page compares it with v2's figure once that kind has landed; until then the cell is **amber "Waiting for <kind>"**, never red. (3) **KEPT** (adjustment history, opening budget, VAT labels, provenance): stays in the replay record; text facts go into the day's new `sales_days.note` (`reportNotes`, then `notes`, then "Flagged in v1: <reason> (<who>, <date>)", joined by a blank line, clipped at 1000 with an ellipsis; editable on the day's Edit through `editSalesDay`, same gate and audit, field rule max 1000, unverified days only). (4) **GAP** (`plus.voidCashRetained`, `plus.otherCollections`, `otherPayments`/`otherPaymentSales`/`otherPaymentBreakdown`, `remittanceDiscrepancyOnline`): refuse only when non-zero, as "no v2 home for <field> (₱x)", amounts kept on the refused link for the **Gaps tab** on `/replay` - the list Ian decides from. A field in no class refuses the day ("unknown v1 field"), including an unknown key inside `less`/`plus`. **The remittance kind (order 20, after sales_day):** v1 keeps its remittance ON the sales day, so the kind reads the same documents and lands one v2 remittance through `createRemittance` (the function the Remittance screen uses) as the replay actor: date of `remittedAt`, cashier cash account to the destination mapped through `v1_master_links` (new entity `money_account`; unmapped = refused), reference `remittanceRefNo`, FIFO allocation to the replayed day, variance compared with `remittanceDiscrepancyCash` (a v2 variance different from v1's refuses the day and rolls everything back; a v1 overage is declared on the line), charged to the mapped person only when v1 holds a non-voided shortage charge, else open. "Sales day not replayed yet" refuses a day whose sales_day link is not landed. A wipe reverses only remittances the replay actor made (`reverseRemittance`), before the sales day. **Known limit, surfaced not hidden:** the remittance domain only remits a VERIFIED day, and the replay does not verify days (verifying posts revenue and needs a second person), so until a verification step is decided the remittance kind lands only days verified in v2 and otherwise refuses with the domain's own sentence. Audit: `replay.remittance_landed` (catalogue 404 -> 405). Spec `docs/tasks/726-replay-r1a-sales-day-complete.md`. | The replay exists to find the real gaps, so a day is refused only for money v2 cannot hold; a fact another record owns is compared with that record, not refused, and waits (amber) until that kind is replayed | Yes (a wipe reverses the remittances and voids the days the replay made; migration 0329 only adds two nullable columns and widens one CHECK) |
 | 557 | 2026-12-16 | **THE DINER ORDERS ADD-ONS AND REFILLS FROM THE PHONE AS A REQUEST A SERVER CONFIRMS; BILLED AT CONFIRM (T-723, diner app C3, migration 0330).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/723-diner-orders.md). A diner NEVER writes a bill line: the phone sends a request (table `diner_order_requests`, role `shareat_diner`: INSERT and SELECT of its own rows only, by column grant and restrictive RLS on the participant). A server or cashier sees it under "From phones" and Confirms (the existing `addLines` / `requestRefill` price it from the menu, route it to the kitchen, audit it; the lines are billed AT confirm; line ids derive from the request id so a retried confirm writes nothing twice) or Declines with a reason the table reads. Who may confirm: whoever `addLines` / `requestRefill` already allow (`record_sale` or `request_pos_refill`), nothing stricter. The phone request id is its idempotency key (same id and content = the stored answer). Checked at request time as the diner role: table open, participant valid, store switch on, item orderable and not sold out, option min/max, the staff line and order caps (exported `LINE_QTY_MAX` / `LINES_PER_ORDER_MAX`, not a second copy), at most `customer.max_pending_requests` waiting (default 5). Refills copy v1 and are HARD for diners: package table only, that package only, a meat one at a time, sides up to `pos.refill_side_max`, and the store pacing (first serving, in the kitchen, cooldown: "Your next refill can be asked in N min."; staff stay advisory). Pacing is judged per TABLE (a line records no participant). A pending request expires after `customer.request_expiry_minutes` (default 15) and when the table closes. Decline reason is free text until a preset list exists. The phone shows Waiting for staff, Confirmed, Declined (reason) or Expired, polled every 5 s while visible. Every customer screen has short motion: 150 to 300 ms, transform and opacity only, none under prefers-reduced-motion (pinned by a test on the stylesheet). New audit actions `pos.diner_request_confirmed` / `pos.diner_request_declined`.| A diner is anonymous and untrusted, so the phone only asks; staff confirm, and the existing `addLines` / `requestRefill` do the pricing, kitchen routing and audit, so no new write path to a bill exists. | Yes - migration 0330 only adds a table, a view, grants and one trigger; a rollback drops them and nothing else reads them. |
+| 558 | 2026-12-16 | **DINER FEEDBACK IS ONE PER PHONE PER TABLE VISIT; LOW STARS ALERT THE MANAGER ON THE POS; HIGH STARS ARE OFFERED THE STORE'S GOOGLE REVIEW LINK (T-731, diner app C5, migration 0331).** | Ian, 15 Dec 2026: "for feedback make that per device not per session"; "add a nice animation to all customer facing ux". (1) `diner_feedback`: unique `(session_id, participant_id)` where the participant is set, so a table may send several reviews and each phone only one; a second send says "You already sent feedback for this visit. Thank you!". The row stores the participant id, never the device hash; the nightly purge NULLs the link. (2) Accepted while the table is open and for `customer.feedback_hours_after_close` (default 2) after it is paid or voided; the closing moment is read under the system principal (the diner role has no grant on receipts); a phone's pass also ends with its table code, so the real limit is the earlier of the two. (3) A rating at or under `customer.feedback_alert_max_stars` (default 2) is flagged `alert` at insert; the store's POS has a Feedback tab (badge, list, Acknowledge, audited `diner_feedback.alert_acknowledged`) behind the NEW capability `manage_diner_feedback` (store scope, super admin, admin and manager yes, staff no): the existing `manage_customer_app` is admin-only, and the manager on the floor is who the alert is for. (4) The Google link is offered at `customer.google_review_min_stars` (default 4) or more AND when the store has a link. DEVIATION from the spec: business rules hold non-negative numbers and are per company, so the link is not a rule; it is `pos_stores.google_review_url` (https only, 500 characters), set on Settings > Customer app, `manage_customer_app`, audited `diner_app.review_link_set`. The three stars and hours values ARE rules (Business rules > Customer app): no setting is hard-coded. (5) The ERP report is `/settings/customer-app/feedback` (`manage_customer_app`): store, dates (Manila day), stars, the average and count per star over the whole filter, a table and a CSV. (6) The diner role may INSERT only for a live participant of the very table the row names (a restrictive policy plus a composite FK) and read back only its own stars, never the words. (7) Motion kit for the customer app (`apps/customer/src/lib/motion.ts` + globals.css): sheet slide-up, star pop, success check, link fade-in; 150-300 ms, ease-out, transform and opacity only, all behind `prefers-reduced-motion: no-preference` (pinned by a test). Spec: `docs/tasks/731-diner-feedback.md`. | Yes - `diner_feedback` rows are kept, nothing is deleted; the Feedback tab, the report, the link and the three rules can each be switched off or changed without data loss. |
 
 ## 14. Amendment protocol
 

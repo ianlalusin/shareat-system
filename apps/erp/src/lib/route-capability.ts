@@ -46,6 +46,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/pos': 'record_sale',
   '/pos/kitchen': 'serve_pos_ticket',
   '/pos/refills': 'request_pos_refill',
+  '/pos/feedback': 'manage_diner_feedback', // T-731: the manager's low-star diner feedback alerts
 
   // T-587 S2: the two clock pages had no key, so every signed-in person (a cashier) saw them in the sidebar. Both loaders already authorize
   // `manage_attendance` at the store (`listTerminals`, `laneHealth`, `listQuarantine`), so that is the word; the writes keep their own words

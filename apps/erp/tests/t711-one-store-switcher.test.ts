@@ -59,6 +59,7 @@ const ALLOW_SELECT: Record<string, string> = {
   'app/reports/pos-reconciliation/page.tsx': 'report filter with an All stores choice',
   'app/reports/sales-rollup/page.tsx': 'report filter with an All stores choice',
   'app/sales-days/page.tsx': 'filter with an All stores choice',
+  'app/settings/customer-app/feedback/page.tsx': 'report filter with an All my stores choice (T-731)',
   'app/staff/hire/page.tsx': 'the store a new hire is employed at',
   'app/statutory-discounts/page.tsx': 'filter with an All stores choice',
   'components/dashboard/RangeForm.tsx': 'dashboard range with an All stores choice',

@@ -13,6 +13,7 @@ import { auditLogRepo, dinerBannersRepo, withSystemOrgPrincipal, type Tx } from 
 import { claimUpload, signFileRead } from '../files';
 import { uuidInput, wholeNumber } from '../pos/shared';
 import { gone, refuse } from '../shared/refusal';
+import { parseHttpsLink } from './links';
 
 const CAPABILITY = 'manage_customer_app' as const;
 
@@ -35,16 +36,9 @@ export function checkBannerClick(input: { clickBehavior: unknown; linkUrl?: unkn
   if (input.clickBehavior === 'close') return { clickBehavior: 'close', linkUrl: null };
   const raw = typeof input.linkUrl === 'string' ? input.linkUrl.trim() : '';
   if (raw === '') throw refuse('diner banner: link missing', 'Add the link a tap opens, or choose to close the banner instead.');
-  let ok = raw.length <= DINER_BANNER_LINK_MAX && /^https:\/\/[^\s]+$/.test(raw);
-  if (ok) {
-    try {
-      ok = new URL(raw).hostname !== '';
-    } catch {
-      ok = false;
-    }
-  }
-  if (!ok) throw refuse('diner banner: link is not https or too long', `The link must start with https:// and be at most ${DINER_BANNER_LINK_MAX} characters.`);
-  return { clickBehavior: 'link', linkUrl: raw };
+  const link = parseHttpsLink(raw);
+  if (link === null) throw refuse('diner banner: link is not https or too long', `The link must start with https:// and be at most ${DINER_BANNER_LINK_MAX} characters.`);
+  return { clickBehavior: 'link', linkUrl: link };
 }
 
 function sortOrderOf(raw: unknown): number {

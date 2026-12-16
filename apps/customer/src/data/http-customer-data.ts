@@ -5,7 +5,7 @@
  */
 import { money } from '@shareat/core/money';
 import type { CustomerData } from './customer-data';
-import type { MenuItem, MenuVariant, Order, OrderLine, OrderStatus, PromoBanner, Result, TableSession } from './types';
+import type { FeedbackOutcome, FeedbackState, MenuItem, MenuVariant, Order, OrderLine, OrderStatus, PromoBanner, Result, TableSession } from './types';
 
 export const NOT_AVAILABLE_YET = 'Not available yet.';
 const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
@@ -104,6 +104,17 @@ export function createHttpCustomerData(base: string): CustomerData {
     if (res.ok && json?.ok === true && key in json) return { ok: true, value: json[key] as T };
     return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
   }
+  async function sendFeedback(rating: number, text: string, name: string | undefined): Promise<Result<FeedbackOutcome>> {
+    let res: Response;
+    try {
+      res = await fetch(`${base}/api/diner/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ rating, suggestion: text, name }) });
+    } catch {
+      return { ok: false, reason: UNREACHABLE };
+    }
+    const json: { ok?: boolean; error?: string; outcome?: FeedbackOutcome } | null = await res.json().then((j: unknown) => j as { ok?: boolean; error?: string; outcome?: FeedbackOutcome }, () => null);
+    if (res.ok && json?.ok && json.outcome) return { ok: true, value: json.outcome };
+    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
+  }
   return {
     joinByPin: (pin) => post('/api/diner/join-code', { code: pin }),
     joinByQr: (qrToken) => post('/api/diner/join-qr', { token: qrToken }),
@@ -119,7 +130,9 @@ export function createHttpCustomerData(base: string): CustomerData {
       ),
     getOrders: () => call<Order[]>('GET', '/api/diner/requests', null, (j) => (Array.isArray(j.requests) ? (j.requests as WireRequest[]).map(orderFromWire) : null)),
     getBill: () => na(),
-    submitFeedback: () => na(),
+    // The table and the phone come from the signed cookie the server set, never from these arguments.
+    submitFeedback: (_sessionId, _participantId, rating, text, name) => sendFeedback(rating, text, name),
+    getFeedbackState: () => get<FeedbackState>(`${base}/api/diner/feedback`, 'state'),
     requestSignUpCode: () => na(),
     signUp: () => na(),
     signIn: () => na(),

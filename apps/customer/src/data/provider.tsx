@@ -180,7 +180,9 @@ export function CustomerProvider({ children, data: injected }: { children: React
       placeOrder: (id, lines, rid) => guard(id, () => source.placeOrder(id, lines, rid)),
       getOrders: (id) => guard(id, () => source.getOrders(id)),
       getBill: (id) => guard(id, () => source.getBill(id)),
-      submitFeedback: (id, pid, rating, text) => guard(id, () => source.submitFeedback(id, pid, rating, text)),
+      // Unguarded on purpose (like banners): a feedback that cannot be sent must never drop the table session.
+      submitFeedback: (id, pid, rating, text, name) => source.submitFeedback(id, pid, rating, text, name),
+      getFeedbackState: (id, pid) => source.getFeedbackState(id, pid),
       requestSignUpCode: (phone) => source.requestSignUpCode(phone),
       signUp: (input) => source.signUp(input),
       signIn: (phone, password) => source.signIn(phone, password),

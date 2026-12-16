@@ -4,7 +4,7 @@
  */
 import { RefusalError, refuse } from '../shared/refusal';
 
-export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_OLD_QR', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT', 'DINER_ORDER_REFUSED', 'DINER_REQUEST_CHANGED'] as const;
+export const DINER_REFUSAL_CODES = ['DINER_NO_MATCH', 'DINER_ENDED', 'DINER_OLD_QR', 'DINER_TOO_MANY', 'DINER_FULL', 'DINER_OFF', 'DINER_BAD_INPUT', 'DINER_ORDER_REFUSED', 'DINER_REQUEST_CHANGED', 'DINER_FEEDBACK_SENT', 'DINER_FEEDBACK_CLOSED', 'DINER_FEEDBACK_BAD'] as const;
 export type DinerRefusalCode = (typeof DINER_REFUSAL_CODES)[number];
 
 export class DinerRefusal extends RefusalError {
@@ -27,6 +27,10 @@ export const DINER_SENTENCES: Record<DinerRefusalCode, string> = {
   // T-723: an order a phone sent was refused; the sentence is the rule that stopped it (see dinerOrderRefusal), this is only the fallback.
   DINER_ORDER_REFUSED: 'That order cannot be sent right now. Ask your server.',
   DINER_REQUEST_CHANGED: 'That order was already sent with different items. Start a new order.',
+  // T-731: feedback. The BAD sentence is the default; the feedback module passes its own for each field.
+  DINER_FEEDBACK_SENT: 'You already sent feedback for this visit. Thank you!',
+  DINER_FEEDBACK_CLOSED: 'This visit has ended.',
+  DINER_FEEDBACK_BAD: 'Please choose 1 to 5 stars.',
 };
 
 /** T-723: a phone's order refused by a rule, in the rule's own plain sentence (an item sold out, a refill too soon, too many waiting). `detail` goes to the log only. */

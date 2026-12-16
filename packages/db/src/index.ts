@@ -391,6 +391,7 @@ export * as lobbyRepo from './repo/lobby';
 export * as dinerJoinRepo from './repo/diner-join';
 export * as dinerMenuRepo from './repo/diner-menu';
 export * as dinerBannersRepo from './repo/diner-banners';
+export * as dinerFeedbackRepo from './repo/diner-feedback';
 // T-729 - one-time promo and complaint vouchers: the only place their SQL is written.
 export * as vouchersRepo from './repo/vouchers';
 export * as dinerOrdersRepo from './repo/diner-orders';

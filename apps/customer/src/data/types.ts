@@ -123,6 +123,13 @@ export interface FeedbackOutcome {
   googleReviewUrl: string | null;
 }
 
+/** T-731: has THIS phone already sent feedback for the visit (the screen shows the thank-you again after a reload). */
+export interface FeedbackState {
+  sent: boolean;
+  rating: number | null;
+  outcome: FeedbackOutcome | null;
+}
+
 export interface SignUpInput {
   name: string;
   phone: string;

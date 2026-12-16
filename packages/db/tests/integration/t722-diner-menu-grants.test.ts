@@ -51,7 +51,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     const writes = await sql<{ t: string; p: string }[]>`
       select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'
       union select table_name, privilege_type from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'`;
-    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']); // diner_order_requests: T-723 (0330)
+    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']); // diner_order_requests: T-723 (0330); diner_feedback: T-731 (0331)
   });
 
   it('stores.timezone and the three pos_day_closes columns are granted; the business-day hour is a RULE row the role may read (one key) [kills: widened policy]', async () => {

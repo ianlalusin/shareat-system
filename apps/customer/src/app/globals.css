@@ -119,3 +119,62 @@
     animation: motion-pop 250ms ease-out both;
   }
 }
+
+/*
+ * T-731 - the motion kit (src/lib/motion.ts). Every rule is inside the reduced-motion gate, 150-300 ms, ease-out, transform and opacity only.
+ * (The sheet-up class below plays the keyframe motion-card-up: T-723 already owns the keyframe name motion-sheet-up, for its full-height sheet.)
+ * A phone that asks for less motion gets the finished state with no animation: the classes simply do nothing there.
+ */
+@keyframes motion-star-pop {
+  0% {
+    transform: scale(0.8);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes motion-card-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes motion-check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .motion-star-pop {
+    animation: motion-star-pop 180ms ease-out both;
+  }
+  .motion-sheet-up {
+    animation: motion-card-up 280ms ease-out both;
+  }
+  .motion-check-pop {
+    animation: motion-check-pop 260ms ease-out 120ms both;
+  }
+  .motion-fade-in {
+    animation: motion-fade-in 300ms ease-out 400ms both;
+  }
+}

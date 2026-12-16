@@ -82,6 +82,8 @@ export const dinerParticipants = pgTable(
     unique('diner_participants_org_id_id_unique').on(t.orgId, t.id),
     uniqueIndex('diner_participants_live_device_key').on(t.sessionId, t.deviceHash).where(sql`${t.revokedAt} is null`),
     index('diner_participants_session_idx').on(t.sessionId),
+    // T-731 (migration 0331): lets diner_feedback carry a same-session composite FK to the participant.
+    unique('diner_participants_session_id_id_unique').on(t.sessionId, t.id),
     check('diner_participants_version_check', sql`${t.joinVersion} >= 1`),
     check('diner_participants_purge_shape_check', sql`${t.purgedAt} is null or (${t.deviceHash} is null and ${t.ipHash} is null)`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'diner_participants_store_id_same_org_fk' }).onDelete('restrict'),

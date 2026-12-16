@@ -175,6 +175,7 @@ export * from './daily-reviews';
 export * from './diner-join';
 export * from './vouchers';
 export * from './diner-banners';
+export * from './diner-feedback';
 export * from './diner-orders';
 // T-725 R0 - the v1 replay harness's runs and links (migration 0322).
 export * from './v1-replay';
