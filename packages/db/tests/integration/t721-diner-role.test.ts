@@ -42,18 +42,21 @@ describe('T-721 shareat_diner', () => {
     // column_privileges also lists the columns a TABLE-level grant covers, so the table-level grants are pinned separately below.
     const tables = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     // T-722 (migration 0328) added the menu catalogue and one view, pinned in t722-diner-menu-grants.test.ts; T-721's own grants are pinned here.
-    expect(tables.filter((r) => !T722_TABLES.has(r.t)).map((r) => `${r.t}:${r.p}`)).toEqual(['diner_join_codes:SELECT', 'diner_participants:INSERT', 'diner_participants:SELECT']);
+    // T-734 (migration 0336) added the loyalty member surface (loyalty_* , persons, person_identities, audit_log), pinned in t734-diner-member.test.ts.
+    const t734 = (t: string) => t.startsWith('loyalty_') || t === 'persons' || t === 'person_identities' || t === 'audit_log';
+    expect(tables.filter((r) => !T722_TABLES.has(r.t) && !t734(r.t)).map((r) => `${r.t}:${r.p}`)).toEqual(['diner_join_codes:SELECT', 'diner_participants:INSERT', 'diner_participants:SELECT']);
     expect(got['stores:SELECT']).toEqual(['code', 'id', 'name', 'org_id', 'timezone']); // timezone: T-722
     expect(got['pos_stores:SELECT']).toEqual(['diner_app_enabled', 'id', 'mode', 'org_id', 'store_id']); // T-727: the store's own diner switch
     expect(got['table_sessions:SELECT']).toEqual(['heads_cashier', 'heads_server', 'id', 'mode', 'org_id', 'stand_id', 'status', 'store_id']);
     expect(got['pos_stands:SELECT']).toEqual(['id', 'name', 'number', 'org_id', 'store_id']);
     expect(got['business_rule_values:SELECT']).toEqual(['created_at', 'effective_from', 'id', 'key', 'org_id', 'value']);
     expect(got['diner_participants:UPDATE']).toEqual(['ip_hash']);
-    expect(Object.keys(got).filter((k) => k.endsWith(':INSERT') || k.endsWith(':UPDATE')).sort()).toEqual(['diner_participants:INSERT', 'diner_participants:UPDATE']);
-    expect(Object.keys(got).filter((k) => k.endsWith(':DELETE') || k.endsWith(':TRUNCATE'))).toEqual([]);
+    expect(Object.keys(got).filter((k) => (k.endsWith(':INSERT') || k.endsWith(':UPDATE')) && !t734(k.split(':')[0]!)).sort()).toEqual(['diner_participants:INSERT', 'diner_participants:UPDATE']);
+    expect(Object.keys(got).filter((k) => (k.endsWith(':DELETE') || k.endsWith(':TRUNCATE')) && !t734(k.split(':')[0]!))).toEqual([]);
     const touched = new Set(cols.map((r) => r.t));
     for (const t of ['stored_files', 'table_session_lines']) expect(touched.has(t), t).toBe(false); // T-722 gave the role a view and menu tables, never these
-    for (const forbidden of ['table_session_lines', 'persons', 'audit_log', 'pos_sales_receipts', 'journal_entries']) expect(touched.has(forbidden), forbidden).toBe(false);
+    for (const forbidden of ['table_session_lines', 'pos_sales_receipts', 'journal_entries']) // persons and audit_log: T-734's narrow column grants, pinned in t734-diner-member.test.ts
+      expect(touched.has(forbidden), forbidden).toBe(false);
   });
 
   it('shareat_app may SET the role (production login) but does not inherit it [kills: wrong direction / inherit]', async () => {

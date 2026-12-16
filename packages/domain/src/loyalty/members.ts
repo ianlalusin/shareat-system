@@ -8,7 +8,7 @@
 import { createHmac, randomInt } from 'node:crypto';
 import { authorize, hashPin, verifyPin, type Actor } from '@shareat/auth';
 import { env } from '@shareat/core/env';
-import { auditLogRepo, loyaltyRepo, personsRepo, type Tx } from '@shareat/db';
+import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { maskPhone, normalizePhone } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
@@ -81,14 +81,14 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   }
   if (await loyaltyRepo.phoneIdentityTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
 
-  const person = await personsRepo.insertPerson(tx, { orgId: who.orgId, displayName: name });
-  await loyaltyRepo.insertPhoneIdentity(tx, person.id, phone);
+  const personId = await loyaltyRepo.insertMemberPerson(tx, who.orgId, name);
+  await loyaltyRepo.insertPhoneIdentity(tx, personId, phone);
   const memberId = await loyaltyRepo.insertMember(tx, {
-    orgId: who.orgId, personId: person.id, displayName: name, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday,
+    orgId: who.orgId, personId, displayName: name, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday,
     consentedAt: new Date(), consentVersion: input.consentVersion.trim(), source: 'app',
   });
   await loyaltyRepo.saveLogin(tx, { orgId: who.orgId, memberId, passwordHash: hash, mustChange: false });
-  await auditLogRepo.append(tx, who.orgId, { actorPersonId: person.id,
+  await auditLogRepo.append(tx, who.orgId, { actorPersonId: personId,
  action: 'loyalty.member_signed_up',
  storeId: null, entityId: memberId, before: null, after: { claimed: false, source: 'app' }, source: 'customer' });
   return { memberId, claimed: false };

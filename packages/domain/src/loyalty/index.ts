@@ -9,5 +9,7 @@ export { lookupMembersForCashier, linkCardByCashier, linkCardByDiner, createRede
 export type { MemberHit, CreatedCode, AppliedCode } from './redeem';
 export { finalizeLoyaltyForSale, releaseLoyaltyForVoidedSession, reverseLoyaltyForRefund } from './settle';
 export type { SettledSale, ReversedSale } from './settle';
+export { LOYALTY_CONSENT, loadMemberCard } from './diner';
+export type { CardCode, CardRewardView, MemberCard } from './diner';
 export { loadLoyaltyAdmin, saveLoyaltyReward, setLoyaltyStoreSwitch } from './admin';
 export type { LoyaltyAdminView, RewardView, SaveRewardInput } from './admin';

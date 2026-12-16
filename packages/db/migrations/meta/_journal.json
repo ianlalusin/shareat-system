@@ -2003,6 +2003,13 @@
       "when": 1814844707084,
       "tag": "0333_t734_loyalty",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1815103907084,
+      "tag": "0336_t734_diner_member_grants",
+      "breakpoints": true
     }
   ]
 }

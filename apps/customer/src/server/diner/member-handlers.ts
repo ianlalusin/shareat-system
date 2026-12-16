@@ -1,0 +1,190 @@
+import 'server-only';
+import { DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signUpMember } from '@shareat/domain';
+import { withDinerMemberPrincipal, withDinerPrincipal } from '@shareat/db';
+import { logger } from '@shareat/core/logger';
+import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
+import { addressBucket, createFixedWindowLimiter } from '../lobby/rate-limit';
+import { clientIp, hmacHex, isUuid } from '../lobby/secrets';
+import { memberClearCookie, memberSetCookie, readMemberPass, readSessionPass } from './cookies';
+import { readDinerConfig, type DinerConfig } from './config';
+import { COUNTER, STATUS } from './handlers';
+
+/**
+ * T-734 S3 - the loyalty MEMBER routes of the diner app (`/api/diner/member/*`) as thin glue. Every rule (the password, the lockout, the points, the hold, the one-card-per-table rule)
+ * is in packages/domain/src/loyalty; this file only reads the capped body, turns the address into a keyed hash, runs the domain call as the NOLOGIN role `shareat_diner` inside
+ * `withDinerMemberPrincipal` (migration 0336: the database itself limits every read and write to the signed-in member), and answers a refusal with its one plain sentence.
+ * The member is identified by the signed `diner_member` cookie; the TABLE (and so the store) only ever comes from the signed table pass + the database check, never from the body.
+ * No reply, log line or audit row carries a phone, a password or a code (the code is returned to its owner in the card only).
+ */
+type Route = 'consent' | 'sign-up' | 'sign-in' | 'sign-out' | 'card' | 'code' | 'code-cancel' | 'link';
+
+const SIGN_IN_FIRST = 'Please sign in to your card first.';
+const JOIN_FIRST = 'Join your table first (Ordering page), then use your card here.';
+const BAD = 'Please check what you typed and try again.';
+const TOO_MANY_SIGNUPS = 'Too many new cards from this connection. Please try again in an hour, or ask your server.';
+
+/** Sign-ups per client address: 10 an hour. In memory (one customer process), like the join limiter. Sign-in is limited by the domain, per phone AND per address, from Business rules. */
+let signUps = createFixedWindowLimiter({ limit: 10, windowMs: 3_600_000, maxKeys: 20_000, now: Date.now });
+export function resetSignUpLimiterForTests(now: () => number = Date.now): void {
+  signUps = createFixedWindowLimiter({ limit: 10, windowMs: 3_600_000, maxKeys: 20_000, now });
+}
+
+function status(err: RefusalError): number {
+  if (/sign-in paused/.test(err.message)) return 429;
+  if (/phone already|phone belongs|already has a card/.test(err.message)) return 409;
+  return 409;
+}
+
+async function guarded(route: Route, run: () => Promise<Response>): Promise<Response> {
+  let res: Response;
+  try {
+    res = await run();
+  } catch (err) {
+    if (err instanceof BodyTooLarge) res = fail(413, SENTENCES.tooLarge);
+    else if (err instanceof RefusalError) res = fail(status(err), err.userMessage);
+    else if (err instanceof DinerRefusal) res = fail(STATUS[err.code], err.userMessage);
+    else {
+      logger.error({ route, errorName: err instanceof Error ? err.name : 'non-error' }, 'diner member unexpected failure');
+      res = fail(500, COUNTER);
+    }
+  }
+  logger[res.status >= 500 ? 'error' : 'info']({ route, status: res.status }, 'diner member reply');
+  return res;
+}
+
+function withCookie(res: Response, cookie: string): Response {
+  res.headers.append('set-cookie', cookie);
+  return res;
+}
+
+const text = (v: unknown, max: number): string => (typeof v === 'string' ? v.slice(0, max) : '');
+
+/** The signed-in member of this request, or null (no cookie, a forged one, an expired one). */
+function memberOf(req: Request, cfg: DinerConfig): string | null {
+  const pass = readMemberPass(req, cfg.secret, Math.floor(Date.now() / 1000));
+  return pass && isUuid(pass.memberId) ? pass.memberId : null;
+}
+
+/** The table this phone joined, from the signed pass AND the database; null when there is none or it ended (the card still works without a table). */
+async function tableOf(req: Request, cfg: DinerConfig): Promise<{ sessionId: string; storeId: string } | null> {
+  const pass = readSessionPass(req, cfg.secret, Math.floor(Date.now() / 1000));
+  if (!pass) return null;
+  try {
+    const at = await withDinerPrincipal(cfg.orgId, (tx) => checkDinerParticipant(tx, { orgId: cfg.orgId, sessionId: pass.sessionId, participantId: pass.participantId, version: pass.version }));
+    return { sessionId: pass.sessionId, storeId: at.storeId };
+  } catch (err) {
+    if (err instanceof DinerRefusal) return null;
+    throw err;
+  }
+}
+
+/** `GET /api/diner/member/consent`: the privacy notice and its version, so the sign-up screen shows exactly the words the server will record. */
+export async function handleMemberConsent(): Promise<Response> {
+  return guarded('consent', async () => json(200, { ok: true, version: LOYALTY_CONSENT.version, text: LOYALTY_CONSENT.text }));
+}
+
+export async function handleMemberSignUp(req: Request): Promise<Response> {
+  return guarded('sign-up', async () => {
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const ip = clientIp(req);
+    if (!ip) return fail(503, COUNTER);
+    const body = await readJsonObject(req);
+    if (!body) return fail(400, BAD);
+    const ipKey = hmacHex(cfg.secret, `loyalty-ip:${addressBucket(ip)}`);
+    if (!signUps.hit(ipKey)) return fail(429, TOO_MANY_SIGNUPS);
+    if (body.consent !== true) return fail(400, LOYALTY_SENTENCES.CONSENT);
+    if (body.consentVersion !== LOYALTY_CONSENT.version) return fail(409, 'The privacy notice has changed. Please read it again, then tick the box.');
+    const done = await withDinerMemberPrincipal(cfg.orgId, { mode: 'auth' }, (tx) =>
+      signUpMember(tx, { orgId: cfg.orgId, ipHash: ipKey }, {
+        phone: text(body.phone, 40), name: text(body.name, 200), password: text(body.password, 200), email: text(body.email, 200), address: null,
+        birthday: text(body.birthday, 10), consentAccepted: true, consentVersion: LOYALTY_CONSENT.version,
+      }),
+    );
+    return withCookie(json(200, { ok: true }), memberSetCookie(done.memberId, cfg.secret, Math.floor(Date.now() / 1000)));
+  });
+}
+
+export async function handleMemberSignIn(req: Request): Promise<Response> {
+  return guarded('sign-in', async () => {
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const ip = clientIp(req);
+    if (!ip) return fail(503, COUNTER);
+    const body = await readJsonObject(req);
+    if (!body) return fail(400, BAD);
+    const ipKey = hmacHex(cfg.secret, `loyalty-ip:${addressBucket(ip)}`);
+    const r = await withDinerMemberPrincipal(cfg.orgId, { mode: 'auth' }, (tx) => signInMember(tx, { orgId: cfg.orgId, ipHash: ipKey }, { phone: text(body.phone, 40), password: text(body.password, 200) }));
+    if (!r.ok) return fail(401, r.sentence);
+    return withCookie(json(200, { ok: true, mustChange: r.mustChange }), memberSetCookie(r.memberId, cfg.secret, Math.floor(Date.now() / 1000)));
+  });
+}
+
+export async function handleMemberSignOut(): Promise<Response> {
+  return guarded('sign-out', async () => withCookie(json(200, { ok: true }), memberClearCookie()));
+}
+
+/** `GET /api/diner/member/card`: balance, held, history, live codes, and (when the phone has joined a table) the rewards of that table's store and the card's state on that table. */
+export async function handleMemberCard(req: Request): Promise<Response> {
+  return guarded('card', async () => {
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const memberId = memberOf(req, cfg);
+    if (!memberId) return fail(401, SIGN_IN_FIRST);
+    const at = await tableOf(req, cfg);
+    try {
+      const card = await withDinerMemberPrincipal(cfg.orgId, { memberId, ...(at ? { sessionId: at.sessionId } : {}) }, (tx) => loadMemberCard(tx, { orgId: cfg.orgId, memberId }, at));
+      return json(200, { ok: true, card });
+    } catch (err) {
+      if (err instanceof RefusalError && /missing member/.test(err.message)) return withCookie(fail(401, SIGN_IN_FIRST), memberClearCookie());
+      throw err;
+    }
+  });
+}
+
+/** Every member write: the member from the cookie, the table from the signed pass + the database. Both are required (the card is used AT a table). */
+async function atTable(req: Request, run: (a: { cfg: DinerConfig; memberId: string; table: { sessionId: string; storeId: string }; body: Record<string, unknown> }) => Promise<Response>): Promise<Response> {
+  const cfg = readDinerConfig();
+  if (!cfg) return fail(503, COUNTER);
+  const memberId = memberOf(req, cfg);
+  if (!memberId) return fail(401, SIGN_IN_FIRST);
+  const body = (await readJsonObject(req)) ?? {};
+  const table = await tableOf(req, cfg);
+  if (!table) return fail(STATUS.DINER_ENDED, JOIN_FIRST);
+  return run({ cfg, memberId, table, body });
+}
+
+/** "Use my card at this table". */
+export async function handleMemberLink(req: Request): Promise<Response> {
+  return guarded('link', () =>
+    atTable(req, async ({ cfg, memberId, table }) => {
+      await withDinerMemberPrincipal(cfg.orgId, { memberId, sessionId: table.sessionId }, (tx) => linkCardByDiner(tx, { orgId: cfg.orgId, memberId }, { storeId: table.storeId, sessionId: table.sessionId }));
+      return json(200, { ok: true });
+    }),
+  );
+}
+
+/** "Get code": holds the points. The store is the table's store, never from the body. */
+export async function handleMemberCode(req: Request): Promise<Response> {
+  return guarded('code', () =>
+    atTable(req, async ({ cfg, memberId, table, body }) => {
+      if (!isUuid(body.rewardId)) return fail(400, BAD);
+      const made = await withDinerMemberPrincipal(cfg.orgId, { memberId, sessionId: table.sessionId }, (tx) => createRedemptionCode(tx, { orgId: cfg.orgId, memberId }, { storeId: table.storeId, sessionId: table.sessionId, rewardId: body.rewardId as string }));
+      return json(200, { ok: true, code: made.code, expiresAt: made.expiresAt.toISOString(), rewardName: made.rewardName, pointsCost: made.pointsCost, redemptionId: made.redemptionId });
+    }),
+  );
+}
+
+/** "Cancel code": the held points are free again. Needs the member only (a code can be cancelled after the table closed). */
+export async function handleMemberCodeCancel(req: Request): Promise<Response> {
+  return guarded('code-cancel', async () => {
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const memberId = memberOf(req, cfg);
+    if (!memberId) return fail(401, SIGN_IN_FIRST);
+    const body = await readJsonObject(req);
+    if (!body || !isUuid(body.redemptionId)) return fail(400, BAD);
+    await withDinerMemberPrincipal(cfg.orgId, { memberId }, (tx) => cancelRedemptionCode(tx, { orgId: cfg.orgId, memberId }, { redemptionId: body.redemptionId as string }));
+    return json(200, { ok: true });
+  });
+}

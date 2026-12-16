@@ -84,6 +84,12 @@ export async function getMember(tx: Tx, orgId: string, id: string, lock = false)
   return r ? memberOf(r) : undefined;
 }
 
+/** The person behind a member: name only (the diner role may write and read back exactly org + name + id on `persons`, migration 0336). Kind and status take their column defaults. */
+export async function insertMemberPerson(tx: Tx, orgId: string, displayName: string): Promise<string> {
+  const [r] = rowsOf(await tx.execute(sql`insert into persons (org_id, display_name) values (${orgId}, ${displayName}) returning id`));
+  return String(r!.id);
+}
+
 export async function insertPhoneIdentity(tx: Tx, personId: string, phone: string): Promise<void> {
   await tx.execute(sql`insert into person_identities (person_id, kind, value, is_verified) values (${personId}, 'phone', ${phone}, false)`);
 }
@@ -269,12 +275,15 @@ const rewardOf = (r: Row): RewardRow => ({
   updatedAt: d(r.updated_at),
 });
 
+/** Explicit columns: the diner role may not read `created_by` (a staff id), so no query here is `select *`. */
+const REWARD_COLS = sql`id, org_id, name, description, points_cost, kind, value, active, sort_order, image_file_id, max_per_visit, max_claims_per_store, created_at, updated_at`;
+
 export async function listRewards(tx: Tx, orgId: string): Promise<RewardRow[]> {
-  return rowsOf(await tx.execute(sql`select * from loyalty_rewards where org_id = ${orgId} order by active desc, sort_order, points_cost, created_at, id`)).map(rewardOf);
+  return rowsOf(await tx.execute(sql`select ${REWARD_COLS} from loyalty_rewards where org_id = ${orgId} order by active desc, sort_order, points_cost, created_at, id`)).map(rewardOf);
 }
 
 export async function getReward(tx: Tx, orgId: string, id: string, lock = false): Promise<RewardRow | undefined> {
-  const [r] = rowsOf(await tx.execute(sql`select * from loyalty_rewards where org_id = ${orgId} and id = ${id} ${lock ? sql`for update` : sql``}`));
+  const [r] = rowsOf(await tx.execute(sql`select ${REWARD_COLS} from loyalty_rewards where org_id = ${orgId} and id = ${id} ${lock ? sql`for update` : sql``}`));
   return r ? rewardOf(r) : undefined;
 }
 
@@ -383,6 +392,14 @@ const ledgerOf = (r: Row): LedgerRow => ({
   actorPersonId: sn(r.actor_person_id),
   createdAt: d(r.created_at),
 });
+
+/** The member's own history as the diner role may read it: no actor, no replay link (migration 0336). */
+export async function ledgerOfMemberForDiner(tx: Tx, orgId: string, memberId: string, limit: number): Promise<LedgerRow[]> {
+  return rowsOf(
+    await tx.execute(sql`select id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, created_at from loyalty_ledger
+      where org_id = ${orgId} and member_id = ${memberId} order by created_at desc, id desc limit ${limit}`),
+  ).map(ledgerOf);
+}
 
 export interface NewLedgerRow {
   readonly orgId: string;
@@ -534,7 +551,7 @@ export async function countForVisit(tx: Tx, orgId: string, memberId: string, rew
 /** Applied (paid or not) plus live-held codes of one reward at one store: the per-store cap count. */
 export async function countForStore(tx: Tx, orgId: string, rewardId: string, storeId: string): Promise<number> {
   const [r] = rowsOf(
-    await tx.execute(sql`select count(*) as n from loyalty_redemptions where org_id = ${orgId} and reward_id = ${rewardId} and store_id = ${storeId}
+    await tx.execute(sql`select count(*) as n from loyalty_reward_claims where org_id = ${orgId} and reward_id = ${rewardId} and store_id = ${storeId}
       and ((status = 'held' and expires_at > now()) or status = 'applied')`),
   );
   return Number(r!.n);
