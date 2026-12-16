@@ -93,7 +93,7 @@ const expense = (id: string, amount: number, over: Record<string, unknown> = {})
 });
 const payment = (id: string, amount: number, allocations: { apId: string; amountApplied: number }[], over: Record<string, unknown> = {}): V1Doc => ({
   path: `stores/V1LIPA/suppliers/SUP-A/payments/${id}`,
-  data: { dayKey: '2026-12-06', amount, allocations, ...over },
+  data: { dayKey: '2026-12-06', amount, allocations, method: 'cash', ...over },
 });
 const lister = (docs: V1Doc[]) => ({
   list: async () => [],
@@ -257,21 +257,23 @@ describe('T-732 S3 C - refusals and waits', () => {
 });
 
 describe('T-732 S3 audit fixes - method, dates, sub-centavo, duplicate allocation', () => {
-  it('a non-cash v1 method without a linked account is refused (never the till); cash, a linked account and no method land', async () => {
+  it('a non-cash v1 method without a linked account is refused (never the till); cash and a linked account land; a missing or empty method with no account is refused (never cash)', async () => {
     const w = await world();
     const alloc = (id: string) => [{ apId: id, amountApplied: 100 }];
     await landWith(w, [
-      expense('E1', 100), expense('E2', 100), expense('E3', 100), expense('E4', 100), expense('E5', 100),
+      expense('E1', 100), expense('E2', 100), expense('E3', 100), expense('E4', 100), expense('E5', 100), expense('E6', 100),
       payment('PO', 100, alloc('E1'), { method: 'online', dayKey: '2026-12-06' }),
       payment('PB', 100, alloc('E2'), { method: 'Bank', dayKey: '2026-12-07' }),
       payment('PC', 100, alloc('E3'), { method: 'cash', dayKey: '2026-12-08' }),
       payment('PL', 100, alloc('E4'), { method: 'online', accountId: 'SAFE-B', dayKey: '2026-12-09' }),
-      payment('PN', 100, alloc('E5'), { dayKey: '2026-12-10' }),
+      payment('PN', 100, alloc('E5'), { dayKey: '2026-12-10', method: undefined }),
+      payment('PE', 100, alloc('E6'), { dayKey: '2026-12-11', method: '  ' }),
     ]);
     expect((await payLink(w, 'PO'))).toMatchObject({ state: 'refused', reason: 'payment method online has no linked v2 account' });
     expect((await payLink(w, 'PB'))).toMatchObject({ state: 'refused', reason: 'payment method Bank has no linked v2 account' });
-    for (const id of ['PC', 'PL', 'PN']) expect((await payLink(w, id))!.state, id).toBe('landed');
-    expect(await count('ap_payments', w)).toBe(3);
+    for (const id of ['PC', 'PL']) expect((await payLink(w, id))!.state, id).toBe('landed');
+    for (const id of ['PN', 'PE']) expect(await payLink(w, id), id).toMatchObject({ state: 'refused', reason: 'the v1 payment has no method and no account' });
+    expect(await count('ap_payments', w)).toBe(2);
   });
 
   it('a date type that is not text (expense dayKey, or the paymentsIndex group) refuses the run; a reader that cannot sample refuses too', async () => {
@@ -367,6 +369,23 @@ describe('T-732 S3 D - wipe', () => {
     expect((await payRow(pm)).status).toBe('posted');
     expect((await payRow(pt)).status).toBe('posted');
     expect(await sql`select 1 from v1_replay_links where org_id = ${w.orgId} and kind = 'supplier_payment'`).toHaveLength(2);
+  });
+
+  it("is blocked for a payment a person voided in v2: the link is kept and a re-run does not land a fresh one", async () => {
+    const w = await world();
+    const docs = [expense('E1', 500), payment('P1', 500, [{ apId: 'E1', amountApplied: 500 }])];
+    await landWith(w, docs);
+    const id = (await payLink(w, 'P1'))!.v2_id!;
+    await sql`alter table ap_payments disable trigger user`;
+    await sql`update ap_payments set status = 'voided', voided_by = ${w.managerId}, voided_at = now(), void_reason = 'wrong supplier' where id = ${id}`;
+    await sql`alter table ap_payments enable trigger user`;
+    const r = await wipeReplay(input(w, ['supplier_payment']), ports([]));
+    expect(r.counts.wiped).toBe(0);
+    expect(r.counts.errorNotes.join('|')).toMatch(/a person voided this payment in v2; the replay will not re-land it/);
+    expect(await payLink(w, 'P1')).toMatchObject({ state: 'landed', v2_id: id });
+    await replayRun(input(w), ports([receipt('R1'), ...docs]));
+    expect(await count('ap_payments', w)).toBe(1);
+    expect((await payLink(w, 'P1'))!.v2_id).toBe(id);
   });
 
   it('is blocked when the payment settles an expense a person approved', async () => {

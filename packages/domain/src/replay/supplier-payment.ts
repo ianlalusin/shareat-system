@@ -175,7 +175,8 @@ export const supplierPaymentKind: ReplayKind = {
     } else {
       // Only a cash payment may fall back to the till / office safe: online, bank, e-wallet, check or an unknown label needs its own linked account.
       const method = text(data['method']);
-      if (method && method.toLowerCase() !== 'cash') return { refused: `payment method ${method} has no linked v2 account` };
+      if (!method) return { refused: 'the v1 payment has no method and no account' };
+      if (method.toLowerCase() !== 'cash') return { refused: `payment method ${method} has no linked v2 account` };
       const custodian = cashRequestId ? 'staff' : v1Account === 'office' ? 'office' : 'cashier';
       const accounts = (await moneyAccountsRepo.listMoneyAccounts(tx, actor.orgId, { storeId: store.storeId })).filter((x) => x.instrument === 'cash' && x.custodian === custodian);
       if (accounts.length !== 1) return { refused: `money account not linked: ${store.name} has ${accounts.length} ${custodian} cash accounts in v2, so the replay cannot tell which one the money left from` };
@@ -236,7 +237,9 @@ export const supplierPaymentKind: ReplayKind = {
   async wipe(tx: Tx, actor: Actor, link: V1ReplayLinkRow, runId: string) {
     if (link.v2Table !== 'ap_payments' || !link.v2Id) return { blocked: 'the link does not name a supplier payment' };
     const payment = await apRepo.getApPaymentById(tx, actor.orgId, link.v2Id);
-    if (!payment || payment.status === 'voided') return 'wiped'; // nothing left to take back
+    if (!payment) return 'wiped'; // nothing left to take back
+    // A person's void must never be undone by wipe + re-run (the link goes, the next run would land a fresh payment): keep the link.
+    if (payment.status === 'voided') return payment.voidedBy && payment.voidedBy !== actor.personId ? { blocked: 'a person voided this payment in v2; the replay will not re-land it' } : 'wiped';
     if (payment.createdBy !== actor.personId) return { blocked: 'that payment was not created by the replay, so it is left alone' };
     if (payment.status !== 'posted') return { blocked: `that payment is ${payment.status}, so it is left alone` };
     if (await v1ReplayRepo.paymentTouchedByOthers(tx, actor.orgId, payment.id, actor.personId)) return { blocked: 'a person acted on that payment after the replay, so it is left alone' };
