@@ -175,8 +175,8 @@ export default async function AccessDefaultsPage({
                 ))}
               </Select>
             </Field>
-            <SubmitButton variant="secondary" icon={null}>
-              Copy to every store
+            <SubmitButton title="Copy all to every store" aria-label="Copy all to every store" variant="secondary" icon={null}>
+              Copy all
             </SubmitButton>
           </form>
         </section>

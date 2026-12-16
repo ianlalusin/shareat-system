@@ -513,6 +513,8 @@ export default async function CustomerDetailPage({
                     <ConfirmDestructive
                       tier="admin-pin"
                       label="Write off as bad debt"
+                      shortLabel="Write off"
+                      showLabel
                       consequence="Writes this charge off to bad debt. An administrator must approve with their own PIN."
                     />
                   </CheckedForm>

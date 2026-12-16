@@ -317,7 +317,7 @@ export default async function AttendanceSettingsPage({
             </ul>
           )}
           <div className="flex justify-end">
-          <FormModal trigger="+ Set leave limit" title="Set a leave limit" size="md">
+          <FormModal trigger="+ Leave limit" triggerLabel="Leave limit (set one)" title="Set a leave limit" size="md">
           <CheckedForm rules={SETTINGS_LEAVE_CAP_RULES} action={saveLeaveCapAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>
@@ -356,9 +356,7 @@ export default async function AttendanceSettingsPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <SubmitButton variant="primary">
-                Save leave limit
-              </SubmitButton>
+              <SubmitButton variant="primary" title="Save leave limit" aria-label="Save leave limit">Save</SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -399,7 +397,7 @@ export default async function AttendanceSettingsPage({
             </tbody>
           </Table>
           <div className="flex justify-end">
-          <FormModal trigger="+ Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
+          <FormModal trigger="+ Add" triggerLabel="Add kind of leave" title="Add a kind of leave" description="Administrators only." size="md">
           <CheckedForm rules={SETTINGS_LEAVE_KIND_RULES} action={addLeaveTypeAction} className="space-y-4">
             <input type="hidden" name="storeId" value={storeId} />
             <FormGrid>

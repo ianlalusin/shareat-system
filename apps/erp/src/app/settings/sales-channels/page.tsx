@@ -226,6 +226,7 @@ export default async function SalesChannelsSettingsPage({
                               tier="confirm"
                               quiet
                               label="Retire this channel"
+                              shortLabel="Retire"
                               consequence="It stays on everything already recorded, and anything still open against it can still be resolved. You can bring it back later."
                             />
                           </form>
@@ -345,9 +346,7 @@ function MoneyCell({
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="channelId" value={channel.id} />
               <input type="hidden" name="requestId" value={moveRequestId} />
-              <SubmitButton variant="secondary">
-                Move to Channel receivable
-              </SubmitButton>
+              <SubmitButton variant="secondary" icon={null} title="Move to Channel receivable" aria-label="Move to Channel receivable">Move</SubmitButton>
             </form>
           )}
           <p className="text-neutral-600 dark:text-neutral-400">

@@ -64,7 +64,7 @@ export default async function PrepaidPage({
         <>
           {/* T-448: the add form is a modal opened from the header. */}
         <FormModal
-          trigger="+ Record prepaid item"
+          trigger="+ Record prepaid" triggerLabel="Record prepaid item"
           title="Record a prepaid item"
           description="Below ₱5,000 this is an ordinary expense, not a prepaid — the same threshold fixed assets use."
           size="md"
@@ -131,7 +131,7 @@ export default async function PrepaidPage({
                 charging it quarterly would recognise cost for months not yet covered, which is the
                 error prepaid accounting exists to prevent. */}
             <DialogActions>
-              <SubmitButton pendingLabel="Recording…">Record prepaid item</SubmitButton>
+              <SubmitButton pendingLabel="Recording…" title="Record prepaid item" aria-label="Record prepaid item">Record prepaid</SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>

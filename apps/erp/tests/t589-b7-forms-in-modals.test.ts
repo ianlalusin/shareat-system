@@ -26,7 +26,7 @@ describe('T-589 B7 forms in modals', () => {
   it('expenses/recurring: the create TemplateForm is in a header modal, with no templateId (create branch)', () => {
     const src = app('expenses/recurring/page.tsx');
     const m = modalWith(src, '<TemplateForm');
-    expect(m).toContain('trigger="+ Add a template"');
+    expect(m).toContain('trigger="+ Template"');
     expect(m).not.toContain('templateId');
     const create = src.slice(src.indexOf('<CheckedForm rules={RECURRING_TEMPLATE_RULES} action={createTemplateAction}'));
     expect(names(create)).toEqual(['defaultMoneyAccountId', 'interval', 'storeId', 'tillIsDeliberate']);

@@ -38,6 +38,8 @@ export interface SubmitButtonProps {
   readonly name?: string | undefined;
   readonly value?: string | undefined;
   readonly 'aria-label'?: string | undefined;
+  /** Hover text: the full name when the visible words are one or two (Ian 16 Dec). */
+  readonly title?: string | undefined;
   /** A second action on the same form (`formAction`): this button posts there instead. Pending reads the same form status. */
   readonly formAction?: (formData: FormData) => void | Promise<void>;
   /** `null` keeps the words instead of the round icon the words would pick (T-511 S6d: "Post settlement" stays text). */
@@ -63,7 +65,7 @@ function Spinner(): ReactNode {
   );
 }
 
-export function SubmitButton({ children, pendingLabel, className, disabled, variant = 'primary', icon, name, value, formAction, 'aria-label': ariaLabel }: SubmitButtonProps) {
+export function SubmitButton({ children, pendingLabel, className, disabled, variant = 'primary', icon, name, value, formAction, 'aria-label': ariaLabel, title }: SubmitButtonProps) {
   const { pending } = useFormStatus();
   // T-440: inside a checked form, a failing rule makes Save truly `disabled`. It must be read here, not set imperatively:
   // this button re-renders when `pending` ends and would otherwise undo an imperative change. No provider = unchanged.
@@ -82,6 +84,7 @@ export function SubmitButton({ children, pendingLabel, className, disabled, vari
       value={value}
       formAction={formAction}
       aria-label={ariaLabel}
+      title={title}
       disabled={state.disabled || disabled || blocked}
       data-check-aware="true"
       aria-busy={state.ariaBusy ? 'true' : undefined}

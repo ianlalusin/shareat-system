@@ -59,7 +59,7 @@ function PreviewPanel({ csv, preview }: { csv: string; preview: ItemImportPrevie
       {preview.canConfirm && preview.counts.new > 0 && (
         <form action={confirmImportAction}>
           <input type="hidden" name="csv" value={csv} />
-          <SubmitButton pendingLabel="Creating…">Confirm and create the items</SubmitButton>
+          <SubmitButton pendingLabel="Creating…" title="Create items (confirm and create them)" aria-label="Create items (confirm and create them)">Create items</SubmitButton>
         </form>
       )}
     </section>

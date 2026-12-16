@@ -70,8 +70,8 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
           <p className="text-sm">You have no flavour list yet. Start one, add your flavours, then tick the flavours each package and refill allows.</p>
           {canManage ? (
             <form action={startFlavourListAction}>
-              <SubmitButton variant="primary">
-                Start your flavour list
+              <SubmitButton title="Start list (your flavour list)" aria-label="Start list (your flavour list)" variant="primary">
+                Start list
               </SubmitButton>
             </form>
           ) : (
@@ -217,8 +217,8 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
             ))}
           </div>
           <form action={mergeFlavoursAction}>
-            <SubmitButton variant="primary" disabled={preview.clashes.length > 0}>
-              Use these flavours
+            <SubmitButton variant="primary" title="Use these flavours" aria-label="Use these flavours" disabled={preview.clashes.length > 0}>
+              Use these
             </SubmitButton>
           </form>
         </section>

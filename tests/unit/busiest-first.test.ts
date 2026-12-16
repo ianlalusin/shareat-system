@@ -56,7 +56,7 @@ const ORDER: ReadonlyArray<readonly [string, readonly string[]]> = [
   ['staff/[employmentId]/page.tsx', ['<DeductionAgreementsSection', '<HelpTip label="Government numbers"', '<DocumentsSection']],
   ['attendance/[dayId]/page.tsx', ['<h2 className="text-lg font-semibold">Decisions', '<Evidence detail']],
   ['items/[id]/page.tsx', ['<h2 className="font-medium">Bought and sold as', '<h2 className="font-medium">About this item']],
-  ['loans/[id]/page.tsx', ['trigger="Record a payment"', '<h2 className="font-medium">Payments', 'trigger="Draw the money"', 'Expected repayment per day']],
+  ['loans/[id]/page.tsx', ['trigger="Record payment"', '<h2 className="font-medium">Payments', 'trigger="Draw money"', 'Expected repayment per day']],
   ['sales-days/[id]/page.tsx', ['<h2 className="font-medium">Submit', '<Panel title="Revenue"']],
   ['settings/ai-hub/page.tsx', ['<Usage view', 'aria-labelledby="providers-h"']],
   ['owners/[id]/page.tsx', ['<h2 className="font-medium">Drawing out', '<h2 className="font-medium">Capital in']],

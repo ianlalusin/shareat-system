@@ -287,7 +287,9 @@ export default async function MoneyTransfersPage({
         </FormModal>
         {settleOptions.length > 0 ? (
         <FormModal
-          trigger="Settle between stores"
+          trigger="Settle"
+          triggerIcon={null}
+          triggerLabel="Settle between stores"
           triggerVariant="secondary"
           title="Settle between stores"
           size="md"
@@ -389,6 +391,8 @@ export default async function MoneyTransfersPage({
                           <ConfirmDestructive
                             tier="admin-pin"
                             label="Reverse money transfer"
+                            shortLabel="Reverse"
+                            showLabel
                             consequence="Reverses this money transfer. An administrator must approve with their own PIN."
                           />
                         </CheckedForm>

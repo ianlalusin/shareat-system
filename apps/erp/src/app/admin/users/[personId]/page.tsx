@@ -115,8 +115,8 @@ export default async function UserAccessPage({
           ) : (
             <form action={resetApprovalPinCapAction}>
               <input type="hidden" name="personId" value={personId} />
-              <SubmitButton variant="secondary">
-                Clear the approval-PIN cap
+              <SubmitButton icon={null} title="Clear cap on the approval PIN" aria-label="Clear cap on the approval PIN" variant="secondary">
+                Clear cap
               </SubmitButton>
             </form>
           )}

@@ -60,7 +60,7 @@ export default async function DevFormGridPage() {
       <section data-fixture="body-md" style={{ width: '42rem', maxWidth: '100%' }}><h2 className="font-medium">42rem body (md dialog)</h2><Sample /></section>
       <section data-fixture="body-sm" style={{ width: '26rem', maxWidth: '100%' }}><h2 className="font-medium">26rem body (sm dialog)</h2><Sample /></section>
       {/* In its own wrapper: the page's space-y-8 would otherwise put a top margin on the <dialog> element itself. */}
-      <div><FormModal trigger="Open fixture dialog" title="Fixture dialog" size="lg"><Sample actions /></FormModal></div>
+      <div><FormModal trigger="Open dialog" triggerLabel="Open dialog (the fixture dialog)" title="Fixture dialog" size="lg"><Sample actions /></FormModal></div>
     </Page>
   );
 }

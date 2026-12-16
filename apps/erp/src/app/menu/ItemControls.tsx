@@ -117,8 +117,8 @@ function OnlineWindow({ storeId, name, variantIds, view, storePrice, lockedBecau
           <Button type="button" variant="secondary" icon={null} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="button" variant="primary" icon="save" disabled={pending || lockedBecause !== null || (kind !== 'own' && !parsed.ok)} title={lockedBecause ?? undefined} onClick={save}>
-            Save online price
+          <Button aria-label="Save price (online price)" type="button" variant="primary" icon="save" disabled={pending || lockedBecause !== null || (kind !== 'own' && !parsed.ok)} title={lockedBecause ?? 'Save price (online price)'} onClick={save}>
+            Save price
           </Button>
         </>
       }

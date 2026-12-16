@@ -154,7 +154,8 @@ describe('W1 - who sees the Unlink section', () => {
     expect(text, 'the confirm sentence, word for word (REV-9 ending)').toContain(confirmSentence('Lipa', 'Test POS store', 2));
     expect(html, 'a reason box with the 500 limit').toMatch(/<textarea[^>]*maxLength="500"|<textarea[^>]*maxlength="500"/i);
     // T-412: the tick box became a retype-the-name confirmation (<ConfirmDestructive tier="retype">): one button first.
-    expect(text, 'the one danger button').toContain('Unlink store from POS');
+    expect(text, 'the one danger button (visible words)').toContain('Unlink store');
+    expect(html, 'its full name on hover and for screen readers').toContain('Unlink store from POS');
   });
 
   it('an admin (manage_chart_of_accounts, not super admin) sees the page and the link form but NO Unlink section; passes on HEAD', async () => {

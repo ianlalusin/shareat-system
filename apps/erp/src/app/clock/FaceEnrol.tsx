@@ -241,8 +241,8 @@ export function FaceEnrol({ roster, getIdToken, onExit }: FaceEnrolProps) {
     return wrap(
       <Frame narrow>
         <Keypad title="Manager code" hint="Type your own six digits to enrol or remove a face." error={step.error} busy={step.busy} onComplete={(c) => void submitManager(c)} />
-        <Button type="button" icon={null} variant="secondary" onClick={leave} className={MID}>
-          Back to the clock
+        <Button title="Back to the clock" aria-label="Back to the clock" type="button" icon={null} variant="secondary" onClick={leave} className={MID}>
+          Back
         </Button>
       </Frame>,
     );

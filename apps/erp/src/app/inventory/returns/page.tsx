@@ -272,6 +272,8 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                               <ConfirmDestructive
                                 tier="admin-pin"
                                 label="Void supplier return"
+                                shortLabel="Void"
+                                showLabel
                                 consequence="Gives the stock back and reverses the credit. An administrator must approve with their own PIN."
                               />
                             </CheckedForm>

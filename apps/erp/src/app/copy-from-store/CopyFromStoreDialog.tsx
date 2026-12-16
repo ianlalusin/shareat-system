@@ -44,7 +44,7 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
   const writes = preview?.some((p) => p.ok && p.counts.added + p.counts.replaced > 0) ?? false;
 
   return (
-    <FormModal trigger="Copy from another store" triggerIcon={null} triggerVariant="secondary" title={w.title} size="md">
+    <FormModal trigger="Copy from" triggerLabel="Copy from another store" triggerIcon={null} triggerVariant="secondary" title={w.title} size="md">
       <form action={copyFromStoreAction} className="space-y-4 text-sm">
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="storeId" value={currentStoreId} />
@@ -127,6 +127,7 @@ export function CopyFromStoreDialog({ kind, currentStoreId, stores }: { kind: Co
             <ConfirmDestructive
               tier="admin-pin"
               label="Copy to stores"
+              shortLabel="Copy"
               quiet
               consequence={`This changes ${w.noun} at the stores you ticked, as listed above.${w.note} Nothing is removed. An administrator confirms with their own PIN.`}
             />

@@ -144,7 +144,7 @@ export default async function SlicerPayPage({ searchParams }: { searchParams: Pr
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-medium">Slicer pay rates (per kg)</h2>
           {canSetRate && (
-            <FormModal trigger="Set a rate" triggerVariant="secondary" title="Set a slicer rate" description="Takes effect from the date below. An earlier rate is never changed." size="sm">
+            <FormModal trigger="Set rate" triggerIcon={null} triggerLabel="Set rate (a slicer pay rate)" triggerVariant="secondary" title="Set a slicer rate" description="Takes effect from the date below. An earlier rate is never changed." size="sm">
               <CheckedForm rules={SLICER_RATE_RULES} action={saveSlicerRateAction}>
                 <input type="hidden" name="storeId" value={storeId} />
                 <FormGrid layout="fields">

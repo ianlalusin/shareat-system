@@ -113,6 +113,7 @@ export default async function SocialSettingsPage({ searchParams }: { searchParam
             tier="confirm"
             quiet
             label="Purge old messages now"
+            shortLabel="Purge"
             consequence="Messages older than the retention period are deleted for good, and so are conversations left with no messages. This cannot be undone."
           />
         </form>

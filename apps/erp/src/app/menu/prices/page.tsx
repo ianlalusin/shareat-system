@@ -474,6 +474,7 @@ function Panel({
       <ConfirmDestructive
         tier="confirm"
         label="Stop selling online"
+        shortLabel="Stop selling"
         consequence={`Stop selling ${label} online? Its online price is not kept; you will type it again to turn it back on.`}
         toggle={{ name: sellName, face: <SwitchFace on text="Sell online" />, className: SWITCH_TRIGGER }}
       />
@@ -491,7 +492,7 @@ function Panel({
         <form action={cancelScheduledPriceAction}>
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="offerId" value={s.id} />
-          <SubmitButton variant="ghost" aria-label="Cancel the scheduled price">
+          <SubmitButton variant="ghost" aria-label="Clear (cancel the scheduled price)">
             Clear
           </SubmitButton>
         </form>
@@ -756,7 +757,7 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                             <form action={cancelScheduledOptionPriceAction}>
                               <input type="hidden" name="storeId" value={storeId} />
                               <input type="hidden" name="optionOfferId" value={s.id} />
-                              <SubmitButton variant="ghost" aria-label="Cancel the scheduled price">
+                              <SubmitButton variant="ghost" aria-label="Clear (cancel the scheduled price)">
                                 Clear
                               </SubmitButton>
                             </form>

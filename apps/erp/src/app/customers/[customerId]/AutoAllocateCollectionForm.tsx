@@ -252,8 +252,8 @@ export function AutoAllocateCollectionForm({
       </div>
 
       <div>
-        <Button type="button" variant="secondary" onClick={autoAllocate} disabled={pending}>
-          {pending ? 'Allocating…' : 'Auto-allocate (oldest first)'}
+        <Button type="button" variant="secondary" icon={null} title="Auto-allocate (oldest first)" aria-label="Auto-allocate (oldest first)" onClick={autoAllocate} disabled={pending}>
+          {pending ? 'Allocating…' : 'Auto-allocate'}
         </Button>
         {pageStale && (
           <p className="mt-2 text-xs text-warning-ink">
