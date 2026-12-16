@@ -151,13 +151,16 @@ export function suppliersWhere(orgId: string, filter: SuppliersPageFilter) {
   if (!filter.includeInactive) conditions.push(eq(suppliers.status, 'active'));
   const typed = (filter.q ?? '').trim();
   const words = searchCondition(typed, [sql`lower(${suppliers.name})`, sql`lower(${suppliers.contactNo})`]);
-  if (words) conditions.push(or(words, eq(suppliers.tin, typed))!);
+  // A TIN is typed whole; spaces, dashes and case are ignored on both sides (suppliers_org_tin_idx is that same expression).
+  const tin = typed.replace(/[\s-]+/g, '').toLowerCase();
+  const tinMatch = tin ? sql`lower(regexp_replace(${suppliers.tin}, '[[:space:]-]', '', 'g')) = ${tin}` : undefined;
+  if (words) conditions.push(tinMatch ? or(words, tinMatch)! : words);
   return and(...conditions);
 }
 
 /**
  * T-737 S2. One page of the supplier register, searched in SQL: every word of `q` in the name or contact number
- * (suppliers_name_trgm_idx, suppliers_contact_trgm_idx), or `tin = q` exactly (suppliers_org_tin_idx). Ordered by name.
+ * (suppliers_name_trgm_idx, suppliers_contact_trgm_idx), or the TIN equal to `q` with spaces and dashes ignored (suppliers_org_tin_idx). Ordered by name.
  * `inactiveCount` is every inactive supplier, for the "Include inactive" label. ⚠️ Under RLS the app role reads the org's
  * suppliers through suppliers_org_idx and filters (spec ruling 6).
  */

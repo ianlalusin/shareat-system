@@ -330,6 +330,9 @@ describe('suppliers register: name, contact and TIN in SQL', () => {
     expect((await list(A, { q: 'trading fleet' })).rows.map((r) => r.name)).toEqual(['Fleetwide Trading']);
     expect((await list(A, { q: '555-0100' })).rows.map((r) => r.name)).toEqual(['Fleetwide Trading']);
     expect((await list(A, { q: '123-456-789-000' })).rows.map((r) => r.name)).toEqual(['Fleetwide Trading']);
+    // spaces, dashes and case do not matter on either side
+    expect((await list(A, { q: '123456789000' })).rows.map((r) => r.name)).toEqual(['Fleetwide Trading']);
+    expect((await list(A, { q: ' 123 456 789 000 ' })).rows.map((r) => r.name)).toEqual(['Fleetwide Trading']);
     // a TIN is exact: half of it finds nothing
     expect((await list(A, { q: '123-456' })).total).toBe(0);
   });

@@ -9,6 +9,7 @@ import { listStores, listCategoriesGrouped, withOrgPrincipal } from './lib';
 import { requirePageAccess } from '../../lib/page-access';
 import { listStoreIds } from '@/lib/store-scope';
 import { Page, PageHeader } from '@/components/shell/Page';
+import { FILTER_CHIP } from '@/components/action-link';
 import { Badge, Input, LinkRow, RowLink, Select } from '@/components/ui';
 
 export const metadata = { title: 'Expenses — Shareat System' };
@@ -56,6 +57,11 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
     expensesRepo.listExpensesPage(tx, { orgId, storeId, storeIds, status, categoryId, from, to, q, page }),
   );
   const expenses = expensesPage.rows;
+  // The month a draft was dated may be long gone: while the list shows only this month, say how many drafts wait in every month (same chip as /ap).
+  const draftCount =
+    rangeDefaulted && status !== 'draft'
+      ? (await withOrgPrincipal(orgId, (tx) => expensesRepo.listExpensesPage(tx, { orgId, storeId, storeIds, status: 'draft', pageSize: 1 }))).total
+      : 0;
 
   const qs = new URLSearchParams();
   if (storeId) qs.set('store', storeId);
@@ -128,6 +134,14 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
         {expensesPage.total} {expensesPage.total === 1 ? 'expense' : 'expenses'}
         {rangeDefaulted ? ' this month. Clear the dates and press Apply to see every month.' : from || to ? ` from ${from ?? 'the start'} to ${to ?? 'today'}.` : ', every month.'}
       </p>
+
+      {draftCount > 0 && (
+        <p>
+          <a href={`/expenses?${new URLSearchParams({ ...(storeId ? { store: storeId } : {}), status: 'draft', from: '', to: '' })}`} className={FILTER_CHIP}>
+            {draftCount} {draftCount === 1 ? 'draft' : 'drafts'}, every month
+          </a>
+        </p>
+      )}
 
       {expenses.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">

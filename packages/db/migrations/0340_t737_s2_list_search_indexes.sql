@@ -7,7 +7,7 @@
 --   X2  customers_contact_trgm_idx           GIN (lower(contact_no) gin_trgm_ops)       customersRepo.listRegisterPage: lower(c.contact_no) like '%word%'
 --   X3  suppliers_name_trgm_idx              GIN (lower(name) gin_trgm_ops)             apRepo.listSuppliersPage: lower(name) like '%word%'
 --   X4  suppliers_contact_trgm_idx           GIN (lower(contact_no) gin_trgm_ops)       apRepo.listSuppliersPage: lower(contact_no) like '%word%'
---   X5  suppliers_org_tin_idx                btree (org_id, tin) WHERE tin IS NOT NULL  apRepo.listSuppliersPage: tin = $q (exact; a TIN is typed whole)
+--   X5  suppliers_org_tin_idx                btree (org_id, lower(regexp_replace(tin, '[[:space:]-]', '', 'g'))) WHERE tin IS NOT NULL  apRepo.listSuppliersPage: the TIN typed whole, spaces and dashes ignored on both sides
 --   X6  persons_display_name_trgm_idx        GIN (lower(display_name) gin_trgm_ops)     personsRepo.searchPersons: lower(display_name) like '%word%'
 --   X7  persons_full_name_trgm_idx           GIN (lower(last || ' ' || first || ' ' || middle))  personsRepo.searchPersons: the name parts, any order
 --   X8  supplier_invoices_org_date_idx       btree (org_id, invoice_date)               apRepo.listSupplierInvoicesPage: the date range (default this month), newest first
@@ -44,7 +44,7 @@ CREATE INDEX "suppliers_name_trgm_idx" ON "suppliers" USING gin (lower("name") g
 --> statement-breakpoint
 CREATE INDEX "suppliers_contact_trgm_idx" ON "suppliers" USING gin (lower("contact_no") gin_trgm_ops);
 --> statement-breakpoint
-CREATE INDEX "suppliers_org_tin_idx" ON "suppliers" ("org_id", "tin") WHERE "tin" IS NOT NULL;
+CREATE INDEX "suppliers_org_tin_idx" ON "suppliers" ("org_id", (lower(regexp_replace("tin", '[[:space:]-]', '', 'g')))) WHERE "tin" IS NOT NULL;
 --> statement-breakpoint
 CREATE INDEX "persons_display_name_trgm_idx" ON "persons" USING gin (lower("display_name") gin_trgm_ops);
 --> statement-breakpoint

@@ -431,6 +431,16 @@ function hasAttr(attrs: ts.JsxAttributes, name: string): boolean {
   return attrs.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === name);
 }
 
+/** True only for a bare `hidden` or `hidden={true}`: `hidden={false}` or `hidden={cond}` can still be on screen, so those are measured. */
+function isHiddenAttr(attrs: ts.JsxAttributes): boolean {
+  return attrs.properties.some(
+    (a) =>
+      ts.isJsxAttribute(a) &&
+      a.name.getText() === 'hidden' &&
+      (a.initializer === undefined || (ts.isJsxExpression(a.initializer) && a.initializer.expression?.kind === ts.SyntaxKind.TrueKeyword)),
+  );
+}
+
 // ---------------------------------------------------------------------------------------------
 // Geometry model (§6.2 steps 2-3).
 // ---------------------------------------------------------------------------------------------
@@ -719,8 +729,8 @@ export function runCensus(srcRoot: string, globalsCssPath: string): { files: str
         const isFromDesignSystem = designSystemBarrel !== undefined && info.imports.get(tag)?.file === designSystemBarrel;
         const knownHeight = knownHeightCandidate !== undefined && isFromDesignSystem ? knownHeightCandidate : undefined;
 
-        if (isNative && tag === 'input' && (getAttrStringValue(attrs, 'type') === 'hidden' || hasAttr(attrs, 'hidden'))) {
-          // not a candidate — never rendered/tappable (type="hidden", or the HTML `hidden` attribute: T-737 S2's variation picker carries its value in one)
+        if (isNative && tag === 'input' && (getAttrStringValue(attrs, 'type') === 'hidden' || isHiddenAttr(attrs))) {
+          // not a candidate — never rendered/tappable (type="hidden", or a bare / `{true}` HTML `hidden` attribute: T-737 S2's variation picker carries its value in one)
         } else if (knownHeight !== undefined) {
           // F2 — a call site adopting <Input>/<Button>: known, fixed height, counted directly.
           // This is DIFFERENT from Button.tsx's/Input.tsx's own internal native <button>/<input>

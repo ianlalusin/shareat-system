@@ -4,11 +4,23 @@ import { describe, expect, it } from 'vitest';
 import { ListPager } from '../src/components/ListPager';
 import { listHref, monthRange, readListParams } from '../src/lib/list-params';
 
+const ID = '0b9c0f3e-6d2a-4c53-9b1a-2f3a8d1e7c44';
+
 /** T-737: what a server-paged list reads from the URL, and the pager that links the pages. */
 describe('readListParams', () => {
   it('reads page, q, a valid date range and only the filters asked for', () => {
-    const p = readListParams({ page: '3', q: ' pork ', from: '2026-12-01', to: 'tomorrow', kind: 'retail', cat: '', other: 'x' }, ['kind', 'cat']);
-    expect(p).toEqual({ page: 3, q: 'pork', from: '2026-12-01', to: undefined, filters: { kind: 'retail' }, rangeDefaulted: false });
+    const p = readListParams({ page: '3', q: ' pork ', from: '2026-12-01', to: 'tomorrow', kind: ID, cat: '', other: ID }, ['kind', 'cat']);
+    expect(p).toEqual({ page: 3, q: 'pork', from: '2026-12-01', to: undefined, filters: { kind: ID }, rangeDefaulted: false });
+  });
+  it('drops a date that is the right shape but not a real day; keeps a leap day (C1: Postgres would 500 on 2026-02-31)', () => {
+    for (const bad of ['2026-02-31', '2026-13-01', '2026-00-10', '2025-02-29', 'garbage']) {
+      expect(readListParams({ from: bad, to: bad })).toMatchObject({ from: undefined, to: undefined });
+    }
+    expect(readListParams({ from: '2024-02-29', to: '2026-12-31' })).toMatchObject({ from: '2024-02-29', to: '2026-12-31' });
+  });
+  it('drops a filter that is not a UUID (C2: Postgres would 500 with 22P02); keeps a real id in any case', () => {
+    expect(readListParams({ supplier: 'x', cat: '1' }, ['supplier', 'cat']).filters).toEqual({});
+    expect(readListParams({ supplier: ID.toUpperCase() }, ['supplier']).filters).toEqual({ supplier: ID.toUpperCase() });
   });
   it('junk or missing page is page 1; ?q=a&q=b takes the first', () => {
     expect(readListParams({ page: 'x' }).page).toBe(1);
