@@ -12,7 +12,8 @@
  * (`deliveries_proof_required_check`) precisely because it is system-generated: there is no paper
  * to photograph and the counterpart store's dispatch is the corroboration.
  */
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, prefixCondition, type Paged } from './list-search';
 // ⛔ T-218 — Manila, never bare current_date (DEF-172).
 import { MANILA_TODAY } from './sql-time';
 import {
@@ -319,10 +320,56 @@ export interface DeliveryListRow {
   readonly total: string;
 }
 
-/** Newest first. `total` is Σ ordered×unitCost while draft, Σ received×unitCost once received —
- *  a draft has no received quantity yet, so the two can never both apply to one row. */
-export async function listDeliveries(tx: Tx, storeId: string): Promise<DeliveryListRow[]> {
-  return tx
+export interface DeliveriesPageFilter {
+  /** delivered_on range, YYYY-MM-DD, both ends included. Drafts (open work) ignore it. */
+  from?: string;
+  to?: string;
+  /** The lookup box: the reference number starts with this (case-insensitive). */
+  q?: string;
+  status?: DeliveryStatus;
+  page?: number;
+}
+
+function deliveriesWhere(storeId: string, f: DeliveriesPageFilter, withStatus: boolean) {
+  // Open work never hides behind the date range: a draft (not yet received) is always listed and counted; only received / void rows keep the range.
+  const dated = and(f.from ? gte(deliveries.deliveredOn, f.from) : undefined, f.to ? lte(deliveries.deliveredOn, f.to) : undefined);
+  return and(
+    eq(deliveries.storeId, storeId),
+    dated ? or(eq(deliveries.status, 'draft'), dated) : undefined,
+    prefixCondition(f.q ?? '', sql`${deliveries.referenceNo}`),
+    withStatus && f.status ? eq(deliveries.status, f.status) : undefined,
+  );
+}
+
+/**
+ * T-737 S4: one page (50) of a store's deliveries, newest delivery date first, in the database. Range = deliveries_store_delivered_idx (0344),
+ * reference lookup = deliveries_store_reference_prefix_idx (0344). `statusCounts` counts the whole range + lookup by status (the tab numbers),
+ * whatever the page or the status tab.
+ */
+export async function listDeliveriesPage(
+  tx: Tx,
+  storeId: string,
+  f: DeliveriesPageFilter = {},
+): Promise<Paged<DeliveryListRow> & { statusCounts: Record<DeliveryStatus, number> }> {
+  const counted = await tx
+    .select({ status: deliveries.status, n: sql<number>`count(*)::int` })
+    .from(deliveries)
+    .where(deliveriesWhere(storeId, f, false))
+    .groupBy(deliveries.status);
+  const statusCounts = { draft: 0, received: 0, void: 0 } as Record<DeliveryStatus, number>;
+  for (const r of counted) statusCounts[r.status] = r.n;
+  const total = f.status ? statusCounts[f.status] : counted.reduce((a, r) => a + r.n, 0);
+  const page = clampPage(f.page ?? 1, total);
+  // The page of delivery ids first, then the lines of those 50 only: the line join never multiplies the table before LIMIT.
+  const ids = await tx
+    .select({ id: deliveries.id })
+    .from(deliveries)
+    .where(deliveriesWhere(storeId, f, true))
+    .orderBy(desc(deliveries.deliveredOn), desc(deliveries.createdAt), desc(deliveries.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  if (ids.length === 0) return { rows: [], total, page, pageSize: LIST_PAGE_SIZE, statusCounts };
+  const rows = await tx
     .select({
       id: deliveries.id,
       kind: deliveries.kind,
@@ -341,9 +388,10 @@ export async function listDeliveries(tx: Tx, storeId: string): Promise<DeliveryL
     .from(deliveries)
     .leftJoin(suppliers, eq(suppliers.id, deliveries.supplierId))
     .leftJoin(deliveryLines, eq(deliveryLines.deliveryId, deliveries.id))
-    .where(eq(deliveries.storeId, storeId))
+    .where(inArray(deliveries.id, ids.map((r) => r.id)))
     .groupBy(deliveries.id, suppliers.name)
-    .orderBy(desc(deliveries.createdAt));
+    .orderBy(desc(deliveries.deliveredOn), desc(deliveries.createdAt), desc(deliveries.id));
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE, statusCounts };
 }
 
 export interface UpdateLineReceiptInput {

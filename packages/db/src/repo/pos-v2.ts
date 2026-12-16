@@ -6,7 +6,7 @@
  * Every function takes the caller's transaction first and filters by org AND store; RLS is the backstop. The domain bumps
  * `pos_stores.state_version` (`bumpStateVersion`) once per call that changes anything a screen shows.
  */
-import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lt, ne, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
 import {
   posDayCloseTenders,
@@ -63,6 +63,7 @@ import { tenders } from '../../schema/pos-v1';
 import { statutoryDiscountRecords } from '../../schema/statutory-discounts';
 import type { Money } from '@shareat/core/money';
 import type { Tx } from '../client';
+import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 
 export type {
   PosChargePresetRow,
@@ -2271,4 +2272,71 @@ export async function countQueuedLinesOfStores(tx: Tx, orgId: string, storeIds: 
       ),
     );
   return Number(rows[0]?.n ?? 0);
+}
+
+export interface ReceiptsPageRow {
+  receiptId: string;
+  storeId: string;
+  terminalNo: number;
+  terminalSeq: number;
+  issuedAtDevice: Date;
+  total: string;
+  chargeTotal: string;
+  offline: boolean;
+}
+
+export interface ListReceiptsPageInput {
+  /** The stores the viewer may read; an empty list matches nothing. */
+  storeIds: readonly string[];
+  /** Narrow to one of them. */
+  storeId?: string;
+  /** Instants: from inclusive, to exclusive (the page turns business dates into these). */
+  fromAt?: Date;
+  toAt?: Date;
+  /** The printed number's till + sequence (exact). The store-code part is the caller's job (it picks `storeId`). */
+  match?: { terminalNo: number; terminalSeq: number };
+  page: number;
+}
+
+/**
+ * T-737 S3: the back-office receipts list, paged in SQL (50 a page, newest first). The printed receipt number is not stored (it is
+ * <store code>-<till 2 digits>-<seq 6 digits>), so the exact lookup is (till no., sequence): terminal_no via pos_terminals_store_terminal_no_unique,
+ * then receipt_seq via pos_sales_receipts_terminal_seq_unique. The date range uses pos_sales_receipts_store_issued_idx (0272, one store) or
+ * pos_sales_receipts_org_issued_idx (0343, several stores).
+ */
+export async function listReceiptsPage(tx: Tx, orgId: string, input: ListReceiptsPageInput): Promise<Paged<ReceiptsPageRow>> {
+  const stores = input.storeId ? [input.storeId] : [...input.storeIds];
+  if (stores.length === 0) return { rows: [], total: 0, page: 1, pageSize: LIST_PAGE_SIZE };
+  const where = and(
+    eq(posSalesReceipts.orgId, orgId),
+    input.storeId ? eq(posSalesReceipts.storeId, input.storeId) : inArray(posSalesReceipts.storeId, stores),
+    input.fromAt ? gte(posSalesReceipts.issuedAtDevice, input.fromAt) : undefined,
+    input.toAt ? lt(posSalesReceipts.issuedAtDevice, input.toAt) : undefined,
+    input.match ? and(eq(posTerminals.terminalNo, input.match.terminalNo), eq(posSalesReceipts.terminalSeq, input.match.terminalSeq)) : undefined,
+  );
+  const [c] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(posSalesReceipts)
+    .innerJoin(posTerminals, eq(posTerminals.id, posSalesReceipts.terminalId))
+    .where(where);
+  const total = c?.n ?? 0;
+  const page = clampPage(input.page, total);
+  const rows = await tx
+    .select({
+      receiptId: posSalesReceipts.id,
+      storeId: posSalesReceipts.storeId,
+      terminalNo: posTerminals.terminalNo,
+      terminalSeq: posSalesReceipts.terminalSeq,
+      issuedAtDevice: posSalesReceipts.issuedAtDevice,
+      total: posSalesReceipts.total,
+      chargeTotal: posSalesReceipts.chargeTotal,
+      offline: posSalesReceipts.offline,
+    })
+    .from(posSalesReceipts)
+    .innerJoin(posTerminals, eq(posTerminals.id, posSalesReceipts.terminalId))
+    .where(where)
+    .orderBy(desc(posSalesReceipts.issuedAtDevice), desc(posSalesReceipts.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE };
 }

@@ -1,5 +1,9 @@
 import Link from 'next/link';
 import { countsRegister } from './lib';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { openCountSessionAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -53,11 +57,12 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
     );
   }
 
-  const { locations, sessions } = await countsRegister(actor.orgId, storeId);
-  const inProgress = sessions.filter((x) => ['open', 'counting', 'reviewing'].includes(x.status));
-  const finished = sessions.filter((x) => !['open', 'counting', 'reviewing'].includes(x.status));
+  // T-737 S4: finished counts open on this month, 50 a page from the database; counts in progress always show.
+  const lp = readListParams(sp, [], monthRange(today()));
+  const { locations, inProgress, finished } = await countsRegister(actor.orgId, storeId, { page: lp.page, from: lp.from ?? '', to: lp.to ?? '' });
   const tab = pickTab(sp.tab, ['all', 'progress', 'closed'] as const, 'all');
-  const shown = tab === 'progress' ? inProgress : tab === 'closed' ? finished : sessions;
+  const shown = tab === 'progress' ? inProgress : tab === 'closed' ? finished.rows : [...inProgress, ...finished.rows];
+  const everything = inProgress.length + finished.total;
 
   return (
     <Page density="table" className="space-y-4">
@@ -121,22 +126,28 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
       <Tabs
         basePath="/inventory/counts"
-        params={{ store: storeId }}
+        params={{ store: storeId, from: lp.from ?? '', to: lp.to ?? '' }}
         label="Count sessions"
         current={tab}
         attentionWords="counting now"
         items={[
-          { key: 'all', label: 'All', count: sessions.length },
+          { key: 'all', label: 'All', count: everything },
           { key: 'progress', label: 'In progress', count: inProgress.length, attention: inProgress.length },
-          { key: 'closed', label: 'Finished', count: finished.length },
+          { key: 'closed', label: 'Finished', count: finished.total },
         ]}
       />
 
-      {sessions.length === 0 ? (
+      <FilterRow>
+        <input type="hidden" name="store" value={storeId} />
+        {tab === 'all' ? null : <input type="hidden" name="tab" value={tab} />}
+        <ListRangeFields from={lp.from} to={lp.to} q="" />
+      </FilterRow>
+
+      {everything === 0 ? (
         <EmptyState
           illustration="magnifier"
-          title="No counts recorded for this store"
-          body="Open a count with Open count, tick the rooms to freeze, and the resulting lines will appear here."
+          title="No counts in this range"
+          body="Widen the dates (or clear them to see every month). To start one, use Open count, tick the rooms to freeze, and the resulting lines will appear here."
         />
       ) : (
         <DataTable
@@ -163,6 +174,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
           ]}
         />
       )}
+      {tab !== 'progress' ? <ListPager label="Finished counts" page={finished.page} pageSize={finished.pageSize} total={finished.total} hrefFor={(p) => listHref('/inventory/counts', { store: storeId, tab: tab === 'all' ? undefined : tab, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} /> : null}
     </Page>
   );
 }

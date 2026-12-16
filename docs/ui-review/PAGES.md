@@ -169,6 +169,7 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /sales-days/[id] | apps/erp/src/app/sales-days/[id]/page.tsx | 2026-11-15 | minor | G3 | T-589 B3a, T-589 B3d, #289, #288, #283, T-589 B4b, #294 | good: Submit and withdraw actions are visible; layout is clean at both widths. |
 | /sales-days/[id]/edit | apps/erp/src/app/sales-days/[id]/edit/page.tsx | 2026-11-15 | fix | G3 | T-589 B3a, T-589 B3d, #288, #283, T-589 B8, #301, T-599 S7 | could improve: Very long inline form on phone; Save sits at the bottom, far from the top of the form. |
 | /sales-days/new | apps/erp/src/app/sales-days/new/page.tsx | 2026-11-15 | fix | G3 | T-589 B3a, T-589 B3d, #288, #283, T-589 B4b, #294, T-589 B8, #301, T-599 S7 | could improve: Store appears twice (dropdown plus read-only field), adding clutter at both widths. |
+| /sales-days/receipts | apps/erp/src/app/sales-days/receipts/page.tsx | 2026-12-16 | not reviewed | not captured | T-737 S3 | New page: POS receipts, a month by default, store from the top bar, receipt-number lookup. |
 | /service-charge | apps/erp/src/app/service-charge/page.tsx | 2026-11-15 | minor | G4 | T-589 B3d, #289, #288 | good: Clean and readable at both widths; empty state says nothing is held. |
 | /settings | apps/erp/src/app/settings/page.tsx | 2026-11-15 | minor | G3 |  | good: Clear grouped menu at both widths; search box sits at the top. |
 | /inbox | apps/erp/src/app/inbox/page.tsx | - | not reviewed | - | - | new page, not reviewed |

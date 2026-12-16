@@ -6,7 +6,8 @@
  *
  * ⛔ A signature IMAGE is never selected by a list. `getSignatureForServing` is the one read of a stored file path, and the domain gates it.
  */
-import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, prefixCondition, type Paged } from './list-search';
 import type { Tx } from '../client';
 import {
   documentKinds,
@@ -547,11 +548,17 @@ export interface DocumentFilter {
   employmentId?: string;
   personId?: string;
   kindId?: string;
+  /** issued_at range: from inclusive, to exclusive. */
+  fromAt?: Date;
+  toAt?: Date;
+  /** The number lookup: the document number starts with this. */
+  q?: string;
   limit?: number;
 }
 
-export async function listDocuments(tx: Tx, orgId: string, f: DocumentFilter): Promise<DocumentRow[]> {
-  if (f.storeIds && f.storeIds.length === 0 && !f.includeOrgWide) return [];
+/** The WHERE shared by the capped list (employee files) and the paged /documents list. Undefined = nothing can match. */
+function documentsWhere(orgId: string, f: DocumentFilter) {
+  if (f.storeIds && f.storeIds.length === 0 && !f.includeOrgWide) return undefined;
   // An empty store list never reaches `in ()`: with org-wide documents allowed it means only the ones with no store; without them the early return above already answered.
   const scope = f.storeIds
     ? f.storeIds.length === 0
@@ -560,20 +567,52 @@ export async function listDocuments(tx: Tx, orgId: string, f: DocumentFilter): P
         ? or(isNull(issuedDocuments.storeId), inArray(issuedDocuments.storeId, [...f.storeIds]))
         : inArray(issuedDocuments.storeId, [...f.storeIds])
     : undefined;
+  return and(
+    eq(issuedDocuments.orgId, orgId),
+    scope,
+    f.storeId ? eq(issuedDocuments.storeId, f.storeId) : undefined,
+    f.employmentId ? eq(issuedDocuments.employmentId, f.employmentId) : undefined,
+    f.personId ? eq(employments.personId, f.personId) : undefined,
+    f.kindId ? eq(documentTemplates.kindId, f.kindId) : undefined,
+    f.fromAt ? gte(issuedDocuments.issuedAt, f.fromAt) : undefined,
+    f.toAt ? lt(issuedDocuments.issuedAt, f.toAt) : undefined,
+    prefixCondition(f.q ?? '', sql`${issuedDocuments.number}`),
+  );
+}
+
+/** Newest first, at most `limit` (default 200): for a person's own file, never the whole /documents list (that pages: listDocumentsPage). */
+export async function listDocuments(tx: Tx, orgId: string, f: DocumentFilter): Promise<DocumentRow[]> {
+  const where = documentsWhere(orgId, f);
+  if (!where) return [];
   const rows = await documentSelect(tx)
-    .where(
-      and(
-        eq(issuedDocuments.orgId, orgId),
-        scope,
-        f.storeId ? eq(issuedDocuments.storeId, f.storeId) : undefined,
-        f.employmentId ? eq(issuedDocuments.employmentId, f.employmentId) : undefined,
-        f.personId ? eq(employments.personId, f.personId) : undefined,
-        f.kindId ? eq(documentTemplates.kindId, f.kindId) : undefined,
-      ),
-    )
+    .where(where)
     .orderBy(desc(issuedDocuments.issuedAt), desc(issuedDocuments.id))
     .limit(f.limit ?? 200);
   return rows.map(asDocumentRow);
+}
+
+/**
+ * T-737 S4: one page (50) of /documents, newest first, in the database. `fromAt`/`toAt` bound issued_at (toAt exclusive); `q` is the number lookup
+ * (upper(number) like upper('typed%'), served by issued_documents_org_number_prefix_idx, 0344); the date range uses issued_documents_org_issued_idx (0259).
+ */
+export async function listDocumentsPage(tx: Tx, orgId: string, f: DocumentFilter & { page?: number }): Promise<Paged<DocumentRow>> {
+  const where = documentsWhere(orgId, f);
+  if (!where) return { rows: [], total: 0, page: 1, pageSize: LIST_PAGE_SIZE };
+  const [c] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(issuedDocuments)
+    .innerJoin(documentTemplateVersions, eq(documentTemplateVersions.id, issuedDocuments.templateVersionId))
+    .innerJoin(documentTemplates, eq(documentTemplates.id, documentTemplateVersions.templateId))
+    .leftJoin(employments, eq(employments.id, issuedDocuments.employmentId))
+    .where(where);
+  const total = c?.n ?? 0;
+  const page = clampPage(f.page ?? 1, total);
+  const rows = await documentSelect(tx)
+    .where(where)
+    .orderBy(desc(issuedDocuments.issuedAt), desc(issuedDocuments.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  return { rows: rows.map(asDocumentRow), total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 export interface DocumentVersionRow {

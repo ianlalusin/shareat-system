@@ -144,6 +144,7 @@ vi.mock('../src/app/ap/lib', async (orig) => {
     listSuppliersWithPosition: vi.fn(async () => []),
     listInvoices: vi.fn(async () => []),
     listInvoicesWithStanding: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 50 })),
+    supplierInvoicesPage: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 50 })),
     countPendingInvoices: vi.fn(async () => 0),
     listSuppliersPage: vi.fn(async () => ({ rows: [], total: 0, page: 1, pageSize: 50, inactiveCount: 0 })),
     listStores: vi.fn(async () => []),
