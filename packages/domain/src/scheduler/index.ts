@@ -648,6 +648,8 @@ async function relayPass(
     const clientPunchId = eventClientPunchId(doc);
     // T-659 S4 (M6): a face event deferred (a throttle pause, or no key yet to open it) is NOT decided: it stays unprocessed and is read again on the next run.
     if (clientPunchId && report.deferred[clientPunchId] !== undefined) continue;
+    // T-663 S-01: a transient database fault decided nothing: the event is read again on the next run.
+    if (clientPunchId && report.transient[clientPunchId] !== undefined) continue;
     const punchId = (clientPunchId && report.processed[clientPunchId]) || null;
     // T-659 S4 (H2): the only thing written back about a face punch is the word "recorded". The verdict never goes into a Firestore document.
     const faceRecorded = punchId !== null && (doc.data as { method?: unknown } | null)?.method === 'face';

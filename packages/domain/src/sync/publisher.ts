@@ -11,6 +11,8 @@
  * exists to remove (bible §15.4).
  */
 import { sql } from 'drizzle-orm';
+import { logger } from '@shareat/core/logger';
+import { realReasonOf, sqlStateOf } from '../shared/pg-fault';
 import { attendanceCredentialsRepo, mirrorOutboxRepo, type OutboxRow, type Tx } from '@shareat/db';
 import type { MirrorEntity } from '@shareat/db/schema';
 
@@ -84,25 +86,32 @@ export async function drainOutbox(
 
   for (const row of ordered) {
     try {
+      // T-663 S-05: ONE SAVEPOINT PER ROW. A database error while building the document aborts the transaction, and then the
+      // failure row below could not be written either ("current transaction is aborted"): the row looked untouched, attempts never
+      // rose, and the real reason was lost. The savepoint rolls back on a throw, so the outer transaction is usable for recordFailure.
+      await tx.transaction(async (inner) => {
+        const sp = inner as Tx;
       // ⭐ The source is re-read HERE, at publish time — which is why the outbox carries no payload.
       // A queue that has fallen behind therefore publishes CURRENT truth rather than replaying a
       // stale snapshot. A mirror may be stale; it may not be wrong.
-      const document = await buildDocument(tx, row);
+      const document = await buildDocument(sp, row);
 
       if (!document) {
         // The source row is gone and this was not a delete — nothing to publish and nothing wrong.
-        await mirrorOutboxRepo.markPublished(tx, row.id);
+        await mirrorOutboxRepo.markPublished(sp, row.id);
         report.skipped++;
-        continue;
+        return;
       }
 
       await driver.publish([document]);
-      await mirrorOutboxRepo.markPublished(tx, row.id);
+      await mirrorOutboxRepo.markPublished(sp, row.id);
       report.published++;
       report.byEntity[row.entity] = (report.byEntity[row.entity] ?? 0) + 1;
+      });
     } catch (error) {
       // ⛔ The row stays unpublished and is retried. §5.4 rule 5 — never silently dropped.
-      await mirrorOutboxRepo.recordFailure(tx, row.id, String(error));
+      logger.error({ err: error, sqlState: sqlStateOf(error), outboxId: row.id, entity: row.entity }, 'mirror publish failed; row left for retry');
+      await mirrorOutboxRepo.recordFailure(tx, row.id, realReasonOf(error));
       report.failed++;
     }
   }

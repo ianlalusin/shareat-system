@@ -17,6 +17,7 @@
 import { toBusinessDate } from '@shareat/core/datetime';
 import { logger } from '@shareat/core/logger';
 import { humanDate } from '../shared/refusal';
+import { isTransientDbFault, realReasonOf, sqlStateOf } from '../shared/pg-fault';
 import { sql } from 'drizzle-orm';
 import {
   attendanceConfigRepo,
@@ -141,6 +142,11 @@ export interface IngestReport {
    * must NOT stamp these processed.
    */
   deferred: Record<string, string>;
+  /**
+   * T-663 S-01: events a TRANSIENT database fault (dropped connection, deadlock, busy lock, out of resources) stopped. Not quarantined and
+   * not decided - the relay must not stamp them processed, so the next run reads them again. Keyed by clientPunchId.
+   */
+  transient: Record<string, string>;
   /** T-659 S4: ONLINE face punches the server refused for a definite reason (a wrong passcode) and did not quarantine: `clientPunchId` -> the sentence for the person. */
   refused: Record<string, string>;
   /**
@@ -196,6 +202,7 @@ export async function ingestEvents(
     processed: {},
     faceVerdicts: {},
     deferred: {},
+    transient: {},
     refused: {},
     adjudicated: 0,
     adjudicationFailed: 0,
@@ -251,12 +258,21 @@ export async function ingestEvents(
       // The savepoint rolled back: a photo copied to its canonical path inside it has no row behind it. Remove the copy; the intake object stays.
       await deps.photoLedger?.abandonFrom(photoMark);
       const event = raw as Partial<InboxEvent>;
+      const failedPunchId = String(event?.clientPunchId ?? `unparseable-${Date.now()}-${Math.random()}`);
+      // T-663 S-01: a fault that will pass on its own is NOT a verdict on the event. Quarantining it would stamp it processed and a good punch
+      // would sit in the manager's queue for a database hiccup. Leave it undecided, say so, and let the next run read it again.
+      if (isTransientDbFault(error)) {
+        logger.warn({ err: error, sqlState: sqlStateOf(error), clientPunchId: failedPunchId }, 'ingest: transient database fault, event left for the next run');
+        report.transient[failedPunchId] = realReasonOf(error);
+        continue;
+      }
+      logger.error({ err: error, sqlState: sqlStateOf(error), clientPunchId: failedPunchId }, 'ingest: event failed, quarantined as internal_error');
       await quarantine(tx, {
         // T-659 S2: a face event is stored without its passcodes and embedding.
         raw: redactFaceEvent(raw),
-        clientPunchId: String(event?.clientPunchId ?? `unparseable-${Date.now()}-${Math.random()}`),
+        clientPunchId: failedPunchId,
         reason: 'internal_error',
-        detail: String(error).slice(0, 500),
+        detail: realReasonOf(error),
       });
       report.quarantined++;
       report.byReason.internal_error = (report.byReason.internal_error ?? 0) + 1;
