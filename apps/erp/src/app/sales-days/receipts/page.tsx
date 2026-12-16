@@ -5,7 +5,7 @@ import { reportScope } from '../../reports/lib';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, Input, Select } from '@/components/ui';
+import { Banner, Input } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { readQ } from '@/lib/search';
 import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
@@ -18,7 +18,7 @@ const pad = (n: number, w: number) => String(n).padStart(w, '0');
 
 /**
  * T-737 S3: every POS receipt of the stores this person reads, a page of 50 at a time from the database, newest first.
- * Store + date range (default: this month) and an exact receipt-number lookup (`find`, e.g. LIP-01-000123 or 01-000123). A receipt number looked up is found
+ * Store (from the top bar) + date range (default: this month) and an exact receipt-number lookup (`find`, e.g. LIP-01-000123 or 01-000123). A receipt number looked up is found
  * whatever month it is in, unless the person also set a date range. Same gate as the sales days list.
  */
 export default async function PosReceiptsListPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -59,24 +59,17 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
         description="Every till receipt at your stores, newest first. Opens on this month; type a receipt number to find one from any month."
       />
       <FilterRow submitLabel="Show">
-        <label className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted">Store</span>
-          <Select name="store" defaultValue={storeId ?? ''}>
-            <option value="">All stores</option>
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>{`${s.name} (${s.code})`}</option>
-            ))}
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1">
+        {/* T-711: the store comes from the top bar (?store=); this form only carries it. */}
+        {storeId ? <input type="hidden" name="store" value={storeId} /> : null}
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">From</span>
           <Input type="date" name="from" defaultValue={sp.from ?? ''} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">To</span>
           <Input type="date" name="to" defaultValue={sp.to ?? ''} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">Receipt number</span>
           <Input type="text" name="find" defaultValue={find} maxLength={40} placeholder="LIP-01-000123" autoComplete="off" />
         </label>

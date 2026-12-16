@@ -56,7 +56,7 @@ describe('wording and small fixes', () => {
     for (const p of ['deliveries/page.tsx', 'usage/page.tsx', 'production/page.tsx']) expect(src(p)).not.toContain("label: 'Cancelled'");
   });
   it('counts EmptyState names the button [kills: "above" back]', () => {
-    expect(src('counts/page.tsx')).toContain('Open a count with Open count');
+    expect(src('counts/page.tsx')).toContain('use Open count');
   });
   it('low-stock has one HelpTip [kills: second tip back]', () => {
     expect(src('low-stock/page.tsx').match(/<HelpTip /g)).toHaveLength(1);
