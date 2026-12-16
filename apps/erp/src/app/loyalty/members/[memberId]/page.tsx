@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { Badge, ConfirmDestructive, DataTable, FlashBanner, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../../../expenses/lib';
@@ -56,18 +55,21 @@ export default async function LoyaltyMemberPage({ params, searchParams }: { para
   ];
 
   return (
-    <Page density="table" view="detail" sectioned>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">{member.name}</h1>
-          <PageDescription>
-            {member.phone}. {member.balance.toLocaleString('en-PH')} points, {member.held.toLocaleString('en-PH')} held for a code.{' '}
-            <a className={NAV_LINK} href="/loyalty/members">
-              All members
-            </a>
-          </PageDescription>
-        </div>
-        <div className="flex flex-wrap items-start gap-2">
+    <Page
+      density="table"
+      view="detail"
+      sectioned
+      title={member.name}
+      description={
+        <>
+          {member.phone}. {member.balance.toLocaleString('en-PH')} points, {member.held.toLocaleString('en-PH')} held for a code.{' '}
+          <a className={NAV_LINK} href="/loyalty/members">
+            All members
+          </a>
+        </>
+      }
+      actions={
+        <>
           {mayAdjust ? <AdjustForm memberId={member.id} /> : null}
           {mayManage ? <ResetPassword memberId={member.id} /> : null}
           {mayManage ? (
@@ -76,8 +78,9 @@ export default async function LoyaltyMemberPage({ params, searchParams }: { para
               <ConfirmDestructive tier="retype" label="Delete member" expectedName={member.name} consequence="Delete this member? Their name, phone and sign-in are removed. The points history stays as numbers only. This cannot be undone." />
             </form>
           ) : null}
-        </div>
-      </div>
+        </>
+      }
+    >
       <FlashBanner flash={sp} />
       <section className="space-y-4">
         <h2 className="text-lg font-medium">Live codes</h2>
