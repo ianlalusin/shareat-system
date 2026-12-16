@@ -4,6 +4,7 @@ import {
   ATTENDANCE_LEAVE_VOID_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { viewingStoreId } from '@/lib/viewing-store';
@@ -91,10 +92,16 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
   }
   // The certificate id, per request, only for a viewer the T-436 decision lets open it (decide only: no audit row is written here).
   const proofFileIds = new Map<string, string>();
+  let proofError: string | null = null;
   for (const g of groups) {
     if (!g.hasProof) continue;
-    const id = await loadProofFileId(actor, g.requestId);
-    if (id) proofFileIds.set(g.requestId, id);
+    // T-663 S-15: a failed lookup is not "no certificate": one sentence on the page says the certificates could not be checked.
+    try {
+      const id = await loadProofFileId(actor, g.requestId);
+      if (id) proofFileIds.set(g.requestId, id);
+    } catch (err) {
+      proofError = actionFailureSentence(err);
+    }
   }
   const pending = groups.filter((g) => g.status === 'pending');
   // The balance a manager needs to decide a pending request: that person's Service Incentive Leave in the year of its first date.
@@ -282,6 +289,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
           </form>
 
           {managerError && <p className="rounded border border-warning p-4 text-sm text-warning-ink">{managerError}</p>}
+          {proofError && <p role="alert" className="rounded border border-warning p-4 text-sm text-warning-ink">Couldn&apos;t check the medical certificates just now. {proofError}</p>}
 
           {!managerError && storeId && (
             <p>

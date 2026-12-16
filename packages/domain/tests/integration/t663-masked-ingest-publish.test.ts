@@ -19,7 +19,7 @@ if (!isTestDatabaseUrl(url)) {
   throw new Error(`Refusing to run against ${redactDbUrl(url)} — name must contain "_test".`);
 }
 
-import { APP_ROLE, transaction, type Tx } from '@shareat/db';
+import { APP_ROLE, mirrorOutboxRepo, transaction, type Tx } from '@shareat/db';
 import { drainOutbox, type MirrorDriver } from '@shareat/domain';
 import type { Actor } from '@shareat/auth';
 import {
@@ -239,7 +239,8 @@ describe('S-05 — a publish that hits a database error still records its failur
     expect(report.published).toBe(1);
     const [row] = await sql<{ attempts: number; last_error: string | null; published_at: Date | null }[]>`
       select attempts, last_error, published_at from mirror_outbox where id = ${bad!.id}::bigint`;
-    expect(row!.attempts).toBe(1);
+    // 22012 is deterministic: it fails the same way every time, so the row goes straight to the attempt cap (T-663 S-01 rest) rather than rising by one.
+    expect(row!.attempts).toBe(mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS);
     expect(row!.published_at).toBeNull();
     expect(row!.last_error).toMatch(/22012/);
     expect(row!.last_error).toMatch(/poisoned publish/);

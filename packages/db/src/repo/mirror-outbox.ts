@@ -25,27 +25,42 @@ export interface OutboxRow {
  * twice — the standard transactional-outbox claim, and the reason the id is a monotonic integer
  * rather than a uuid.
  */
-export async function claimUnpublished(tx: Tx, limit: number): Promise<OutboxRow[]> {
+export async function claimUnpublished(tx: Tx, limit: number, maxAttempts: number = MAX_PUBLISH_ATTEMPTS): Promise<OutboxRow[]> {
   return (await tx.execute(sql`
     select id::text as id, org_id as "orgId", store_id as "storeId",
            entity, entity_id as "entityId", op, src_version::text as "srcVersion"
     from mirror_outbox
-    where published_at is null
+    where published_at is null and attempts < ${maxAttempts}
     order by id
     limit ${limit}
     for update skip locked`)) as unknown as OutboxRow[];
 }
+
+/**
+ * T-663 S-05: a row that has failed this many times is not claimed again (it used to be retried for ever, every run, hiding behind a green job). It stays unpublished with its
+ * last_error and its attempts, so the lane health still shows it as stuck; a person re-seeds or fixes it. Same cap as the inbox's TRANSIENT_PASS_LIMIT.
+ */
+export const MAX_PUBLISH_ATTEMPTS = 5;
 
 export async function markPublished(tx: Tx, id: string): Promise<void> {
   await tx.execute(sql`update mirror_outbox set published_at = now() where id = ${id}::bigint`);
 }
 
 /** ⛔ The row stays unpublished and is retried. Bible §5.4 rule 5 — never silently dropped. */
-export async function recordFailure(tx: Tx, id: string, error: string): Promise<void> {
-  await tx.execute(sql`
+export async function recordFailure(tx: Tx, id: string, error: string, options: { final?: boolean } = {}): Promise<{ attempts: number }> {
+  // final = a fault that fails the same way every time (not configured, a bad value): no retry can help, so the row goes straight to the cap.
+  const rows = (await tx.execute(sql`
     update mirror_outbox
-    set attempts = attempts + 1, last_error = ${error.slice(0, 500)}
-    where id = ${id}::bigint`);
+    set attempts = ${options.final ? sql`greatest(attempts + 1, ${MAX_PUBLISH_ATTEMPTS})` : sql`attempts + 1`}, last_error = ${error.slice(0, 500)}
+    where id = ${id}::bigint
+    returning attempts`)) as unknown as { attempts: number }[];
+  return { attempts: rows[0]?.attempts ?? 0 };
+}
+
+/** T-663 S-05: unpublished rows that ran out of attempts and are no longer claimed. A non-zero count must keep the publish job from reading green. */
+export async function countExhausted(tx: Tx): Promise<number> {
+  const rows = (await tx.execute(sql`select count(*)::int as n from mirror_outbox where published_at is null and attempts >= ${MAX_PUBLISH_ATTEMPTS}`)) as unknown as { n: number }[];
+  return rows[0]?.n ?? 0;
 }
 
 export interface OutboxLag {

@@ -13,6 +13,7 @@
  * (T-156) and adjustments (T-158) are for, both of which attribute the human who did it. An
  * editable inbox would be a second, unattributed write path into payroll.
  */
+import { retryNotice } from './retry-notice';
 import { redirectWithFlash } from '@/lib/flash';
 import { discardQuarantined, retryQuarantined } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
@@ -44,7 +45,7 @@ export async function retryEventAction(formData: FormData): Promise<void> {
     );
     notice = result.ingested
       ? 'That event went through and is now a punch.'
-      : `Still stuck: ${result.stillStuckBecause ?? 'unknown'}. Nothing about it has changed yet.`;
+      : retryNotice(result);
   } catch (err) {
     return await redirectWithFlash('/attendance/lane', { store: storeId }, { error: errorMessage(err) });
   }

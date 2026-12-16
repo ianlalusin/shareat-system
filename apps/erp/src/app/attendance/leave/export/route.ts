@@ -1,4 +1,5 @@
 import { logger } from '@shareat/core/logger';
+import { UUID_SHAPE } from '@shareat/db';
 import { exportLeaveCsv } from '@shareat/domain';
 import { requireActor } from '../../../../lib/session';
 import { withOrgPrincipal } from '../../../expenses/lib';
@@ -16,6 +17,10 @@ export async function GET(request: Request): Promise<Response> {
   const storeId = url.searchParams.get('store') ?? '';
   const from = url.searchParams.get('from') ?? '';
   const to = url.searchParams.get('to') ?? '';
+  // T-663: a store that is not a uuid is the caller's mistake (400), not a database error from casting it (500).
+  if (!UUID_SHAPE.test(storeId)) {
+    return new Response('That store or date range is not valid.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' } });
+  }
   try {
     const csv = await withOrgPrincipal(actor.orgId, (tx) => exportLeaveCsv(tx, actor, { storeId, from, to }));
     return new Response(csv, {

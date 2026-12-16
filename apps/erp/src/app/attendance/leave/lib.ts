@@ -68,10 +68,10 @@ export async function loadRequestDetail(actor: Actor, requestId: string): Promis
  */
 export function loadProofFileId(actor: Actor, requestId: string): Promise<string | null> {
   return withOrgPrincipal(actor.orgId, (tx) => leaveProofFileId(tx, actor, { requestId })).catch((err: unknown) => {
-    // T-663 S-08: "not allowed" is a normal answer; anything else is a fault and is logged, not hidden as "no certificate".
+    // T-663 S-08 / S-15: "not allowed" is a normal answer (null); anything else is a fault: logged, then THROWN so the page says it could not check instead of "no certificate".
     if (err instanceof AuthorizationError) return null;
     logger.error({ err, requestId }, 'leave: certificate lookup failed');
-    return null;
+    throw err;
   });
 }
 

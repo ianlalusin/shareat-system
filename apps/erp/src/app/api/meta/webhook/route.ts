@@ -2,7 +2,6 @@ import { after } from 'next/server';
 import { logger } from '@shareat/core/logger';
 import { draftReplyForConversation, MAX_WEBHOOK_BYTES, receiveWebhook, verifyWebhookHandshake } from '@shareat/domain';
 import { withOrgPrincipal } from '../../../expenses/lib';
-import { webhookFailureStatus } from './status';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,8 +23,9 @@ export async function GET(req: Request): Promise<Response> {
     if (!r.ok) return new Response('Forbidden', { status: 403, headers: { 'cache-control': 'no-store' } });
     return new Response(r.challenge, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   } catch (err) {
-    logger.warn({ name: err instanceof Error ? err.name : 'error' }, 'social webhook: handshake failed');
-    return new Response('Forbidden', { status: 403, headers: { 'cache-control': 'no-store' } });
+    // T-663 S-19: OUR fault (not a wrong verify token, which is the 403 above): a 500, logged, so Meta and the operator see a real failure.
+    logger.error({ name: err instanceof Error ? err.name : 'error' }, 'social webhook: handshake failed');
+    return new Response('Server error', { status: 500, headers: { 'cache-control': 'no-store' } });
   }
 }
 
@@ -69,8 +69,7 @@ export async function POST(req: Request): Promise<Response> {
     return new Response('EVENT_RECEIVED', { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   } catch (err) {
     // not the error's text: it may carry a query. Meta retries a non-200, and the store is idempotent by message id.
-    const status = webhookFailureStatus(err);
-    logger.error({ name: err instanceof Error ? err.name : 'error', status }, 'social webhook: delivery failed');
-    return new Response(status === 403 ? 'Forbidden' : status === 401 ? 'Unauthorized' : 'Server error', { status });
+    logger.error({ name: err instanceof Error ? err.name : 'error' }, 'social webhook: delivery failed');
+    return new Response('Server error', { status: 500 });
   }
 }

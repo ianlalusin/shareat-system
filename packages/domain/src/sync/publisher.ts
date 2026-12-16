@@ -12,7 +12,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { logger } from '@shareat/core/logger';
-import { realReasonOf, sqlStateOf } from '../shared/pg-fault';
+import { isDeterministicDbFault, realReasonOf, sqlStateOf } from '../shared/pg-fault';
 import { attendanceCredentialsRepo, mirrorOutboxRepo, type OutboxRow, type Tx } from '@shareat/db';
 import type { MirrorEntity } from '@shareat/db/schema';
 
@@ -41,6 +41,8 @@ export interface DrainReport {
   published: number;
   skipped: number;
   failed: number;
+  /** T-663 S-05: rows past their attempt cap (not claimed any more, still unpublished). Counted so the job is not green while they sit there. */
+  exhausted: number;
   byEntity: Record<string, number>;
 }
 
@@ -75,7 +77,7 @@ export async function drainOutbox(
 
   const rows = await mirrorOutboxRepo.claimUnpublished(tx, limit);
 
-  const report: DrainReport = { seen: rows.length, published: 0, skipped: 0, failed: 0, byEntity: {} };
+  const report: DrainReport = { seen: rows.length, published: 0, skipped: 0, failed: 0, exhausted: await mirrorOutboxRepo.countExhausted(tx), byEntity: {} };
   if (rows.length === 0) return report;
 
   // ⚠️ Sorted by entity priority, then by id. Ordering by id alone would let a roster row enqueued
@@ -111,12 +113,25 @@ export async function drainOutbox(
     } catch (error) {
       // ⛔ The row stays unpublished and is retried. §5.4 rule 5 — never silently dropped.
       logger.error({ err: error, sqlState: sqlStateOf(error), outboxId: row.id, entity: row.entity }, 'mirror publish failed; row left for retry');
-      await mirrorOutboxRepo.recordFailure(tx, row.id, realReasonOf(error));
+      // T-663 S-01 / S-05: a fault that fails the same way every time (Firebase not configured, a bad value) is final at once (retryable: false); anything else gets the capped retries.
+      const final = isDeterministicPublishFault(error);
+      const { attempts } = await mirrorOutboxRepo.recordFailure(tx, row.id, realReasonOf(error), { final });
+      if (attempts >= mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS) {
+        report.exhausted++;
+        logger.error({ outboxId: row.id, entity: row.entity, attempts, final }, 'mirror publish: row is out of attempts and will not be retried until someone fixes it');
+      }
       report.failed++;
     }
   }
 
   return report;
+}
+
+/** No retry can help: Firebase is not configured, or the database refused with a SQLSTATE that is not a transient one. */
+export function isDeterministicPublishFault(err: unknown): boolean {
+  if (isDeterministicDbFault(err)) return true;
+  const message = err instanceof Error ? err.message : String(err);
+  return /no firebase service account configured|not configured/i.test(message);
 }
 
 /** Re-read the source and shape the document. Returns null when there is nothing to say. */

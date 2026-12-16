@@ -26,7 +26,7 @@ beforeEach(() => errorLog.mockClear());
 const capability = 'manage_attendance' as never;
 
 describe('S-08: leave export statuses', () => {
-  const call = async () => (await import('../src/app/attendance/leave/export/route')).GET(new Request('http://x/attendance/leave/export?store=s&from=2026-01-01&to=2026-01-31'));
+  const call = async () => (await import('../src/app/attendance/leave/export/route')).GET(new Request('http://x/attendance/leave/export?store=0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b&from=2026-01-01&to=2026-01-31'));
 
   it('not allowed -> 403, logged', async () => {
     exportLeaveCsv.mockRejectedValueOnce(new AuthorizationError('no', capability));
@@ -51,9 +51,10 @@ describe('S-08: leave export statuses', () => {
 describe('S-19: webhook statuses', () => {
   const post = async () => (await import('../src/app/api/meta/webhook/route')).POST(new Request('http://x/api/meta/webhook', { method: 'POST', body: '{}', headers: { 'x-hub-signature-256': 'sha256=' + 'a'.repeat(64) } }));
 
-  it('an authorization refusal is a 403, not a 500', async () => {
+  // C1 (audit of #541): receiveWebhook returns statuses and never throws an auth error, so the POST catch maps nothing: any throw is OUR fault, a logged 500.
+  it('anything thrown is a logged 500 (no auth-error mapping)', async () => {
     receiveWebhook.mockRejectedValueOnce(new AuthorizationError('no', capability));
-    expect((await post()).status).toBe(403);
+    expect((await post()).status).toBe(500);
     expect(errorLog).toHaveBeenCalledTimes(1);
   });
   it('a real crash is still a 500', async () => {

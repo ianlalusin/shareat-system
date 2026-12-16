@@ -366,6 +366,8 @@ export interface RetryResult {
   punchId: string | null;
   /** When it is still stuck, why it is stuck NOW — which may differ from why it was. */
   stillStuckBecause: QuarantineReason | null;
+  /** T-663: set when the retry was stopped by a TEMPORARY database fault (the real reason, with its SQLSTATE), so the screen says so rather than 'unknown'. */
+  transientReason: string | null;
   report: IngestReport;
 }
 
@@ -395,6 +397,7 @@ export async function retryQuarantined(
     ingested: report.ingested > 0,
     punchId,
     stillStuckBecause: report.ingested > 0 ? null : stillStuck,
+    transientReason: report.ingested > 0 ? null : (Object.values(report.transient)[0] ?? null),
     report,
   };
 }

@@ -84,6 +84,8 @@ export interface InboxDriver {
    * project). Returns how many. Optional so a test driver need not implement it.
    */
   scrubExpired?(input: { limit: number }): Promise<number>;
+  /** T-663 C2: record how many runs in a row a temporary database fault has stopped this document (written back so the count survives between runs). Optional so a test driver need not implement it. */
+  noteTransient?(input: { docId: string; attempts: number }): Promise<void>;
 }
 
 /**
@@ -282,7 +284,8 @@ export async function ingestEvents(
       const failedPunchId = String(event?.clientPunchId ?? `unparseable-${Date.now()}-${Math.random()}`);
       // T-663 S-01: a fault that will pass on its own is NOT a verdict on the event. Quarantining it would stamp it processed and a good punch
       // would sit in the manager's queue for a database hiccup. Leave it undecided, say so, and let the next run read it again.
-      if (isTransientDbFault(error)) {
+      // An event whose id cannot be read cannot be matched back to its document on the next run: it is quarantined below, never left (and never stamped processed with no trace).
+      if (isTransientDbFault(error) && typeof event?.clientPunchId === 'string' && event.clientPunchId !== '') {
         logger.warn({ err: error, sqlState: sqlStateOf(error), clientPunchId: failedPunchId }, 'ingest: transient database fault, event left for the next run');
         report.transient[failedPunchId] = realReasonOf(error);
         continue;
@@ -678,4 +681,19 @@ async function quarantine(
 async function currentOrg(tx: Tx): Promise<string> {
   const r = (await tx.execute(sql`select app_current_org() as org`)) as unknown as { org: string }[];
   return String(r[0]!.org);
+}
+
+/**
+ * T-663 C2: an event a TEMPORARY database fault has stopped on `TRANSIENT_PASS_LIMIT` runs in a row is not going to pass on its own. It is quarantined (reason `internal_error`:
+ * the check constraint on `reason_code` allows no new code without a migration) with a detail that begins `transient_exhausted`, so a manager sees it and the relay stops re-reading it.
+ */
+export const TRANSIENT_PASS_LIMIT = 5;
+export const TRANSIENT_EXHAUSTED = 'transient_exhausted';
+export async function quarantineTransientExhausted(tx: Tx, raw: unknown, clientPunchId: string, passes: number, lastReason: string): Promise<void> {
+  await quarantine(tx, {
+    raw: redactFaceEvent(raw),
+    clientPunchId,
+    reason: 'internal_error',
+    detail: `${TRANSIENT_EXHAUSTED}: the database was temporarily unavailable on ${passes} runs in a row (last: ${lastReason})`.slice(0, 500),
+  });
 }
