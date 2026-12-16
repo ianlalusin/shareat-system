@@ -2,7 +2,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { addShiftDays, toShiftDay } from '@shareat/domain';
 import { AuthorizationError } from '@shareat/auth';
-import { actionFailureSentence } from '@/lib/action-failure';
+import { serverFailureSentence } from '@/lib/server-failure';
 import { addLeaveTypeAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
 import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
@@ -95,7 +95,7 @@ export default async function AttendanceSettingsPage({
   let leaveFailure: string | null = null;
   const leave = await leaveSettingsFor(actor, storeId).catch((err: unknown) => {
     if (err instanceof AuthorizationError) return null;
-    leaveFailure = actionFailureSentence(err);
+    leaveFailure = serverFailureSentence(err);
     return null;
   });
 

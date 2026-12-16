@@ -4,7 +4,7 @@ import {
   ATTENDANCE_LEAVE_VOID_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { actionFailureSentence } from '@/lib/action-failure';
+import { serverFailureSentence } from '@/lib/server-failure';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { viewingStoreId } from '@/lib/viewing-store';
@@ -100,7 +100,7 @@ export default async function LeavePage({ searchParams }: { searchParams: Promis
       const id = await loadProofFileId(actor, g.requestId);
       if (id) proofFileIds.set(g.requestId, id);
     } catch (err) {
-      proofError = actionFailureSentence(err);
+      proofError = serverFailureSentence(err);
     }
   }
   const pending = groups.filter((g) => g.status === 'pending');
