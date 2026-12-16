@@ -48,7 +48,7 @@ export function disclosureBlocks(source: string): Array<{ at: number; text: stri
 export function loneEditDisclosures(source: string): number[] {
   return disclosureBlocks(source)
     // A card that ALSO holds a form of its own (settings/pos-link: an unlinked store shows a Save form) is a real disclosure.
-    .filter((b) => b.text.includes('<EditableRecord') && !b.text.includes('<form') && !b.text.includes('type="submit"'))
+    .filter((b) => b.text.includes('<EditableRecord') && !b.text.includes('<form') && !b.text.includes('type="submit"') && !b.text.includes('<SubmitButton'))
     .map((b) => source.slice(0, b.at).split('\n').length);
 }
 

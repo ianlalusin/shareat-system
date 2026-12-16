@@ -15,7 +15,7 @@ import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { ADMIN_STORE_DETAILS_RULES, ADMIN_STORE_OPENING_DATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Banner, Button, ConfirmDestructive, DisclosureCard, FlashBanner, FormGrid, Field, Input, Textarea } from '@/components/ui';
+import { Banner, ConfirmDestructive, DisclosureCard, FlashBanner, FormGrid, Field, Input, Textarea } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { STORE_EDIT, STORE_EDIT_FIELD_IDS, STORE_OPENING_DATE, STORE_POS_MODE } from '../typed-forms';
@@ -333,9 +333,9 @@ export default async function StoreDetailPage({
                 <p className="text-neutral-600 dark:text-neutral-400">
                   Opening date to save: <strong>{sp.openingDate === '' ? 'blank (not opened)' : formatBusinessDayLong(sp.openingDate)}</strong>
                 </p>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Confirm change
-                </Button>
+                </SubmitButton>
               </form>
             ) : (
               <>
@@ -377,9 +377,9 @@ export default async function StoreDetailPage({
                       <Input type="date" {...nativeAttrs(ADMIN_STORE_OPENING_DATE_RULES.openingDate)} defaultValue={sp.openingDate ?? store.openingDate ?? ''} className="w-full" />
                     </Field>
                   </FormGrid>
-                    <Button type="submit" variant="secondary">
+                    <SubmitButton variant="secondary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                   </DisclosureCard>
                 )}
@@ -487,9 +487,9 @@ export default async function StoreDetailPage({
               Reopening gives every admin access to this store again, including any admin added while it was closed.
             </p>
           </div>
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Reactivate
-          </Button>
+          </SubmitButton>
         </form>
       )}
     </Page>

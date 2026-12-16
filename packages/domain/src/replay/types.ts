@@ -10,6 +10,7 @@ import type { Money } from '@shareat/core/money';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { ImportFetchers } from '../sales-days/import';
 import type { V1ErpDoc, V1ErpDocLister } from '../pos/v1-erp-feed';
+import type { V1PhotoReader } from './photo';
 
 export type V1Doc = V1ErpDoc;
 export type V1Lister = V1ErpDocLister;
@@ -25,17 +26,23 @@ export interface ReplayStore {
 export interface Landed {
   readonly v2Table: string;
   readonly v2Id: string;
+  /** T-726: v1 values for fields ANOTHER v2 record owns, saved on the link for the match to compare later. */
+  readonly v1Checks?: Record<string, unknown>;
 }
 
 /** A record the replay will not land: one plain sentence. Never thrown: returned, so the harness rolls the record back and writes the refusal. */
 export interface Refused {
   readonly refused: string;
+  /** T-726: saved on the refused link too (the GAP list reads `gap.<field>` keys from it). */
+  readonly v1Checks?: Record<string, unknown>;
 }
 
 /** What a kind needs from the world that a test replaces. */
 export interface ReplayContext {
   /** The POS and v1 ERP readers `importSalesDay` calls; undefined = the live ones. */
   readonly fetchers?: ImportFetchers;
+  /** T-732: reads the v1 proof photos (read-only; injected, never the live Storage in a test). Absent = every invoice lands without a photo and says so. */
+  readonly photos?: V1PhotoReader;
 }
 
 export interface WipeBlocked {
@@ -57,7 +64,7 @@ export interface ReplayKind {
   /** Lands one record through the v2 domain as `actor`. Throws `RefusalError` (a domain refusal) or returns `Refused`; either makes the harness roll the record back. */
   land(tx: Tx, actor: Actor, store: ReplayStore, doc: V1Doc, ctx: ReplayContext): Promise<Landed | Refused>;
   /** What v2 holds for this kind per store and business date (live documents the replay made), for the match. */
-  v2Totals(tx: Tx, orgId: string, input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string }): Promise<{ storeId: string; businessDate: string; count: number; amount: string }[]>;
+  v2Totals(tx: Tx, orgId: string, input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string }): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra?: Record<string, string> }[]>;
   /** Takes back a record this replay landed. Returns `WipeBlocked` (with a plain reason) for a row the replay did not make or cannot withdraw; never touches such a row. */
   wipe(tx: Tx, actor: Actor, link: V1ReplayLinkRow, runId: string): Promise<'wiped' | WipeBlocked>;
 }

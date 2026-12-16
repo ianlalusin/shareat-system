@@ -411,6 +411,18 @@ describe('rule 5 + acceptance 6 - feedback', () => {
     ok(await m.data.submitFeedback(b.sessionId, b.participantId, 3, ''));
   });
 
+  it('the state says sent after a send, for that phone only; name and note limits are the real ones. Kills: no already-sent state, wrong limits', async () => {
+    const m = make();
+    const a = await joinT0(m.data, 'dev-1');
+    const b = await joinT0(m.data, 'dev-2');
+    expect(ok(await m.data.getFeedbackState(a.sessionId, a.participantId))).toEqual({ sent: false, rating: null, outcome: null });
+    reasonOf(await m.data.submitFeedback(a.sessionId, a.participantId, 5, 'x'.repeat(1001)));
+    reasonOf(await m.data.submitFeedback(a.sessionId, a.participantId, 5, '', 'n'.repeat(81)));
+    ok(await m.data.submitFeedback(a.sessionId, a.participantId, 5, 'x'.repeat(1000), 'n'.repeat(80)));
+    expect(ok(await m.data.getFeedbackState(a.sessionId, a.participantId))).toMatchObject({ sent: true, rating: 5 });
+    expect(ok(await m.data.getFeedbackState(b.sessionId, b.participantId)).sent).toBe(false);
+  });
+
   it('managerAlerted only for 1-2. Kills: threshold off-by-one (<=1 or <=3)', async () => {
     const expected: Record<number, boolean> = { 1: true, 2: true, 3: false, 4: false, 5: false };
     for (const rating of [1, 2, 3, 4, 5]) {

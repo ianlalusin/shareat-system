@@ -7,6 +7,7 @@
  */
 import { standLabel, standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
 import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
@@ -29,6 +30,7 @@ import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
 import { redeemVoucherAction } from '../vouchers/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
+import { PhoneRequests } from './PhoneRequests';
 import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
 import { projectOrders, type GhostLine, type ServerStand, type SessionBody } from './project';
 import { droppedEvents, SETTLE_MAX_MS, stillSettling, type Settling } from './settle';
@@ -299,6 +301,7 @@ export function Orders() {
       <OutageBanner />
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}
+      {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={version} /> : null}
       {pos.held?.has('record_sale') && Array.isArray(pos.changeRequests) ? <ApprovalQueue storeId={storeId ?? ''} rows={pos.changeRequests as ChangeRequestRow[]} online={pos.online} /> : null}
       {dialog ? <OrderDialog mode={dialog} menu={menu} stands={snapshot?.stands ?? []} tiles={view.tiles} onClose={() => setDialog(null)} onSend={send} at={menuAt} /> : null}
       <div hidden={dialog !== null}>
@@ -340,9 +343,10 @@ export function Orders() {
             // T-671 S1: online only, judged by the server (record_sale, the reason, the manager's PIN); the lock lifts when the next state read shows the count.
             try {
               const r = await unlockHeadsAction({ storeId: storeId ?? '', sessionId: unlocking.sessionId, reason, ...(pin ? { pin } : {}) });
+              if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
-            } catch {
-              return HEADS_UNLOCK_OFFLINE;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
             }
           }}
         />
@@ -356,9 +360,10 @@ export function Orders() {
             // T-681 H1: online only, judged by the server (record_sale, the 8-character reason, the package rules); the new count shows on the next state read.
             try {
               const r = await correctHeadsAction({ storeId: storeId ?? '', sessionId: correcting.sessionId, heads, reason });
+              if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
-            } catch {
-              return HEADS_CORRECT_OFFLINE;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
             }
           }}
         />
@@ -371,9 +376,10 @@ export function Orders() {
             // T-729 S4: online only, judged by the server (record_sale and every voucher rule); the free line shows on the next state read.
             try {
               const r = await redeemVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId, code });
+              if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
-            } catch {
-              return VOUCHER_OFFLINE;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
             }
           }}
         />

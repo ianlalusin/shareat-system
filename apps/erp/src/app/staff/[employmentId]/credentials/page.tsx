@@ -7,9 +7,10 @@ import { requirePageAccess } from '../../../../lib/page-access';
 import { can } from '@shareat/auth';
 import { listStores, withOrgPrincipal } from '../../../expenses/lib';
 import { enrolCardAction, enrolFingerprintAction, revokeCredentialAction } from './actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
-import { Button, ConfirmDestructive, Field, FlashBanner, Input, Textarea } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Input, Textarea } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { STAFF_CARD_RULES, STAFF_CREDENTIAL_REVOKE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -152,9 +153,9 @@ export default async function CredentialsPage({
           <Field label="Card id" rule={STAFF_CARD_RULES.cardId} className="min-w-0 flex-1 sm:min-w-48">
             <Input {...nativeAttrs(STAFF_CARD_RULES.cardId)} autoFocus placeholder="Scan or type" className="w-full" />
           </Field>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Enrol card
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       </section>
 
@@ -176,9 +177,9 @@ export default async function CredentialsPage({
               placeholder={`Up to ${MAX_TEMPLATES} templates, one per line`}
               className="w-full font-mono text-xs"
             />
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Enrol fingerprint
-            </Button>
+            </SubmitButton>
           </form>
         </section>
       )}

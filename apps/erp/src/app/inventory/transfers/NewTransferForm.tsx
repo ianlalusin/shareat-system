@@ -2,7 +2,8 @@
 
 /** The "New transfer" form. From/To exclusivity is `TwoWayPicker`'s job — shared with
  *  money-transfers rather than reimplemented here (see that component's header). */
-import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_TRANSFER_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { createTransferAction } from './actions';
@@ -59,9 +60,9 @@ export function NewTransferForm({
       </Field>
       </FormGrid>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Transfer
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

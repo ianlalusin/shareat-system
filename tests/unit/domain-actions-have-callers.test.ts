@@ -162,6 +162,8 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-391 S3 item apply is its caller (the master-data load script); there is no screen for the buying unit yet, ' +
     'and the load is the only writer planned.',
   // ---- 1. internal: called by another domain function that is itself wired -------------------
+  writeCharge:
+    'INTERNAL — `addCharge` (pos/charges.ts, the till charge sheet) and `confirmDinerGriller` (diner/service-staff.ts, the POS From phones queue: confirmPhoneGrillerAction) both call it; it is the body of addCharge after the right and context checks, so a griller a diner asked for lands exactly as one a cashier adds (T-733).',
   serveLeftoverLines:
     'INTERNAL — `completeSale` calls it (`pos/sale.ts`, right after the table is marked paid; online and the inbox replay share that path), so a payment clears the table\x27s leftover ' +
     'tickets off the kitchen board (T-671 S4). The till reaches it by taking payment; the kitchen screen has its own Serve tap (`serveLine`).',
@@ -395,6 +397,8 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — T-525: `readPosState` (packages/domain/src/pos/snapshot.ts) calls it for the state poll, each read only for a person who holds its capability; the route /api/pos/state calls `readPosState`, so this is not a screen action of its own.',
   listPosQuarantine:
     'UNWIRED — T-526 / T-533: T-525 built the quarantine review (docs/tasks/525-pos-v2-apis.md R6) as domain functions only; the quarantine screen for managers is their caller. Remove this row when it lands (7 Nov 2026).',
+  verifyByReplay:
+    'INTERNAL — T-732 S2: the `supplier_invoice` replay kind (packages/domain/src/replay/supplier-invoice.ts) calls it while landing a bill; Ian\x27s Verify-old-bills switch (`setVerifyOldBills`, the /replay page) gates it, and the replay actor alone can use it. Not a screen action of its own.',
   replayQuarantinedEvent:
     'UNWIRED — T-526 / T-533: T-525 built the quarantine review (docs/tasks/525-pos-v2-apis.md R6) as domain functions only; the quarantine screen for managers is their caller. Remove this row when it lands (7 Nov 2026).',
   discardQuarantinedEvent:

@@ -5,10 +5,11 @@ import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { deferDiscrepancyAction, resolveDiscrepancyAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, Input, LinkRow, NumTd, RowAction, RowLink, SwitchField, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_DEFER_RULES, COMMISSARY_RETURN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -207,9 +208,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                             </Field>
                           </FormGrid>
                           <DialogActions>
-                            <Button type="submit" variant="primary">
+                            <SubmitButton variant="primary">
                               Decide
-                            </Button>
+                            </SubmitButton>
                           </DialogActions>
                         </form>
 
@@ -239,9 +240,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                           <p className="text-xs text-neutral-500">
                             A second deferral is refused. On the date, it blocks again by itself.
                           </p>
-                          <Button type="submit" variant="secondary">
+                          <SubmitButton variant="secondary">
                             Defer
-                          </Button>
+                          </SubmitButton>
                         </CheckedForm>
                       </div>
                     )}
@@ -298,9 +299,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
                             />
                           </Field>
                         </FormGrid>
-                        <Button type="submit" variant="secondary">
+                        <SubmitButton variant="secondary">
                           Return
-                        </Button>
+                        </SubmitButton>
                       </CheckedForm>
                       </RowAction>
                     </Td>

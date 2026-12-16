@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Dialog } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { printLines } from '@/lib/pos-print/adapter';
 import { center, columnsFor, rule } from '@/lib/pos-print/layout';
 import type { PrintLayout } from '@/lib/pos-print/types';
@@ -61,11 +62,12 @@ export function TableCodeDialog({ storeId, sessionId, label, online, layout, onC
     void tableCodeAction({ storeId, sessionId })
       .then((r) => {
         if (stopped) return;
+        if (isNavigating(r)) return;
         if (r.ok) setView(r.view);
         else setError(r.error);
       })
-      .catch(() => {
-        if (!stopped) setError(TABLE_CODE_OFFLINE);
+      .catch((err) => {
+        if (!stopped) setError(actionFailureSentence(err, online));
       });
     return () => {
       stopped = true;
@@ -77,12 +79,13 @@ export function TableCodeDialog({ storeId, sessionId, label, online, layout, onC
     setError(null);
     try {
       const r = await newTableCodeAction({ storeId, sessionId });
+      if (isNavigating(r)) return;
       if (r.ok) {
         setView(r.view);
         setNote(r.signedOut ? `New code made. ${r.signedOut} phone${r.signedOut === 1 ? ' was' : 's were'} signed out.` : 'New code made.');
       } else setError(r.error);
-    } catch {
-      setError(TABLE_CODE_OFFLINE);
+    } catch (err) {
+      setError(actionFailureSentence(err, online));
     }
     setBusy(false);
     setConfirming(false);

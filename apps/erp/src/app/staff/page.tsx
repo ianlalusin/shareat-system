@@ -6,7 +6,7 @@ import { positionHolders } from './role-title';
 import { positionsForStore, rosterForStore, staffStoresFor, withOrgPrincipal } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Button, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Field, FlashBanner, FormGrid, Input } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { IssueAdminPinConfirm } from './IssueAdminPinConfirm';
 import { STAFF_PIN_RULES, STAFF_POSITION_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -182,9 +182,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           <Field label="Add a position" rule={STAFF_POSITION_RULES.name}>
             <Input {...nativeAttrs(STAFF_POSITION_RULES.name)} placeholder="Barista" />
           </Field>
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Save
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       </section>
       ) : (

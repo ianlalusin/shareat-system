@@ -7,6 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { firstServingWarning, meatWarnings } from '@shareat/domain/pos/refill-pacing';
 import { enqueue } from '@/lib/pos-device';
 import { actingPersonId, submitPosEvent } from '../_orders/payloads';
@@ -20,7 +21,6 @@ import { flavoursLedBy, splitRefills, type RefillMeat } from './meats';
 import { refillEvent, refillRequestInput, splitCart, stepQty } from './payloads';
 import type { RefillTable } from './tables';
 
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 export const NO_FLAVOUR_ON_SALE = 'No flavour is on sale for this meat at this store. Tell a manager.';
 // Plain literals: the touch-target census reads them.
 const STEP = 'min-h-12 min-w-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface text-xl font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
@@ -85,6 +85,7 @@ export function RefillSheet({ table, meats, now, onClose, onSent }: { table: Ref
           void printOutage(stored.event);
         } else {
           const r = await requestRefillAction({ storeId, ...refillRequestInput({ sessionId: table.sessionId, cart: part, newId }) });
+          if (isNavigating(r)) return;
           if (!r.ok) return setProblem(r.error);
         }
       }
@@ -95,8 +96,8 @@ export function RefillSheet({ table, meats, now, onClose, onSent }: { table: Ref
       setNotes({});
       setFocus(null);
       onSent(`Sent to the kitchen · ${table.label}`);
-    } catch (e) {
-      setProblem(e instanceof Error && e.message !== '' && !/fetch|network/i.test(e.message) ? e.message : NO_CONNECTION);
+    } catch (err) {
+      setProblem(actionFailureSentence(err, pos.online));
     } finally {
       setBusy(false);
     }

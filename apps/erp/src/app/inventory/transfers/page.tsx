@@ -9,8 +9,9 @@ import {
 import { NewTransferForm } from './NewTransferForm';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormModal, Input, RowActions, Tabs } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormModal, Input, RowActions, Tabs } from '@/components/ui';
 import { LinkRowBar, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_TRANSFER_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -204,18 +205,18 @@ export default async function TransfersPage({ searchParams }: { searchParams: Pr
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="tab" value={tab} />
-                            <Button type="submit" variant="secondary" icon={null}>
+                            <SubmitButton variant="secondary" icon={null}>
                               Dispatch
-                            </Button>
+                            </SubmitButton>
                           </form>
                         ) : t.status === 'in_transit' ? (
                           <form action={receiveTransferAction}>
                             <input type="hidden" name="transferId" value={t.id} />
                             <input type="hidden" name="storeId" value={storeId} />
                             <input type="hidden" name="tab" value={tab} />
-                            <Button type="submit" variant="secondary" icon={null}>
+                            <SubmitButton variant="secondary" icon={null}>
                               Receive
-                            </Button>
+                            </SubmitButton>
                           </form>
                         ) : null,
                     },

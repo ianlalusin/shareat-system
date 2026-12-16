@@ -9,10 +9,11 @@ import {
   updateSalesChannelAction,
 } from './actions';
 import { canEditPlatformCode, canMoveChannelReceivable, channelsForStore, moneyAccountNames, receivableOptions, type SalesChannelAdminRow } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_PLATFORM_CODE_RULES, SETTINGS_SALES_CHANNEL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { SALES_CHANNEL_EDIT } from './typed-forms';
@@ -142,9 +143,9 @@ export default async function SalesChannelsSettingsPage({
               }
             />
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>
@@ -260,9 +261,9 @@ export default async function SalesChannelsSettingsPage({
                     <input type="hidden" name="channelId" value={c.id} />
                     <input type="hidden" name="name" value={c.name} />
                     <input type="hidden" name="isActive" value="true" />
-                    <Button type="submit" variant="secondary">
+                    <SubmitButton variant="secondary">
                       Reactivate
-                    </Button>
+                    </SubmitButton>
                   </form>
                 </li>
               ))}
@@ -344,9 +345,9 @@ function MoneyCell({
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="channelId" value={channel.id} />
               <input type="hidden" name="requestId" value={moveRequestId} />
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Move to Channel receivable
-              </Button>
+              </SubmitButton>
             </form>
           )}
           <p className="text-neutral-600 dark:text-neutral-400">
@@ -432,9 +433,9 @@ function StoreCodeForm({ channel, storeId, inline }: { channel: SalesChannelAdmi
               className="w-full"
             />
           </Field>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </div>
         {platform && (
           <p className="text-xs text-neutral-600 dark:text-neutral-400">Leave the box empty and press Save to remove the code. Admin only.</p>

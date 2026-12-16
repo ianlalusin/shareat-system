@@ -373,6 +373,8 @@ export type Capability =
   | 'run_legacy_replay'
   /** T-727. Run the diner app's controls for a store: its on/off switch, promo banners and live table codes (`/settings/customer-app`). Super admin and admin by role; an area manager gets it by position grant. */
   | 'manage_customer_app'
+  /** T-731. See the store's diner feedback alerts on the POS (Feedback tab) and acknowledge them. Super admin, admin and manager by role (the manager on the floor is who a low-star alert is for). */
+  | 'manage_diner_feedback'
   /** T-729. Issue, cancel and report one-time promo and complaint vouchers (`/vouchers`). Super admin (the owner) only; the owner can grant it to a person. Redeeming a voucher at the till needs only `record_sale`. */
   | 'manage_vouchers'
   /** T-734. Run the loyalty programme: rewards, the earn rate, the code minutes and each store's switch (`/loyalty`). Super admin and admin by role; an area manager by position grant. */
@@ -525,6 +527,7 @@ export const CAPABILITIES: readonly Capability[] = [
   'manage_licensee_agreements',
   'run_legacy_replay',
   'manage_customer_app',
+  'manage_diner_feedback',
   'manage_vouchers',
   'manage_loyalty',
   'view_loyalty_members',
@@ -757,6 +760,7 @@ export const CAPABILITY_SCOPE: Readonly<Record<Capability, CapabilityScope>> = {
   manage_licensee_agreements: 'org',
   run_legacy_replay: 'org',
   manage_customer_app: 'store', // T-727
+  manage_diner_feedback: 'store', // T-731
   manage_vouchers: 'org', // T-729
   manage_loyalty: 'org', // T-734
   view_loyalty_members: 'org', // T-734
@@ -940,6 +944,7 @@ export const CAPABILITY_AREA: Readonly<Record<Capability, CapabilityArea>> = {
   manage_ai_hub: 'admin', // T-640
   run_legacy_replay: 'admin', // T-725
   manage_customer_app: 'admin', // T-727
+  manage_diner_feedback: 'sales', // T-731
   manage_vouchers: 'sales', // T-729
   manage_loyalty: 'customers', // T-734
   view_loyalty_members: 'customers', // T-734
@@ -1285,9 +1290,11 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   run_legacy_replay: { super_admin: true, admin: true, manager: false, staff: false },
   // T-727: the diner app's store switch, banners and table codes. Admin yes, manager no (an area manager is given it by position, Access defaults).
   manage_customer_app: { super_admin: true, admin: true, manager: false, staff: false },
+  // T-731: the POS feedback alerts. The manager on the floor is who they are for.
+  manage_diner_feedback: { super_admin: true, admin: true, manager: true, staff: false },
   // T-729: issue, cancel and report vouchers. Owner (super admin) only, like manage_ai_hub: matrix-held, so the OWNER BACKFILL in migration 0327 gives existing owners the grant.
   manage_vouchers: { super_admin: true, admin: false, manager: false, staff: false },
-  // T-734: the loyalty programme. Rewards, earn rate and switches: admin yes. Members in full: admin yes. Adjusting points by hand: the owner only (super-admin-only, so migration 0333 backfills existing owners, B0333).
+  // T-734: the loyalty programme. Rewards, earn rate and switches: admin yes. Members in full: admin yes. Adjusting points by hand: the owner only (super-admin-only, so migration 0335 backfills existing owners, B0335).
   manage_loyalty: { super_admin: true, admin: true, manager: false, staff: false },
   view_loyalty_members: { super_admin: true, admin: true, manager: false, staff: false },
   adjust_loyalty_points: { super_admin: true, admin: false, manager: false, staff: false },
@@ -1534,6 +1541,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   manage_licensee_agreements: 'set a licensee percentage and prepare its monthly fee',
   run_legacy_replay: 'replay the old system into v2, check the match and wipe it',
   manage_customer_app: "run a store's customer app: switch, banners and table codes",
+  manage_diner_feedback: "see a store's low-star diner feedback alerts on the POS and acknowledge them",
   manage_vouchers: 'issue, cancel and report one-time promo and complaint vouchers',
   manage_loyalty: 'run the loyalty programme: rewards, earn rate and store switches',
   view_loyalty_members: 'see loyalty members and their points history',

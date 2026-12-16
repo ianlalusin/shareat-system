@@ -92,6 +92,10 @@ function parseSession(raw: string | null): TableSession | null {
 }
 
 const STATUS_TEXT: Record<OrderEvent['status'], string> = {
+  waiting: 'Your order was sent. Staff will confirm it shortly.',
+  confirmed: 'Your order was confirmed.',
+  declined: 'An order was declined by the store.',
+  expired: 'An order was not confirmed in time. Please ask your server.',
   preparing: 'Your order is being prepared.',
   partly_served: 'Part of your order is on its way to the table.',
   served: 'Your order has been served. Enjoy!',
@@ -176,7 +180,12 @@ export function CustomerProvider({ children, data: injected }: { children: React
       placeOrder: (id, lines, rid) => guard(id, () => source.placeOrder(id, lines, rid)),
       getOrders: (id) => guard(id, () => source.getOrders(id)),
       getBill: (id) => guard(id, () => source.getBill(id)),
-      submitFeedback: (id, pid, rating, text) => guard(id, () => source.submitFeedback(id, pid, rating, text)),
+      getServiceState: (id) => guard(id, () => source.getServiceState(id)),
+      callStaff: (id, rid, reason) => guard(id, () => source.callStaff(id, rid, reason)),
+      requestGriller: (id, rid) => guard(id, () => source.requestGriller(id, rid)),
+      // Unguarded on purpose (like banners): a feedback that cannot be sent must never drop the table session.
+      submitFeedback: (id, pid, rating, text, name) => source.submitFeedback(id, pid, rating, text, name),
+      getFeedbackState: (id, pid) => source.getFeedbackState(id, pid),
       requestSignUpCode: (phone) => source.requestSignUpCode(phone),
       signUp: (input) => source.signUp(input),
       signIn: (phone, password) => source.signIn(phone, password),

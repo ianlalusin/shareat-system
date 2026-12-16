@@ -9,7 +9,7 @@
  */
 import { config } from 'dotenv';
 import { closeDb } from '@shareat/db';
-import { liveV1ErpDocLister, livePorts, replayRun, wipeReplay } from '@shareat/domain';
+import { DEFAULT_REPLAY_KINDS, liveV1ErpDocLister, liveV1PhotoReader, livePorts, replayRun, wipeReplay } from '@shareat/domain';
 import { scriptArg } from './lib/args';
 
 config({ path: '.env.local' });
@@ -20,7 +20,7 @@ async function main(): Promise<number> {
   const from = scriptArg('from');
   const to = scriptArg('to');
   const store = scriptArg('store');
-  const kinds = (scriptArg('kinds') ?? 'sales_day').split(',').map((k) => k.trim()).filter((k) => k !== '');
+  const kinds = (scriptArg('kinds') ?? DEFAULT_REPLAY_KINDS.join(',')).split(',').map((k) => k.trim()).filter((k) => k !== '');
   const wipe = process.argv.includes('--wipe');
   if (!orgId || !operatorId || !from || !to) {
     console.error('replay: --org=<id>, --as=<person id>, --from=YYYY-MM-DD and --to=YYYY-MM-DD are all required.');
@@ -32,7 +32,8 @@ async function main(): Promise<number> {
     return 2;
   }
   const input = { orgId, operatorId, kinds, from, to, ...(store ? { storeIds: [store] } : {}) };
-  const ports = livePorts({ lister });
+  const photos = await liveV1PhotoReader(); // CAPTURE_ERP_SA_KEY_FILE, local only; a 403 lands the invoice without a photo and says so
+  const ports = livePorts({ lister, ctx: photos ? { photos } : {} });
   console.log(`replay: ${wipe ? 'WIPE' : 'replay'} ${kinds.join(',')} ${from}..${to}${store ? ` store ${store}` : ' (all stores)'}`);
   const r = wipe ? await wipeReplay(input, ports) : await replayRun(input, ports);
   const c = r.counts;

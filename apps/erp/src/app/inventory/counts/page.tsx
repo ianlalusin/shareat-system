@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { countsRegister } from './lib';
 import { openCountSessionAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, DataTable, DialogActions, EmptyState, FlashBanner, FormGrid, FormModal, Field, Input, Tabs, statusTone } from '@/components/ui';
+import { Badge, DataTable, DialogActions, EmptyState, FlashBanner, FormGrid, FormModal, Field, Input, Tabs, statusTone } from '@/components/ui';
 import { LinkRowBar, NameLink, OpenLink, pickTab } from '../ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_COUNT_OPEN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -99,9 +100,9 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Open count
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>

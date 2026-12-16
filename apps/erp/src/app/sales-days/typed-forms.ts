@@ -9,3 +9,9 @@ export const PLATFORM_SALES_EDIT = defineTypedForm({
   form: 'salesDay.platform',
   fields: [/^(channel|nosales)_[0-9a-f-]{36}$/],
 });
+
+/** T-726: the day's note. The record is the sales day id. */
+export const SALES_DAY_NOTE_EDIT = defineTypedForm({
+  form: 'salesDay.note',
+  fields: ['note'],
+});

@@ -1,7 +1,8 @@
 import { LOYALTY_REWARD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import type { RewardView } from '@shareat/domain';
 import { CheckedForm } from '@/components/forms';
-import { Button, Checkbox, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { Checkbox, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { saveRewardAction } from './actions';
 
 /**
@@ -63,9 +64,9 @@ export function RewardForm({ reward, stores }: { reward?: RewardView; stores: re
           </div>
         </fieldset>
         <DialogActions>
-          <Button type="submit" variant="primary" icon={null}>
+          <SubmitButton variant="primary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </CheckedForm>
     </FormModal>

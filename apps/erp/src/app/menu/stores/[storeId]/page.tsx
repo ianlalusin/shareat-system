@@ -9,7 +9,7 @@ import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
 import { NAV_LINK } from '@/components/action-link';
-import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { isUuid, storesInScope, withOrgPrincipal } from '../../lib';
@@ -236,9 +236,9 @@ function VariantControls({ item, variant: v, storeId, canPrice, canPair, hasDayp
             {hidden}
             <p className="text-sm">Guests and cashiers can no longer order it here, on the counter or online. Every sale already made is kept. You can switch it on again later.</p>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Switch off
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </form>
         </FormModal>
@@ -307,9 +307,9 @@ function PriceForm({ item, variant: v, hidden, changing }: { item: SellsItem; va
         </>
       )}
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );
@@ -339,9 +339,9 @@ function Flavours({ item, storeId, canPrice }: { item: SellsItem; storeId: strin
                         <Field label="Price change" className="text-sm sm:min-w-48 sm:flex-1" rule={MENU_OPTION_PRICE_RULES.priceDelta}>
                           <Input {...nativeAttrs(MENU_OPTION_PRICE_RULES.priceDelta)} defaultValue={f.priceDelta ?? '0.00'} className="w-full" />
                         </Field>
-                        <Button type="submit" variant="secondary" icon={null} aria-label={`${f.on ? 'Save the price change of' : 'Switch on'} ${f.name}`}>
+                        <SubmitButton variant="secondary" icon={null} aria-label={`${f.on ? 'Save the price change of' : 'Switch on'} ${f.name}`}>
                           Save
-                        </Button>
+                        </SubmitButton>
                       </>
                     ) : (
                       f.priceDelta !== null && <span className="tabular-nums">{f.priceDelta}</span>
@@ -352,9 +352,9 @@ function Flavours({ item, storeId, canPrice }: { item: SellsItem; storeId: strin
                       <input type="hidden" name="storeId" value={storeId} />
                       <input type="hidden" name="optionValueId" value={f.optionValueId} />
                       <input type="hidden" name="mode" value="off" />
-                      <Button type="submit" variant="ghost" icon={null} aria-label={`Switch off ${f.name}`}>
+                      <SubmitButton variant="ghost" icon={null} aria-label={`Switch off ${f.name}`}>
                         Switch off
-                      </Button>
+                      </SubmitButton>
                     </form>
                   )}
                 </li>

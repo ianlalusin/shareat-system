@@ -1,20 +1,22 @@
 import Link from 'next/link';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
-import { loadCellRecords, loadMatch, type MatchRow } from '@shareat/domain';
+import { liveV1ErpDocLister, liveV1PhotoProbe, loadCellRecords, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, type GapRow, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
+import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, SectionTabs, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
-import { replayAction, wipeAction } from './actions';
+import { replayAction, setVerifyOldBillsAction, wipeAction } from './actions';
 
 export const metadata = { title: 'Replay v1 - Shareat System' };
 export const dynamic = 'force-dynamic';
 
-const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day' };
+const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice', expense: 'Expense', supplier_payment: 'Supplier payment' };
+const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', supplier_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances', supplier_invoice: 'supplier invoices', invoice_verification: 'invoices to be verified' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,6 +24,7 @@ interface SearchParams {
   from?: string;
   to?: string;
   open?: string;
+  tab?: string;
   ok?: string;
   error?: string;
 }
@@ -60,7 +63,14 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadCellRecords(tx, actor, { kind: openKind, storeId: openStore, businessDate: openDate }))
       : null;
 
+  // T-732: the preflight card for the money kinds. The v1 photo reader exists only where CAPTURE_ERP_SA_KEY_FILE is set (local); elsewhere photos are reported as unreadable.
+  const preflight = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadPreflight(tx, actor, { from, to, photosReadable: Boolean(process.env['CAPTURE_ERP_SA_KEY_FILE']), photoProbe: () => liveV1PhotoProbe(), lister: liveV1ErpDocLister() ?? undefined }));
+  const verifyOldBills = await withActorPrincipal(actor.orgId, actor.personId, (tx) => readVerifyOldBills(tx, actor));
+  const gapsTab = sp.tab === 'gaps';
+  const gaps = gapsTab ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadGaps(tx, actor, { from, to })) : [];
+  const rangeQuery = range.toString();
   const red = rows.filter((r) => r.state === 'red').length;
+  const amber = rows.filter((r) => r.state === 'amber').length;
 
   const columns: DataColumn<MatchRow>[] = [
     { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
@@ -76,8 +86,22 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       header: 'Match',
       phoneRight: true,
       filter: 'values',
-      cell: (r) => (r.state === 'green' ? <Badge tone="success" label="Match" /> : <Badge tone="danger" label="Differs" />),
-      filterValue: (r) => (r.state === 'green' ? 'Match' : 'Differs'),
+      cell: (r) =>
+        r.state === 'green' ? (
+          <Badge tone="success" label="Match" />
+        ) : r.state === 'amber' ? (
+          <Badge tone="warning" label={`Waiting for ${r.waiting.map((w) => WAITING_LABEL[w] ?? w).join(', ')}`} />
+        ) : (
+          <Badge tone="danger" label="Differs" />
+        ),
+      filterValue: (r) => (r.state === 'green' ? 'Match' : r.state === 'amber' ? 'Waiting' : 'Differs'),
+    },
+    {
+      key: 'notes',
+      header: 'Notes',
+      sortable: false,
+      searchable: false,
+      cell: (r) => [...(r.expected > 0 ? [`${r.expected} expected (not carried by v2)`] : []), ...r.flags].join('; '),
     },
     {
       key: 'why',
@@ -85,13 +109,21 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       sortable: false,
       searchable: false,
       cell: (r) =>
-        r.state === 'red' ? (
+        r.state !== 'green' ? (
           <Link href={`/replay?${range.toString()}&open=${r.kind}|${r.storeId}|${r.businessDate}`} className={NAV_LINK}>
             Show why
           </Link>
         ) : null,
     },
   ];
+
+  const gapColumns: DataColumn<GapRow>[] = [
+    { key: 'store', header: 'Store', filter: 'values', cell: (r) => r.storeName },
+    { key: 'day', header: 'Day', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
+    { key: 'field', header: 'v1 field', filter: 'values', cell: (r) => r.field },
+    { key: 'amount', header: 'Amount', numeric: true, cell: (r) => (Number.isFinite(Number(r.amount)) ? peso(r.amount) : r.amount), sortValue: (r) => Number(r.amount) },
+  ];
+  const openRow = openKind && openStore && openDate ? rows.find((r) => r.kind === openKind && r.storeId === openStore && r.businessDate === openDate) : undefined;
 
   const hidden = (
     <>
@@ -128,18 +160,72 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-wrap items-start gap-4">
         <form action={replayAction}>
           {hidden}
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Replay these days
-          </Button>
+          </SubmitButton>
         </form>
         <form action={wipeAction}>
           {hidden}
-          <ConfirmDestructive tier="confirm" label="Wipe these days" consequence="This withdraws every sales day the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
+          <ConfirmDestructive tier="confirm" label="Wipe these days" consequence="This withdraws every sales day and remittance the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
         </form>
       </div>
 
+      <section className="space-y-2" data-replay-settings>
+        <h2 className="text-lg font-medium">Verify old bills</h2>
+        <p className="text-sm">
+          {verifyOldBills
+            ? 'ON. When supplier invoices are replayed, a bill the old ERP shows as verified (and whose photo was copied) is marked verified by the replay, with the old verifier and date in the log and no checklist ticks. Its expenses post.'
+            : 'OFF. Replayed supplier bills stay pending and their expenses land as drafts; a person verifies them in v2.'}
+        </p>
+        <form action={setVerifyOldBillsAction}>
+          {hidden}
+          <input type="hidden" name="on" value={verifyOldBills ? 'off' : 'on'} />
+          <SubmitButton variant="secondary" icon={null}>
+            {verifyOldBills ? 'Turn off' : 'Turn on'}
+          </SubmitButton>
+        </form>
+      </section>
+
+      <section className="space-y-2" data-replay-preflight>
+        <h2 className="text-lg font-medium">Before replaying supplier invoices and expenses</h2>
+        <ul className="space-y-2 text-sm">
+          {preflight.map((i) => (
+            <li key={i.key} className="flex flex-wrap items-center gap-2">
+              <Badge tone={i.state === 'green' ? 'success' : i.state === 'amber' ? 'warning' : 'danger'} label={i.label} />
+              <span>{i.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <SectionTabs
+        label="Replay sections"
+        current={gapsTab ? `/replay?${rangeQuery}&tab=gaps` : `/replay?${rangeQuery}`}
+        items={[
+          { href: `/replay?${rangeQuery}`, label: 'Match' },
+          { href: `/replay?${rangeQuery}&tab=gaps`, label: 'Gaps' },
+        ]}
+      />
+
+      {gapsTab && (
+        <section className="space-y-2" data-replay-gaps>
+          <p className="text-sm">Money the old ERP holds that this system has no place for. A day with one of these is refused until you decide where it goes.</p>
+          <DataTable
+            label="Gaps"
+            columns={gapColumns}
+            rows={gaps}
+            rowKey={(r) => `${r.storeId}|${r.businessDate}|${r.field}`}
+            emptyWords="No gaps in this range."
+            noun="gaps"
+            pagePrefix="rg"
+          />
+        </section>
+      )}
+
+      {!gapsTab && (
+      <>
       <p className="text-sm">
-        {rows.length === 0 ? 'Nothing replayed in this range yet.' : red === 0 ? `All ${rows.length} rows match.` : `${red} of ${rows.length} rows differ.`} A replay covers at most 92 days and stops at each store&rsquo;s &ldquo;Last day on v1&rdquo;.
+        {rows.length === 0 ? 'Nothing replayed in this range yet.' : red === 0 && amber === 0 ? `All ${rows.length} rows match.` : `${red} of ${rows.length} rows differ${amber > 0 ? `, ${amber} waiting for another kind of record` : ''}.`} A replay covers at most 92 days and stops at each store&rsquo;s &ldquo;Last day on v1&rdquo;.
       </p>
 
       <DataTable label="Replay match" columns={columns} rows={rows} rowKey={(r) => `${r.kind}|${r.storeId}|${r.businessDate}`} emptyWords="Nothing replayed in this range yet." noun="days" pagePrefix="rp" />
@@ -162,7 +248,21 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
             noun="records"
             pagePrefix="rr"
           />
+          {openRow && openRow.mismatches.length > 0 && (
+            <ul className="list-disc pl-4 text-sm" data-replay-mismatches>
+              {openRow.mismatches.map((m) => (
+                <li key={m.field}>
+                  {m.field}: v1 {peso(m.v1)}, v2 {peso(m.v2)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {openRow && openRow.waiting.length > 0 && (
+            <p className="text-sm">Waiting for: {openRow.waiting.map((w) => WAITING_LABEL[w] ?? w).join(', ')}. These are compared once that kind of record has been replayed for the day.</p>
+          )}
         </section>
+      )}
+      </>
       )}
     </Page>
   );

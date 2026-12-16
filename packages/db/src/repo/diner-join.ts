@@ -106,6 +106,11 @@ export async function revokeParticipants(tx: Tx, orgId: string, sessionId: strin
 }
 
 /**
+ * The moment a non-open table closed, on the DATABASE's side: when it was voided (the tablet's clock, a time AHEAD of the database clock is not believed: the receipt's arrival is used instead, else now()), else when its sales receipt arrived. Null when neither is on record. Alias `s` = table_sessions. Shared by the purge and the feedback window so both agree.
+ */
+export const sessionClosedAtSql = sql`coalesce(case when s.voided_at_device <= now() then s.voided_at_device end, (select max(r.received_at) from pos_sales_receipts r where r.store_id = s.store_id and r.table_session_id = s.id), least(now(), s.voided_at_device))`;
+
+/**
  * Privacy: on tables that closed more than `afterHours` ago, the participants' device and ip hashes go to NULL (`purged_at` stamped). The table closed when it was voided
  * (`voided_at_device`) or when its sales receipt arrived (`received_at`). A second run changes nothing. Rows are kept for counts. Returns how many.
  */
@@ -117,7 +122,7 @@ export async function purgeParticipants(tx: Tx, orgId: string, afterHours: numbe
          and exists (
            select 1 from table_sessions s
             where s.store_id = p.store_id and s.id = p.session_id and s.status <> 'open'
-              and coalesce(s.voided_at_device, (select max(r.received_at) from pos_sales_receipts r where r.store_id = s.store_id and r.table_session_id = s.id))
+              and ${sessionClosedAtSql}
                   < now() - make_interval(hours => ${afterHours}))
       returning p.id`),
   );
@@ -169,6 +174,15 @@ export async function findLiveCodeOfSession(tx: Tx, orgId: string, storeId: stri
   return r ? tableOf(r) : undefined;
 }
 
+/**
+ * T-722f - names the store this phone's table belongs to, for the rest of the transaction (`app.diner_store`). The RESTRICTIVE policies of migration 0333 on every store-keyed menu table
+ * (offers, option offers, dayparts, stations, routes, sold-out marks, day closes) read it, so a diner transaction sees ONE store's rows. Unset = no row (fail closed).
+ * Call it with the store of the verified table only (`checkDinerParticipant` does).
+ */
+export async function bindStore(tx: Tx, storeId: string): Promise<void> {
+  await tx.execute(sql`select set_config('app.diner_store', ${storeId}, true)`);
+}
+
 export interface DinerStoreRow {
   readonly name: string;
   /** `pos_stores.mode`; undefined when the store has no POS row (treated as off). */
@@ -203,22 +217,24 @@ export interface ParticipantRow {
   readonly sessionId: string;
   readonly joinVersion: number;
   readonly revoked: boolean;
+  /** The participant's hashes were purged (the visit ended long ago). */
+  readonly purged: boolean;
 }
 
-const participantOf = (r: Row): ParticipantRow => ({ id: String(r.id), sessionId: String(r.session_id), joinVersion: Number(r.join_version), revoked: r.revoked_at !== null });
+const participantOf = (r: Row): ParticipantRow => ({ id: String(r.id), sessionId: String(r.session_id), joinVersion: Number(r.join_version), revoked: r.revoked_at !== null, purged: r.purged_at !== null && r.purged_at !== undefined });
 
 /** This device's un-revoked participant at the session. */
 export async function findParticipantByDevice(tx: Tx, orgId: string, sessionId: string, deviceHash: string): Promise<ParticipantRow | undefined> {
   const [r] = rowsOf(
     await tx.execute(sql`
-      select id, session_id, join_version, revoked_at from diner_participants
+      select id, session_id, join_version, revoked_at, purged_at from diner_participants
        where org_id = ${orgId} and session_id = ${sessionId} and device_hash = ${deviceHash} and revoked_at is null limit 1`),
   );
   return r ? participantOf(r) : undefined;
 }
 
 export async function getParticipant(tx: Tx, orgId: string, participantId: string): Promise<ParticipantRow | undefined> {
-  const [r] = rowsOf(await tx.execute(sql`select id, session_id, join_version, revoked_at from diner_participants where org_id = ${orgId} and id = ${participantId} limit 1`));
+  const [r] = rowsOf(await tx.execute(sql`select id, session_id, join_version, revoked_at, purged_at from diner_participants where org_id = ${orgId} and id = ${participantId} limit 1`));
   return r ? participantOf(r) : undefined;
 }
 

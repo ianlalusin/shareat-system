@@ -226,3 +226,5 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /partners/setup | apps/erp/src/app/partners/setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /items/at-store | apps/erp/src/app/items/at-store/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /settings/customer-app | apps/erp/src/app/settings/customer-app/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /pos/feedback | apps/erp/src/app/pos/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /settings/customer-app/feedback | apps/erp/src/app/settings/customer-app/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |

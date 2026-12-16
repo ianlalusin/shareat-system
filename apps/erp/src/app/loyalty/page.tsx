@@ -4,7 +4,8 @@ import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, DataTable, FlashBanner, Select, type DataColumn } from '@/components/ui';
+import { Badge, DataTable, FlashBanner, Select, type DataColumn } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { RewardForm } from './RewardForm';
@@ -63,9 +64,9 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
             <option value="on">On</option>
             <option value="off">Off</option>
           </Select>
-          <Button type="submit" variant="secondary" icon={null}>
+          <SubmitButton variant="secondary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </form>
       ),
     },

@@ -54,6 +54,8 @@ export interface MenuItem {
   /** Display only. The price of the first size that is not sold out (else the first size); C3 prices on the server. */
   price: Money;
   description?: string | null;
+  /** T-723: a side refill (rice, cheese) keeps a quantity; a meat refill is one at a time. Only set on a refill from the live menu. */
+  side?: boolean;
   /** Greyed and refused on add. */
   soldOut?: boolean;
   /** Where the square thumbnail comes from; absent = a clean text card, no placeholder art. */
@@ -70,9 +72,15 @@ export interface OrderLine {
   variantId?: string;
   /** The choices made on the option sheet (T-722), by id. Absent = none. */
   optionIds?: string[];
+  /** T-723: the line's text as the store read it when the order was sent (name, size, choices). Only set on an order that came back from the server; display only. */
+  label?: string;
 }
 
-export type OrderStatus = 'preparing' | 'partly_served' | 'served' | 'cancelled';
+/**
+ * 'preparing', 'partly_served', 'served', 'cancelled' are the sample app's kitchen steps. T-723 (a phone order the server must confirm): 'waiting' = Waiting for staff, 'confirmed', 'declined'
+ * (with the reason in `declineReason`), 'expired'.
+ */
+export type OrderStatus = 'waiting' | 'confirmed' | 'declined' | 'expired' | 'preparing' | 'partly_served' | 'served' | 'cancelled';
 
 export interface Order {
   orderId: string;
@@ -80,19 +88,54 @@ export interface Order {
   lines: OrderLine[];
   status: OrderStatus;
   placedAt: number;
+  /** T-723: 'refill' for a refill request; absent = add-ons. */
+  kind?: 'addon' | 'refill';
+  /** T-723: the reason staff gave when the order was declined. */
+  declineReason?: string | null;
 }
 
 export interface BillLine {
   name: string;
   qty: number;
+  /** What the line comes to after its discounts. */
   amount: Money;
+  /** T-733 (live bill): a package line covers this many heads at one amount. */
+  heads?: number | null;
+  /** T-733 (live bill): the discount already applied to this line, '0.00' for none. */
+  discount?: Money;
 }
 
 export interface Bill {
   lines: BillLine[];
+  /** The goods after discounts. The sample app's bill is only add-ons served so far. */
   subtotal: Money;
   /** Always true: the final bill is made at the cashier. */
   isEstimate: true;
+  /** T-733 (live bill, the till's figures): discounts already applied, store charges (an extra griller), VAT inside the total, and what the table pays. Absent in the sample app. */
+  discountTotal?: Money;
+  charges?: { name: string; qty: number; amount: Money }[];
+  chargeTotal?: Money;
+  vatAmount?: Money;
+  amountDue?: Money;
+}
+
+/** T-733: a table's Call staff and Add griller. */
+export type CallReason = 'water' | 'utensils' | 'bill_out' | 'other';
+export interface ServiceRequest {
+  id: string;
+  kind: 'call_staff' | 'griller';
+  reason: CallReason | null;
+  /** A call is open then acknowledged; a griller is open then confirmed or declined (with the reason). */
+  status: 'open' | 'acknowledged' | 'confirmed' | 'declined';
+  placedAt: number;
+  declineReason: string | null;
+}
+export interface ServiceState {
+  requests: ServiceRequest[];
+  /** True while any phone at the table has a call staff has not answered. */
+  callOpen: boolean;
+  /** The griller on offer here with its configured price, or null: no Add griller button. */
+  griller: { name: string; amount: Money } | null;
 }
 
 /** T-727: a store's promo banner for the joined table (v1 "flash ad"). `imageUrl` is a short-lived signed link; `linkUrl` is set only when a tap opens a link. */
@@ -109,6 +152,13 @@ export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
 export interface FeedbackOutcome {
   managerAlerted: boolean;
   googleReviewUrl: string | null;
+}
+
+/** T-731: has THIS phone already sent feedback for the visit (the screen shows the thank-you again after a reload). */
+export interface FeedbackState {
+  sent: boolean;
+  rating: number | null;
+  outcome: FeedbackOutcome | null;
 }
 
 export interface SignUpInput {

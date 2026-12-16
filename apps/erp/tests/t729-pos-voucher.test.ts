@@ -13,7 +13,7 @@ describe('T-729 S4 POS voucher', () => {
 
   it('the action calls the domain redeemVoucher once and returns a refusal as a result, never a throw', () => {
     expect(action).toContain('redeemVoucher(tx, actor');
-    expect(action).toContain("return { ok: false, error: errorMessage(err) }");
+    expect(action).toMatch(/catch \(err\) \{\s*return \{ ok: false, error: actionErrorMessage\(err, 'redeemVoucherAction'\) \};/);
     expect(action).not.toMatch(/\bsql`|\.execute\(|vouchersRepo/);
   });
 

@@ -32,6 +32,7 @@
  * browser, and it is ours.
  */
 import { useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { publicEnv } from '@shareat/core/env';
 import { signInWithEmailAction } from './actions';
@@ -67,18 +68,6 @@ function firebaseSignInMessage(err: unknown): string {
   }
   if (code === 'auth/invalid-email') return 'That does not look like an email address.';
   return 'Wrong email or password.';
-}
-
-/**
- * Next signals a redirect from a server action by throwing an error carrying a `digest` that starts
- * with `NEXT_REDIRECT`. There is no exported helper for this on the client, so it is matched on the
- * documented prefix — deliberately narrow, so an unrelated failure is never mistaken for a
- * navigation and silently swallowed.
- */
-function isRedirectError(err: unknown): boolean {
-  if (typeof err !== 'object' || err === null || !('digest' in err)) return false;
-  const { digest } = err as { digest?: unknown };
-  return typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT');
 }
 
 export function EmailSignInForm({ next }: { next: string }) {
@@ -172,8 +161,8 @@ export function EmailSignInForm({ next }: { next: string }) {
     try {
       await signInWithEmailAction(fd);
     } catch (err) {
-      if (isRedirectError(err)) throw err;
-      setError('Could not reach the server to finish signing in. Try again.');
+      setError(actionFailureSentence(err)); // a redirect (the success path) is re-thrown by the helper, never shown
+
     } finally {
       setBusy(false);
     }

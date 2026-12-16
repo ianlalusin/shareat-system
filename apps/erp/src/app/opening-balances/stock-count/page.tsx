@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requirePageAccess } from '../../../lib/page-access';
 import { recordCountAction } from '../actions';
 import { countedValueFor, listStores, loadMergedLines, loadOpeningPosted, loadRoomCountSheet, loadRooms, peso } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ACTION_LINK } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
@@ -14,7 +15,7 @@ import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CUTOVER_COUNT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { decimal, multiplyToMoney } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
-import { Banner, Button, FlashBanner, FormGrid, Field, Input, NumTd, SectionTabs, Table, Td, Th } from '@/components/ui';
+import { Banner, FlashBanner, FormGrid, Field, Input, NumTd, SectionTabs, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Opening stock count — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -285,9 +286,9 @@ export default async function CountPage({
                           </div>
                           <div className="hidden text-muted md:flex md:items-center md:justify-end md:px-4">—</div>
                           <div className="md:px-4 md:py-2 lg:py-2">
-                            <Button type="submit" variant="primary">
+                            <SubmitButton variant="primary">
                               Save
-                            </Button>
+                            </SubmitButton>
                           </div>
                         </div>
                       </CheckedForm>

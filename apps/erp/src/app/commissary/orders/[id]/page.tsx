@@ -24,6 +24,7 @@ import {
 import { actorStoreIds, orderView, peso, today, type OrderView } from '../lib';
 import { orderDetail } from '../../../trade/orders/lib';
 import { WRONG_LIST_MESSAGE, wrongListHref } from './wrong-list';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import {
@@ -163,33 +164,31 @@ export default async function BranchOrderPage({
         {draft && branchSide && (
           <form action={submitOrderAction}>
             <input type="hidden" name="orderId" value={order.id} />
-            <Button type="submit" variant="primary">
-              Submit to {commissary.name}
-            </Button>
+            <SubmitButton variant="primary">Submit to {commissary.name}</SubmitButton>
           </form>
         )}
         {stage === 'submitted' && commissarySide && (
           <form action={acceptOrderAction}>
             <input type="hidden" name="orderId" value={order.id} />
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Accept
-            </Button>
+            </SubmitButton>
           </form>
         )}
         {stage === 'accepted' && commissarySide && (
           <form action={markReadyAction}>
             <input type="hidden" name="orderId" value={order.id} />
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Mark ready
-            </Button>
+            </SubmitButton>
           </form>
         )}
         {stage === 'ready' && commissarySide && (
           <form action={dispatchOrderAction}>
             <input type="hidden" name="orderId" value={order.id} />
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Dispatch
-            </Button>
+            </SubmitButton>
           </form>
         )}
         {receiving && (
@@ -271,9 +270,9 @@ export default async function BranchOrderPage({
               <Input {...nativeAttrs(COMMISSARY_ORDER_LINE_RULES.quantity)} placeholder="0.000" className="tabular-nums" />
             </Field>
             <DialogActions className="col-span-full">
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
             </FormModal>
@@ -359,9 +358,9 @@ export default async function BranchOrderPage({
               <Input name="note" />
             </label>
             <DialogActions className="col-span-full">
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Propose
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -388,9 +387,9 @@ export default async function BranchOrderPage({
           <Field label={branchSide ? 'Withdraw this order — say why' : 'Cancel this order — say why'} className={`${LABEL} min-w-[14rem] flex-1`} rule={COMMISSARY_WITHDRAW_RULES.reason}>
             <Input {...nativeAttrs(COMMISSARY_WITHDRAW_RULES.reason)} placeholder="reason" className="w-full" />
           </Field>
-          <Button type="submit" variant="danger">
+          <SubmitButton variant="danger">
             {branchSide ? 'Withdraw' : 'Cancel order'}
-          </Button>
+          </SubmitButton>
           <span className="text-xs text-neutral-500 dark:text-neutral-400">Nothing has moved; nothing posts.</span>
         </CheckedForm>
       )}
@@ -467,9 +466,9 @@ export default async function BranchOrderPage({
         <form action={postMessageAction} className="mt-4 flex gap-2">
           <input type="hidden" name="orderId" value={order.id} />
           <Input name="body" placeholder="Say something about this order…" className="flex-1" />
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Post
-          </Button>
+          </SubmitButton>
         </form>
       </section>
 
@@ -487,9 +486,9 @@ function RejectForm({ orderId }: { orderId: string }) {
       <Field label="Reject — say why" className={`${LABEL} min-w-[14rem] flex-1`} rule={COMMISSARY_REJECT_RULES.reason}>
         <Input {...nativeAttrs(COMMISSARY_REJECT_RULES.reason)} placeholder="the ordering store reads this" className="w-full" />
       </Field>
-      <Button type="submit" variant="danger">
+      <SubmitButton variant="danger">
         Reject
-      </Button>
+      </SubmitButton>
     </CheckedForm>
   );
 }
@@ -586,9 +585,9 @@ function LineCard({
           <form action={removeLineAction}>
             <input type="hidden" name="orderId" value={order.id} />
             <input type="hidden" name="lineId" value={l.id} />
-            <Button type="submit" variant="danger">
+            <SubmitButton variant="danger">
               Remove
-            </Button>
+            </SubmitButton>
           </form>
         </div>
       )}
@@ -640,9 +639,9 @@ function LineCard({
                 </Select>
               </label>
             </FormGrid>
-              <Button type="submit" variant="secondary" className="mt-4">
+              <SubmitButton variant="secondary" className="mt-4">
                 Save
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           )}
         </div>
@@ -653,12 +652,12 @@ function LineCard({
           <input type="hidden" name="orderId" value={order.id} />
           <input type="hidden" name="lineId" value={l.id} />
           <span className="text-xs text-neutral-600 dark:text-neutral-400">The commissary proposes this. Your answer:</span>
-          <Button type="submit" name="decision" value="approved" variant="secondary">
+          <SubmitButton variant="secondary" name="decision" value="approved">
             Approve
-          </Button>
-          <Button type="submit" name="decision" value="rejected" variant="danger">
+          </SubmitButton>
+          <SubmitButton variant="danger" name="decision" value="rejected">
             Decline
-          </Button>
+          </SubmitButton>
         </form>
       )}
 

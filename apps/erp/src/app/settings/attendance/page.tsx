@@ -3,10 +3,11 @@ import { viewingStoreId } from '@/lib/viewing-store';
 import { addShiftDays, toShiftDay } from '@shareat/domain';
 import { addLeaveTypeAction, saveLeaveCapAction, setLeaveTypeActiveAction, updateAttendanceConfigAction } from './actions';
 import { leaveSettingsFor, liveConfigFor, listStores } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_ATTENDANCE_POLICY_RULES, SETTINGS_LEAVE_CAP_RULES, SETTINGS_LEAVE_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
+import { DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -341,9 +342,9 @@ export default async function AttendanceSettingsPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save leave limit
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -373,9 +374,9 @@ export default async function AttendanceSettingsPage({
                         <input type="hidden" name="storeId" value={storeId} />
                         <input type="hidden" name="id" value={k.id} />
                         <input type="hidden" name="active" value={k.active ? 'no' : 'yes'} />
-                        <Button type="submit" variant="secondary">
+                        <SubmitButton variant="secondary">
                           {k.active ? 'Retire' : 'Restore'}
-                        </Button>
+                        </SubmitButton>
                       </form>
                     )}
                   </Td>
@@ -403,9 +404,9 @@ export default async function AttendanceSettingsPage({
             </FormGrid>
             <SwitchField name="needsProof" label="Needs a certificate" />
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Add kind
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>

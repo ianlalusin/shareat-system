@@ -20,7 +20,7 @@
  * the runs table they point at.
  */
 import { sql } from 'drizzle-orm';
-import { check, date, foreignKey, index, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, foreignKey, index, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { organizations } from './organizations';
 import { persons } from './persons';
 import { stores } from './stores';
@@ -105,6 +105,8 @@ export const v1ReplayLinks = pgTable(
     reason: text('reason'),
     /** The record's money in v1, pesos with two decimals; null when the kind has none. */
     v1Amount: numeric('v1_amount', { precision: 14, scale: 2 }),
+    /** T-726 (0329): {field: value} v1 held for a field another v2 record owns; the match compares it once that kind has landed. */
+    v1Checks: jsonb('v1_checks').$type<Record<string, unknown>>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -141,6 +143,8 @@ export const v1ReplaySettings = pgTable(
     actorPersonId: uuid('actor_person_id')
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),
+    /** T-732 S2 (0334): Ian's switch. When ON, the replay actor alone may verify a replayed bill v1 shows verified. OFF by default; shareat_app may UPDATE only this column. */
+    verifyOldBills: boolean('verify_old_bills').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

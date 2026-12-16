@@ -31,11 +31,12 @@ import {
   type TenderAdminRow,
   type V1ErpLinkView,
 } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_POS_LINK_RULES, SETTINGS_PAYMENT_OPTION_RULES, SETTINGS_POS_UNLINK_RULES, SETTINGS_V1_ERP_LINK_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th, NumTd, Textarea } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 export const metadata = { title: 'Old POS (v1) link — Shareat System' };
@@ -299,9 +300,9 @@ function StoreCard({
             </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -482,9 +483,9 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -574,9 +575,9 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
                   <span>
                     {o.name} ({KIND_TEXT[o.kind].toLowerCase()})
                   </span>
-                  <Button type="submit" variant="secondary">
+                  <SubmitButton variant="secondary">
                     Restore
-                  </Button>
+                  </SubmitButton>
                 </form>
               ))}
             </div>
@@ -833,9 +834,9 @@ function SwitchOnForm({
       <form action={switchOnPaymentOptionAction} autoComplete="off" className="space-y-4">
         {fields}
         <DialogActions>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </form>
     </FormModal>

@@ -1,7 +1,7 @@
-import { fromCentavos, multiply, toCentavos, ZERO, type Money } from '@shareat/core/money';
+import { fromCentavos, money, multiply, toCentavos, ZERO, type Money } from '@shareat/core/money';
 import type { CustomerData } from './customer-data';
 import { DEMO_MENU, DEMO_STORES, DEMO_TABLES, type DemoTable } from './fixtures';
-import type { Bill, BillLine, Member, Order, OrderEvent, OrderStatus, Result, Store, TableSession } from './types';
+import type { Bill, BillLine, CallReason, Member, Order, OrderEvent, OrderStatus, Result, ServiceRequest, ServiceState, Store, TableSession } from './types';
 
 /**
  * In-memory sample data behind the CustomerData door. It enforces the rules the P3 server must own (T-437 spec,
@@ -63,7 +63,13 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
   const sessionByTable = new Map<DemoTable, Session>();
   const orders = new Map<string, Order & { sessionId: string }>();
   const orderIdByRequest = new Map<string, string>();
-  const feedbackDone = new Set<string>();
+  const feedbackDone = new Map<string, number>(); // `${sessionId}|${participantId}` -> stars
+  const serviceBySession = new Map<string, ServiceRequest[]>();
+  const serviceOf = (sessionId: string): ServiceRequest[] => {
+    let list = serviceBySession.get(sessionId);
+    if (!list) serviceBySession.set(sessionId, (list = []));
+    return list;
+  };
   const accounts = new Map<string, Account>();
   const codes = new Map<string, string>();
   const pinThrottle = new Map<string, Throttle>();
@@ -171,7 +177,7 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       return succeed('fixture');
     },
 
-    async placeOrder(sessionId, lines, clientRequestId) {
+    async placeOrder(sessionId, lines, clientRequestId) { // the sample app ignores the kind (add-ons and refills are one order here)
       if (!sessions.has(sessionId)) return fail(NO_SESSION);
       if (typeof clientRequestId !== 'string' || clientRequestId.length === 0) {
         return fail('Something went wrong sending your order. Please try again.');
@@ -237,21 +243,60 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
       return succeed(bill);
     },
 
-    async submitFeedback(sessionId, participantId, rating, text) {
+    // T-733: the sample app's Call staff and Add griller. One open call per table, as the server holds it.
+    async getServiceState(sessionId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      return succeed<ServiceState>({ requests: [...requests].reverse(), callOpen: requests.some((r) => r.kind === 'call_staff' && r.status === 'open'), griller: { name: 'Extra griller', amount: money('150.00') } });
+    },
+
+    async callStaff(sessionId, clientRequestId, reason: CallReason | null) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      const seen = requests.find((r) => r.id === clientRequestId);
+      if (seen) return succeed({ request: { ...seen }, alreadyCalled: false });
+      const open = requests.find((r) => r.kind === 'call_staff' && r.status === 'open');
+      if (open) return succeed({ request: { ...open }, alreadyCalled: true });
+      const request: ServiceRequest = { id: clientRequestId, kind: 'call_staff', reason, status: 'open', placedAt: now(), declineReason: null };
+      requests.push(request);
+      return succeed({ request: { ...request }, alreadyCalled: false });
+    },
+
+    async requestGriller(sessionId, clientRequestId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      const seen = requests.find((r) => r.id === clientRequestId);
+      if (seen) return succeed({ ...seen });
+      const request: ServiceRequest = { id: clientRequestId, kind: 'griller', reason: null, status: 'open', placedAt: now(), declineReason: null };
+      requests.push(request);
+      return succeed({ ...request });
+    },
+
+    async submitFeedback(sessionId, participantId, rating, text, name) {
       const session = sessions.get(sessionId);
       if (!session) return fail(NO_SESSION);
       if (![...session.seats.values()].includes(participantId)) return fail(NO_SESSION);
       if (typeof rating !== 'number' || !Number.isInteger(rating) || rating < 1 || rating > 5) {
         return fail('Please choose 1 to 5 stars.');
       }
-      if (typeof text !== 'string' || text.length > 500) return fail('Please keep your comment under 500 letters.');
+      if (typeof text !== 'string' || text.length > 1000) return fail('Please keep your comment under 1000 letters.');
+      if (name !== undefined && (typeof name !== 'string' || name.length > 80)) return fail('Please keep your name under 80 letters.');
       const key = `${sessionId}|${participantId}`;
-      if (feedbackDone.has(key)) return fail('You already sent your feedback. Thank you!');
-      feedbackDone.add(key);
+      if (feedbackDone.has(key)) return fail('You already sent feedback for this visit. Thank you!');
+      feedbackDone.set(key, rating);
       return succeed({
         managerAlerted: rating <= 2,
         googleReviewUrl: rating >= 4 ? session.store.googleReviewUrl : null,
       });
+    },
+
+    async getFeedbackState(sessionId, participantId) {
+      const session = sessions.get(sessionId);
+      if (!session) return fail(NO_SESSION);
+      if (![...session.seats.values()].includes(participantId)) return fail(NO_SESSION);
+      const rating = feedbackDone.get(`${sessionId}|${participantId}`);
+      if (rating === undefined) return succeed({ sent: false, rating: null, outcome: null });
+      return succeed({ sent: true, rating, outcome: { managerAlerted: rating <= 2, googleReviewUrl: rating >= 4 ? session.store.googleReviewUrl : null } });
     },
 
     async requestSignUpCode(phone) {
