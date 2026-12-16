@@ -113,7 +113,10 @@ describe('T-723 sending a request (the phone)', () => {
     expect(request.lines).toEqual([{ itemId: f.menu.pork.itemId, variantId: f.menu.pork.variantId, optionValueIds: [], name: 'Pork belly', variantLabel: null, optionNames: [], qty: 1 }]);
     expect(await linesOf(t.sessionId)).toEqual([]);
     const [row] = await sql<{ lines: unknown }[]>`select lines from diner_order_requests where id = ${request.id}`;
-    expect(JSON.stringify(row!.lines)).not.toMatch(/price|amount|250/i);
+    // keys and values only: ids are random hex, so a bare '250' could match an id by chance
+    const stored = JSON.stringify(row!.lines);
+    expect(stored).not.toMatch(/"[^"]*(price|amount)[^"]*"\s*:/i);
+    expect(stored).not.toMatch(/:\s*"?250(\.0+)?"?[,}]/);
     expect(await stateVersionOf(f), 'the POS polls state_version: a new request bumps it').toBeGreaterThan(before);
   });
 
