@@ -9,7 +9,7 @@ Parent blueprint: [up one directory](../README.md).
 ## Interface
 
 - Page route `/items`; dynamic route segments are supplied through App Router params.
-- [lib.ts](./lib.ts) — `StoreSellabilityView`, `sellabilityByStore`, `soldAsLabel`, `listItems`, `itemKindCounts`, `dismissedPairs`, `variationParentOptions`, `variationsOf`, `unitHistoryExists`, `retireReadout`, `getItem`, `itemPrices`, `pendingRequests`, `duplicateCandidates`, `pendingRequestCodes`, `mayApproveItem`, `peso`, `withOrgPrincipal`, `parseKindFilter`.
+- [lib.ts](./lib.ts) — `StoreSellabilityView`, `sellabilityByStore`, `soldAsLabel`, `listItems`, `listItemsPage`, `lookupExactItem`, `itemKindCounts`, `dismissedPairs`, `variationParentOptions`, `variationsOf`, `unitHistoryExists`, `retireReadout`, `getItem`, `itemPrices`, `pendingRequests`, `duplicateCandidates`, `pendingRequestCodes`, `mayApproveItem`, `peso`, `withOrgPrincipal`, `parseKindFilter`.
 - [ItemCodeField.tsx](./ItemCodeField.tsx) — `ItemCodeSuggestionView`, `ItemCodeFieldProps`, `ItemCodeField`.
 - [actions.ts](./actions.ts) — `requestItemAction`, `createItemAction`, `saveItemAction` (T-689: the one save of the item record), `setStoreSellabilityAction`, `clearStoreSellabilityAction`, `setItemStatusAction`.
 - [family.ts](./family.ts) — `FamilyRow`, `arrangeFamilies`, `parseKindFilter`.
@@ -29,7 +29,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Submitted forms invoke `requestItemAction`, `mergeItemsAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `createItem`, `openItemRequestSentence`, `setStoreSellability`, `updateItem`, `createItemAction`; persistence or external operations belong to those called services.
-- Repository calls: `itemsRepo.listStoreSellabilityOverrides`, `itemsRepo.sellabilityAt`, `itemsRepo.listItems`, `itemsRepo.countItemsByKind`, `itemsRepo.listDismissals`, `itemsRepo.listVariationsOf`, `itemsRepo.unitHistoryExists`, `itemsRepo.retireReadout`, `itemsRepo.getItemById`, `itemsRepo.priceHistory`, `itemsRepo.priceMovement`, `itemsRepo.priceBySupplier`, `itemsRepo.listItemRequests`, `itemsRepo.findDuplicateCandidates`, `itemsRepo.findOpenRequestByName`. These execute through the surrounding transaction context.
+- Repository calls: `itemsRepo.listStoreSellabilityOverrides`, `itemsRepo.sellabilityAt`, `itemsRepo.listItems`, `itemsRepo.listItemsPage`, `itemsRepo.listItemsByCodeOrBarcode`, `itemsRepo.countItemsByKind`, `itemsRepo.listDismissals`, `itemsRepo.listVariationsOf`, `itemsRepo.unitHistoryExists`, `itemsRepo.retireReadout`, `itemsRepo.getItemById`, `itemsRepo.priceHistory`, `itemsRepo.priceMovement`, `itemsRepo.priceBySupplier`, `itemsRepo.listItemRequests`, `itemsRepo.findDuplicateCandidates`, `itemsRepo.findOpenRequestByName`. These execute through the surrounding transaction context.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 - Browser effects synchronize component state with DOM, timers or external subscriptions; cleanup is owned by the relevant effect.
 

@@ -222,7 +222,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
   // T-728 S1: the quick category edit on the items LIST posts `returnList` (and the kind chip and search it was opened on), so the person
   // lands back on that same view and row; the item page's own form does not, and returns to the item.
   const onList = has('returnList');
-  const listNav = { ...(str(formData, 'retKind') ? { kind: str(formData, 'retKind') } : {}), ...(str(formData, 'retQ') ? { q: str(formData, 'retQ') } : {}) };
+  const listNav = { ...(str(formData, 'retKind') ? { kind: str(formData, 'retKind') } : {}), ...(str(formData, 'retQ') ? { q: str(formData, 'retQ') } : {}), ...(str(formData, 'retCat') ? { cat: str(formData, 'retCat') } : {}), ...(str(formData, 'retPage') ? { page: str(formData, 'retPage') } : {}) };
   const rowAnchor = { anchor: `item-${itemId}` };
 
   let message = '';

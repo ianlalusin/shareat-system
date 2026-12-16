@@ -1229,7 +1229,7 @@ describe('two delivery fees, two different treatments', () => {
 // =========================================================================================
 
 describe('the trade-orders screen’s reads (DEF-138)', () => {
-  it('⭐ listOrders shows an order from BOTH ends — the selling store and the receiving branch', async () => {
+  it('⭐ listOrdersPage shows an order from BOTH ends — the selling store and the receiving branch', async () => {
     const f = await fixture('list');
     const branch = await asOrg(f.orgId, (tx) =>
       createCustomer(tx, f.admin, {
@@ -1253,7 +1253,7 @@ describe('the trade-orders screen’s reads (DEF-138)', () => {
     );
 
     // The selling store sees both.
-    const atSeller = await asOrg(f.orgId, (tx) => tradeRepo.listOrders(tx, f.orgId, f.storeId));
+    const atSeller = await asOrg(f.orgId, (tx) => tradeRepo.listOrdersPage(tx, f.orgId, f.storeId)).then((p) => p.rows);
     const ids = atSeller.map((o) => o.id);
     expect(ids).toContain(internal.orderId);
     expect(ids).toContain(external.orderId);
@@ -1268,7 +1268,7 @@ describe('the trade-orders screen’s reads (DEF-138)', () => {
 
     // ⭐ The BRANCH sees the internal order coming its way — and NOT the external sale, which is
     // none of its business.
-    const atBranch = await asOrg(f.orgId, (tx) => tradeRepo.listOrders(tx, f.orgId, f.otherStoreId));
+    const atBranch = await asOrg(f.orgId, (tx) => tradeRepo.listOrdersPage(tx, f.orgId, f.otherStoreId)).then((p) => p.rows);
     expect(atBranch.map((o) => o.id)).toEqual([internal.orderId]);
 
     // And the header row now exposes the fees the screen renders.

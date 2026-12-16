@@ -9,6 +9,7 @@ import {
   type ItemKind,
   type ItemRequestRow,
   type ItemRow,
+  type Paged,
   type PriceObservation,
   type PriceMonth,
   type RetireReadout,
@@ -19,6 +20,7 @@ import {
 import { type Actor, can } from '@shareat/auth';
 import { priceToStores, suggestItemCode, type ItemCodeSuggestion, type PriceToStores } from '@shareat/domain';
 import { listStores, withOrgPrincipal } from '../expenses/lib';
+import { findExactItem } from './scan';
 
 export { peso } from '../../lib/format';
 export { withOrgPrincipal };
@@ -63,6 +65,20 @@ export function soldAsLabel(item: Pick<ItemRow, 'isPurchasable' | 'sellableRetai
 /** `stockedOnly` (T-502 S1): leave out service items (rent, power...), for a picker of things that are stocked or sold. */
 export async function listItems(orgId: string, includeInactive = true, kind?: ItemKind, stockedOnly = false): Promise<ItemRow[]> {
   return withOrgPrincipal(orgId, (tx) => itemsRepo.listItems(tx, orgId, { includeInactive, ...(kind ? { kind } : {}), ...(stockedOnly ? { stockedOnly } : {}) }));
+}
+
+/** T-737 S1: one page of the catalogue, filtered and searched in the database (name, code, barcode; kind; expense category). */
+export async function listItemsPage(
+  orgId: string,
+  filter: { kind?: ItemKind; categoryId?: string; q?: string; page?: number },
+): Promise<Paged<ItemRow>> {
+  return withOrgPrincipal(orgId, (tx) => itemsRepo.listItemsPage(tx, orgId, { includeInactive: true, ...filter }));
+}
+
+/** T-728 S3 / T-737: the one item whose barcode or code equals what a scanner typed (any kind, any status), or undefined. */
+export async function lookupExactItem(orgId: string, q: string): Promise<ItemRow | undefined> {
+  const hits = await withOrgPrincipal(orgId, (tx) => itemsRepo.listItemsByCodeOrBarcode(tx, orgId, q));
+  return findExactItem(hits, q);
 }
 
 export { parseKindFilter } from './family';
