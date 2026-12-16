@@ -20,6 +20,7 @@
  * T-732 R1b S2: a record refused only because it is EARLY ("its invoice is not replayed yet", `waitingKindOf`) is not a v1 record of the cell either: it makes the cell amber "waiting for <kind>".
  * The R1a checks of the expense kind go live: once the kind has landed for the store and day, or a finished replay run covers it (`coveredRuns`), `less.cashierExpense` and
  * `less.onlineDeductionsByAccount` (per v2 money account, `accountOf`) turn green or red. Draft expenses are not in those sums: a difference while the day has drafts is amber, not red.
+ * T-732 S3: `less.apPaymentsCashier` goes live the same way against the `supplier_payment` kind's `cashFromCashier`.
  * An expense cell also compares, per store-day, the v1 group totals (`v1Group` on each landed link) with the v2 category-group totals.
  */
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
@@ -197,6 +198,14 @@ export function buildMatchRows(input: {
             mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), ...found]);
           }
         }
+        continue;
+      }
+      if (owner === 'supplier_payment') {
+        // T-732 S3: what left the cashier till to suppliers, v1 against the v2 AP payments the replay landed.
+        const t = v2Of.get(ownerKey);
+        const v1Pay = pesoText(value);
+        const v2Pay = t?.extra?.['cashFromCashier'] ?? '0.00';
+        if (field === 'less.apPaymentsCashier' && v1Pay !== null && toCentavos(money(v1Pay)) !== toCentavos(money(v2Pay))) mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), { field, v1: v1Pay, v2: v2Pay }]);
         continue;
       }
       const compareWith = owner === 'remittance' ? REMITTANCE_COMPARE[field] : undefined;

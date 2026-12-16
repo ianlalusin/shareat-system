@@ -63,7 +63,7 @@ export async function loadGaps(
   input: { readonly from: string; readonly to: string; readonly storeIds?: readonly string[] },
 ): Promise<GapRow[]> {
   await authorize(tx, actor, 'run_legacy_replay');
-  const links = await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: ['sales_day', 'supplier_invoice', 'expense'], ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to });
+  const links = await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: ['sales_day', 'supplier_invoice', 'expense', 'supplier_payment'], ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to });
   const storeNames = new Map((await posV1Repo.listLiveLinks(tx, actor.orgId)).map((s) => [s.storeId, s.storeName]));
   return gapRowsOf(links, storeNames);
 }

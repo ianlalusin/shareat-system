@@ -9,6 +9,7 @@ export { salesDayKind } from './sales-day';
 export { remittanceKind, hasRemittance, liveShortageCharge } from './remittance';
 export { supplierInvoiceKind, verifyByReplay, RECEIPT_DATE_FIELD } from './supplier-invoice';
 export { expenseKind, EXPENSE_DATE_FIELD } from './expense';
+export { supplierPaymentKind, replayPaymentId, PAYMENT_DATE_FIELD, PAYMENT_GROUP } from './supplier-payment';
 export { setVerifyOldBills, readVerifyOldBills } from './settings';
 export { liveV1PhotoReader } from './photo-live';
 export { preparePhoto, shrinkJpegToFit, type V1PhotoReader, type V1PhotoRead, type PhotoOutcome } from './photo';

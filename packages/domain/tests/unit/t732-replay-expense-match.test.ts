@@ -61,9 +61,9 @@ describe('T-732 S2 match - the R1a expense checks go live', () => {
     expect(cell(rows, 'expense').flags[0]).toMatch(/1 draft waits for their invoice to be verified/);
   });
 
-  it('the supplier-payment check (less.apPaymentsCashier) still waits: S3 is not built', () => {
+  it('the supplier-payment check (less.apPaymentsCashier) waits while its kind is not built (the S2 BUILT set)', () => {
     const rows = buildMatchRows({ links: [salesDay({ 'less.apPaymentsCashier': 100 })], v2: [day], storeNames: names, builtKinds: BUILT });
-    expect(cell(rows, 'sales_day')).toMatchObject({ state: 'amber', waiting: ['ap_payment'] });
+    expect(cell(rows, 'sales_day')).toMatchObject({ state: 'amber', waiting: ['supplier_payment'] });
   });
 });
 

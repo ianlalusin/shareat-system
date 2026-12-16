@@ -14,8 +14,8 @@ import { replayAction, setVerifyOldBillsAction, wipeAction } from './actions';
 export const metadata = { title: 'Replay v1 - Shareat System' };
 export const dynamic = 'force-dynamic';
 
-const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice', expense: 'Expense' };
-const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', ap_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances', supplier_invoice: 'supplier invoices', invoice_verification: 'invoices to be verified' };
+const KIND_LABEL: Record<string, string> = { sales_day: 'Sales day', remittance: 'Remittance', supplier_invoice: 'Supplier invoice', expense: 'Expense', supplier_payment: 'Supplier payment' };
+const WAITING_LABEL: Record<string, string> = { remittance: 'remittance', expense: 'expenses', supplier_payment: 'supplier payments', cash_request: 'cash requests', ar_collection: 'customer payments', supplier_return: 'supplier returns', advance: 'salary advances', supplier_invoice: 'supplier invoices', invoice_verification: 'invoices to be verified' };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

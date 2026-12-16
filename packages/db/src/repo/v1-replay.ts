@@ -351,3 +351,55 @@ export async function expenseCategoryByName(tx: Tx, orgId: string, category: str
   const r = rows[0];
   return r ? { id: String(r['id']), group: String(r['grp']), category: String(r['category']) } : undefined;
 }
+
+/**
+ * T-732 S3, kind `supplier_payment`: per store and business date, the live (not voided) AP payments the replay made: count, sum of amount, and `extra` pesos for the match:
+ * `allocated` (sum of allocations), `unallocated` (amount - allocated), `cashFromCashier` (paid from a CASH account held by the cashier: what the sales day's `less.apPaymentsCashier` is checked against).
+ */
+export async function apPaymentTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
+           coalesce(sum(p.amount), 0)::text as amount,
+           coalesce(sum((select coalesce(sum(a.amount_applied), 0) from ap_payment_allocations a where a.ap_payment_id = p.id)), 0)::text as allocated,
+           coalesce(sum(p.amount) filter (where ma.instrument = 'cash' and ma.custodian = 'cashier'), 0)::text as cashier
+    from v1_replay_links l
+    join ap_payments p on p.id = l.v2_id and p.org_id = l.org_id and p.status <> 'voided'
+    left join money_accounts ma on ma.id = p.money_account_id
+    where l.org_id = ${orgId} and l.kind = 'supplier_payment' and l.state = 'landed' and l.v2_table = 'ap_payments'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`)) as unknown as Record<string, unknown>[];
+  const cents = (v: unknown) => Math.round(Number(v) * 100);
+  return rows.map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
+    extra: {
+      allocated: String(r['allocated']),
+      unallocated: ((cents(r['amount']) - cents(r['allocated'])) / 100).toFixed(2),
+      cashFromCashier: String(r['cashier']),
+    },
+  }));
+}
+
+/** T-732 S3 wipe guard: has anyone other than `actorPersonId` written an audit row about this payment? (A person who acted on it has made it theirs.) */
+export async function paymentTouchedByOthers(tx: Tx, orgId: string, paymentId: string, actorPersonId: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from audit_log where org_id = ${orgId} and entity_id = ${paymentId}::uuid and actor_person_id is distinct from ${actorPersonId}::uuid limit 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
+/** T-732 S3 wipe guard: does the payment allocate to an expense a person (not `actorPersonId`) created or approved? Such an expense is theirs, so the payment that settled it is left alone. */
+export async function paymentAllocationsTouchedByOthers(tx: Tx, orgId: string, paymentId: string, actorPersonId: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from ap_payment_allocations a join expenses e on e.id = a.expense_id
+    where a.ap_payment_id = ${paymentId}::uuid and e.org_id = ${orgId}
+      and (e.created_by is distinct from ${actorPersonId}::uuid or (e.approved_by is not null and e.approved_by is distinct from ${actorPersonId}::uuid)) limit 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}

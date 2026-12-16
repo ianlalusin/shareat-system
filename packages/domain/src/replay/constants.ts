@@ -23,10 +23,15 @@ export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoic
 /** T-732 S2: ordering waits. A record refused with one of these is not wrong, it is early: the match shows it amber ("waiting for ...") instead of red. */
 export const WAIT_INVOICE = 'its invoice is not replayed yet';
 export const WAIT_CASH_REQUEST = 'cash request not replayed yet';
+/** T-732 S3: a supplier payment waits for the expenses it settles. */
+export const WAIT_EXPENSE = 'expense(s) not replayed yet';
+export const WAIT_EXPENSE_POSTED = 'expense(s) not yet posted';
 /** The kind each wait is for, by sentence prefix. */
 export const WAITING_REFUSALS: readonly { readonly prefix: string; readonly kind: string }[] = [
   { prefix: WAIT_INVOICE, kind: 'supplier_invoice' },
   { prefix: WAIT_CASH_REQUEST, kind: 'cash_request' },
+  { prefix: WAIT_EXPENSE, kind: 'expense' },
+  { prefix: WAIT_EXPENSE_POSTED, kind: 'invoice_verification' },
 ];
 
 export function waitingKindOf(reason: string | null): string | undefined {
