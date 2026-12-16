@@ -16,7 +16,7 @@ export function parseReceiptNo(text: string): ParsedReceiptNo | null {
   if (!/^\d{1,6}$/.test(seq) || !/^\d{1,2}$/.test(till)) return null;
   const terminalSeq = Number(seq);
   const terminalNo = Number(till);
-  if (terminalSeq < 1 || terminalNo < 1) return null;
+  if (terminalSeq === 0 || terminalNo === 0) return null; // both are \d-only, so 0 is the only value below 1
   return { storeCode: parts.slice(0, -2).join('-'), terminalNo, terminalSeq };
 }
 
