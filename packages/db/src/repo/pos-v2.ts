@@ -595,6 +595,8 @@ export interface NewReceipt {
   chargeTotal?: Money;
   /** T-628: the part of the amount due paid from a held reservation deposit. Absent = 0. */
   depositApplied?: Money;
+  /** T-734: the loyalty rewards taken off the bill after the line discounts (total = subtotal - discountTotal - loyaltyDiscount). Absent = 0. */
+  loyaltyDiscount?: Money;
 }
 export interface NewReceiptLine {
   id: string;
@@ -653,6 +655,7 @@ export async function insertReceipt(tx: Tx, r: NewReceipt): Promise<void> {
     offline: r.offline,
     ...(r.chargeTotal !== undefined ? { chargeTotal: r.chargeTotal } : {}),
     ...(r.depositApplied !== undefined ? { depositApplied: r.depositApplied } : {}),
+    ...(r.loyaltyDiscount !== undefined ? { loyaltyDiscount: r.loyaltyDiscount } : {}),
   });
 }
 export async function insertReceiptLines(tx: Tx, rows: NewReceiptLine[]): Promise<void> {
@@ -737,6 +740,8 @@ export interface ReceiptListRow {
   total: string;
   /** T-627: the store charges on the bill (the amount due is total + chargeTotal). */
   chargeTotal: string;
+  /** T-734: the loyalty rewards taken off the bill after the line discounts (total = subtotal - discountTotal - loyaltyDiscount). */
+  loyaltyDiscount: string;
   offline: boolean;
   mode: 'dine_in' | 'take_out';
   /** The stand number, or null for take-out. */
@@ -767,6 +772,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       issuedAtDevice: posSalesReceipts.issuedAtDevice,
       total: posSalesReceipts.total,
       chargeTotal: posSalesReceipts.chargeTotal,
+      loyaltyDiscount: posSalesReceipts.loyaltyDiscount,
       offline: posSalesReceipts.offline,
       mode: tableSessions.mode,
       standNumber: posStands.number,
@@ -801,6 +807,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       posSalesReceipts.issuedAtDevice,
       posSalesReceipts.total,
       posSalesReceipts.chargeTotal,
+      posSalesReceipts.loyaltyDiscount,
       posSalesReceipts.offline,
       tableSessions.mode,
       posStands.number,

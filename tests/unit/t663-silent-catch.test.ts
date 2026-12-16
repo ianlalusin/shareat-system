@@ -121,10 +121,10 @@ describe('T-663 R4: every POS Server Action ends in the house pattern', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('the POS scan really reads the seven action files (not vacuous)', () => {
+  it('the POS scan really reads the eight action files (not vacuous)', () => {
     const files = walk(POS, isActions).map(rel);
-    expect(files).toHaveLength(7);
-    expect(files.flatMap((f) => functionsOf(readFileSync(join(ROOT, f), 'utf8')).filter((x) => x.exported))).toHaveLength(45);
+    expect(files).toHaveLength(8);
+    expect(files.flatMap((f) => functionsOf(readFileSync(join(ROOT, f), 'utf8')).filter((x) => x.exported))).toHaveLength(51);
   });
 
   it('the scanner flags an export with no catch, and one whose catch is not the house one', () => {

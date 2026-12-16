@@ -54,11 +54,18 @@ export interface ServerCharge {
   unitAmount: string;
   qty: number;
 }
+/** T-734: the loyalty rewards applied to the table (a bill-level line each) and the card linked to it. An older body has none. The amounts are the server's pricing; the tablet re-prices from kind and value. */
+export interface ServerLoyalty {
+  card: { memberId: string; name: string; maskedPhone: string; linkedBy: 'diner' | 'cashier'; earnOnly: boolean } | null;
+  rewards: { redemptionId: string; rewardName: string; pointsCost: number; kind: 'fixed' | 'percent'; value: string; amount: string }[];
+}
 export interface SessionBody {
   session: { id: string; mode: string; standId: string | null; status: string; headsCashier: number; headsServer: number | null };
   lines: ServerLine[];
   /** T-627: the table's ACTIVE store charges. An older body has none. */
   charges?: ServerCharge[];
+  /** T-734: loyalty on the table. An older body has none. */
+  loyalty?: ServerLoyalty;
 }
 export interface OrdersServer {
   openStands: ServerStand[] | null;

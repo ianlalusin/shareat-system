@@ -86,6 +86,8 @@ export interface Reading {
   subtotal: Money;
   discountTotal: Money;
   discounts: { senior: Money; pwd: Money; other: Money };
+  /** T-734: Σ of the receipts' bill-level loyalty rewards (taken off AFTER the line discounts, so NOT in `discountTotal` or `discounts`). It becomes the sales day's `loyalty_discount` (Dr 4910). */
+  loyaltyDiscount: Money;
   seniorPwdDiners: number;
   /** Σ gross of package lines, and Σ gross of every other line: STATED from the receipt lines, never a residual. They add up to the subtotal (asserted). */
   unliSales: Money;
@@ -198,6 +200,7 @@ async function figuresOf(
   const f = await posV2Repo.receiptFigures(tx, orgId, receipts.map((r) => r.id));
   const subtotal = sumCentavos(receipts.map((r) => r.subtotal));
   const discountTotal = sumCentavos(receipts.map((r) => r.discountTotal));
+  const loyaltyDiscount = sumCentavos(receipts.map((r) => r.loyaltyDiscount));
   const chargeTotal = sumCentavos(receipts.map((r) => r.chargeTotal));
   const gross = sumCentavos(receipts.map((r) => r.total)) + chargeTotal;
   const depositApplied = sumCentavos(receipts.map((r) => r.depositApplied));
@@ -253,6 +256,7 @@ async function figuresOf(
     subtotal: fromCentavos(subtotal),
     discountTotal: fromCentavos(discountTotal),
     discounts: { senior: fromCentavos(senior), pwd: fromCentavos(pwd), other: fromCentavos(other) },
+    loyaltyDiscount: fromCentavos(loyaltyDiscount),
     seniorPwdDiners: f.statutoryDiners,
     unliSales: fromCentavos(unli),
     alaCarteSales: fromCentavos(ala),
@@ -694,7 +698,7 @@ export async function deriveSalesDayFromZ(
   // Both balance identities of sale.mixed (POSTING-PATTERNS "Sale"), through the router verify will use: nothing is written if the day could never post.
   const routed = routeSalesDay({
     totalSales: reading.subtotal, unliSales: reading.unliSales, alaCarteSales: reading.alaCarteSales,
-    seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other,
+    seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount,
     comps: ZERO, serviceCharge: ZERO, otherCharges: reading.chargeTotal, cashCollected: cash, onlineCollected: online, creditSales: ZERO, refunds: dayRefunds, depositsApplied: reading.deposits.applied,
     allowShortPayment: true, channels: [], tenders: [...wallets.entries()].map(([moneyAccountId, amount]) => ({ moneyAccountId, amount })),
   });
@@ -704,7 +708,7 @@ export async function deriveSalesDayFromZ(
     const { id } = await salesDaysRepo.insertPosReceiptsDay(tx, {
       orgId, storeId, businessDate: close.businessDate, posDayCloseId: close.id, createdBy: actor.personId, posSourcedAt: input.at,
       totalSales: reading.subtotal, unliSales: reading.unliSales, alaCarteSales: reading.alaCarteSales,
-      seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other,
+      seniorDiscount: reading.discounts.senior, pwdDiscount: reading.discounts.pwd, otherDiscount: reading.discounts.other, loyaltyDiscount: reading.loyaltyDiscount,
       cashCollected: cash, onlineCollected: online, refunds: dayRefunds, otherCharges: reading.chargeTotal, depositsApplied: reading.deposits.applied,
     });
     await salesDaysRepo.replaceTenders(tx, id, [...wallets.entries()].map(([moneyAccountId, amount]) => ({ moneyAccountId, amount })));
@@ -714,7 +718,7 @@ export async function deriveSalesDayFromZ(
   await salesDaysRepo.markSubmitted(tx, orgId, salesDayId, actor.personId);
   await audit(tx, actor, 'sales_day.derived_from_z', {
     storeId, entityId: salesDayId, pairingId: input.pairingId, at: input.at, before: null,
-    after: { businessDate: close.businessDate, posDayCloseId: close.id, totalSales: reading.subtotal, otherCharges: reading.chargeTotal, depositsApplied: reading.deposits.applied, cashCollected: cash, onlineCollected: online, refunds: dayRefunds },
+    after: { businessDate: close.businessDate, posDayCloseId: close.id, totalSales: reading.subtotal, otherCharges: reading.chargeTotal, depositsApplied: reading.deposits.applied, loyaltyDiscount: reading.loyaltyDiscount, cashCollected: cash, onlineCollected: online, refunds: dayRefunds },
   });
   await audit(tx, actor, 'sales_day.submitted', { storeId, entityId: salesDayId, pairingId: input.pairingId, at: input.at, before: { status: 'open' }, after: { status: 'submitted' } });
   return salesDayId;
