@@ -14,3 +14,5 @@ export { setVerifyOldBills, readVerifyOldBills } from './settings';
 export { liveV1PhotoReader, liveV1PhotoProbe, probePhotoRead } from './photo-live';
 export { preparePhoto, shrinkJpegToFit, type V1PhotoReader, type V1PhotoRead, type PhotoOutcome } from './photo';
 export { loadPreflight, type ReplayPreflightItem } from './preflight';
+export { checkV1Drift, compareDrift, readDriftRules, loadDrift, countOpenDrift, dismissDrift, DRIFT_TAIL_DAYS, DRIFT_AGREE_AGAIN, type DriftDeps, type DriftInput, type DriftReport } from './drift';
+export { v1DriftSweep, type V1DriftSweepResult } from './v1-drift-job';

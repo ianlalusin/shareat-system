@@ -174,7 +174,7 @@ describe('J -- scheduler_runs_job_check restates the whole list and adds inter_e
     expect(SCHEDULER_JOBS as readonly string[], 'inter_entity_reconcile is in SCHEDULER_JOBS').toContain('inter_entity_reconcile');
     const live = [...c!.def.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
     expect([...new Set(live)].sort(), 'the live list is exactly SCHEDULER_JOBS (16 jobs)').toEqual([...SCHEDULER_JOBS].sort());
-    expect(SCHEDULER_JOBS.length).toBe(17); // T-717 S1: 16 -> 17 (daily_review, migration 0320). // 16 since T-673 S2's sold_out_day_start (migration 0309 restates the list)
+    expect(SCHEDULER_JOBS.length).toBe(18); // T-735 S1: 17 -> 18 (replay_drift_check, migration 0336). T-717 S1: 16 -> 17 (daily_review, migration 0320). // 16 since T-673 S2's sold_out_day_start (migration 0309 restates the list)
     // previous list = the newest migration BEFORE 0218 that restates the constraint
     const files = readdirSync(MIGRATIONS_FOLDER).filter((f) => /^\d{4}_.*\.sql$/.test(f) && !f.startsWith('0218_')).sort().reverse();
     const prior = files.find((f) => /scheduler_runs_job_check"?\s*\n?\s*CHECK/i.test(readFileSync(join(MIGRATIONS_FOLDER, f), 'utf8')));
@@ -192,7 +192,7 @@ describe('J -- scheduler_runs_job_check restates the whole list and adds inter_e
     const migList = [...m.slice(0, m.indexOf(';')).matchAll(/'([a-z_]+)'/g)].map((x) => x[1]!);
     expect(migList, '0218 CHECK lists the job').toContain('inter_entity_reconcile');
     // T-673 S2: 0218's list is the 15 jobs of its day; sold_out_day_start was added later by 0309 (the live-list case J1 holds the full 16).
-    expect([...new Set(migList)].sort(), '0218 CHECK = SCHEDULER_JOBS as of 0218').toEqual([...SCHEDULER_JOBS].filter((j) => j !== 'sold_out_day_start' && j !== 'daily_review').sort());
+    expect([...new Set(migList)].sort(), '0218 CHECK = SCHEDULER_JOBS as of 0218').toEqual([...SCHEDULER_JOBS].filter((j) => j !== 'sold_out_day_start' && j !== 'daily_review' && j !== 'replay_drift_check').sort());
     const sch = readFileSync(join(__dirname, '..', '..', 'schema', 'scheduler.ts'), 'utf8');
     const at = sch.indexOf("'scheduler_runs_job_check'");
     const code = sch.slice(at).split(String.fromCharCode(10)).find((l) => l.includes('${t.job} in (')) ?? '';

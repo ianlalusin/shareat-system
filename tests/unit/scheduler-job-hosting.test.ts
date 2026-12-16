@@ -65,6 +65,8 @@ const JOB_SCRIPT: Record<SchedulerJob, string> = {
   sold_out_day_start: 'sold-out-day-start',
   // T-717 S1: the 06:45 Manila daily review of yesterday's records.
   daily_review: 'daily-review',
+  // T-735 S1: the 02:30 Manila check of what changed in v1 since the replay copied it.
+  replay_drift_check: 'v1-drift-check',
 };
 
 /** The unique scripts `JOB_SCRIPT` names — `docs/ops/shareat-<name>.{service,timer}` basenames. */

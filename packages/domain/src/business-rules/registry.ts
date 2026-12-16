@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'replay';
 }
 
 export const RULE_REGISTRY = {
@@ -456,6 +456,27 @@ export const RULE_REGISTRY = {
     max: '365',
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'daily_review',
+  },
+  // T-735 S1 - the nightly "what changed in v1" check of replayed days. Both are seeded per organisation by migration 0336 (the values below are the starting rows).
+  'replay.drift_window_days': {
+    label: 'Days back the nightly v1 check looks (days)',
+    help: 'Every night the check compares the old ERP with what the replay copied, for each store, over this many days back from yesterday (never before the store’s first replayed day, and never after its last day on v1). A longer window catches older edits but reads more of the old ERP. It only adds findings to the Replay page; nothing is ever landed, voided or posted.',
+    unit: 'days',
+    default: '42',
+    min: '7',
+    max: '92',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'replay',
+  },
+  'replay.drift_check_enabled': {
+    label: 'Run the nightly v1 check',
+    help: 'When On, every night at 2:30 a.m. the system reads the old ERP and lists, on the Replay page, the records staff added, edited or deleted there after the replay copied them. Off by default: turn it On once the read cost of one night is known. It reads the old ERP only; it changes nothing in either system.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'replay',
   },
 } as const satisfies Record<string, RuleDefinition>;
 

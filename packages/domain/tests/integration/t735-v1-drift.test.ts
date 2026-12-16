@@ -1,0 +1,378 @@
+/**
+ * T-735 S1 (BUILDER) - the nightly "what changed in v1" check against real Postgres (TEST_DATABASE_URL, migration 0336). docs/tasks/735-v1-nightly-drift-check.md.
+ * The v1 lister is INJECTED in every leg: nothing here touches Firestore. The v1 content hash and `kind.listV1` are the replay's own (the real `sales_day` kind).
+ *
+ * Every leg names the mutant it kills:
+ *  D1 detection .......... mutant: added / edited / deleted not found, or a refused link whose v1 doc vanished not reported, or a finding made for a record that is unchanged
+ *  D2 done-when .......... mutant: a finding that does not clear when v1 and the link agree again, or a deleted one that clears by itself / is not dismissible
+ *  D3 a missed night ..... mutant: the baseline is "last night" instead of the links
+ *  D4 the window ......... mutant: the store checked after Last day on v1 + 7, a day after the last day compared, a day before the first replayed day or outside N days compared
+ *  D5 writes nothing ..... mutant: the check lands, voids or posts (row counts of every replay target table change)
+ *  D6 the switch ......... mutant: the nightly job reads v1 with the switch Off, or a manual check is blocked by it
+ *  D7 failures ........... mutant: a lister that throws is read as "everything deleted", or wipes open findings
+ *  D8 capabilities ....... mutant: authorize('run_legacy_replay') removed from checkV1Drift / loadDrift / countOpenDrift / dismissDrift (a manager gets in)
+ *  D9 dismissal .......... mutant: an added or edited finding dismissible, no reason needed, no audit row, a dismissed finding reopened by the next night
+ *  D10 data shape ........ mutant: the CHECKs, the open-unique index or the org RLS dropped; a seed that drifted from the registry default
+ */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import postgres from 'postgres';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { closeDb, withOrgPrincipal } from '@shareat/db';
+import { RULE_REGISTRY } from '../../src/business-rules/registry';
+import { RefusalError } from '../../src/shared/refusal';
+import { checkV1Drift, countOpenDrift, dismissDrift, loadDrift, v1ContentHash, v1DriftSweep, type V1Doc, type V1Lister } from '../../src/replay';
+
+const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
+afterAll(async () => {
+  await closeDb();
+  await sql.end({ timeout: 5 });
+});
+
+let seq = 0;
+const uid = (h: string) => `${h}-${Date.now().toString(36)}${++seq}`;
+const TODAY = '2026-12-20';
+
+interface WorldOpts {
+  lastDay?: string | null;
+}
+
+async function world(opts: WorldOpts = {}) {
+  const code = uid('t735');
+  const [o] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
+  const orgId = o!.id;
+  const [s] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${uid('S')}, 'Lipa') returning id`;
+  const storeId = s!.id;
+  const person = async (name: string, role: string) => {
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${orgId}, ${name}) returning id`;
+    await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${orgId}, ${role})`;
+    await sql`insert into person_store_scope (person_id, store_id, source) values (${p!.id}, ${storeId}, 'manual')`;
+    return p!.id;
+  };
+  const adminId = await person('Alice Admin', 'admin');
+  const managerId = await person('Manny Manager', 'manager');
+  const [ch] = await sql<{ id: string }[]>`insert into sales_channels (org_id, store_id, name, is_remitted_daily) values (${orgId}, ${storeId}, 'Walk-in', true) returning id`;
+  const v1Store = uid('T735').toUpperCase();
+  await sql`
+    insert into pos_v1_store_links (org_id, store_id, pos_store_id, pos_store_name, sales_channel_id, pos_tax_type, v1_erp_store_id, v1_last_day, created_by)
+    values (${orgId}, ${storeId}, ${uid('pos')}, 'POS store', ${ch!.id}, 'vat_inclusive', ${v1Store}, ${opts.lastDay ?? null}, ${adminId})`;
+  const [run] = await sql<{ id: string }[]>`
+    insert into v1_replay_runs (org_id, started_by, kinds, store_ids, date_from, date_to, mode, status)
+    values (${orgId}, ${adminId}, ${['sales_day']}, ${[]}, '2026-11-01', '2026-11-02', 'replay', 'succeeded') returning id`;
+  return { orgId, storeId, adminId, managerId, v1Store, runId: run!.id };
+}
+type World = Awaited<ReturnType<typeof world>>;
+
+const path = (w: World, date: string) => `stores/${w.v1Store}/salesDays/${date}`;
+const doc = (w: World, date: string, data: Record<string, unknown> = { totalSales: 1000 }): V1Doc => ({ path: path(w, date), data });
+
+/** A link as the replay would have written it when it judged `d`. */
+async function link(w: World, d: V1Doc, over: { state?: 'landed' | 'refused'; hash?: string; reason?: string | null } = {}) {
+  const date = d.path.slice(-10);
+  const state = over.state ?? 'landed';
+  const reason = over.reason !== undefined ? over.reason : state === 'refused' ? 'a refusal sentence' : null;
+  const v2Id = state === 'landed' ? '00000000-0000-4000-8000-000000000735' : null;
+  await sql`
+    insert into v1_replay_links (org_id, run_id, kind, store_id, business_date, v1_path, v1_hash, state, v2_table, v2_id, reason)
+    values (${w.orgId}, ${w.runId}, 'sales_day', ${w.storeId}, ${date}, ${d.path}, ${over.hash ?? v1ContentHash(d.data)}, ${state}, ${state === 'landed' ? 'sales_days' : null}, ${v2Id}, ${reason})`;
+}
+
+/** An injected v1 lister over a mutable set of docs; counts the docs it handed out (the Firestore reads). */
+function fakeV1(initial: V1Doc[]) {
+  const state = { docs: [...initial], reads: 0, calls: 0, boom: null as Error | null };
+  const lister: V1Lister = {
+    list: async (_p, from, to) => {
+      state.calls += 1;
+      if (state.boom) throw state.boom;
+      const out = state.docs.filter((d) => d.path.slice(-10) >= from && d.path.slice(-10) <= to && d.path.includes(_p.split('/')[1]!));
+      state.reads += out.length;
+      return out;
+    },
+  };
+  return { state, lister };
+}
+
+const openOf = (w: World) =>
+  sql<{ id: string; v1_path: string; change: string; business_date: string; cleared_at: Date | null; clear_reason: string | null; cleared_by: string | null }[]>`
+    select id, v1_path, change, business_date::text as business_date, cleared_at, clear_reason, cleared_by from v1_drift where org_id = ${w.orgId} order by v1_path, first_seen_at`;
+const openOnly = async (w: World) => (await openOf(w)).filter((r) => r.cleared_at === null);
+const actorOf = (w: World, who: 'admin' | 'manager' = 'admin') => ({ orgId: w.orgId, personId: who === 'admin' ? w.adminId : w.managerId });
+const setRule = (w: World, key: string, value: number) =>
+  sql`insert into business_rule_values (org_id, key, value, effective_from, set_by, reason) values (${w.orgId}, ${key}, ${value}, '2000-01-01', null, 'test')`;
+
+const TARGETS = ['sales_days', 'remittances', 'supplier_invoices', 'expenses', 'ap_payments', 'journal_entries', 'journal_lines', 'v1_replay_links', 'v1_replay_runs'];
+async function counts(w: World): Promise<Record<string, number>> {
+  const out: Record<string, number> = {};
+  for (const t of TARGETS) {
+    const where = t === 'journal_lines' ? `entry_id in (select id from journal_entries where org_id = '${w.orgId}')` : `org_id = '${w.orgId}'`;
+    const [r] = await sql.unsafe<{ n: number }[]>(`select count(*)::int as n from ${t} where ${where}`);
+    out[t] = r!.n;
+  }
+  return out;
+}
+
+/** The replayed week of the scenario: 5 Dec .. 9 Dec, landed, plus its v1 listing. */
+async function replayedWeek(w: World) {
+  const days = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'];
+  const docs = days.map((d, i) => doc(w, d, { totalSales: 1000 + i }));
+  for (const d of docs) await link(w, d);
+  return docs;
+}
+
+describe('T-735 D1/D2 detection and the Done-when scenario', () => {
+  it('editing one receipt, adding one and deleting one in the fake v1 shows EXACTLY three findings; a re-run clears edited + added; deleted stays until dismissed with a reason', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1(docs);
+    const input = { today: TODAY };
+    const deps = { lister: v1.lister };
+
+    const quiet = await checkV1Drift(actorOf(w), input, deps);
+    expect(quiet).toMatchObject({ added: 0, edited: 0, deleted: 0 });
+    expect(await openOnly(w)).toHaveLength(0);
+
+    // v1 after staff edit 7 Dec, delete 8 Dec, add 10 Dec.
+    const edited = { ...docs[2]!, data: { totalSales: 9999 } };
+    const added = doc(w, '2026-12-10', { totalSales: 500 });
+    v1.state.docs = [docs[0]!, docs[1]!, edited, docs[4]!, added];
+    const r = await checkV1Drift(actorOf(w), input, deps);
+    expect(r).toMatchObject({ added: 1, edited: 1, deleted: 1, stores: 1 });
+    const found = await openOnly(w);
+    expect(found.map((f) => [f.v1_path.slice(-10), f.change]).sort()).toEqual([['2026-12-07', 'edited'], ['2026-12-08', 'deleted'], ['2026-12-10', 'added']]);
+    // a second night with nothing new changes nothing (idempotent): still exactly three open
+    await checkV1Drift(actorOf(w), input, deps);
+    expect(await openOnly(w)).toHaveLength(3);
+    // the existing red flag is set on the edited LANDED link
+    const [flag] = await sql<{ reason: string | null }[]>`select reason from v1_replay_links where org_id = ${w.orgId} and v1_path = ${edited.path}`;
+    expect(flag!.reason).toBe('changed in v1');
+
+    // "re-running the replay": the harness rewrites the edited day's link to the new hash and judges the added day (a landed link). The deleted day's link is untouched.
+    await sql`update v1_replay_links set v1_hash = ${v1ContentHash(edited.data)}, reason = null where org_id = ${w.orgId} and v1_path = ${edited.path}`;
+    await link(w, added);
+    const again = await checkV1Drift(actorOf(w), input, deps);
+    expect(again.cleared).toBe(2);
+    const left = await openOnly(w);
+    expect(left.map((f) => [f.v1_path.slice(-10), f.change])).toEqual([['2026-12-08', 'deleted']]);
+    // another night: the deleted one STAYS
+    await checkV1Drift(actorOf(w), input, deps);
+    expect(await openOnly(w)).toHaveLength(1);
+
+    // dismissed with a reason: gone from the open list, audited, and never reopened by the next night
+    await withOrgPrincipal(w.orgId, (tx) => dismissDrift(tx, actorOf(w), { driftId: left[0]!.id, reason: 'v1 record was a duplicate; v2 kept' }));
+    expect(await openOnly(w)).toHaveLength(0);
+    await checkV1Drift(actorOf(w), input, deps);
+    expect(await openOnly(w)).toHaveLength(0);
+    const audits = await sql<{ after: { reason: string }; actor_person_id: string }[]>`select after, actor_person_id from audit_log where org_id = ${w.orgId} and action = 'replay.drift_dismissed'`;
+    expect(audits).toHaveLength(1);
+    expect(audits[0]!.after.reason).toBe('v1 record was a duplicate; v2 kept');
+    expect(audits[0]!.actor_person_id).toBe(w.adminId);
+  });
+
+  it('a REFUSED link whose v1 doc was deleted shows as deleted; a refused link whose doc was edited shows as edited and is not given the landed flag', async () => {
+    const w = await world();
+    const gone = doc(w, '2026-12-05', { totalSales: 1 });
+    const edit = doc(w, '2026-12-06', { totalSales: 2 });
+    await link(w, gone, { state: 'refused' });
+    await link(w, edit, { state: 'refused' });
+    const v1 = fakeV1([{ ...edit, data: { totalSales: 3 } }]);
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    expect(r).toMatchObject({ added: 0, edited: 1, deleted: 1 });
+    const [l] = await sql<{ reason: string }[]>`select reason from v1_replay_links where org_id = ${w.orgId} and v1_path = ${edit.path}`;
+    expect(l!.reason).toBe('a refusal sentence');
+  });
+});
+
+describe('T-735 D3 a missed night is still caught', () => {
+  it('the baseline is the links: an edit made three nights ago and never checked is found by the next run', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1(docs);
+    await checkV1Drift(actorOf(w), { today: '2026-12-10' }, { lister: v1.lister });
+    expect(await openOnly(w)).toHaveLength(0);
+    // staff edit on the 11th; the 11th, 12th and 13th nights never run; the 14th's run finds it
+    v1.state.docs = [docs[0]!, { ...docs[1]!, data: { totalSales: 42 } }, docs[2]!, docs[3]!, docs[4]!];
+    const r = await checkV1Drift(actorOf(w), { today: '2026-12-14' }, { lister: v1.lister });
+    expect(r.edited).toBe(1);
+  });
+});
+
+describe('T-735 D4 the window', () => {
+  it('stops at Last day on v1 + 7; checks up to min(yesterday, last day); never before the first replayed day or beyond N days', async () => {
+    const w = await world({ lastDay: '2027-01-31' });
+    const first = doc(w, '2027-01-10');
+    await link(w, first);
+    const afterLast = doc(w, '2027-02-02', { totalSales: 5 }); // v1 has a day after Last day on v1: never compared
+    const beforeFirst = doc(w, '2027-01-05', { totalSales: 6 }); // before the first replayed day: never compared
+    const v1 = fakeV1([first, afterLast, beforeFirst]);
+    const r1 = await checkV1Drift(actorOf(w), { today: '2027-02-07' }, { lister: v1.lister }); // last day + 7 = 7 Feb: still checked
+    expect(r1.stores).toBe(1);
+    expect(r1.added).toBe(0);
+    const calls = v1.state.calls;
+    const r2 = await checkV1Drift(actorOf(w), { today: '2027-02-08' }, { lister: v1.lister }); // 8 Feb: stopped
+    expect(r2.stores).toBe(0);
+    expect(v1.state.calls).toBe(calls);
+
+    // the N-day window: a v1 doc older than today - 42 days is not compared even though it lies after the first replayed day
+    const w2 = await world();
+    const old = doc(w2, '2026-10-01');
+    const recent = doc(w2, '2026-12-10');
+    await link(w2, old);
+    await link(w2, recent);
+    const stale = fakeV1([old, recent]);
+    stale.state.docs = [recent]; // the old one was deleted in v1, but 20 Dec - 42 days = 8 Nov: out of the window
+    const r3 = await checkV1Drift(actorOf(w2), { today: TODAY }, { lister: stale.lister });
+    expect(r3.deleted).toBe(0);
+    await setRule(w2, 'replay.drift_window_days', 92);
+    const r4 = await checkV1Drift(actorOf(w2), { today: TODAY }, { lister: stale.lister });
+    expect(r4.deleted).toBe(1);
+  });
+
+  it('a store with nothing replayed yet is not read at all', async () => {
+    const w = await world();
+    const v1 = fakeV1([doc(w, '2026-12-05')]);
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    expect(r.stores).toBe(0);
+    expect(v1.state.calls).toBe(0);
+  });
+});
+
+describe('T-735 D5 the check lands, voids and posts nothing', () => {
+  it('row counts of every replay target table are unchanged by a check that finds all three kinds of change', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1([docs[0]!, { ...docs[1]!, data: { totalSales: 77 } }, docs[2]!, docs[3]!, doc(w, '2026-12-10')]); // one edited, one deleted (9 Dec), one added
+    const before = await counts(w);
+    const [auditBefore] = await sql<{ n: number }[]>`select count(*)::int as n from audit_log where org_id = ${w.orgId}`;
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    expect(r.added + r.edited + r.deleted).toBe(3);
+    expect(await counts(w)).toEqual(before);
+    const [auditAfter] = await sql<{ n: number }[]>`select count(*)::int as n from audit_log where org_id = ${w.orgId}`;
+    expect(auditAfter!.n).toBe(auditBefore!.n); // no audit row either: the report is not an act on a record
+  });
+});
+
+describe('T-735 D6 the switch and the nightly job', () => {
+  it('Off (the default): the cron job makes NO v1 read and says so; a manual run is not blocked; On: the cron job reads and records, with the job run recorded', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1([docs[0]!, docs[1]!, docs[2]!, docs[3]!]); // 9 Dec deleted
+    const now = new Date('2026-12-19T18:30:00Z'); // 02:30 Manila on the 20th
+    const off = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'cron', lister: v1.lister });
+    expect(off.outcomes[0]!.detail).toContain('switch off');
+    expect(v1.state.calls).toBe(0);
+    expect(await openOnly(w)).toHaveLength(0);
+
+    const manual = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'manual', lister: v1.lister });
+    expect(v1.state.calls).toBeGreaterThan(0);
+    expect(manual.outcomes[0]!.posted).toBe(1);
+
+    await setRule(w, 'replay.drift_check_enabled', 1);
+    v1.state.calls = 0;
+    const on = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'cron', lister: v1.lister });
+    expect(v1.state.calls).toBeGreaterThan(0);
+    expect(on.hadFailures).toBe(false);
+    expect(on.outcomes[0]!.detail).toMatch(/deleted 1/);
+    const runs = await sql<{ job: string; trigger: string; outcome: string }[]>`select job, trigger, outcome from scheduler_runs where org_id = ${w.orgId} and job = 'replay_drift_check' order by started_at`;
+    expect(runs.map((r) => r.trigger)).toEqual(['cron', 'manual', 'cron']);
+    expect(runs.every((r) => r.outcome === 'ok')).toBe(true);
+  });
+
+  it('a server with no v1 connection (no lister) is a failure line for the job, never a quiet pass', async () => {
+    const w = await world();
+    await setRule(w, 'replay.drift_check_enabled', 1);
+    const r = await v1DriftSweep({ orgId: w.orgId, now: new Date('2026-12-19T18:30:00Z'), trigger: 'cron', lister: null });
+    expect(r.hadFailures).toBe(true);
+  });
+});
+
+describe('T-735 D7 a v1 that cannot be read is never read as "deleted"', () => {
+  it('a throwing lister reports the failure, invents no findings and clears none', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1([docs[0]!]); // four deleted
+    await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    expect(await openOnly(w)).toHaveLength(4);
+    v1.state.boom = new Error('v1 unreachable');
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]!.message).toBe('v1 unreachable');
+    expect(r.cleared).toBe(0);
+    expect(await openOnly(w)).toHaveLength(4);
+  });
+});
+
+describe('T-735 D8 capabilities: every entry refuses a manager', () => {
+  it('checkV1Drift, loadDrift, countOpenDrift and dismissDrift all refuse a manager; an admin passes', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1([docs[0]!]);
+    await expect(checkV1Drift(actorOf(w, 'manager'), { today: TODAY }, { lister: v1.lister })).rejects.toThrow();
+    expect(v1.state.calls).toBe(0);
+    await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    const [row] = await openOnly(w);
+    await expect(withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w, 'manager')))).rejects.toThrow();
+    await expect(withOrgPrincipal(w.orgId, (tx) => countOpenDrift(tx, actorOf(w, 'manager')))).rejects.toThrow();
+    await expect(withOrgPrincipal(w.orgId, (tx) => dismissDrift(tx, actorOf(w, 'manager'), { driftId: row!.id, reason: 'x' }))).rejects.toThrow();
+    expect((await openOnly(w)).length).toBe(4);
+    expect(await withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w)))).toHaveLength(4);
+    expect(await withOrgPrincipal(w.orgId, (tx) => countOpenDrift(tx, actorOf(w)))).toBe(4);
+  });
+});
+
+describe('T-735 D9 dismissal', () => {
+  it('only a DELETED finding, only with a reason, only while open; an added or edited one refuses', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1([{ ...docs[0]!, data: { totalSales: 5 } }, docs[1]!, docs[2]!, docs[3]!, doc(w, '2026-12-10')]); // edited 5 Dec, deleted 9 Dec, added 10 Dec
+    await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
+    const rows = await openOnly(w);
+    const byChange = (c: string) => rows.find((r) => r.change === c)!;
+    const dismiss = (id: string, reason: string) => withOrgPrincipal(w.orgId, (tx) => dismissDrift(tx, actorOf(w), { driftId: id, reason }));
+    await expect(dismiss(byChange('edited').id, 'ignore')).rejects.toBeInstanceOf(RefusalError);
+    await expect(dismiss(byChange('added').id, 'ignore')).rejects.toBeInstanceOf(RefusalError);
+    await expect(dismiss(byChange('deleted').id, '   ')).rejects.toBeInstanceOf(RefusalError);
+    expect(await openOnly(w)).toHaveLength(3);
+    await dismiss(byChange('deleted').id, 'kept in v2');
+    await expect(dismiss(byChange('deleted').id, 'again')).rejects.toBeInstanceOf(RefusalError);
+    expect(await openOnly(w)).toHaveLength(2);
+  });
+});
+
+describe('T-735 D10 the data shape', () => {
+  it('the CHECKs refuse a person dismissing an added finding, a cleared row with no reason, and a second open row for the same record', async () => {
+    const w = await world();
+    const ins = (change: string, p: string) => sql`insert into v1_drift (org_id, store_id, kind, v1_path, business_date, change) values (${w.orgId}, ${w.storeId}, 'sales_day', ${p}, '2026-12-05', ${change})`;
+    await ins('added', 'a/1');
+    await expect(ins('added', 'a/1')).rejects.toThrow(/v1_drift_open_org_kind_path_key/);
+    await expect(ins('moved', 'a/2')).rejects.toThrow(/v1_drift_change_check/);
+    await expect(sql`update v1_drift set cleared_at = now() where org_id = ${w.orgId}`).rejects.toThrow(/v1_drift_cleared_shape_check/);
+    await expect(sql`update v1_drift set cleared_at = now(), clear_reason = 'x', cleared_by = ${w.adminId} where org_id = ${w.orgId}`).rejects.toThrow(/v1_drift_dismiss_deleted_only_check/);
+    // once cleared, a new open row for the same record is allowed (the partial unique index only covers open rows)
+    await sql`update v1_drift set cleared_at = now(), clear_reason = 'agree again' where org_id = ${w.orgId}`;
+    await ins('added', 'a/1');
+  });
+
+  it("another organisation never reads this one's findings (RLS)", async () => {
+    const w = await world();
+    const other = await world();
+    const docs = await replayedWeek(w);
+    await checkV1Drift(actorOf(w), { today: TODAY }, { lister: fakeV1([docs[0]!]).lister });
+    const seen = await withOrgPrincipal(other.orgId, (tx) => loadDrift(tx, actorOf(other)));
+    expect(seen).toHaveLength(0);
+    expect(await withOrgPrincipal(w.orgId, (tx) => countOpenDrift(tx, actorOf(w)))).toBe(4);
+  });
+
+  it('migration 0336 seeds exactly the two replay rules, with the registry defaults', () => {
+    const dir = join(__dirname, '..', '..', '..', 'db', 'migrations');
+    const file = readdirSync(dir).find((n) => n.startsWith('0336_'))!;
+    const text = readFileSync(join(dir, file), 'utf8');
+    const seeds = [...text.matchAll(/SELECT o\."id", '([a-z_.]+)', (\d+)::numeric/g)].map((m) => [m[1]!, m[2]!] as const);
+    expect(seeds).toEqual([
+      ['replay.drift_window_days', RULE_REGISTRY['replay.drift_window_days'].default],
+      ['replay.drift_check_enabled', RULE_REGISTRY['replay.drift_check_enabled'].default],
+    ]);
+    expect(RULE_REGISTRY['replay.drift_window_days']).toMatchObject({ min: '7', max: '92', unit: 'days' });
+    expect(RULE_REGISTRY['replay.drift_check_enabled']).toMatchObject({ default: '0', unit: 'flag' });
+  });
+});
