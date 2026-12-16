@@ -269,3 +269,9 @@ Planner-researcher job, docs only. The spec adds three replay kinds (supplier bi
 - **Q3.** Expenses with no bill are refused and listed on the Gaps tab with counts; Ian decides per batch after seeing the count. No invented bills.
 - **Q4-Q9** as BOSS ruled (shrink photos, keep no original; owner spending lands as draft; grey expected refusals; money kinds off the button by default; preflight checks open months; date-mismatch expenses refused and listed).
 - **Q2 photos — probe 16 Dec:** the ERP read key (`CAPTURE_ERP_SA_KEY_FILE`, service account `shareat-system@studio-7300228488-a394e`) reads Firestore but gets **403 on Storage** (bucket `studio-7300228488-a394e.firebasestorage.app`). Ian must grant that service account **Storage Object Viewer** on that bucket. Until then invoices land without photos, flagged.
+
+## Open LOW notes after merge (AUDIT, 16 Dec 2026; #526 merged d53574715)
+- A payment voided by a person can be landed again after a wipe + re-run of that day (the person-void block covers the wipe of the same run only).
+- A v1 payment with no `method` still falls back to cash when the store has a cash account (refused only when no account resolves).
+- Expense/payment amount edge cases (sub-centavo and zero-amount lines) are covered by refusals but not by a dedicated test each.
+None blocks January; fix in the next replay slice.
