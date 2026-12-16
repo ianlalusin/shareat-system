@@ -63,3 +63,18 @@ Which list needs what, as ruled:
 - Full-text search across documents.
 - The customer app (it has no search box).
 - Loyalty member search, which T-734 builds; it must follow this rule, and its review checks that.
+
+## Ruling 6 (BOSS, 16 Dec, after S1): trigram indexes under RLS
+S1 found that under row security the app role cannot use a trigram index. Postgres won't push `lower()`, `LIKE` or `%` into a GIN index for a non-owner unless those functions are LEAKPROOF, and only a superuser can mark them.
+
+**Decision:** do NOT mark core functions LEAKPROOF.
+- Marking them is superuser-only, applies to the whole cluster, and weakens the RLS guarantee for every table.
+- At our scale it isn't needed. The RLS predicate (`org_id = current org`) is served by the org btree, so a search scans one org's rows: a few thousand items or people, which takes milliseconds.
+- Keep the trigram indexes. They serve owner-role jobs (dedupe, imports) and cost little.
+- The EXPLAIN tests assert what is true for each role: owner uses GIN; app role uses the org index, not a full-table scan across orgs.
+
+**Revisit trigger:** any searched table passes ~50,000 rows in one org (likely first: persons with loyalty members, or POS receipts).
+- Then add a SECURITY DEFINER search function for that table. It sets search_path, takes the org explicitly from the verified session, returns only the listed columns and LIMITs.
+- This is the project's existing definer pattern (T-734 loyalty sign-in).
+
+**Also for S2:** /items still loads every item for the "Variation of" picker. Move it to a server-searched picker.
