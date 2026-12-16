@@ -6,8 +6,7 @@ import { buildMatchRows } from '../../src/replay/match-rows';
 import { derivedUuid, heldPoints, legacyPhoneId, msOf, parseLedgerEntry, parseLog, parseMember, parseRedemption, parseReward } from '../../src/replay/loyalty-v1';
 import { replayRun, wipeReplay, type ReplayPorts } from '../../src/replay/run';
 import { CHANGED_IN_V1 } from '../../src/replay/constants';
-import { DEFAULT_REPLAY_KINDS } from '../../src/replay/constants';
-import { REPLAY_KINDS } from '../../src/replay/kinds';
+import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS } from '../../src/replay/kinds';
 import { isOrgKind, type OrgReplayKind, type V1Doc } from '../../src/replay/types';
 
 /** T-734 S5: the v1 loyalty documents read as plain checks, the match in points, and the harness running an org-wide kind with in-memory ports. */
