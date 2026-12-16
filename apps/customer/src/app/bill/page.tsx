@@ -14,7 +14,6 @@ import { useLive } from '@/lib/use-live';
 function BillScreen() {
   const bill = useLive<Bill>((d, id) => d.getBill(id));
   const b = bill.value;
-  const hasDiscount = b?.discountTotal !== undefined && b.discountTotal !== '0.00';
 
   return (
     <div>
@@ -46,10 +45,10 @@ function BillScreen() {
               ))}
             </ul>
           )}
-          {hasDiscount ? (
+          {b.discountTotal !== undefined && b.discountTotal !== '0.00' ? (
             <div className="mt-4 flex justify-between border-t border-border pt-4 text-sm">
               <span>Discounts already applied</span>
-              <span>{peso(b.discountTotal as string)}</span>
+              <span>{peso(b.discountTotal)}</span>
             </div>
           ) : null}
           {b.vatAmount !== undefined ? (
