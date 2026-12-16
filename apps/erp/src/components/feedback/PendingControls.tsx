@@ -10,27 +10,22 @@ import { useEffect, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 
 /** Disables `button[form="<forId>"]` (outside the form) while the form's action runs. */
-export function PendingFormMirror({ forId, pendingLabel = 'Receiving…' }: { readonly forId: string; readonly pendingLabel?: string }) {
+export function PendingFormMirror({ forId }: { readonly forId: string }) {
   const { pending } = useFormStatus();
   useEffect(() => {
+    if (!pending) return;
     const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>(`button[form="${forId}"]`));
-    const resting = buttons.map((b) => b.textContent);
-    if (pending) {
-      for (const b of buttons) {
-        b.disabled = true;
-        b.setAttribute('aria-busy', 'true');
-        b.textContent = pendingLabel;
-      }
+    for (const b of buttons) {
+      b.disabled = true;
+      b.setAttribute('aria-busy', 'true');
     }
     return () => {
-      if (!pending) return;
-      buttons.forEach((b, i) => {
+      for (const b of buttons) {
         b.disabled = false;
         b.removeAttribute('aria-busy');
-        b.textContent = resting[i] ?? b.textContent;
-      });
+      }
     };
-  }, [pending, forId, pendingLabel]);
+  }, [pending, forId]);
   return null;
 }
 

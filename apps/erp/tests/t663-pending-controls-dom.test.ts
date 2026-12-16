@@ -35,10 +35,12 @@ describe('T-663 pending controls', () => {
     status.pending = true;
     await act(async () => root.render(h('form', { id: 'rf' }, h(PendingFormMirror, { forId: 'rf' }))));
     expect(outside.disabled).toBe(true);
-    expect(outside.textContent).toBe('Receiving…');
+    expect(outside.getAttribute('aria-busy')).toBe('true');
+    expect(outside.textContent).toBe('Receive');
     status.pending = false;
     await act(async () => root.render(h('form', { id: 'rf' }, h(PendingFormMirror, { forId: 'rf' }))));
     expect(outside.disabled).toBe(false);
+    expect(outside.hasAttribute('aria-busy')).toBe(false);
     expect(outside.textContent).toBe('Receive');
   });
 
