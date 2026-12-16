@@ -25,6 +25,7 @@ import { actorStoreIds, orderView, peso, today, type OrderView } from '../lib';
 import { orderDetail } from '../../../trade/orders/lib';
 import { WRONG_LIST_MESSAGE, wrongListHref } from './wrong-list';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { PendingFormMirror } from '@/components/feedback/PendingControls';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import {
@@ -211,6 +212,7 @@ export default async function BranchOrderPage({
 
         {receiving ? (
           <CheckedForm id="receive-order-form" rules={COMMISSARY_RECEIVE_RULES} action={receiveOrderAction} className="space-y-4">
+            <PendingFormMirror forId="receive-order-form" />
             <input type="hidden" name="orderId" value={order.id} />
             {lines.map((l) => (
               <LineCard key={l.id} line={l} view={view} branchSide={branchSide} commissarySide={commissarySide} receiving typedUpdate={typedFor(sp, COMMISSARY_LINE_UPDATE, l.id, actor.personId)} typedFulfil={typedFor(sp, COMMISSARY_LINE_FULFIL, l.id, actor.personId)} />

@@ -93,6 +93,7 @@ export const READERS: Readonly<Record<string, 'STOCK' | 'LABEL' | 'ACCOUNT'>> = 
   'apps/erp/src/app/items/actions.ts': 'LABEL',
   'apps/erp/src/app/items/at-store/rows.ts': 'LABEL', // T-696: the tick table marks a service row (no buy tick); presentation only
   'apps/erp/src/app/items/family.ts': 'LABEL',
+  'apps/erp/src/lib/flash.ts': 'LABEL', // T-663: builds a regex of kind names to validate a flash message param; presentation only, not a service decision
   'apps/erp/src/app/items/lib.ts': 'LABEL',
   'apps/erp/src/app/items/page.tsx': 'LABEL',
   'apps/erp/src/app/inventory/returns/actions.ts': 'STOCK',
