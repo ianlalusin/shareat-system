@@ -394,9 +394,7 @@ export default async function SalesDayDetailPage({
       {isFeedDay && day.status !== 'voided' && can.verify && storeLink && (
         <form action={recheckPosDayAction} className="space-y-2 text-sm">
           {hiddenIds}
-          <SubmitButton variant="secondary">
-            Check POS again
-          </SubmitButton>
+          <SubmitButton variant="secondary" icon={null} title="Check POS again" aria-label="Check POS again">Check POS</SubmitButton>
           <p className="text-neutral-600 dark:text-neutral-400">
             Asks POS what it says about this day now and stores the answer. Nothing is posted by checking.
           </p>
@@ -411,9 +409,7 @@ export default async function SalesDayDetailPage({
       {unverified && can.edit && isFeedDay && !feedStopped && (
         <form action={reimportSalesDayAction} className="space-y-2 text-sm">
           {hiddenIds}
-          <SubmitButton variant="secondary">
-            Re-import from POS
-          </SubmitButton>
+          <SubmitButton variant="secondary" icon={null} title="Re-import from POS" aria-label="Re-import from POS">Re-import</SubmitButton>
           <p className="text-neutral-600 dark:text-neutral-400">
             Brings in whatever POS says now. Platform sales you entered stay as they are.
           </p>
@@ -559,6 +555,8 @@ export default async function SalesDayDetailPage({
             <ConfirmDestructive
               tier="admin-pin"
               label="Void sales day"
+              shortLabel="Void"
+              showLabel
               consequence="Reverses this verified day's posting. An administrator must approve with their own PIN."
             />
           </div>

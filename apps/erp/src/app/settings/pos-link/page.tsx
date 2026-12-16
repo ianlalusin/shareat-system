@@ -239,7 +239,7 @@ function StoreCard({
         ) : (
           // An unlinked store's link form is an add form: it ends in Save (A0 L4). T-448: it opens in a dialog.
           <div>
-          <FormModal trigger="Link to old POS" title={`Link ${row.storeName} to the old POS`} size="md">
+          <FormModal trigger="Link" triggerLabel="Link to old POS" title={`Link ${row.storeName} to the old POS`} size="md">
           <CheckedForm rules={SETTINGS_POS_LINK_RULES} action={linkStoreToPosAction} className="space-y-4">
             <input type="hidden" name="storeId" value={row.storeId} />
             <input type="hidden" name="storeName" value={row.storeName} />
@@ -426,6 +426,8 @@ function UnlinkSection({ row, posStoreName }: { row: PosLinkStoreRow; posStoreNa
           <ConfirmDestructive
             tier="retype"
             label="Unlink store from POS"
+            shortLabel="Unlink store"
+            showLabel
             consequence="Unlinks this store from POS. Its sales days are typed from now on."
             expectedName={store}
           />
@@ -469,7 +471,7 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
           <p className="max-w-prose text-xs text-neutral-600 dark:text-neutral-400">
             One list for the whole company, so &quot;GCash&quot; is the same payment option at every store. Each store switches the ones it takes below, in its own card.
           </p>
-          <FormModal trigger="+ Add payment option" title="Add a payment option" size="md">
+          <FormModal trigger="+ Payment option" triggerLabel="Payment option (add one)" title="Add a payment option" size="md">
             <CheckedForm rules={SETTINGS_PAYMENT_OPTION_RULES} action={createPaymentOptionAction} autoComplete="off" className="space-y-4">
               <FormGrid>
                 <Field label="Name" rule={SETTINGS_PAYMENT_OPTION_RULES.name}>
@@ -529,6 +531,7 @@ function PaymentOptionsSection({ options, flash, actorId }: { options: readonly 
                               tier="confirm"
                               quiet
                               label="Retire payment option"
+                              shortLabel="Retire"
                               consequence={
                                 o.storesOn > 0
                                   ? `${o.name} is switched on at ${o.storesOn} ${o.storesOn === 1 ? 'store' : 'stores'}: switch it off there first, or this is refused.`
@@ -744,6 +747,8 @@ function TenderRecord({ storeId, x, t, typed }: { storeId: string; x: TenderAdmi
           <ConfirmDestructive
             tier="retype"
             label="Switch off payment option"
+            shortLabel="Switch off"
+            showLabel
             consequence="Switches this payment option off at this store. Receipts already taken with it stay as they are."
             expectedName={x.name}
             toggle={{ name: `${x.name} is on`, face: <><SwitchTrack on /><span className="text-xs font-semibold">On</span></>, className: 'inline-flex min-h-11 items-center gap-2 rounded-full !px-0' }}

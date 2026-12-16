@@ -197,8 +197,8 @@ function OpenShift({
             </label>
           ))}
         </FormGrid>
-        <SubmitButton pendingLabel="Saving…">
-          {nextMoment === 'open' ? 'Record opening count' : 'Record closing count'}
+        <SubmitButton pendingLabel="Saving…" title={nextMoment === 'open' ? 'Record opening count' : 'Record closing count'} aria-label={nextMoment === 'open' ? 'Record opening count' : 'Record closing count'}>
+          {nextMoment === 'open' ? 'Record opening' : 'Record closing'}
         </SubmitButton>
       </form>
       )}
@@ -283,7 +283,7 @@ function ClosedShift({
           </label>
           <Input name="note" placeholder="Note (optional)" className="w-full" />
           </FormGrid>
-          <SubmitButton variant="secondary">Charge to this person</SubmitButton>
+          <SubmitButton variant="secondary" icon={null} title="Charge to this person" aria-label="Charge to this person">Charge</SubmitButton>
         </form>
       ))}
     </div>

@@ -83,7 +83,7 @@ export default async function VoucherBatchPage({ params, searchParams }: { param
         {openCount > 0 && (
           <form action={cancelBatchAction}>
             <input type="hidden" name="batchId" value={batch.id} />
-            <ConfirmDestructive tier="confirm" label="Cancel all unused" consequence={`Cancel the ${openCount} unused vouchers of this batch? Used ones stay used.`} />
+            <ConfirmDestructive tier="confirm" label="Cancel all unused" shortLabel="Cancel all" showLabel consequence={`Cancel the ${openCount} unused vouchers of this batch? Used ones stay used.`} />
           </form>
         )}
       </div>

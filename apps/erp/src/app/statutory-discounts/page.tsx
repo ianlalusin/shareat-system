@@ -264,6 +264,8 @@ export default async function StatutoryDiscountsPage({ searchParams }: { searchP
                           <ConfirmDestructive
                             tier="admin-pin"
                             label="Void statutory discount"
+                            shortLabel="Void"
+                            showLabel
                             consequence="Voids this statutory discount. An administrator must approve with their own PIN."
                           />
                         </CheckedForm>
