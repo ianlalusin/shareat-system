@@ -9,13 +9,14 @@
 import postgres from 'postgres';
 
 import { seedChartOfAccounts } from '../../../seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export type Sql = postgres.Sql;
 export type Agency = 'sss' | 'philhealth' | 'pagibig' | 'bir';
 export const ACCOUNT: Record<Agency, string> = { sss: '2210', philhealth: '2220', pagibig: '2230', bir: '2240' };
 
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 export interface Org {
   orgId: string;

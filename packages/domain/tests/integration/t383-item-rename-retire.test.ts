@@ -27,6 +27,7 @@ import { closeDb, itemsRepo, transaction, APP_ROLE, RefusalError, type Tx } from
 import { AuthorizationError, type Actor } from '@shareat/auth';
 import * as domain from '@shareat/domain';
 import { createItem, createSupplier, recordInvoice, updateItem, verifyInvoice } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 // `renameItem` does not exist at HEAD. Reading it off the namespace keeps every test red on its
 // BEHAVIOUR leg (TypeError at call time) instead of the whole file failing at import.
@@ -45,7 +46,7 @@ const retireReadout = (tx: Tx, orgId: string, itemId: string): Promise<Readout> 
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

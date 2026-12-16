@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
+import { uniqueStamp36 } from '../helpers/unique-id';
 
 const url = process.env.TEST_DATABASE_URL!;
 const sql = postgres(url, { max: 4 });
@@ -29,7 +30,7 @@ const script = join(repoRoot, 'scripts', 'provision-terminal.ts');
 const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
 
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 
 async function world() {
   const t = tag();

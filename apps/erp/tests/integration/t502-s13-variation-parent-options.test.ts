@@ -12,6 +12,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 
 import { variationParentOptions } from '../../src/app/items/lib';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-502 section 13 ruling A6 - the "Variation of" select never offers a service (a service is never a variation parent).
@@ -24,7 +25,7 @@ afterAll(async () => {
 
 describe('T-502 A6 - variationParentOptions', () => {
   it('offers a top-level stocked item and omits a service item', async () => {
-    const c = `t502s13-${Date.now().toString(36)}`;
+    const c = `t502s13-${uniqueStamp36()}`;
     const [o] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${c}`}, ${c}) returning id`;
     const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${o!.id}, 'Admin') returning id`;
     const mk = async (code: string, name: string, kind: string) => {

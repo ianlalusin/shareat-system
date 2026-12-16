@@ -77,7 +77,7 @@ const count = async () => (await sql<{ n: number }[]>`select count(*)::int as n 
 let orgId = '';
 let personId = '';
 beforeAll(async () => {
-  const code = `t402s3dump-${Date.now()}`;
+  const code = `t402s3dump-${uniqueStamp()}`;
   const [o] = await sql<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   orgId = o!.id;
   const [s] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${code}, 'S') returning id`;
@@ -246,6 +246,7 @@ import { fileURLToPath } from 'node:url';
 import { sql as dsql } from 'drizzle-orm';
 import { APP_ROLE, closeDb, transaction, type Tx } from '../../src';
 import * as auditRepo from '../../src/repo/audit-log';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const here = pathDirname(fileURLToPath(import.meta.url));
 const repoRoot = pathResolve(here, '../../../..');

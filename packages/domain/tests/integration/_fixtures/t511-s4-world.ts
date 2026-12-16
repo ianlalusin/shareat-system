@@ -14,6 +14,7 @@ import type { Actor } from '@shareat/auth';
 import { seedChartOfAccounts } from '../../../../db/seed/chart-of-accounts';
 import { forceVerifiedSql, mkSubmitter } from './sales-day-flow';
 import { fixture, fp34Order, fpChargeRow, fpWorkbook, parseGrab, zipBytes, day as isoDay } from '../../unit/t511-s3-helpers';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export { fixture, parseGrab };
 export const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
@@ -29,7 +30,7 @@ export const LIPA_FP = 'O6JZ';
 export const MALVAR_FP = 'A08X';
 
 let seq = 0;
-const uid = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 export interface World {
   orgId: string;

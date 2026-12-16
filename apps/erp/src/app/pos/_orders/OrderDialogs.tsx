@@ -461,3 +461,168 @@ export function VoucherDialog({ label, onClose, onRedeem }: { label: string; onC
     </Dialog>
   );
 }
+
+/**
+ * T-734 S4: the cashier's "Loyalty" dialog on an open bill. Three jobs, top to bottom: the card on the bill (name or masked phone, "via cashier" when the cashier added it: it earns
+ * points but cannot spend), finding a member (phone, name, or the card QR scanned into the box) to link, and a reward code (6 characters) to put on the bill as a discount. A reward line
+ * has its own Remove: the code is given back and the held points are free again. Every rule and sentence is the server's; this only shows them. `act` returns the table's loyalty bill
+ * as it stands (or the server's refusal in words), so a change shows at once. Offline: the button is off and says why (LOYALTY_OFFLINE).
+ */
+export const LOYALTY_OFFLINE = 'Loyalty needs the internet. Connect this tablet, then try again.';
+export interface LoyaltyDialogBill {
+  card: { memberId: string; name: string; maskedPhone: string; linkedBy: 'diner' | 'cashier'; earnOnly: boolean } | null;
+  rewards: { redemptionId: string; rewardName: string; pointsCost: number; amount: string }[];
+}
+export interface LoyaltyDialogApi {
+  read: () => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
+  find: (query: string) => Promise<{ ok: true; members: { id: string; name: string; maskedPhone: string; balance: number }[] } | { ok: false; error: string }>;
+  link: (memberId: string) => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
+  apply: (code: string) => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
+  removeReward: (redemptionId: string) => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
+  removeCard: () => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>;
+}
+export function LoyaltyDialog({ label, onClose, api }: { label: string; onClose: () => void; api: LoyaltyDialogApi }) {
+  const [bill, setBill] = useState<LoyaltyDialogBill | null>(null);
+  const [query, setQuery] = useState('');
+  const [hits, setHits] = useState<{ id: string; name: string; maskedPhone: string; balance: number }[] | null>(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void api.read().then((r) => {
+      if (!alive) return;
+      if (r.ok) setBill(r.bill);
+      else setError(r.error);
+    });
+    return () => {
+      alive = false;
+    };
+    // the first read only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const run = async (job: () => Promise<{ ok: true; bill: LoyaltyDialogBill } | { ok: false; error: string }>, after?: () => void) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const r = await job();
+    setBusy(false);
+    if (r.ok) {
+      setBill(r.bill);
+      after?.();
+    } else setError(r.error);
+  };
+  const search = async () => {
+    if (busy || query.trim().length === 0) return;
+    setBusy(true);
+    setError(null);
+    const r = await api.find(query.trim());
+    setBusy(false);
+    if (r.ok) setHits(r.members);
+    else setError(r.error);
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Loyalty for ${label}`}
+      description="Link the member's card to earn points. To use a reward, type the 6-character code the member made in the app."
+      size="sm"
+      footer={
+        <div className="space-y-2">
+          {error ? <p role="alert" className="text-sm font-semibold text-danger">{error}</p> : null}
+          <button type="button" data-erp-size="free" className={CLOSE} onClick={onClose}>Done</button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <div aria-label="Card on this bill">
+          {bill?.card ? (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-surface-border px-4 py-2">
+              <span className="min-w-0 truncate text-base font-semibold" title={bill.card.name}>
+                {bill.card.name} <span className="text-sm font-normal text-muted">{bill.card.maskedPhone}{bill.card.earnOnly ? ' · via cashier' : ''}</span>
+              </span>
+              {bill.card.earnOnly && bill.rewards.length === 0 ? (
+                <button type="button" data-erp-size="free" className={CLOSE} disabled={busy} onClick={() => run(api.removeCard)}>Take off</button>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">{bill ? 'No card on this bill yet.' : 'Reading the bill…'}</p>
+          )}
+        </div>
+        {bill?.card ? null : (
+          <div className="space-y-2">
+            <label className="block space-y-2 text-sm font-semibold text-muted">
+              <span className="block">Find a member (phone, name, or scan their card)</span>
+              <input
+                type="text"
+                data-erp-size="free"
+                className={FIELD}
+                value={query}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    void search();
+                  }
+                }}
+              />
+            </label>
+            <button type="button" data-erp-size="free" className={CLOSE} disabled={busy || query.trim().length === 0} onClick={search}>Find</button>
+            {hits !== null && hits.length === 0 ? <p className="text-sm text-muted">No member found.</p> : null}
+            {hits && hits.length > 0 ? (
+              <ul aria-label="Members found" className="space-y-2">
+                {hits.map((m) => (
+                  <li key={m.id} className="flex items-center justify-between gap-2 rounded-2xl border border-surface-border px-4 py-2">
+                    <span className="min-w-0 truncate text-base" title={m.name}>
+                      {m.name} <span className="text-sm text-muted">{m.maskedPhone} · {m.balance} pts</span>
+                    </span>
+                    <button type="button" data-erp-size="free" className={CLOSE} disabled={busy} onClick={() => run(() => api.link(m.id), () => setHits(null))}>Link</button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        )}
+        {bill && bill.rewards.length > 0 ? (
+          <ul aria-label="Rewards on this bill" className="space-y-2">
+            {bill.rewards.map((r) => (
+              <li key={r.redemptionId} className="flex items-center justify-between gap-2 rounded-2xl border border-surface-border px-4 py-2">
+                <span className="min-w-0 truncate text-base" title={r.rewardName}>
+                  {r.rewardName} <span className="text-sm text-muted">-₱{r.amount} · {r.pointsCost} pts</span>
+                </span>
+                <button type="button" data-erp-size="free" className={CLOSE} disabled={busy} onClick={() => run(() => api.removeReward(r.redemptionId))}>Remove</button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="space-y-2">
+          <label className="block space-y-2 text-sm font-semibold text-muted">
+            <span className="block">Reward code</span>
+            <input
+              type="text"
+              data-erp-size="free"
+              className={FIELD}
+              value={code}
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onKeyDown={(e: ReactKeyboardEvent<HTMLInputElement>) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (code.trim().length > 0) void run(() => api.apply(code.trim()), () => setCode(''));
+                }
+              }}
+            />
+          </label>
+          <button type="button" data-erp-size="free" className={SEND} disabled={busy || code.trim().length === 0} aria-disabled={busy || code.trim().length === 0} onClick={() => run(() => api.apply(code.trim()), () => setCode(''))}>
+            {busy ? 'Checking…' : 'Use reward'}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}

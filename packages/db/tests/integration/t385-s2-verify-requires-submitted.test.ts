@@ -33,6 +33,7 @@ if (!isTestDatabaseUrl(url)) {
 import { APP_ROLE } from '../../src/rls/registry';
 import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
 import { closeDb } from '@shareat/db';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 afterAll(async () => {
@@ -47,7 +48,7 @@ type PgErr = { code?: string; constraint_name?: string; message?: string } | nul
 class Rollback extends Error {}
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** Runs `fn` in a transaction that is ALWAYS rolled back; returns the error the body raised, or null. */
 async function attempt(orgId: string, fn: (t: Tx) => Promise<unknown>, o: { app?: boolean } = {}): Promise<PgErr> {

@@ -41,6 +41,7 @@ import { APP_ROLE, RLS_REGISTRY } from '../../src/rls/registry';
 import { TRIGGER_REGISTRY } from '../../src/triggers/registry';
 import { CUTOVER_CLASSIFICATION } from '../../src/cutover/classification';
 import { closeDb } from '@shareat/db';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 afterAll(async () => {
@@ -52,7 +53,7 @@ type Tx = postgres.TransactionSql;
 type PgErr = { code?: string; constraint_name?: string; message?: string } | null;
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** Runs `fn` as the app role under `orgId` (or as the owner when `owner`); COMMITS on success; returns the error (rolled back) or null. */
 async function run(orgId: string, fn: (t: Tx) => Promise<unknown>, o: { owner?: boolean } = {}): Promise<PgErr> {

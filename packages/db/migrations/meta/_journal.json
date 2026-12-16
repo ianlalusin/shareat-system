@@ -2054,6 +2054,13 @@
       "breakpoints": true
     },
     {
+      "idx": 337,
+      "version": "7",
+      "when": 1815190307084,
+      "tag": "0337_t734_loyalty_pos_posting",
+      "breakpoints": true
+    },
+    {
       "idx": 338,
       "version": "7",
       "when": 1815276707084,

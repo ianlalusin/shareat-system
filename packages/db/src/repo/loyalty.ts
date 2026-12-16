@@ -662,6 +662,21 @@ export async function spentOfReceipt(tx: Tx, orgId: string, receiptId: string): 
   return rowsOf(await tx.execute(sql`select ${REDEMPTION_COLS} from loyalty_redemptions where org_id = ${orgId} and receipt_id = ${receiptId} and status = 'applied' and spent_at is not null`)).map(redemptionOf);
 }
 
+/** T-734 S4: every code that was spent on a receipt, whatever became of it since (a full refund releases it), for the receipt's reward line. */
+export async function redemptionsOfReceipt(tx: Tx, orgId: string, receiptId: string): Promise<RedemptionRow[]> {
+  return rowsOf(await tx.execute(sql`select ${REDEMPTION_COLS} from loyalty_redemptions where org_id = ${orgId} and receipt_id = ${receiptId} and spent_at is not null order by applied_at`)).map(redemptionOf);
+}
+
+/** T-734 S4: the member's balance as it stood right after this receipt's own earn / redeem rows (so a reprint never shows today's balance). null when the receipt has no such row. */
+export async function balanceAfterReceipt(tx: Tx, orgId: string, memberId: string, receiptId: string): Promise<number | null> {
+  const [r] = rowsOf(
+    await tx.execute(sql`select (select coalesce(sum(points), 0) from loyalty_ledger where org_id = ${orgId} and member_id = ${memberId}
+        and created_at <= (select max(created_at) from loyalty_ledger where org_id = ${orgId} and receipt_id = ${receiptId} and kind in ('earn', 'redeem'))) as bal,
+      exists (select 1 from loyalty_ledger where org_id = ${orgId} and receipt_id = ${receiptId} and kind in ('earn', 'redeem')) as has_rows`),
+  );
+  return r && r.has_rows === true ? Number(r.bal) : null;
+}
+
 /** Held codes of a member that are still live (the delete job skips such a member; "Delete member" cancels them). */
 export async function cancelLiveOfMember(tx: Tx, orgId: string, memberId: string): Promise<number> {
   const rows = rowsOf(await tx.execute(sql`update loyalty_redemptions set status = 'cancelled', ended_at = now() where org_id = ${orgId} and member_id = ${memberId} and status = 'held' returning id`));

@@ -30,6 +30,7 @@ import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import { approveItemRequest, createItem, mergeItems, rejectItemRequest, requestItem } from '@shareat/domain';
 
 import { testItemCode } from './_fixtures/item-code';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -42,7 +43,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

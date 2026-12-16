@@ -103,6 +103,7 @@ import { s6Fixture } from '../../../../packages/domain/tests/integration/_fixtur
 import PosLinkSettingsPage from '../../src/app/settings/pos-link/page';
 import { FLASH_COOKIE, captureRedirect, currentJar, outcomeOf, pageParamsOf, resetJar, seedSearch } from '../helpers/flash-jar';
 import { insertTenderRaw } from '../../../../packages/db/tests/integration/_fixtures/t629-tender';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -124,7 +125,7 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
 }
 
 let seq = 0;
-const code = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const code = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /**
  * Org with THREE stores:

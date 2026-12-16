@@ -28,6 +28,7 @@ import { gone, refuse } from '../shared/refusal';
 import { parseMoneyInput } from '../shared/money-input';
 import { POS_PAYMENT_REFERENCE_RULES, POS_REASON_RULES } from '../field-rules/pos';
 import { keptOf, postSaleApprover } from './tender-correction';
+import { reverseLoyaltyForRefund } from '../loyalty/settle';
 import { audit, recordedDifferently, requireContext, uuidInput } from './shared';
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -60,11 +61,42 @@ export function refundLineCents(netCents: bigint, sold: number, refundedQty: num
 }
 
 /** What each refundable quantity of a line would give back (index q-1 = q more units), for the screen: the server's numbers, never the tablet's arithmetic. */
-export function refundAmountsOfLine(line: LineRow, refundedQty: number, refundedCents: bigint): string[] {
-  const netCents = toCentavos(money(line.net));
+export function refundAmountsOfLine(line: LineRow, refundedQty: number, refundedCents: bigint, effectiveNetCents?: bigint): string[] {
+  const netCents = effectiveNetCents ?? toCentavos(money(line.net));
   const out: string[] = [];
   for (let q = 1; q <= line.qty - refundedQty; q++) out.push(String(fromCentavos(refundLineCents(netCents, line.qty, refundedQty, refundedCents, q))));
   return out;
+}
+
+/**
+ * T-734: a receipt's loyalty reward is bill-level, so a line's `net` is not what the customer paid for it. The reward is shared over the receipt's lines in proportion to their net
+ * (largest remainder, earliest line first on a tie), so refunding EVERY unit of EVERY line gives back exactly `total` (= the sum of the nets less the reward) and a refund never hands
+ * back the 4910 part. Frozen lines, so every call agrees. No reward: each line's own net, untouched.
+ */
+export function effectiveNets(lines: readonly { id: string; net: string }[], loyaltyDiscount: string): Map<string, bigint> {
+  const nets = lines.map((l) => toCentavos(money(l.net)));
+  const reward = toCentavos(money(loyaltyDiscount));
+  const sum = nets.reduce((a, n) => a + n, 0n);
+  const shares = nets.map(() => 0n);
+  if (reward > 0n && sum > 0n) {
+    let given = 0n;
+    const rem: { i: number; r: bigint }[] = [];
+    nets.forEach((n, i) => {
+      const exact = reward * n;
+      shares[i] = exact / sum;
+      given += shares[i]!;
+      rem.push({ i, r: exact % sum });
+    });
+    rem.sort((a, b) => (a.r === b.r ? a.i - b.i : a.r > b.r ? -1 : 1));
+    for (let k = 0; given < reward && k < rem.length; k++) {
+      const i = rem[k]!.i;
+      if (shares[i]! < nets[i]!) {
+        shares[i]! += 1n;
+        given += 1n;
+      }
+    }
+  }
+  return new Map(lines.map((l, i) => [l.id, nets[i]! - shares[i]!]));
 }
 
 /** One way money can go back on a receipt: the paid row's own method, or (T-613 D1) a method a wrong-payment-method correction of that row moved money to. */
@@ -243,6 +275,7 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   const earlierLines = await posV2Repo.listRefundLinesOfReceipts(tx, orgId, [receiptId]);
   const refundedOf = (lineId: string): { qty: number; cents: bigint } =>
     earlierLines.filter((l) => l.receiptLineId === lineId).reduce((a, l) => ({ qty: a.qty + l.qty, cents: a.cents + toCentavos(money(l.amount)) }), { qty: 0, cents: 0n });
+  const paidNets = effectiveNets(receiptLines, receipt.loyaltyDiscount); // T-734: what the customer paid per line, after the bill-level reward
   const refundLines: posV2Repo.NewRefundLine[] = [];
   let total = 0n;
   for (const w of wantLines) {
@@ -252,7 +285,7 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
     if (done.qty + w.qty > line.qty) {
       throw refuse(`pos: refund ${w.qty} of ${line.id} over the ${line.qty - done.qty} left`, `Only ${line.qty - done.qty} of ${line.name} can still be refunded.`);
     }
-    const cents = refundLineCents(toCentavos(money(line.net)), line.qty, done.qty, done.cents, w.qty);
+    const cents = refundLineCents(paidNets.get(line.id) ?? toCentavos(money(line.net)), line.qty, done.qty, done.cents, w.qty);
     if (cents <= 0n) throw refuse(`pos: refund of line ${line.id} is zero`, REFUND_NOTHING_ON_LINE);
     refundLines.push({ orgId, refundId: '', receiptId, receiptLineId: line.id, qty: w.qty, amount: fromCentavos(cents) });
     total += cents;
@@ -293,6 +326,13 @@ export async function recordRefund(tx: Tx, actor: Actor, input: RecordRefundInpu
   });
   await posV2Repo.insertRefundLines(tx, refundLines.map((l) => ({ ...l, refundId: row.id })));
   await posV2Repo.insertRefundPayments(tx, refundPayments.map((p) => ({ ...p, refundId: row.id })));
+  // T-734 (S0 c, d): earned points are taken back pro rata to what is refunded to date; the redeemed points return only once the refunds reach the whole amount the customer paid. A receipt with
+  // no loyalty row does nothing here. Idempotent per receipt, so a replayed refund adds nothing.
+  await reverseLoyaltyForRefund(tx, actor, {
+    storeId, receiptId,
+    refundedToDateCentavos: Number((await posV2Repo.listRefundsOfReceipts(tx, orgId, [receiptId])).reduce((a, r) => a + toCentavos(money(r.total)), 0n)),
+    receiptTotalCentavos: Number(toCentavos(money(receipt.total)) + toCentavos(money(receipt.chargeTotal))),
+  });
   await audit(tx, actor, 'pos.refund_recorded', {
     storeId, entityId: row.id, pairingId, at: row.recordedAt, before: null,
     after: {

@@ -49,10 +49,11 @@ import { saveAssetAction } from '../../src/app/fixed-assets/actions';
 import { seedChartOfAccounts } from '../../../../packages/db/seed/chart-of-accounts';
 import { urlOf } from '../helpers/flash-jar';
 import { testItemCode } from '../../../../packages/domain/tests/integration/_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const DB_VOCAB = /23514|violates|constraint|finite_check|numeric field overflow|invalid input syntax|NaN is not|\bsql\b/i;
 

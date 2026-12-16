@@ -7,6 +7,7 @@
 import { isTestDatabaseUrl } from '../../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../../tests/helpers/redact-db-url';
 import { config } from 'dotenv';
+import { randomBytes } from 'node:crypto';
 import postgres from 'postgres';
 
 import { APP_ROLE } from '../../../src/rls/registry';
@@ -21,7 +22,8 @@ if (!isTestDatabaseUrl(url)) {
 
 export const sql = postgres(url, { max: 5 });
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+/** Unique across PROCESSES too: files run in parallel workers on one database, and `Date.now()` plus a per-process counter alone repeat in the same millisecond (organizations_code_unique, person_credentials_external_id_unique). */
+export const uid = (p: string) => `${p}-${Date.now()}-${++seq}-${randomBytes(3).toString('hex')}`;
 
 /** items_code_shape_check (0192): 4 upper-case letters or digits, a dash, 3 digits, never 000. */
 const itemCode = () => `${Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, 'A')}-${String(1 + Math.floor(Math.random() * 998)).padStart(3, '0')}`;

@@ -24,11 +24,12 @@ import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
 import { useOutagePrint } from '../_kitchen/use-outage-print';
 import { newDeviceId } from './ids';
-import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, type OrderDialogMode, type OrderSend } from './OrderDialogs';
+import { OrderDialog, CancelLineDialog, VoidStandDialog, UnlockHeadsDialog, CorrectHeadsDialog, VoucherDialog, VOUCHER_OFFLINE, LoyaltyDialog, LOYALTY_OFFLINE, type OrderDialogMode, type OrderSend } from './OrderDialogs';
 import type { MenuLike } from './menu-filter';
 import { OrdersView } from './OrdersView';
 import { TableCodeDialog, TABLE_CODE_OFFLINE } from './TableCodeDialog';
 import { redeemVoucherAction } from '../vouchers/actions';
+import { applyLoyaltyCodeAction, findLoyaltyMembersAction, linkLoyaltyCardAction, readLoyaltyBillAction, removeLoyaltyCardAction, removeLoyaltyRewardAction } from '../loyalty/actions';
 import { ApprovalQueue, type ChangeRequestRow } from './ApprovalQueue';
 import { PhoneRequests } from './PhoneRequests';
 import { actingPersonId, addLinesEvent, cancelLineEvent, ordersAccess, seatEvent, setHeadsEvent, submitPosEvent, takeOutEvent, voidSessionEvent, HEADS_MAX, HEADS_MIN, HEADS_UNLOCK_OFFLINE, HEADS_CORRECT_OFFLINE } from './payloads';
@@ -42,6 +43,16 @@ const FETCH_AT_ONCE = 4;
 const CLOCK_MS = 30_000;
 const EMPTY: PosEvent[] = [];
 
+/** T-734 S4: one loyalty call as the dialog wants it: the server's answer, or the till's own sentence when the call itself failed (offline, a dropped connection). A page navigation answers as a quiet failure. */
+async function loyaltyCall<T extends { ok: boolean }>(call: () => Promise<T>, online: boolean): Promise<T | { ok: false; error: string }> {
+  try {
+    const r = await call();
+    return isNavigating(r) ? { ok: false, error: '' } : r;
+  } catch (err) {
+    return { ok: false, error: actionFailureSentence(err, online) };
+  }
+}
+
 export function Orders() {
   const pos = usePos();
   const [bodies, setBodies] = useState<Record<string, SessionBody | undefined>>({});
@@ -53,6 +64,7 @@ export function Orders() {
   const [voiding, setVoiding] = useState<{ sessionId: string; label: string } | null>(null);
   const [tableCode, setTableCode] = useState<{ sessionId: string; label: string } | null>(null);
   const [voucher, setVoucher] = useState<{ sessionId: string; label: string } | null>(null);
+  const [loyalty, setLoyalty] = useState<{ sessionId: string; label: string } | null>(null); // T-734 S4
   const [landed, setLanded] = useState<Record<string, number | null>>({});
   const [settling, setSettling] = useState<Settling[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
@@ -326,6 +338,7 @@ export function Orders() {
           unlockHeads={{ onUnlock: (id) => setUnlocking({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : HEADS_UNLOCK_OFFLINE }}
           correctHeads={{ onCorrect: (id) => setCorrecting({ sessionId: id, label: labelOf(id), current: Math.max(view.sessions[id]?.headsCashier ?? 0, view.sessions[id]?.headsServer ?? 0) }), note: pos.online ? null : HEADS_CORRECT_OFFLINE }}
           voucher={{ onOpen: (id) => setVoucher({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : VOUCHER_OFFLINE }}
+          loyalty={{ onOpen: (id) => setLoyalty({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : LOYALTY_OFFLINE }}
           tableCode={{ onOpen: (id) => setTableCode({ sessionId: id, label: labelOf(id) }), note: pos.online ? null : TABLE_CODE_OFFLINE }}
           voidTable={{ onVoid: (id) => setVoiding({ sessionId: id, label: labelOf(id) }), blockedNote: null }}
           onCancelLine={(lineId) => {
@@ -381,6 +394,21 @@ export function Orders() {
             } catch (err) {
               return actionFailureSentence(err, pos.online);
             }
+          }}
+        />
+      ) : null}
+      {loyalty && pos.storeId ? (
+        <LoyaltyDialog
+          label={loyalty.label}
+          onClose={() => setLoyalty(null)}
+          api={{
+            // T-734 S4: online only, judged by the server (record_sale and every loyalty rule); a throw (the connection dropped mid-call) is turned into the till's own words.
+            read: () => loyaltyCall(() => readLoyaltyBillAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId }), pos.online),
+            find: (query) => loyaltyCall(() => findLoyaltyMembersAction({ storeId: storeId ?? '', query }), pos.online),
+            link: (memberId) => loyaltyCall(() => linkLoyaltyCardAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId, memberId }), pos.online),
+            apply: (code) => loyaltyCall(() => applyLoyaltyCodeAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId, code }), pos.online),
+            removeReward: (redemptionId) => loyaltyCall(() => removeLoyaltyRewardAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId, redemptionId }), pos.online),
+            removeCard: () => loyaltyCall(() => removeLoyaltyCardAction({ storeId: storeId ?? '', sessionId: loyalty.sessionId }), pos.online),
           }}
         />
       ) : null}

@@ -272,6 +272,14 @@ const VAT_SENIOR = {
 };
 const withVat = (vat: unknown): ReceiptView => ({ ...baseView(), vat }) as unknown as ReceiptView;
 /** The T-528a arrays with the VAT lines spliced in right after TOTAL (the tender rule that followed TOTAL stays after them). */
+describe('T-734 audit - the receipt never carries the member name', () => {
+  it('prints the masked phone with * for the dots, and not the name [kills: the full display name on paper]', () => {
+    const text = formatReceipt({ ...baseView(), loyalty: { rewards: [], maskedPhone: '+63 9\u2022\u2022 \u2022\u2022\u2022 1234', pointsEarned: 5, balanceAfter: 9 } } as unknown as ReceiptView, { width: 80, font: 'normal' }).join('\n');
+    expect(text).toContain('Loyalty card: +63 9** *** 1234');
+    expect(text).not.toMatch(/Mia|member:/);
+  });
+});
+
 const spliceAfterTotal = (base: string[], block: string[]): string[] => {
   const at = base.findIndex((l) => l.startsWith('TOTAL '));
   return [...base.slice(0, at + 1), ...block, ...base.slice(at + 1)];

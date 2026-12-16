@@ -24,11 +24,12 @@ if (!isTestDatabaseUrl(url)) {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, schedulerRepo, systemTransaction, withOrgPrincipal } from '@shareat/db';
 import { lastCompletedPeriod, runFindingObservation, runMonthEnd } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** An org with a store, a January-2026 period, and one depreciable asset. */
 async function orgWithAsset(hint: string, opts: { withPeriod: boolean }) {

@@ -43,6 +43,7 @@ import type { Actor } from '@shareat/auth';
 import { createStore } from '../../src/stores/service';
 import { bootstrapOrganization } from '../../src/organizations';
 import { seedAttendanceConfig } from '../../src/attendance/config';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -53,7 +54,7 @@ if (!isTestDatabaseUrl(url)) {
 const sql = postgres(url, { max: 3 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 beforeEach(async () => {
   // ⛔ `organizations` included so `bootstrapOrganization`'s "first run happens once, ever" check

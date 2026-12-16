@@ -18,7 +18,8 @@ describe('T-729 S4 POS voucher', () => {
   });
 
   it('the dialog focuses its one box, submits on Enter, and keeps the refusal on screen', () => {
-    const dialog = dialogs.slice(dialogs.indexOf('export function VoucherDialog'));
+    const from = dialogs.indexOf('export function VoucherDialog');
+    const dialog = dialogs.slice(from, dialogs.indexOf('\nexport ', from + 10) > 0 ? dialogs.indexOf('\nexport ', from + 10) : undefined);
     expect(dialog).toContain('autoFocus');
     expect(dialog).toMatch(/e\.key === 'Enter'/);
     expect(dialog).toContain('role="alert"');

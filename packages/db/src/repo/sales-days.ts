@@ -47,6 +47,8 @@ export interface SalesDayRow {
   refunds: string;
   /** T-628: reservation deposits the Z applied to bills (posts as Dr 2170); 0.00 on every day not derived from POS receipts. */
   depositsApplied: string;
+  /** T-734: loyalty rewards taken off the day's bills (posts as Dr 4910); 0.00 on every day not derived from POS receipts. */
+  loyaltyDiscount: string;
   totalSales: string;
   unliSales: string;
   alaCarteSales: string;
@@ -85,6 +87,7 @@ const COLUMNS = {
   posV1DayFeedId: salesDays.posV1DayFeedId,
   refunds: salesDays.refunds,
   depositsApplied: salesDays.depositsApplied,
+  loyaltyDiscount: salesDays.loyaltyDiscount,
   totalSales: salesDays.totalSales,
   unliSales: salesDays.unliSales,
   alaCarteSales: salesDays.alaCarteSales,
@@ -474,6 +477,8 @@ export interface InsertPosReceiptsDayInput {
   otherCharges?: Money;
   /** T-628: the reservation deposits the Z applied to bills (posts as Dr 2170, a tender of the sale). Absent = 0. */
   depositsApplied?: Money;
+  /** T-734: the Z's loyalty rewards (posts as Dr 4910). Absent = 0. */
+  loyaltyDiscount?: Money;
 }
 
 export async function insertPosReceiptsDay(tx: Tx, input: InsertPosReceiptsDayInput): Promise<{ id: string }> {

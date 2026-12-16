@@ -93,6 +93,10 @@ const EXEMPT: Record<string, string> = {
     'INTERNAL — Ian 15 Dec (PR #510): `createMenuItem` (packages/domain/src/menu/catalog.ts) calls it to file a package or refill under its built-in category in the same transaction; the + Item screen and the v1 replay call `createMenuItem`. Not in the domain barrel.',
   resolveWastagesBySettlement:
     'INTERNAL — T-716: `approveDay` (packages/domain/src/settlement-intake/approve.ts) calls it right after the day is booked, in the same transaction; the settlement review screen (/channel-settlements/review) calls `approveDay`. Deliberately not in the domain barrel, so no screen can mark a wastage paid by the platform (guard: tests/unit/t716-platform-paid-only-by-settlement.test.ts).',
+  removeLoyaltyReward:
+    'INTERNAL — T-734 S4: `removeLoyaltyRewardFromBill` (packages/domain/src/pos/loyalty-bill.ts) calls it inside the bill transaction; the till screen calls that through `removeLoyaltyRewardAction`. Not in the domain barrel.',
+  removeLoyaltyCard:
+    'INTERNAL — T-734 S4: `removeLoyaltyCardFromBill` (packages/domain/src/pos/loyalty-bill.ts) calls it inside the bill transaction; the till screen calls that through `removeLoyaltyCardAction`. Not in the domain barrel.',
   resolveLateWastage:
     "INTERNAL — T-716: `recordOrderWastage` (packages/domain/src/wastage/orders.ts) calls it inside its own transaction when the order's channel settlement is already booked; the wastage screens call `recordOrderWastage`, so it is not a screen action of its own. Not in the domain barrel.",
   reopenWastagesOfVoidedSettlement:

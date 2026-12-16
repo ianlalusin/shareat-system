@@ -62,6 +62,7 @@ vi.mock('@shareat/db', async (importOriginal) => {
 import { APP_ROLE, closeDb, transaction, type Tx } from '@shareat/db';
 import * as auth from '@shareat/auth';
 import { elevateManager, hashPin, pinLookupHash, signInWithPin } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 
@@ -82,7 +83,7 @@ function verifyFn(): Approve {
 }
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let pinSeq = 0;
 /** Distinct, well-formed, never WRONG, never a repeated-digit run. */
 const nextPin = () => String(200000 + ++pinSeq * 13);
