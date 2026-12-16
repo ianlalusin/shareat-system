@@ -223,8 +223,8 @@ export default async function ItemsPage({
               )}
               <DialogActions>
                 <SubmitButton variant="primary">Request item</SubmitButton>
-                <SubmitButton variant="primary" formAction={createItemAction}>
-                  Add directly (super-admin)
+                <SubmitButton title="Add directly (super-admin)" aria-label="Add directly (super-admin)" variant="primary" formAction={createItemAction}>
+                  Add directly
                 </SubmitButton>
               </DialogActions>
             </CheckedForm>
@@ -431,8 +431,8 @@ export default async function ItemsPage({
                         </label>
                       ))}
                     </fieldset>
-                    <SubmitButton variant="secondary" icon={null}>
-                      Keep this one
+                    <SubmitButton title="Keep this one" aria-label="Keep this one" variant="secondary" icon={null}>
+                      Keep this
                     </SubmitButton>
                   </form>
                 )}
@@ -441,8 +441,8 @@ export default async function ItemsPage({
                   <input type="hidden" name="itemAId" value={d.aId} />
                   <input type="hidden" name="itemBId" value={d.bId} />
                   <Input name="note" placeholder="Note (optional)" className="min-w-[10rem]" />
-                  <SubmitButton variant="ghost">
-                    Different items — stop asking
+                  <SubmitButton icon={null} title="Different items: stop asking" aria-label="Different items: stop asking" variant="ghost">
+                    Not duplicates
                   </SubmitButton>
                 </form>
               </li>

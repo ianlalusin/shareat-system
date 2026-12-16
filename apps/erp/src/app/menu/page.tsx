@@ -228,6 +228,7 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
             tier="confirm"
             quiet
             label="Set all to Uses no stock"
+            shortLabel="No stock"
             consequence={`Sets ${extra.needNoStock} package and refill ${extra.needNoStock === 1 ? 'variant' : 'variants'} to Uses no stock, from now. A sale of them takes nothing from stock; only the usage you enter counts. You can change any item back on its page.`}
           />
         </form>

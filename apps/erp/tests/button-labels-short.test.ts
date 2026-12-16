@@ -18,30 +18,6 @@ import { describe, expect, it } from 'vitest';
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 
 const LONG: Readonly<Record<string, number>> = {
-  'inventory/production/[id]/page.tsx': 2,
-  'inventory/production/page.tsx': 1,
-  'inventory/production/slicer-pay/page.tsx': 1,
-  'inventory/returns/page.tsx': 1,
-  'inventory/usage/[id]/page.tsx': 1,
-  'items/import/ImportFlow.tsx': 1,
-  'items/import/page.tsx': 1,
-  'items/page.tsx': 3,
-  'liabilities/[id]/page.tsx': 1,
-  'licensees/page.tsx': 2,
-  'licensees/sales/SalesLookForm.tsx': 1,
-  'loans/[id]/page.tsx': 4,
-  'menu/ItemControls.tsx': 1,
-  'menu/flavours/page.tsx': 1,
-  'menu/items/[id]/page.tsx': 3,
-  'menu/page.tsx': 1,
-  'menu/prices/page.tsx': 1,
-  'money-accounts/page.tsx': 2,
-  'money-transfers/page.tsx': 2,
-  'opening-balances/balance-sheet/page.tsx': 5,
-  'opening-balances/page.tsx': 2,
-  'partners/setup/SetupForm.tsx': 2,
-  'payroll/page.tsx': 1,
-  'payroll/thirteenth-month/page.tsx': 1,
   'prepaid/[id]/page.tsx': 1,
   'prepaid/page.tsx': 2,
   'remittance/page.tsx': 1,
@@ -108,6 +84,6 @@ describe('buttons are one or two words (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are reworded)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(77);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(36);
   });
 });

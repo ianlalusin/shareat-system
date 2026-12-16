@@ -70,8 +70,8 @@ export default async function FlavoursPage({ searchParams }: { searchParams: Pro
           <p className="text-sm">You have no flavour list yet. Start one, add your flavours, then tick the flavours each package and refill allows.</p>
           {canManage ? (
             <form action={startFlavourListAction}>
-              <SubmitButton variant="primary">
-                Start your flavour list
+              <SubmitButton title="Start your flavour list" aria-label="Start your flavour list" variant="primary">
+                Start list
               </SubmitButton>
             </form>
           ) : (

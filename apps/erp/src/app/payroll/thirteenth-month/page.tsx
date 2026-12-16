@@ -216,6 +216,7 @@ export default async function ThirteenthMonthPage({
                             <ConfirmDestructive
                               tier="admin-pin"
                               label="Void 13th-month run"
+                              shortLabel="Void run"
                               consequence="Voids this 13th-month run and reverses its entries. An administrator must approve with their own PIN."
                             />
                             <span className="text-xs text-neutral-500">

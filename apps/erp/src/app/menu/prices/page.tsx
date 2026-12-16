@@ -473,7 +473,7 @@ function Panel({
       {hidden}
       <ConfirmDestructive
         tier="confirm"
-        label="Stop selling online"
+        label="Stop selling"
         consequence={`Stop selling ${label} online? Its online price is not kept; you will type it again to turn it back on.`}
         toggle={{ name: sellName, face: <SwitchFace on text="Sell online" />, className: SWITCH_TRIGGER }}
       />

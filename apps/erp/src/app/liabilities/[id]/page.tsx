@@ -244,6 +244,7 @@ export default async function LiabilityPage({
                         <ConfirmDestructive
                           tier="admin-pin"
                           label="Reverse liability entry"
+                          shortLabel="Reverse"
                           consequence="Reverses this entry; both stay on the ledger. An administrator must approve with their own PIN."
                         />
                       </form>

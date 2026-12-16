@@ -295,7 +295,7 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                 </Table>
               )}
               {canRule && v.status === 'active' && (
-                <FormModal trigger="Set stock rule" triggerIcon={null} triggerVariant={rules.length === 0 ? 'primary' : 'secondary'} title={`Set stock rule — ${v.label ?? 'Default'}`} size="md">
+                <FormModal trigger="Stock rule" triggerLabel="Set stock rule" triggerIcon={null} triggerVariant={rules.length === 0 ? 'primary' : 'secondary'} title={`Set stock rule — ${v.label ?? 'Default'}`} size="md">
                 <CheckedForm rules={MENU_DEPLETION_RULES} action={setDepletionRuleAction} className="space-y-4">
                   <input type="hidden" name="menuItemId" value={item.id} />
                   <input type="hidden" name="variantId" value={v.id} />
@@ -558,7 +558,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
         <h2 className="text-lg font-semibold">Option groups</h2>
       {canManage && (
                   <div className="flex flex-wrap items-center gap-4">
-          <FormModal trigger="Add an existing group" triggerIcon={null} triggerVariant="secondary" title="Add an existing group" size="md">
+          <FormModal trigger="Existing group" triggerLabel="Add an existing group" triggerIcon={null} triggerVariant="secondary" title="Add an existing group" size="md">
           <form action={linkOptionGroupAction} className="space-y-4">
             <input type="hidden" name="menuItemId" value={itemId} />
             <FormGrid>
@@ -590,7 +590,7 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
             </DialogActions>
           </form>
           </FormModal>
-          <FormModal trigger="+ New option group" triggerVariant="secondary" title="Add an option group" size="md">
+          <FormModal trigger="+ New group" triggerLabel="New option group" triggerVariant="secondary" title="Add an option group" size="md">
           <CheckedForm rules={MENU_OPTION_GROUP_RULES} action={createOptionGroupAction} className="space-y-4">
             <input type="hidden" name="menuItemId" value={itemId} />
             <FormGrid>

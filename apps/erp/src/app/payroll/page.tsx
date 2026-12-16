@@ -521,6 +521,7 @@ export default async function PayrollPage({
                   <ConfirmDestructive
                     tier="admin-pin"
                     label="Void pay run"
+                    shortLabel="Void run"
                     consequence="Voids this pay run and reverses its entries. An administrator must approve with their own PIN."
                   />
                   <span className="text-xs text-neutral-500">

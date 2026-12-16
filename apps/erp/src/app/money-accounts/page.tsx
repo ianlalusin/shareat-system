@@ -222,6 +222,7 @@ export default async function MoneyAccountsPage({
                                   <ConfirmDestructive
                                     tier="retype"
                                     label="Retire money account"
+                                    shortLabel="Retire"
                                     consequence="Retires this money account."
                                     expectedName={a.name}
                                   />
@@ -246,7 +247,7 @@ export default async function MoneyAccountsPage({
       <Card className="space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">Add a money account</h2>
-          <FormModal trigger="+ Add money account" title="Add a money account" size="md">
+          <FormModal trigger="+ Money account" triggerLabel="Add money account" title="Add a money account" size="md">
             <CheckedForm rules={MONEY_ACCOUNT_CREATE_RULES} action={createMoneyAccountAction} className="space-y-4">
               <FormGrid layout="fields">
                 <Field label="Name" width="name" hint="What staff call it — “GCash — cashier”, “BDO — office”" rule={MONEY_ACCOUNT_CREATE_RULES.name}>

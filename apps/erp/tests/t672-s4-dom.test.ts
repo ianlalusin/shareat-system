@@ -286,7 +286,7 @@ describe('Online price window', () => {
     await pickKind(body, 'pesos');
     await typeInto(body.querySelector('input[aria-label="Pesos to add or take off"]')!, '5');
     expect(text(body.querySelector('[role="status"]'))).toBe('Customers pay ₱155 online.');
-    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save price') ?? null);
     expect(calls[0]!.name).toBe('online');
     expect(calls[0]!.fd.getAll('variantId')).toEqual([V1]);
     expect(calls[0]!.fd.get('kind')).toBe('pesos');
@@ -298,14 +298,14 @@ describe('Online price window', () => {
     await click([...body.querySelectorAll('[role="radio"]')].find((b) => b.textContent === '−') ?? null);
     await typeInto(body.querySelector('input[aria-label="Percent to add or take off"]')!, '1');
     expect(text(body.querySelector('[role="status"]'))).toBe('Customers pay ₱148.50 online.');
-    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save price') ?? null);
     expect(calls[0]!.fd.get('kind')).toBe('percent');
     expect(calls[0]!.fd.get('value')).toBe('-1');
   });
   it('Save is disabled until a figure is typed, and "Not online" needs none [kills: saving a blank as 0]', async () => {
     const body = await open();
     await pickKind(body, 'pesos');
-    const save = () => [...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') as HTMLButtonElement;
+    const save = () => [...body.querySelectorAll('button')].find((b) => b.textContent === 'Save price') as HTMLButtonElement;
     expect(save().disabled).toBe(true);
     await pickKind(body, 'not_online');
     expect(save().disabled).toBe(false);
@@ -315,13 +315,13 @@ describe('Online price window', () => {
   it('a refusal stays in the window in words [kills: error swallowed / window closed on a failure]', async () => {
     state.answer = { ok: false, error: 'Coke: It has no store price here.' };
     const body = await open();
-    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save price') ?? null);
     expect(text(body.querySelector('[role="alert"]'))).toBe('Coke: It has no store price here.');
     expect(body.querySelector('dialog[open]')).not.toBeNull();
   });
   it('a locked cell cannot save and says why [kills: lock ignored]', async () => {
     const body = await open({ ...cellProps, lockedBecause: 'You can see prices here but not change them.' });
-    const save = [...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') as HTMLButtonElement;
+    const save = [...body.querySelectorAll('button')].find((b) => b.textContent === 'Save price') as HTMLButtonElement;
     expect(save.disabled).toBe(true);
     expect(text(body)).toContain('You can see prices here but not change them.');
   });
@@ -340,7 +340,7 @@ describe('Online price window - an own price is kept', () => {
     const select = body.querySelector('select') as HTMLSelectElement;
     expect(select.value).toBe('own');
     expect([...select.options].map((o) => o.textContent)).toEqual(['Own price ₱160', 'Same as store', 'Store price + or − pesos', 'Store price + or − percent', 'Not online']);
-    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save online price') ?? null);
+    await click([...body.querySelectorAll('button')].find((b) => b.textContent === 'Save price') ?? null);
     expect(calls).toHaveLength(0);
     expect(body.querySelector('dialog[open]')).toBeNull();
   });

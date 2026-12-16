@@ -123,8 +123,8 @@ export default async function UsageRecordPage({
         <form action={deleteUsageDraftAction} className="flex items-center gap-2">
           <input type="hidden" name="recordId" value={record.id} />
           <input type="hidden" name="storeId" value={record.storeId} />
-          <SubmitButton variant="danger">
-            Delete usage draft
+          <SubmitButton icon={null} title="Delete usage draft" aria-label="Delete usage draft" variant="danger">
+            Delete draft
           </SubmitButton>
           <span className="text-xs text-neutral-500">Deletes this draft. Nothing was posted.</span>
         </form>
