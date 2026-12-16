@@ -17,11 +17,14 @@ import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, L
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_ORDER_NEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
-import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
+import { NoMatches, SearchBox } from '@/components/SearchBox';
+import { clearSearchHref } from '@/lib/search';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { formatBusinessDayLong } from '@shareat/core/datetime';
+import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 
 export const metadata = { title: 'Branch orders — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -54,14 +57,18 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
     );
   }
 
-  const [orders, choices] = await Promise.all([
-    withOrgPrincipal(actor.orgId, (tx) => lowStockRepo.branchOrders(tx, actor.orgId, storeId)),
+  // T-737 S4: this month by default, 50 a page, the store-name search in the database (it was the newest 100, filtered in the page).
+  const lp = readListParams(sp, [], monthRange(toBusinessDate()));
+  const [found, choices] = await Promise.all([
+    withOrgPrincipal(actor.orgId, (tx) =>
+      lowStockRepo.branchOrdersPage(tx, actor.orgId, storeId, { page: lp.page, q: lp.q, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }),
+    ),
     newOrderPanelData(actor.orgId, storeId),
   ]);
   const store = stores.find((s) => s.id === storeId)!;
   // T-645: both ends of the order and its stage label (the list has no document number).
-  const q = readQ(sp.q);
-  const shown = orders.filter((o) => matchesQuery(q, o.commissaryName, o.branchName, BRANCH_ORDER_STAGE_LABEL[branchOrderStage(o)]));
+  const q = lp.q;
+  const shown = found.rows;
 
   return (
     <Page density="table">
@@ -78,9 +85,9 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
 
       <FilterRow>
         <input type="hidden" name="store" value={storeId} />
-        <SearchBox q={q} placeholder="Store or stage…" />
+        <SearchBox q={q} placeholder="Store…" />
+        <ListRangeFields from={lp.from} to={lp.to} q={q} />
       </FilterRow>
-      <SearchCount q={q} shown={shown.length} total={orders.length} />
 
       <FlashBanner flash={sp} />
 
@@ -109,13 +116,13 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
         </p>
       )}
 
-      {orders.length === 0 ? (
+      {found.total === 0 && q ? (
+        <NoMatches q={q} clearHref={clearSearchHref('/commissary/orders', { store: storeId, from: lp.from ?? '', to: lp.to ?? '' })} />
+      ) : found.total === 0 ? (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
-          No internal orders yet. A store that runs low gets one drafted for it
+          No internal orders in this range. Widen the dates (or clear them to see every month). A store that runs low gets one drafted for it
           automatically. See <Link href="/inventory/low-stock" className="underline underline-offset-4">low stock</Link>.
         </p>
-      ) : shown.length === 0 ? (
-        <NoMatches q={q} clearHref={clearSearchHref('/commissary/orders', { store: sp.store })} />
       ) : (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table aria-label="Branch orders" className="w-full min-w-[640px] border-collapse text-sm">
@@ -162,6 +169,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
           </table>
         </div>
       )}
+      <ListPager label="Branch orders" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/commissary/orders', { store: storeId, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

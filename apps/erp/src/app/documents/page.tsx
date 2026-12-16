@@ -1,6 +1,6 @@
 import { heldCapabilities } from '@shareat/auth';
-import { listIssuedDocuments, documentKindOptions } from '@shareat/domain';
-import { formatBusinessDateTime } from '@shareat/core/datetime';
+import { listIssuedDocumentsPage, documentKindOptions } from '@shareat/domain';
+import { formatBusinessDateTime, toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../lib/page-access';
 import { withFlash } from '../../lib/flash';
 import { heldStoresFor } from '../../lib/held-stores';
@@ -8,6 +8,9 @@ import { withOrgPrincipal } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, lookupRange, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
 import { ACTION_LINK } from '@/components/action-link';
 import { Badge, EmptyState, FlashBanner, LinkRow, RowLink, Select, Table, Td, Th } from '@/components/ui';
 
@@ -19,24 +22,34 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * `/documents`. T-584 S3.
  *
- * Every document issued for the staff of the stores you may read, newest first, with its number, who it is for and where it stands. A void document
+ * Every document issued for the staff of the stores you may read, newest first, 50 a page (this month unless you change the dates; a number you type is found in any month), with its number, who it is for and where it stands. A void document
  * stays in the list, marked void. Open one to sign it, change it (a new version), print it, or void it. Needs `view_documents`; the list holds only the
  * stores where you hold it.
  */
-export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; store?: string; kind?: string }> }) {
+export default async function DocumentsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string; store?: string; kind?: string; q?: string; from?: string; to?: string; page?: string }> }) {
   const sp = await withFlash(searchParams);
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const range = lookupRange(lp, month);
   const { actor, refusal } = await requirePageAccess('/documents');
   if (refusal) return refusal;
 
   const storeFilter = sp.store && UUID.test(sp.store) ? sp.store : undefined;
-  const { rows, stores, held, kinds, kindFilter } = await withOrgPrincipal(actor.orgId, async (tx) => {
+  const { rows, total, page, pageSize, stores, held, kinds, kindFilter } = await withOrgPrincipal(actor.orgId, async (tx) => {
     // The kinds are the organisation's own list (T-637); a filter value that is not one of them is ignored.
     const kinds = await documentKindOptions(tx, actor);
     const kindFilter = kinds.find((k) => k.id === sp.kind)?.id;
+    const found = await listIssuedDocumentsPage(tx, actor, {
+      ...(storeFilter ? { storeId: storeFilter } : {}),
+      ...(kindFilter ? { kindId: kindFilter } : {}),
+      ...rangeInstants(range),
+      q: lp.q,
+      page: lp.page,
+    });
     return {
       kinds,
       kindFilter,
-      rows: await listIssuedDocuments(tx, actor, { ...(storeFilter ? { storeId: storeFilter } : {}), ...(kindFilter ? { kindId: kindFilter } : {}) }),
+      ...found,
       stores: await heldStoresFor(tx, actor, ['view_documents']),
       held: await heldCapabilities(tx, actor),
     };
@@ -91,6 +104,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
             ))}
           </Select>
         </label>
+        <ListRangeFields from={range.from} to={range.to} q={lp.q} lookupLabel="Document number" lookupPlaceholder="DOC-2026-0012" />
       </FilterRow>
 
       {rows.length === 0 ? (
@@ -139,6 +153,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           </tbody>
         </Table>
       )}
+      <ListPager label="Documents" page={page} pageSize={pageSize} total={total} hrefFor={(p) => listHref('/documents', { store: storeFilter, kind: kindFilter, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

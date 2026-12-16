@@ -152,7 +152,7 @@ async function rawClaim(f: Fx, entryId: string, state: State = 'pending', o: { c
   return id;
 }
 const noPii = (o: unknown, what: string) => {
-  const t = JSON.stringify(o);
+  const t = JSON.stringify(o).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'); // ids are random uuids: 4-hex groups can read as 0042/5566
   expect(t, `${what}: holder name`).not.toContain('Quillfeather');
   expect(t, `${what}: full ID number`).not.toMatch(/0042|5566|00425566/);
 };

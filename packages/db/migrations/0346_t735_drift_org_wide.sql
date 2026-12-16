@@ -1,5 +1,5 @@
 -- 0346 - T-735 S2: the nightly v1 drift check covers the ORG-WIDE loyalty members. Spec: docs/tasks/735-v1-nightly-drift-check.md; BOSS ruling 16 Dec 2026. Hand-authored per ADR-012 s5.
--- Journal idx 346; `when` = main's last entry 0342 (1815622307084) + 4 x 86400000 = 1815967907084 (room for 0343-0345, taken by open PRs).
+-- Journal idx 346; `when` = main's last entry 0345 (1815881507084) + 86400000 = 1815967907084.
 --
 -- WHY. A loyalty member belongs to the organisation, not to a store or a day, so a finding about one has no store and no business date. Lipa keeps earning points on v1 until
 -- 31 Jan 2027: a member's balance or status that changes in v1 after the replay copied it must show up as an `edited` finding (a new parked member as `added`, a vanished one as `deleted`).

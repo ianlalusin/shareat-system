@@ -214,7 +214,7 @@ describe('M7b - a refused typed amount stays out of the address and nothing is w
     expect(seen.out.path, 'back on the bill page').toBe(`/ap/invoices/${invoice}`);
     expect(seen.out.nav.get('store')).toBe(f.storeId);
     expect(seen.out.flash.error, 'the person is told').toBeTruthy();
-    expect(decoded(seen.raw), `no typed amount, no sentence in the address (saw: ${seen.raw})`).not.toMatch(/2,50|250|error=/);
+    expect(decoded(seen.raw).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), `no typed amount, no sentence in the address (saw: ${seen.raw})`).not.toMatch(/2,50|250|error=/);
     expect(await expenseCount(f.orgId), 'a refusal writes nothing').toBe(before);
   });
 });

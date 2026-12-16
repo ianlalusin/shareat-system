@@ -362,19 +362,19 @@ describe('T-577 r2 - the lists show only the viewer\'s stores (M6, M7)', () => {
   it('/ap/suppliers/[id]: the S1 cashier sees the S1 invoice listed, not the S2 one; admin sees both', async () => {
     const w = await world();
     const r = await records();
-    const cashier = await render(page.apSupplier, r.cashier, { params: { id: r.supplierId } });
+    const cashier = await render(page.apSupplier, r.cashier, { params: { id: r.supplierId }, ...ALL_TIME });
     expectPresent(cashier, 'cashier supplier page', INV.s1);
     expectAbsent(cashier, 'cashier supplier page', INV.s2);
-    expectPresent(await render(page.apSupplier, w.A, { params: { id: r.supplierId } }), 'A supplier page', INV.s1, INV.s2);
+    expectPresent(await render(page.apSupplier, w.A, { params: { id: r.supplierId }, ...ALL_TIME }), 'A supplier page', INV.s1, INV.s2);
   });
 
   it('/cash-requests: the S1 cashier sees the S1 request and NOT the S2 one; admin sees both', async () => {
     const w = await world();
     const r = await records();
-    const cashier = await render(page.cashRequests, r.cashier);
+    const cashier = await render(page.cashRequests, r.cashier, ALL_TIME);
     expectPresent(cashier, 'cashier /cash-requests', r.cashRequestS1);
     expectAbsent(cashier, 'cashier /cash-requests', r.cashRequestS2);
-    const admin = await render(page.cashRequests, w.A);
+    const admin = await render(page.cashRequests, w.A, ALL_TIME);
     expectPresent(admin, 'A /cash-requests', r.cashRequestS1, r.cashRequestS2);
   });
 });
@@ -431,13 +431,13 @@ describe('T-577 r3 - an admin with no scope row at a retired store still sees th
     const r = await records();
     expectPresent(await render(page.apInvoice, w.G, { params: { id: r.invoiceS3 } }), 'G S3 invoice', INV.s3);
     expectPresent(await render(page.cashRequest, w.G, { params: { id: r.cashRequestS3 } }), 'G S3 request', 'Charlie float');
-    expectPresent(await render(page.cashRequests, w.G), 'G /cash-requests', r.cashRequestS1, r.cashRequestS2, r.cashRequestS3);
+    expectPresent(await render(page.cashRequests, w.G, ALL_TIME), 'G /cash-requests', r.cashRequestS1, r.cashRequestS2, r.cashRequestS3);
   });
 
   it('a manager (not org-wide) is still filtered: M1 sees none of the retired store\'s records', async () => {
     const w = await world();
     const r = await records();
-    expectAbsent(await render(page.ap, w.M1), 'M1 /ap', INV.s2, INV.s3);
+    expectAbsent(await render(page.ap, w.M1, ALL_TIME), 'M1 /ap', INV.s2, INV.s3);
     expect(await pageError(() => render(page.apInvoice, w.M1, { params: { id: r.invoiceS3 } })), 'M1 S3 invoice').toBe(NOT_FOUND);
     expect(await pageError(() => render(page.cashRequest, w.M1, { params: { id: r.cashRequestS3 } })), 'M1 S3 request').toBe(NOT_FOUND);
   });
@@ -450,7 +450,7 @@ describe('T-577 r3 - a super_admin with zero scope rows sees every store', () =>
     expectPresent(await render(page.ap, sa, ALL_TIME), 'super_admin /ap', INV.s1, INV.s2, INV.s3);
     expectPresent(await render(page.apSuppliers, sa), 'super_admin /ap/suppliers', OWED.all);
     expectPresent(await render(page.apInvoice, sa, { params: { id: r.invoiceS3 } }), 'super_admin S3 invoice', INV.s3);
-    expectPresent(await render(page.cashRequests, sa), 'super_admin /cash-requests', r.cashRequestS1, r.cashRequestS2, r.cashRequestS3);
+    expectPresent(await render(page.cashRequests, sa, ALL_TIME), 'super_admin /cash-requests', r.cashRequestS1, r.cashRequestS2, r.cashRequestS3);
     expectPresent(await render(page.cashRequest, sa, { params: { id: r.cashRequestS3 } }), 'super_admin S3 request', 'Charlie float');
   });
 });

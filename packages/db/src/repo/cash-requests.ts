@@ -7,7 +7,8 @@
  * already knows. Here the float is read off `1120`, attributed by the party — so *"who still owes
  * a liquidation?"* has exactly one answer.
  */
-import { and, asc, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from 'drizzle-orm';
+import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 import type { Tx } from '../client';
 import { cashRequests, type CashRequestStatus } from '../../schema/cash-requests';
 import { recordGone } from './record-gone';
@@ -71,20 +72,49 @@ export async function getById(
   return row as CashRequestRow | undefined;
 }
 
-export async function listRequests(
-  tx: Tx,
-  orgId: string,
-  filter: { storeId?: string; status?: CashRequestStatus } = {},
-): Promise<CashRequestRow[]> {
-  const conditions = [eq(cashRequests.orgId, orgId)];
-  if (filter.storeId) conditions.push(eq(cashRequests.storeId, filter.storeId));
-  if (filter.status) conditions.push(eq(cashRequests.status, filter.status));
+export interface RequestsPageFilter {
+  /** requested_on range, YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  /** Only these stores (an empty list matches nothing); omitted = every store. */
+  storeIds?: readonly string[];
+  page?: number;
+}
+
+/** T-737 S4: one page (50) of the register, newest request first, in the database. Range = cash_requests_org_requested_idx (0344). */
+export async function listRequestsPage(tx: Tx, orgId: string, f: RequestsPageFilter = {}): Promise<Paged<CashRequestRow>> {
+  const where = and(
+    eq(cashRequests.orgId, orgId),
+    f.from ? gte(cashRequests.requestedOn, f.from) : undefined,
+    f.to ? lte(cashRequests.requestedOn, f.to) : undefined,
+    f.storeIds ? (f.storeIds.length ? inArray(cashRequests.storeId, [...f.storeIds]) : sql`false`) : undefined,
+  );
+  const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(cashRequests).where(where);
+  const total = c?.n ?? 0;
+  const page = clampPage(f.page ?? 1, total);
   const rows = await tx
     .select()
     .from(cashRequests)
-    .where(and(...conditions))
-    .orderBy(desc(cashRequests.requestedOn))
-    .limit(200);
+    .where(where)
+    .orderBy(desc(cashRequests.requestedOn), desc(cashRequests.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  return { rows: rows as CashRequestRow[], total, page, pageSize: LIST_PAGE_SIZE };
+}
+
+/** Every request still open (asked, or cash released and not closed), whatever its date: the figures that must not hide behind a date range. Few by nature. */
+export async function listOpenRequests(tx: Tx, orgId: string, storeIds?: readonly string[]): Promise<CashRequestRow[]> {
+  const rows = await tx
+    .select()
+    .from(cashRequests)
+    .where(
+      and(
+        eq(cashRequests.orgId, orgId),
+        inArray(cashRequests.status, ['requested', 'released']),
+        storeIds ? (storeIds.length ? inArray(cashRequests.storeId, [...storeIds]) : sql`false`) : undefined,
+      ),
+    )
+    .orderBy(desc(cashRequests.requestedOn), desc(cashRequests.id));
   return rows as CashRequestRow[];
 }
 

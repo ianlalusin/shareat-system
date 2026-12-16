@@ -522,6 +522,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/sales-days/receipts/page.tsx",
+    "tables": 1,
+    "sharedTables": 0,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/settings/attendance/page.tsx",
     "tables": 0,
     "sharedTables": 1,

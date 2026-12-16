@@ -7,6 +7,7 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import { voucherBatches, vouchers, type VoucherReason } from '../../schema/vouchers';
 
 type Row = Record<string, unknown>;
@@ -199,8 +200,31 @@ export interface BatchSummary extends VoucherBatchRow {
   readonly foodCost: string;
 }
 
-/** Every batch of the organisation, newest first, with its counts and the food cost booked. Expired = active and past expiry. */
-export async function listBatches(tx: Tx, orgId: string): Promise<BatchSummary[]> {
+export interface BatchesFilter {
+  /** One batch by id (the detail page), whatever its date. */
+  id?: string;
+  /** Created-at range as instants: `fromAt` included, `toAt` excluded. */
+  fromAt?: Date;
+  toAt?: Date;
+  /** The batch name (every word, case-insensitive). */
+  q?: string;
+  page?: number;
+}
+
+/**
+ * T-737 S4: one page (50) of the organisation's batches, newest first, with its counts and the food cost booked. Expired = active and past expiry.
+ * The date range is served by voucher_batches_org_idx (org_id, created_at); the counts are aggregated for the page's batches only.
+ */
+export async function listBatches(tx: Tx, orgId: string, f: BatchesFilter = {}): Promise<Paged<BatchSummary>> {
+  const name = searchCondition(f.q ?? '', [sql`lower(b.name)`]);
+  const where = sql`b.org_id = ${orgId}
+         ${f.id ? sql`and b.id = ${f.id}` : sql``}
+         ${f.fromAt ? sql`and b.created_at >= ${f.fromAt.toISOString()}::timestamptz` : sql``}
+         ${f.toAt ? sql`and b.created_at < ${f.toAt.toISOString()}::timestamptz` : sql``}
+         ${name ? sql`and ${name}` : sql``}`;
+  const [cnt] = rowsOf(await tx.execute(sql`select count(*)::int as n from voucher_batches b where ${where}`));
+  const total = Number(cnt?.n ?? 0);
+  const page = clampPage(f.page ?? 1, total);
   const rows = rowsOf(
     await tx.execute(sql`
       select b.*, mi.name as item_name,
@@ -219,11 +243,12 @@ export async function listBatches(tx: Tx, orgId: string): Promise<BatchSummary[]
         from voucher_batches b
         join menu_items mi on mi.org_id = b.org_id and mi.id = b.menu_item_id
         left join vouchers v on v.org_id = b.org_id and v.batch_id = b.id
-       where b.org_id = ${orgId}
+       where ${where}
        group by b.id, mi.name
-       order by b.created_at desc, b.id desc`),
+       order by b.created_at desc, b.id desc
+       limit ${LIST_PAGE_SIZE} offset ${(page - 1) * LIST_PAGE_SIZE}`),
   );
-  return rows.map((r) => ({
+  const mapped = rows.map((r) => ({
     ...batchOf(r),
     itemName: String(r.item_name),
     issued: Number(r.issued),
@@ -233,6 +258,7 @@ export async function listBatches(tx: Tx, orgId: string): Promise<BatchSummary[]
     active: Number(r.active),
     foodCost: String(r.food_cost),
   }));
+  return { rows: mapped, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 export interface VoucherListRow {

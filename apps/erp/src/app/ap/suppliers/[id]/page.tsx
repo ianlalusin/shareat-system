@@ -1,10 +1,14 @@
 // busiest-first: exempt (field grid inside one card, not a split of cards). (T-683)
 import { notFound } from 'next/navigation';
-import { formatBusinessDayLong } from '@shareat/core/datetime';
+import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { peso } from '../../../../lib/format';
 import { requirePageAccess } from '@/lib/page-access';
 import { editSupplierAction, recordPaymentAction, autoAllocatePaymentAction } from '../../actions';
-import { apStoreIds, getSupplier, getPosition, getPositionInScope, listOpenItems, listInvoices, moneyAccountsFor, storesWithOpenItems, today } from '../../lib';
+import { apStoreIds, getSupplier, getPosition, getPositionInScope, listOpenItems, supplierInvoicesPage, moneyAccountsFor, storesWithOpenItems, today } from '../../lib';
 import { SUPPLIER_CLASSIFICATIONS, SUPPLIER_STATUSES, SUPPLIER_VAT_STATUSES } from '@shareat/db';
 import { CLASSIFICATION_LABEL, VAT_STATUS_LABEL, maskAccountNumber } from '../../lib';
 import { Page } from '@/components/shell/Page';
@@ -28,6 +32,11 @@ interface SearchParams {
   store?: string;
   /** T-432: a bill id - pre-fills only that bill's open items (ignored unless it matches one). */
   bill?: string;
+  /** T-737 S4: the invoices list - date range, invoice-number lookup, page. */
+  q?: string;
+  from?: string;
+  to?: string;
+  page?: string;
 }
 
 export default async function SupplierDetailPage({
@@ -48,15 +57,19 @@ export default async function SupplierDetailPage({
 
   // T-577 (DEF-834): the supplier is org-level; its balance, invoices and open items are the viewer's stores' only (undefined = every store).
   const storeIds = await apStoreIds(actor);
-  const [balance, invoices, storeOptions] = await Promise.all([
+  // T-737 S4: the invoices open on this month, 50 a page; an invoice number typed is found in any month.
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const range = lookupRange(lp, month);
+  const [balance, found, storeOptions] = await Promise.all([
     getPositionInScope(orgId, id, storeIds),
-    listInvoices(orgId, { supplierId: id, ...(storeIds ? { storeIds } : {}) }),
+    supplierInvoicesPage(orgId, { supplierId: id, q: lp.q, page: lp.page, ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}), ...(storeIds ? { storeIds } : {}) }),
     storesWithOpenItems(orgId, id, storeIds),
   ]);
   // T-389: the typing (or the "too long to keep" notice) for THIS supplier's edit record, from the signed flash.
   const typed = typedFor(sp, SUPPLIER_EDIT, supplier.id, actor.personId);
-  // Ian 2026-10-14 (T-404): newest first — the manager reads a supplier's invoices here.
-  const invoicesNewestFirst = [...invoices].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
+  // Ian 2026-10-14 (T-404): newest first — the manager reads a supplier's invoices here (the database sorts them).
+  const invoicesNewestFirst = found.rows;
 
   // ⭐ AP is store-scoped. The store is CHOSEN, never inferred from whichever open item happened
   // to sort first — that older behaviour silently booked every leg of a payment at one store even
@@ -321,6 +334,10 @@ export default async function SupplierDetailPage({
           already loaded here and never rendered. The whole row opens the invoice (T-258 technique). */}
       <section className="space-y-2">
         <h2 className="font-medium">Invoices</h2>
+        <FilterRow>
+          {sp.store ? <input type="hidden" name="store" value={sp.store} /> : null}
+          <ListRangeFields from={range.from} to={range.to} q={lp.q} lookupLabel="Invoice number" />
+        </FilterRow>
         {invoicesNewestFirst.length > 0 ? (
           <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
             <table aria-label="Invoices" className="w-full min-w-[640px] border-collapse text-sm">
@@ -361,8 +378,9 @@ export default async function SupplierDetailPage({
             </table>
           </div>
         ) : (
-          <p className="text-sm text-neutral-500 dark:text-neutral-400">No invoices logged against this supplier yet.</p>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">No invoices of this supplier in this range. Widen the dates, or clear them to see every month.</p>
         )}
+        <ListPager label="Invoices" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref(`/ap/suppliers/${id}`, { store: sp.store, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
       </section>
     </Page>
   );

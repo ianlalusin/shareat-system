@@ -91,7 +91,7 @@ function expectRefusal(err: unknown, code: string, what: string): LobbyRefusal {
   expect(e.code, `${what}: wrong code (${e.message})`).toBe(code);
   expect(e.userMessage, `${what}: plain sentence`).toMatch(/^[A-Z][^\n]{8,160}[.]$/);
   expect(e.userMessage, `${what}: database wording`).not.toMatch(/violates|constraint|duplicate|relation|lobby_|null value|23\d{3}|LOBBY_/i);
-  expect(`${e.message} ${e.userMessage}`, `${what}: PII in the refusal`).not.toMatch(/Quillfeather|Tuckerman|1187|0042/);
+  expect(`${e.message} ${e.userMessage}`.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), `${what}: PII in the refusal`).not.toMatch(/Quillfeather|Tuckerman|1187|0042/);
   return e;
 }
 function expectAuthRefusal(err: unknown, what: string) {

@@ -478,7 +478,7 @@ describe('R1 — usage list: a damage_storage row shows its label; NewUsageForm 
       locations: [{ id: 'loc-1', code: 'MAIN', name: 'Main room' }],
       departments: [],
       items: [{ id: 'item-1', code: 'PORK', name: 'Pork', baseUnit: 'kg' }],
-      records: [
+      records: { total: 2, page: 1, pageSize: 50, counts: { all: 2, draft: 0, posted: 2, void: 0 }, rows: [
         {
           id: 'rec-1',
           kind: 'wastage',
@@ -500,7 +500,7 @@ describe('R1 — usage list: a damage_storage row shows its label; NewUsageForm 
           reasonCode: null,
           lineCount: 1,
         },
-      ],
+      ] },
     });
 
     const { default: UsagePage } = await import('../src/app/inventory/usage/page');
@@ -512,7 +512,7 @@ describe('R1 — usage list: a damage_storage row shows its label; NewUsageForm 
     // T-674 b2: the kit DataTable cell holds a muted <span>; the Reason column is the only muted span in this table.
     const reasonCells = [...html.matchAll(/<span class="text-muted">([\s\S]*?)<\/span>/g)].map(
       (m) => stripTags(m[1]!),
-    );
+    ).filter((c) => c !== 'From' && c !== 'To'); // T-737 S4: the range fields' labels are muted spans too
     expect(reasonCells, 'expected one Reason cell per record').toHaveLength(2);
     expect(reasonCells[0]).toBe(WASTAGE_REASON_LABEL.damage_storage);
     expect(reasonCells[1]).toBe('—');
@@ -626,7 +626,8 @@ function statusSpanOf(articleHtml: string): string {
 describe('D1 — a resolved late_receipt row shows "Late receipt" in the status line and the resolved sentence; an open, undecided row offers every disposition and shows no disposition suffix', () => {
   it('renders the label in both places, the select carries every DISCREPANCY_DISPOSITIONS value, and null stays empty', async () => {
     withOrgPrincipalMock.mockResolvedValueOnce({
-      rows: [
+      // T-737 S4: the page reads { open, resolved } (open ones always, resolved ones one page); order on screen = open first, then resolved.
+      resolved: { total: 1, page: 1, pageSize: 50, rows: [
         {
           id: 'disc-1',
           status: 'resolved',
@@ -641,6 +642,8 @@ describe('D1 — a resolved late_receipt row shows "Late receipt" in the status 
           branchName: 'SmokeStore Two',
           note: null,
         },
+      ] },
+      open: [
         // T-343 S6d — an OPEN, undecided row: makes the disposition <select> render at all (D1
         // used to fixture only a resolved row, where the select never appears), and its own
         // status line is :137's null arm — no " · …" suffix.
@@ -689,7 +692,7 @@ describe('D1 — a resolved late_receipt row shows "Late receipt" in the status 
 
     // :137's null arm — disc-2 (open, no disposition): the status span is exactly "Open", no
     // " · …" suffix leaking a raw key or an empty separator.
-    expect(statusSpanOf(articleAt(html, 1))).toBe('Open');
+    expect(statusSpanOf(articleAt(html, 0))).toBe('Open');
 
     // T-343 S5.5n audit — a RESOLVED row with a NULL disposition is unreachable in practice
     // (`trade_discrepancies_resolved_shape_check`, `packages/db/schema/trade-discrepancies.ts:117`
