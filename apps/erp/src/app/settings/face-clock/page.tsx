@@ -71,16 +71,14 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
                         <ConfirmDestructive
                           tier="confirm"
                           quiet
-                          label="Scanner (switch back)"
-                          shortLabel="Scanner"
+                          label="Use scanner"
                           consequence="The tablets go back to the badge and fingerprint box from the next shift day. Camera clock-ins already recorded stay, and stay open for review."
                         />
                       ) : (
                         <ConfirmDestructive
                           tier="confirm"
                           quiet
-                          label="Camera (switch to it)"
-                          shortLabel="Camera"
+                          label="Use camera"
                           consequence="From the next shift day the tablets show the passcode keypad and the camera. The scanner keeps working beside it. Enrol everyone first: a person with no enrolled face is sent to a manager to be clocked in."
                         />
                       )}

@@ -120,8 +120,8 @@ describe('the screens show words, never numbers', () => {
   it('the settings page switches mode only through a confirmed form (tier confirm, both directions), never a bare button, and shows counts only', () => {
     // mutant: the ConfirmDestructive wrapper is removed from a switch
     expect(settings.match(/tier="confirm"/g)).toHaveLength(2);
-    expect(settings).toMatch(/label="Switch to the scanner"/);
-    expect(settings).toMatch(/label="Switch to the camera"/);
+    expect(settings).toMatch(/label="Use scanner"/);
+    expect(settings).toMatch(/label="Use camera"/);
     expect(stripComments(settings)).not.toMatch(/personName|displayName|embedding|score|photo/i);
   });
 });
