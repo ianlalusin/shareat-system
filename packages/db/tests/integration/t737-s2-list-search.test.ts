@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
+import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
 
 /**
  * T-737 S2 - customers, suppliers, hire search, supplier invoices, payments, expenses and the "Variation of" picker page and search in the
@@ -190,7 +191,7 @@ describe('customers register: search, status, sort and paging in SQL', () => {
     const byName = (await registerOf(A, { sort: 'name' })).rows.map((r) => r.name.toLowerCase());
     expect(byName).toEqual([...byName].sort());
     expect((await registerOf(A, { sort: 'newest' })).rows.length).toBe(50);
-    expect((await registerOf(A, { sort: 'owed' })).rows[0]!.balance).toBe('0.00');
+    expect((await registerOf(A, { sort: 'owed' })).rows.length).toBe(50); // the order itself is proved with real balances in the owed-sort block below
   });
 
   it('only the stores the viewer holds count: orders at another store do not', async () => {
@@ -218,6 +219,90 @@ describe('customers register: search, status, sort and paging in SQL', () => {
     const ns = await planAsApp(A.orgId, dsql`select c.id from customers c where c.org_id = ${A.orgId} and ${customersRepo.registerMatched({ q: 'zzneedle', status: 'all' })}`);
     expect(usesAnyIndex(ns), shape(ns)).toBe(true);
     expect(seqScansOf(ns, 'customers'), shape(ns)).toEqual([]);
+  });
+});
+
+describe('customers register: the owed sort puts the biggest balance first', () => {
+  let C: World;
+  const names = ['Owed Big', 'Owed Mid', 'Owed Small', 'Owed Other Store', 'Owed Settled', 'Owed Nothing', 'Owed Credit']; // added in this order
+
+  /** One posted entry: debit the customer's receivable (1210) at `storeId`, credit cash; `credit` > 0 adds a collection leg that reduces it. */
+  async function owe(customerId: string, storeId: string, debit: string, credit = '0') {
+    const [ar] = await sql<{ id: string }[]>`select id from accounts where org_id = ${C.orgId} and code = '1210'`;
+    const [cash] = await sql<{ id: string }[]>`select id from accounts where org_id = ${C.orgId} and code = '1110'`;
+    const [period] = await sql<{ id: string }[]>`select id from fiscal_periods where org_id = ${C.orgId}`;
+    await sql.begin(async (trx) => {
+      const [e] = await trx<{ id: string }[]>`
+        insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status, posted_at)
+        values (${C.orgId}, '2026-12-02', ${period!.id}, 'test', ${uid('owed')}, 'draft', null) returning id`;
+      await trx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit, party_type, party_id)
+                values (${e!.id}, 1, ${ar!.id}, ${storeId}, ${debit}, 0, 'customer', ${customerId}),
+                       (${e!.id}, 2, ${cash!.id}, ${storeId}, 0, ${debit}, null, null)`;
+      await trx`update journal_entries set status = 'posted', posted_at = now() where id = ${e!.id}`;
+      if (credit !== '0') {
+        const [c] = await trx<{ id: string }[]>`
+          insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status, posted_at)
+          values (${C.orgId}, '2026-12-03', ${period!.id}, 'test', ${uid('paid')}, 'draft', null) returning id`;
+        await trx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit, party_type, party_id)
+                  values (${c!.id}, 1, ${cash!.id}, ${storeId}, ${credit}, 0, null, null),
+                         (${c!.id}, 2, ${ar!.id}, ${storeId}, 0, ${credit}, 'customer', ${customerId})`;
+        await trx`update journal_entries set status = 'posted', posted_at = now() where id = ${c!.id}`;
+      }
+    });
+  }
+
+  beforeAll(async () => {
+    C = await world('t737s2c');
+    await seedChartOfAccounts(sql, C.orgId);
+    await sql`insert into fiscal_periods (org_id, starts_on, ends_on, status) values (${C.orgId}, '2026-12-01', '2026-12-31', 'open')`;
+    const id: Record<string, string> = {};
+    for (const n of names) {
+      const [r] = await sql<{ id: string }[]>`insert into customers (org_id, name, created_by) values (${C.orgId}, ${n}, ${C.personId}) returning id`;
+      id[n] = r!.id;
+    }
+    await owe(id['Owed Mid']!, C.storeId, '300');
+    await owe(id['Owed Big']!, C.storeId, '1000');
+    await owe(id['Owed Small']!, C.storeId, '50');
+    await owe(id['Owed Other Store']!, C.storeId2, '9000'); // the biggest, but at a store the viewer does not hold
+    await owe(id['Owed Settled']!, C.storeId, '700', '700'); // owed 700, paid 700: nothing left
+    await owe(id['Owed Credit']!, C.storeId, '100', '150'); // paid 50 more than owed: a credit balance
+  });
+
+  it('orders by the money still owed, largest first, then by name; a settled customer and one owing at another store come after; a credit balance is last', async () => {
+    const rows = (await registerOf(C, { sort: 'owed' })).rows.map((r) => [r.name, r.balance]);
+    expect(rows).toEqual([
+      ['Owed Big', '1000.00'],
+      ['Owed Mid', '300.00'],
+      ['Owed Small', '50.00'],
+      ['Owed Nothing', '0.00'],
+      ['Owed Other Store', '0.00'],
+      ['Owed Settled', '0.00'],
+      ['Owed Credit', '-50.00'],
+    ]);
+  });
+
+  it('newest: the customer added last comes first (the old pure-sort test, now across the whole register)', async () => {
+    expect((await registerOf(C, { sort: 'newest' })).rows.map((r) => r.name)).toEqual([...names].reverse());
+  });
+
+  it('name: A to Z ignoring case; orders: most first, and customers with the same count fall back to the name', async () => {
+    expect((await registerOf(C, { sort: 'name' })).rows.map((r) => r.name)).toEqual([...names].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())));
+    const [big] = await sql<{ id: string }[]>`select id from customers where org_id = ${C.orgId} and name = 'Owed Big'`;
+    const [small] = await sql<{ id: string }[]>`select id from customers where org_id = ${C.orgId} and name = 'Owed Small'`;
+    const [mid] = await sql<{ id: string }[]>`select id from customers where org_id = ${C.orgId} and name = 'Owed Mid'`;
+    for (const [customer, n] of [[big!.id, 2], [small!.id, 2], [mid!.id, 3]] as const) {
+      await sql`
+        insert into trade_orders (org_id, store_id, customer_id, order_date, total_amount, created_by)
+        select ${C.orgId}, ${C.storeId}, ${customer}, date '2026-12-01' - g, 10, ${C.personId} from generate_series(1, ${n}) g`;
+    }
+    const byOrders = (await registerOf(C, { sort: 'orders' })).rows.map((r) => [r.name, r.orderCount]);
+    expect(byOrders.slice(0, 3)).toEqual([['Owed Mid', 3], ['Owed Big', 2], ['Owed Small', 2]]); // the tie (2 and 2) falls back to the name
+    expect(byOrders.slice(3).every(([, count]) => count === 0)).toBe(true);
+  });
+
+  it('counts the stores the viewer holds: with both stores the other-store debtor leads', async () => {
+    const both = (await registerOf(C, { sort: 'owed' }, [C.storeId, C.storeId2])).rows.map((r) => [r.name, r.balance]);
+    expect(both.slice(0, 2)).toEqual([['Owed Other Store', '9000.00'], ['Owed Big', '1000.00']]);
   });
 });
 
