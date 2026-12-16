@@ -88,7 +88,7 @@ function expectRefusal(err: unknown, code: string, what: string): LobbyRefusal {
   expect(e.code, `${what}: wrong code (${e.message})`).toBe(code);
   expect(e.userMessage, `${what}: plain sentence`).toMatch(/^[A-Z][^\n]{8,160}[.]$/);
   expect(e.userMessage, `${what}: database wording`).not.toMatch(/violates|constraint|duplicate|relation|lobby_|null value|23\d{3}|LOBBY_/i);
-  expect(`${e.message} ${e.userMessage}`, `${what}: PII in the refusal`).not.toMatch(/Quillfeather|Tuckerman|1187|0042/);
+  expect(`${e.message} ${e.userMessage}`.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), `${what}: PII in the refusal`).not.toMatch(/Quillfeather|Tuckerman|1187|0042/);
   return e;
 }
 function expectAuthRefusal(err: unknown, what: string) {
@@ -158,7 +158,7 @@ const denials = async (f: Fx, actor: Actor) => {
 };
 const approveInput = (id: string, o: Record<string, unknown> = {}) => ({ claimId: id, cardSeen: true, sessionRef: SESSION, statutoryDinerRef: SD_REF, ...o }) as { claimId: string; cardSeen: boolean; sessionRef: string; statutoryDinerRef: string };
 const noPii = (o: unknown, what: string) => {
-  const t = JSON.stringify(o);
+  const t = JSON.stringify(o).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'); // ids are random uuids: 4-hex groups can read as 0042/5566
   expect(t, `${what}: holder name`).not.toContain('Quillfeather');
   expect(t, `${what}: diner name`).not.toContain('Tuckerman');
   expect(t, `${what}: full ID number`).not.toMatch(/0042|5566|00425566/);
