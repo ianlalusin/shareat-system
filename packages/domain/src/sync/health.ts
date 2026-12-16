@@ -35,7 +35,7 @@ import {
 import type { QuarantineReason } from '@shareat/db/schema';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { ATTENDANCE_DISCARD_RULES } from '../field-rules/attendance';
-import { ingestEvents, type IngestReport } from './ingestor';
+import { EMPLOYMENT_OTHER_STORE_DETAIL, INTERNAL_FINAL_MARK, ingestEvents, type IngestReport } from './ingestor';
 
 export class LaneHealthError extends Error {
   constructor(message: string) {
@@ -252,9 +252,10 @@ const RESOLVED_TAIL = 25;
  */
 const REASON_COPY: Record<QuarantineReason, { sentence: string; retryable: boolean }> = {
   unknown_credential: {
+    // T-663 S-13: said for every way this reason is reached (nothing enrolled that was live at the punch, a wrong passcode, a job that has ended), not only "no open employment".
     sentence:
-      'No open employment at this store matches this staffer. Enrol them (or check they have not ' +
-      'left), then Retry.',
+      'The badge, fingerprint or passcode on this event did not match anyone who could clock in at that moment (not enrolled yet, revoked, a wrong passcode, or the job had ended). ' +
+      'Enrol them or fix the passcode, then Retry.',
     retryable: true,
   },
   unknown_device: {
@@ -303,8 +304,22 @@ const REASON_COPY: Record<QuarantineReason, { sentence: string; retryable: boole
   },
 };
 
+export const EMPLOYMENT_OTHER_STORE_SENTENCE =
+  'This person is employed at a different store than the terminal they clocked on. Check their employment and store, or have them clock at their own store, then Retry.';
+
+export const INTERNAL_FINAL_SENTENCE =
+  'We could not process this event, and reading it again will not change that, so Retry is not offered. Show the raw event, then discard it, or fix what the reason names.';
+
+/** T-663 C3: an `internal_error` carrying the ingestor's "will not pass" marker. */
+function isFinalInternal(row: InboxQuarantineRow): boolean {
+  return row.reasonCode === 'internal_error' && (row.reasonDetail ?? '').startsWith(INTERNAL_FINAL_MARK);
+}
+
 /** The reason as a sentence, with the ingestor's own specifics appended when it wrote any. */
 export function quarantineSentence(row: InboxQuarantineRow): string {
+  if (isFinalInternal(row)) return `${INTERNAL_FINAL_SENTENCE} (${row.reasonDetail!.slice(INTERNAL_FINAL_MARK.length)})`;
+  // T-663 S-13: the person works at another store than this terminal: not "wrong device", a different fix.
+  if (row.reasonCode === 'store_mismatch' && row.reasonDetail === EMPLOYMENT_OTHER_STORE_DETAIL) return EMPLOYMENT_OTHER_STORE_SENTENCE;
   const copy = REASON_COPY[row.reasonCode];
   const base = copy?.sentence ?? `Quarantined as ${row.reasonCode}.`;
   return row.reasonDetail ? `${base} (${row.reasonDetail})` : base;
@@ -314,7 +329,7 @@ function view(row: InboxQuarantineRow): QuarantineView {
   return {
     ...row,
     sentence: quarantineSentence(row),
-    retryable: REASON_COPY[row.reasonCode]?.retryable ?? true,
+    retryable: isFinalInternal(row) ? false : (REASON_COPY[row.reasonCode]?.retryable ?? true),
   };
 }
 
@@ -361,6 +376,8 @@ export interface RetryResult {
   punchId: string | null;
   /** When it is still stuck, why it is stuck NOW — which may differ from why it was. */
   stillStuckBecause: QuarantineReason | null;
+  /** T-663: set when the retry was stopped by a TEMPORARY database fault (the real reason, with its SQLSTATE), so the screen says so rather than 'unknown'. */
+  transientReason: string | null;
   report: IngestReport;
 }
 
@@ -390,6 +407,7 @@ export async function retryQuarantined(
     ingested: report.ingested > 0,
     punchId,
     stillStuckBecause: report.ingested > 0 ? null : stillStuck,
+    transientReason: report.ingested > 0 ? null : (Object.values(report.transient)[0] ?? null),
     report,
   };
 }

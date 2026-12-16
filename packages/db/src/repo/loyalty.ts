@@ -122,7 +122,7 @@ export async function dinerSignInLookup(tx: Tx, phone: string, lock = false): Pr
     : undefined;
 }
 
-/** True when ANY person (a member, staff, anyone) already holds this phone identity: the identity is unique across the system. */
+/** True when a person of THIS organisation (a member, staff, anyone) holds this phone identity (migration 0342: scoped to the org; the identity index stays global and refuses a cross-org duplicate with 23505). */
 export async function dinerPhoneTaken(tx: Tx, phone: string): Promise<boolean> {
   const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_phone_taken(${phone}) as taken`));
   return r?.taken === true;
@@ -139,15 +139,27 @@ export async function dinerSignUp(
   return { memberId: String(r!.o_member_id), epoch: String(r!.o_epoch) };
 }
 
-/** A parked v1 member with no sign-in yet gets its first one (the legacy claim). Returns the password epoch. */
-export async function dinerClaim(tx: Tx, memberId: string, passwordHash: string, consentVersion: string): Promise<string> {
-  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_claim(${memberId}::uuid, ${passwordHash}, ${consentVersion}) as epoch`));
+/** A parked v1 member with no sign-in yet gets its first one (the legacy claim); the function re-checks that this member holds `phone`. Returns the password epoch. */
+export async function dinerClaim(tx: Tx, memberId: string, phone: string, passwordHash: string, consentVersion: string): Promise<string> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_claim(${memberId}::uuid, ${passwordHash}, ${consentVersion}, ${phone}) as epoch`));
   return String(r!.epoch);
 }
 
 /** A successful sign-in resets the 3-year clock (the diner cannot update a member it is not yet signed in as, so this is a function). */
 export async function dinerSignInOk(tx: Tx, memberId: string): Promise<void> {
   await tx.execute(sql`select loyalty_diner_sign_in_ok(${memberId}::uuid)`);
+}
+
+/** The v1 bcrypt hash of an active member with no v2 password yet (null otherwise). Definer function: the diner is not yet signed in as this member. */
+export async function dinerV1Hash(tx: Tx, memberId: string): Promise<string | null> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_v1_hash(${memberId}::uuid) as h`));
+  return sn(r?.h);
+}
+
+/** Swap the v1 bcrypt hash for the v2 scrypt one and start a new password epoch. Returns the epoch, or null when the v1 hash was no longer the one checked. */
+export async function dinerUpgradeV1(tx: Tx, memberId: string, v1Hash: string, passwordHash: string): Promise<string | null> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_upgrade_v1(${memberId}::uuid, ${v1Hash}, ${passwordHash}) as epoch`));
+  return sn(r?.epoch);
 }
 
 /** Any earn, spend, sign-in or visit resets the 3-year clock. */
@@ -467,12 +479,17 @@ export interface NewLedgerRow {
   /** reverse_earn only: points the take-back could not take. */
   readonly shortfall?: number;
   readonly actorPersonId?: string | null;
+  /** T-734 S5: the v1 replay link of a row landed from v1, and the time v1 gave it (null = now). */
+  readonly replayLinkId?: string | null;
+  readonly createdAt?: Date | null;
 }
 
 export async function insertLedger(tx: Tx, o: NewLedgerRow): Promise<string> {
+  const at = o.createdAt ? o.createdAt.toISOString() : null;
   const [r] = rowsOf(
-    await tx.execute(sql`insert into loyalty_ledger (org_id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, shortfall, actor_person_id)
-      values (${o.orgId}, ${o.memberId}, ${o.kind}, ${o.points}, ${o.storeId ?? null}, ${o.sessionId ?? null}, ${o.receiptId ?? null}, ${o.redemptionId ?? null}, ${o.reason ?? null}, ${o.shortfall ?? 0}, ${o.actorPersonId ?? null}) returning id`),
+    await tx.execute(sql`insert into loyalty_ledger (org_id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, shortfall, actor_person_id, replay_link_id, created_at)
+      values (${o.orgId}, ${o.memberId}, ${o.kind}, ${o.points}, ${o.storeId ?? null}, ${o.sessionId ?? null}, ${o.receiptId ?? null}, ${o.redemptionId ?? null}, ${o.reason ?? null}, ${o.shortfall ?? 0}, ${o.actorPersonId ?? null},
+        ${o.replayLinkId ?? null}, coalesce(${at}::timestamptz, now())) returning id`),
   );
   return String(r!.id);
 }

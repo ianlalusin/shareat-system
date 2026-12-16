@@ -174,3 +174,8 @@ v1 = `C:\Users\ianla\webapps\POS` (L = `src/lib/server/loyalty.ts`).
 
 ## Key probe, 16 Dec 2026 (BOSS)
 The v1 diner/POS project key already exists: `CAPTURE_HUB_SA_KEY_FILE` → `read-only-sa@shareat-hub-v2`, LOCAL ONLY (never deployed, T-375 note). It reads Firestore: `loyaltyRewards` and `customers` have documents; top-level `pointsLedger` is empty (S0 must find where the ledger rows live — likely a subcollection). It has no Storage access (not needed here). **S0 census and the loyalty replay kinds are NOT blocked.**
+
+## S5c, 16 Dec 2026 — parked members, claim and phone checks (migration 0342)
+- **A parked `legacyLoyaltyCustomers` record lands with balance = `newPoints`** (v1's legacy claim transfers `newPoints` only: v1 POS `src/lib/server/legacy-loyalty.ts:252,326`). `legacyPoints` and any `pointsBalance` on it are never read. No `newPoints` = balance 0; a `newPoints` that is not a whole number >= 0 is refused. The opening ledger row is the whole balance (a parked record has no v1 ledger).
+- **`loyalty_diner_claim(member, hash, consent_version, phone)`** re-checks INSIDE the definer function that the parked member's person holds that phone; a caller naming another member gets "nothing to claim", never a login.
+- **`loyalty_diner_phone_taken(phone)` is scoped to the caller's organisation** (the person holding the phone belongs to `app_current_org()`), so one org cannot learn that a phone belongs to a person of another. This is deliberate, not a global check: the phone identity index stays unique across the database, so a sign-up on a phone held in another org is still refused by that index (23505), without saying whose phone it is.

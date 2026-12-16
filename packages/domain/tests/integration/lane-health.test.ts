@@ -522,6 +522,8 @@ describe('T-183 invariant 8 — nothing here can edit an event', () => {
       'listPosQuarantine',
       'listQuarantine',
       'quarantineSentence',
+      // T-663 C2: files a NEW row for an event a temporary fault stopped five runs in a row; it edits no existing body.
+      'quarantineTransientExhausted',
       'replayQuarantinedEvent',
       'retryQuarantined',
     ]);

@@ -61,6 +61,17 @@ export interface VerifiedFirebaseIdentity {
   readonly displayName: string | null;
 }
 
+/** T-663 S-06: three different causes, three different sentences for the caller. */
+export const SIGN_IN_NOT_CONFIGURED = 'Sign-in is not set up on this server. Tell an administrator.';
+export const SIGN_IN_SERVICE_UNREACHABLE = 'Sign-in could not reach the identity service. Try again in a minute.';
+
+/** The identity service's public keys could not be fetched (network, DNS, timeout): our side or theirs, never the user's token. */
+function isKeyFetchFailure(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  const message = err instanceof Error ? err.message : String(err);
+  return code === 'auth/internal-error' || code === 'app/network-error' || code === 'auth/network-request-failed' || /fetching public keys|ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|fetch failed/i.test(message);
+}
+
 function authApp(): App {
   // ⛔⛔ FAIL CLOSED, SAME SHAPE AS THE CLIENT HALF'S NODE_ENV GUARD (sign-in/firebase-client.ts)
   // — and this server half is the more dangerous one to get wrong. T-323 makes
@@ -118,14 +129,28 @@ function authApp(): App {
 export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedFirebaseIdentity> {
   if (!idToken) throw new AuthenticationError('Sign-in failed: no sign-in token was presented.');
 
+  // T-663 S-06: the app is built OUTSIDE the token try. A missing FIREBASE_PROJECT_ID (or the emulator-in-production refusal) is OUR configuration, not a bad token: it is logged as such
+  // and the caller is told sign-in is not set up, instead of 'could not be verified, try again' which sends a user round in circles.
+  let auth;
+  try {
+    auth = getAuth(authApp());
+  } catch (err) {
+    logger.error({ reason: 'auth_config', err: err instanceof Error ? err.message : String(err) }, 'firebase sign-in is not configured on this server');
+    throw new AuthenticationError(SIGN_IN_NOT_CONFIGURED);
+  }
+
   let decoded;
   try {
-    decoded = await getAuth(authApp()).verifyIdToken(idToken);
+    decoded = await auth.verifyIdToken(idToken);
   } catch (err) {
+    if (isKeyFetchFailure(err)) {
+      logger.error({ reason: 'key_fetch_failed', err: err instanceof Error ? err.message : String(err) }, 'firebase id token could not be checked: public keys unreachable');
+      throw new AuthenticationError(SIGN_IN_SERVICE_UNREACHABLE);
+    }
     // The reason goes to the log, never to the response. ⛔ The token itself is never logged: it is
     // a bearer credential for the next hour, and a log line is a place credentials survive.
     logger.warn(
-      { err: err instanceof Error ? err.message : String(err) },
+      { reason: 'token_rejected', err: err instanceof Error ? err.message : String(err) },
       'firebase id token verification failed',
     );
     throw new AuthenticationError(

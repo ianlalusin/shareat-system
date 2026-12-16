@@ -5,6 +5,7 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash, type FlashFields } from '../../../lib/flash';
 import { typedFor, type TypedView } from '../../../lib/keep-typing';
 import { listStores } from '../../expenses/lib';
+import { POS_STORE_LIST_SENTENCES } from './store-list-reason';
 import {
   createPaymentOptionAction,
   linkStoreToPosAction,
@@ -21,7 +22,7 @@ import {
   canUnlink,
   paymentOptionRows,
   posLinkRows,
-  posStoreOptions,
+  posStoreOptionsOutcome,
   storeTenders,
   tenderMapping,
   v1ErpLinkView,
@@ -63,7 +64,8 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
   const { actor, refusal } = await requirePageAccess('/settings/pos-link');
   if (refusal) return refusal;
   const stores = await listStores(actor.orgId);
-  const [rows, options, mayUnlink, payOptions] = await Promise.all([posLinkRows(actor, stores), posStoreOptions(), canUnlink(actor), paymentOptionRows(actor)]);
+  const [rows, optionsOutcome, mayUnlink, payOptions] = await Promise.all([posLinkRows(actor, stores), posStoreOptionsOutcome(), canUnlink(actor), paymentOptionRows(actor)]);
+  const options = optionsOutcome.options;
 
   // R7: feedback shows on the card of the store it is about; the top banner only when no card matches.
   const cardShowsFeedback = !!sp.store && rows.some((r) => r.storeId === sp.store);
@@ -85,8 +87,7 @@ export default async function PosLinkSettingsPage({ searchParams }: { searchPara
 
       {options === null && (
         <Banner tone="warning">
-          POS isn&apos;t connected to this system yet, so its stores can&apos;t be listed. Enter the POS store&apos;s id
-          and name below; ask whoever set up POS if you don&apos;t have them.
+          {POS_STORE_LIST_SENTENCES[optionsOutcome.reason ?? 'unreachable']}
         </Banner>
       )}
 
