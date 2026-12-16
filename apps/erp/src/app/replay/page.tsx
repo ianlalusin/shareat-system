@@ -4,6 +4,7 @@ import { liveV1ErpDocLister, liveV1PhotoProbe, loadCellRecords, loadGaps, loadMa
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, SectionTabs, type DataColumn } from '@/components/ui';
@@ -159,9 +160,9 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-wrap items-start gap-4">
         <form action={replayAction}>
           {hidden}
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Replay these days
-          </Button>
+          </SubmitButton>
         </form>
         <form action={wipeAction}>
           {hidden}

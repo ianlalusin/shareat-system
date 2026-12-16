@@ -143,7 +143,7 @@ export const v1ReplaySettings = pgTable(
     actorPersonId: uuid('actor_person_id')
       .notNull()
       .references(() => persons.id, { onDelete: 'restrict' }),
-    /** T-732 S2 (0332): Ian's switch. When ON, the replay actor alone may verify a replayed bill v1 shows verified. OFF by default; shareat_app may UPDATE only this column. */
+    /** T-732 S2 (0334): Ian's switch. When ON, the replay actor alone may verify a replayed bill v1 shows verified. OFF by default; shareat_app may UPDATE only this column. */
     verifyOldBills: boolean('verify_old_bills').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

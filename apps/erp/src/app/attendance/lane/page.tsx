@@ -1,6 +1,7 @@
 // busiest-first: exempt (grid of identical lane cards; their order is the sort order). (T-683)
 import Link from 'next/link';
 import { viewingStoreId } from '@/lib/viewing-store';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { NAV_LINK } from '@/components/action-link';
 import type { LaneHealthReport, QuarantineView } from '@shareat/domain';
 import { LANE_HEALTH } from '@shareat/domain';
@@ -10,7 +11,7 @@ import { ago, listStores, loadHealth, loadQuarantine, rawJson, when } from './li
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, Field, FlashBanner, Input } from '@/components/ui';
+import { Field, FlashBanner, Input } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_DISCARD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 
@@ -386,9 +387,9 @@ function StuckEvent({
           <form action={retryEventAction}>
             <input type="hidden" name="quarantineId" value={row.id} />
             <input type="hidden" name="storeId" value={storeId} />
-            <Button type="submit" variant="secondary" className="w-full sm:w-auto">
+            <SubmitButton variant="secondary" className="w-full sm:w-auto">
               Retry
-            </Button>
+            </SubmitButton>
           </form>
         ) : (
           // ⛔ The absence of the button is the message: retrying an unreadable body will fail the
@@ -410,9 +411,9 @@ function StuckEvent({
               className="w-full"
             />
           </Field>
-          <Button type="submit" variant="danger" icon={null} className="w-full sm:w-auto">
+          <SubmitButton variant="danger" icon={null} className="w-full sm:w-auto">
             Discard
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       </div>
     </article>

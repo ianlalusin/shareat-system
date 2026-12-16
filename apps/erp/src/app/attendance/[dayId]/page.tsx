@@ -15,6 +15,7 @@ import {
   voidDayAction,
 } from './actions';
 import { isBlockingAnomaly } from '@shareat/domain';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -253,9 +254,9 @@ function Overtime({ day, locked }: { day: Day; locked: boolean }) {
         <Field label="Minutes to pay" rule={ATTENDANCE_OVERTIME_RULES.approvedOtMinutes} className="basis-40 flex-1">
           <Input {...nativeAttrs(ATTENDANCE_OVERTIME_RULES.approvedOtMinutes)} defaultValue={day.approvedOtMinutes ?? day.pendingOtMinutes} className="w-full" />
         </Field>
-        <Button type="submit" variant="primary" disabled={locked}>
+        <SubmitButton variant="primary" disabled={locked}>
           Decide
-        </Button>
+        </SubmitButton>
       </div>
     </CheckedForm>
   );
@@ -281,9 +282,9 @@ function StartAnchor({ day, locked }: { day: Day; locked: boolean }) {
         <Field label="Minute of shift day" rule={ATTENDANCE_START_ANCHOR_RULES.chosenAnchorMinute} className="basis-40 flex-1">
           <Input {...nativeAttrs(ATTENDANCE_START_ANCHOR_RULES.chosenAnchorMinute)} defaultValue={day.anchorMinute ?? 0} className="w-full" />
         </Field>
-        <Button type="submit" variant="secondary" disabled={locked}>
+        <SubmitButton variant="secondary" disabled={locked}>
           Save
-        </Button>
+        </SubmitButton>
       </div>
     </CheckedForm>
   );
@@ -319,12 +320,12 @@ function ShortDay({ day, locked }: { day: Day; locked: boolean }) {
       )}
       {needsCall && (
         <div className="flex flex-wrap items-end gap-2">
-          <Button type="submit" name="shortDecision" value="deduct" variant={day.shortDecision === 'deduct' ? 'primary' : 'secondary'} disabled={locked}>
+          <SubmitButton variant={day.shortDecision === 'deduct' ? 'primary' : 'secondary'} name="shortDecision" value="deduct" disabled={locked}>
             Deduct
-          </Button>
-          <Button type="submit" name="shortDecision" value="approved" variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} disabled={locked} icon={null}>
+          </SubmitButton>
+          <SubmitButton variant={day.shortDecision === 'approved' ? 'primary' : 'secondary'} icon={null} name="shortDecision" value="approved" disabled={locked}>
             Approve early out
-          </Button>
+          </SubmitButton>
         </div>
       )}
     </form>
@@ -351,9 +352,9 @@ function EarlyOut({ day, locked }: { day: Day; locked: boolean }) {
         <Field label="Minute of shift day" rule={ATTENDANCE_EARLY_OUT_RULES.effectiveOutMinute} className="basis-40 flex-1">
           <Input {...nativeAttrs(ATTENDANCE_EARLY_OUT_RULES.effectiveOutMinute)} defaultValue={day.endMinute ?? 0} className="w-full" />
         </Field>
-        <Button type="submit" variant="secondary" disabled={locked}>
+        <SubmitButton variant="secondary" disabled={locked}>
           Approve
-        </Button>
+        </SubmitButton>
       </div>
     </CheckedForm>
   );
@@ -384,9 +385,9 @@ function WorkedAs({ day, locked }: { day: Day; locked: boolean }) {
           Reason
           <Input name="reason" className="w-full" placeholder="Optional" />
         </label>
-        <Button type="submit" variant="secondary" disabled={locked}>
+        <SubmitButton variant="secondary" disabled={locked}>
           Save
-        </Button>
+        </SubmitButton>
       </div>
     </form>
   );
@@ -420,9 +421,9 @@ function HalfDay({ day, locked }: { day: Day; locked: boolean }) {
           Reason (required)
           <Input name="reason" className="w-full" placeholder="Why this override?" />
         </label>
-        <Button type="submit" variant="secondary" disabled={locked}>
+        <SubmitButton variant="secondary" disabled={locked}>
           Override
-        </Button>
+        </SubmitButton>
       </div>
     </form>
   );
@@ -444,9 +445,9 @@ function VerifyVoid({ day, locked }: { day: Day; locked: boolean }) {
           Verifying is the <strong>only</strong> thing that can make a flagged day payable — a
           recompute deliberately will not.
         </p>
-        <Button type="submit" variant="secondary" disabled={locked || day.status === 'verified'}>
+        <SubmitButton variant="secondary" disabled={locked || day.status === 'verified'}>
           {day.status === 'verified' ? 'Verified' : 'Verify'}
-        </Button>
+        </SubmitButton>
       </form>
 
       <form action={voidDayAction} className="space-y-1 border-t border-surface-border pt-2">

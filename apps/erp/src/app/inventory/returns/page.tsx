@@ -6,6 +6,7 @@ import { isPositiveQuantity, quantity, subtractQuantity, supplierCreditBalances 
 import { recordReturnAction, refundCreditAction, voidReturnAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -165,9 +166,9 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                   <Field label={<span className="sr-only">Refund amount</span>} className="min-w-0 flex-1" rule={INVENTORY_REFUND_RULES.amount}>
                     <Input {...nativeAttrs(INVENTORY_REFUND_RULES.amount)} placeholder="refund amount" className="min-w-0 w-full" />
                   </Field>
-                  <Button type="submit" variant="secondary" disabled={!moneyAccountId}>
+                  <SubmitButton variant="secondary" disabled={!moneyAccountId}>
                     Refund
-                  </Button>
+                  </SubmitButton>
                 </CheckedForm>
               </li>
             ))}
@@ -221,9 +222,9 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
                       </Field>
                     </FormGrid>
                     <DialogActions>
-                      <Button type="submit" variant="primary" icon={null}>
+                      <SubmitButton variant="primary" icon={null}>
                         Return
-                      </Button>
+                      </SubmitButton>
                     </DialogActions>
                   </CheckedForm>
                 </FormModal>

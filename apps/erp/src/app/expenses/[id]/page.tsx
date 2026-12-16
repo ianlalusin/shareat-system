@@ -11,6 +11,7 @@ import { approveExpenseAction, voidExpenseAction, updateDraftAction, deleteDraft
 import { withOrgPrincipal } from '../lib';
 import { canOverrideClosedMonth } from '../reimbursements/lib';
 import { closedMonthOf, closedMonths } from '../../../lib/period-override';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -23,7 +24,7 @@ import { InvoicePartsPicker } from '@/components/expenses/InvoicePartsPicker';
 import { invoicePartsView } from '../parts-view';
 import { EXPENSE_APPROVE_RULES, EXPENSE_DRAFT_EDIT_RULES, EXPENSE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { accountCodeAndName } from '@/lib/account-label';
-import { Badge, Button, CardGrid, ConfirmDestructive, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
+import { Badge, CardGrid, ConfirmDestructive, Field, FlashBanner, FormGrid, Input } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 
 // Derived from the repo function rather than re-declared — the table renders exactly what
@@ -271,9 +272,9 @@ export default async function ExpenseDetailPage({
               <RuleCheck id="expense.approve.invoiceVerified" facts={approveFacts?.invoice} />
               <RuleCheck id="expense.approve.wouldPost" facts={approveFacts?.wouldPost} />
               <RuleCheck id="expense.approve.periodOpen" facts={approveFacts?.period} />
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Approve &amp; post
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           </>
         )}
@@ -320,9 +321,9 @@ export default async function ExpenseDetailPage({
             <strong className="text-neutral-900 dark:text-neutral-100">Delete this draft.</strong> Nothing
             has posted, so there is nothing to reverse — it is removed outright.
           </p>
-          <Button type="submit" variant="danger">
+          <SubmitButton variant="danger">
             Delete draft
-          </Button>
+          </SubmitButton>
         </form>
       )}
 

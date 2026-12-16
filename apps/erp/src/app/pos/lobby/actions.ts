@@ -12,7 +12,7 @@ import { refuse, type Tx } from '@shareat/db';
 import { acceptBirthday, approveClaim, approvedClaimsForSession, callEntry, claimStatus, declineBirthday, joinUrlForSeat, listBirthdayRequests, listClaimRequests, listLobby, markBirthdayPlayed, openClaim, parkWalkIn, rejectClaim, removeEntry, seatEntry, setLobbyPaused } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { tabletPairing } from '@/lib/pos-api';
-import { errorMessage } from '@/lib/constraint-messages';
+import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
 import { BAD_BIRTHDAY, BAD_BIRTHDAY_REASON, BIRTHDAY_DECLINE_PRESETS, strictIso, type BirthdayView } from '../_lobby/birthday';
@@ -37,20 +37,20 @@ const NOT_PAIRED = "Open the lobby on the store's paired tablet.";
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
 /** The one shape of every action: who is signed in, which store this tablet works at, then the domain call; a refusal becomes `{ ok: false, error }`. */
-async function atStore<T extends object>(input: unknown, run: (tx: Tx, actor: Actor, storeId: string) => Promise<T>, needsPairing = false): Promise<LobbyResult<T>> {
+async function atStore<T extends object>(action: string, input: unknown, run: (tx: Tx, actor: Actor, storeId: string) => Promise<T>, needsPairing = false): Promise<LobbyResult<T>> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, isRecord(input) ? input.storeId : undefined);
-  if ('error' in store) return { ok: false, error: store.error };
-  if (needsPairing) {
-    const pairing = await tabletPairing();
-    if (!pairing || pairing.orgId !== actor.orgId || pairing.storeId.toLowerCase() !== store.storeId) return { ok: false, error: NOT_PAIRED };
-  }
   try {
+    const store = await actionStore(actor, isRecord(input) ? input.storeId : undefined);
+    if ('error' in store) return { ok: false, error: store.error };
+    if (needsPairing) {
+      const pairing = await tabletPairing();
+      if (!pairing || pairing.orgId !== actor.orgId || pairing.storeId.toLowerCase() !== store.storeId) return { ok: false, error: NOT_PAIRED };
+    }
     return { ok: true, ...(await withOrgPrincipal(actor.orgId, (tx) => run(tx, actor, store.storeId))) };
   } catch (err) {
     const code = (err as { code?: unknown } | null)?.code;
     // The birthday request or discount claim is closed, or not this store's: a later try cannot succeed (the tablet drops its report). Anything else may be a passing fault.
-    return { ok: false, error: errorMessage(err), ...(code === 'LOBBY_BIRTHDAY_CLOSED' || code === 'LOBBY_CLAIM_CLOSED' || code === 'LOBBY_NOT_FOUND' ? { final: true as const } : {}) };
+    return { ok: false, error: actionErrorMessage(err, action), ...(code === 'LOBBY_BIRTHDAY_CLOSED' || code === 'LOBBY_CLAIM_CLOSED' || code === 'LOBBY_NOT_FOUND' ? { final: true as const } : {}) };
   }
 }
 
@@ -58,7 +58,7 @@ const entryIdOf = (input: unknown): string | null => (isRecord(input) && typeof 
 
 /** The live line with each party's lines, JSON-safe. Stamps `pos_seen_at`. */
 export async function listLobbyAction(input: { storeId: string }): Promise<LobbyResult<LobbyListView>> {
-  return atStore(input, async (tx, actor, storeId) => {
+  return atStore('listLobbyAction', input, async (tx, actor, storeId) => {
     const r = await listLobby(tx, actor, { storeId });
     return {
       lobbyEnabled: r.lobbyEnabled,
@@ -82,7 +82,7 @@ export async function listLobbyAction(input: { storeId: string }): Promise<Lobby
 
 /** The cashier parks a walk-in on the line. The domain trims and bounds the name, party size, phone and note. */
 export async function parkWalkInAction(input: { storeId: string; displayName: string; partySize: number; phone?: string | null; note?: string | null }): Promise<LobbyResult<{ code: string }>> {
-  return atStore(input, async (tx, actor, storeId) => {
+  return atStore('parkWalkInAction', input, async (tx, actor, storeId) => {
     const r = await parkWalkIn(tx, actor, { storeId, displayName: input.displayName, partySize: input.partySize, phone: input.phone ?? null, note: input.note ?? null });
     return { code: r.code };
   });
@@ -91,7 +91,7 @@ export async function parkWalkInAction(input: { storeId: string; displayName: st
 export async function callEntryAction(input: { storeId: string; entryId: string }): Promise<LobbyResult> {
   const entryId = entryIdOf(input);
   if (!entryId) return { ok: false, error: BAD_ENTRY };
-  return atStore(input, async (tx, actor, storeId) => {
+  return atStore('callEntryAction', input, async (tx, actor, storeId) => {
     await callEntry(tx, actor, entryId, { onlyStoreId: storeId });
     return {};
   });
@@ -100,7 +100,7 @@ export async function callEntryAction(input: { storeId: string; entryId: string 
 export async function removeEntryAction(input: { storeId: string; entryId: string }): Promise<LobbyResult> {
   const entryId = entryIdOf(input);
   if (!entryId) return { ok: false, error: BAD_ENTRY };
-  return atStore(input, async (tx, actor, storeId) => {
+  return atStore('removeEntryAction', input, async (tx, actor, storeId) => {
     await removeEntry(tx, actor, entryId, { onlyStoreId: storeId });
     return {};
   });
@@ -116,6 +116,7 @@ export async function seatLobbyEntryAction(input: { entryId: string; sessionId: 
   if (!entryId || !sessionId) return { ok: false, error: BAD_ENTRY };
   const standLabel = typeof input.standLabel === 'string' ? input.standLabel : '';
   return atStore(
+    'seatLobbyEntryAction',
     {},
     async (tx, actor, storeId) => {
       // T-721 (DEF-1019): the phone's hand-off link is the table's join link when the diner app is on and the table is already open on the server; null otherwise (it never refuses the seat).
@@ -130,7 +131,7 @@ export async function seatLobbyEntryAction(input: { entryId: string; sessionId: 
 export async function setLobbyPausedAction(input: { storeId: string; paused: boolean }): Promise<LobbyResult<{ paused: boolean }>> {
   if (!isRecord(input) || typeof input.paused !== 'boolean') return { ok: false, error: 'Choose pause or resume.' };
   const paused = input.paused;
-  return atStore(input, (tx, actor, storeId) => setLobbyPaused(tx, actor, { storeId, paused }));
+  return atStore('setLobbyPausedAction', input, (tx, actor, storeId) => setLobbyPaused(tx, actor, { storeId, paused }));
 }
 
 /**
@@ -144,6 +145,7 @@ const requestIdOf = (input: unknown): string | null => (isRecord(input) && typeo
 /** The store's open requests, oldest first. Times are ISO text. Never a phone, a hash or a hand-off link. */
 export async function listBirthdaysAction(): Promise<LobbyResult<{ birthdays: BirthdayView[] }>> {
   return atStore(
+    'listBirthdaysAction',
     {},
     async (tx, actor, storeId) => {
       const rows = await listBirthdayRequests(tx, actor, storeId);
@@ -172,6 +174,7 @@ export async function acceptBirthdayAction(input: { requestId: string; scheduled
   // No time stays absent (the domain asks for one); a bad one becomes an invalid Date. Either way the domain judges it after the store check.
   const scheduledAt = (raw === undefined || raw === null ? undefined : (strictIso(raw) ?? new Date(Number.NaN))) as Date;
   return atStore(
+    'acceptBirthdayAction',
     {},
     async (tx, actor, storeId) => {
       const r = await acceptBirthday(tx, actor, { requestId, scheduledAt }, { onlyStoreId: storeId });
@@ -187,6 +190,7 @@ export async function declineBirthdayAction(input: { requestId: string; reason: 
   if (!requestId) return { ok: false, error: BAD_BIRTHDAY };
   const reason = isRecord(input) && typeof input.reason === 'string' ? input.reason : '';
   return atStore(
+    'declineBirthdayAction',
     {},
     async (tx, actor, storeId) => {
       // Access first: a person who may not act here must not learn which reasons are allowed.
@@ -204,6 +208,7 @@ export async function markBirthdayPlayedAction(input: { requestId: string }): Pr
   const requestId = requestIdOf(input);
   if (!requestId) return { ok: false, error: BAD_BIRTHDAY };
   return atStore(
+    'markBirthdayPlayedAction',
     {},
     async (tx, actor, storeId) => {
       await markBirthdayPlayed(tx, actor, requestId, { onlyStoreId: storeId });
@@ -226,6 +231,7 @@ const claimIdOf = (input: unknown): string | null => (isRecord(input) && typeof 
 /** The store's pending claims on live and seated parties, oldest first. A masked ID only. */
 export async function listClaimsAction(): Promise<LobbyResult<{ claims: ClaimView[] }>> {
   return atStore(
+    'listClaimsAction',
     {},
     async (tx, actor, storeId) => {
       const rows = await listClaimRequests(tx, actor, storeId);
@@ -253,6 +259,7 @@ export async function openClaimAction(input: { claimId: string }): Promise<Lobby
   const claimId = claimIdOf(input);
   if (!claimId) return { ok: false, error: BAD_CLAIM };
   return atStore(
+    'openClaimAction',
     {},
     async (tx, actor, storeId) => {
       const r = await openClaim(tx, actor, claimId, { onlyStoreId: storeId });
@@ -267,6 +274,7 @@ export async function claimStatusAction(input: { claimId: string }): Promise<Lob
   const claimId = claimIdOf(input);
   if (!claimId) return { ok: false, error: BAD_CLAIM };
   return atStore(
+    'claimStatusAction',
     {},
     async (tx, actor, storeId) => {
       const r = await claimStatus(tx, actor, claimId, { onlyStoreId: storeId });
@@ -284,6 +292,7 @@ export async function approveClaimAction(input: { claimId: string; sessionId: st
   const claimId = claimIdOf(input);
   if (!claimId) return { ok: false, error: BAD_CLAIM };
   return atStore(
+    'approveClaimAction',
     {},
     async (tx, actor, storeId) => {
       // Access first: a person who may not act here must not learn what a good session or diner number looks like.
@@ -303,6 +312,7 @@ export async function rejectClaimAction(input: { claimId: string; reasonCode: st
   const claimId = claimIdOf(input);
   if (!claimId) return { ok: false, error: BAD_CLAIM };
   return atStore(
+    'rejectClaimAction',
     {},
     async (tx, actor, storeId) => {
       await authorize(tx, actor, 'record_sale', { storeId });
@@ -323,6 +333,7 @@ export async function approvedClaimsForSessionAction(input: { sessionId: string 
   const sessionId = isRecord(input) && typeof input.sessionId === 'string' && UUID.test(input.sessionId) ? input.sessionId.toLowerCase() : null;
   if (sessionId === null) return { ok: false, error: BAD_CLAIM };
   return atStore(
+    'approvedClaimsForSessionAction',
     {},
     async (tx, actor, storeId) => {
       const rows = await approvedClaimsForSession(tx, actor, { storeId, sessionId });

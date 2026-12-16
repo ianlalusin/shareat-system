@@ -18,12 +18,13 @@ import {
   peso,
   today,
 } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { monthName } from '@/lib/format';
-import { Button, ConfirmDestructive, Field, FlashBanner, FormGrid, FormModal, Input, Select, DialogActions } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, FormGrid, FormModal, Input, Select, DialogActions } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import {
   OWNERS_CLOSE_MONTH_RULES,
@@ -178,9 +179,9 @@ export default async function OwnerPage({
                 <Input type="date" {...nativeAttrs(OWNERS_DRAWING_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Record drawing
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -216,9 +217,9 @@ export default async function OwnerPage({
                 <Input type="date" {...nativeAttrs(OWNERS_CONTRIBUTION_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Record contribution
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>

@@ -13,7 +13,8 @@
 import type { ReactNode } from 'react';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { peso } from '@/lib/format';
-import { Button, HelpTip, Input, SaveBar, SwitchField } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { HelpTip, Input, SaveBar, SwitchField } from '@/components/ui';
 import { RuleCheck } from '@/components/forms';
 import { DraftMemory } from './DraftMemory';
 import { accountLabel } from '@/lib/account-label';
@@ -191,9 +192,7 @@ export function SalesDayForm({ storeLabel, businessDate, dateEditable, dateField
 
       {/* T-589 B8 G8: the long form scrolls under the save, so it is never off-screen on a phone (same bar as admin/users). */}
       <SaveBar>
-        <Button type="submit" variant="primary">
-          {submitLabel}
-        </Button>
+        <SubmitButton variant="primary">{submitLabel}</SubmitButton>
       </SaveBar>
     </>
   );

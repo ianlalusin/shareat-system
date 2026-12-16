@@ -6,6 +6,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { Banner, Button } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { CsvFileInput } from '@/components/upload/CsvFileInput';
 import { settlementBatchProblem } from '@shareat/domain/files/limits';
 import { uploadSettlementFilesAction, type UploadReport } from './actions';
@@ -31,9 +32,13 @@ export function UploadForm() {
     }
     setPending(true);
     try {
-      setReport(await uploadSettlementFilesAction(formData));
-    } catch {
-      setReport({ ok: false, error: 'The upload could not be sent. Try fewer files at a time (each file is up to 3 MB; a batch is limited to about 20 MB).' });
+      const r = await uploadSettlementFilesAction(formData);
+      if (!isNavigating(r)) setReport(r);
+    } catch (err) {
+      // The size sentence only when the failure is about size (Next's "Body exceeded ... limit"); anything else (offline, stale page, server) gets its own honest sentence.
+      const aboutSize = err instanceof Error && /exceeded|too large|payload|size limit/i.test(err.message);
+      const sentence = actionFailureSentence(err);
+      setReport({ ok: false, error: aboutSize ? 'The upload could not be sent. Try fewer files at a time (each file is up to 3 MB; a batch is limited to about 20 MB).' : sentence });
     } finally {
       setPending(false);
     }

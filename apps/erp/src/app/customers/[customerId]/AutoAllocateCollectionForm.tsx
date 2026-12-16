@@ -17,6 +17,7 @@
  */
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { compare, money, ZERO } from '@shareat/core/money';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { Button, DialogActions, Input, Select } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
@@ -328,9 +329,9 @@ export function AutoAllocateCollectionForm({
       </Field>
 
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Record payment
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

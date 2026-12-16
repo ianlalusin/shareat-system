@@ -214,9 +214,14 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /dev/kit | apps/erp/src/app/dev/kit/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /salary-advances/mine | apps/erp/src/app/salary-advances/mine/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /dev/form-grid | apps/erp/src/app/dev/form-grid/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /vouchers | apps/erp/src/app/vouchers/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /vouchers/[batchId] | apps/erp/src/app/vouchers/[batchId]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /vouchers/[batchId]/print | apps/erp/src/app/vouchers/[batchId]/print/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /licensees | apps/erp/src/app/licensees/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /licensees/sales | apps/erp/src/app/licensees/sales/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /replay | apps/erp/src/app/replay/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /partners/setup | apps/erp/src/app/partners/setup/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /items/at-store | apps/erp/src/app/items/at-store/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /settings/customer-app | apps/erp/src/app/settings/customer-app/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /pos/feedback | apps/erp/src/app/pos/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /settings/customer-app/feedback | apps/erp/src/app/settings/customer-app/feedback/page.tsx | - | not reviewed | - | - | new page, not reviewed |

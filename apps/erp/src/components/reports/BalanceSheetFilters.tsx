@@ -1,4 +1,5 @@
-import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -61,9 +62,9 @@ export function BalanceSheetFilters({
         </Field>
       </FormGrid>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Apply
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </form>
   );

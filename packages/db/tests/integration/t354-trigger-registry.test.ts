@@ -136,7 +136,7 @@ describe('T1 — registry floor', () => {
     // T-627 (0275): three history guards (table_session_charges_guard, pos_sales_receipt_charges_append_only, pos_sales_receipt_charges_append_guard), 70 -> 73.
     // T-681 (0312): one history guard (pos_change_requests_status_guard), 76 -> 77.
     // T-628 (0276): three history guards (pos_reservations_guard, pos_reservation_deposits_frozen, pos_reservation_deposits_guard), 73 -> 76.
-    expect(always.length, 'expected exactly 78 ALWAYS triggers (T-732 0332 adds supplier_invoices_replay_verified_immutable; R1 + 0175 + 0179 + 0183 + 0189 + 0196 + 0206 + 0215 + 0217 + 0220 + 0221 + 0222 + 0238 + 0239 + 0240 + 0242 + 0243 + 0244 + 0253 + 0259 + 0265 + 0275 + 0276 + 0312; 0269 adds one origin validator, no ALWAYS)').toBe(78);
+    expect(always.length, 'expected exactly 78 ALWAYS triggers (T-732 0334 adds supplier_invoices_replay_verified_immutable; R1 + 0175 + 0179 + 0183 + 0189 + 0196 + 0206 + 0215 + 0217 + 0220 + 0221 + 0222 + 0238 + 0239 + 0240 + 0242 + 0243 + 0244 + 0253 + 0259 + 0265 + 0275 + 0276 + 0312; 0269 adds one origin validator, no ALWAYS)').toBe(78);
 
     const alwaysNames = new Set(always.map(([name]) => name));
     for (const { trigger } of ALWAYS_TRIGGERS) {

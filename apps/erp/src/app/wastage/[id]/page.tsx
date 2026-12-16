@@ -14,9 +14,10 @@ import {
   resolveOrderWastageAction,
   reverseAutoChargeAction,
 } from '../actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Banner, Button, ConfirmDestructive, FlashBanner, Field, Input, Select } from '@/components/ui';
+import { Banner, ConfirmDestructive, FlashBanner, Field, Input, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { WASTAGE_REVERSE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -169,16 +170,16 @@ export default async function WastageDetailPage({
                 </div>
               ))}
             </div>
-            <Button type="submit" variant="primary">Resolve</Button>
+            <SubmitButton variant="primary">Resolve</SubmitButton>
           </form>
 
           {row.status === 'open' && row.typeMode === 'tracked' && (
             <form action={disputeOrderWastageAction} className="mt-4">
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="storeId" value={row.storeId} />
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Dispute — flag for review, does not stop the 15-day clock
-              </Button>
+              </SubmitButton>
             </form>
           )}
         </section>

@@ -9,6 +9,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { Banner, Dialog, Switch } from '@/components/ui';
 import { formatRefundSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
 import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
@@ -158,8 +159,8 @@ export function RefundReceipt({ receiptId, receiptNo, lines, chargesLeft, paymen
         setSaved({ refundNo: answer.slip.refundNo, slip: answer.slip, printed: await printSlip(answer.slip, false) });
       } else if (answer.ok) finish();
       else setProblem(answer.error ?? 'The refund could not be saved.');
-    } catch {
-      setProblem('The refund could not be saved. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
     }

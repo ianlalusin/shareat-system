@@ -46,12 +46,12 @@ describe('a branded refusal shows its own sentence, whatever its code', () => {
 
 describe('a database error is still never presented, with or without a SQLSTATE-shaped code', () => {
   it('a postgres-shaped error (SQLSTATE code, own message) shows the generic sentence', () => {
-    const err = Object.assign(new Error('could not serialize access due to concurrent update on relation "x"'), { code: '40001', severity: 'ERROR' });
+    const err = Object.assign(new Error('could not serialize access due to concurrent update on relation "x"'), { code: '42P01', severity: 'ERROR' });
     expect(errorMessage(err)).toMatch(DB_SENTENCE);
     expect(errorMessage(err)).not.toContain('relation');
   });
   it('the same error carrying a userMessage-shaped property still shows the generic sentence', () => {
-    const err = Object.assign(new Error('boom'), { code: '08006', userMessage: 'It is fine, carry on.' });
+    const err = Object.assign(new Error('boom'), { code: '42703', userMessage: 'It is fine, carry on.' });
     expect(errorMessage(err)).not.toBe('It is fine, carry on.');
   });
   it('a plain object { code, message } is not an Error and shows the generic sentence', () => {

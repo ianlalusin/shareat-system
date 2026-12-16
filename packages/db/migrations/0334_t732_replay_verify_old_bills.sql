@@ -1,4 +1,4 @@
--- 0332 - T-732 R1b S2: the "verify old bills" switch (Ian, 16 Dec 2026, ruling Q1 = (b)) and the replay's own verification.
+-- 0334 - T-732 R1b S2: the "verify old bills" switch (Ian, 16 Dec 2026, ruling Q1 = (b)) and the replay's own verification.
 -- Spec: docs/tasks/732-replay-r1b-expenses-and-supplier-money.md ("Ian's rulings"). Hand-authored per ADR-012 s5.
 -- Journal idx 332; `when` = the journal head (0329's 1814499107084) + 3 days (3 indices) = 1814758307084. 0331 is held elsewhere; the orchestrator renumbers at merge.
 --

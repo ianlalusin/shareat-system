@@ -8,14 +8,14 @@
  * (`resolveUploadedFile` -> `uploadFile`, purpose `diner_banner`, which authorizes `manage_customer_app` too), then the domain claims it.
  */
 import { revalidatePath } from 'next/cache';
-import { createDinerBanner, deactivateDinerBanner, endDinerJoinCode, setStoreDinerApp, updateDinerBanner } from '@shareat/domain';
+import { createDinerBanner, deactivateDinerBanner, endDinerJoinCode, setStoreDinerApp, setStoreReviewLink, updateDinerBanner } from '@shareat/domain';
 import { requireActor } from '../../../lib/session';
 import { errorMessage } from '../../../lib/constraint-messages';
 import { resolveUploadedFile } from '@/lib/uploaded-file';
 import { redirectWithFlash } from '@/lib/flash';
 import { keepTyping } from '@/lib/keep-typing';
 import { withOrgPrincipal } from './lib';
-import { DINER_BANNER_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
+import { DINER_BANNER_EDIT, DINER_REVIEW_LINK_EDIT, DINER_STORE_SWITCH_EDIT } from './typed-forms';
 
 const PAGE = '/settings/customer-app';
 
@@ -45,6 +45,20 @@ export async function setStoreDinerAppAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(PAGE, { store: storeId }, {
     ok: r.outcome === 'unchanged' ? 'Nothing changed.' : enabled ? 'The diner app is on at this store.' : 'The diner app is off at this store. Phones already joined are signed out on their next tap.',
   });
+}
+
+/** T-731 ruling 4: set, change or clear the store's Google review link. */
+export async function setReviewLinkAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  const storeId = str(fd, 'storeId');
+  let r: { outcome: 'changed' | 'unchanged'; url: string | null };
+  try {
+    r = await withOrgPrincipal(actor.orgId, (tx) => setStoreReviewLink(tx, actor, { storeId, url: str(fd, 'url') }));
+  } catch (err) {
+    return await redirectWithFlash(PAGE, { store: storeId }, { error: errorMessage(err), typed: keepTyping(fd, DINER_REVIEW_LINK_EDIT, storeId, { actorId: actor.personId, stale: false }) });
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, { store: storeId }, { ok: r.outcome === 'unchanged' ? 'Nothing changed.' : r.url === null ? 'The Google review link is cleared. No diner is offered one.' : 'The Google review link is saved.' });
 }
 
 export async function createBannerAction(fd: FormData): Promise<void> {

@@ -1,7 +1,8 @@
 import { POS_CHARGE_AMOUNT_RULES, POS_CHARGE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { peso } from '@/lib/format';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, NumTd, SwitchField, Table, Td, Th } from '@/components/ui';
 import { createChargeOptionAction, setChargeOptionStatusAction, updateChargeOptionAction } from './actions';
 import { chargeText, type ChargeOptionView } from './lib';
 import type { typedFor } from '@/lib/keep-typing';
@@ -51,9 +52,9 @@ export function ChargeOptionsSection({
               <SwitchField name="perUnit" label="The cashier enters how many" text="The cashier enters how many (for example per 100 g or per tray)" />
               <p className="text-xs text-muted">Leave it off for a charge taken once per bill. The charge starts switched off at every store.</p>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -146,9 +147,9 @@ export function ChargeOptionsSection({
                     <input type="hidden" name="chargeOptionId" value={o.id} />
                     <input type="hidden" name="storeId" value={storeId} />
                     <input type="hidden" name="status" value="active" />
-                    <Button type="submit" variant="secondary" aria-label={`Restore ${o.name}`}>
+                    <SubmitButton variant="secondary" aria-label={`Restore ${o.name}`}>
                       Restore
-                    </Button>
+                    </SubmitButton>
                   </form>
                 )}
               </li>

@@ -8,6 +8,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { money } from '@shareat/core/money';
 import { Banner, Dialog } from '@/components/ui';
 import { printAmount } from '@/lib/pos-print';
@@ -116,8 +117,8 @@ export function CorrectPayment({
         reset();
         (onDone ?? (() => router.refresh()))();
       } else setProblem(answer.error ?? 'The payment method could not be corrected.');
-    } catch {
-      setProblem('The payment method could not be corrected. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
     }

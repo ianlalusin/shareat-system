@@ -309,7 +309,7 @@ export const supplierInvoices = pgTable(
     selfVerified: boolean('self_verified').notNull().default(false),
 
     /**
-     * T-732 S2 (migration 0332). True when the v1 REPLAY actor verified a replayed bill because v1 showed it verified (Ian's ruling Q1, switch `v1_replay_settings.verify_old_bills`). No person attested
+     * T-732 S2 (migration 0334). True when the v1 REPLAY actor verified a replayed bill because v1 showed it verified (Ian's ruling Q1, switch `v1_replay_settings.verify_old_bills`). No person attested
      * anything. Set once, never cleared (trigger `supplier_invoices_replay_verified_immutable`, ENABLE ALWAYS); the pair is judged by `supplier_invoices_replay_verify_requires_actor`.
      */
     replayVerified: boolean('replay_verified').notNull().default(false),

@@ -827,6 +827,39 @@ export async function catalogOfOrg(tx: Tx, orgId: string) {
 }
 
 /**
+ * T-722f - the catalog as the DINER role may read it: the same eight reads as `catalogOfOrg`, naming only the columns migration 0333 grants `shareat_diner` (not who created a row, not
+ * when it was edited). The shape is exactly the projection's `MenuSnapshot` input; anything wider than this fails for the diner with 42501, which is the point.
+ */
+export async function catalogOfOrgForDiner(tx: Tx, orgId: string) {
+  const [categories, items, variants, optionGroups, optionValues, optionGroupLinks, optionLinkValues, packageRefills] = await Promise.all([
+    tx.select({ id: menuCategories.id, name: menuCategories.name, parentId: menuCategories.parentId, sortOrder: menuCategories.sortOrder, status: menuCategories.status }).from(menuCategories).where(eq(menuCategories.orgId, orgId)),
+    tx
+      .select({
+        id: menuItems.id, categoryId: menuItems.categoryId, name: menuItems.name, description: menuItems.description, itemType: menuItems.itemType, soldALaCarte: menuItems.soldALaCarte,
+        soldInPackageSession: menuItems.soldInPackageSession, dinerOrderable: menuItems.dinerOrderable, sortOrder: menuItems.sortOrder, status: menuItems.status, refillIsSide: menuItems.refillIsSide,
+      })
+      .from(menuItems)
+      .where(eq(menuItems.orgId, orgId)),
+    tx.select({ id: menuItemVariants.id, menuItemId: menuItemVariants.menuItemId, label: menuItemVariants.label, isDefault: menuItemVariants.isDefault, sortOrder: menuItemVariants.sortOrder, status: menuItemVariants.status }).from(menuItemVariants).where(eq(menuItemVariants.orgId, orgId)),
+    tx
+      .select({ id: menuOptionGroups.id, name: menuOptionGroups.name, selectionMode: menuOptionGroups.selectionMode, minSelections: menuOptionGroups.minSelections, maxSelections: menuOptionGroups.maxSelections, status: menuOptionGroups.status })
+      .from(menuOptionGroups)
+      .where(eq(menuOptionGroups.orgId, orgId)),
+    tx.select({ id: menuOptionValues.id, optionGroupId: menuOptionValues.optionGroupId, name: menuOptionValues.name, sortOrder: menuOptionValues.sortOrder, status: menuOptionValues.status }).from(menuOptionValues).where(eq(menuOptionValues.orgId, orgId)),
+    tx
+      .select({
+        id: menuOptionGroupLinks.id, optionGroupId: menuOptionGroupLinks.optionGroupId, menuItemId: menuOptionGroupLinks.menuItemId, variantId: menuOptionGroupLinks.variantId,
+        sortOrder: menuOptionGroupLinks.sortOrder, status: menuOptionGroupLinks.status, minSelections: menuOptionGroupLinks.minSelections, maxSelections: menuOptionGroupLinks.maxSelections,
+      })
+      .from(menuOptionGroupLinks)
+      .where(eq(menuOptionGroupLinks.orgId, orgId)),
+    tx.select({ linkId: menuOptionLinkValues.linkId, optionValueId: menuOptionLinkValues.optionValueId }).from(menuOptionLinkValues).where(eq(menuOptionLinkValues.orgId, orgId)),
+    tx.select({ packageVariantId: menuPackageRefills.packageVariantId, refillItemId: menuPackageRefills.refillItemId, status: menuPackageRefills.status }).from(menuPackageRefills).where(eq(menuPackageRefills.orgId, orgId)),
+  ]);
+  return { categories, items, variants, optionGroups, optionValues, optionGroupLinks, optionLinkValues, packageRefills };
+}
+
+/**
  * T-632: the newest STORE-channel fixed price this store ever had per variant and daypart (withdrawn rows skipped), so a switched-off item can be
  * offered again at the price it last had. A suggestion only; nothing here says the price is live.
  */

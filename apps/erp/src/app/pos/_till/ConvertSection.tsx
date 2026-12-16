@@ -9,6 +9,7 @@
 import { useRef, useState } from 'react';
 import { money } from '@shareat/core/money';
 import { Banner, Dialog } from '@/components/ui';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { printAmount } from '@/lib/pos-print';
 import { AmountPad } from '../_payment/AmountPad';
 import { amountCents, appendAmountKey } from '../_payment/logic';
@@ -92,8 +93,8 @@ export function ConvertSection({ online, tenders, conversions, deps, onChanged }
         setMessage({ text: 'Convert saved.', ok: true });
         onChanged();
       } else setProblem(answer.error ?? 'The Convert could not be saved.');
-    } catch {
-      setProblem('The Convert could not be saved. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
     }
@@ -104,8 +105,8 @@ export function ConvertSection({ online, tenders, conversions, deps, onChanged }
       const answer = await deps.postVoidConvert(row.id);
       setMessage({ text: answer.ok ? 'Convert voided.' : (answer.error ?? 'The Convert could not be voided.'), ok: answer.ok });
       if (answer.ok) onChanged();
-    } catch {
-      setMessage({ text: 'The Convert could not be voided. Check the internet and try again.', ok: false });
+    } catch (err) {
+      setMessage({ text: actionFailureSentence(err, online), ok: false });
     } finally {
       setBusy(false);
     }

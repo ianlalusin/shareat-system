@@ -344,7 +344,7 @@ export async function attachReceiptFile(tx: Tx, orgId: string, id: string, fileI
 }
 
 /**
- * T-732 S2: the v1 REPLAY actor verifies a replayed bill v1 shows verified (Ian's ruling Q1; migration 0332). Sets the replay flag and leaves the four attestations FALSE:
+ * T-732 S2: the v1 REPLAY actor verifies a replayed bill v1 shows verified (Ian's ruling Q1; migration 0334). Sets the replay flag and leaves the four attestations FALSE:
  * no person confirmed anything. The database judges the pair (verified_by = the stored replay actor AND the switch on).
  */
 export async function markInvoiceVerifiedByReplay(tx: Tx, orgId: string, id: string, input: { verifiedBy: string }): Promise<void> {

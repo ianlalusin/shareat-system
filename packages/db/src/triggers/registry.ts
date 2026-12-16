@@ -1339,19 +1339,19 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     reason:
       'The self-verified flag is history: it can be set once with the verification and never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0217, T-475 S3, R3).',
   },
-  // T-732 S2 (0332) - the replay actor may verify a replayed bill while Ian's switch is on.
+  // T-732 S2 (0334) - the replay actor may verify a replayed bill while Ian's switch is on.
   supplier_invoices_replay_verify_requires_actor: {
     table: 'supplier_invoices',
     mode: 'origin',
     kind: 'validator',
     reason:
-      'A replay-verified bill needs verified_by = the org stored v1 replay actor AND v1_replay_settings.verify_old_bills on; reads ANOTHER table row current state (0332, T-732 S2).',
+      'A replay-verified bill needs verified_by = the org stored v1 replay actor AND v1_replay_settings.verify_old_bills on; reads ANOTHER table row current state (0334, T-732 S2).',
   },
   supplier_invoices_replay_verified_immutable: {
     table: 'supplier_invoices',
     mode: 'always',
     kind: 'history_guard',
-    reason: 'The replay-verified flag is history: set once with the verification, never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0332, T-732 S2).',
+    reason: 'The replay-verified flag is history: set once with the verification, never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0334, T-732 S2).',
   },
   // T-502 (0224) - expense item catalog: 27 validators. Each reads ANOTHER row's current state (item kind, alias names, sub-category), so all are origin.
   commissary_item_offerings_service_item_guard: {
@@ -1550,6 +1550,24 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'history_guard',
     reason:
       'A table session moves only open -> paid | voided (23514); paid and voided are final; how it was opened (id, org, store, stand, mode, opened_*) never changes (0238, T-523 R4). Decides only from OLD/NEW.',
+  },
+  voucher_batches_item_check: {
+    table: 'voucher_batches',
+    mode: 'origin',
+    kind: 'validator',
+    reason: 'A voucher batch may only give away an a-la-carte menu item of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0327, T-729).',
+  },
+  diner_order_requests_bump_state_trg: {
+    table: 'diner_order_requests',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'After a phone request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0330, T-723).',
+  },
+  diner_service_requests_bump_state_trg: {
+    table: 'diner_service_requests',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'After a table\'s Call staff or Add griller request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0332, T-733).',
   },
   table_session_lines_guard: {
     table: 'table_session_lines',

@@ -10,6 +10,7 @@
  */
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useMemo, useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { Banner, DialogActions, Dialog, Field, FormGrid } from '@/components/ui';
 import { enqueue } from '@/lib/pos-device';
@@ -185,8 +186,8 @@ export function Reservations() {
         setProblem(typeof json.error === 'string' ? json.error : 'The deposit could not be settled. Try again.');
         setBusy(false);
       }
-    } catch {
-      setProblem('Could not reach the server. Try again when the internet is back.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err, pos.online));
       setBusy(false);
     } finally {
       setPin('');

@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { requirePageAccess } from '../../../../lib/page-access';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, FlashBanner } from '@/components/ui';
+import { Banner, FlashBanner } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { createRecipeAction } from '../../production/recipes/actions';
 import { COOKBOOK_PATH, canManageRecipes, recipeItemOptions } from '../../production/recipes/lib';
@@ -36,9 +37,9 @@ export default async function NewCookbookRecipePage({ searchParams }: { searchPa
       {canManage ? (
         <form action={createRecipeAction} className="space-y-4">
           <CookbookFields items={items} name="" portions="" method="" lines={[]} blankRows={BLANK_ROWS} />
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </form>
       ) : (
         <Banner tone="warning">Only an admin can add a cookbook recipe.</Banner>

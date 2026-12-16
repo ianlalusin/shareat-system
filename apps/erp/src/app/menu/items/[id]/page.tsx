@@ -5,6 +5,7 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash, type FlashFields } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { CheckAllButtons, CheckedForm, EditableRecord } from '@/components/forms';
@@ -16,7 +17,7 @@ import {
   MENU_VARIANT_RULES,
   nativeAttrs,
 } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, Banner, Checkbox, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Textarea, Th } from '@/components/ui';
 import {
   addOptionValueAction,
   addVariantAction,
@@ -24,6 +25,8 @@ import {
   editItemAction,
   editOptionGroupAction,
   editOptionValueAction,
+  removeItemPhotoAction,
+  setItemPhotoAction,
   linkOptionGroupAction,
   setAllowedFlavoursAction,
   setDepletionRuleAction,
@@ -35,6 +38,9 @@ import { PACKAGE_FLAVOUR_LIMITS } from '@shareat/domain';
 import { flavourCardLevels, flavourPickChoices, inheritingVariants } from '../../flavour-levels';
 import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
+import { PhotoUpload } from '@/components/upload/PhotoUpload';
+import { PhotoThumb } from '@/components/upload/PhotoThumb';
+import { getMenuItemPhoto } from '@shareat/domain';
 
 export const metadata = { title: 'Menu item - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -75,10 +81,11 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
     const canRule = held.has('set_menu_depletion');
     const stockItems = canRule ? await listActiveStockItems(tx, actor.orgId) : [];
     const recipes = canRule ? await listActiveRecipes(tx, actor.orgId) : [];
-    return { data, held, stockItems, recipes };
+    const photo = held.has('manage_menu') ? await getMenuItemPhoto(tx, actor.orgId, id) : null;
+    return { data, held, stockItems, recipes, photo };
   });
   if (!loaded) notFound();
-  const { data, held, stockItems, recipes } = loaded;
+  const { data, held, stockItems, recipes, photo } = loaded;
   const canManage = held.has('manage_menu');
   const canAddItem = held.has('add_menu_item');
   const canRule = held.has('set_menu_depletion');
@@ -163,6 +170,34 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               )}
             </FormGrid>
           </EditableRecord>
+          <div className="flex items-center gap-2 text-sm">
+            {photo ? <PhotoThumb purpose="menu_item_photo" label={`Photo of ${item.name}`} existing={{ fileId: photo.fileId, kind: 'image' }} size="sm" /> : null}
+            <span className="text-muted">{photo ? 'Photo on the diner menu.' : 'No photo: diners see a text card.'}</span>
+            <FormModal trigger={photo ? 'Change photo' : 'Add photo'} triggerVariant="ghost" title="Menu photo" size="md">
+              <div className="space-y-2">
+                <p className="text-sm text-muted">Shown to diners as a square picture on the phone menu.</p>
+                <form action={setItemPhotoAction} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="menuItemId" value={item.id} />
+                  <PhotoUpload name="photo" purpose="menu_item_photo" label="Menu photo" existing={photo ? { fileId: photo.fileId, kind: 'image' } : undefined} />
+                  <DialogActions>
+                    <SubmitButton variant="primary">
+                      Save photo
+                    </SubmitButton>
+                  </DialogActions>
+                </form>
+                {photo ? (
+                  <form action={removeItemPhotoAction}>
+                    <input type="hidden" name="menuItemId" value={item.id} />
+                    <DialogActions>
+                      <SubmitButton variant="secondary" icon={null}>
+                        Remove photo
+                      </SubmitButton>
+                    </DialogActions>
+                  </form>
+                ) : null}
+              </div>
+            </FormModal>
+          </div>
         </section>
       )}
         </div>
@@ -218,9 +253,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
             </FormModal>
@@ -303,9 +338,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                     </details>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </DialogActions>
                 </CheckedForm>
                 </FormModal>
@@ -336,9 +371,9 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
                       <Checkbox key={r.id} name="refillItemIds" value={r.id} defaultChecked={ticked.has(r.id)} label={r.name} />
                     ))}
                     <CheckAllButtons name="refillItemIds" subject={`refills for ${v.label ?? 'Default'}`} />
-                    <Button type="submit" variant="secondary" icon={null}>
+                    <SubmitButton variant="secondary" icon={null}>
                       Save
-                    </Button>
+                    </SubmitButton>
                   </form>
                 )}
               </div>
@@ -505,9 +540,9 @@ function FlavourCard({
           <p className="text-sm text-muted">
             {isRefill ? 'A refill always carries exactly one flavour. Untick every flavour to give this refill none.' : 'Untick every flavour to give this package none.'}
           </p>
-          <Button type="submit" variant="secondary" icon={null}>
+          <SubmitButton variant="secondary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </form>
       )}
     </div>
@@ -549,9 +584,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </form>
           </FormModal>
@@ -579,9 +614,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -601,9 +636,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
               <form action={unlinkOptionGroupAction}>
                 <input type="hidden" name="menuItemId" value={itemId} />
                 <input type="hidden" name="linkId" value={g.linkId} />
-                <Button type="submit" variant="ghost" aria-label={`Detach ${g.group.name} from this item`}>
+                <SubmitButton variant="ghost" aria-label={`Detach ${g.group.name} from this item`}>
                   Clear
-                </Button>
+                </SubmitButton>
               </form>
             )}
           </div>
@@ -618,9 +653,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                       <input type="hidden" name="menuItemId" value={itemId} />
                       <input type="hidden" name="id" value={v.id} />
                       <input type="hidden" name="status" value={v.status === 'active' ? 'retired' : 'active'} />
-                      <Button type="submit" variant="ghost" aria-label={`${v.status === 'active' ? 'Retire' : 'Restore'} ${v.name}`}>
+                      <SubmitButton variant="ghost" aria-label={`${v.status === 'active' ? 'Retire' : 'Restore'} ${v.name}`}>
                         {v.status === 'active' ? 'Retire' : 'Restore'}
-                      </Button>
+                      </SubmitButton>
                     </form>
                   )}
                 </div>
@@ -667,9 +702,9 @@ function OptionGroups({ data, canManage, sp, actorId }: { data: ItemPageData; ca
                     </Field>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </DialogActions>
                 </CheckedForm>
               </FormModal>

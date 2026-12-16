@@ -2,9 +2,10 @@ import { requirePageAccess } from '../../../lib/page-access';
 import { viewingStoreId } from '@/lib/viewing-store';
 import { setWastageMonitorAction } from './actions';
 import { listActivePersons, listStores, monitorView } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { EditableRecord } from '@/components/forms';
-import { Banner, Button, EmptyState, Field, FlashBanner, FormGrid, Select } from '@/components/ui';
+import { Banner, EmptyState, Field, FlashBanner, FormGrid, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { WASTAGE_MONITOR_EDIT } from './typed-forms';
@@ -148,9 +149,9 @@ export default async function WastageMonitorSettingsPage({
             <MonitorSelect defaultValue="" people={people} />
           </Field>
         </FormGrid>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </form>
       )}
 

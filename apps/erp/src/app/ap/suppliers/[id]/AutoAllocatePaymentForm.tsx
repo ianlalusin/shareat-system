@@ -84,6 +84,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { compare, money, ZERO } from '@shareat/core/money';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import type { AutoAllocateRequest, AutoAllocateResponse } from '../../actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Button, Input, Select, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SUPPLIER_PAYMENT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
@@ -382,9 +383,9 @@ export function AutoAllocatePaymentForm({
         <Input name="referenceNo" className="w-full" />
       </Field>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Record payment
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

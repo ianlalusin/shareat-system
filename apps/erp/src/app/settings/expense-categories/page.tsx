@@ -9,11 +9,12 @@ import {
   setCategoryActiveAction,
 } from './actions';
 import { categoriesForAdmin, mappableAccounts, subcategoriesForAdmin } from './lib';
-import { Page } from '@/components/shell/Page';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { ACTION_LINK } from '@/components/action-link';
+import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { SETTINGS_EXPENSE_CATEGORY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Button, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, Toolbar, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, DialogActions, EmptyState, Field, FlashBanner, FormGrid, FormModal, Input, RowActions, Select, Toolbar, type RowControl, type SheetItem } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { EXPENSE_CATEGORY_ACCOUNT, EXPENSE_CATEGORY_RENAME, EXPENSE_SUBCATEGORY_RENAME } from './typed-forms';
@@ -127,9 +128,9 @@ export default async function ExpenseCategoriesSettingsPage({
             A category is <strong>retired, never deleted</strong>, so everything already recorded in it keeps working.
           </p>
           <DialogActions>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Save
-            </Button>
+            </SubmitButton>
           </DialogActions>
         </CheckedForm>
       </FormModal>
@@ -241,7 +242,7 @@ export default async function ExpenseCategoriesSettingsPage({
                               </Field>
                             </FormGrid>
                             <DialogActions>
-                              <Button type="submit" variant="primary">Save</Button>
+                              <SubmitButton variant="primary">Save</SubmitButton>
                             </DialogActions>
                           </form>
                         </FormModal>
@@ -369,9 +370,9 @@ export default async function ExpenseCategoriesSettingsPage({
                             </Field>
                           </FormGrid>
                           <DialogActions>
-                            <Button type="submit" variant="primary">
+                            <SubmitButton variant="primary">
                               Save
-                            </Button>
+                            </SubmitButton>
                           </DialogActions>
                         </form>
                       </FormModal>
@@ -393,7 +394,7 @@ export default async function ExpenseCategoriesSettingsPage({
                             </Field>
                           </FormGrid>
                           <DialogActions>
-                            <Button type="submit" variant="primary">Save</Button>
+                            <SubmitButton variant="primary">Save</SubmitButton>
                           </DialogActions>
                         </form>
                       </FormModal>

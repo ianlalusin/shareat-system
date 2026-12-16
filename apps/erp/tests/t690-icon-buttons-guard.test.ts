@@ -138,16 +138,18 @@ function bareIconOf(s: Spot): string | null {
   return actionIconFor(decoded);
 }
 
+// T-663 R9: ~280 Buttons became SubmitButton (same words, same icon rule), so the scan counts both.
+const isButtonTag = (n: ts.JsxElement) => ['Button', 'SubmitButton'].includes(n.openingElement.tagName.getText());
 const buttons: Spot[] = [];
 const siblingClashes: string[] = [];
 for (const file of tsxFiles(srcRoot)) {
   const text = readFileSync(file, 'utf8');
-  if (!text.includes('<Button')) continue;
+  if (!text.includes('<Button') && !text.includes('<SubmitButton')) continue;
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const visit = (n: ts.Node): void => {
-    if (ts.isJsxElement(n) && n.openingElement.tagName.getText() === 'Button') buttons.push(buttonInfo(n, sf));
+    if (ts.isJsxElement(n) && isButtonTag(n)) buttons.push(buttonInfo(n, sf));
     if (ts.isJsxElement(n) || ts.isJsxFragment(n)) {
-      const kids = n.children.filter((c): c is ts.JsxElement => ts.isJsxElement(c) && c.openingElement.tagName.getText() === 'Button');
+      const kids = n.children.filter((c): c is ts.JsxElement => ts.isJsxElement(c) && isButtonTag(c));
       const seen = new Map<string, Spot>();
       for (const k of kids) {
         const s = buttonInfo(k, sf);

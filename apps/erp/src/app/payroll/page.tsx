@@ -18,6 +18,7 @@ import {
   runsFor,
   slipsFor,
 } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -457,9 +458,7 @@ export default async function PayrollPage({
                     </Select>
                   </label>
                   <Input name="notes" placeholder="Notes (optional)" className="min-w-0 flex-1 basis-48" />
-                  <Button type="submit" variant="primary">
-                    Post {pv.slips.length} {pv.slips.length === 1 ? 'payslip' : 'payslips'}
-                  </Button>
+                  <SubmitButton variant="primary">Post {pv.slips.length} {pv.slips.length === 1 ? 'payslip' : 'payslips'}</SubmitButton>
                 </div>
               </form>
             );
@@ -597,9 +596,9 @@ export default async function PayrollPage({
                           </Field>
                         </FormGrid>
                         <DialogActions>
-                          <Button type="submit" variant="primary">
+                          <SubmitButton variant="primary">
                             Save
-                          </Button>
+                          </SubmitButton>
                         </DialogActions>
                       </CheckedForm>
                     </FormModal>

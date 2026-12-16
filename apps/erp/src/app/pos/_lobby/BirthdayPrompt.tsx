@@ -10,12 +10,13 @@
 import { standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner, Dialog } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { acceptBirthdayAction, declineBirthdayAction, listBirthdaysAction, markBirthdayPlayedAction } from '../lobby/actions';
 import { BIRTHDAY_DECLINE_PRESETS, createBirthdayPoller, nextToAnswer, promptView, timeToEpoch, type BirthdayView, type PromptMode } from './birthday';
 import { createBirthdayPlayer } from './birthday-player';
 import { createBirthdayScheduler, type Scheduler, type SchedulerState } from './birthday-scheduler';
 import { BirthdaySongButton } from './BirthdaySongButton';
-import { LOBBY_NEEDS_INTERNET, LOBBY_POLL_MS } from './logic';
+import { LOBBY_POLL_MS } from './logic';
 import { useSheetOpen } from './sheet-open';
 
 // Plain literals: the touch-target census reads them.
@@ -109,7 +110,7 @@ export function BirthdayPrompt({ storeId, online }: { storeId: string | null; on
     setProblem(null);
   }, [currentId]);
 
-  const fail = (r: { error: string } | null) => setProblem(r ? r.error : LOBBY_NEEDS_INTERNET);
+  const fail = (r: { error: string }) => setProblem(r.error);
 
   const accept = async () => {
     if (!current) return;
@@ -118,12 +119,13 @@ export function BirthdayPrompt({ storeId, online }: { storeId: string | null; on
     setProblem(null);
     try {
       const r = await acceptBirthdayAction({ requestId: current.requestId, scheduledAt: new Date(at).toISOString() });
+      if (isNavigating(r)) return;
       if (!r.ok) return fail(r);
       setAnswered((a) => [...a, current.requestId]);
       scheduler.current?.accept({ requestId: current.requestId, scheduledAt: at });
       setNotice(when === 'now' ? 'Birthday song accepted. It plays now.' : `Birthday song accepted. It plays at ${time}.`);
-    } catch {
-      fail(null);
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
       void poller.poll();
@@ -136,11 +138,12 @@ export function BirthdayPrompt({ storeId, online }: { storeId: string | null; on
     setProblem(null);
     try {
       const r = await declineBirthdayAction({ requestId: current.requestId, reason });
+      if (isNavigating(r)) return;
       if (!r.ok) return fail(r);
       setAnswered((a) => [...a, current.requestId]);
       setDeclining(false);
-    } catch {
-      fail(null);
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
     } finally {
       setBusy(false);
       void poller.poll();

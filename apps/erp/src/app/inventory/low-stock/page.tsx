@@ -4,9 +4,10 @@ import { lowStockRepo, schema } from '@shareat/db';
 import { setThresholdAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_THRESHOLD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, Card, DataTable, EmptyState, Field, FlashBanner, HelpTip, Input, Toolbar } from '@/components/ui';
+import { Card, DataTable, EmptyState, Field, FlashBanner, HelpTip, Input, Toolbar } from '@/components/ui';
 import { LinkRowBar } from '../ui';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { NoMatches, SearchCount } from '@/components/SearchBox';
@@ -204,9 +205,9 @@ export default async function LowStockPage({ searchParams }: { searchParams: Pro
                         className="w-full max-w-24 tabular-nums"
                       />
                     </Field>
-                    <Button type="submit" variant="secondary" className="text-xs">
+                    <SubmitButton variant="secondary" className="text-xs">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                 ),
             },

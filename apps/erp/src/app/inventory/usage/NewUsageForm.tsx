@@ -8,6 +8,7 @@
  * starts with is created in ONE submission.
  */
 import { useState } from 'react';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Banner, Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 
 interface LocationOption {
@@ -190,9 +191,9 @@ export function NewUsageForm({
       </div>
 
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save draft
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </form>
   );
