@@ -37,13 +37,13 @@ async function render(detail: Partial<ReviewDayDetail>, ack: { sign: 'short' | '
   const { DayDetail } = await import('../src/app/channel-settlements/review/DayDetail');
   return renderToStaticMarkup(h(DayDetail, { detail: { ...base, ...detail }, access, loans: [], backHref: '/channel-settlements/review', filters: { platform: 'foodpanda' }, ack }));
 }
-/** How many text buttons carry this label (Approve and Book this charge keep their words: no round icon). */
+/** How many text buttons carry this label (Approve and Book keep their words: no round icon; the full name is in the title). */
 const count = (html: string, label: string): number => html.split(`>${label}<`).length - 1;
 
 describe('Approve on the day detail', () => {
   it('a waiting day with nothing stopping it and an allowed person has ONE Approve and book form, with the day id and the filters as hidden boxes [kills: no way to approve; a button that is a link; the filters lost]', async () => {
     const html = await render({});
-    expect(count(html, 'Approve and book')).toBe(1);
+    expect(count(html, 'Approve')).toBe(1);
     expect(html).toContain(`name="lineId" value="${LINE}"`);
     expect(html).toContain('name="platform" value="foodpanda"');
     expect(html).toContain('Approving puts this day&#x27;s payout on the books');
@@ -83,7 +83,7 @@ describe('Approve on the day detail', () => {
 describe('the reason question (a payout past tolerance)', () => {
   it('a SHORT payout: while the question is open ONLY the reason form shows (one Approve and book, no plain form), with the figure, a hidden confirmed figure and a reason box [kills: no way to give the reason; the confirmed figure missing; a plain Approve that just asks again; a wrong direction]', async () => {
     const html = await render({}, { sign: 'short', difference: '3000.00' });
-    expect(count(html, 'Approve and book')).toBe(1);
+    expect(count(html, 'Approve')).toBe(1);
     expect(count(html, 'Approving puts this day')).toBe(0);
     expect(html).toContain('name="confirmedDifference" value="3000.00"');
     expect(html).toMatch(/<textarea[^>]*name="reason"/);
@@ -127,7 +127,7 @@ describe('the reason question (a payout past tolerance)', () => {
 describe('the charges of an invoice and the carrier note', () => {
   it('a charge that can be booked has its own Book this charge form; a booked one has none and says Booked [kills: booking a booked charge; no way to book]', async () => {
     const open = await render({ invoiceCharges: [charge()] });
-    expect(count(open, 'Book this charge')).toBe(1);
+    expect(count(open, 'Book')).toBe(1);
     expect(open).toContain('name="otherLineId" value="00000000-0000-4000-8000-0000000000c1"');
     expect(open).toContain(`name="lineId" value="${LINE}"`);
     expect(open).toContain('Admin Adjustment Fee');

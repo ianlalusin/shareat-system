@@ -363,6 +363,7 @@ export default async function AssetDetailPage({
                 <ConfirmDestructive
                   tier="admin-pin"
                   label="Dispose this asset"
+                  shortLabel="Dispose"
                   consequence="Disposes of this asset and posts the disposal. An administrator must approve with their own PIN."
                 />
               </CheckedForm>

@@ -93,14 +93,14 @@ export default async function ConversationPage({ params, searchParams }: { param
               <form action={resolvePendingAction}>
                 <input type="hidden" name="conversationId" value={head.id} />
                 <input type="hidden" name="outcome" value="sent" />
-                <SubmitButton variant="secondary" icon={null} pendingLabel="Saving…">
-                  It reached Facebook
+                <SubmitButton title="It reached Facebook" aria-label="It reached Facebook" variant="secondary" icon={null} pendingLabel="Saving…">
+                  Reached
                 </SubmitButton>
               </form>
               <form action={resolvePendingAction}>
                 <input type="hidden" name="conversationId" value={head.id} />
                 <input type="hidden" name="outcome" value="not_sent" />
-                <ConfirmDestructive tier="confirm" quiet label="It did not reach Facebook" consequence="The reply is recorded as not sent, and you can send it again. If it did reach the customer, they will get it twice." />
+                <ConfirmDestructive tier="confirm" quiet label="It did not reach Facebook" shortLabel="Not reached" consequence="The reply is recorded as not sent, and you can send it again. If it did reach the customer, they will get it twice." />
               </form>
             </div>
           </div>

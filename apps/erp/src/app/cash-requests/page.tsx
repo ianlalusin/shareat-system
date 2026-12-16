@@ -58,7 +58,7 @@ export default async function CashRequestsPage({
             <strong>A request closes when the cash handed out is fully accounted for</strong>, not when
             someone marks it done.
           </>} actions={
-        <FormModal trigger="+ Ask for cash" title="Ask for cash" size="md"
+        <FormModal trigger="+ New request" triggerLabel="New request: ask for cash" title="Ask for cash" size="md"
           description="This records the ask only. No money moves until it is approved and handed over.">
           <CheckedForm rules={CASH_REQUEST_CREATE_RULES} action={createRequestAction} className="space-y-4">
             <FormGrid>

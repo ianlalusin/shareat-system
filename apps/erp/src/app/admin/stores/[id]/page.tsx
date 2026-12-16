@@ -421,8 +421,8 @@ export default async function StoreDetailPage({
                 <Banner tone="warning">{sp.needsConfirmation}</Banner>
                 <p className="text-neutral-600 dark:text-neutral-400">Reason: {one(posTypedFields.reason)}</p>
                 <div className="flex flex-wrap items-center gap-4">
-                  <SubmitButton variant="primary" pendingLabel="Switching…" icon={null}>
-                    Confirm and switch
+                  <SubmitButton title="Confirm and switch" aria-label="Confirm and switch" variant="primary" pendingLabel="Switching…" icon={null}>
+                    Confirm
                   </SubmitButton>
                   <Link href={`/admin/stores/${id}`} className={ACTION_LINK}>
                     Cancel
@@ -470,6 +470,7 @@ export default async function StoreDetailPage({
           <ConfirmDestructive
             tier="retype"
             label="Close this store"
+            shortLabel="Close store"
             showLabel
             consequence="Closes this store. Nothing is deleted, but it stops trading until someone reopens it."
             expectedName={store.name}

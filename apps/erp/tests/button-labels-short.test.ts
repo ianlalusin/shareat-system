@@ -18,30 +18,6 @@ import { describe, expect, it } from 'vitest';
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 
 const LONG: Readonly<Record<string, number>> = {
-  'admin/access-defaults/page.tsx': 1,
-  'admin/permissions/PersonTable.tsx': 1,
-  'admin/pos-tablets/TablesSection.tsx': 1,
-  'admin/pos-tablets/TillsSection.tsx': 2,
-  'admin/stores/[id]/page.tsx': 2,
-  'admin/users/[personId]/page.tsx': 1,
-  'ap/invoices/[id]/page.tsx': 1,
-  'attendance/[dayId]/page.tsx': 1,
-  'cash-requests/[id]/page.tsx': 2,
-  'cash-requests/page.tsx': 1,
-  'channel-settlements/review/DayDetail.tsx': 5,
-  'channel-settlements/upload/UploadForm.tsx': 1,
-  'clock/FaceEnrol.tsx': 1,
-  'copy-from-store/CopyFromStoreDialog.tsx': 2,
-  'customers/[customerId]/page.tsx': 1,
-  'customers/price-lists/page.tsx': 2,
-  'dev/form-grid/page.tsx': 1,
-  'expenses/recurring/page.tsx': 1,
-  'findings/page.tsx': 2,
-  'fixed-assets/[id]/page.tsx': 1,
-  'franchise/LookForms.tsx': 2,
-  'inbox/[id]/page.tsx': 2,
-  'inventory/counts/[id]/page.tsx': 2,
-  'inventory/locations/page.tsx': 1,
   'inventory/production/[id]/page.tsx': 2,
   'inventory/production/page.tsx': 1,
   'inventory/production/slicer-pay/page.tsx': 1,
@@ -58,7 +34,7 @@ const LONG: Readonly<Record<string, number>> = {
   'menu/flavours/page.tsx': 1,
   'menu/items/[id]/page.tsx': 3,
   'menu/page.tsx': 1,
-  'menu/prices/page.tsx': 3,
+  'menu/prices/page.tsx': 1,
   'money-accounts/page.tsx': 2,
   'money-transfers/page.tsx': 2,
   'opening-balances/balance-sheet/page.tsx': 5,
@@ -91,7 +67,8 @@ const LONG: Readonly<Record<string, number>> = {
 };
 
 const CHILDREN = /<(Button|SubmitButton)\b[^>]*>\s*([^<{}\n][^<{}]*?)\s*<\/\1>/gs;
-const LABEL = /<(ConfirmDestructive|SubmitButton)\b[^>]*?\blabel="([^"]+)"/gs;
+// `(?<![-\w])` so aria-label="..." is not read as label="..."; a ConfirmDestructive that sets `shortLabel` keeps its long `label` for the hover title and confirm step.
+const LABEL = /<(ConfirmDestructive|SubmitButton)\b[^>]*?(?<![-\w])label="([^"]+)"/gs;
 const TRIGGER = /\btrigger="([^"]+)"/g;
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -109,6 +86,7 @@ function countLong(src: string): number {
   let n = 0;
   for (const [rx, g] of [[CHILDREN, 2], [LABEL, 2], [TRIGGER, 1]] as const) {
     for (const m of src.matchAll(rx)) {
+      if (rx === LABEL && m[1] === 'ConfirmDestructive' && src.slice(m.index, src.indexOf('/>', m.index)).includes('shortLabel=')) continue;
       const words = m[g]!.replace(/&\w+;/g, ' ').trim().replace(/^\+/, '').trim().split(/\s+/);
       if (words.length > 2) n += 1;
     }
@@ -130,6 +108,6 @@ describe('buttons are one or two words (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are reworded)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(116);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(77);
   });
 });

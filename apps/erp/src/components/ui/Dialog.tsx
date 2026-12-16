@@ -153,6 +153,7 @@ export function FormModal({
         variant={triggerVariant}
         className={triggerClassName}
         aria-label={triggerLabel}
+        title={triggerLabel}
         {...(triggerIcon !== undefined ? { icon: triggerIcon } : {})}
         {...triggerAttrs}
         aria-haspopup="dialog"

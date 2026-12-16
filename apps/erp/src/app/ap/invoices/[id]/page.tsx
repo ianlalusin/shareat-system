@@ -463,8 +463,8 @@ return (
           <RuleCheck id="ap.verify.supplierActive" facts={verifyFacts?.supplier} />
           <RuleCheck id="ap.verify.receiptPhoto" facts={verifyFacts?.receipt} />
           <RuleCheck id="ap.verify.draftsWouldPost" facts={verifyFacts?.drafts} />
-          <SubmitButton variant="primary">
-            Verify &mdash; all four must be checked
+          <SubmitButton title="Verify: all four checks must be done" aria-label="Verify: all four checks must be done" variant="primary">
+            Verify
           </SubmitButton>
         </CheckedForm>
       )}
