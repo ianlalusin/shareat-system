@@ -13,7 +13,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ConfirmDestructive } from '../src/components/ui/ConfirmDestructive';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'app');
 
@@ -146,5 +149,46 @@ describe('non-literal buttons stay short (allowlist, ceiling per file)', () => {
       if (n > (DYN_LONG[rel] ?? 0)) over[rel] = `${n} > ${DYN_LONG[rel] ?? 0}`;
     }
     expect(over).toEqual({});
+  });
+});
+
+/** The guards above must themselves catch what they claim to (2 bad + 2 good samples each, like the T-737 pager guard). */
+describe('self-test: label-in-name check', () => {
+  it('flags a name that drops or reorders the face', () => {
+    expect(nameProblems('<Button aria-label="Remove the row">Delete</Button>')).toHaveLength(1);
+    expect(nameProblems('<ConfirmDestructive shortLabel="Void" label="Cancel void settlement" />')).toHaveLength(1);
+  });
+  it('passes a name that starts with the face', () => {
+    expect(nameProblems('<Button aria-label="Void settlement">Void</Button>')).toEqual([]);
+    expect(nameProblems('<ConfirmDestructive shortLabel="Void" label="Void settlement" />')).toEqual([]);
+  });
+});
+
+describe('self-test: long expression button check', () => {
+  it('counts a branch of three or more words', () => {
+    expect(countDynamic("<Button>{busy ? 'Saving…' : 'Check the numbers'}</Button>")).toBe(1);
+    expect(countDynamic('<SubmitButton>{`Post ${n} payslips now`}</SubmitButton>')).toBe(1);
+  });
+  it('ignores short branches and plain variables', () => {
+    expect(countDynamic("<Button>{busy ? 'Saving…' : 'Save'}</Button>")).toBe(0);
+    expect(countDynamic('<Button>{label}</Button>')).toBe(0);
+  });
+});
+
+/** A red destructive trigger must say its action in words: a lone round icon (`aria-label` only) tells staff nothing. */
+describe('a danger ConfirmDestructive trigger shows words, never a bare icon', () => {
+  const html = (p: Record<string, unknown>) =>
+    renderToStaticMarkup(createElement(ConfirmDestructive, { consequence: 'x', ...p } as never));
+  it('renders its short label as visible text, not as a round icon button', () => {
+    for (const tier of ['confirm', 'admin-pin'] as const) {
+      const out = html({ tier, label: 'Remove access', shortLabel: 'Remove' });
+      expect(out).toContain('>Remove<');
+      expect(out, 'a round icon-only button').not.toContain('erp-icon-btn');
+    }
+  });
+  it('renders the label itself when there is no short label', () => {
+    const out = html({ tier: 'admin-pin', label: 'Delete member' });
+    expect(out).toContain('Delete member');
+    expect(out, 'a round icon-only button').not.toContain('erp-icon-btn');
   });
 });
