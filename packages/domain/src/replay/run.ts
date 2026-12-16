@@ -368,7 +368,7 @@ async function runOrgKind(ports: ReplayPorts, actor: Actor, runId: string, kind:
 async function judgeOrg(ports: ReplayPorts, actor: Actor, runId: string, kind: OrgReplayKind, doc: V1Doc, counts: ReplayCounts): Promise<void> {
   const { orgId } = actor;
   const hash = v1ContentHash(doc.data);
-  const facts = { runId, storeId: null, businessDate: null, v1Hash: hash, v1Amount: kind.v1Amount(doc) };
+  const facts = { runId, storeId: null, businessDate: null, v1Hash: hash, v1Amount: kind.v1Amount(doc), v1Checks: null };
   const existing = await ports.inTx(orgId, (tx) => ports.repo.getLink(tx, orgId, kind.kind, doc.path));
 
   if (existing?.state === 'landed') {
