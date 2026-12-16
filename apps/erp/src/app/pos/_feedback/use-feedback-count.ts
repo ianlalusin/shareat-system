@@ -19,8 +19,8 @@ export function useFeedbackCount({ enabled, storeId }: { enabled: boolean; store
       try {
         const r = await feedbackAlertCountAction({ storeId });
         if (live && r.ok) setCount(r.count);
-      } catch {
-        /* keep the last number */
+      } catch (err) {
+        console.error('[feedback count read failed]', err); // keep the last number; the badge must not shout
       }
     };
     void poll();

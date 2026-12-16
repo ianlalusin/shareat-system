@@ -4,8 +4,9 @@ import { menuRepo } from '@shareat/db';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_REQUEST_REJECT_RULES, MENU_REQUEST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -127,9 +128,9 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary" name={showAnyway ? 'confirmed' : undefined} value={showAnyway ? confirmTokenFor(one('name')) : undefined}>
+                <SubmitButton variant="primary" name={showAnyway ? 'confirmed' : undefined} value={showAnyway ? confirmTokenFor(one('name')) : undefined}>
                   {showAnyway ? 'Send request anyway' : 'Request item'}
-                </Button>
+                </SubmitButton>
               </DialogActions>
               </CheckedForm>
             </FormModal>
@@ -182,9 +183,9 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                         </Select>
                       </Field>
                     )}
-                    <Button type="submit" name="id" value={q.id} variant="primary">
+                    <SubmitButton variant="primary" name="id" value={q.id}>
                       Approve
-                    </Button>
+                    </SubmitButton>
                   </form>
                   <form action={markItemRequestDuplicateAction} className="space-y-2">
                     <Field label="Already on the menu as" className="text-sm">
@@ -197,18 +198,18 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                         ))}
                       </Select>
                     </Field>
-                    <Button type="submit" name="id" value={q.id} variant="secondary">
+                    <SubmitButton variant="secondary" name="id" value={q.id}>
                       Mark duplicate
-                    </Button>
+                    </SubmitButton>
                   </form>
                   <CheckedForm rules={MENU_REQUEST_REJECT_RULES} action={rejectItemRequestAction} className="space-y-2">
                     <input type="hidden" name="id" value={q.id} />
                     <Field label="Reason" className="text-sm" rule={MENU_REQUEST_REJECT_RULES.note}>
                       <Input {...nativeAttrs(MENU_REQUEST_REJECT_RULES.note)} className="w-full" />
                     </Field>
-                    <Button type="submit" variant="danger">
+                    <SubmitButton variant="danger">
                       Reject
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                         </div>
                       </Td>
@@ -255,9 +256,9 @@ export default async function MenuRequestsPage({ searchParams }: { searchParams:
                     {r.status === 'open' && (
                       <form action={withdrawItemRequestAction}>
                         <input type="hidden" name="id" value={r.id} />
-                        <Button type="submit" variant="ghost">
+                        <SubmitButton variant="ghost">
                           Withdraw
-                        </Button>
+                        </SubmitButton>
                       </form>
                     )}
                   </Td>

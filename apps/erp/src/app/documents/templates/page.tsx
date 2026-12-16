@@ -6,10 +6,11 @@ import { withOrgPrincipal } from '../lib';
 import { typedFor } from '../../../lib/keep-typing';
 import { DOCUMENT_KIND_EDIT } from './typed-forms';
 import { createKindAction, renameKindAction, retireTemplateAction, setKindStatusAction } from './actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { DOCUMENT_KIND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm, EditableRecord } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, EmptyState, Field, FlashBanner, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, EmptyState, Field, FlashBanner, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
 
 export const metadata = { title: 'Document templates — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -136,9 +137,9 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
                         consequence="It is not offered for new templates. Documents already issued keep the name they were issued with. You can bring it back later."
                       />
                     ) : (
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Restore
-                      </Button>
+                      </SubmitButton>
                     )}
                   </form>
                 }
@@ -154,9 +155,9 @@ export default async function DocumentTemplatesPage({ searchParams }: { searchPa
           <Field label="A new kind" rule={DOCUMENT_KIND_RULES.name}>
             <Input {...nativeAttrs(DOCUMENT_KIND_RULES.name)} placeholder="Warning letter" className="w-full" />
           </Field>
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Save
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       </section>
 
@@ -194,7 +195,7 @@ function TemplateRows({ template, versions }: { template: TemplateListItem; vers
             <RowAction>
               <form action={retireTemplateAction}>
                 <input type="hidden" name="templateId" value={template.id} />
-                <Button type="submit">Retire</Button>
+                <SubmitButton variant="secondary">Retire</SubmitButton>
               </form>
             </RowAction>
           </div>

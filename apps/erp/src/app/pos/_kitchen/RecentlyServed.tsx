@@ -6,12 +6,12 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { standLabel } from '@shareat/domain/pos/stand-label';
 import { recentlyServedAction, type ServedTicket } from '../kitchen/actions';
 
 const REFRESH_MS = 10_000;
 export const SERVED_BY_MISTAKE = 'Served by mistake? Ask the cashier to void the item.';
-const NO_CONNECTION = 'That did not save. Check the internet and try again.';
 
 /** "12:05" in the browser's own time, or "" for a date that does not parse. */
 export const servedClock = (iso: string): string => {
@@ -29,12 +29,13 @@ export function RecentlyServed({ storeId, stationId = null }: { storeId: string;
   const load = useCallback(async () => {
     try {
       const r = await recentlyServedAction({ storeId });
+      if (isNavigating(r)) return;
       if (r.ok) {
         setRows(r.tickets);
         setProblem(null);
       } else setProblem(r.error);
-    } catch {
-      setProblem(NO_CONNECTION);
+    } catch (err) {
+      setProblem(actionFailureSentence(err));
     }
   }, [storeId]);
   useEffect(() => {

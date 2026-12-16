@@ -5,11 +5,12 @@ import { recordInScope } from '../../../../lib/store-scope';
 import { deleteUsageDraftAction, postUsageAction, voidUsageAction } from '../actions';
 import { usageRecordDetail } from '../lib';
 import { wastageReasonLabel } from '@shareat/domain';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDateTime, formatBusinessDayLong } from '@shareat/core/datetime';
-import { Button, ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, statusLabel } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { INVENTORY_USAGE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -112,9 +113,9 @@ export default async function UsageRecordPage({
             </p>
           </div>
           <ReasonField kept={sp.reason ?? ''} />
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Post
-          </Button>
+          </SubmitButton>
         </form>
       )}
 
@@ -122,9 +123,9 @@ export default async function UsageRecordPage({
         <form action={deleteUsageDraftAction} className="flex items-center gap-2">
           <input type="hidden" name="recordId" value={record.id} />
           <input type="hidden" name="storeId" value={record.storeId} />
-          <Button type="submit" variant="danger">
+          <SubmitButton variant="danger">
             Delete usage draft
-          </Button>
+          </SubmitButton>
           <span className="text-xs text-neutral-500">Deletes this draft. Nothing was posted.</span>
         </form>
       )}

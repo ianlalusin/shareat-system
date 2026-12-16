@@ -1,5 +1,6 @@
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField, Table, Td, Th } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import type { typedFor } from '@/lib/keep-typing';
@@ -48,9 +49,9 @@ export function BannersSection({ storeId, banners, typedOf }: { storeId: string;
             <input type="hidden" name="storeId" value={storeId} />
             <BannerFields storeId={storeId} />
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </form>
         </FormModal>

@@ -1,5 +1,6 @@
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { PAYROLL_BRACKET_SET_RULES, PAYROLL_MIN_WAGE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { requirePageAccess } from '../../../lib/page-access';
 import { withFlash } from '../../../lib/flash';
@@ -19,7 +20,7 @@ import { EMPLOYER_NO_HINT, rateSummary } from './rate-fields';
 import { StatutoryRateForm } from './StatutoryRateForm';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, CardGrid, DialogActions, Field, FlashBanner, FormGrid, FormModal, FormSection, HelpTip, Input, Select } from '@/components/ui';
+import { Badge, CardGrid, DialogActions, Field, FlashBanner, FormGrid, FormModal, FormSection, HelpTip, Input, Select } from '@/components/ui';
 
 export const metadata = { title: 'Payroll rates — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -89,15 +90,15 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <Badge tone="warning" label="Not yet approved" />
                     <form action={confirmStatutoryRateAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Approve
-                      </Button>
+                      </SubmitButton>
                     </form>
                     <form action={discardStatutoryRateAction}>
                       <input type="hidden" name="id" value={r.id} />
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Discard
-                      </Button>
+                      </SubmitButton>
                     </form>
                   </>
                 )}
@@ -135,9 +136,9 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -161,16 +162,16 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <form action={confirmWithholdingBracketSetAction}>
                       <input type="hidden" name="frequency" value={b.frequency} />
                       <input type="hidden" name="effectiveFrom" value={b.effectiveFrom} />
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Approve
-                      </Button>
+                      </SubmitButton>
                     </form>
                     <form action={discardWithholdingBracketSetAction}>
                       <input type="hidden" name="frequency" value={b.frequency} />
                       <input type="hidden" name="effectiveFrom" value={b.effectiveFrom} />
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Discard
-                      </Button>
+                      </SubmitButton>
                     </form>
                   </>
                 )}
@@ -212,9 +213,9 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -237,15 +238,15 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                     <Badge tone="warning" label="Not yet approved" />
                     <form action={confirmMinimumWageAction}>
                       <input type="hidden" name="id" value={m.id} />
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Approve
-                      </Button>
+                      </SubmitButton>
                     </form>
                     <form action={discardMinimumWageAction}>
                       <input type="hidden" name="id" value={m.id} />
-                      <Button type="submit" variant="secondary" icon={null}>
+                      <SubmitButton variant="secondary" icon={null}>
                         Discard
-                      </Button>
+                      </SubmitButton>
                     </form>
                   </>
                 )}
@@ -289,9 +290,9 @@ export default async function PayrollRatesPage({ searchParams }: { searchParams:
                   <Field label="Due day (1-31)" width="code">
                     <Input name="dueDay" inputMode="numeric" defaultValue={row ? String(row.dueDay) : ''} className="w-full" />
                   </Field>
-                  <Button type="submit" variant="secondary">
+                  <SubmitButton variant="secondary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </form>
               </li>
             );

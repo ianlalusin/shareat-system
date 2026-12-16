@@ -20,19 +20,24 @@
 import { useFormStatus } from 'react-dom';
 import { useContext, type ReactNode } from 'react';
 import { CheckContext } from '@/components/forms/context';
-import { Button } from '@/components/ui';
+import { Button } from '@/components/ui/Button';
 import type { ButtonVariant } from '@/components/ui/Button';
 import { actionIconFor } from '@/components/ui/action-icons';
 import { submitButtonState } from './submit-button-state';
 
 export interface SubmitButtonProps {
-  readonly children: string;
+  /** Words: a string, or strings and values side by side (`Pay {name}`). The pending label replaces them while the action runs. */
+  readonly children: ReactNode;
   readonly pendingLabel?: string;
   readonly className?: string;
   readonly disabled?: boolean;
   /** `primary` by default. A Save repeated on one view (one per row or per category) is `secondary`:
    *  ADR-013 allows one brand-red primary per view. */
-  readonly variant?: Extract<ButtonVariant, 'primary' | 'secondary'>;
+  readonly variant?: ButtonVariant;
+  /** Passed to the button as-is: a form with two submit buttons tells them apart by `name`/`value`; an icon-only one needs its `aria-label`. */
+  readonly name?: string | undefined;
+  readonly value?: string | undefined;
+  readonly 'aria-label'?: string | undefined;
   /** `null` keeps the words instead of the round icon the words would pick (T-511 S6d: "Post settlement" stays text). */
   readonly icon?: null;
 }
@@ -56,19 +61,24 @@ function Spinner(): ReactNode {
   );
 }
 
-export function SubmitButton({ children, pendingLabel, className, disabled, variant = 'primary', icon }: SubmitButtonProps) {
+export function SubmitButton({ children, pendingLabel, className, disabled, variant = 'primary', icon, name, value, 'aria-label': ariaLabel }: SubmitButtonProps) {
   const { pending } = useFormStatus();
   // T-440: inside a checked form, a failing rule makes Save truly `disabled`. It must be read here, not set imperatively:
   // this button re-renders when `pending` ends and would otherwise undo an imperative change. No provider = unchanged.
   const blocked = useContext(CheckContext)?.blocked === true;
-  const state = submitButtonState({ pending, label: children, pendingLabel });
-  const resolvedIcon = icon === null ? null : actionIconFor(children);
+  const words = Array.isArray(children) ? children.filter((c) => typeof c === 'string' || typeof c === 'number').join('') : typeof children === 'string' ? children : '';
+  const state = submitButtonState({ pending, label: words, pendingLabel });
+  const shown = pending ? state.label : children;
+  const resolvedIcon = icon === null ? null : actionIconFor(words);
 
   return (
     <Button
       type="submit"
       variant={variant}
       className={className}
+      name={name}
+      value={value}
+      aria-label={ariaLabel}
       disabled={state.disabled || disabled || blocked}
       data-check-aware="true"
       aria-busy={state.ariaBusy ? 'true' : undefined}
@@ -76,10 +86,10 @@ export function SubmitButton({ children, pendingLabel, className, disabled, vari
       icon={resolvedIcon}
       busyIcon={pending ? <Spinner /> : undefined}
     >
-      {resolvedIcon ? state.label : (
+      {resolvedIcon ? shown : (
         <>
           {pending ? <Spinner /> : null}
-          {state.label}
+          {shown}
         </>
       )}
     </Button>

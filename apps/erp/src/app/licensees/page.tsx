@@ -3,9 +3,10 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn } from '@/components/ui';
+import { Badge, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, Input, Select, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { prepareFeeAction, setBillingDayAction, setRateAction, voidFeeAction } from './actions';
@@ -137,9 +138,9 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
                   </Select>
                 </Field>
               </FormGrid>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save percentage
-              </Button>
+              </SubmitButton>
             </form>
 
             <DataTable label={`Percentage history, ${agreement.customerName}`} columns={rateColumns} rows={rates} rowKey={(r) => r.id} emptyWords="No percentage set yet." noun="percentages" pagePrefix={`rt${agreement.id.slice(0, 4)}`} />
@@ -157,9 +158,9 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
                   </Select>
                 </Field>
               </FormGrid>
-              <Button type="submit" variant="secondary" icon={null}>
+              <SubmitButton variant="secondary" icon={null}>
                 Save billing day
-              </Button>
+              </SubmitButton>
             </form>
 
             <form action={prepareFeeAction} className="space-y-4">
@@ -176,9 +177,9 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
                   </Select>
                 </Field>
               </FormGrid>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Prepare the fee
-              </Button>
+              </SubmitButton>
             </form>
 
             <DataTable label={`Monthly fees, ${agreement.customerName}`} columns={invoiceColumns} rows={invoices} rowKey={(r) => r.id} emptyWords="No fee prepared yet." noun="fees" pagePrefix={`fe${agreement.id.slice(0, 4)}`} />

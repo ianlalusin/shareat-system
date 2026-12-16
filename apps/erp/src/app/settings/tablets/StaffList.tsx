@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { STAFF_PIN_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, DialogActions, Field, FormModal, Input } from '@/components/ui';
+import { Badge, DialogActions, Field, FormModal, Input } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { issuePinAction } from '../../staff/actions';
 import { clearLockAction } from '../../admin/pos-tablets/actions';
@@ -58,9 +59,9 @@ function StaffRow({ s, storeId, canClear, viewerId }: { s: StaffRowView; storeId
                 <Input {...nativeAttrs(STAFF_PIN_RULES.pin)} placeholder="000000" className="font-mono" />
               </Field>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Issue PIN
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -74,9 +75,9 @@ function StaffRow({ s, storeId, canClear, viewerId }: { s: StaffRowView; storeId
           <form action={clearLockAction}>
             <input type="hidden" name="personId" value={s.personId} />
             <input type="hidden" name="storeId" value={storeId} />
-            <Button type="submit" variant="primary" className="min-h-11">
+            <SubmitButton variant="primary" className="min-h-11">
               Clear the lock
-            </Button>
+            </SubmitButton>
           </form>
         ) : null}
       </div>

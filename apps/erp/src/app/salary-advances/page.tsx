@@ -5,9 +5,10 @@ import { ZERO, compare, formatMoney } from '@shareat/core/money';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Button, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, Select, type DataColumn } from '@/components/ui';
+import { Badge, Banner, Checkbox, ConfirmDestructive, DataTable, Field, FlashBanner, FormGrid, FormModal, Input, Select, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
 import { SALARY_ADVANCE_POLICY_RULES, SALARY_ADVANCE_RECORD_RULES, SALARY_ADVANCE_REPAY_RULES, SALARY_ADVANCE_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
@@ -139,9 +140,9 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
           <p className="text-xs text-muted">
             {limitWords.length > 0 ? `Store limits: ${limitWords.join('; ')}.` : 'No limit set for this store.'} You cannot record an advance for yourself.
           </p>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Record advance
-          </Button>
+          </SubmitButton>
         </CheckedForm>
       )}
 
@@ -179,9 +180,9 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
                   </Select>
                 </Field>
               </FormGrid>
-              <Button type="submit" variant="secondary" icon={null}>
+              <SubmitButton variant="secondary" icon={null}>
                 Record repayment
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           )}
         </section>
@@ -212,9 +213,9 @@ export default async function SalaryAdvancesPage({ searchParams }: { searchParam
                   </div>
                   <p className="text-xs text-muted">Tick none for any day.</p>
                 </fieldset>
-                <Button type="submit" variant="secondary" icon={null}>
+                <SubmitButton variant="secondary" icon={null}>
                   Save limits
-                </Button>
+                </SubmitButton>
               </CheckedForm>
             </FormModal>
           </div>

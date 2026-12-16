@@ -10,6 +10,7 @@
  *  - Nothing here returns a secret to a caller. The screen shows "set / not set"; the only code that opens a ciphertext is `openChannelSecrets`, inside this folder.
  */
 import { randomUUID } from 'node:crypto';
+import { logger } from '@shareat/core/logger';
 import { authorize, type Actor } from '@shareat/auth';
 import { auditLogRepo, socialRepo, type Tx } from '@shareat/db';
 import { decryptSecret, encryptSecret } from '@shareat/ai';
@@ -233,26 +234,29 @@ export async function openChannelSecrets(
 
 /**
  * The webhook's secrets for a set of channels, read in ONE transaction and opened in memory (the webhook used to open one transaction per connected page). A channel whose
- * ciphertext cannot be opened is simply absent from the result.
+ * ciphertext cannot be opened is absent from `secrets` and listed in `unreadable` (T-663 R8, DEF-973): it used to vanish silently, so Meta's deliveries to that page were refused
+ * as a bad signature with nothing in any log or on the settings screen. The warn line carries the channel id only, never an org, a ciphertext or a secret.
  */
 export async function openWebhookSecrets(
   rows: readonly { orgId: string; channelId: string }[],
   deps: HubDeps & { readonly readSecrets?: typeof socialRepo.webhookSecrets } = {},
-): Promise<Map<string, { appSecret: string; verifyToken: string }>> {
-  const out = new Map<string, { appSecret: string; verifyToken: string }>();
-  if (rows.length === 0) return out;
+): Promise<{ secrets: Map<string, { appSecret: string; verifyToken: string }>; unreadable: string[] }> {
+  const secrets = new Map<string, { appSecret: string; verifyToken: string }>();
+  const unreadable: string[] = [];
+  if (rows.length === 0) return { secrets, unreadable };
   const master = requireMasterKey(deps);
   for (const r of await (deps.readSecrets ?? socialRepo.webhookSecrets)(rows)) {
     try {
-      out.set(r.channelId, {
+      secrets.set(r.channelId, {
         appSecret: decryptSecret(r.appSecretEnc, master, secretContext(r.orgId, r.channelId, 'app_secret')),
         verifyToken: decryptSecret(r.verifyTokenEnc, master, secretContext(r.orgId, r.channelId, 'verify_token')),
       });
     } catch {
-      // a ciphertext that cannot be opened: that page cannot verify anything
+      unreadable.push(r.channelId);
+      logger.warn({ channelId: r.channelId }, 'social: channel secret unreadable');
     }
   }
-  return out;
+  return { secrets, unreadable };
 }
 
 /** Whether the server can encrypt and open channel secrets (the same master key as the AI hub). The screen warns when it is not. */

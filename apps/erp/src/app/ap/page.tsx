@@ -1,3 +1,4 @@
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -6,7 +7,7 @@ import { recordInvoiceAction } from './actions';
 import { apStoreIds, listSuppliersWithPosition, listInvoicesWithStanding, standingPills, listStores, peso, today } from './lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, Field, FieldGroup, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
+import { Badge, Field, FieldGroup, FlashBanner, FormGrid, FormModal, FormSection, Input, LinkRow, NumTd, RowLink, Select, Table, Td, Th, DialogActions } from '@/components/ui';
 import { CheckedForm, RuleCheck } from '@/components/forms';
 import { buildSupplierFacts } from '@shareat/domain/business-rules';
 import { InvoiceNumberCheck } from './InvoiceNumberCheck';
@@ -162,7 +163,7 @@ export default async function ApPage({ searchParams }: { searchParams: Promise<S
                 </FormSection>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">Log invoice</Button>
+                <SubmitButton variant="primary">Log invoice</SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>

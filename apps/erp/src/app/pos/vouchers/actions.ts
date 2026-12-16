@@ -8,7 +8,7 @@
  */
 import { redeemVoucher } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
-import { errorMessage } from '@/lib/constraint-messages';
+import { actionErrorMessage } from '@/lib/constraint-messages';
 import { tabletPairing } from '@/lib/pos-api';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
@@ -19,9 +19,9 @@ export type RedeemVoucherResult = { ok: true; lineName: string } | { ok: false; 
 
 export async function redeemVoucherAction(input: { storeId: string; sessionId: string; code: string }): Promise<RedeemVoucherResult> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const pairing = await tabletPairing();
     const pairingId = pairing && pairing.orgId === actor.orgId && pairing.storeId.toLowerCase() === store.storeId ? pairing.pairingId : null;
     const r = await withOrgPrincipal(actor.orgId, (tx) =>
@@ -34,6 +34,6 @@ export async function redeemVoucherAction(input: { storeId: string; sessionId: s
     );
     return { ok: true, lineName: r.lineName };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, 'redeemVoucherAction') };
   }
 }

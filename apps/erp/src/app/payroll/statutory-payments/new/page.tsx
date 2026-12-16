@@ -9,6 +9,7 @@ import { recordStatutoryPaymentAction } from '../actions';
 import { STATUTORY_PAYMENT_RECORD } from '../typed-forms';
 import { typedFor } from '@/lib/keep-typing';
 import { AGENCIES, agencyLabel, isAgency, monthWords, monthsFor, payFromAccountsFor, storeNamesFor, type StatutoryAgency } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { ClosedMonthOverride } from '@/components/ClosedMonthOverride';
 import { CheckedForm } from '@/components/forms';
 import { Page } from '@/components/shell/Page';
@@ -187,9 +188,9 @@ export default async function NewStatutoryPaymentPage({ searchParams }: { search
             />}
 
           <div className="flex flex-wrap items-center gap-4">
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Record payment
-            </Button>
+            </SubmitButton>
             <Link href="/payroll/statutory-payments" className={NAV_LINK}>
               Cancel
             </Link>

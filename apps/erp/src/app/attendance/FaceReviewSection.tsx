@@ -1,6 +1,7 @@
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import type { FaceReviewItem } from '@shareat/domain';
-import { Badge, Button, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Badge, Select } from '@/components/ui';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { approveFacePunchAction, rejectFacePunchAction } from './face-review-actions';
 import { REJECT_REASONS } from './face-review-reasons';
@@ -51,9 +52,9 @@ function Row({ item, storeId }: { item: FaceReviewItem; storeId: string }) {
               <form action={approveFacePunchAction}>
                 <input type="hidden" name="punchFaceId" value={item.id} />
                 <input type="hidden" name="storeId" value={storeId} />
-                <Button type="submit" variant="primary" icon={null} className="min-h-11">
+                <SubmitButton variant="primary" icon={null} className="min-h-11">
                   Approve
-                </Button>
+                </SubmitButton>
               </form>
             )}
             {item.outcome !== 'rejected' && (
@@ -70,9 +71,9 @@ function Row({ item, storeId }: { item: FaceReviewItem; storeId: string }) {
                     ))}
                   </Select>
                 </label>
-                <Button type="submit" variant="secondary" icon={null} className="min-h-11">
+                <SubmitButton variant="secondary" icon={null} className="min-h-11">
                   Reject
-                </Button>
+                </SubmitButton>
               </form>
             )}
           </div>

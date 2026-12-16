@@ -5,6 +5,7 @@
  * Cancel and Save. The body is a form, so Enter in a field saves. The caller owns the save; a refusal comes back as `error` and shows beside the buttons.
  */
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { Button } from './Button';
 import { Dialog, type DialogSize } from './Dialog';
 
@@ -34,8 +35,8 @@ export function EditDialog({ open, onClose, title, description, attention = [], 
     setThrown(null);
     try {
       await onSave();
-    } catch {
-      setThrown('That did not save. Try again.');
+    } catch (err) {
+      setThrown(actionFailureSentence(err));
     } finally {
       inFlight.current = false;
     }

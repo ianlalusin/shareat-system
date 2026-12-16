@@ -15,6 +15,7 @@
  * The browser never decides anything: no flag leaves this component except the typed text.
  */
 import { useState, type ReactNode } from 'react';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Button } from './Button';
 import { Input } from './Input';
 import { retypeMatches } from '@/lib/retype';
@@ -91,9 +92,10 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
         <Button type="button" variant="ghost" icon={null} onClick={() => setOpen(false)}>
           Cancel
         </Button>
-        <Button type="submit" variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready}>
+        {/* T-663 R9: the confirming press disables itself and says it is working until the action answers. */}
+        <SubmitButton variant={tier === 'confirm' && quiet ? 'primary' : 'danger'} icon={null} disabled={!ready} pendingLabel="Working…">
           {label}
-        </Button>
+        </SubmitButton>
       </div>
     </div>
   );

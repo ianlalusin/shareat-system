@@ -33,7 +33,7 @@ import { CASH_POLICY_EDIT } from './typed-forms';
 import { splitDays } from './split-days';
 import { CheckedForm, EditableRecord, FieldCheck } from '@/components/forms';
 import { CASH_POLICY_RULES, REMITTANCE_RECORD_RULES, REMITTANCE_REVERSE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
-import { AttentionDisclosure, Badge, Button, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn } from '@/components/ui';
+import { AttentionDisclosure, Badge, ConfirmDestructive, DataTable, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions, type DataColumn } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export const metadata = { title: 'Remittance — Shareat System' };
@@ -288,9 +288,9 @@ export default async function RemittancePage({
                     <Input name="reason" className="w-full" />
                   </label>
                   </FormGrid>
-                  <Button type="submit" name="action" value="charge" className="text-xs">
+                  <SubmitButton variant="secondary" className="text-xs" name="action" value="charge">
                     Charge
-                  </Button>
+                  </SubmitButton>
                 </>
               ) : (
                 <>
@@ -318,9 +318,9 @@ export default async function RemittancePage({
                     <Input name="reason" className="w-full" />
                   </label>
                   </FormGrid>
-                  <Button type="submit" name="action" value="recognise_income" className="text-xs">
+                  <SubmitButton variant="secondary" className="text-xs" name="action" value="recognise_income">
                     Recognise as other income
-                  </Button>
+                  </SubmitButton>
                 </>
               )}
             </form>

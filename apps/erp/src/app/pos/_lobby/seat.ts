@@ -7,7 +7,8 @@
 import type { NewPosEvent } from '@/lib/pos-device';
 import { asStoreMenu, isOptionChoiceValid, storeAnswer, whenOf, type MenuLike, type Variant } from '../_orders/menu-filter';
 import type { CartLine } from '../_orders/payloads';
-import { handLine, LOBBY_NEEDS_INTERNET, type LobbyLineView, type LobbyResult } from './logic';
+import { actionFailureSentence } from '@/lib/action-failure';
+import { handLine, type LobbyLineView, type LobbyResult } from './logic';
 import type { PendingSeat } from './pending';
 
 export const SEAT_NEEDS_INTERNET = 'Lobby needs the internet';
@@ -60,7 +61,7 @@ export type SeatOutcome = { kind: 'seated' } | { kind: 'refused'; message: strin
 export interface SeatDeps {
   /** Saves ONE event to the outbox (`submitPosEvent`): ok means it is queued for sending. */
   submit: (event: NewPosEvent) => Promise<{ ok: true } | { ok: false; message: string }>;
-  /** The server action. A thrown error (no connection) counts as a failure like a refusal. */
+  /** The server action. A thrown error counts as a failure like a refusal; the sentence says what kind (offline, out of date, our side). */
   link: (b: PendingSeat) => Promise<LobbyResult>;
   remember: (p: PendingSeat) => void;
   forget: (entryId: string) => void;
@@ -69,8 +70,8 @@ export interface SeatDeps {
 const tryLink = async (d: Pick<SeatDeps, 'link'>, p: PendingSeat): Promise<LobbyResult> => {
   try {
     return await d.link(p);
-  } catch {
-    return { ok: false, error: LOBBY_NEEDS_INTERNET };
+  } catch (err) {
+    return { ok: false, error: actionFailureSentence(err) };
   }
 };
 

@@ -3,8 +3,9 @@
  * `AgencyBlocks.tsx`), each rate box reads as a percent, and Save is written out as "Save".
  */
 import { PAYROLL_STATUTORY_RATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Button, DialogActions, Field, FormGrid, FormSection, Input, Select } from '@/components/ui';
+import { DialogActions, Field, FormGrid, FormSection, Input, Select } from '@/components/ui';
 import { addStatutoryRateAction } from './actions';
 import { AgencyProvider, AgencySelect, ForAgency, RateInput } from './AgencyBlocks';
 import type { RateAgency } from './rate-fields';
@@ -90,9 +91,9 @@ export function StatutoryRateForm({ initialAgency = 'sss', initialValues = {} }:
         </FormSection>
       </AgencyProvider>
       <DialogActions>
-        <Button type="submit" variant="primary" icon={null}>
+        <SubmitButton variant="primary" icon={null}>
           Save
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

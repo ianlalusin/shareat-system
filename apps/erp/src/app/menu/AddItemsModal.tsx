@@ -7,6 +7,7 @@
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Button, Checkbox, Dialog, DialogActions, Input } from '@/components/ui';
 import { addItemsToCategoryAction } from './actions';
 
@@ -85,9 +86,9 @@ export function AddItemsHost({ categories, items, tab, store, children }: { cate
               <Button type="button" variant="secondary" icon={null} onClick={close}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={ticked.size === 0}>
+              <SubmitButton variant="primary" disabled={ticked.size === 0}>
                 {ticked.size === 0 ? 'Add items' : `Add ${ticked.size} ${ticked.size === 1 ? 'item' : 'items'}`}
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </form>
         )}

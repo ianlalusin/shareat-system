@@ -5,10 +5,11 @@ import { typedFor } from '../../../lib/keep-typing';
 import { withOrgPrincipal } from '../lib';
 import { issueDocumentAction } from '../actions';
 import { DOCUMENT_ISSUE } from '../typed-forms';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { FilterRow } from '@/components/FilterRow';
-import { Banner, Button, EmptyState, Field, FlashBanner, Select } from '@/components/ui';
+import { Banner, EmptyState, Field, FlashBanner, Select } from '@/components/ui';
 import { WordingField } from '@/components/documents/WordingField';
 import { validateDoc, type DocJson } from '@shareat/domain/documents/doc';
 
@@ -125,9 +126,9 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
             <Field label="Wording" span="full" hint="Change anything the document should say differently. Format it with the toolbar.">
               {startDoc && <WordingField name="bodyDoc" label="Wording" initialDoc={startDoc} />}
             </Field>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Issue
-            </Button>
+            </SubmitButton>
           </form>
         </section>
       )}

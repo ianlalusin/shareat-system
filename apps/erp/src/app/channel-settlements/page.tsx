@@ -20,6 +20,7 @@ import {
   peso,
   withOrgPrincipal,
 } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { redirectWithFlash, withFlash } from '@/lib/flash';
@@ -27,7 +28,7 @@ import { typedFor } from '@/lib/keep-typing';
 import { PAYOUT_DESTINATION_EDIT } from './typed-forms';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { CHANNEL_PAYOUT_DESTINATION_RULES, CHANNEL_SETTLEMENT_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Button, ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Input, LinkRow, RowLink, Select } from '@/components/ui';
 
 export const metadata = { title: 'Channel settlements — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -203,9 +204,9 @@ export default async function ChannelSettlementsPage({
                         ))}
                     </Select>
                   </Field>
-                  <Button type="submit" variant="secondary">
+                  <SubmitButton variant="secondary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </CheckedForm>
               ) : (
                 // T-350: a non-holder sees the channel named, but no picker — an admin has to do this.

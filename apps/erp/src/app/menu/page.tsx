@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { heldCapabilities } from '@shareat/auth';
 import { MENU_CATEGORY_RULES, MENU_ITEM_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, Select, Tabs, Toolbar } from '@/components/ui';
+import { Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, PageHeader, Select, Tabs, Toolbar } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
 import { typedFor } from '@/lib/keep-typing';
@@ -152,9 +153,9 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                     </Field>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </DialogActions>
                 </CheckedForm>
               </FormModal>
@@ -186,9 +187,9 @@ export default async function MenuPage({ searchParams }: { searchParams: Promise
                     </Field>
                   </FormGrid>
                   <DialogActions>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save
-                    </Button>
+                    </SubmitButton>
                   </DialogActions>
                 </CheckedForm>
               </FormModal>

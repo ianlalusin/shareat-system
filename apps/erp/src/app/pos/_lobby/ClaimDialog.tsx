@@ -8,9 +8,9 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Banner, Checkbox, Dialog } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { approveClaimAction, claimStatusAction, openClaimAction, rejectClaimAction } from '../lobby/actions';
 import { CLAIM_REJECT_REASONS, DINER_NO_MAX, claimApproveBlock, decideWithRecheck, type OpenedClaimView } from './claims';
-import { LOBBY_NEEDS_INTERNET } from './logic';
 
 // Plain literals: the touch-target census reads them.
 const PRIMARY = 'min-h-16 inline-flex w-full items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
@@ -35,10 +35,11 @@ export function ClaimDialog({ claimId, onClose }: { claimId: string; onClose: (c
     void (async () => {
       try {
         const r = await openClaimAction({ claimId });
+        if (isNavigating(r)) return;
         if (r.ok) setOpened(r.claim);
         else setProblem(r.error);
-      } catch {
-        setProblem(LOBBY_NEEDS_INTERNET);
+      } catch (err) {
+        setProblem(actionFailureSentence(err));
       } finally {
         setLoading(false);
       }

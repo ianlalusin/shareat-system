@@ -1,7 +1,8 @@
 import { VOUCHER_ISSUE_RULES } from '@shareat/domain/field-rules';
 import { nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Button, Checkbox, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Checkbox, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
 import { issueVouchersAction } from './actions';
 
 /**
@@ -52,9 +53,9 @@ export function IssueForm({ items, stores, today }: { items: { id: string; name:
           </div>
         </fieldset>
         <DialogActions>
-          <Button type="submit" variant="primary" icon={null}>
+          <SubmitButton variant="primary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </CheckedForm>
     </FormModal>

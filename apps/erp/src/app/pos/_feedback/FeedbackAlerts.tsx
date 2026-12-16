@@ -6,6 +6,7 @@
  */
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner, NumTd, Table, Td, Th } from '@/components/ui';
 import { acknowledgeFeedbackAlertAction } from '../feedback/actions';
 
@@ -41,10 +42,11 @@ export function FeedbackAlerts({ storeId, rows }: { storeId: string; rows: reado
     setProblem(null);
     try {
       const r = await acknowledgeFeedbackAlertAction({ storeId, feedbackId });
+      if (isNavigating(r)) return;
       if (r.ok) router.refresh();
       else setProblem(r.error);
-    } catch {
-      setProblem('The alert could not be acknowledged. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err));
     } finally {
       setBusy(null);
     }

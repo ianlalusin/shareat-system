@@ -8,7 +8,7 @@
  */
 import { cancelLineRemaining, grantLineApproval, LINE_ACTION_NEEDS_PIN, listRecentlyServed, serveLine } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
-import { errorMessage } from '@/lib/constraint-messages';
+import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { actionStore } from '../_shell/action-store';
 
@@ -28,15 +28,15 @@ export interface ServeAllResult {
 /** `qty` (T-668): how many to serve now; omitted = everything still to serve. The domain refuses 0 and more than is left, in plain words. */
 export async function serveLineAction(input: { storeId: string; lineId: string; qty?: number }): Promise<ServeResult> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const r = await withOrgPrincipal(actor.orgId, (tx) =>
       serveLine(tx, actor, { storeId: store.storeId, pairingId: null, lineId: input.lineId, servedAtDevice: new Date(), ...(input.qty === undefined ? {} : { qty: input.qty }) }),
     );
     return { ok: true, wrote: r.wrote };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, 'serveLineAction') };
   }
 }
 
@@ -47,9 +47,9 @@ export async function serveLineAction(input: { storeId: string; lineId: string; 
  */
 export async function cancelLineAction(input: { storeId: string; lineId: string; reason: string; pin?: string }): Promise<CancelResult> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const pin = typeof input.pin === 'string' ? input.pin : '';
     const approval = pin === ''
       ? undefined
@@ -59,7 +59,7 @@ export async function cancelLineAction(input: { storeId: string; lineId: string;
     );
     return { ok: true, wrote: r.wrote };
   } catch (err) {
-    const error = errorMessage(err);
+    const error = actionErrorMessage(err, 'cancelLineAction');
     return error === LINE_ACTION_NEEDS_PIN ? { ok: false, error, needsPin: true } : { ok: false, error };
   }
 }
@@ -69,18 +69,22 @@ export async function serveAllAction(input: { storeId: string; lineIds: string[]
   const actor = await requireActor(ROUTE);
   const out: ServeAllResult = { ok: true, saved: [], alreadyServed: [], failed: [] };
   const lineIds = Array.isArray(input?.lineIds) ? input.lineIds.filter((l): l is string => typeof l === 'string').slice(0, MAX_LINES) : [];
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, saved: [], alreadyServed: [], failed: lineIds.map((lineId) => ({ lineId, error: store.error })) };
-  for (const lineId of lineIds) {
-    try {
-      const r = await withOrgPrincipal(actor.orgId, (tx) => serveLine(tx, actor, { storeId: store.storeId, pairingId: null, lineId, servedAtDevice: new Date() }));
-      (r.wrote ? out.saved : out.alreadyServed).push(lineId);
-    } catch (err) {
-      out.failed.push({ lineId, error: errorMessage(err) });
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, saved: [], alreadyServed: [], failed: lineIds.map((lineId) => ({ lineId, error: store.error })) };
+    for (const lineId of lineIds) {
+      try {
+        const r = await withOrgPrincipal(actor.orgId, (tx) => serveLine(tx, actor, { storeId: store.storeId, pairingId: null, lineId, servedAtDevice: new Date() }));
+        (r.wrote ? out.saved : out.alreadyServed).push(lineId);
+      } catch (err) {
+        out.failed.push({ lineId, error: actionErrorMessage(err, 'serveAllAction') });
+      }
     }
+    out.ok = out.failed.length === 0;
+    return out;
+  } catch (err) {
+    return { ok: false, saved: [], alreadyServed: [], failed: lineIds.map((lineId) => ({ lineId, error: actionErrorMessage(err, 'serveAllAction') })) };
   }
-  out.ok = out.failed.length === 0;
-  return out;
 }
 
 /** T-671 S4 - one row of the Recently served view (what `listRecentlyServed` returns, dates as ISO text). */
@@ -105,13 +109,13 @@ export type RecentlyServedResult = { ok: true; tickets: ServedTicket[] } | { ok:
 /** T-671 S4 - the lines served in the last 2 hours at this store, newest first. Read on demand (the view being opened, then every few seconds while it is open), never in the board's poll. */
 export async function recentlyServedAction(input: { storeId: string }): Promise<RecentlyServedResult> {
   const actor = await requireActor(ROUTE);
-  const store = await actionStore(actor, input?.storeId);
-  if ('error' in store) return { ok: false, error: store.error };
   try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
     const r = await withOrgPrincipal(actor.orgId, (tx) => listRecentlyServed(tx, actor, { storeId: store.storeId }));
     return { ok: true, tickets: r.tickets.map((t) => ({ ...t, servedAtDevice: t.servedAtDevice.toISOString() })) };
   } catch (err) {
-    return { ok: false, error: errorMessage(err) };
+    return { ok: false, error: actionErrorMessage(err, 'recentlyServedAction') };
   }
 }
 

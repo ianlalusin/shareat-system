@@ -1,7 +1,8 @@
 import { POS_STAND_NAME_RULES, POS_TABLE_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { standLabel } from '@shareat/domain/pos/stand-label';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
 import { addTablesAction, renameTableAction, retireTableAction } from './actions';
 import type { TableView } from './lib';
 
@@ -42,18 +43,18 @@ function TableRow({ table, storeId, canManage }: { table: TableView; storeId: st
                 autoComplete="off"
               />
             </Field>
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Save
-            </Button>
+            </SubmitButton>
           </CheckedForm>
           {table.name ? (
             <form action={renameTableAction}>
               <input type="hidden" name="storeId" value={storeId} />
               <input type="hidden" name="standId" value={table.id} />
               <input type="hidden" name="name" value="" />
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Clear name
-              </Button>
+              </SubmitButton>
             </form>
           ) : null}
         </>
@@ -116,9 +117,9 @@ export function TablesSection({
                 </FormGrid>
                 <p className="text-xs text-muted">One number like 5, or a range like 1 to 20 or 1-20 (up to 200 at a time). Numbers already there are skipped.</p>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Add
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
             </FormModal>

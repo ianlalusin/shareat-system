@@ -8,8 +8,9 @@
  */
 import { useMemo, type ReactNode } from 'react';
 import { PRICE_SET_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, useFormValues, useLookupCheck } from '@/components/forms';
-import { Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 import { peso } from '../../../../lib/format';
 import { previewListRateAction, setPriceAction } from '../../actions';
 
@@ -67,9 +68,9 @@ export function PriceRateForm({ listId, items }: { listId: string; items: RateIt
         )}
       </LiveMode>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

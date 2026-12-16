@@ -6,11 +6,12 @@ import { viewingStoreId } from '@/lib/viewing-store';
 import { requirePageAccess } from '@/lib/page-access';
 import { createSalesDayAction, importSalesDayAction } from '../actions';
 import { SalesDayForm } from '../SalesDayForm';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { SALES_DAY_CREATE_RULES, SALES_DAY_IMPORT_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, FlashBanner, Input } from '@/components/ui';
+import { FlashBanner, Input } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { NAV_LINK } from '@/components/action-link';
 
@@ -108,9 +109,9 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
                 The figures are read from POS, never typed. Importing a date again while it is still open or
                 submitted brings in whatever POS says now.
               </p>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Import from POS
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           ) : (
             <>

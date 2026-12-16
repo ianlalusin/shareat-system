@@ -4,7 +4,7 @@
  * One row per POST that reached `receiveWebhook`: when, the outcome, the counts, and for ignored events the page ids (public, not secrets).
  * ⛔ A row never carries the body, the signature, a token or a secret - there is no field for any of them.
  */
-export type WebhookOutcomeKind = 'no_signature' | 'signature_mismatch' | 'bad_body' | 'accepted';
+export type WebhookOutcomeKind = 'no_signature' | 'signature_mismatch' | 'secret_unreadable' | 'bad_body' | 'accepted';
 
 export interface WebhookDelivery {
   readonly at: Date;
@@ -48,6 +48,8 @@ export function describeWebhookDelivery(d: WebhookDelivery): string {
       return 'Refused: no signature';
     case 'signature_mismatch':
       return 'Refused: the signature did not match the app secret saved here. Paste the App secret again (Meta: App settings > Basic).';
+    case 'secret_unreadable':
+      return "This page's saved secret cannot be read. Reconnect the page.";
     case 'bad_body':
       return 'Facebook sent nothing we could read';
     case 'accepted': {

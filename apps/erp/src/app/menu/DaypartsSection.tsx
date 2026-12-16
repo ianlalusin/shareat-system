@@ -1,4 +1,5 @@
-import { Badge, Button, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Badge, Checkbox, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input } from '@/components/ui';
 import { daysText, WEEK_ORDER, dayShort, windowText } from './daypart-text';
 import type { DaypartView } from './lib';
 import { createDaypartAction, retireDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -89,9 +90,9 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
                       <input type="hidden" name="daypartId" value={d.id} />
                       <DaypartFields d={d} />
                       <DialogActions>
-                        <Button type="submit" variant="primary">
+                        <SubmitButton variant="primary">
                           Save
-                        </Button>
+                        </SubmitButton>
                       </DialogActions>
                     </form>
                   </FormModal>
@@ -124,9 +125,9 @@ export function DaypartsSection({ storeId, dayparts, canManage, from }: { storeI
             {back}
             <DaypartFields />
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </form>
         </FormModal>

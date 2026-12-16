@@ -6,11 +6,11 @@
  * when the till's state version moves (a phone order bumps it) and every 10 seconds; it renders nothing while no table is waiting.
  */
 import { useCallback, useEffect, useState } from 'react';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner } from '@/components/ui';
 import { confirmPhoneRequestAction, declinePhoneRequestAction, listPhoneRequestsAction, type PhoneRequestRow } from '../refills/actions';
 
 const POLL_MS = 10_000;
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 const REASON_MIN = 3;
 // Plain literals: the touch-target census reads them.
 const GO = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-4 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
@@ -30,9 +30,11 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
     if (!storeId || !online) return;
     try {
       const r = await listPhoneRequestsAction({ storeId });
+      if (isNavigating(r)) return;
       if (r.ok) setRows(r.rows);
-    } catch {
-      // keep what is shown; the next read tries again
+    } catch (err) {
+      // keep what is shown; the next read tries again (the poll must not shout), but the cause is logged
+      void actionFailureSentence(err, online); // logs the cause; the sentence is not shown
     }
   }, [storeId, online]);
 
@@ -51,11 +53,12 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
     setProblem(null);
     try {
       const r = await act();
+      if (isNavigating(r)) return;
       if (!r.ok) setProblem({ id, text: r.error });
       else setDeclining(null);
       await load();
-    } catch {
-      setProblem({ id, text: NO_CONNECTION });
+    } catch (err) {
+      setProblem({ id, text: actionFailureSentence(err, online) });
     } finally {
       setBusy(false);
     }

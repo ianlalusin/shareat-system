@@ -15,6 +15,7 @@
  */
 import { recordConstraintRefusal } from '@shareat/domain';
 import { logger } from '@shareat/core/logger';
+import { rethrowNextControlFlow } from './next-control-flow';
 import { containsIdentifier, hasStringCode, isPresentable, looksLikeADump, UUID_SHAPE } from './error-shape';
 
 const SALES_LOCKED_SENTENCE =
@@ -306,6 +307,26 @@ function genericConstraintMessage(raw: string): string {
 const DATABASE_ERROR_FALLBACK =
   'The database refused that change for a reason this screen cannot show. The detail is in the server log.';
 
+/**
+ * T-663 R7 - the database error CLASSES a person can act on, said in a sentence instead of `DATABASE_ERROR_FALLBACK`. The raw error is still logged by step 4 either way.
+ * Every other code keeps the fallback. Mapped constraints and P0001 text (steps 1-3) never reach here.
+ */
+const SOMEONE_ELSE_CHANGED = 'Someone else changed this at the same moment. Try again.';
+const TOOK_TOO_LONG = 'That took too long and was stopped. Try again; if it keeps happening, tell a manager.';
+const LOST_CONNECTION = 'The server lost its database connection. Try again in a minute.';
+const NOT_ALLOWED_HERE = 'You are not allowed to change that here.';
+const LOCKED_BY_OTHER = 'Someone else is changing this right now. Try again in a moment.';
+const SERVER_BUSY = 'The server is busy. Try again in a moment.';
+function databaseClassMessage(code: string): string | undefined {
+  if (code === '40001' || code === '40P01') return SOMEONE_ELSE_CHANGED; // serialization failure, deadlock
+  if (code === '57014') return TOOK_TOO_LONG; // query cancelled (statement timeout)
+  if (code.startsWith('08') || code === '57P01' || code === '57P02' || code === '57P03') return LOST_CONNECTION; // connection exception; admin shutdown, crash shutdown, cannot connect now
+  if (code === '42501') return NOT_ALLOWED_HERE; // insufficient privilege
+  if (code === '55P03') return LOCKED_BY_OTHER; // lock not available (lock timeout)
+  if (code.startsWith('53')) return SERVER_BUSY; // class 53: out of resources (memory, disk, too many connections)
+  return undefined;
+}
+
 /** §2a, T-326 — the codeless-dump sentence. Reuses `looksLikeADump`; see `./error-shape`. */
 const CONFIGURATION_DUMP_FALLBACK =
   'Something failed before it could be processed. The reason is in the server log.';
@@ -416,7 +437,26 @@ export function errorMessage(err: unknown): string {
   }
 
   logger.error({ err, raw }, 'database error sanitised for the operator screen');
-  return DATABASE_ERROR_FALLBACK;
+  return databaseClassMessage((err as { code: string }).code) ?? DATABASE_ERROR_FALLBACK;
+}
+
+export const ACTION_BUG_SENTENCE = 'Something went wrong on our side. Tell your manager.';
+
+/**
+ * T-663 R4/R5 - the one line every Server Action's `catch` ends in: `return { ok: false, error: actionErrorMessage(err, 'saveThingAction') }`.
+ * A Next redirect / notFound thrown inside the `try` (an expired session) passes straight through; an error that is neither a refusal nor a database error (a bug, a crash)
+ * is logged with the action's name first and answers `ACTION_BUG_SENTENCE`, never its own text. Database errors are logged inside `errorMessage` already.
+ */
+export function actionErrorMessage(err: unknown, action: string): string {
+  rethrowNextControlFlow(err);
+  // An AuthorizationError / AuthenticationError with no sentence of its own is an ordinary refusal, not a fault: not logged as an error.
+  const refusal = err instanceof Error && (err.name === 'AuthorizationError' || err.name === 'AuthenticationError');
+  // Ian 16 Dec: a codeless error that is not a refusal (TypeError, ReferenceError, a plain Error) is a bug; its message is never shown, only logged.
+  if (!isPresentable(err) && !hasStringCode(err) && !refusal) {
+    logger.error({ err }, `${action} failed`);
+    return ACTION_BUG_SENTENCE;
+  }
+  return errorMessage(err);
 }
 
 /**
