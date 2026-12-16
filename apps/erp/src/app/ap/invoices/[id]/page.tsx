@@ -5,6 +5,7 @@ import { authorize, heldCapabilities, can } from '@shareat/auth';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
 import { compare, money, subtract, ZERO } from '@shareat/core/money';
 import { expensesRepo, apRepo, filesRepo } from '@shareat/db';
+import { logger } from '@shareat/core/logger';
 import { previewInvoiceDrafts } from '@shareat/domain';
 import { buildDraftsFacts, buildReceiptFacts, buildVerifySupplierFacts } from '@shareat/domain/business-rules';
 import { canViewPhoto, photoKinds } from '../../../../lib/photo-link';
@@ -123,7 +124,10 @@ export default async function InvoiceDetailPage({
             file: invoice.receiptFileId ? await filesRepo.getById(tx, orgId, invoice.receiptFileId) : null,
           }),
           // A preview that cannot be read gives NO verdict (the server re-checks every verify); it never takes the page down.
-          drafts: buildDraftsFacts(draftExpenses.length > 0 ? await previewInvoiceDrafts(tx, actor, id).catch(() => []) : []),
+          drafts: buildDraftsFacts(draftExpenses.length > 0 ? await previewInvoiceDrafts(tx, actor, id).catch((err: unknown) => {
+            logger.error({ err, invoiceId: id }, 'ap invoice: the draft preview failed');
+            return null;
+          }) : []),
         };
       })
       : null;

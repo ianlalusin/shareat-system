@@ -472,9 +472,9 @@ export async function runFirestoreRelay(
 
   outcomes.push(...(await runInboxRelayJobs(orgs, period, trigger, drivers.inbox, limit)));
 
-  // ⚠️ Adjudication failures do NOT flip this. They are an expected, benign outcome (a replayed
-  // old punch landing on a day payroll already closed) — visible on the outcome, but not the
-  // thing a cron mailer should page anyone about. Only a genuine ingest/publish failure does.
+  // ⚠️ A FROZEN-day adjudication refusal does NOT flip this: it is an expected, benign outcome (a replayed
+  // old punch landing on a day payroll already closed). Any other adjudication fault is added to the run's
+  // failures (`adjudicationRunFailures`, T-663 S-04) and does flip it.
   return { outcomes, hadFailures: outcomes.some((o) => o.failed > 0 || o.error) };
 }
 
@@ -681,6 +681,8 @@ async function runInboxRelayForOrg(
         failures.push({ subjectId: org.id, subjectName: org.name, reason: `quarantined: ${reason}` });
       }
     }
+    // T-663 S-04: a frozen-day refusal stays quiet; any other recompute fault is a failure of the run, so the lane health shows it.
+    failures.push(...adjudicationRunFailures(org, report.adjudicationFailures));
 
     return {
       posted: report.ingested,
@@ -689,6 +691,16 @@ async function runInboxRelayForOrg(
       adjudicationFailures: report.adjudicationFailures.length ? report.adjudicationFailures : undefined,
     };
   });
+}
+
+/** T-663 S-04: the unexpected (not frozen-day) adjudication failures, as run failures. Frozen-day refusals are left out on purpose. */
+export function adjudicationRunFailures(
+  org: { id: string; name: string },
+  list: { clientPunchId: string; detail: string; kind?: 'frozen' | 'unexpected' }[],
+): SchedulerFailure[] {
+  return list
+    .filter((f) => f.kind === 'unexpected')
+    .map((f) => ({ subjectId: org.id, subjectName: org.name, reason: `day recompute failed after punch ${f.clientPunchId} was saved: ${f.detail}` }));
 }
 
 // =====================================================================================

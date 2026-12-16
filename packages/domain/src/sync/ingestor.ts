@@ -59,7 +59,7 @@ import { recordPunch } from '../attendance/punches';
 import { faceEventErrors, openFaceEvent, recordFacePunchOutcome, type PhotoLedger, redactFaceEvent, resolveFacePasscodes, type FaceVia } from '../attendance/face-clock';
 import type { StorageDriver } from '../files/driver';
 import { toShiftDay } from '../attendance/shift-day';
-import { adjudicateDay } from '../attendance/adjudicate';
+import { adjudicateDay, FrozenDayError } from '../attendance/adjudicate';
 
 /**
  * What a Lane B transport must do. T-204/DEF-132 — this is the missing half T-182's own Contract
@@ -160,7 +160,27 @@ export interface IngestReport {
    * never thrown, never silently dropped (bible §15.6).
    */
   adjudicationFailed: number;
-  adjudicationFailures: { clientPunchId: string; detail: string }[];
+  /** `kind: 'frozen'` is the quiet, expected refusal; `'unexpected'` was logged and is raised in the lane health (T-663 S-04). */
+  adjudicationFailures: { clientPunchId: string; detail: string; kind: AdjudicationFailureKind }[];
+}
+
+/**
+ * T-663 S-13: `store_mismatch` has two different causes with different fixes (the check constraint on `reason_code` allows no third code without a migration, so the cause rides in the
+ * detail): the TERMINAL is at another store than the event claims, or the PERSON's employment is at another store than the terminal. The lane health reads this marker.
+ */
+export const EMPLOYMENT_OTHER_STORE_DETAIL = 'The credential this event names belongs to an employment at a different store.';
+
+export type AdjudicationFailureKind = 'frozen' | 'unexpected';
+
+/**
+ * T-663 S-04: the punch is saved, only the recompute failed. A frozen-day refusal stays quiet (a replayed old punch on a paid day). Any other exception is a real fault
+ * (a deadlock, a lost connection, a bug): it is logged here and the scheduler raises it as a failure of the run.
+ */
+export function describeAdjudicationFailure(err: unknown, clientPunchId: string): { detail: string; kind: AdjudicationFailureKind } {
+  const detail = String(err).slice(0, 300);
+  if (err instanceof FrozenDayError) return { detail, kind: 'frozen' };
+  logger.error({ err, sqlState: sqlStateOf(err), clientPunchId }, 'ingest: day recompute failed after the punch was saved');
+  return { detail, kind: 'unexpected' };
 }
 
 /** Ordinary device clock skew; beyond it the device is broken, not imprecise. Matches T-156. */
@@ -233,7 +253,8 @@ export async function ingestEvents(
           report.adjudicationFailed++;
           report.adjudicationFailures.push({
             clientPunchId: outcome.clientPunchId,
-            detail: outcome.adjudicationFailure,
+            detail: outcome.adjudicationFailure.detail,
+            kind: outcome.adjudicationFailure.kind,
           });
         }
       } else if (outcome.kind === 'already') {
@@ -291,7 +312,7 @@ type Outcome =
       /** T-204/DEF-134 — see `IngestReport.adjudicated`. */
       adjudicated: boolean;
       /** Set only when the recompute failed. See `IngestReport.adjudicationFailed`. */
-      adjudicationFailure: string | null;
+      adjudicationFailure: { detail: string; kind: AdjudicationFailureKind } | null;
       /** T-659 S2: set for a new face punch. */
       faceVerdict?: FaceVerdictWord;
     }
@@ -428,7 +449,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   }
   if (employment.storeId !== terminal.storeId) {
     return quarantineAnd(tx, raw, clientPunchId, 'store_mismatch',
-      'The credential this event names belongs to an employment at a different store.',
+      EMPLOYMENT_OTHER_STORE_DETAIL,
       terminal.storeId, terminal.id);
   }
 
@@ -510,7 +531,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   // payroll has already closed — it must just quietly do nothing more, exactly like the rest of
   // this function's replay handling.
   let adjudicated = false;
-  let adjudicationFailure: string | null = null;
+  let adjudicationFailure: { detail: string; kind: AdjudicationFailureKind } | null = null;
   if (!alreadyProcessed) {
     try {
       // ⭐ ANOTHER SAVEPOINT — same reasoning as the outer loop's own comment in `ingestEvents`:
@@ -526,8 +547,8 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
       adjudicated = true;
     } catch (error) {
       // Not fatal to the punch — it is already safely recorded. Counted, not thrown, not
-      // silently dropped either (bible §15.6).
-      adjudicationFailure = String(error).slice(0, 300);
+      // silently dropped either (bible §15.6). Frozen = quiet; anything else is logged (T-663 S-04).
+      adjudicationFailure = describeAdjudicationFailure(error, clientPunchId);
     }
   }
 

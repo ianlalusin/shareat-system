@@ -41,6 +41,14 @@ export class AdjudicationError extends Error {
   }
 }
 
+/** T-663 S-04: the day is locked into a pay run. An expected, quiet refusal (a replayed old punch), unlike every other adjudication failure. */
+export class FrozenDayError extends AdjudicationError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'FrozenDayError';
+  }
+}
+
 /** The anomalies that mean a day cannot be trusted for pay until a human settles it. */
 const BLOCKING_ANOMALIES = new Set([
   'missing_in',
@@ -161,7 +169,7 @@ export async function adjudicateDay(tx: Tx, input: AdjudicateInput): Promise<Att
     shiftDay: input.shiftDay,
   });
   if (existing?.frozenAt) {
-    throw new AdjudicationError(
+    throw new FrozenDayError(
       `Attendance day ${existing.id} (${input.shiftDay}) is frozen by pay run ${existing.frozenByPayRunId}. ` +
         'Recomputing it would restate what was already paid — correct it through payroll instead.',
     );

@@ -35,7 +35,7 @@ import {
 import type { QuarantineReason } from '@shareat/db/schema';
 import { assertFieldRules } from '../shared/field-rules-assert';
 import { ATTENDANCE_DISCARD_RULES } from '../field-rules/attendance';
-import { ingestEvents, type IngestReport } from './ingestor';
+import { EMPLOYMENT_OTHER_STORE_DETAIL, ingestEvents, type IngestReport } from './ingestor';
 
 export class LaneHealthError extends Error {
   constructor(message: string) {
@@ -303,8 +303,13 @@ const REASON_COPY: Record<QuarantineReason, { sentence: string; retryable: boole
   },
 };
 
+export const EMPLOYMENT_OTHER_STORE_SENTENCE =
+  'This person is employed at a different store than the terminal they clocked on. Check their employment and store, or have them clock at their own store, then Retry.';
+
 /** The reason as a sentence, with the ingestor's own specifics appended when it wrote any. */
 export function quarantineSentence(row: InboxQuarantineRow): string {
+  // T-663 S-13: the person works at another store than this terminal: not "wrong device", a different fix.
+  if (row.reasonCode === 'store_mismatch' && row.reasonDetail === EMPLOYMENT_OTHER_STORE_DETAIL) return EMPLOYMENT_OTHER_STORE_SENTENCE;
   const copy = REASON_COPY[row.reasonCode];
   const base = copy?.sentence ?? `Quarantined as ${row.reasonCode}.`;
   return row.reasonDetail ? `${base} (${row.reasonDetail})` : base;

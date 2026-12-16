@@ -21,6 +21,7 @@ import {
   isImageContentType,
   MAX_IMAGE_BYTES,
   PURPOSE_LIMITS,
+  storageFaultReason,
   UploadCapError,
   uploadFile,
 } from '@shareat/domain';
@@ -126,7 +127,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch (err) {
     if (err instanceof UploadCapError) return refusal(429, err.userMessage);
     if (err instanceof AuthorizationError) return refusal(403, 'You are not allowed to upload this here.');
-    logger.error({ kind: 'fault', errorName: err instanceof Error ? err.name : typeof err }, 'files: could not store an upload');
+    logger.error({ kind: 'fault', errorName: err instanceof Error ? err.name : typeof err, storage: storageFaultReason(err) }, 'files: could not store an upload');
     return refusal(500, 'Something went wrong with the upload. Try again in a moment.');
   }
 }
