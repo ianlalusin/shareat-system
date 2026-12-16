@@ -2,12 +2,13 @@
  * T-725 R0 - the match page's loaders (the pure maths is in match-rows.ts). Gate first (`run_legacy_replay`, an org capability), then the reads.
  */
 import { authorize, type Actor } from '@shareat/auth';
-import { posV1Repo, v1ReplayRepo, type Tx } from '@shareat/db';
+import { masterLinksRepo, posV1Repo, v1ReplayRepo, type Tx } from '@shareat/db';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { buildMatchRows, type MatchRow, type V2Totals } from './match-rows';
 import { REPLAY_KINDS } from './kinds';
+import { accountLinkFor } from './sales-day';
 
-export { buildMatchRows, checkedByOf, type CheckMismatch, type MatchRow, type V2Totals } from './match-rows';
+export { buildMatchRows, checkedByOf, type CheckMismatch, type CoveredRun, type MatchRow, type V2Totals } from './match-rows';
 
 /** The match page's rows. Gate first (`run_legacy_replay`, an org capability), then the reads. */
 export async function loadMatch(
@@ -24,8 +25,14 @@ export async function loadMatch(
     if (!k) continue;
     for (const t of await k.v2Totals(tx, actor.orgId, { ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to })) v2.push({ kind, ...t });
   }
-  const storeNames = new Map((await posV1Repo.listLiveLinks(tx, actor.orgId)).map((s) => [s.storeId, s.storeName]));
-  return buildMatchRows({ links, v2, storeNames, builtKinds: new Set(Object.keys(REPLAY_KINDS)) });
+  const live = await posV1Repo.listLiveLinks(tx, actor.orgId);
+  const storeNames = new Map(live.map((s) => [s.storeId, s.storeName]));
+  // T-732 S2: which v2 money account a v1 account id is, per store (a link made for the v1 store wins, the org-level one is the fallback), and which finished runs cover which kinds.
+  const v1StoreOf = new Map(live.map((s) => [s.storeId, s.v1ErpStoreId ?? '']));
+  const accountLinks = await masterLinksRepo.linksFor(tx, actor.orgId, 'money_account');
+  const accountOf = (storeId: string, v1AccountId: string): string | undefined => accountLinkFor(accountLinks, v1AccountId, v1StoreOf.get(storeId) ?? '')?.v2Id;
+  const coveredRuns = await v1ReplayRepo.finishedRunsOverlapping(tx, actor.orgId, input.from, input.to);
+  return buildMatchRows({ links, v2, storeNames, builtKinds: new Set(Object.keys(REPLAY_KINDS)), coveredRuns, accountOf });
 }
 
 /** The records behind a red cell: every refused or changed link of the store, day and kind, with its v1 path and reason. */
@@ -56,7 +63,7 @@ export async function loadGaps(
   input: { readonly from: string; readonly to: string; readonly storeIds?: readonly string[] },
 ): Promise<GapRow[]> {
   await authorize(tx, actor, 'run_legacy_replay');
-  const links = await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: ['sales_day'], ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to });
+  const links = await v1ReplayRepo.listLinks(tx, actor.orgId, { kinds: ['sales_day', 'supplier_invoice', 'expense', 'supplier_payment'], ...(input.storeIds ? { storeIds: input.storeIds } : {}), from: input.from, to: input.to });
   const storeNames = new Map((await posV1Repo.listLiveLinks(tx, actor.orgId)).map((s) => [s.storeId, s.storeName]));
   return gapRowsOf(links, storeNames);
 }

@@ -17,15 +17,15 @@ vi.mock('@shareat/domain', async () => {
 
 import { dinerRefusal } from '@shareat/domain';
 import { sessionSetCookie } from '@/server/diner/cookies';
-import { handleMenu, handleMenuHash, handleMenuPhoto, photoPath } from '@/server/diner/menu-handlers';
+import { handleMenu, handleMenuHash, handleMenuPhoto, MENU_HASH_LIMIT, MENU_HASH_WINDOW_MS, photoPath } from '@/server/diner/menu-handlers';
 
 const SECRET = 'diner-test-secret-0123456789-abcdefghijkl';
 const ORG = '11111111-1111-4111-8111-111111111111';
 const SESSION = '33333333-3333-4333-8333-333333333333';
 const ITEM = '44444444-4444-4444-8444-444444444444';
 
-const passCookie = (over: { exp?: number } = {}): string => {
-  const set = sessionSetCookie({ sessionId: SESSION, participantId: 'p1', version: 1, exp: over.exp ?? Math.floor(Date.now() / 1000) + 3600 }, SECRET, Math.floor(Date.now() / 1000));
+const passCookie = (over: { exp?: number; participant?: string } = {}): string => {
+  const set = sessionSetCookie({ sessionId: SESSION, participantId: over.participant ?? 'p1', version: 1, exp: over.exp ?? Math.floor(Date.now() / 1000) + 3600 }, SECRET, Math.floor(Date.now() / 1000));
   return set.split(';')[0]!;
 };
 const get = (path: string, o: { cookie?: string | null; ip?: string | null } = {}): Request =>
@@ -94,6 +94,40 @@ describe('T-722 menu routes', () => {
     expect(await res.json()).toEqual({ ok: true, hash: 'abc123' });
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect((await handleMenuHash(get('/api/diner/menu/hash', { cookie: null }))).status).toBe(410);
+  });
+});
+
+describe('T-722f hash route rate limit', () => {
+  const hashAs = (participant: string) => handleMenuHash(get('/api/diner/menu/hash', { cookie: passCookie({ participant }) }));
+
+  it('the poll over the limit is the diner family 429 with the too-many sentence, and reads nothing more [kills: no limiter on the hash route]', async () => {
+    loadHash.mockResolvedValue('abc123');
+    for (let i = 0; i < MENU_HASH_LIMIT; i++) expect((await hashAs('limit-a')).status).toBe(200);
+    const res = await hashAs('limit-a');
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ ok: false, error: 'Too many tries. Wait a few minutes, then try again.' });
+    expect(loadHash).toHaveBeenCalledTimes(MENU_HASH_LIMIT);
+  });
+
+  it('the limit is per joined phone: another phone on the same address is not held back, and the window ends [kills: per-address key; no window]', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-16T10:00:00Z'));
+      loadHash.mockResolvedValue('h');
+      for (let i = 0; i < MENU_HASH_LIMIT; i++) await hashAs('limit-b');
+      expect((await hashAs('limit-b')).status).toBe(429);
+      expect((await hashAs('limit-c')).status, 'a neighbour on the same wifi').toBe(200);
+      vi.setSystemTime(new Date(Date.now() + MENU_HASH_WINDOW_MS));
+      expect((await hashAs('limit-b')).status, 'a new window').toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a call with no valid cookie is refused before it is counted [kills: counting unauthenticated callers]', async () => {
+    loadHash.mockResolvedValue('h');
+    for (let i = 0; i < MENU_HASH_LIMIT + 5; i++) expect((await handleMenuHash(get('/api/diner/menu/hash', { cookie: null }))).status).toBe(410);
+    expect((await hashAs('limit-d')).status).toBe(200);
   });
 });
 

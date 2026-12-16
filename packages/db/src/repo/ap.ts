@@ -10,7 +10,7 @@
  * `expenses_check_invoice_open_for_recording` trigger (migration, DEF-073) — this is the clean,
  * named error; the trigger is the backstop that holds regardless of code path.
  */
-import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { mediumBusinessDate, parseBusinessDate } from '@shareat/core/datetime';
 import { compare, money, type Decimal, type Money } from '@shareat/core/money';
 import type { Tx } from '../client';
@@ -330,6 +330,31 @@ export async function markInvoiceVerified(
       'supplier invoice',
       'pending',
     );
+  }
+}
+
+/** T-732: the replay attaches the copied proof photo to the invoice it just recorded (only while pending and without a photo). */
+export async function attachReceiptFile(tx: Tx, orgId: string, id: string, fileId: string): Promise<void> {
+  const updated = await tx
+    .update(supplierInvoices)
+    .set({ receiptFileId: fileId, updatedAt: sql`now()` })
+    .where(and(eq(supplierInvoices.id, id), eq(supplierInvoices.orgId, orgId), eq(supplierInvoices.status, 'pending'), isNull(supplierInvoices.receiptFileId)))
+    .returning({ id: supplierInvoices.id });
+  if (updated.length === 0) throw recordGone(`attachReceiptFile: supplier invoice ${id} does not exist, is not in org ${orgId}, or is not pending without a photo`, 'supplier invoice', 'pending');
+}
+
+/**
+ * T-732 S2: the v1 REPLAY actor verifies a replayed bill v1 shows verified (Ian's ruling Q1; migration 0334). Sets the replay flag and leaves the four attestations FALSE:
+ * no person confirmed anything. The database judges the pair (verified_by = the stored replay actor AND the switch on).
+ */
+export async function markInvoiceVerifiedByReplay(tx: Tx, orgId: string, id: string, input: { verifiedBy: string }): Promise<void> {
+  const updated = await tx
+    .update(supplierInvoices)
+    .set({ status: 'verified', verifiedBy: input.verifiedBy, selfVerified: false, replayVerified: true, verifiedAt: sql`now()`, updatedAt: sql`now()` })
+    .where(and(eq(supplierInvoices.id, id), eq(supplierInvoices.orgId, orgId), eq(supplierInvoices.status, 'pending')))
+    .returning({ id: supplierInvoices.id });
+  if (updated.length === 0) {
+    throw recordGone(`markInvoiceVerifiedByReplay: supplier invoice ${id} does not exist, is not in org ${orgId}, or is not pending`, 'supplier invoice', 'pending');
   }
 }
 

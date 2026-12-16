@@ -22,14 +22,27 @@ afterAll(async () => {
   await closeDb();
 });
 
-const MENU_TABLES = ['kitchen_routes', 'kitchen_stations', 'menu_categories', 'menu_daypart_versions', 'menu_item_variants', 'menu_items', 'menu_offers', 'menu_option_group_links', 'menu_option_groups', 'menu_option_link_values', 'menu_option_offers', 'menu_option_values', 'menu_package_refills'];
+// 0333 narrowed ten of the thirteen to named columns (see t722f-diner-menu-narrow.test.ts); these three stay whole-row (the in-force functions return the table's row type; no person columns but created_by on the offers)
+const MENU_TABLES = ['menu_daypart_versions', 'menu_offers', 'menu_option_offers'];
+const NARROWED: Record<string, string[]> = {
+  kitchen_routes: ['id', 'menu_item_id', 'org_id', 'station_id', 'store_id'],
+  kitchen_stations: ['id', 'name', 'org_id', 'print_on_outage', 'sla_minutes', 'sort_order', 'status', 'store_id'],
+  menu_categories: ['id', 'name', 'org_id', 'parent_id', 'sort_order', 'status'],
+  menu_item_variants: ['id', 'is_default', 'label', 'menu_item_id', 'org_id', 'sort_order', 'status'],
+  menu_items: ['category_id', 'description', 'diner_orderable', 'id', 'item_type', 'name', 'org_id', 'refill_is_side', 'sold_a_la_carte', 'sold_in_package_session', 'sort_order', 'status'],
+  menu_option_group_links: ['id', 'max_selections', 'menu_item_id', 'min_selections', 'option_group_id', 'org_id', 'sort_order', 'status', 'variant_id'],
+  menu_option_groups: ['id', 'max_selections', 'min_selections', 'name', 'org_id', 'selection_mode', 'status'],
+  menu_option_link_values: ['link_id', 'option_group_id', 'option_value_id', 'org_id'],
+  menu_option_values: ['id', 'name', 'option_group_id', 'org_id', 'sort_order', 'status'],
+  menu_package_refills: ['id', 'org_id', 'package_variant_id', 'refill_item_id', 'status'],
+};
 
 describe('T-722 shareat_diner grants (migration 0328)', () => {
   it('SELECT on exactly the menu catalogue and the package view at table level, nothing more [kills: a wide grant]', async () => {
     const rows = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     const t721 = new Set(['diner_join_codes', 'diner_participants']);
     const mine = rows.filter((r) => !t721.has(r.t));
-    expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package', 'diner_session_pacing'].sort().map((t) => `${t}:SELECT`));
+    expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package', 'diner_session_pacing', 'diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer'].sort().map((t) => `${t}:SELECT`));
   });
 
   it('column-level only on menu_sold_out (not who marked it, not why), menu_item_photos (not the file, not who), pos_day_closes (a date) [kills: staff-only columns readable]', async () => {
@@ -47,11 +60,16 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     expect(any, 'nothing at all on stored_files, lines, persons, audit_log').toEqual([]);
   });
 
+  it('0333: the ten narrowed catalogue tables are granted by NAMED columns only, never created_by / created_at / updated_at [kills: a table-level grant back]', async () => {
+    const cols = await sql<{ t: string; c: string }[]>`select table_name t, column_name c from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type = 'SELECT' and table_name = any(${Object.keys(NARROWED)}) order by 1, 2`;
+    for (const [t, want] of Object.entries(NARROWED)) expect(cols.filter((r) => r.t === t).map((r) => r.c), t).toEqual(want);
+  });
+
   it('the role has no write on any of it [kills: INSERT/UPDATE/DELETE on a menu table]', async () => {
     const writes = await sql<{ t: string; p: string }[]>`
       select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'
       union select table_name, privilege_type from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'`;
-    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']); // diner_order_requests: T-723 (0330); diner_feedback: T-731 (0331)
+    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']); // diner_order_requests: T-723 (0330); diner_feedback: T-731 (0331); diner_service_requests: T-733 (0332)
   });
 
   it('stores.timezone and the three pos_day_closes columns are granted; the business-day hour is a RULE row the role may read (one key) [kills: widened policy]', async () => {
@@ -61,7 +79,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     await sql`insert into business_rule_values (org_id, key, value, effective_from, reason) values
       (${orgId}, 'customer.app_enabled', 1, '2026-01-01', 'test'), (${orgId}, 'pos.business_day_start_hour', 5, '2026-01-01', 'test'), (${orgId}, 'payroll.test_rule_t722', 7, '2026-01-01', 'test'), (${orgId}, 'tax.vat_percent', 12, '2026-01-01', 'test')`;
     const seen = await withDinerPrincipal(orgId, async (tx) => ((await tx.execute('select key from business_rule_values order by key' as never)) as unknown as { key: string }[]).map((r) => r.key));
-    expect(seen).toEqual(['customer.app_enabled', 'pos.business_day_start_hour']);
+    expect(seen).toEqual(['customer.app_enabled', 'pos.business_day_start_hour', 'tax.vat_percent']); // tax.vat_percent: T-733 (0331), one of the two rates the phone's bill reads
     const [pol] = await sql<{ qual: string }[]>`select qual from pg_policies where tablename = 'business_rule_values' and policyname = 'brv_diner_customer_only'`;
     expect(pol!.qual).toContain('pos.business_day_start_hour');
   });

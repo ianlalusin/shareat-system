@@ -18,7 +18,7 @@ import { closeDb, DINER_ROLE, withDinerPrincipal } from '../../src';
 
 const sql = postgres(url, { max: 3 });
 /** The tables and the view migration 0328 (T-722) granted SELECT on; the list is pinned in t722-diner-menu-grants.test.ts. */
-const T722_TABLES = new Set(['menu_categories', 'menu_items', 'menu_item_variants', 'menu_option_groups', 'menu_option_values', 'menu_option_group_links', 'menu_option_link_values', 'menu_package_refills', 'menu_offers', 'menu_option_offers', 'menu_daypart_versions', 'kitchen_stations', 'kitchen_routes', 'diner_session_package', 'diner_session_pacing']); // diner_session_pacing: T-723 (0330), pinned in t723-diner-orders-grants.test.ts
+const T722_TABLES = new Set(['menu_categories', 'menu_items', 'menu_item_variants', 'menu_option_groups', 'menu_option_values', 'menu_option_group_links', 'menu_option_link_values', 'menu_package_refills', 'menu_offers', 'menu_option_offers', 'menu_daypart_versions', 'kitchen_stations', 'kitchen_routes', 'diner_session_package', 'diner_session_pacing', 'diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer']); // diner_session_pacing: T-723 (0330), pinned in t723-diner-orders-grants.test.ts; the six T-733 (0331) views, pinned in t733-diner-service-grants.test.ts
 afterAll(async () => {
   await sql.end();
   await closeDb();
@@ -51,7 +51,7 @@ describe('T-721 shareat_diner', () => {
     expect(got['pos_stands:SELECT']).toEqual(['id', 'name', 'number', 'org_id', 'store_id']);
     expect(got['business_rule_values:SELECT']).toEqual(['created_at', 'effective_from', 'id', 'key', 'org_id', 'value']);
     expect(got['diner_participants:UPDATE']).toEqual(['ip_hash']);
-    expect(Object.keys(got).filter((k) => k.endsWith(':INSERT') || k.endsWith(':UPDATE')).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE']); // diner_order_requests: T-723, its columns pinned in t723-diner-orders-grants.test.ts
+    expect(Object.keys(got).filter((k) => k.endsWith(':INSERT') || k.endsWith(':UPDATE')).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']); // diner_order_requests: T-723, its columns pinned in t723-diner-orders-grants.test.ts; diner_service_requests: T-733 (0332)
     expect(Object.keys(got).filter((k) => k.endsWith(':DELETE') || k.endsWith(':TRUNCATE'))).toEqual([]);
     const touched = new Set(cols.map((r) => r.t));
     for (const t of ['stored_files', 'table_session_lines']) expect(touched.has(t), t).toBe(false); // T-722 gave the role a view and menu tables, never these

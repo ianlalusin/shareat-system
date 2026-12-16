@@ -1339,6 +1339,20 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     reason:
       'The self-verified flag is history: it can be set once with the verification and never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0217, T-475 S3, R3).',
   },
+  // T-732 S2 (0334) - the replay actor may verify a replayed bill while Ian's switch is on.
+  supplier_invoices_replay_verify_requires_actor: {
+    table: 'supplier_invoices',
+    mode: 'origin',
+    kind: 'validator',
+    reason:
+      'A replay-verified bill needs verified_by = the org stored v1 replay actor AND v1_replay_settings.verify_old_bills on; reads ANOTHER table row current state (0334, T-732 S2).',
+  },
+  supplier_invoices_replay_verified_immutable: {
+    table: 'supplier_invoices',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'The replay-verified flag is history: set once with the verification, never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0334, T-732 S2).',
+  },
   // T-502 (0224) - expense item catalog: 27 validators. Each reads ANOTHER row's current state (item kind, alias names, sub-category), so all are origin.
   commissary_item_offerings_service_item_guard: {
     table: 'commissary_item_offerings',
@@ -1548,6 +1562,12 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     mode: 'origin',
     kind: 'derivation',
     reason: 'After a phone request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0330, T-723).',
+  },
+  diner_service_requests_bump_state_trg: {
+    table: 'diner_service_requests',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'After a table\'s Call staff or Add griller request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0332, T-733).',
   },
   table_session_lines_guard: {
     table: 'table_session_lines',

@@ -220,3 +220,186 @@ export async function actorSignInFacts(
     .where(and(eq(sessions.personId, personId), isNull(sessions.endedAt), sql`${sessions.expiresAt} > now()`));
   return { usable: p?.kind === 'person' && p.accountStatus === 'active', liveCredentials: c?.n ?? 0, liveSessions: s?.n ?? 0 };
 }
+
+/**
+ * T-732: what v2 holds for the `supplier_invoice` kind, per store and invoice date (the link's business date = the v1 receipt date): live (not voided) invoices the replay made, their
+ * total, and `extra` counts (strings): how many are verified, still pending, and landed WITHOUT a proof photo (`receipt_file_id` null).
+ */
+export async function supplierInvoiceTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
+           coalesce(sum(si.total_amount), 0)::text as amount,
+           count(*) filter (where si.status = 'verified')::int as verified,
+           count(*) filter (where si.status = 'pending')::int as pending,
+           count(*) filter (where si.receipt_file_id is null)::int as no_photo
+    from v1_replay_links l
+    join supplier_invoices si on si.id = l.v2_id and si.org_id = l.org_id and si.status <> 'voided'
+    where l.org_id = ${orgId} and l.kind = 'supplier_invoice' and l.state = 'landed' and l.v2_table = 'supplier_invoices'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
+    extra: { verified: String(r['verified']), pending: String(r['pending']), noPhoto: String(r['no_photo']) },
+  }));
+}
+
+/** T-732 preflight: the fiscal periods that touch [from, to], oldest first, as plain dates and status. */
+export async function periodsOverlapping(tx: Tx, orgId: string, from: string, to: string): Promise<{ startsOn: string; endsOn: string; status: string }[]> {
+  const rows = await tx.execute(sql`
+    select starts_on::text as starts_on, ends_on::text as ends_on, status::text as status
+    from fiscal_periods
+    where org_id = ${orgId} and starts_on <= ${to} and ends_on >= ${from}
+    order by starts_on`);
+  return (rows as unknown as Record<string, unknown>[]).map((r) => ({ startsOn: String(r['starts_on']), endsOn: String(r['ends_on']), status: String(r['status']) }));
+}
+
+/** T-732 S2: Ian's Verify-old-bills switch; false before the replay actor exists (no row). */
+export async function getVerifyOldBills(tx: Tx, orgId: string): Promise<boolean> {
+  const [row] = await tx.select({ on: v1ReplaySettings.verifyOldBills }).from(v1ReplaySettings).where(eq(v1ReplaySettings.orgId, orgId)).limit(1);
+  return row?.on === true;
+}
+
+/** Sets the switch (the row exists once the replay actor does). Returns the value it replaced, or undefined when there is no row. */
+export async function setVerifyOldBills(tx: Tx, orgId: string, on: boolean): Promise<boolean | undefined> {
+  const before = await tx.select({ on: v1ReplaySettings.verifyOldBills }).from(v1ReplaySettings).where(eq(v1ReplaySettings.orgId, orgId)).limit(1);
+  if (before.length === 0) return undefined;
+  await tx.update(v1ReplaySettings).set({ verifyOldBills: on }).where(eq(v1ReplaySettings.orgId, orgId));
+  return before[0]!.on;
+}
+
+/** The finished (succeeded) replay runs that touch [from, to]: the match calls a check "has run" when one covers its kind, store and day. */
+export async function finishedRunsOverlapping(tx: Tx, orgId: string, from: string, to: string): Promise<{ kinds: string[]; storeIds: string[]; dateFrom: string; dateTo: string }[]> {
+  const rows = await tx
+    .select({ kinds: v1ReplayRuns.kinds, storeIds: v1ReplayRuns.storeIds, dateFrom: v1ReplayRuns.dateFrom, dateTo: v1ReplayRuns.dateTo })
+    .from(v1ReplayRuns)
+    .where(and(eq(v1ReplayRuns.orgId, orgId), eq(v1ReplayRuns.mode, 'replay'), eq(v1ReplayRuns.status, 'succeeded'), lte(v1ReplayRuns.dateFrom, to), gte(v1ReplayRuns.dateTo, from)));
+  return rows.map((r) => ({ kinds: [...r.kinds], storeIds: [...r.storeIds], dateFrom: r.dateFrom, dateTo: r.dateTo }));
+}
+
+/**
+ * T-732 S2, kind `expense`: per store and business date, the live (not voided) expenses the replay made: count, sum of total_amount, and `extra` figures in pesos for the match:
+ * posted / draft counts, what left the CASHIER till in cash (posted only), online per v2 money account (`online.<id>`, posted only), credit and reimbursable, and the total per v2 group (`group.<G>`).
+ */
+export async function expenseTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const scope = sql`l.org_id = ${orgId} and l.kind = 'expense' and l.state = 'landed' and l.v2_table = 'expenses' and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}`;
+  const totals = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n, coalesce(sum(e.total_amount), 0)::text as amount,
+           count(*) filter (where e.status = 'posted')::int as posted, count(*) filter (where e.status = 'draft')::int as draft
+    from v1_replay_links l
+    join expenses e on e.id = l.v2_id and e.org_id = l.org_id and e.status <> 'voided'
+    where ${scope}
+    group by l.store_id, l.business_date`)) as unknown as Record<string, unknown>[];
+  const methods = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, p.method as method, p.money_account_id::text as account, ma.custodian as custodian,
+           coalesce(sum(p.amount), 0)::text as amount
+    from v1_replay_links l
+    join expenses e on e.id = l.v2_id and e.org_id = l.org_id and e.status = 'posted'
+    join expense_payments p on p.expense_id = e.id
+    left join money_accounts ma on ma.id = p.money_account_id
+    where ${scope}
+    group by l.store_id, l.business_date, p.method, p.money_account_id, ma.custodian`)) as unknown as Record<string, unknown>[];
+  const groups = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, c."group" as grp, coalesce(sum(e.total_amount), 0)::text as amount
+    from v1_replay_links l
+    join expenses e on e.id = l.v2_id and e.org_id = l.org_id and e.status <> 'voided'
+    join expense_categories c on c.id = e.category_id
+    where ${scope}
+    group by l.store_id, l.business_date, c."group"`)) as unknown as Record<string, unknown>[];
+  const key = (r: Record<string, unknown>) => `${String(r['store_id'])}|${String(r['business_date'])}`;
+  const out = new Map<string, { storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }>();
+  for (const r of totals) {
+    out.set(key(r), { storeId: String(r['store_id']), businessDate: String(r['business_date']), count: Number(r['n']), amount: String(r['amount']), extra: { posted: String(r['posted']), draft: String(r['draft']) } });
+  }
+  const add = (map: Record<string, string>, k: string, v: string) => {
+    map[k] = ((Math.round(Number(map[k] ?? '0') * 100) + Math.round(Number(v) * 100)) / 100).toFixed(2);
+  };
+  for (const r of methods) {
+    const o = out.get(key(r));
+    if (!o) continue;
+    const method = String(r['method']);
+    const amount = String(r['amount']);
+    if (method === 'cash' && r['custodian'] === 'cashier') add(o.extra, 'cashierCash', amount);
+    if (method === 'online') add(o.extra, 'online', amount);
+    if (method === 'online' && r['account']) add(o.extra, `online.${String(r['account'])}`, amount);
+    if (method === 'credit') add(o.extra, 'credit', amount);
+    if (method === 'reimbursable') add(o.extra, 'reimbursable', amount);
+  }
+  for (const r of groups) {
+    const o = out.get(key(r));
+    if (o) o.extra[`group.${String(r['grp'])}`] = String(r['amount']);
+  }
+  return [...out.values()].sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.storeId.localeCompare(b.storeId));
+}
+
+/** The expense category named `category` (normalised as the unique index is) with its group, or undefined. */
+export async function expenseCategoryByName(tx: Tx, orgId: string, category: string): Promise<{ id: string; group: string; category: string } | undefined> {
+  const rows = (await tx.execute(sql`select id::text as id, "group" as grp, category from expense_categories where org_id = ${orgId} and lower(trim(category)) = lower(trim(${category})) limit 1`)) as unknown as Record<string, unknown>[];
+  const r = rows[0];
+  return r ? { id: String(r['id']), group: String(r['grp']), category: String(r['category']) } : undefined;
+}
+
+/**
+ * T-732 S3, kind `supplier_payment`: per store and business date, the live (not voided) AP payments the replay made: count, sum of amount, and `extra` pesos for the match:
+ * `allocated` (sum of allocations), `unallocated` (amount - allocated), `cashFromCashier` (paid from a CASH account held by the cashier: what the sales day's `less.apPaymentsCashier` is checked against).
+ */
+export async function apPaymentTotalsOfLinks(
+  tx: Tx,
+  orgId: string,
+  input: { readonly storeIds?: readonly string[]; readonly from: string; readonly to: string },
+): Promise<{ storeId: string; businessDate: string; count: number; amount: string; extra: Record<string, string> }[]> {
+  const stores = input.storeIds && input.storeIds.length > 0 ? sql`and l.store_id in (${sql.join(input.storeIds.map((s) => sql`${s}::uuid`), sql`, `)})` : sql``;
+  const rows = (await tx.execute(sql`
+    select l.store_id::text as store_id, l.business_date::text as business_date, count(*)::int as n,
+           coalesce(sum(p.amount), 0)::text as amount,
+           coalesce(sum((select coalesce(sum(a.amount_applied), 0) from ap_payment_allocations a where a.ap_payment_id = p.id)), 0)::text as allocated,
+           coalesce(sum(p.amount) filter (where ma.instrument = 'cash' and ma.custodian = 'cashier'), 0)::text as cashier
+    from v1_replay_links l
+    join ap_payments p on p.id = l.v2_id and p.org_id = l.org_id and p.status <> 'voided'
+    left join money_accounts ma on ma.id = p.money_account_id
+    where l.org_id = ${orgId} and l.kind = 'supplier_payment' and l.state = 'landed' and l.v2_table = 'ap_payments'
+      and l.business_date >= ${input.from} and l.business_date <= ${input.to} ${stores}
+    group by l.store_id, l.business_date
+    order by l.business_date, l.store_id`)) as unknown as Record<string, unknown>[];
+  const cents = (v: unknown) => Math.round(Number(v) * 100);
+  return rows.map((r) => ({
+    storeId: String(r['store_id']),
+    businessDate: String(r['business_date']),
+    count: Number(r['n']),
+    amount: String(r['amount']),
+    extra: {
+      allocated: String(r['allocated']),
+      unallocated: ((cents(r['amount']) - cents(r['allocated'])) / 100).toFixed(2),
+      cashFromCashier: String(r['cashier']),
+    },
+  }));
+}
+
+/** T-732 S3 wipe guard: has anyone other than `actorPersonId` written an audit row about this payment? (A person who acted on it has made it theirs.) */
+export async function paymentTouchedByOthers(tx: Tx, orgId: string, paymentId: string, actorPersonId: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from audit_log where org_id = ${orgId} and entity_id = ${paymentId}::uuid and actor_person_id is distinct from ${actorPersonId}::uuid limit 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}
+
+/** T-732 S3 wipe guard: does the payment allocate to an expense a person (not `actorPersonId`) created or approved? Such an expense is theirs, so the payment that settled it is left alone. */
+export async function paymentAllocationsTouchedByOthers(tx: Tx, orgId: string, paymentId: string, actorPersonId: string): Promise<boolean> {
+  const rows = (await tx.execute(sql`
+    select 1 from ap_payment_allocations a join expenses e on e.id = a.expense_id
+    where a.ap_payment_id = ${paymentId}::uuid and e.org_id = ${orgId}
+      and (e.created_by is distinct from ${actorPersonId}::uuid or (e.approved_by is not null and e.approved_by is distinct from ${actorPersonId}::uuid)) limit 1`)) as unknown as unknown[];
+  return rows.length > 0;
+}

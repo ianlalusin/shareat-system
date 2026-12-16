@@ -1,7 +1,7 @@
-import { fromCentavos, multiply, toCentavos, ZERO, type Money } from '@shareat/core/money';
+import { fromCentavos, money, multiply, toCentavos, ZERO, type Money } from '@shareat/core/money';
 import type { CustomerData } from './customer-data';
 import { DEMO_MENU, DEMO_STORES, DEMO_TABLES, type DemoTable } from './fixtures';
-import type { Bill, BillLine, Member, Order, OrderEvent, OrderStatus, Result, Store, TableSession } from './types';
+import type { Bill, BillLine, CallReason, Member, Order, OrderEvent, OrderStatus, Result, ServiceRequest, ServiceState, Store, TableSession } from './types';
 
 /**
  * In-memory sample data behind the CustomerData door. It enforces the rules the P3 server must own (T-437 spec,
@@ -64,6 +64,12 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
   const orders = new Map<string, Order & { sessionId: string }>();
   const orderIdByRequest = new Map<string, string>();
   const feedbackDone = new Map<string, number>(); // `${sessionId}|${participantId}` -> stars
+  const serviceBySession = new Map<string, ServiceRequest[]>();
+  const serviceOf = (sessionId: string): ServiceRequest[] => {
+    let list = serviceBySession.get(sessionId);
+    if (!list) serviceBySession.set(sessionId, (list = []));
+    return list;
+  };
   const accounts = new Map<string, Account>();
   const codes = new Map<string, string>();
   const pinThrottle = new Map<string, Throttle>();
@@ -235,6 +241,35 @@ export function createFixtureCustomerData(options?: { now?: () => number }): Fix
         isEstimate: true,
       };
       return succeed(bill);
+    },
+
+    // T-733: the sample app's Call staff and Add griller. One open call per table, as the server holds it.
+    async getServiceState(sessionId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      return succeed<ServiceState>({ requests: [...requests].reverse(), callOpen: requests.some((r) => r.kind === 'call_staff' && r.status === 'open'), griller: { name: 'Extra griller', amount: money('150.00') } });
+    },
+
+    async callStaff(sessionId, clientRequestId, reason: CallReason | null) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      const seen = requests.find((r) => r.id === clientRequestId);
+      if (seen) return succeed({ request: { ...seen }, alreadyCalled: false });
+      const open = requests.find((r) => r.kind === 'call_staff' && r.status === 'open');
+      if (open) return succeed({ request: { ...open }, alreadyCalled: true });
+      const request: ServiceRequest = { id: clientRequestId, kind: 'call_staff', reason, status: 'open', placedAt: now(), declineReason: null };
+      requests.push(request);
+      return succeed({ request: { ...request }, alreadyCalled: false });
+    },
+
+    async requestGriller(sessionId, clientRequestId) {
+      if (!sessions.has(sessionId)) return fail(NO_SESSION);
+      const requests = serviceOf(sessionId);
+      const seen = requests.find((r) => r.id === clientRequestId);
+      if (seen) return succeed({ ...seen });
+      const request: ServiceRequest = { id: clientRequestId, kind: 'griller', reason: null, status: 'open', placedAt: now(), declineReason: null };
+      requests.push(request);
+      return succeed({ ...request });
     },
 
     async submitFeedback(sessionId, participantId, rating, text, name) {
