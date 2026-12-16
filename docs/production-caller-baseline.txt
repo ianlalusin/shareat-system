@@ -15,7 +15,6 @@ assetsMissingCapitalisation
 branchOrderDetail
 buildCoverageReport
 canRevokeHere
-cancelRedemptionCode
 cancelScheduledDepletionRule
 capitalizeFromExpense
 catalogueProblems
@@ -24,11 +23,9 @@ childLogger
 closeAsLateReceipt
 closeYear
 codeHint
-codeOfRedemption
 confirmTradeOrder
 convertSpecimen
 countedVariances
-createRedemptionCode
 currentBusinessDate
 customerCreditBalance
 customerReturnableQuantity
@@ -60,7 +57,6 @@ isHeaderCode
 isStartDecisionMaterial
 jobResult
 linkCardByCashier
-linkCardByDiner
 listAdjustments
 listAvailableCommissaries
 listCategoryLives
@@ -109,6 +105,7 @@ remainingOf
 removeUsageLine
 replayQuarantinedEvent
 resetLobbyReadLimiterForTests
+resetSignUpLimiterForTests
 resetWrongTriesForTests
 resolveFingerprintMatchToken
 resolvePosTerminalLink
@@ -131,9 +128,7 @@ setCostBasisItem
 setKitchenCategoryAction
 setSalesChannelBankHints
 setTillFloat
-signInMember
 signOffPack
-signUpMember
 signatureForPrint
 sumTender
 summarizeConversions

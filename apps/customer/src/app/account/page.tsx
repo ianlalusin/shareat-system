@@ -64,7 +64,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-3">
+    <form onSubmit={(e) => void submit(e)} className="space-y-4">
       <label className="block text-sm font-medium">
         Mobile number
         <input name="phone" inputMode="tel" autoComplete="tel" maxLength={16} value={phone} onChange={(e) => setPhone(e.target.value)} className={inputClass} />
@@ -117,7 +117,7 @@ function SignUp({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-3">
+    <form onSubmit={(e) => void submit(e)} className="space-y-4">
       <label className="block text-sm font-medium">
         Your name
         <input name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
@@ -138,8 +138,8 @@ function SignUp({ onDone }: { onDone: () => void }) {
         Birthday (optional)
         <input name="birthday" type="date" autoComplete="bday" value={birthday} onChange={(e) => setBirthday(e.target.value)} className={inputClass} />
       </label>
-      <p className="rounded-md bg-muted px-3 py-2 text-sm">{notice ? notice.text : 'Loading the privacy notice…'}</p>
-      <label className="flex min-h-[44px] items-start gap-3 text-sm">
+      <p className="rounded-md bg-muted px-4 py-2 text-sm">{notice ? notice.text : 'Loading the privacy notice…'}</p>
+      <label className="flex min-h-[44px] items-start gap-2 text-sm">
         <input type="checkbox" name="consent" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 h-5 w-5 accent-[hsl(var(--primary))]" />
         <span>I have read this and I agree.</span>
       </label>
@@ -205,7 +205,7 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
 
       {error ? <ErrorLine>{error}</ErrorLine> : null}
 
-      <Card className="sx-rise space-y-3">
+      <Card className="sx-rise space-y-4">
         <h2 className="text-base font-semibold">Use my points at this table</h2>
         {!card.table ? (
           <p className="text-sm text-muted-foreground">Join your table first (on the Ordering page), then come back here.</p>
@@ -224,7 +224,7 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
         ) : (
           <ul className="space-y-2">
             {card.rewards.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
+              <li key={r.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-4 py-2">
                 <div className="min-w-0">
                   <p className="font-medium">{r.name}</p>
                   <p className="text-xs text-muted-foreground">{rewardValueText(r)} · {r.pointsCost.toLocaleString('en-PH')} points{r.missing > 0 ? ` · ${r.missing.toLocaleString('en-PH')} more needed` : ''}</p>
@@ -291,7 +291,7 @@ export default function Page() {
     void reload();
   }, [reload]);
 
-  if (loading) return <p className="mt-6 text-center text-sm text-muted-foreground">Loading…</p>;
+  if (loading) return <p className="mt-8 text-center text-sm text-muted-foreground">Loading…</p>;
   if (mustChange) return <SetPassword onDone={() => void reload()} onSignedOut={() => setMustChange(false)} />;
   if (card) return <CardView card={card} reload={reload} onSignedOut={() => setCard(null)} />;
 
