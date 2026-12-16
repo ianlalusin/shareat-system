@@ -58,7 +58,7 @@ describe('T-723 shareat_diner on diner_order_requests (migration 0330)', () => {
     expect(c!.d).toContain('confirmed_line_ids');
     expect(c!.d).toContain('decline_reason');
     const same = await sql<{ conname: string }[]>`select conname from pg_constraint where conrelid = 'diner_order_requests'::regclass and contype = 'f' and conname like '%same_%' order by 1`;
-    expect(same.map((x) => x.conname)).toEqual(['diner_order_requests_decided_by_same_org_fk', 'diner_order_requests_session_same_store_fk', 'diner_order_requests_store_id_same_org_fk']);
+    expect(same.map((x) => x.conname)).toEqual(['diner_order_requests_decided_by_same_org_fk', 'diner_order_requests_participant_same_org_fk', 'diner_order_requests_session_same_store_fk', 'diner_order_requests_store_id_same_org_fk']);
   });
 
   it('the state_version trigger function is SECURITY DEFINER with a pinned search_path and no EXECUTE for the diner role or PUBLIC [kills: a callable definer function]', async () => {

@@ -51,6 +51,10 @@ ALTER TABLE "diner_order_requests" ADD CONSTRAINT "diner_order_requests_org_id_o
 --> statement-breakpoint
 ALTER TABLE "diner_order_requests" ADD CONSTRAINT "diner_order_requests_participant_id_diner_participants_id_fk" FOREIGN KEY ("participant_id") REFERENCES "diner_participants" ("id") ON DELETE RESTRICT;
 --> statement-breakpoint
+ALTER TABLE "diner_participants" ADD CONSTRAINT "diner_participants_org_id_id_unique" UNIQUE ("org_id", "id");
+--> statement-breakpoint
+ALTER TABLE "diner_order_requests" ADD CONSTRAINT "diner_order_requests_participant_same_org_fk" FOREIGN KEY ("org_id", "participant_id") REFERENCES "diner_participants" ("org_id", "id") ON DELETE RESTRICT;
+--> statement-breakpoint
 ALTER TABLE "diner_order_requests" ADD CONSTRAINT "diner_order_requests_store_id_same_org_fk" FOREIGN KEY ("org_id", "store_id") REFERENCES "stores" ("org_id", "id") ON DELETE RESTRICT;
 --> statement-breakpoint
 ALTER TABLE "diner_order_requests" ADD CONSTRAINT "diner_order_requests_session_same_store_fk" FOREIGN KEY ("store_id", "session_id") REFERENCES "table_sessions" ("store_id", "id") ON DELETE RESTRICT;

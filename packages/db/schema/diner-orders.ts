@@ -60,6 +60,7 @@ export const dinerOrderRequests = pgTable(
     check('diner_order_requests_lines_check', sql`jsonb_typeof(${t.lines}) = 'array' and jsonb_array_length(${t.lines}) between 1 and 100`),
     check('diner_order_requests_expiry_check', sql`${t.expiresAt} > ${t.createdAt}`),
     // NOTE: the decision shape check is written out in migration 0330 (status decides which of decided_by / decided_at / decline_reason / confirmed_line_ids must be set).
+    foreignKey({ columns: [t.orgId, t.participantId], foreignColumns: [dinerParticipants.orgId, dinerParticipants.id], name: 'diner_order_requests_participant_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'diner_order_requests_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.sessionId], foreignColumns: [tableSessions.storeId, tableSessions.id], name: 'diner_order_requests_session_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.decidedBy], foreignColumns: [persons.orgId, persons.id], name: 'diner_order_requests_decided_by_same_org_fk' }).onDelete('restrict'),
