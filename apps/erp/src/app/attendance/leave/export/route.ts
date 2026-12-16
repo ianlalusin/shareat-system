@@ -1,6 +1,8 @@
+import { logger } from '@shareat/core/logger';
 import { exportLeaveCsv } from '@shareat/domain';
 import { requireActor } from '../../../../lib/session';
 import { withOrgPrincipal } from '../../../expenses/lib';
+import { exportFailureStatus } from './status';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,9 +25,16 @@ export async function GET(request: Request): Promise<Response> {
         'Cache-Control': 'private, no-store',
       },
     });
-  } catch {
-    return new Response('This leave register is not available to you.', {
-      status: 404,
+  } catch (err) {
+    // T-663 S-08: say what really happened. Not allowed = 403, a bad store / dates = 400, anything else = 500; the reason is logged, never sent.
+    const status = exportFailureStatus(err);
+    logger.error({ err, status, storeId }, 'leave export failed');
+    const sentence =
+      status === 403 ? 'You are not allowed to export this leave register.'
+      : status === 400 ? 'That store or date range is not valid.'
+      : 'The leave register could not be exported. Try again; if it keeps happening, tell a manager.';
+    return new Response(sentence, {
+      status,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
     });
   }

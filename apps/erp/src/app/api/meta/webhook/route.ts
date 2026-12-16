@@ -2,6 +2,7 @@ import { after } from 'next/server';
 import { logger } from '@shareat/core/logger';
 import { draftReplyForConversation, MAX_WEBHOOK_BYTES, receiveWebhook, verifyWebhookHandshake } from '@shareat/domain';
 import { withOrgPrincipal } from '../../../expenses/lib';
+import { webhookFailureStatus } from './status';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,7 +69,8 @@ export async function POST(req: Request): Promise<Response> {
     return new Response('EVENT_RECEIVED', { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
   } catch (err) {
     // not the error's text: it may carry a query. Meta retries a non-200, and the store is idempotent by message id.
-    logger.error({ name: err instanceof Error ? err.name : 'error' }, 'social webhook: delivery failed');
-    return new Response('Server error', { status: 500 });
+    const status = webhookFailureStatus(err);
+    logger.error({ name: err instanceof Error ? err.name : 'error', status }, 'social webhook: delivery failed');
+    return new Response(status === 403 ? 'Forbidden' : status === 401 ? 'Unauthorized' : 'Server error', { status });
   }
 }
