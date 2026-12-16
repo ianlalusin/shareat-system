@@ -298,7 +298,10 @@ export async function xReading(tx: Tx, actor: Actor, input: { storeId: string; t
 async function readingOfClose(tx: Tx, orgId: string, close: posV2Repo.PosDayCloseRow, deps: PosDeps | undefined): Promise<Reading> {
   const receipts = await posV2Repo.listReceiptsOfClose(tx, orgId, close.storeId, close.id);
   const { businessDayStartHour: hour } = await readRules(tx, orgId, close.businessDate, deps);
-  return figuresOf(tx, orgId, close.storeId, close.terminalId, receipts, { start: close.windowStart, end: close.windowEnd }, hour, deps, await posV2Repo.listPaymentConversionsOfClose(tx, orgId, close.storeId, close.id), await posV2Repo.listRefundsOfClose(tx, orgId, close.storeId, close.id), await posV2Repo.listDepositsOfClose(tx, orgId, close.storeId, close.id));
+  const reading = await figuresOf(tx, orgId, close.storeId, close.terminalId, receipts, { start: close.windowStart, end: close.windowEnd }, hour, deps, await posV2Repo.listPaymentConversionsOfClose(tx, orgId, close.storeId, close.id), await posV2Repo.listRefundsOfClose(tx, orgId, close.storeId, close.id), await posV2Repo.listDepositsOfClose(tx, orgId, close.storeId, close.id));
+  // T-734: the Z's own loyalty figure (written at the close) is what the sales day carries; it must equal what its frozen receipts say, or a receipt or the Z was changed after the close.
+  if (toCentavos(money(close.loyaltyDiscount)) !== toCentavos(reading.loyaltyDiscount)) throw internalFault(`day close ${close.id}: Z loyalty ${close.loyaltyDiscount} != receipts' ${reading.loyaltyDiscount}`);
+  return { ...reading, loyaltyDiscount: money(close.loyaltyDiscount) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -370,7 +373,7 @@ async function writeZ(
   try {
     await posV2Repo.insertDayClose(tx, {
       id: z.closeId, orgId, storeId: c.storeId, terminalId: c.terminalId, zNo: z.zNo, businessDate: z.businessDate, windowStart: z.windowStart, windowEnd: z.windowEnd,
-      receiptCount: z.reading.receiptCount, grossTotal: z.reading.grossTotal, closedBy: actor.personId, approvedBy: c.approverId,
+      receiptCount: z.reading.receiptCount, grossTotal: z.reading.grossTotal, loyaltyDiscount: z.reading.loyaltyDiscount, closedBy: actor.personId, approvedBy: c.approverId,
     });
   } catch (err) {
     if (isUniqueViolation(err, 'pos_day_closes_terminal_z_no_unique') || isUniqueViolation(err, 'pos_day_closes_store_date_terminal_unique')) throw refuse('pos: close race on the Z row', CLOSE_RACE);

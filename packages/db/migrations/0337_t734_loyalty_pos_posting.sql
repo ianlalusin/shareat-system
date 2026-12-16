@@ -10,7 +10,7 @@
 --                                         whole rows, so the new column is frozen from insert.
 --   sales_days.loyalty_discount           numeric(14,2) >= 0, finite, only on a source = 'pos_receipts' day (a typed or v1-feed day cannot carry one): the Z's sum of the receipts' column.
 --                                         routeSalesDay debits 4910 for it. sales_days_check_figure_lock is re-created with the column in its frozen list (body = 0276's, plus one line).
--- NOT CHANGED: pos_day_closes (the Z reads the receipts; its loyalty figure is the Reading field the sales day is built from), pos_sales_receipt_line_discounts and the line-discount kinds
+-- ALSO (at the end): pos_day_closes.loyalty_discount, the Z's own record of the rewards its receipts took off (written at the close; the Z is append-only). NOT CHANGED: pos_sales_receipt_line_discounts and the line-discount kinds
 -- (a reward is bill-level, not on a line). The franchise / licence NET-SALES functions ARE re-created at the end (loyalty counts as a discount); the licence FEE is on GROSS, so no fee moves.
 -- LOCK BUDGET: lock_timeout 5s first; two ADD COLUMN with a constant default (no rewrite) plus their CHECKs (each validates its table once; both small); one CREATE OR REPLACE FUNCTION.
 -- Every statement is its own breakpoint; the last closes the file.
@@ -269,3 +269,11 @@ GRANT SELECT ON "diner_bill_loyalty" TO "shareat_diner";
 DROP POLICY brv_diner_customer_only ON business_rule_values;
 --> statement-breakpoint
 CREATE POLICY brv_diner_customer_only ON business_rule_values AS RESTRICTIVE FOR SELECT TO shareat_diner USING (key LIKE 'customer.%' OR key LIKE 'loyalty.%' OR key IN ('pos.business_day_start_hour', 'pos.refill_side_max', 'tax.vat_percent', 'pos.senior_pwd_discount_percent'));
+--> statement-breakpoint
+-- T-734 S4 follow-up: the Z records the loyalty rewards its receipts took off, beside gross_total. Written once at the close (the table is append-only); the sales day's loyalty_discount is this figure.
+-- Every earlier Z holds 0 (no reward existed). A constant default: no rewrite.
+ALTER TABLE "pos_day_closes" ADD COLUMN "loyalty_discount" numeric(14,2) DEFAULT 0 NOT NULL;
+--> statement-breakpoint
+ALTER TABLE "pos_day_closes" ADD CONSTRAINT "pos_day_closes_loyalty_discount_check" CHECK ("loyalty_discount" >= 0);
+--> statement-breakpoint
+ALTER TABLE "pos_day_closes" ADD CONSTRAINT "pos_day_closes_loyalty_discount_finite_check" CHECK ("loyalty_discount" > '-Infinity'::numeric AND "loyalty_discount" < 'Infinity'::numeric);

@@ -108,6 +108,11 @@ describe('T-734 S4 - the reward is a bill-level discount that posts to 4910', ()
     const dayRow = (await sql<{ loyalty_discount: string; senior_discount: string; pwd_discount: string; other_discount: string; total_sales: string; refunds: string; comps: string }[]>`
       select loyalty_discount::text, senior_discount::text, pwd_discount::text, other_discount::text, total_sales::text, refunds::text, comps::text from sales_days where id = ${day!.id}`)[0]!;
     expect(dayRow).toMatchObject({ loyalty_discount: '50.00', senior_discount: '0.00', pwd_discount: '0.00', other_discount: '0.00', total_sales: '1000.00', refunds: '0.00', comps: '0.00' });
+    // the Z itself carries the figure (written at the close), and it is the one the sales day holds [kills: a Z without its loyalty column; a day figure not from the Z]
+    const z = (await sql<{ loyalty_discount: string; gross_total: string }[]>`select loyalty_discount::text, gross_total::text from pos_day_closes where id = (select pos_day_close_id from sales_days where id = ${day!.id})`)[0]!;
+    expect(z).toEqual({ loyalty_discount: '50.00', gross_total: '950.00' });
+    expect(z.loyalty_discount).toBe(dayRow.loyalty_discount);
+    await expect(sql`update pos_day_closes set loyalty_discount = 0 where id = (select pos_day_close_id from sales_days where id = ${day!.id})`, 'the Z is append-only').rejects.toThrow();
     const res = await asOrg(l.f.orgId, (tx) => verifySalesDay(tx, l.f.manager, day!.id));
     expect((await journalLines(res.journalEntryId)).map((x) => [x.code, x.debit, x.credit])).toEqual([
       ['1110', '950.00', '0.00'],

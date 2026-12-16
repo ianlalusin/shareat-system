@@ -1330,6 +1330,8 @@ export interface NewDayClose {
   windowEnd: Date;
   receiptCount: number;
   grossTotal: Money;
+  /** T-734: the loyalty rewards the Z's receipts took off. */
+  loyaltyDiscount: Money;
   closedBy: string;
   approvedBy: string;
 }
