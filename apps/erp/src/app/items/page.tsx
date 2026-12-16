@@ -42,7 +42,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
+import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
@@ -221,9 +221,9 @@ export default async function ItemsPage({
               )}
               <DialogActions>
                 <SubmitButton variant="primary">Request item</SubmitButton>
-                <Button type="submit" variant="primary" formAction={createItemAction}>
+                <SubmitButton variant="primary" formAction={createItemAction}>
                   Add directly (super-admin)
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
         </FormModal>

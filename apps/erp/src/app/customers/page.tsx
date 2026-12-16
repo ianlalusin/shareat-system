@@ -1,5 +1,6 @@
 import { CUSTOMER_ADD_RULES, CUSTOMER_RECONCILE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { PendingFieldset } from '@/components/feedback/PendingFieldset';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -206,12 +207,14 @@ export default async function CustomersPage({
                           <Field label={<span className="sr-only">Date confirmed owing nothing</span>} rule={CUSTOMER_RECONCILE_RULES.asOf}>
                             <Input type="date" {...nativeAttrs(CUSTOMER_RECONCILE_RULES.asOf)} defaultValue={today()} />
                           </Field>
-                          <button
-                            type="submit"
-                            className="rounded border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700"
-                          >
-                            Confirm
-                          </button>
+                          <PendingFieldset>
+                            <button
+                              type="submit"
+                              className="rounded border border-neutral-300 px-2 py-0.5 text-xs dark:border-neutral-700"
+                            >
+                              Confirm
+                            </button>
+                          </PendingFieldset>
                         </CheckedForm>
                       </RowAction>
                     )}
