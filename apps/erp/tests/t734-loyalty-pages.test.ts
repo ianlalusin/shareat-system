@@ -25,8 +25,20 @@ describe('T-734 S2 /loyalty', () => {
     const admin = read('../../../packages/domain/src/loyalty/admin.ts');
     expect(admin.match(/authorize\(tx, actor, 'manage_loyalty'/g)?.length).toBe(3);
     const members = read('../../../packages/domain/src/loyalty/members.ts');
-    expect(members.match(/authorize\(tx, actor, 'view_loyalty_members'/g)?.length).toBe(4);
+    expect(members.match(/authorize\(tx, actor, 'view_loyalty_members'/g)?.length).toBe(2); // the list and the member page
+    expect(members.match(/authorize\(tx, actor, 'manage_loyalty'/g)?.length).toBe(2); // reset a password and delete: not the viewing right
     expect(members.match(/authorize\(tx, actor, 'adjust_loyalty_points'/g)?.length).toBe(1);
+  });
+
+  it('the member search is a POST (a server action), never a ?q= in the address, and Reset and Delete show only with manage_loyalty [kills: a phone number in the URL and the log; buttons a person cannot use]', () => {
+    const page = read('app/loyalty/members/page.tsx');
+    expect(page).not.toMatch(/q\?: string|sp\.q|method="get"/);
+    const search = read('app/loyalty/members/MemberSearch.tsx');
+    expect(search).toContain('searchMembersAction');
+    expect(search).not.toMatch(/method="get"|location|searchParams|router\.(push|replace)/);
+    const detail = read('app/loyalty/members/[memberId]/page.tsx');
+    expect(detail).toContain("can(tx, actor, 'manage_loyalty'");
+    expect(detail).toMatch(/mayManage \? <ResetPassword/);
   });
 
   it('the temporary password goes back to the screen that asked and never into the address or the flash [kills: a password in a URL]', () => {

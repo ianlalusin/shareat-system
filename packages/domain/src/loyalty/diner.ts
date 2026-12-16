@@ -6,6 +6,7 @@
 import { loyaltyRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { LOYALTY_SENTENCES as S } from './refusal';
+import { requirePasswordSet } from './members';
 import { loyaltyOnAtStore } from './rules';
 
 /**
@@ -55,6 +56,7 @@ export interface MemberCard {
 export async function loadMemberCard(tx: Tx, who: { orgId: string; memberId: string }, at: { storeId: string; sessionId: string } | null): Promise<MemberCard> {
   const m = await loyaltyRepo.getMember(tx, who.orgId, who.memberId);
   if (!m || m.status !== 'active') throw refuse('loyalty: card of a missing member', S.MEMBER_GONE);
+  await requirePasswordSet(tx, who);
   const balance = await loyaltyRepo.balanceOf(tx, who.orgId, m.id);
   const held = await loyaltyRepo.heldOf(tx, who.orgId, m.id);
   const history = (await loyaltyRepo.ledgerOfMemberForDiner(tx, who.orgId, m.id, 20)).map((r) => ({ kind: r.kind, points: r.points, at: r.createdAt, reason: r.reason }));

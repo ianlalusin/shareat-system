@@ -5,7 +5,7 @@
  * form, calls once in one transaction and redirects AFTER its `try`. The temporary password is returned to the screen that asked and never written to the address or the flash.
  */
 import { authorize } from '@shareat/auth';
-import { adjustPoints, assertFieldRules, deleteLoyaltyMember, loadLoyaltyMember, resetMemberPassword } from '@shareat/domain';
+import { adjustPoints, assertFieldRules, deleteLoyaltyMember, loadLoyaltyMember, resetMemberPassword, searchLoyaltyMembers, type MemberListItem } from '@shareat/domain';
 import { LOYALTY_ADJUST_RULES } from '@shareat/domain/field-rules';
 import { revalidatePath } from 'next/cache';
 import { retypeMatches } from '../../../lib/retype';
@@ -20,6 +20,18 @@ const PAGE = '/loyalty/members';
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
   return typeof v === 'string' ? v.trim() : '';
+}
+
+export type SearchResult = { readonly ok: true; readonly rows: MemberListItem[] } | { readonly ok: false; readonly error: string };
+
+/** The member search, called by the screen as a POST so the phone number never goes in the address. */
+export async function searchMembersAction(q: string): Promise<SearchResult> {
+  const actor = await requireActor(PAGE);
+  try {
+    return { ok: true, rows: await withActorPrincipal(actor.orgId, actor.personId, (tx) => searchLoyaltyMembers(tx, actor, String(q ?? ''))) };
+  } catch (err) {
+    return { ok: false, error: errorMessage(err) };
+  }
 }
 
 export async function adjustPointsAction(fd: FormData): Promise<void> {

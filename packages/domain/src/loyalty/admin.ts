@@ -6,6 +6,7 @@
  */
 import { authorize, type Actor } from '@shareat/auth';
 import { toBusinessDate } from '@shareat/core/datetime';
+import { compareDecimal, decimal } from '@shareat/core/money';
 import { auditLogRepo, loyaltyRepo, storesRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { readLoyaltyRules, type LoyaltyRules } from './rules';
@@ -96,7 +97,7 @@ export async function saveLoyaltyReward(tx: Tx, actor: Actor, input: SaveRewardI
   const valueText = typeof input.value === 'string' ? input.value.trim() : '';
   if (input.kind === 'fixed') {
     if (!/^\d{1,6}(\.\d{1,2})?$/.test(valueText) || /^0+(\.0+)?$/.test(valueText)) throw refuse('loyalty: fixed value', 'Enter the pesos off, like 50 or 25.50, more than zero.');
-  } else if (!/^\d{1,3}$/.test(valueText) || Number(valueText) < 1 || Number(valueText) > 100) {
+  } else if (!/^\d{1,3}$/.test(valueText) || compareDecimal(decimal(valueText, '12,2'), decimal('1', '12,2')) < 0 || compareDecimal(decimal(valueText, '12,2'), decimal('100', '12,2')) > 0) {
     throw refuse('loyalty: percent value', 'Enter a percent from 1 to 100.');
   }
   const maxPerVisit = wholeIn(input.maxPerVisit, 1, 100, 'Times per visit');
@@ -107,7 +108,7 @@ export async function saveLoyaltyReward(tx: Tx, actor: Actor, input: SaveRewardI
   const known = new Set((await storesRepo.listForOrg(tx, actor.orgId)).map((s) => s.id));
   for (const s of [...only, ...out]) if (!UUID.test(s) || !known.has(s)) throw refuse('loyalty: unknown store', 'One of the chosen stores does not exist.');
 
-  const fields = { name, description, pointsCost, kind: input.kind, value: input.kind === 'fixed' ? Number(valueText).toFixed(2) : `${Number(valueText)}.00`, active: input.active === true, sortOrder, imageFileId: null, maxPerVisit, maxClaimsPerStore: cap };
+  const fields = { name, description, pointsCost, kind: input.kind, value: decimal(valueText, '12,2'), active: input.active === true, sortOrder, imageFileId: null, maxPerVisit, maxClaimsPerStore: cap };
   let rewardId: string;
   let before: unknown = null;
   if (input.id !== undefined) {

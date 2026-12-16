@@ -305,6 +305,7 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('loyalty.sale_settled', 'customer', 'normal', 'store', 'loyalty_ledger', 'T-734'),
   def('loyalty.sale_reversed', 'customer', 'normal', 'store', 'loyalty_ledger', 'T-734'),
   def('loyalty.member_points_adjusted', 'customer', 'high', 'org', 'loyalty_ledger', 'T-734', ADMIN),
+  def('loyalty.member_password_changed', 'security', 'normal', 'org', 'loyalty_members', 'T-734', { actor: 'either' }),
   def('loyalty.member_temp_password_set', 'security', 'high', 'org', 'loyalty_members', 'T-734', ADMIN),
   def('loyalty.member_deleted', 'customer', 'high', 'org', 'loyalty_members', 'T-734', ADMIN),
   // T-727: the store's diner-app switch (entity = the pos_stores row; before/after the flag).

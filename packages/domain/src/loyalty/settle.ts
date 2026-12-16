@@ -89,6 +89,10 @@ export async function releaseLoyaltyForVoidedSession(tx: Tx, actor: Actor, input
     if (r.spentAt !== null) continue;
     if (await loyaltyRepo.markReleased(tx, actor.orgId, r.id)) released += 1;
   }
+  // A code the member made but the cashier never applied would otherwise keep its points held until it timed out: the table is gone, so cancel it now.
+  for (const r of await loyaltyRepo.heldOfSession(tx, actor.orgId, sessionId, true)) {
+    if (await loyaltyRepo.markCancelled(tx, actor.orgId, r.id)) released += 1;
+  }
   const had = await loyaltyRepo.getLinkOfSession(tx, actor.orgId, sessionId);
   if (had) await loyaltyRepo.deleteLink(tx, actor.orgId, sessionId);
   if (released > 0 || had) {
@@ -123,18 +127,17 @@ export async function reverseLoyaltyForRefund(tx: Tx, actor: Actor, input: { sto
     const m = await loyaltyRepo.getMember(tx, actor.orgId, earnRow.memberId, true);
     if (m && m.status === 'active') {
       const earned = await loyaltyRepo.sumForReceipt(tx, actor.orgId, receiptId, 'earn');
-      const alreadyBack = -(await loyaltyRepo.sumForReceipt(tx, actor.orgId, receiptId, 'reverse_earn'));
+      const alreadyBack = await loyaltyRepo.takenBackForReceipt(tx, actor.orgId, receiptId); // points taken PLUS shortfall already recorded, so a short take-back is never retried
       const want = Math.max(0, takeBackTarget(earned, refunded, base) - alreadyBack);
       if (want > 0) {
         const available = Math.max(0, (await loyaltyRepo.balanceOf(tx, actor.orgId, m.id)) - (await loyaltyRepo.heldOf(tx, actor.orgId, m.id)));
         tookBack = Math.min(want, available);
         shortfall = want - tookBack;
-        if (tookBack > 0) {
-          await loyaltyRepo.insertLedger(tx, {
-            orgId: actor.orgId, memberId: m.id, kind: 'reverse_earn', points: -tookBack, storeId, receiptId, actorPersonId: actor.personId,
-            reason: shortfall > 0 ? `short by ${shortfall} points: not enough points left to take back` : null,
-          });
-        }
+        // Written even when nothing could be taken (0 points): the row carries the shortfall, which is what stops the next call asking again.
+        await loyaltyRepo.insertLedger(tx, {
+          orgId: actor.orgId, memberId: m.id, kind: 'reverse_earn', points: -tookBack, storeId, receiptId, actorPersonId: actor.personId, shortfall,
+          reason: shortfall > 0 ? `short by ${shortfall} points: not enough points left to take back` : null,
+        });
       }
     }
   }

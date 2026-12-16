@@ -3,7 +3,7 @@ export { LOYALTY_SENTENCES } from './refusal';
 export { readLoyaltyRules, loyaltyOnAtStore } from './rules';
 export type { LoyaltyRules } from './rules';
 export type { SignInResult } from './members';
-export { signUpMember, signInMember, searchLoyaltyMembers, loadLoyaltyMember, resetMemberPassword, deleteLoyaltyMember, adjustPoints, loyaltyKeyHash } from './members';
+export { signUpMember, signInMember, changeMemberPassword, requirePasswordSet, searchLoyaltyMembers, loadLoyaltyMember, resetMemberPassword, deleteLoyaltyMember, adjustPoints, loyaltyKeyHash } from './members';
 export type { WhoDiner, SignUpInput, SignedIn, MemberListItem, MemberDetail, AdjustPointsInput } from './members';
 export { lookupMembersForCashier, linkCardByCashier, linkCardByDiner, createRedemptionCode, cancelRedemptionCode, applyRedemptionCode } from './redeem';
 export type { MemberHit, CreatedCode, AppliedCode } from './redeem';

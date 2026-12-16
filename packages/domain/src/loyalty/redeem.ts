@@ -12,6 +12,7 @@ import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { cleanLoyaltyCode, LOYALTY_CODE_SHAPE, maskPhone, newLoyaltyCode, normalizePhone, rewardDiscountCentavos, VOUCHER_CODE_SHAPE_LIKE } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
+import { requirePasswordSet } from './members';
 import { loyaltyOnAtStore, readLoyaltyRules } from './rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,6 +91,7 @@ export async function linkCardByCashier(tx: Tx, actor: Actor, input: { storeId: 
  * (`checkDinerParticipant` + the member cookie); this function trusts neither id beyond that and still checks the table is open at that store.
  */
 export async function linkCardByDiner(tx: Tx, who: { orgId: string; memberId: string }, input: { storeId: string; sessionId: string }): Promise<void> {
+  await requirePasswordSet(tx, who);
   const m = await loyaltyRepo.getMember(tx, who.orgId, who.memberId);
   await link(tx, who.orgId, { storeId: id(input.storeId, 'The store'), sessionId: id(input.sessionId, 'The table'), memberId: id(who.memberId, 'The member'), linkedBy: 'diner', person: null, auditActor: m?.personId ?? who.memberId });
 }
@@ -115,6 +117,7 @@ export async function createRedemptionCode(tx: Tx, who: { orgId: string; memberI
   const storeId = id(input.storeId, 'The store');
   const sessionId = id(input.sessionId, 'The table');
   const rewardId = id(input.rewardId, 'The reward');
+  await requirePasswordSet(tx, who);
   const rules = await readLoyaltyRules(tx, who.orgId);
   await requireOn(tx, who.orgId, storeId);
   await requireOpenTable(tx, who.orgId, storeId, sessionId);
@@ -125,6 +128,7 @@ export async function createRedemptionCode(tx: Tx, who: { orgId: string; memberI
   if (!linked || linked.memberId !== m.id) throw refuse('loyalty: member not linked to this table', S.CARD_NOT_LINKED);
   if (linked.linkedBy !== 'diner') throw refuse('loyalty: cashier-linked card cannot spend', S.CARD_BY_CASHIER);
 
+  await loyaltyRepo.lockRewardClaims(tx, who.orgId, rewardId); // two members racing for the last claim under a store cap queue here, so the second counts the first
   const reward = await loyaltyRepo.getReward(tx, who.orgId, rewardId);
   if (!reward || !reward.active) throw refuse('loyalty: reward not available', S.REWARD_OFF);
   if (!(await loyaltyRepo.rewardOfferedAt(tx, who.orgId, reward.id, storeId))) throw refuse('loyalty: reward not offered at this store', S.NOT_AT_STORE);

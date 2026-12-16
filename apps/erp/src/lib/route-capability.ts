@@ -88,7 +88,7 @@ export const ROUTE_CAPABILITY: Readonly<Record<string, RouteRequirement>> = {
   '/settings/usage-tolerance': 'set_menu_depletion',
   '/settings/business-rules': 'manage_business_rules',
   '/loyalty': 'manage_loyalty', // T-734: the rewards, the per-store switch and the programme numbers (admin by default)
-  '/loyalty/members': 'view_loyalty_members', // T-734: find a member, read the points history, reset a password, delete (adjusting points needs adjust_loyalty_points, owner only)
+  '/loyalty/members': 'view_loyalty_members', // T-734: find a member, read the points history (reset a password and delete need manage_loyalty, adjusting points needs adjust_loyalty_points, owner only)
   '/vouchers': 'manage_vouchers', // T-729: issue, print, cancel and report one-time promo and complaint vouchers (owner by default)
   '/settings/customer-app': 'manage_customer_app', // T-727: the diner app's store switch, banners and table codes
   // T-640 (Ian, 25 Nov 2026): the AI hub holds provider keys and the AI spending cap: super admin only. Every hub function checks the same word (and an admin-or-above role) on the write.

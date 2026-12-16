@@ -12,11 +12,11 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
 
-import { AuthorizationError } from '@shareat/auth';
+import { AuthorizationError, grantCapabilityAsActor } from '@shareat/auth';
 import { RefusalError } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
 import {
-  adjustPoints, applyRedemptionCode, cancelRedemptionCode, createRedemptionCode, deleteLoyaltyMember, finalizeLoyaltyForSale, linkCardByCashier, linkCardByDiner, loadLoyaltyAdmin,
+  adjustPoints, applyRedemptionCode, cancelRedemptionCode, changeMemberPassword, loadMemberCard, loyaltyKeyHash, normalizePhone, createRedemptionCode, deleteLoyaltyMember, finalizeLoyaltyForSale, linkCardByCashier, linkCardByDiner, loadLoyaltyAdmin,
   loadLoyaltyMember, lookupMembersForCashier, openStand, releaseLoyaltyForVoidedSession, resetMemberPassword, reverseLoyaltyForRefund, saveLoyaltyReward, searchLoyaltyMembers,
   setLoyaltyStoreSwitch, signInMember, signUpMember, LOYALTY_SENTENCES as S,
 } from '../../src';
@@ -602,5 +602,134 @@ describe('T-734 the audit trail', () => {
     const everything = JSON.stringify(await sql`select before, after from audit_log where org_id = ${l.f.orgId}`);
     expect(everything.includes(c.code), 'a code leaked into the activity log').toBe(false);
     expect(everything).not.toContain(m.phone.slice(-7));
+  });
+});
+
+describe('T-734 audit fixes (PR #529)', () => {
+  const who = (l: L, ip = 'ip-a') => ({ orgId: l.f.orgId, ipHash: ip });
+
+  it('reset password and delete need manage_loyalty: a person who can only VIEW members is refused both [kills: view_loyalty_members taking over a card]', async () => {
+    const l = await loyal();
+    const m = await member(l, 10);
+    // the manager is given ONLY the viewing right (the way an area manager is, by a grant) - not manage_loyalty
+    await asOrg(l.f.orgId, (tx) => grantCapabilityAsActor(tx, l.owner, { personId: l.f.manager.personId, capability: 'view_loyalty_members' }));
+    expect(await asOrg(l.f.orgId, (tx) => searchLoyaltyMembers(tx, l.f.manager, ''))).not.toHaveLength(0); // the view right works
+    await denied(asOrg(l.f.orgId, (tx) => resetMemberPassword(tx, l.f.manager, m.memberId)));
+    await denied(asOrg(l.f.orgId, (tx) => deleteLoyaltyMember(tx, l.f.manager, m.memberId)));
+    expect(await sql`select 1 from loyalty_member_logins where member_id = ${m.memberId} and must_change = false`).toHaveLength(1);
+    await asOrg(l.f.orgId, (tx) => grantCapabilityAsActor(tx, l.owner, { personId: l.f.manager.personId, capability: 'manage_loyalty' }));
+    await asOrg(l.f.orgId, (tx) => resetMemberPassword(tx, l.f.manager, m.memberId)); // with the right it works
+  });
+
+  it('a take-back that could not take everything records its SHORTFALL: the same refund is never retried, a larger one takes only the new share [kills: a retried take-back after the member earns again]', async () => {
+    const l = await loyal();
+    const m = await member(l, 0);
+    const t = await openTable(l);
+    await asOrg(l.f.orgId, (tx) => linkCardByCashier(tx, l.f.counter, { storeId: l.f.storeId, sessionId: t, memberId: m.memberId }));
+    const receipt = uuid();
+    await settle(l, t, receipt, 100_000); // earns 10
+    await asOrg(l.f.orgId, (tx) => adjustPoints(tx, l.owner, { memberId: m.memberId, points: -10, reason: 'spent elsewhere in v1' })); // balance 0
+    const refund = (cum: number) => asOrg(l.f.orgId, (tx) => reverseLoyaltyForRefund(tx, l.f.counter, { storeId: l.f.storeId, receiptId: receipt, refundedToDateCentavos: cum, receiptTotalCentavos: 100_000 }));
+    expect(await refund(50_000)).toMatchObject({ tookBack: 0, shortfall: 5 }); // nothing available: clamped to 0
+    const marker = (await ledger(m.memberId)).filter((r) => r.kind === 'reverse_earn');
+    expect(marker).toEqual([expect.objectContaining({ points: 0 })]); // a zero-point marker row carries the shortfall
+    expect(await sql`select 1 from loyalty_ledger where member_id = ${m.memberId} and kind = 'reverse_earn' and shortfall = 5`).toHaveLength(1);
+    await asOrg(l.f.orgId, (tx) => adjustPoints(tx, l.owner, { memberId: m.memberId, points: 20, reason: 'earned again later' }));
+    expect(await refund(50_000)).toMatchObject({ tookBack: 0, shortfall: 0 }); // the same refund again: NOT taken now that points exist
+    expect(await balance(m.memberId)).toBe(20);
+    expect(await refund(100_000)).toMatchObject({ tookBack: 5, shortfall: 0 }); // the larger refund takes only the new share (10 - 5 already counted)
+    expect(await balance(m.memberId)).toBe(15);
+  });
+
+  it('a burst of wrong passwords on one phone gets at most the allowed guesses, then the phone is locked [kills: a read-then-write race on the attempt counter]', async () => {
+    const l = await loyal();
+    await rule(l.f, 'loyalty.login_max_tries', '3');
+    const m = await member(l);
+    const runs = await Promise.allSettled(
+      Array.from({ length: 8 }, (_, i) => asOrg(l.f.orgId, (tx) => signInMember(tx, who(l, `ip-burst-${i}`), { phone: m.phone, password: `wrong one ${i}` }))),
+    );
+    const counted = runs.filter((r) => r.status === 'fulfilled' && !(r.value as { ok: boolean }).ok).length;
+    const paused = runs.filter((r) => r.status === 'rejected').length;
+    expect(counted).toBe(3);
+    expect(paused).toBe(5);
+    const [row] = await sql<{ fail_count: number; locked: boolean }[]>`select fail_count, locked_until is not null as locked from loyalty_login_attempts where org_id = ${l.f.orgId} and kind = 'phone' and key_hash = ${loyaltyKeyHash(l.f.orgId, normalizePhone(m.phone)!)}`;
+    expect(row).toEqual({ fail_count: 3, locked: true });
+  });
+
+  it('sign-up has the same limiter: after the allowed tries one address / one phone is paused, and sign-in is not touched [kills: unlimited sign-up]', async () => {
+    const l = await loyal();
+    await rule(l.f, 'loyalty.login_max_tries', '3');
+    const up = (ip: string, phone = newPhone()) => asOrg(l.f.orgId, (tx) => signUpMember(tx, who(l, ip), { phone, name: 'Sign Up', password: 'correct horse', consentAccepted: true, consentVersion: 'v1' }));
+    for (let i = 0; i < 3; i++) await up('ip-signup');
+    expect(await sentenceOf(up('ip-signup'))).toMatch(/Too many tries/);
+    await up('ip-other'); // another address is not paused
+    const existing = await member(l, 0, 'Existing');
+    expect(await asOrg(l.f.orgId, (tx) => signInMember(tx, who(l, 'ip-signup'), { phone: existing.phone, password: 'correct horse' }))).toMatchObject({ ok: true }); // sign-in keys are separate
+  });
+
+  it('two codes racing for the last claim under a store cap: exactly one is made [kills: an unlocked reward read]', async () => {
+    const l = await loyal({ reward: { maxClaimsPerStore: 2 } });
+    const m0 = await member(l, 100);
+    const m1 = await member(l, 100);
+    const m2 = await member(l, 100);
+    const [t0, t1, t2] = [await openTable(l), await openTable(l), await openTable(l)] as [string, string, string];
+    for (const [m, t] of [[m0, t0], [m1, t1], [m2, t2]] as const) await dinerLink(l, m.memberId, t);
+    await makeCode(l, m0.memberId, t0); // cap 2, one used: one left
+    const runs = await Promise.allSettled([makeCode(l, m1.memberId, t1), makeCode(l, m2.memberId, t2)]);
+    expect(runs.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const lost = runs.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect((lost.reason as RefusalError).userMessage).toBe(S.STORE_CAP);
+  });
+
+  it('voiding a table also cancels the HELD codes (not yet on the bill), freeing their points [kills: points held until the code times out]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    const t = await openTable(l);
+    await dinerLink(l, m.memberId, t);
+    const c = await makeCode(l, m.memberId, t); // held, never applied
+    expect((await asOrg(l.f.orgId, (tx) => loadLoyaltyMember(tx, l.f.admin, m.memberId)))!.held).toBe(60);
+    const r = await asOrg(l.f.orgId, (tx) => releaseLoyaltyForVoidedSession(tx, l.f.counter, { storeId: l.f.storeId, sessionId: t }));
+    expect(r.released).toBe(1);
+    const [row] = await sql<{ status: string }[]>`select status from loyalty_redemptions where id = ${c.redemptionId}`;
+    expect(row!.status).toBe('cancelled');
+    expect((await asOrg(l.f.orgId, (tx) => loadLoyaltyMember(tx, l.f.admin, m.memberId)))!.held).toBe(0);
+  });
+
+  it('a receipt can have only ONE earn row, in the database itself [kills: a double earn from a race]', async () => {
+    const l = await loyal();
+    const m = await member(l, 0);
+    const receipt = uuid();
+    await sql`insert into loyalty_ledger (org_id, member_id, kind, points, receipt_id) values (${l.f.orgId}, ${m.memberId}, 'earn', 5, ${receipt})`;
+    await expect(sql`insert into loyalty_ledger (org_id, member_id, kind, points, receipt_id) values (${l.f.orgId}, ${m.memberId}, 'earn', 5, ${receipt})`).rejects.toThrow(/loyalty_ledger_one_earn_per_receipt_key/);
+  });
+
+  it('a member on a temporary password can do nothing but set their own: card, link and code refuse until then [kills: a card that opens on a temporary password]', async () => {
+    const l = await loyal();
+    const m = await member(l, 100);
+    const t = await openTable(l);
+    const { temporaryPassword } = await asOrg(l.f.orgId, (tx) => resetMemberPassword(tx, l.f.admin, m.memberId));
+    const signed = await asOrg(l.f.orgId, (tx) => signInMember(tx, who(l, 'ip-tmp'), { phone: m.phone, password: temporaryPassword }));
+    expect(signed).toMatchObject({ ok: true, mustChange: true });
+    const me = { orgId: l.f.orgId, memberId: m.memberId };
+    expect(await sentenceOf(asOrg(l.f.orgId, (tx) => loadMemberCard(tx, me, null)))).toBe('Set a new password first.');
+    expect(await sentenceOf(dinerLink(l, m.memberId, t))).toBe('Set a new password first.');
+    expect(await sentenceOf(makeCode(l, m.memberId, t))).toBe('Set a new password first.');
+    // bad choices are refused and nothing changes
+    expect(await sentenceOf(asOrg(l.f.orgId, (tx) => changeMemberPassword(tx, me, { newPassword: 'short' })))).toBe(S.PASSWORD_SHORT);
+    expect(await sentenceOf(asOrg(l.f.orgId, (tx) => changeMemberPassword(tx, me, { newPassword: temporaryPassword })))).toBe(S.SAME_PASSWORD);
+    expect(await sentenceOf(asOrg(l.f.orgId, (tx) => loadMemberCard(tx, me, null)))).toBe('Set a new password first.');
+    await asOrg(l.f.orgId, (tx) => changeMemberPassword(tx, me, { newPassword: 'my own new password' }));
+    expect((await asOrg(l.f.orgId, (tx) => loadMemberCard(tx, me, null))).balance).toBe(100);
+    await dinerLink(l, m.memberId, t);
+    await makeCode(l, m.memberId, t);
+    // the temporary password is dead; the new one signs in with no further change
+    await missOf(asOrg(l.f.orgId, (tx) => signInMember(tx, who(l, 'ip-tmp2'), { phone: m.phone, password: temporaryPassword })));
+    expect(await asOrg(l.f.orgId, (tx) => signInMember(tx, who(l, 'ip-tmp3'), { phone: m.phone, password: 'my own new password' }))).toMatchObject({ ok: true, mustChange: false });
+    // nothing pending any more: a second call is refused
+    expect(await sentenceOf(asOrg(l.f.orgId, (tx) => changeMemberPassword(tx, me, { newPassword: 'another password 1' })))).toBe(S.NOTHING_TO_CHANGE);
+    const audit = JSON.stringify(await sql`select action, before, after from audit_log where org_id = ${l.f.orgId} and action = 'loyalty.member_password_changed'`);
+    expect(audit).toContain('loyalty.member_password_changed');
+    expect(audit).not.toContain('my own new password');
+    expect(audit).not.toContain(temporaryPassword);
   });
 });

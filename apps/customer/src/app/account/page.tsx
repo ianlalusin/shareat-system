@@ -10,6 +10,43 @@ import { historyWords, memberApi, rewardValueText, untilText, type MemberCardVie
  */
 const inputClass = 'mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base';
 
+function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut: () => void }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const r = await memberApi.setPassword(password);
+    setBusy(false);
+    if (r.ok) onDone();
+    else setError(r.reason);
+  }
+
+  return (
+    <div className="sx-rise">
+      <PageTitle hint="A manager gave you a temporary password. Choose your own now.">Set a new password</PageTitle>
+      <Card>
+        <form onSubmit={(e) => void submit(e)} className="space-y-4">
+          <label className="block text-sm font-medium">
+            New password (at least 8 characters)
+            <input name="newPassword" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
+          </label>
+          {error ? <ErrorLine>{error}</ErrorLine> : null}
+          <Button type="submit" className="sx-press w-full" disabled={busy || password.length < 8}>
+            Save my password
+          </Button>
+          <Button type="button" variant="secondary" className="sx-press w-full" onClick={() => void memberApi.signOut().then(onSignedOut)}>
+            Sign out
+          </Button>
+        </form>
+      </Card>
+    </div>
+  );
+}
+
 function SignIn({ onDone }: { onDone: () => void }) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -232,13 +269,19 @@ export default function Page() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [card, setCard] = useState<MemberCardView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [mustChange, setMustChange] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     const r = await memberApi.card();
     if (r.ok) {
       setCard(r.value.card);
+      setMustChange(false);
       setError(null);
+    } else if (r.status === 403) {
+      // A manager's temporary password: nothing else works until the member chooses their own.
+      setCard(null);
+      setMustChange(true);
     } else if (r.status === 401) setCard(null);
     else setError(r.reason);
     setLoading(false);
@@ -249,6 +292,7 @@ export default function Page() {
   }, [reload]);
 
   if (loading) return <p className="mt-6 text-center text-sm text-muted-foreground">Loading…</p>;
+  if (mustChange) return <SetPassword onDone={() => void reload()} onSignedOut={() => setMustChange(false)} />;
   if (card) return <CardView card={card} reload={reload} onSignedOut={() => setCard(null)} />;
 
   return (

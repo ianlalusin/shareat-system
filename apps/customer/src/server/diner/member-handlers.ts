@@ -1,5 +1,5 @@
 import 'server-only';
-import { DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signUpMember } from '@shareat/domain';
+import { DinerRefusal, LOYALTY_CONSENT, LOYALTY_SENTENCES, RefusalError, cancelRedemptionCode, changeMemberPassword, checkDinerParticipant, createRedemptionCode, linkCardByDiner, loadMemberCard, signInMember, signUpMember } from '@shareat/domain';
 import { withDinerMemberPrincipal, withDinerPrincipal } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { BodyTooLarge, fail, json, readJsonObject, SENTENCES } from '../lobby/http';
@@ -16,7 +16,7 @@ import { COUNTER, STATUS } from './handlers';
  * The member is identified by the signed `diner_member` cookie; the TABLE (and so the store) only ever comes from the signed table pass + the database check, never from the body.
  * No reply, log line or audit row carries a phone, a password or a code (the code is returned to its owner in the card only).
  */
-type Route = 'consent' | 'sign-up' | 'sign-in' | 'sign-out' | 'card' | 'code' | 'code-cancel' | 'link';
+type Route = 'consent' | 'sign-up' | 'sign-in' | 'sign-out' | 'card' | 'code' | 'code-cancel' | 'link' | 'password';
 
 const SIGN_IN_FIRST = 'Please sign in to your card first.';
 const JOIN_FIRST = 'Join your table first (Ordering page), then use your card here.';
@@ -31,6 +31,7 @@ export function resetSignUpLimiterForTests(now: () => number = Date.now): void {
 
 function status(err: RefusalError): number {
   if (/sign-in paused/.test(err.message)) return 429;
+  if (/set a new password first/.test(err.message)) return 403;
   if (/phone already|phone belongs|already has a card/.test(err.message)) return 409;
   return 409;
 }
@@ -173,6 +174,20 @@ export async function handleMemberCode(req: Request): Promise<Response> {
       return json(200, { ok: true, code: made.code, expiresAt: made.expiresAt.toISOString(), rewardName: made.rewardName, pointsCost: made.pointsCost, redemptionId: made.redemptionId });
     }),
   );
+}
+
+/** "Set a new password": the member signed in with a manager's temporary password and must choose their own before the card, the table link or a code will answer. */
+export async function handleMemberPassword(req: Request): Promise<Response> {
+  return guarded('password', async () => {
+    const cfg = readDinerConfig();
+    if (!cfg) return fail(503, COUNTER);
+    const memberId = memberOf(req, cfg);
+    if (!memberId) return fail(401, SIGN_IN_FIRST);
+    const body = await readJsonObject(req);
+    if (!body || typeof body.newPassword !== 'string') return fail(400, BAD);
+    await withDinerMemberPrincipal(cfg.orgId, { memberId }, (tx) => changeMemberPassword(tx, { orgId: cfg.orgId, memberId }, { newPassword: text(body.newPassword, 200) }));
+    return json(200, { ok: true });
+  });
 }
 
 /** "Cancel code": the held points are free again. Needs the member only (a code can be cancelled after the table closed). */

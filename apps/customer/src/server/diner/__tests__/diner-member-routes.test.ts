@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 const { principal, d } = vi.hoisted(() => ({
   principal: vi.fn(),
-  d: { signUpMember: vi.fn(), signInMember: vi.fn(), loadMemberCard: vi.fn(), createRedemptionCode: vi.fn(), cancelRedemptionCode: vi.fn(), linkCardByDiner: vi.fn(), checkDinerParticipant: vi.fn() },
+  d: { changeMemberPassword: vi.fn(), signUpMember: vi.fn(), signInMember: vi.fn(), loadMemberCard: vi.fn(), createRedemptionCode: vi.fn(), cancelRedemptionCode: vi.fn(), linkCardByDiner: vi.fn(), checkDinerParticipant: vi.fn() },
 }));
 vi.mock('@shareat/db', async () => ({
   ...(await vi.importActual<object>('@shareat/db')),
@@ -28,7 +28,7 @@ vi.mock('@shareat/domain', async () => {
 
 import { RefusalError } from '@shareat/db';
 import { LOYALTY_CONSENT, LOYALTY_SENTENCES as S } from '@shareat/domain';
-import { handleMemberCard, handleMemberCode, handleMemberCodeCancel, handleMemberConsent, handleMemberLink, handleMemberSignIn, handleMemberSignOut, handleMemberSignUp, resetSignUpLimiterForTests } from '@/server/diner/member-handlers';
+import { handleMemberCard, handleMemberCode, handleMemberCodeCancel, handleMemberConsent, handleMemberLink, handleMemberPassword, handleMemberSignIn, handleMemberSignOut, handleMemberSignUp, resetSignUpLimiterForTests } from '@/server/diner/member-handlers';
 import { memberSetCookie, readMemberPass, readSessionPass, sessionSetCookie } from '@/server/diner/cookies';
 
 const SECRET = 'diner-test-secret-0123456789-abcdefghijkl';
@@ -180,5 +180,22 @@ describe('T-734 S3 member routes', () => {
     expect(readMemberPass(asSession, SECRET, NOW())).toBeNull();
     const old = new Request('http://x.test', { headers: { cookie: memberSetCookie(MEMBER, SECRET, NOW() - 31 * 24 * 3600).split(';')[0]! } });
     expect(readMemberPass(old, SECRET, NOW())).toBeNull();
+  });
+
+  it('change password: needs the signed member cookie, takes the new password only, and a pending temporary password makes the card answer 403 "Set a new password first." [kills: a member id from the body; the card opening on a temporary password]', async () => {
+    expect((await handleMemberPassword(req('password', { newPassword: 'my own new password' }))).status).toBe(401); // no cookie
+    expect((await handleMemberPassword(req('password', {}, { cookie: memberCookie() }))).status).toBe(400); // no new password
+    d.changeMemberPassword.mockResolvedValue(undefined);
+    const ok = await handleMemberPassword(req('password', { newPassword: 'my own new password', memberId: '99999999-9999-4999-8999-999999999999' }, { cookie: memberCookie() }));
+    expect(ok.status).toBe(200);
+    expect(d.changeMemberPassword.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER }); // the cookie's member, never the body's
+    expect(d.changeMemberPassword.mock.calls[0]![2]).toEqual({ newPassword: 'my own new password' });
+    expect(principal).toHaveBeenCalledWith(ORG, { memberId: MEMBER });
+    d.loadMemberCard.mockRejectedValue(new RefusalError('loyalty: set a new password first', S.MUST_CHANGE));
+    const card = await handleMemberCard(req('card', undefined, { method: 'GET', cookie: memberCookie() }));
+    expect(card.status).toBe(403);
+    expect(await card.json()).toEqual({ ok: false, error: 'Set a new password first.' });
+    d.changeMemberPassword.mockRejectedValue(new RefusalError('loyalty: password too short', S.PASSWORD_SHORT));
+    expect((await handleMemberPassword(req('password', { newPassword: 'short' }, { cookie: memberCookie() }))).status).toBe(409);
   });
 });

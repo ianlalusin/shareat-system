@@ -35,9 +35,10 @@ export default async function LoyaltyMemberPage({ params, searchParams }: { para
   const { memberId } = await params;
   const { actor, refusal } = await requirePageAccess('/loyalty/members');
   if (refusal) return refusal;
-  const { member, mayAdjust } = await withActorPrincipal(actor.orgId, actor.personId, async (tx) => ({
+  const { member, mayAdjust, mayManage } = await withActorPrincipal(actor.orgId, actor.personId, async (tx) => ({
     member: await loadLoyaltyMember(tx, actor, memberId),
     mayAdjust: await can(tx, actor, 'adjust_loyalty_points', {}),
+    mayManage: await can(tx, actor, 'manage_loyalty', {}),
   }));
   if (!member) notFound();
 
@@ -68,11 +69,13 @@ export default async function LoyaltyMemberPage({ params, searchParams }: { para
         </div>
         <div className="flex flex-wrap items-start gap-2">
           {mayAdjust ? <AdjustForm memberId={member.id} /> : null}
-          <ResetPassword memberId={member.id} />
-          <form action={deleteMemberAction}>
-            <input type="hidden" name="memberId" value={member.id} />
-            <ConfirmDestructive tier="retype" label="Delete member" expectedName={member.name} consequence="Delete this member? Their name, phone and sign-in are removed. The points history stays as numbers only. This cannot be undone." />
-          </form>
+          {mayManage ? <ResetPassword memberId={member.id} /> : null}
+          {mayManage ? (
+            <form action={deleteMemberAction}>
+              <input type="hidden" name="memberId" value={member.id} />
+              <ConfirmDestructive tier="retype" label="Delete member" expectedName={member.name} consequence="Delete this member? Their name, phone and sign-in are removed. The points history stays as numbers only. This cannot be undone." />
+            </form>
+          ) : null}
         </div>
       </div>
       <FlashBanner flash={sp} />

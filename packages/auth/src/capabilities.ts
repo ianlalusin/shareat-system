@@ -377,7 +377,7 @@ export type Capability =
   | 'manage_vouchers'
   /** T-734. Run the loyalty programme: rewards, the earn rate, the code minutes and each store's switch (`/loyalty`). Super admin and admin by role; an area manager by position grant. */
   | 'manage_loyalty'
-  /** T-734. See loyalty members in full (phone, profile, ledger, held codes), reset a member's password, delete a member (`/loyalty/members`). Super admin and admin by role; an area manager by position grant. */
+  /** T-734. See loyalty members in full (phone, profile, ledger, held codes) (`/loyalty/members`). Resetting a password or deleting a member needs `manage_loyalty`, not this. Super admin and admin by role; an area manager by position grant. */
   | 'view_loyalty_members'
   /** T-734. Add or take off loyalty points by hand, with a reason. Super admin (the owner) only; the owner can grant it to a person. */
   | 'adjust_loyalty_points'
@@ -1536,7 +1536,7 @@ export const CAPABILITY_LABEL: Readonly<Record<Capability, string>> = {
   manage_customer_app: "run a store's customer app: switch, banners and table codes",
   manage_vouchers: 'issue, cancel and report one-time promo and complaint vouchers',
   manage_loyalty: 'run the loyalty programme: rewards, earn rate and store switches',
-  view_loyalty_members: 'see loyalty members and their points history, reset a password, delete a member',
+  view_loyalty_members: 'see loyalty members and their points history',
   adjust_loyalty_points: 'add or take off a member\'s loyalty points by hand',
 };
 

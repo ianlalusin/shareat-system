@@ -6,6 +6,8 @@
  * held points are `heldOf` (held codes not yet expired, plus applied codes not yet paid); expiry of a held code is derived here, never stored. No function logs a phone or a code.
  */
 import { sql } from 'drizzle-orm';
+import type { Decimal } from '@shareat/core/money';
+import { decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { LoyaltyLedgerKind, LoyaltyLinkBy, LoyaltyMemberSource, LoyaltyRedemptionStatus, LoyaltyRewardKind } from '../../schema/loyalty';
 
@@ -61,6 +63,19 @@ const MEMBER_SELECT = sql`
 /** Serialises everything that makes or looks up one phone's member inside a transaction (two sign-ups of one number queue; the second finds the first). */
 export async function lockPhone(tx: Tx, orgId: string, phone: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(734001, hashtext(${orgId + ':' + phone}))`);
+}
+
+/** Serialises the attempt counters of one key (phone or address) inside a transaction: a burst of parallel sign-ins queues here, so each reads the state the one before it left. */
+export async function lockAttemptKey(tx: Tx, orgId: string, kind: 'phone' | 'ip', keyHash: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(734002, hashtext(${orgId + ':' + kind + ':' + keyHash}))`);
+}
+
+/**
+ * Serialises the claims of one reward: two codes racing for the last claim under a store cap queue here, so the second counts the first. An advisory lock, not `select ... for update`:
+ * the diner role may only SELECT loyalty_rewards (migration 0336), and a row lock needs the UPDATE privilege on the table.
+ */
+export async function lockRewardClaims(tx: Tx, orgId: string, rewardId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(734003, hashtext(${orgId + ':' + rewardId}))`);
 }
 
 /** The member holding this normalised phone (an identity of kind phone), in this org. Deleted members have no phone, so they are never found. */
@@ -247,8 +262,8 @@ export interface RewardRow {
   readonly description: string | null;
   readonly pointsCost: number;
   readonly kind: LoyaltyRewardKind;
-  /** Pesos (fixed) or a percent 1-100, as text with two decimals. */
-  readonly value: string;
+  /** Pesos (fixed) or a percent 1-100, as text with two decimals. numeric(12,2): branded so no unparsed string reaches the column (T-371). */
+  readonly value: Decimal<'12,2'>;
   readonly active: boolean;
   readonly sortOrder: number;
   readonly imageFileId: string | null;
@@ -265,7 +280,7 @@ const rewardOf = (r: Row): RewardRow => ({
   description: sn(r.description),
   pointsCost: Number(r.points_cost),
   kind: r.kind as LoyaltyRewardKind,
-  value: String(r.value),
+  value: decimal(String(r.value), '12,2'),
   active: r.active === true,
   sortOrder: Number(r.sort_order),
   imageFileId: sn(r.image_file_id),
@@ -292,7 +307,7 @@ export interface RewardInput {
   readonly description: string | null;
   readonly pointsCost: number;
   readonly kind: LoyaltyRewardKind;
-  readonly value: string;
+  readonly value: Decimal<'12,2'>;
   readonly active: boolean;
   readonly sortOrder: number;
   readonly imageFileId: string | null;
@@ -397,7 +412,7 @@ const ledgerOf = (r: Row): LedgerRow => ({
 export async function ledgerOfMemberForDiner(tx: Tx, orgId: string, memberId: string, limit: number): Promise<LedgerRow[]> {
   return rowsOf(
     await tx.execute(sql`select id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, created_at from loyalty_ledger
-      where org_id = ${orgId} and member_id = ${memberId} order by created_at desc, id desc limit ${limit}`),
+      where org_id = ${orgId} and member_id = ${memberId} and points <> 0 order by created_at desc, id desc limit ${limit}`),
   ).map(ledgerOf);
 }
 
@@ -411,13 +426,15 @@ export interface NewLedgerRow {
   readonly receiptId?: string | null;
   readonly redemptionId?: string | null;
   readonly reason?: string | null;
+  /** reverse_earn only: points the take-back could not take. */
+  readonly shortfall?: number;
   readonly actorPersonId?: string | null;
 }
 
 export async function insertLedger(tx: Tx, o: NewLedgerRow): Promise<string> {
   const [r] = rowsOf(
-    await tx.execute(sql`insert into loyalty_ledger (org_id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, actor_person_id)
-      values (${o.orgId}, ${o.memberId}, ${o.kind}, ${o.points}, ${o.storeId ?? null}, ${o.sessionId ?? null}, ${o.receiptId ?? null}, ${o.redemptionId ?? null}, ${o.reason ?? null}, ${o.actorPersonId ?? null}) returning id`),
+    await tx.execute(sql`insert into loyalty_ledger (org_id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, shortfall, actor_person_id)
+      values (${o.orgId}, ${o.memberId}, ${o.kind}, ${o.points}, ${o.storeId ?? null}, ${o.sessionId ?? null}, ${o.receiptId ?? null}, ${o.redemptionId ?? null}, ${o.reason ?? null}, ${o.shortfall ?? 0}, ${o.actorPersonId ?? null}) returning id`),
   );
   return String(r!.id);
 }
@@ -443,6 +460,12 @@ export async function ledgerOfMember(tx: Tx, orgId: string, memberId: string, li
 /** Sum of the signed points of one kind posted for a receipt (earn is positive, reverse_earn negative). */
 export async function sumForReceipt(tx: Tx, orgId: string, receiptId: string, kind: LoyaltyLedgerKind): Promise<number> {
   const [r] = rowsOf(await tx.execute(sql`select coalesce(sum(points), 0) as s from loyalty_ledger where org_id = ${orgId} and receipt_id = ${receiptId} and kind = ${kind}`));
+  return Number(r!.s);
+}
+
+/** Points taken back for a receipt so far PLUS the shortfall already recorded: what a refund must never be asked to take again. */
+export async function takenBackForReceipt(tx: Tx, orgId: string, receiptId: string): Promise<number> {
+  const [r] = rowsOf(await tx.execute(sql`select coalesce(sum(-points + shortfall), 0) as s from loyalty_ledger where org_id = ${orgId} and receipt_id = ${receiptId} and kind = 'reverse_earn'`));
   return Number(r!.s);
 }
 
@@ -589,6 +612,11 @@ export async function markReleased(tx: Tx, orgId: string, id: string): Promise<b
 /** Applied codes on a table session (to release them when it is voided). */
 export async function appliedOfSession(tx: Tx, orgId: string, sessionId: string, lock = false): Promise<RedemptionRow[]> {
   return rowsOf(await tx.execute(sql`select ${REDEMPTION_COLS} from loyalty_redemptions where org_id = ${orgId} and session_id = ${sessionId} and status = 'applied' order by created_at ${lock ? sql`for update` : sql``}`)).map(redemptionOf);
+}
+
+/** Held codes (not yet on the bill) of a table session, to cancel them when it is voided. */
+export async function heldOfSession(tx: Tx, orgId: string, sessionId: string, lock = false): Promise<RedemptionRow[]> {
+  return rowsOf(await tx.execute(sql`select ${REDEMPTION_COLS} from loyalty_redemptions where org_id = ${orgId} and session_id = ${sessionId} and status = 'held' order by created_at ${lock ? sql`for update` : sql``}`)).map(redemptionOf);
 }
 
 /** Applied-and-paid codes of one receipt (to return their points on a refund). */

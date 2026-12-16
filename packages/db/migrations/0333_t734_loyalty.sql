@@ -149,12 +149,14 @@ CREATE TABLE "loyalty_ledger" (
 	"receipt_id" uuid,
 	"redemption_id" uuid,
 	"reason" text,
+	"shortfall" integer DEFAULT 0 NOT NULL,
 	"actor_person_id" uuid,
 	"replay_link_id" uuid,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "loyalty_ledger_kind_check" CHECK ("kind" IN ('earn', 'redeem', 'reverse_earn', 'return_redeem', 'adjust', 'transfer_in', 'transfer_out', 'v1_opening', 'v1_sync')),
-	CONSTRAINT "loyalty_ledger_sign_check" CHECK (("kind" IN ('earn', 'return_redeem', 'transfer_in') AND "points" > 0) OR ("kind" IN ('redeem', 'reverse_earn', 'transfer_out') AND "points" < 0) OR ("kind" IN ('adjust', 'v1_sync') AND "points" <> 0) OR ("kind" = 'v1_opening' AND "points" >= 0)),
-	CONSTRAINT "loyalty_ledger_adjust_reason_check" CHECK ("kind" <> 'adjust' OR ("reason" IS NOT NULL AND length(btrim("reason")) >= 3))
+	CONSTRAINT "loyalty_ledger_sign_check" CHECK (("kind" IN ('earn', 'return_redeem', 'transfer_in') AND "points" > 0) OR ("kind" IN ('redeem', 'transfer_out') AND "points" < 0) OR ("kind" = 'reverse_earn' AND "points" <= 0) OR ("kind" IN ('adjust', 'v1_sync') AND "points" <> 0) OR ("kind" = 'v1_opening' AND "points" >= 0)),
+	CONSTRAINT "loyalty_ledger_adjust_reason_check" CHECK ("kind" <> 'adjust' OR ("reason" IS NOT NULL AND length(btrim("reason")) >= 3)),
+	CONSTRAINT "loyalty_ledger_shortfall_check" CHECK ("shortfall" >= 0 AND ("shortfall" = 0 OR "kind" = 'reverse_earn') AND ("kind" <> 'reverse_earn' OR "points" < 0 OR "shortfall" > 0))
 );
 --> statement-breakpoint
 CREATE TABLE "loyalty_session_links" (
@@ -254,6 +256,8 @@ CREATE INDEX "loyalty_redemptions_store_reward_idx" ON "loyalty_redemptions" ("s
 CREATE INDEX "loyalty_ledger_member_idx" ON "loyalty_ledger" ("member_id", "created_at");
 --> statement-breakpoint
 CREATE INDEX "loyalty_ledger_receipt_idx" ON "loyalty_ledger" ("receipt_id", "kind") WHERE "receipt_id" IS NOT NULL;
+--> statement-breakpoint
+CREATE UNIQUE INDEX "loyalty_ledger_one_earn_per_receipt_key" ON "loyalty_ledger" ("receipt_id") WHERE "kind" = 'earn';
 --> statement-breakpoint
 CREATE INDEX "loyalty_session_links_member_idx" ON "loyalty_session_links" ("member_id");
 --> statement-breakpoint

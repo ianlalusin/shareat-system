@@ -236,6 +236,8 @@ export const loyaltyLedger = pgTable(
     redemptionId: uuid('redemption_id'),
     /** Plain words: an adjustment's reason, or "short by n points" on a take-back. */
     reason: text('reason'),
+    /** Points a take-back could not take (reverse_earn only): counted as "already taken back" so the same refund is never retried. A zero-point reverse_earn row is the marker. */
+    shortfall: integer('shortfall').notNull().default(0),
     actorPersonId: uuid('actor_person_id'),
     /** The replay's link row, for rows landed from v1. No foreign key (the replay links are wiped and redone). */
     replayLinkId: uuid('replay_link_id'),
@@ -245,11 +247,13 @@ export const loyaltyLedger = pgTable(
     unique('loyalty_ledger_org_id_id_unique').on(t.orgId, t.id),
     index('loyalty_ledger_member_idx').on(t.memberId, t.createdAt),
     index('loyalty_ledger_receipt_idx').on(t.receiptId, t.kind).where(sql`${t.receiptId} is not null`),
+    uniqueIndex('loyalty_ledger_one_earn_per_receipt_key').on(t.receiptId).where(sql`${t.kind} = 'earn'`),
     check('loyalty_ledger_kind_check', sql`${t.kind} in ('earn','redeem','reverse_earn','return_redeem','adjust','transfer_in','transfer_out','v1_opening','v1_sync')`),
     check(
       'loyalty_ledger_sign_check',
-      sql`(${t.kind} in ('earn','return_redeem','transfer_in') and ${t.points} > 0) or (${t.kind} in ('redeem','reverse_earn','transfer_out') and ${t.points} < 0) or (${t.kind} in ('adjust','v1_sync') and ${t.points} <> 0) or (${t.kind} = 'v1_opening' and ${t.points} >= 0)`,
+      sql`(${t.kind} in ('earn','return_redeem','transfer_in') and ${t.points} > 0) or (${t.kind} in ('redeem','transfer_out') and ${t.points} < 0) or (${t.kind} = 'reverse_earn' and ${t.points} <= 0) or (${t.kind} in ('adjust','v1_sync') and ${t.points} <> 0) or (${t.kind} = 'v1_opening' and ${t.points} >= 0)`,
     ),
+    check('loyalty_ledger_shortfall_check', sql`${t.shortfall} >= 0 and (${t.shortfall} = 0 or ${t.kind} = 'reverse_earn') and (${t.kind} <> 'reverse_earn' or ${t.points} < 0 or ${t.shortfall} > 0)`),
     check('loyalty_ledger_adjust_reason_check', sql`${t.kind} <> 'adjust' or (${t.reason} is not null and length(btrim(${t.reason})) >= 3)`),
     foreignKey({ columns: [t.orgId, t.memberId], foreignColumns: [loyaltyMembers.orgId, loyaltyMembers.id], name: 'loyalty_ledger_member_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'loyalty_ledger_store_same_org_fk' }).onDelete('restrict'),

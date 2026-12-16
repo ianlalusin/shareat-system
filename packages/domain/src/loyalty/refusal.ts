@@ -35,5 +35,8 @@ export const LOYALTY_SENTENCES = {
   ADJUST_REASON: 'Say why in a few words (at least 3 characters).',
   ADJUST_ZERO: 'Enter a number of points, more or less than zero.',
   ADJUST_HELD: (held: number) => `That would leave fewer points than the ${held} held for codes now.`,
+  MUST_CHANGE: 'Set a new password first.',
+  NOTHING_TO_CHANGE: 'Your password is already set. If you forgot it, ask a manager to reset it.',
+  SAME_PASSWORD: 'Choose a different password from the temporary one.',
   DELETE_ON_BILL: 'This member has a code on an open bill. Finish or void that bill first.',
 } as const;

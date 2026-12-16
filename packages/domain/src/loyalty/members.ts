@@ -63,6 +63,18 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   const pw = password(input.password);
   if (input.consentAccepted !== true || typeof input.consentVersion !== 'string' || input.consentVersion.trim() === '') throw refuse('loyalty: no consent', S.CONSENT);
   const birthday = typeof input.birthday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input.birthday) ? input.birthday : null;
+  // The same limiter as sign-in (rules, not literals), on its own keys so a sign-up burst never locks a real member's sign-in. Every attempt that gets this far counts; a sign-up
+  // that is refused later rolls back with its count, but one that SUCCEEDS cannot be repeated past the limit.
+  const rules = await readLoyaltyRules(tx, who.orgId);
+  const phoneKey = loyaltyKeyHash(who.orgId, `signup:${phone}`);
+  const ipKey = loyaltyKeyHash(who.orgId, `signup-ip:${who.ipHash}`);
+  await loyaltyRepo.lockAttemptKey(tx, who.orgId, 'phone', phoneKey);
+  await loyaltyRepo.lockAttemptKey(tx, who.orgId, 'ip', ipKey);
+  const wait = Math.max((await loyaltyRepo.attemptState(tx, who.orgId, 'phone', phoneKey)).lockedSeconds, (await loyaltyRepo.attemptState(tx, who.orgId, 'ip', ipKey)).lockedSeconds);
+  if (wait > 0) throw refuse('loyalty: sign-in paused', S.PAUSED(Math.max(1, Math.ceil(wait / 60))));
+  const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
+  await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
+  await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', ipKey, rule);
   const hash = await hashPin(pw);
 
   await loyaltyRepo.lockPhone(tx, who.orgId, phone);
@@ -120,6 +132,9 @@ export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string
   const rules = await readLoyaltyRules(tx, who.orgId);
   const phone = normalizePhone(input.phone);
   const phoneKey = loyaltyKeyHash(who.orgId, phone ?? `raw:${String(input.phone ?? '').replace(/\D/g, '').slice(0, 20)}`);
+  // Queue behind any other sign-in on this phone or address BEFORE reading the counters: a parallel burst then reads what the one before it left, so it cannot get more guesses than the limit.
+  await loyaltyRepo.lockAttemptKey(tx, who.orgId, 'phone', phoneKey);
+  await loyaltyRepo.lockAttemptKey(tx, who.orgId, 'ip', who.ipHash);
   const phoneState = await loyaltyRepo.attemptState(tx, who.orgId, 'phone', phoneKey);
   const ipState = await loyaltyRepo.attemptState(tx, who.orgId, 'ip', who.ipHash);
   const waitSeconds = Math.max(phoneState.lockedSeconds, ipState.lockedSeconds);
@@ -138,6 +153,31 @@ export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string
   await loyaltyRepo.clearAttempts(tx, who.orgId, 'phone', phoneKey);
   await loyaltyRepo.touchActivity(tx, who.orgId, member.id);
   return { ok: true, memberId: member.id, name: member.displayName, mustChange: login.mustChange, needsConsent: member.consentedAt === null };
+}
+
+/** A member signed in with a manager's temporary password may do nothing but set their own: the card, the table link and the codes all refuse until they have. */
+export async function requirePasswordSet(tx: Tx, who: { orgId: string; memberId: string }): Promise<void> {
+  const login = await loyaltyRepo.getLogin(tx, who.orgId, who.memberId);
+  if (login?.mustChange) throw refuse('loyalty: set a new password first', S.MUST_CHANGE);
+}
+
+/**
+ * The member chooses their own password after a manager's reset. Only valid while the login is on a temporary password (`mustChange`); it clears the flag and the temporary password
+ * stops working. The caller has authenticated the member (the signed cookie from the sign-in that used the temporary password). Audited without any password.
+ */
+export async function changeMemberPassword(tx: Tx, who: { orgId: string; memberId: string }, input: { newPassword: string }): Promise<void> {
+  const pw = password(input.newPassword);
+  const m = await loyaltyRepo.getMember(tx, who.orgId, who.memberId, true);
+  if (!m || m.status !== 'active') throw refuse('loyalty: change password for a missing member', S.NO_MEMBER);
+  const login = await loyaltyRepo.getLogin(tx, who.orgId, m.id);
+  if (!login) throw refuse('loyalty: change password for a member with no login', S.NO_MEMBER);
+  if (!login.mustChange) throw refuse('loyalty: no password change pending', S.NOTHING_TO_CHANGE);
+  if (login.passwordHash && (await verifyPin(pw, login.passwordHash))) throw refuse('loyalty: same as the temporary password', S.SAME_PASSWORD);
+  await loyaltyRepo.saveLogin(tx, { orgId: who.orgId, memberId: m.id, passwordHash: await hashPin(pw), mustChange: false });
+  await loyaltyRepo.touchActivity(tx, who.orgId, m.id);
+  await auditLogRepo.append(tx, who.orgId, { actorPersonId: m.personId,
+ action: 'loyalty.member_password_changed',
+ storeId: null, entityId: m.id, before: { mustChange: true }, after: { mustChange: false }, source: 'customer' });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -206,11 +246,11 @@ export async function loadLoyaltyMember(tx: Tx, actor: Actor, memberId: string):
 }
 
 /**
- * Sets a ONE-TIME temporary password (shown once to the manager; nothing is sent) and makes the member choose their own at the next sign-in. Needs `view_loyalty_members`.
+ * Sets a ONE-TIME temporary password (shown once to the manager; nothing is sent) and makes the member choose their own at the next sign-in. Needs `manage_loyalty` (seeing a member is not enough to take over their card).
  * The old password stops working at once. Audited without the password.
  */
 export async function resetMemberPassword(tx: Tx, actor: Actor, memberId: string): Promise<{ temporaryPassword: string }> {
-  await authorize(tx, actor, 'view_loyalty_members', {});
+  await authorize(tx, actor, 'manage_loyalty', {});
   const m = await loyaltyRepo.getMember(tx, actor.orgId, memberId, true);
   if (!m || m.status === 'deleted') throw refuse('loyalty: reset for a missing member', S.NO_MEMBER);
   let temp = '';
@@ -224,10 +264,10 @@ export async function resetMemberPassword(tx: Tx, actor: Actor, memberId: string
 
 /**
  * Deletes a member: profile, phone, sign-in and any live code go; the member's points history stays as numbers only (the ledger is append-only and carries no name or phone), so every
- * balance and every posted 4910 still explains itself. Refused while a code of theirs sits on an open bill. Needs `view_loyalty_members`.
+ * balance and every posted 4910 still explains itself. Refused while a code of theirs sits on an open bill. Needs `manage_loyalty`.
  */
 export async function deleteLoyaltyMember(tx: Tx, actor: Actor, memberId: string): Promise<void> {
-  await authorize(tx, actor, 'view_loyalty_members', {});
+  await authorize(tx, actor, 'manage_loyalty', {});
   const m = await loyaltyRepo.getMember(tx, actor.orgId, memberId, true);
   if (!m || m.status === 'deleted') throw refuse('loyalty: delete a missing member', S.NO_MEMBER);
   const live = await loyaltyRepo.liveOfMember(tx, actor.orgId, m.id);
