@@ -21,7 +21,10 @@ const set = (next: PrintJob[], persist = true) => {
   jobs = next.length === 0 ? EMPTY : next;
   for (const l of listeners) l();
   // A failed save is shown, not swallowed: the list is only in memory until the next save works.
-  if (persist) void writeReprintJobs(meta, jobs).catch(() => showOutageNotice(SAVE_FAILED_NOTE));
+  if (persist) void writeReprintJobs(meta, jobs).catch((err) => {
+    console.error('[pos outage] could not save the reprint jobs', err);
+    showOutageNotice(SAVE_FAILED_NOTE);
+  });
 };
 let restored = false;
 const same = (a: PrintJob, b: PrintJob) => JSON.stringify(a) === JSON.stringify(b);
@@ -29,7 +32,10 @@ const same = (a: PrintJob, b: PrintJob) => JSON.stringify(a) === JSON.stringify(
 async function restore(): Promise<void> {
   if (restored) return;
   restored = true;
-  const saved = (await readReprintJobs(meta).catch(() => [])).filter((s) => !jobs.some((j) => same(j, s)));
+  const saved = (await readReprintJobs(meta).catch((err) => {
+    console.error('[pos outage] could not read the reprint jobs', err);
+    return [];
+  })).filter((s) => !jobs.some((j) => same(j, s)));
   if (saved.length > 0) set([...saved, ...jobs], false);
 }
 // T-561: a message with no paper behind it (a ticket that threw before a job existed). The next replay that finishes clean clears it.

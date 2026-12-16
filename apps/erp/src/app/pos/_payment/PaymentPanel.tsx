@@ -47,6 +47,9 @@ const chosen = 'border-surface-border bg-warning-soft text-ink';
 const idle = 'border-surface-border bg-surface text-ink hover:bg-canvas';
 const HOLDER_ATTRS = Object.fromEntries(rulesOf(POS_STATUTORY_HOLDER_RULES).map((r) => [r.name, nativeAttrs(r)]));
 
+/** C-08/C-09: said when this table's lines could not be read; never "nothing on this table". */
+export const BILL_LOAD_FAILED = "This table's bill could not be loaded. Tap Retry; if it keeps happening, tell a manager.";
+
 export interface PaymentPanelProps {
   sessionId: string;
   /** "Stand 7" or "Take-out". */
@@ -55,6 +58,9 @@ export interface PaymentPanelProps {
   heads: number;
   isTakeOut: boolean;
   bill: ProjectedBill;
+  /** C-08/C-09: this table's bill could not be read from the server. An empty bill then means "not loaded", never "nothing on this table". */
+  loadFailed?: boolean;
+  onRetryLoad?: () => void;
   presets: readonly PresetLike[];
   /** T-627: the store's charges from the snapshot (empty in an old cached one: a custom charge still works). */
   chargePresets?: readonly ChargePresetLike[];
@@ -268,7 +274,8 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const priced = useMemo<PricedSession | null>(() => {
     try {
       return priceBill({ lines: toPriceLines(p.bill.lines), charges: toPriceCharges(billCharges), rules: p.rules, vatRegistered: p.vatRegistered });
-    } catch {
+    } catch (err) {
+      console.error('[pos pay] could not price the bill', err);
       return null;
     }
   }, [p.bill.lines, billCharges, p.rules, p.vatRegistered]);
@@ -282,7 +289,8 @@ export function PaymentPanel(p: PaymentPanelProps) {
   const deposit = p.deposit && depositCents > 0n ? { reservationId: p.deposit.reservationId, amount: fromCentavos(depositCents) } : undefined;
   const total = fromCentavos(amountCents(fullDue) - depositCents);
   const summary = paymentSummary({ total, rows, tenders: p.tenders });
-  const billProblem = p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : null);
+  const notLoaded = p.loadFailed === true && p.bill.lines.length === 0;
+  const billProblem = notLoaded ? BILL_LOAD_FAILED : p.bill.problem ?? (priced === null ? 'This bill could not be priced. Check the lines and try again.' : p.bill.lines.length === 0 ? 'There is nothing on this table to pay for.' : null);
   const detail = billProblem ? null : payBlockerDetail({ total, rows, tenders: p.tenders, diners, holders });
   const blocker = billProblem ?? detail?.message ?? null;
   const scLabel = rateLabel(p.rules.scPwdPercentBasisPoints);
@@ -682,7 +690,16 @@ export function PaymentPanel(p: PaymentPanelProps) {
             <span className="tabular-nums">{peso(changeCents > 0n ? summary.change : summary.balance)}</span>
           </p>
           <div data-region="pay-reason-slot" className="min-h-12">
-            {blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
+            {notLoaded ? (
+              <div role="alert" className="flex min-h-12 items-center justify-between gap-4 rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">
+                <span>{BILL_LOAD_FAILED}</span>
+                {p.onRetryLoad ? (
+                  <button type="button" data-erp-size="free" className={SECONDARY} onClick={p.onRetryLoad}>
+                    Retry
+                  </button>
+                ) : null}
+              </div>
+            ) : blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
               detail ? (
                 <button type="button" data-erp-size="free" className={REASON} onClick={goToBlocker}>
                   {blocker}

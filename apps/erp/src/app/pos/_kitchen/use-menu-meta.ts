@@ -26,7 +26,8 @@ export function useMenuMeta(pos: Pick<PosContextValue, 'storeId' | 'ordersSnapsh
         if (!res.ok) return;
         const body = (await res.json()) as Partial<MenuMeta>;
         if (!stopped && Array.isArray(body.stations) && body.refillCatalog) setFetched({ stations: body.stations, refillCatalog: body.refillCatalog });
-      } catch {
+      } catch (err) {
+        console.error('[pos menu-meta] read failed; keeping the last good copy', err);
         // offline: keep the last good copy
       }
     };

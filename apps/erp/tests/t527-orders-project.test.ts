@@ -252,7 +252,7 @@ describe('time seated and the notice for a refused change', () => {
     const sent = [opened, heads];
     const view = projectOrders(SERVER, sent, SNAPSHOT);
     const results: PosEventResult[] = [{ seq: opened.seq, status: 'applied' }, { seq: heads.seq, status: 'quarantined', error: 'pos: below senior count' }];
-    expect(refusalNotices(sent, results, view)).toEqual(['A change to Stand 5 was refused. A manager will see it.']);
+    expect(refusalNotices(sent, results, view)).toEqual(['A change to Stand 5 was refused (pos: below senior count). A manager will see it.']);
     const refusedOpen: PosEventResult[] = [{ seq: opened.seq, status: 'quarantined' }, { seq: heads.seq, status: 'duplicate' }];
     expect(refusalNotices(sent, refusedOpen, view)).toEqual(['A change to Stand 4 was refused. A manager will see it.']);
     expect(refusalNotices(sent, [{ seq: opened.seq, status: 'applied' }, { seq: heads.seq, status: 'duplicate' }], view)).toEqual([]);

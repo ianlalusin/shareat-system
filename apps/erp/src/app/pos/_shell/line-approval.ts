@@ -5,6 +5,8 @@
  *            applied; a right one returns a signed token, and the event carries that token. The PIN itself is never put in the event, so it never sits in the tablet's outbox.
  *   review - the rule is on and the till is offline: go ahead, tell the cashier it needs manager review, and send `offline: true` (the server then writes a review row).
  */
+import { statusSentence } from '@/lib/http-failure';
+
 export type LineApprovalMode = 'none' | 'pin' | 'review';
 
 export const lineApprovalMode = (rule: boolean | null | undefined, online: boolean): LineApprovalMode => (rule !== true ? 'none' : online ? 'pin' : 'review');
@@ -48,8 +50,9 @@ export async function resolveApproval(o: { mode: LineApprovalMode; pin: string; 
     });
     const j = (await res.json().catch(() => null)) as ({ error?: unknown } & Partial<LineApprovalGrant>) | null;
     if (res.ok && isGrant(j)) return { fields: { approval: { token: j.token, approverId: j.approverId, exp: j.exp } } };
-    return { error: typeof j?.error === 'string' && j.error !== '' ? j.error : APPROVAL_UNREACHABLE };
-  } catch {
+    return { error: typeof j?.error === 'string' && j.error !== '' ? j.error : statusSentence(res.status) ?? APPROVAL_UNREACHABLE };
+  } catch (err) {
+    console.error('[pos line-approval] request failed', err);
     return { error: APPROVAL_UNREACHABLE };
   }
 }

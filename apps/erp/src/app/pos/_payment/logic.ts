@@ -7,7 +7,7 @@
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES } from '@shareat/domain/field-rules';
 import { priceSession, type PriceChargeInput, type PriceLineInput, type PricedSession } from '@shareat/domain/pos/price';
-import type { NewPosEvent, PosEvent } from '@/lib/pos-device';
+import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { printAmount } from '@/lib/pos-print/layout';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
@@ -65,6 +65,8 @@ export const SENTENCES = {
   underpaid: 'The payments add up to less than the total.',
   onlyCash: 'Only cash can give change.',
   unknownTender: 'That way of paying is not available at this store.',
+  reserveFailed: 'This tablet could not reserve a receipt number. Nothing was charged. Try again.',
+  receiptFailed: 'This tablet could not build the receipt. Nothing was charged. Tell a manager.',
   enqueueFailed: 'This tablet could not save the sale. Nothing was charged. Try again.',
   printFailed: 'Receipt did not print. Tap Reprint.',
   lineGone: 'That line was cancelled.',
@@ -387,6 +389,8 @@ export interface PayDeps {
   enqueue(e: NewPosEvent): Promise<PosEvent>;
   requestDrain(): void;
   print(lines: string[], opts: { copies: number }): Promise<PrintOutcome>;
+  /** C-10: the reason the last print failed, as a sentence (paper out, printer not reachable); null when unknown. */
+  lastPrintFailure?(): string | null;
 }
 export interface PayInput {
   personId: string;
@@ -449,26 +453,40 @@ export async function paySale(deps: PayDeps, input: PayInput): Promise<PayResult
   let receiptNo: string;
   let view: ReceiptView;
   let lines: string[];
+  let terminalSeq: number;
+  let receiptId: string;
   try {
-    const terminalSeq = await deps.reserveTerminalSeq();
-    const receiptId = deps.newId();
+    terminalSeq = await deps.reserveTerminalSeq();
+    receiptId = deps.newId();
+  } catch (err) {
+    console.error('[pos pay] could not reserve the receipt number', err);
+    return { ok: false, message: saveFailureMessage(err, SENTENCES.reserveFailed) };
+  }
+  try {
     receiptNo = receiptNoOf(input.storeCode, input.terminalNo, terminalSeq);
     view = receiptViewOf(input, receiptNo);
     lines = formatReceipt(view, input.layout);
+  } catch (err) {
+    console.error('[pos pay] could not build the receipt', err);
+    return { ok: false, message: SENTENCES.receiptFailed };
+  }
+  try {
     await deps.enqueue(saleCompletedEvent({ ...input, receiptId, terminalSeq }));
-  } catch {
-    return { ok: false, message: SENTENCES.enqueueFailed };
+  } catch (err) {
+    console.error('[pos pay] could not save the sale to the outbox', err);
+    return { ok: false, message: saveFailureMessage(err, SENTENCES.enqueueFailed) };
   }
   deps.requestDrain(); // the sale is safe in the outbox: send it now, whatever the printer does
   let print: PrintOutcome | 'skipped' = 'skipped';
   if (input.autoPrint) {
     try {
       print = await deps.print(lines, { copies: input.copies });
-    } catch {
+    } catch (err) {
+      console.error('[pos pay] receipt print failed', err);
       print = 'failed';
     }
   }
-  return { ok: true, receiptNo, print, lines, notice: print === 'failed' ? SENTENCES.printFailed : null, view };
+  return { ok: true, receiptNo, print, lines, notice: print === 'failed' ? [deps.lastPrintFailure?.(), SENTENCES.printFailed].filter(Boolean).join(' ') : null, view };
 }
 
 /** The one-line summary on the Finish button: "GCASH ₱500.00 + CASH ₱1,600.00". */

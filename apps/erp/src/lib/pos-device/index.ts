@@ -22,6 +22,8 @@ export { POS_PAIRING_MISMATCH } from './types';
 
 export {
   MAX_BATCH_SIZE,
+  NO_PAIRING_BOUND_MESSAGE,
+  saveFailureMessage,
   applyResults,
   countPending,
   drain,

@@ -26,7 +26,8 @@ export function makePosSend(doFetch: typeof fetch): (events: PosEvent[]) => Prom
       }
       const body = (await res.json()) as { stateVersion: number; results: Extract<SendOutcome, { kind: 'ok' }>['results'] };
       return { kind: 'ok', stateVersion: body.stateVersion, results: body.results };
-    } catch {
+    } catch (err) {
+      console.error('[pos drain] the send did not complete', err);
       return { kind: 'network' };
     }
   };

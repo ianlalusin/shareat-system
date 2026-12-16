@@ -46,7 +46,8 @@ export function useOutagePrint(pos: Pick<PosContextValue, 'paired' | 'online' | 
       if (!deps) return;
       try {
         reportOutage(await printUnprinted(deps, [event]));
-      } catch {
+      } catch (err) {
+        console.error('[pos outage print] the outage print failed', err);
         reportOutageError(); // the order is saved; a paper problem must never turn into a failed send, but it must show
       }
     },

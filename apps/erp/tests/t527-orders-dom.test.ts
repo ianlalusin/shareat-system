@@ -98,7 +98,7 @@ describe('audit 3 - the shell tells a refusal on every tab', () => {
     await act(async () => h.handler!([heads], [{ seq: 3, status: 'applied' }]));
     expect(host.textContent).not.toContain('was refused');
     await act(async () => h.handler!([heads], [{ seq: 3, status: 'quarantined', error: 'pos: below senior count' }]));
-    expect(host.textContent).toContain('A change to Stand 5 was refused. A manager will see it.');
+    expect(host.textContent).toContain('A change to Stand 5 was refused (pos: below senior count). A manager will see it.');
     const ok = [...host.querySelectorAll('button')].find((b) => b.textContent === 'OK')!;
     await act(async () => ok.click());
     expect(host.textContent).not.toContain('was refused');

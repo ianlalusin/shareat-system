@@ -13,6 +13,7 @@ import { usePos } from '../_shell/pos-context';
 import type { ConvertRow, ConvertTender } from './ConvertSection';
 import { TillPanel, type CloseAnswer, type TillDeps, type TillHistoryRow } from './TillPanel';
 import { zSlipView, type ReadingJson } from './slips';
+import { statusSentence } from '@/lib/http-failure';
 
 interface Props {
   reading: ReadingJson;
@@ -28,7 +29,9 @@ interface Props {
 async function post(url: string, body: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
   const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  return { status: res.status, json };
+  // C-12: a 401 / 403 / 413 / 5xx with no `error` of its own says what it was, not the screen's one fallback line.
+  const said = !res.ok && typeof json.error !== 'string' ? statusSentence(res.status) : null;
+  return { status: res.status, json: said ? { ...json, error: said } : json };
 }
 const failed = (json: Record<string, unknown>, fallback: string): CloseAnswer => ({ ok: false, error: typeof json.error === 'string' ? json.error : fallback });
 

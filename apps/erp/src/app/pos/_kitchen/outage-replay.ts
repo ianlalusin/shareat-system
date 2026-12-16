@@ -68,7 +68,8 @@ export async function printUnprinted(deps: OutageDeps, pending: readonly OutageE
         try {
           rebuilt = (await printOutageForEvent({ ...full, printLines: CAPTURE }, e)).failed;
           if (rebuilt.length > 0) await addReprint(deps, rebuilt);
-        } catch {
+        } catch (err) {
+          console.error('[pos outage replay] could not rebuild or save the paper', err);
           const label = typeof (e.payload as { sessionId?: unknown }).sessionId === 'string' ? tableLabels[(e.payload as { sessionId: string }).sessionId] : null;
           recoveryFailed.push(label ? `table ${label}` : `event ${e.seq}`);
           continue; // could not build or save the paper: stays in flight and is offered again next replay
@@ -96,7 +97,8 @@ export async function printUnprinted(deps: OutageDeps, pending: readonly OutageE
     try {
       r = await printOutageForEvent(full, e);
       total.printed += r.printed;
-    } catch {
+    } catch (err) {
+      console.error('[pos outage replay] the print threw', err);
       threw = true; // no PrintJob exists: leave it unmarked so the next replay retries it
     }
     try {
@@ -104,7 +106,8 @@ export async function printUnprinted(deps: OutageDeps, pending: readonly OutageE
         if (r && r.failed.length > 0) {
           try {
             await addReprint(deps, r.failed);
-          } catch {
+          } catch (err) {
+            console.error('[pos outage replay] could not save the reprint', err);
             threw = true; // stays in flight: the next replay offers it to Reprint, since some paper may already be out
             return;
           }

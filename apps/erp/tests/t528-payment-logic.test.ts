@@ -382,7 +382,7 @@ const RECEIPT_LINES = [
 ];
 
 describe('paySale (R3): one tap, local-first', () => {
-  const setup = async (over: { enqueue?: () => Promise<unknown>; print?: () => Promise<string>; online?: boolean; storeCode?: string; autoPrint?: boolean } = {}) => {
+  const setup = async (over: { reserve?: () => Promise<number>; lastPrintFailure?: () => string | null; enqueue?: () => Promise<unknown>; print?: () => Promise<string>; online?: boolean; storeCode?: string; autoPrint?: boolean } = {}) => {
     const { paySale, priceBill } = await logic();
     const order: string[] = [];
     const enqueue = vi.fn(async (e: unknown) => {
@@ -395,8 +395,10 @@ describe('paySale (R3): one tap, local-first', () => {
       return (over.print ? await over.print() : 'printed') as 'printed';
     });
     const deps = {
+      ...(over.lastPrintFailure ? { lastPrintFailure: over.lastPrintFailure } : {}),
       reserveTerminalSeq: vi.fn(async () => {
         order.push('reserve');
+        if (over.reserve) return over.reserve();
         return 4231;
       }),
       newId: () => RECEIPT,
@@ -458,6 +460,25 @@ describe('paySale (R3): one tap, local-first', () => {
     expect(lines).toContain('OFFLINE SALE - TO SYNC');
     expect(lines.some((l) => l.startsWith('GCash (to check)'))).toBe(true);
     expect((deps.enqueue.mock.calls[0]![0] as { payload: { offline: boolean } }).payload.offline).toBe(true);
+  });
+
+  it('C-03: every step of Finish has its own refusal. A failed reserve says so; an unpaired tablet is told to connect once; any other save failure keeps the save sentence; each is logged [kills: one catch for all]', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const NO_PAIRING = 'This tablet has no pairing on record yet. Connect it to the internet and open the POS once, then sell.';
+    const reserve = await setup({ reserve: () => Promise.reject(new Error('meta store locked')) });
+    expect(reserve.result).toEqual({ ok: false, message: 'This tablet could not reserve a receipt number. Nothing was charged. Try again.' });
+    expect(reserve.deps.enqueue).not.toHaveBeenCalled();
+    const unpaired = await setup({ enqueue: () => Promise.reject(new Error(NO_PAIRING)) });
+    expect(unpaired.result).toEqual({ ok: false, message: NO_PAIRING });
+    const other = await setup({ enqueue: () => Promise.reject(new Error('QuotaExceededError')) });
+    expect(other.result).toMatchObject({ ok: false, message: 'This tablet could not save the sale. Nothing was charged. Try again.' });
+    expect(log).toHaveBeenCalledTimes(3);
+    log.mockRestore();
+  });
+
+  it('C-10: a failed print carries the printer own reason (paper out) ahead of the Reprint line', async () => {
+    const { result } = await setup({ print: () => Promise.resolve('failed'), lastPrintFailure: () => 'Printer is out of paper.' });
+    expect(result).toMatchObject({ ok: true, print: 'failed', notice: 'Printer is out of paper. Receipt did not print. Tap Reprint.' });
   });
 
   it('an enqueue failure prints NOTHING, asks for no drain, and says so in the spec\'s sentence; the reserved number is spent', async () => {

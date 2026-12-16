@@ -9,6 +9,7 @@
  * The server side (the gate, the audit row, the replay) is packages/domain/tests/integration/t576-line-action-pin.test.ts.
  */
 import { createElement } from 'react';
+import { SERVER_FAILED_SENTENCE } from '@/lib/action-failure';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPROVAL_UNREACHABLE, lineApprovalMode, PIN_NEEDED, resolveApproval, REVIEW_NOTE, type LineApprovalGrant } from '@/app/pos/_shell/line-approval';
@@ -74,7 +75,8 @@ describe('T-576 till - asking the server first', () => {
   it('pin: no PIN typed is a sentence with no request; a network failure or an unreadable reply is the one "could not reach" sentence', async () => {
     expect(await ask('pin', '', never)).toEqual({ error: PIN_NEEDED });
     expect(await ask('pin', '4321', never)).toEqual({ error: APPROVAL_UNREACHABLE });
-    expect(await ask('pin', '4321', reply(500, 'oops'))).toEqual({ error: APPROVAL_UNREACHABLE });
+    // T-663 C-12: a 500 is the server's fault, not a network one
+    expect(await ask('pin', '4321', reply(500, 'oops'))).toEqual({ error: SERVER_FAILED_SENTENCE });
     expect(await ask('pin', '4321', reply(200, { ok: true }))).toEqual({ error: APPROVAL_UNREACHABLE });
   });
 });

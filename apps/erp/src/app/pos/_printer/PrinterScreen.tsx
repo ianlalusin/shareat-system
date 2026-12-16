@@ -51,7 +51,8 @@ export function PrinterScreen() {
     try {
       await savePrinter(next);
       setNote('Saved on this tablet.');
-    } catch {
+    } catch (err) {
+      console.error('[pos printer] could not save the printer', err);
       setError('Could not save the printer on this tablet.');
     }
   };

@@ -4,6 +4,9 @@
  *
  * The browser sets `Origin` itself (a script must not, and cannot, set it); the route checks it.
  */
+import { SERVER_FAILED_SENTENCE } from '@/lib/action-failure';
+import { TOO_LARGE_SENTENCE } from '@/lib/http-failure';
+
 export interface SentFile {
   fileId: string;
   contentType: string;
@@ -66,6 +69,9 @@ export function sendFile(
       } catch {
         body = null;
       }
+      // C-17: the session is gone only on a 401 or a redirect to sign-in. A 413 (the proxy's page, not JSON) is a size problem, a 5xx a server problem: neither is "sign in again".
+      if (xhr.status === 413) return reject(new UploadSendError(typeof body?.['error'] === 'string' && body['error'] ? body['error'] : TOO_LARGE_SENTENCE, false));
+      if (xhr.status >= 500 && (body === null || !answeredByRoute)) return reject(new UploadSendError(SERVER_FAILED_SENTENCE, true));
       if (xhr.status === 401 || !answeredByRoute || body === null) return reject(new UploadSendError(SESSION_ENDED, true));
       if (xhr.status >= 200 && xhr.status < 300 && typeof body['fileId'] === 'string') {
         return resolve({ fileId: body['fileId'], contentType: String(body['contentType'] ?? file.type), byteSize: Number(body['byteSize'] ?? file.size) });

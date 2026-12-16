@@ -27,6 +27,8 @@ vi.mock('@/lib/pos-print/adapter', () => ({
     return 'printed';
   },
   printerMode: () => 'browser',
+  lastPrintFailure: () => null,
+  printFailedNotice: (base: string) => base,
 }));
 
 import { Orders } from '@/app/pos/_orders/Orders';

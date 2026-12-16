@@ -26,6 +26,8 @@ import { signInFirebase, prepareSignInPersistence } from './firebase-client';
 import { verifyTerminalAction, signInWithTerminalPinAction } from './actions';
 import { Banner, Button, Input } from '@/components/ui';
 
+const CREDENTIAL_CODES = new Set(['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials', 'auth/missing-password']);
+
 export function firebaseSignInMessage(err: unknown): string {
   const code = typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : '';
   if (code === 'auth/too-many-requests') {
@@ -47,7 +49,11 @@ export function firebaseSignInMessage(err: unknown): string {
     return 'The local emulator configuration failed to apply — this is not a wrong credential. Reload and check NEXT_PUBLIC_FIREBASE_EMULATOR_HOST.';
   }
   if (code === 'auth/invalid-email') return 'That does not look like an email address.';
-  return 'Wrong email or password.';
+  // C-15: only a credential refusal says "wrong". A fault that is not the person's typing (a disabled account, a blocked key, a script error) must not blame their password.
+  if (code === 'auth/user-disabled') return 'This terminal account is disabled. Tell a manager.';
+  if (CREDENTIAL_CODES.has(code)) return 'Wrong email or password.';
+  console.error('[terminal sign-in failed]', err);
+  return 'Sign-in did not work. Try again; if it keeps happening, tell a manager.';
 }
 
 type Step = 'terminal' | 'pin';
@@ -100,13 +106,18 @@ export function TerminalSignInForm({ next }: { next: string }) {
       return;
     }
 
-    const outcome = await verifyTerminalAction(idToken);
-    setBusy(false);
-    if (!outcome.ok) {
-      setError(outcome.message);
-      return;
+    try {
+      const outcome = await verifyTerminalAction(idToken);
+      if (!outcome.ok) {
+        setError(outcome.message);
+        return;
+      }
+      setStep('pin');
+    } catch (err) {
+      setError(actionFailureSentence(err)); // C-14: a throw must not leave the button on Connecting
+    } finally {
+      setBusy(false);
     }
-    setStep('pin');
   }
 
   async function onPinSubmit(event: React.FormEvent<HTMLFormElement>) {

@@ -334,7 +334,8 @@ export function PosShell({ person, heldPos, stores, pairedStoreId, erpHref, chil
         ) : null}
 
         <main className={`min-w-0 flex-1 space-y-3 p-4 pb-24 sm:pb-4 ${songGutterClass(songShown)}`}>
-          {state.forbidden ? <Banner tone="error">{POS_STORE_ACCESS_LOST}</Banner> : null}
+          {state.forbidden ? <Banner tone="error">{state.forbiddenMessage ?? POS_STORE_ACCESS_LOST}</Banner> : null}
+          {state.serverError ? <Banner tone="error">{state.serverError}</Banner> : null}
           {state.httpError ? <Banner tone="error">{posHttpErrorMessage(state.httpError)}</Banner> : null}
           {sync.unpaired ? <Banner tone="error">{POS_TABLET_UNPAIRED_MESSAGE}</Banner> : null}
           {stuck ? <Banner tone="warning">{stuckBannerText(sync.pending, stuck)}</Banner> : null}

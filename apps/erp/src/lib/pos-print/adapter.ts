@@ -3,6 +3,8 @@
  * through a print-only view and the browser's own print dialog. Printing never throws at the caller: the
  * sale is already saved, so a failure is a result ('failed'), not an exception.
  */
+import { printerErrorMessage } from './native';
+
 export type PrintResult = 'printed' | 'fallback' | 'failed';
 
 export interface PrintOptions {
@@ -26,13 +28,23 @@ export function printerMode(): 'plugin' | 'browser' {
   return getPlugin() ? 'plugin' : 'browser';
 }
 
+let lastFailure: string | null = null;
+/** C-10: why the last `printLines` said 'failed', as a sentence; null when the last print worked or none ran. */
+export const lastPrintFailure = (): string | null => lastFailure;
+/** The notice for a failed print: the reason when known, then what to do. */
+export const printFailedNotice = (base: string): string => (lastFailure ? `${lastFailure} ${base}` : base);
+
 export async function printLines(lines: string[], opts: PrintOptions): Promise<PrintResult> {
   const plugin = getPlugin();
   if (plugin) {
     try {
       await plugin.print(lines, opts);
+      lastFailure = null;
       return 'printed';
-    } catch {
+    } catch (err) {
+      // C-10: keep the reason (paper out, printer not reachable, ...) for the sentence, and log it.
+      console.error('[pos print] the printer plugin failed', err);
+      lastFailure = printerErrorMessage(err);
       return 'failed';
     }
   }

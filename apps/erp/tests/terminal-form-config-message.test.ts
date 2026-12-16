@@ -87,7 +87,7 @@ describe('firebaseSignInMessage — regression guard, not red: unchanged, correc
     // having quietly changed what a REAL auth/… failure tells the operator.
     expect(firebaseSignInMessage({ code: 'auth/wrong-password' })).toBe('Wrong email or password.');
     expect(firebaseSignInMessage(new Error('no code property at all'))).toBe(
-      'Wrong email or password.',
-    );
+      'Sign-in did not work. Try again; if it keeps happening, tell a manager.',
+    ); // T-663 C-15: no auth code is not a credential refusal
   });
 });

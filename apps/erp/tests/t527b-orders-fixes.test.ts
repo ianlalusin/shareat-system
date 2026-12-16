@@ -358,7 +358,7 @@ describe('the Orders container: cancels settle through the real path', () => {
     await show(ctx({ version: 1, pending: [cancel] })); // the server body still holds the line: it never applied it
     expect(panel()).toContain('Cancelling');
     const view = projectOrders({ openStands: [STAND], sessions: { [A]: bodyOf(both) } }, [cancel], SNAPSHOT);
-    expect(refusalNotices([cancel], [{ seq: 9, status: 'quarantined', error: 'pos: line served' }], view)).toEqual(['A change to Stand 5 was refused. A manager will see it.']);
+    expect(refusalNotices([cancel], [{ seq: 9, status: 'quarantined', error: 'pos: line served' }], view)).toEqual(['A change to Stand 5 was refused (pos: line served). A manager will see it.']);
     await show(ctx({ version: 1, pending: [] })); // dropped from the outbox as quarantined
     expect(panel()).toContain('Cancelling'); // still shown while it settles
     await show(ctx({ version: 2, pending: [] })); // poll and body landed: the server still holds the line

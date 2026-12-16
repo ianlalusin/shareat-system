@@ -349,7 +349,8 @@ export function refusalNotices(sent: readonly PosEvent[], results: readonly PosE
     const sessionId = str(p.sessionId) ?? Object.keys(view.sessions).find((id) => view.sessions[id]!.lines.some((l) => l.id === str(p.lineId)));
     const tile = view.tiles.find((t) => t.sessionId === sessionId);
     const where = !tile ? 'A change' : `A change to ${standLabel({ number: tile.standNumber, name: tile.standName })}`;
-    notices.push(`${where} was refused. A manager will see it.`);
+    const why = r.error && r.error.trim() !== '' ? ` (${r.error.trim()})` : '';
+    notices.push(`${where} was refused${why}. A manager will see it.`);
   }
   return notices;
 }

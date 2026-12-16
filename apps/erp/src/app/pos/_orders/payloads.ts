@@ -5,7 +5,7 @@
  * Every write goes `enqueue` first, then `requestDrain`; the server re-checks and re-prices every action.
  */
 import type { ProjectedStoreMenu, StoreMenuV2 } from '@shareat/domain';
-import type { NewPosEvent, PosEvent } from '@/lib/pos-device';
+import { saveFailureMessage, type NewPosEvent, type PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { asStoreMenu } from './menu-filter';
 
@@ -119,8 +119,9 @@ export async function submitPosEvent(
   let stored: PosEvent;
   try {
     stored = await deps.enqueue(event);
-  } catch {
-    return { ok: false, message: POS_ENQUEUE_FAILED };
+  } catch (err) {
+    console.error('[pos enqueue] could not save the event', event.kind, err);
+    return { ok: false, message: saveFailureMessage(err, POS_ENQUEUE_FAILED) };
   }
   deps.requestDrain();
   return { ok: true, event: stored };

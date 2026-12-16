@@ -11,7 +11,7 @@ import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
 import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
-import { printLines, type PrintResult } from '@/lib/pos-print/adapter';
+import { lastPrintFailure, printFailedNotice, printLines, type PrintResult } from '@/lib/pos-print/adapter';
 import { formatReceipt } from '@/lib/pos-print/receipt-text';
 import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
 import { projectBill } from '../_payment/bill';
@@ -39,6 +39,8 @@ import { correctHeadsAction, unlockHeadsAction } from '../refills/actions';
 
 /** How many table reads run at once when the list changes. */
 const FETCH_AT_ONCE = 4;
+/** C-08: some tables' lines did not load. What shows for them is what this tablet last knew, not necessarily what is on the table. */
+export const ORDERS_LOAD_FAILED = "Some tables' lines could not be loaded, so what shows may be out of date.";
 const CLOCK_MS = 30_000;
 const EMPTY: PosEvent[] = [];
 
@@ -63,6 +65,9 @@ export function Orders() {
   const [notice, setNotice] = useState<string | null>(null);
   const [extraIds, setExtraIds] = useState<Record<string, string>>({}); // a bundle's extra-heads line id, derived like the server does (uuidv5)
   const [now, setNow] = useState(0);
+  // C-08: tables whose lines could not be read (a failure, not an empty table); `reload` re-reads them.
+  const [loadFailed, setLoadFailed] = useState<Record<string, true>>({});
+  const [reload, setReload] = useState(0);
   const opener = useRef<HTMLElement | null>(null); // the control that opened the seat/add panel: focus goes back to it on close
   const lastSeen = useRef(new Map<string, GhostLine>()); // every line a table body ever held, so a cancelled one can stay on screen until the server confirms
   const seen = useRef<{ events: PosEvent[]; sessionOf: (e: PosEvent) => string | null }>({ events: [], sessionOf: () => null });
@@ -154,13 +159,24 @@ export function Orders() {
             try {
               const res = await fetch(`/api/pos/session/${id}?storeId=${encodeURIComponent(storeId)}`, { credentials: 'same-origin' });
               const body = res.ok ? ((await res.json()) as SessionBody) : undefined;
+              if (!stopped && !body && res.status !== 404) {
+                console.error('[pos orders] could not read table', id, res.status);
+                setLoadFailed((f) => ({ ...f, [id]: true }));
+              }
               if (!stopped && (body || res.status === 404)) {
+                setLoadFailed((f) => {
+                  if (!f[id]) return f;
+                  const { [id]: _gone, ...rest } = f;
+                  return rest;
+                });
                 for (const line of body?.lines ?? []) lastSeen.current.set(line.id, { sessionId: id, line });
                 setBodies((b) => ({ ...b, [id]: body }));
                 setLanded((l) => ({ ...l, [id]: version })); // this body was read for THIS state version
               }
-            } catch {
-              // offline: keep the last body
+            } catch (err) {
+              // offline or a broken answer: keep the last body, and say the table did not load rather than that it is empty
+              console.error('[pos orders] could not read table', id, err);
+              if (!stopped) setLoadFailed((f) => ({ ...f, [id]: true }));
             }
           }),
         );
@@ -169,7 +185,7 @@ export function Orders() {
     return () => {
       stopped = true;
     };
-  }, [storeId, standKey, version]);
+  }, [storeId, standKey, version, reload]);
 
   // The bill of the table being paid. A pending bundle with extra heads needs the server's derived line id first (async), so the bill is built here, in
   // front of the early return, and an effect fills the ids in.
@@ -232,13 +248,13 @@ export function Orders() {
   const reprint = async () => {
     if (!lastReceipt) return;
     const result: PrintResult = await printLines(formatReceipt({ ...lastReceipt.view, reprint: true }, lastReceipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
-    setNotice(result === 'failed' ? SENTENCES.printFailed : null);
+    setNotice(result === 'failed' ? printFailedNotice(SENTENCES.printFailed) : null);
   };
   const reprintFromScreen = async () => {
     if (!receipt) return;
     // T-671 S3: the first print of a receipt the register did not print at payment is the ORIGINAL, not a REPRINT.
     const result: PrintResult = await printLines(formatReceipt({ ...receipt.view, reprint: receipt.printed }, receipt.layout), { copies: payment?.store.receiptCopies ?? 1 });
-    setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? SENTENCES.printFailed : null, printed: result === 'failed' ? r.printed : true } : r));
+    setReceipt((r) => (r ? { ...r, notice: result === 'failed' ? printFailedNotice(SENTENCES.printFailed) : null, printed: result === 'failed' ? r.printed : true } : r));
   };
   if (paying && payingTile) {
     const session = view.sessions[paying];
@@ -251,6 +267,8 @@ export function Orders() {
             heads={Math.max(session?.headsCashier ?? 0, session?.headsServer ?? 0)}
             isTakeOut={payingTile.mode === 'take_out'}
             bill={draftBill}
+            loadFailed={loadFailed[paying] === true}
+            onRetryLoad={() => setReload((n) => n + 1)}
             presets={payment.discountPresets}
             chargePresets={payment.chargePresets}
             deposit={depositForSession(snapshot?.reservations as ReservationRow[] | undefined, pos?.pendingEvents, paying)}
@@ -270,7 +288,7 @@ export function Orders() {
             layout={printSettingsOf(payment.store).layout}
             copies={printSettingsOf(payment.store).copies}
             autoPrint={payment.store.autoPrintReceipt === true}
-            deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines }}
+            deps={{ reserveTerminalSeq, newId: newDeviceId, enqueue, requestDrain: pos.requestDrain, print: printLines, lastPrintFailure }}
             sendEvent={async (event) => (await submitPosEvent({ enqueue, requestDrain: pos.requestDrain }, event).then((r) => (r.ok ? null : r.message)))}
             newId={newDeviceId}
             onBack={() => setPaying(null)}
@@ -298,6 +316,14 @@ export function Orders() {
     <div className="space-y-3">
       {receipt ? <ReceiptScreen printed={receipt.printed} lines={receipt.lines} receiptNo={receipt.receiptNo} notice={receipt.notice} onReprint={() => void reprintFromScreen()} onDone={() => setReceipt(null)} /> : null}
       {problem ? <Banner tone="error">{problem}</Banner> : null}
+      {Object.keys(loadFailed).length > 0 && pos?.online ? (
+        <Banner tone="warning">
+          {ORDERS_LOAD_FAILED}{' '}
+          <button type="button" data-erp-size="free" className="min-h-12 rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold" onClick={() => setReload((n) => n + 1)}>
+            Retry
+          </button>
+        </Banner>
+      ) : null}
       <OutageBanner />
       {notice ? <Banner tone="warning">{notice}</Banner> : null}
       {access.canWrite && stands === null ? <p className="text-sm text-muted">Waiting for the open tables…</p> : null}

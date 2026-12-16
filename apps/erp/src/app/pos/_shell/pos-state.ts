@@ -29,6 +29,10 @@ export interface PosState {
   signedOutBy?: string | null;
   /** 403: the server answered and the person no longer holds this store. The last body is kept. Set only while true. */
   forbidden?: true;
+  /** C-06: the server's own sentence for a 403 (its `{error}`), when it gave one; the shell falls back to POS_STORE_ACCESS_LOST. */
+  forbiddenMessage?: string;
+  /** C-06: a 5xx that carried the server's `{error}`: the server ANSWERED, so this is not offline. The sentence for the shell's banner. */
+  serverError?: string;
   /** Any other 4xx: the server answered (so online, state kept) but refused the request. The code, for the shell's banner. */
   httpError?: number;
 }
@@ -37,7 +41,8 @@ export type PosStateEvent =
   | { type: 'not_modified' }
   | { type: 'failure'; atMs?: number }
   | { type: 'unauthorized'; reason?: 'superseded'; byTablet?: string | null }
-  | { type: 'forbidden' }
+  | { type: 'forbidden'; message?: string }
+  | { type: 'server_error'; message: string }
   | { type: 'http_error'; status: number };
 
 export const initialPosState: PosState = { body: null, failures: 0, online: true };
@@ -52,7 +57,8 @@ export function reducePosState(state: PosState, event: PosStateEvent): PosState 
   if (event.type === 'unauthorized') {
     return { body: state.body, failures: 0, online: true, signedOut: true, ...(event.reason === 'superseded' ? { signedOutReason: 'superseded' as const, signedOutBy: event.byTablet ?? null } : {}) };
   }
-  if (event.type === 'forbidden') return { body: state.body, failures: 0, online: true, forbidden: true };
+  if (event.type === 'forbidden') return { body: state.body, failures: 0, online: true, forbidden: true, ...(event.message ? { forbiddenMessage: event.message } : {}) };
+  if (event.type === 'server_error') return { body: state.body, failures: 0, online: true, serverError: event.message };
   if (event.type === 'http_error') return { body: state.body, failures: 0, online: true, httpError: event.status };
   const failures = state.failures + 1;
   const since = state.failingSinceMs ?? event.atMs;
@@ -74,12 +80,26 @@ export async function pollPosState(
       const why = (await res.json().catch(() => null)) as { reason?: unknown; byTablet?: unknown } | null;
       return reducePosState(state, why?.reason === 'superseded' ? { type: 'unauthorized', reason: 'superseded', byTablet: typeof why.byTablet === 'string' ? why.byTablet : null } : { type: 'unauthorized' });
     }
-    if (res.status === 403) return reducePosState(state, { type: 'forbidden' });
+    if (res.status === 403) {
+      const message = await serverSentence(res);
+      return reducePosState(state, message ? { type: 'forbidden', message } : { type: 'forbidden' });
+    }
     // Only a network failure or a 5xx means the server is not usable; any other 4xx is an answer, so the state is kept and the shell says so.
     if (res.status >= 400 && res.status < 500) return reducePosState(state, { type: 'http_error', status: res.status });
-    if (!res.ok) return failure();
+    if (!res.ok) {
+      // C-06: a 5xx that carries the server's own `{error}` is an ANSWER (the server is up and said what broke): not offline. A body that is not JSON (a proxy page, a dead upstream) is still a failed poll.
+      const message = res.status >= 500 ? await serverSentence(res) : null;
+      return message ? reducePosState(state, { type: 'server_error', message }) : failure();
+    }
     return reducePosState(state, { type: 'ok', body: (await res.json()) as PosStateBody });
-  } catch {
+  } catch (err) {
+    console.error('[pos state poll failed]', err);
     return failure();
   }
+}
+
+/** The `{ error }` sentence of a non-OK answer, or null when the body is not that. */
+async function serverSentence(res: Response): Promise<string | null> {
+  const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof body?.error === 'string' && body.error.trim() !== '' ? body.error : null;
 }

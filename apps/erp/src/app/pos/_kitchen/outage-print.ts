@@ -85,7 +85,8 @@ async function send(printLines: Printer, job: PrintJob, tally: OutageResult): Pr
   let outcome: 'printed' | 'fallback' | 'failed';
   try {
     outcome = await printLines(job.lines, { copies: job.copies });
-  } catch {
+  } catch (err) {
+    console.error('[pos outage print] the printer threw', err);
     outcome = 'failed';
   }
   if (outcome === 'failed') tally.failed.push(job);

@@ -193,3 +193,23 @@ describe('T-526 R5 - 5 misses pause an Employee ID for 5 minutes (injected clock
     expect(storage.m.size).toBe(0);
   }, 60_000);
 });
+
+describe('T-663 C-16: a person with no stored verifier is NOT a wrong PIN', () => {
+  it('says there is no offline PIN yet, counts no miss, and never pauses the Employee ID', async () => {
+    dev.getVerifierByEmployeeId.mockResolvedValue(null); // Ana is on the staff list but this tablet never stored her PIN
+    const attempt = await loadSwitch();
+    const meta = memoryMeta();
+    for (let i = 1; i <= 7; i++) {
+      const r = await attempt({ employeeId: '007', pin: PIN_ANA, nowMs: NOW + i * 1000, meta, storage: fakeStorage() });
+      expect(r).toEqual({ ok: false, reason: 'no_verifier', message: 'This tablet has no offline PIN for that person yet. Sign in once with the internet.' });
+    }
+    expect(meta.m.size, 'no miss is recorded').toBe(0);
+  }, 30_000);
+  it('an ID the snapshot does not know is still a plain wrong-ID miss (no hint about who exists)', async () => {
+    const attempt = await loadSwitch();
+    const meta = memoryMeta();
+    const r = await attempt({ employeeId: '099', pin: '000000', nowMs: NOW, meta, storage: fakeStorage() });
+    expect(r).toMatchObject({ ok: false, reason: 'wrong', message: WRONG });
+    expect(meta.m.size).toBe(1);
+  }, 30_000);
+});
