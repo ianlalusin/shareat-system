@@ -127,9 +127,10 @@ export function Button({
   // T-690 R1: "Discard" / "Cancel agreement" keep their words and wear the danger style, never a bare close X.
   const variant: ButtonVariant = words && variantProp !== 'primary' && isDestructiveWords(words) ? 'danger' : variantProp;
   const resolved = icon === null ? null : (icon ?? (words ? actionIconFor(words) : null));
+  // Ian 16 Dec: a red (danger) button is never icon-only either - a lone red glyph tells staff nothing, its words stay visible.
   // T-589 B4a: a primary button with an icon is a pill, icon + word (the visible words are its name; a caller's explicit aria-label still wins).
   // T-690 R1: so is any button whose words run past two or carry a variable part (children given in several parts = a template) - its words stay visible (tablets have no hover).
-  const pill = resolved !== null && words !== null && (variant === 'primary' || Array.isArray(children) || !iconOnlyAllowed(words));
+  const pill = resolved !== null && words !== null && (variant === 'primary' || variant === 'danger' || Array.isArray(children) || !iconOnlyAllowed(words));
   if (resolved && words && !pill) {
     const name = actionName(words);
     return (
