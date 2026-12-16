@@ -583,12 +583,12 @@ export const posDayCloses = pgTable(
     windowEnd: timestamp('window_end', { withTimezone: true }).notNull(),
     receiptCount: integer('receipt_count').notNull(),
     grossTotal: numeric('gross_total', { precision: 14, scale: 2 }).notNull(),
-    /** T-734 (migration 0337): the loyalty rewards this Z's receipts took off (the sum of their loyalty_discount); the sales day's loyalty_discount. 0 on every earlier Z. */
-    loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
     closedBy: personCol('closed_by').notNull(),
     /** A manager (row 390). */
     approvedBy: personCol('approved_by').notNull(),
     closedAt: timestamp('closed_at', { withTimezone: true }).notNull().defaultNow(),
+    /** T-734 (migration 0337): the loyalty rewards this Z's receipts took off (the sum of their loyalty_discount); the sales day's loyalty_discount. 0 on every earlier Z. Declared LAST: ALTER TABLE ADD COLUMN appends, and the POS export's header follows declaration order. */
+    loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
   },
   (t) => [
     check('pos_day_closes_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
