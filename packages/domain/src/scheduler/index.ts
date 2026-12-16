@@ -44,6 +44,7 @@ import { evaluateDayStartForOrg } from '../stock/auto-sold-out';
 import { classifyHoles } from '../fiscal-periods';
 
 import { money, toBusinessDate } from '@shareat/core';
+import { errorFields, logger } from '@shareat/core/logger';
 import { sql } from 'drizzle-orm';
 import { sweepStore } from '../attendance/sweep';
 import { createPhotoLedger } from '../attendance/face-clock';
@@ -561,6 +562,8 @@ async function runInboxRelayJobs(
   }
 
   const outcomes: JobOutcome[] = [];
+  // T-663 C2: a document a temporary fault stopped is counted ONCE per run, however many rounds below read it again.
+  const transientSeen = new Set<string>();
   // T-659 S4 fix pass: the read window is `limit` unordered documents. When a FULL window was drained and something in it was DECIDED (stamped: a stale deferred face event is now
   // quarantined, so it counts), read again, up to MAX_RELAY_PASSES rounds in all, so a pile of stale deferred documents cannot keep a normal punch out of this run. A later round opens a run row
   // only for an org that has documents in it.
@@ -592,7 +595,7 @@ async function runInboxRelayJobs(
     for (const org of orgs) {
       const docs = byOrg.get(org.id) ?? [];
       if (round > 0 && docs.length === 0) continue;
-      outcomes.push(await runInboxRelayForOrg(org, period, trigger, driver, docs, counter));
+      outcomes.push(await runInboxRelayForOrg(org, period, trigger, driver, docs, counter, transientSeen));
     }
 
     if (events.length < limit || counter.stamped === 0) break;
@@ -626,6 +629,7 @@ export async function relayPass(
   org: { id: string },
   driver: InboxDriver,
   events: InboxDoc[],
+  transientSeen: Set<string> = new Set(),
 ): Promise<{ report: IngestReport; stamped: number; transientLeft: TransientLeft[]; exhausted: number }> {
   const photoLedger = createPhotoLedger();
   let report: IngestReport;
@@ -657,10 +661,18 @@ export async function relayPass(
     if (clientPunchId && report.deferred[clientPunchId] !== undefined) continue;
     // T-663 S-01 / C2: a transient database fault decided nothing: the event is read again on the next run, but only TRANSIENT_PASS_LIMIT times. The count rides on the inbox document.
     if (clientPunchId && report.transient[clientPunchId] !== undefined) {
+      // Already counted earlier in THIS run (a later round re-read it): leave it, without a second pass or a second failure line.
+      if (transientSeen.has(doc.docId)) continue;
+      transientSeen.add(doc.docId);
       const reason = report.transient[clientPunchId]!;
       const passes = transientPassesOf(doc) + 1;
       if (passes < TRANSIENT_PASS_LIMIT) {
-        await driver.noteTransient?.({ docId: doc.docId, attempts: passes });
+        // T-663 C2: writing the count back must not abort this org's pass (the document may have been scrubbed meanwhile): log it and go on; the event is still left for the next run.
+        try {
+          await driver.noteTransient?.({ docId: doc.docId, attempts: passes });
+        } catch (err) {
+          logger.error({ ...errorFields(err), docId: doc.docId }, 'inbox relay: could not write the transient count back; the event is still left for the next run');
+        }
         transientLeft.push({ clientPunchId, passes, reason });
         continue;
       }
@@ -709,9 +721,10 @@ async function runInboxRelayForOrg(
   driver: InboxDriver,
   events: InboxDoc[],
   counter: { stamped: number },
+  transientSeen?: Set<string>,
 ): Promise<JobOutcome> {
   return runJobForOrg(org, 'inbox_relay', period, trigger, async () => {
-    const { report, stamped, transientLeft, exhausted } = await relayPass(org, driver, events);
+    const { report, stamped, transientLeft, exhausted } = await relayPass(org, driver, events, transientSeen);
     counter.stamped += stamped;
 
     // ⚠️ Same shape as `mirror_publish` above: `finishRun` derives `failed_count` from

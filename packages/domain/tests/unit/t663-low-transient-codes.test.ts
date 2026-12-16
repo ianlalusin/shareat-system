@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { isDeterministicDbFault, isTransientDbFault } from '../../src/shared/pg-fault';
-import { isDeterministicPublishFault } from '../../src/sync/publisher';
+import { isDeterministicPublishFault, isTransientPublishFault } from '../../src/sync/publisher';
+import { INTERNAL_FINAL_SENTENCE, quarantineSentence } from '../../src/sync/health';
+import { INTERNAL_FINAL_MARK } from '../../src/sync/ingestor';
+import { errorFields } from '@shareat/core/logger';
 
 const coded = (code: string) => Object.assign(new Error('x'), { code });
 const wrapped = (code: string) => Object.assign(new Error('Failed query'), { cause: coded(code) });
@@ -33,3 +36,41 @@ describe('publisher: deterministic faults', () => {
   });
 });
 
+
+/** T-663 C1 - a temporary publish fault never counts toward the cap. MUTANT: everything not deterministic counted. */
+describe('publisher: temporary faults', () => {
+  it('network, gRPC status and token-fetch faults are transient; a bug is not', () => {
+    for (const e of [new Error('socket hang up'), Object.assign(new Error('x'), { code: 14 }), new Error('4 DEADLINE_EXCEEDED: deadline'), new Error('Error fetching access token: getaddrinfo ENOTFOUND oauth2.googleapis.com'), Object.assign(new Error('x'), { code: 'RESOURCE_EXHAUSTED' }), wrapped('08006')]) {
+      expect(isTransientPublishFault(e), String(e)).toBe(true);
+    }
+    expect(isTransientPublishFault(new Error('Cannot read properties of undefined'))).toBe(false);
+    expect(isTransientPublishFault(wrapped('23505'))).toBe(false);
+  });
+});
+
+/** T-663 C3 - an internal_error that Retry cannot cure says so, without the marker showing. */
+describe('quarantine sentence for a final internal_error', () => {
+  const row = (reasonCode: string, reasonDetail: string | null) => ({ reasonCode, reasonDetail }) as never;
+  it('has its own sentence, the real reason, and no marker', () => {
+    const text = quarantineSentence(row('internal_error', `${INTERNAL_FINAL_MARK}[22P02] invalid input syntax for type uuid`));
+    expect(text).toContain(INTERNAL_FINAL_SENTENCE);
+    expect(text).toContain('[22P02] invalid input syntax for type uuid');
+    expect(text).not.toContain(INTERNAL_FINAL_MARK.trim());
+  });
+  it('an ordinary internal_error keeps the Retry sentence', () => {
+    expect(quarantineSentence(row('internal_error', 'boom'))).toMatch(/Retry; if it sticks/);
+  });
+  it('unknown_credential leads with an accurate sentence', () => {
+    expect(quarantineSentence(row('unknown_credential', null))).not.toMatch(/No open employment/);
+  });
+});
+
+describe('errorFields', () => {
+  it('never carries the query text or its parameters, keeps name, deepest message and SQLSTATE', () => {
+    const driverErr = Object.assign(new Error('invalid input syntax for type uuid: "x"'), { code: '22P02' });
+    const drizzle = Object.assign(new Error('Failed query: insert into t values ($1)\nparams: secret-value'), { cause: driverErr });
+    const f = errorFields(drizzle);
+    expect(JSON.stringify(f)).not.toMatch(/secret-value|Failed query/);
+    expect(f).toMatchObject({ errName: 'Error', sqlState: '22P02' });
+  });
+});

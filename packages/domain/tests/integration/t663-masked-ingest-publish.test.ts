@@ -201,6 +201,14 @@ describe('S-01 — transient database faults are retried, deterministic ones are
     expect(row!.detail).toMatch(/22P02/);
     expect(row!.detail).toMatch(/uuid/i);
     expect(row!.detail).not.toMatch(/^Error: Failed query/);
+    // C3: Retry is not offered for it, and the sentence says why.
+    const { listQuarantine } = await import('@shareat/domain');
+    const { open, unattributed } = await asOrg(f.orgId, (tx) => listQuarantine(tx, f.admin, { storeId: f.storeId }));
+    const view = [...open, ...unattributed].find((r) => r.clientPunchId === poison.clientPunchId);
+    expect(view).toBeDefined();
+    expect(view!.reasonCode).toBe('internal_error');
+    expect(view!.retryable).toBe(false);
+    expect(view!.sentence).toMatch(/22P02/);
   });
 });
 
@@ -235,7 +243,8 @@ describe('S-05 — a publish that hits a database error still records its failur
     } finally {
       await sql.unsafe('drop trigger if exists t663_poison_publish on mirror_outbox; drop function if exists t663_poison_publish()');
     }
-    expect(report.failed).toBe(1);
+    // A row that hits the cap in this run is counted ONCE, as exhausted, not also as failed.
+    expect(report.failed + report.exhausted).toBe(1);
     expect(report.published).toBe(1);
     const [row] = await sql<{ attempts: number; last_error: string | null; published_at: Date | null }[]>`
       select attempts, last_error, published_at from mirror_outbox where id = ${bad!.id}::bigint`;

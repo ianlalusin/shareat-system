@@ -11,8 +11,8 @@
  * exists to remove (bible §15.4).
  */
 import { sql } from 'drizzle-orm';
-import { logger } from '@shareat/core/logger';
-import { isDeterministicDbFault, realReasonOf, sqlStateOf } from '../shared/pg-fault';
+import { errorFields, logger } from '@shareat/core/logger';
+import { isDeterministicDbFault, isTransientDbFault, realReasonOf, sqlStateOf } from '../shared/pg-fault';
 import { attendanceCredentialsRepo, mirrorOutboxRepo, type OutboxRow, type Tx } from '@shareat/db';
 import type { MirrorEntity } from '@shareat/db/schema';
 
@@ -112,15 +112,19 @@ export async function drainOutbox(
       });
     } catch (error) {
       // ⛔ The row stays unpublished and is retried. §5.4 rule 5 — never silently dropped.
-      logger.error({ err: error, sqlState: sqlStateOf(error), outboxId: row.id, entity: row.entity }, 'mirror publish failed; row left for retry');
-      // T-663 S-01 / S-05: a fault that fails the same way every time (Firebase not configured, a bad value) is final at once (retryable: false); anything else gets the capped retries.
+      logger.error({ ...errorFields(error), outboxId: row.id, entity: row.entity }, 'mirror publish failed; row left for retry');
+      // T-663 S-01 / S-05 / C1: a fault that fails the same way every time (Firebase not configured, a bad value) is final at once; a TEMPORARY one (network, UNAVAILABLE, a token fetch) is
+      // recorded but does not count toward the cap, so an outage never strands the queue; anything else gets the capped retries.
       const final = isDeterministicPublishFault(error);
-      const { attempts } = await mirrorOutboxRepo.recordFailure(tx, row.id, realReasonOf(error), { final });
+      const transient = !final && isTransientPublishFault(error);
+      const { attempts } = await mirrorOutboxRepo.recordFailure(tx, row.id, realReasonOf(error), { final, transient });
       if (attempts >= mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS) {
+        // Newly out of attempts: counted ONCE, as exhausted (it was not in the count taken before the loop), not also as a failed row.
         report.exhausted++;
         logger.error({ outboxId: row.id, entity: row.entity, attempts, final }, 'mirror publish: row is out of attempts and will not be retried until someone fixes it');
+      } else {
+        report.failed++;
       }
-      report.failed++;
     }
   }
 
@@ -132,6 +136,21 @@ export function isDeterministicPublishFault(err: unknown): boolean {
   if (isDeterministicDbFault(err)) return true;
   const message = err instanceof Error ? err.message : String(err);
   return /no firebase service account configured|not configured/i.test(message);
+}
+
+/** A fault that will pass on its own: the database dropped or was busy, or Firestore / the network / the token fetch was briefly unreachable. It never counts toward the attempt cap. */
+const TRANSIENT_PUBLISH_CODES = new Set([4, 8, 10, 14, 'DEADLINE_EXCEEDED', 'RESOURCE_EXHAUSTED', 'ABORTED', 'UNAVAILABLE', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE', 'app/network-error']);
+const TRANSIENT_PUBLISH_MESSAGE = /UNAVAILABLE|DEADLINE_EXCEEDED|RESOURCE_EXHAUSTED|socket hang up|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|network|timed out|access token/i;
+export function isTransientPublishFault(err: unknown): boolean {
+  if (isTransientDbFault(err)) return true;
+  let current: unknown = err;
+  for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth++) {
+    const { code, message } = current as { code?: unknown; message?: unknown };
+    if ((typeof code === 'string' || typeof code === 'number') && TRANSIENT_PUBLISH_CODES.has(code)) return true;
+    if (typeof message === 'string' && TRANSIENT_PUBLISH_MESSAGE.test(message)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 /** Re-read the source and shape the document. Returns null when there is nothing to say. */

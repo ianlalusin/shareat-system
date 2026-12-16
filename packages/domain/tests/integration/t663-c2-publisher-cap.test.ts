@@ -6,7 +6,7 @@ import postgres from 'postgres';
 import { sql as dsql } from 'drizzle-orm';
 
 /**
- * T-663 S-05 / S-01 rest - the publisher's failure path has an attempt cap: a transient failure is retried until the cap, a deterministic one (Firebase not configured) is final at once,
+ * T-663 S-05 / S-01 rest / C1 - the publisher's failure path has an attempt cap: only a failure retrying cannot cure counts toward it; a TEMPORARY one (network, UNAVAILABLE) never does; a deterministic one (Firebase not configured) is final at once,
  * a row past the cap is not claimed again but IS counted (`exhausted`), so the job cannot read green over a stuck queue.
  */
 config({ path: '.env.local' });
@@ -53,12 +53,43 @@ const failing = (message: string): MirrorDriver => ({
 } as unknown as MirrorDriver);
 
 describe('drainOutbox attempt cap', () => {
-  it('a network-style failure rises one attempt per run and is final only at the cap', async () => {
+  it('a network-style failure is recorded but does NOT count: 20 in a row leave the row claimable (C1)', async () => {
     const { orgId, storeId } = await fixture();
     const id = await addRow(orgId, storeId, 0);
-    const r = await asOrg(orgId, (tx) => drainOutbox(tx, failing('socket hang up')));
-    expect(r.failed).toBe(1);
-    expect(await attemptsOf(id)).toBe(1);
+    for (const message of ['socket hang up', '14 UNAVAILABLE: No connection established', '4 DEADLINE_EXCEEDED', 'Error fetching access token: getaddrinfo ENOTFOUND']) {
+      for (let i = 0; i < 5; i++) {
+        const r = await asOrg(orgId, (tx) => drainOutbox(tx, failing(message)));
+        expect(r.failed).toBe(1);
+        expect(r.exhausted).toBe(0);
+      }
+    }
+    expect(await attemptsOf(id)).toBe(0);
+    const [{ last_error }] = await sql<{ last_error: string }[]>`select last_error from mirror_outbox where id = ${id}::bigint`;
+    expect(last_error).toMatch(/access token/);
+    const ok = await asOrg(orgId, (tx) => drainOutbox(tx, { async publish() {} } as unknown as MirrorDriver));
+    expect(ok.seen).toBe(1);
+  });
+  it('an unclassified failure rises one attempt per run; five exhaust the row, counted once', async () => {
+    const { orgId, storeId } = await fixture();
+    const id = await addRow(orgId, storeId, 0);
+    for (let i = 1; i < mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS; i++) {
+      const r = await asOrg(orgId, (tx) => drainOutbox(tx, failing('boom')));
+      expect(r.failed).toBe(1);
+      expect(await attemptsOf(id)).toBe(i);
+    }
+    const last = await asOrg(orgId, (tx) => drainOutbox(tx, failing('boom')));
+    expect(await attemptsOf(id)).toBe(mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS);
+    expect(last.exhausted).toBe(1);
+    expect(last.failed).toBe(0);
+  });
+  it('a re-seed resets an exhausted row so it is claimed again (C1)', async () => {
+    const { orgId, storeId } = await fixture();
+    const id = await addRow(orgId, storeId, mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS);
+    const added = await asOrg(orgId, (tx) => mirrorOutboxRepo.enqueueLiveEntities(tx));
+    expect(added.roster).toBeGreaterThanOrEqual(1);
+    expect(await attemptsOf(id)).toBe(0);
+    const r = await asOrg(orgId, (tx) => drainOutbox(tx, { async publish() {} } as unknown as MirrorDriver));
+    expect(r.seen).toBe(1);
     expect(r.exhausted).toBe(0);
   });
   it('a deterministic failure (not configured) goes straight to the cap and is counted exhausted', async () => {
@@ -78,11 +109,12 @@ describe('drainOutbox attempt cap', () => {
     expect(calls).toBe(0);
     expect(r.exhausted).toBe(1);
   });
-  it('the fourth failure reaches the cap on the fifth: exhausted rises when attempts hits the cap', async () => {
+  it('the fifth counted failure reaches the cap: exhausted rises, failed does not (counted once)', async () => {
     const { orgId, storeId } = await fixture();
     const id = await addRow(orgId, storeId, mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS - 1);
-    const r = await asOrg(orgId, (tx) => drainOutbox(tx, failing('socket hang up')));
+    const r = await asOrg(orgId, (tx) => drainOutbox(tx, failing('boom')));
     expect(await attemptsOf(id)).toBe(mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS);
     expect(r.exhausted).toBe(1);
+    expect(r.failed).toBe(0);
   });
 });

@@ -5,7 +5,7 @@
  * The bytes go through the file broker (`uploadFile`: purpose `leave_document`, jpeg / png / webp, the app-wide 1 MB photo cap, EXIF
  * stripped) and are claimed for the request at upload (`linked_to` = the request id), so the orphan sweep leaves them alone.
  */
-import { logger } from '@shareat/core/logger';
+import { errorFields, logger } from '@shareat/core/logger';
 import { leaveRepo, RefusalError, UUID_SHAPE, type Tx } from '@shareat/db';
 import { authorize, AuthorizationError, type Actor } from '@shareat/auth';
 import { gone } from '../shared/refusal';
@@ -63,7 +63,7 @@ export async function leaveProofFileId(tx: Tx, actor: Actor, input: { requestId:
   } catch (err) {
     // A refusal or a not-allowed is a normal answer: no certificate for this viewer.
     if (err instanceof AuthorizationError || err instanceof RefusalError) return null;
-    logger.error({ err, requestId: input.requestId }, 'leave: certificate lookup failed');
+    logger.error({ ...errorFields(err), requestId: input.requestId }, 'leave: certificate lookup failed');
     throw err;
   }
 }

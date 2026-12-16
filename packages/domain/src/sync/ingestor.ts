@@ -15,9 +15,9 @@
  * retries forever.
  */
 import { toBusinessDate } from '@shareat/core/datetime';
-import { logger } from '@shareat/core/logger';
+import { errorFields, logger } from '@shareat/core/logger';
 import { humanDate } from '../shared/refusal';
-import { isTransientDbFault, realReasonOf, sqlStateOf } from '../shared/pg-fault';
+import { isDeterministicDbFault, isTransientDbFault, realReasonOf } from '../shared/pg-fault';
 import { sql } from 'drizzle-orm';
 import {
   attendanceConfigRepo,
@@ -172,6 +172,12 @@ export interface IngestReport {
  */
 export const EMPLOYMENT_OTHER_STORE_DETAIL = 'The credential this event names belongs to an employment at a different store.';
 
+/**
+ * T-663 C3: an `internal_error` that Retry cannot cure (a data fault that fails identically every time, or a store with no attendance config for the day) keeps its code (the check
+ * constraint allows no new one without a migration) and starts its detail with this marker. The lane health reads it: no Retry button, its own sentence, the marker not shown.
+ */
+export const INTERNAL_FINAL_MARK = '[will not pass on retry] ';
+
 export type AdjudicationFailureKind = 'frozen' | 'unexpected';
 
 /**
@@ -181,7 +187,7 @@ export type AdjudicationFailureKind = 'frozen' | 'unexpected';
 export function describeAdjudicationFailure(err: unknown, clientPunchId: string): { detail: string; kind: AdjudicationFailureKind } {
   const detail = String(err).slice(0, 300);
   if (err instanceof FrozenDayError) return { detail, kind: 'frozen' };
-  logger.error({ err, sqlState: sqlStateOf(err), clientPunchId }, 'ingest: day recompute failed after the punch was saved');
+  logger.error({ ...errorFields(err), clientPunchId }, 'ingest: day recompute failed after the punch was saved');
   return { detail, kind: 'unexpected' };
 }
 
@@ -286,17 +292,18 @@ export async function ingestEvents(
       // would sit in the manager's queue for a database hiccup. Leave it undecided, say so, and let the next run read it again.
       // An event whose id cannot be read cannot be matched back to its document on the next run: it is quarantined below, never left (and never stamped processed with no trace).
       if (isTransientDbFault(error) && typeof event?.clientPunchId === 'string' && event.clientPunchId !== '') {
-        logger.warn({ err: error, sqlState: sqlStateOf(error), clientPunchId: failedPunchId }, 'ingest: transient database fault, event left for the next run');
+        logger.warn({ ...errorFields(error), clientPunchId: failedPunchId }, 'ingest: transient database fault, event left for the next run');
         report.transient[failedPunchId] = realReasonOf(error);
         continue;
       }
-      logger.error({ err: error, sqlState: sqlStateOf(error), clientPunchId: failedPunchId }, 'ingest: event failed, quarantined as internal_error');
+      logger.error({ ...errorFields(error), clientPunchId: failedPunchId }, 'ingest: event failed, quarantined as internal_error');
       await quarantine(tx, {
         // T-659 S2: a face event is stored without its passcodes and embedding.
         raw: redactFaceEvent(raw),
         clientPunchId: failedPunchId,
         reason: 'internal_error',
-        detail: realReasonOf(error),
+        // T-663 C3: a database fault that fails the same way every time (a bad value, a constraint) will not pass on Retry: the marker tells the lane health not to offer it.
+        detail: `${isDeterministicDbFault(error) ? INTERNAL_FINAL_MARK : ''}${realReasonOf(error)}`.slice(0, 500),
       });
       report.quarantined++;
       report.byReason.internal_error = (report.byReason.internal_error ?? 0) + 1;
@@ -465,7 +472,7 @@ async function ingestOne(tx: Tx, rawIn: unknown, deps: IngestDeps): Promise<Outc
   const config = await attendanceConfigRepo.findForDay(tx, terminal.storeId, shiftDay);
   if (!config) {
     return quarantineAnd(tx, raw, clientPunchId, 'internal_error',
-      `No attendance config governed ${shiftDay} at this store, so no punch can be judged against it.`,
+      `${INTERNAL_FINAL_MARK}No attendance config governed ${shiftDay} at this store, so no punch can be judged against it.`,
       terminal.storeId, terminal.id);
   }
   const method = event.method as PunchMethod;

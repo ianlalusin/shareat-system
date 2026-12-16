@@ -51,6 +51,26 @@ describe('relayPass transient cap', () => {
     expect(r.exhausted).toBe(1);
     expect(transientRunFailures({ id: 'o1', name: 'Org' }, r.transientLeft, r.exhausted)[0]!.reason).toBe('quarantined: transient_exhausted');
   });
+  it('C2: a noteTransient that throws (a scrubbed document) does not abort the pass: the event is still left, and counted', async () => {
+    h.report = emptyReport({ c1: '[08006] connection failure' });
+    const d = driver();
+    d.noteTransient.mockRejectedValueOnce(Object.assign(new Error('5 NOT_FOUND: no document to update'), { code: 5 }));
+    const r = await relayPass({ id: 'o1' }, d as never, [doc()]);
+    expect(r.stamped).toBe(0);
+    expect(r.transientLeft).toHaveLength(1);
+  });
+  it('C2: the same document read again in a later round of ONE run is counted once, with one failure line', async () => {
+    h.report = emptyReport({ c1: '[08006] connection failure' });
+    const d = driver();
+    const seen = new Set<string>();
+    const first = await relayPass({ id: 'o1' }, d as never, [doc()], seen);
+    const second = await relayPass({ id: 'o1' }, d as never, [doc(1)], seen);
+    expect(d.noteTransient).toHaveBeenCalledTimes(1);
+    expect(first.transientLeft).toHaveLength(1);
+    expect(second.transientLeft).toHaveLength(0);
+    expect(second.exhausted).toBe(0);
+    expect(h.quarantined).toHaveLength(0);
+  });
   it('transientPassesOf reads only a positive integer', () => {
     expect(transientPassesOf({ data: { relayTransientAttempts: 3 } })).toBe(3);
     expect(transientPassesOf({ data: { relayTransientAttempts: 'x' } })).toBe(0);

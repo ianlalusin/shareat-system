@@ -39,6 +39,9 @@ export async function claimUnpublished(tx: Tx, limit: number, maxAttempts: numbe
 /**
  * T-663 S-05: a row that has failed this many times is not claimed again (it used to be retried for ever, every run, hiding behind a green job). It stays unpublished with its
  * last_error and its attempts, so the lane health still shows it as stuck; a person re-seeds or fixes it. Same cap as the inbox's TRANSIENT_PASS_LIMIT.
+ *
+ * ⭐ T-663 C1: only a failure that retrying cannot cure counts toward the cap. A temporary one (network, UNAVAILABLE, a token fetch) must NOT: an hour's outage would
+ * otherwise strand every queued row for good, and nothing re-drives them. The re-seed also resets an exhausted row (`enqueueLiveEntities`).
  */
 export const MAX_PUBLISH_ATTEMPTS = 5;
 
@@ -46,12 +49,20 @@ export async function markPublished(tx: Tx, id: string): Promise<void> {
   await tx.execute(sql`update mirror_outbox set published_at = now() where id = ${id}::bigint`);
 }
 
-/** ⛔ The row stays unpublished and is retried. Bible §5.4 rule 5 — never silently dropped. */
-export async function recordFailure(tx: Tx, id: string, error: string, options: { final?: boolean } = {}): Promise<{ attempts: number }> {
-  // final = a fault that fails the same way every time (not configured, a bad value): no retry can help, so the row goes straight to the cap.
+/**
+ * ⛔ The row stays unpublished and is retried. Bible §5.4 rule 5 — never silently dropped.
+ * `transient` = a fault that will pass on its own: the reason is recorded, the attempt is NOT counted. `final` = a fault that fails the same way every time (not configured,
+ * a bad value): no retry can help, so the row goes straight to the cap.
+ */
+export async function recordFailure(tx: Tx, id: string, error: string, options: { final?: boolean; transient?: boolean } = {}): Promise<{ attempts: number }> {
+  const attempts = options.transient
+    ? sql`attempts`
+    : options.final
+      ? sql`greatest(attempts + 1, ${MAX_PUBLISH_ATTEMPTS})`
+      : sql`attempts + 1`;
   const rows = (await tx.execute(sql`
     update mirror_outbox
-    set attempts = ${options.final ? sql`greatest(attempts + 1, ${MAX_PUBLISH_ATTEMPTS})` : sql`attempts + 1`}, last_error = ${error.slice(0, 500)}
+    set attempts = ${attempts}, last_error = ${error.slice(0, 500)}
     where id = ${id}::bigint
     returning attempts`)) as unknown as { attempts: number }[];
   return { attempts: rows[0]?.attempts ?? 0 };
@@ -128,7 +139,7 @@ export interface LiveCoverage {
   live: number;
   /** Live entities with no outbox row at all (a hole: the trigger never fired for them). */
   noRow: number;
-  /** Live entities with no UNPUBLISHED row (what a re-seed would enqueue). */
+  /** Live entities with no UNPUBLISHED row still being tried (what a re-seed would enqueue or re-drive: an exhausted row is reset by the re-seed). */
   noPending: number;
 }
 
@@ -142,15 +153,22 @@ export async function liveCoverage(tx: Tx): Promise<LiveCoverage[]> {
         select 1 from mirror_outbox o where o.entity = l.entity and o.entity_id = l.entity_id)))::int as "noRow",
       (count(*) filter (where not exists (
         select 1 from mirror_outbox o
-        where o.entity = l.entity and o.entity_id = l.entity_id and o.published_at is null)))::int as "noPending"
+        where o.entity = l.entity and o.entity_id = l.entity_id and o.published_at is null and o.attempts < ${MAX_PUBLISH_ATTEMPTS})))::int as "noPending"
     from live l group by l.entity order by l.entity`)) as unknown as LiveCoverage[];
 }
 
 /**
  * Enqueue ONE upsert row per live entity that has no unpublished row yet (a second run adds nothing). Same insert as the
  * `mirror_enqueue` trigger: a fresh nextval of mirror_version_seq. Returns rows added per entity.
+ *
+ * T-663 C1: an unpublished row that ran out of attempts is treated as pending, not as covered: its attempts go back to 0 first, so a re-seed always rescues it (a tombstone included).
+ * Those rescued rows are counted in the result with the added ones.
  */
 export async function enqueueLiveEntities(tx: Tx): Promise<Record<string, number>> {
+  const rescued = (await tx.execute(sql`
+    update mirror_outbox set attempts = 0
+    where published_at is null and attempts >= ${MAX_PUBLISH_ATTEMPTS}
+    returning entity`)) as unknown as { entity: string }[];
   const rows = (await tx.execute(sql`
     with live as (${LIVE_ENTITIES}),
     ins as (
@@ -162,7 +180,9 @@ export async function enqueueLiveEntities(tx: Tx): Promise<Record<string, number
         where o.entity = l.entity and o.entity_id = l.entity_id and o.published_at is null)
       returning entity)
     select entity, count(*)::int as n from ins group by entity`)) as unknown as { entity: string; n: number }[];
-  return Object.fromEntries(rows.map((r) => [r.entity, r.n]));
+  const out: Record<string, number> = Object.fromEntries(rows.map((r) => [r.entity, r.n]));
+  for (const r of rescued) out[r.entity] = (out[r.entity] ?? 0) + 1;
+  return out;
 }
 
 /** Unpublished rows per org (the relay drains each org separately). */
