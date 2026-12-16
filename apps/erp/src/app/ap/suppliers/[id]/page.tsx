@@ -380,7 +380,7 @@ export default async function SupplierDetailPage({
         ) : (
           <p className="text-sm text-neutral-500 dark:text-neutral-400">No invoices of this supplier in this range. Widen the dates, or clear them to see every month.</p>
         )}
-        <ListPager label="Invoices" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref(`/ap/suppliers/${id}`, { store: sp.store, q: lp.q, from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+        <ListPager label="Invoices" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref(`/ap/suppliers/${id}`, { store: sp.store, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
       </section>
     </Page>
   );

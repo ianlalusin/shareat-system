@@ -226,7 +226,7 @@ export default async function CashRequestsPage({
       ) : (
         <p className="text-sm text-neutral-500 dark:text-neutral-400">No cash requests in this range. Widen the dates, or clear them to see every month.</p>
       )}
-      <ListPager label="Cash requests" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/cash-requests', { from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+      <ListPager label="Cash requests" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/cash-requests', { from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

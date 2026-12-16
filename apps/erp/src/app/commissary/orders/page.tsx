@@ -166,7 +166,7 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
           </table>
         </div>
       )}
-      <ListPager label="Branch orders" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/commissary/orders', { store: storeId, q: lp.q, from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+      <ListPager label="Branch orders" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/commissary/orders', { store: storeId, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

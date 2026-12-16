@@ -25,10 +25,11 @@ const first = (v: Raw): string => (Array.isArray(v) ? (v[0] ?? '') : (v ?? '')).
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The date when it is a real calendar day (2026-02-31 and 2026-13-01 match the shape but are not), else undefined. */
+/** The date when it is a real calendar day in 2000..2100 (2026-02-31 and 2026-13-01 match the shape but are not; 3000-01-01 is a real day the business date helpers refuse), else undefined. */
 function realDate(v: string): string | undefined {
   if (!DATE.test(v)) return undefined;
   const [y, m, d] = v.split('-').map(Number) as [number, number, number];
+  if (y < 2000 || y > 2100) return undefined;
   const t = new Date(Date.UTC(y, m - 1, d));
   return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? v : undefined;
 }
@@ -84,8 +85,20 @@ export function listHref(path: string, params: Record<string, string | undefined
  * unless the person narrowed the dates themselves: a form that still shows the default month is not "narrowed", so the range is dropped.
  */
 export function lookupRange(p: Pick<ListParams, 'q' | 'from' | 'to' | 'rangeDefaulted'>, month: { from: string; to: string }): { from: string | undefined; to: string | undefined } {
-  const untouched = p.rangeDefaulted || (p.from === month.from && p.to === month.to);
-  return p.q && untouched ? { from: undefined, to: undefined } : { from: p.from, to: p.to };
+  return p.q && rangeUntouched(p, month) ? { from: undefined, to: undefined } : { from: p.from, to: p.to };
+}
+
+/** True when the range is still the default month: none in the URL, or a form that sent the pre-filled month back unchanged. */
+export function rangeUntouched(p: Pick<ListParams, 'from' | 'to' | 'rangeDefaulted'>, month: { from: string; to: string }): boolean {
+  return p.rangeDefaulted || (p.from === month.from && p.to === month.to);
+}
+
+/**
+ * The date range of a list filtered to OPEN work (T-737 S3: a sales-day status such as "waiting for verification"). Work that is still open must not
+ * hide behind the default month, so while the range is untouched it is dropped; a range the person typed is kept.
+ */
+export function openWorkRange(p: Pick<ListParams, 'from' | 'to' | 'rangeDefaulted'>, month: { from: string; to: string }, openWork: boolean): { from: string | undefined; to: string | undefined } {
+  return openWork && rangeUntouched(p, month) ? { from: undefined, to: undefined } : { from: p.from, to: p.to };
 }
 
 /** A business-date range as instants: `fromAt` = the start of `from` (Manila), `toAt` = the start of the day AFTER `to` (so `to` is included). Manila is UTC+8, no daylight saving. */

@@ -1,6 +1,6 @@
 -- 0341 - T-737 S3: the index of the back-office POS receipts list.
 -- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 5, 6). Hand-authored per ADR-012 s5.
--- Journal idx 336; `when` = 0335's 1815017507084 + 1 day = 1815103907084.
+-- Journal idx 341; `when` = 0340's 1815449507084 + 1 day = 1815535907084.
 --
 -- WHY. /sales-days/receipts lists receipts of the viewer's stores for a date range, newest first, 50 a page. With several stores in scope the planner has
 -- no (org_id, issued_at_device) index: 0272's pos_sales_receipts_store_issued_idx leads with store_id, so "all my stores" scanned the org's whole receipt

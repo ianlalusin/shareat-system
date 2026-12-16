@@ -153,7 +153,7 @@ export default async function DocumentsPage({ searchParams }: { searchParams: Pr
           </tbody>
         </Table>
       )}
-      <ListPager label="Documents" page={page} pageSize={pageSize} total={total} hrefFor={(p) => listHref('/documents', { store: storeFilter, kind: kindFilter, q: lp.q, from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+      <ListPager label="Documents" page={page} pageSize={pageSize} total={total} hrefFor={(p) => listHref('/documents', { store: storeFilter, kind: kindFilter, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

@@ -85,14 +85,6 @@ export async function supplierInvoicesPage(orgId: string, filter: apRepo.Supplie
   return withOrgPrincipal(orgId, (tx) => apRepo.listSupplierInvoicesPage(tx, orgId, filter));
 }
 
-export async function listInvoices(
-  orgId: string,
-  filter: { supplierId?: string; status?: SupplierInvoiceRow['status']; selfVerified?: true; storeIds?: readonly string[] } = {},
-): Promise<SupplierInvoiceRow[]> {
-  const { storeIds, ...repoFilter } = filter; // T-577: `storeIds` limits the rows to those stores; absent = every store
-  return withOrgPrincipal(orgId, async (tx) => (await apRepo.listSupplierInvoices(tx, orgId, repoFilter)).filter((r) => !storeIds || storeIds.includes(r.storeId)));
-}
-
 /** T-520: one row of the /ap list. `recorded`/`remaining` = the invoice page's Recorded/Remaining; `owed` = what its open items still owe. */
 export interface InvoiceListRow extends SupplierInvoiceRow {
   recorded: string;

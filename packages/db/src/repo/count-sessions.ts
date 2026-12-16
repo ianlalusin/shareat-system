@@ -172,7 +172,7 @@ export interface CountSessionsPageFilter {
 
 /**
  * T-737 S4: one page (50) of a store's count sessions, newest first, with room names and the lines counted so far. The finished ones take a
- * counted_on range (count_sessions_store_counted_idx, 0343); the ones in progress are always all there (few, and one must never hide).
+ * counted_on range (count_sessions_store_counted_idx, 0343); the ones in progress are always ALL there (no range, no page, no cap: few, and one must never hide).
  */
 export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSessionsPageFilter): Promise<Paged<CountSessionListRow>> {
   const group = f.group === 'progress' ? inArray(countSessions.status, [...IN_PROGRESS]) : notInArray(countSessions.status, [...IN_PROGRESS]);
@@ -184,8 +184,10 @@ export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSes
   );
   const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(countSessions).where(where);
   const total = c?.n ?? 0;
-  const page = clampPage(f.page ?? 1, total);
-  const sessions = await tx
+  // Counts in progress are never paged or capped (a silent cap would hide one): each freezes its rooms, so a store holds a handful at a time.
+  const progress = f.group === 'progress';
+  const page = progress ? 1 : clampPage(f.page ?? 1, total);
+  const ordered = tx
     .select({
       id: countSessions.id,
       status: countSessions.status,
@@ -196,9 +198,8 @@ export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSes
     })
     .from(countSessions)
     .where(where)
-    .orderBy(desc(countSessions.countedOn), desc(countSessions.openedAt), desc(countSessions.id))
-    .limit(LIST_PAGE_SIZE)
-    .offset((page - 1) * LIST_PAGE_SIZE);
+    .orderBy(desc(countSessions.countedOn), desc(countSessions.openedAt), desc(countSessions.id));
+  const sessions = await (progress ? ordered : ordered.limit(LIST_PAGE_SIZE).offset((page - 1) * LIST_PAGE_SIZE));
   if (sessions.length === 0) return { rows: [], total, page, pageSize: LIST_PAGE_SIZE };
 
   const ids = sessions.map((s) => s.id);

@@ -289,6 +289,11 @@ describe('sales days page', () => {
     expect((await list({ from: '2026-12-01', to: '2026-12-31' })).total).toBe(14);
     expect((await list({ from: '2026-12-01', to: '2026-12-31', storeId: A.storeId2 })).total).toBe(5);
     expect((await list({ from: '2026-10-01', to: '2026-10-01', storeId: A.storeId })).total).toBe(1);
+    // C3: an old unverified day (Oct 1, still open) is found by the status filter with no date range at all
+    const waiting = await list({ unverified: true, page: 2 }); // the oldest day is on the last page
+    expect(waiting.total).toBe(75);
+    expect(waiting.rows.some((r) => r.businessDate === '2026-10-01')).toBe(true);
+    expect((await list({ status: 'open', from: '2026-12-01', to: '2026-12-31' })).total).toBe(14);
     // org B never sees A's days even when asked for A's store
     const b = await asOrg(B.orgId, (tx) => salesDaysRepo.listSalesDaysPage(tx, { orgId: B.orgId, storeIds: [A.storeId, B.storeId], page: 1 }));
     expect(b.total).toBe(3);

@@ -80,12 +80,13 @@ beforeAll(async () => {
   A = await world('t737s4a');
   B = await world('t737s4b');
   for (const w of [A, B]) {
-    // DELIVERIES: one a day from 2022-01-01 (about 5,000 over 13 years); the oldest is 2022-01-01 ref DR-OLD; 60 in December 2026 for A.
+    // DELIVERIES: one a day from 2022-01-01 (about 5,000 over 13 years), all received; the oldest is 2022-01-01 ref DR-OLD; one DRAFT from 2022-02-01 (open work).
     const n = w === A ? 5000 : 30;
     await sql`
-      insert into deliveries (org_id, store_id, kind, delivered_on, reference_no, created_by)
-      select ${w.orgId}, ${w.storeId}, 'commissary', ('2022-01-01'::date + g), 'DR-' || g, ${w.personId} from generate_series(1, ${n}) g`;
-    await sql`insert into deliveries (org_id, store_id, kind, delivered_on, reference_no, created_by) values (${w.orgId}, ${w.storeId}, 'commissary', '2022-01-01', 'DR-OLD', ${w.personId})`;
+      insert into deliveries (org_id, store_id, kind, delivered_on, reference_no, created_by, status, received_at, received_by)
+      select ${w.orgId}, ${w.storeId}, 'commissary', ('2022-01-01'::date + g), 'DR-' || g, ${w.personId}, 'received', now(), ${w.personId} from generate_series(1, ${n}) g`;
+    await sql`insert into deliveries (org_id, store_id, kind, delivered_on, reference_no, created_by, status, received_at, received_by) values (${w.orgId}, ${w.storeId}, 'commissary', '2022-01-01', 'DR-OLD', ${w.personId}, 'received', now(), ${w.personId})`;
+    await sql`insert into deliveries (org_id, store_id, kind, delivered_on, reference_no, created_by) values (${w.orgId}, ${w.storeId}, 'commissary', '2022-02-01', 'DRAFT-OLD', ${w.personId})`;
     // CASH REQUESTS: one a day; an old one still released.
     await sql`
       insert into cash_requests (org_id, store_id, requested_for, purpose, requested_amount, requested_on, status, created_by)
@@ -100,6 +101,8 @@ beforeAll(async () => {
     await sql`
       insert into trade_orders (org_id, store_id, requested_by_store_id, customer_id, order_date, total_amount, created_by, status, voided_by, voided_at, void_reason)
       select ${w.orgId}, ${w.commissaryId}, ${w.storeId}, ${w.customerId}, ('2022-01-01'::date + g), 10, ${w.personId}, 'void', ${w.personId}, now(), 'seed' from generate_series(1, ${n}) g`;
+    // ...and one order from 2022 still waiting (confirmed, not received): open work.
+    await sql`insert into trade_orders (org_id, store_id, requested_by_store_id, customer_id, order_date, total_amount, created_by, status) values (${w.orgId}, ${w.commissaryId}, ${w.storeId}, ${w.customerId}, '2022-01-01', 10, ${w.personId}, 'confirmed')`;
     // SUPPLIER INVOICES of one supplier.
     await sql`
       insert into supplier_invoices (org_id, store_id, supplier_id, invoice_no, invoice_date, total_amount, created_by)
@@ -132,66 +135,63 @@ describe('Deliveries list', () => {
     expect((await page(A, A.storeId, { from: '2022-01-01', to: '2022-01-01', q: 'DR-OLD' })).total).toBe(1);
     expect((await page(A, A.storeId, { q: 'dr-old' })).total).toBe(1); // case-insensitive prefix, any month
   });
+  it('D1: a draft delivery from months ago is listed and counted whatever the date range; received ones keep the range', async () => {
+    const dec = await page(A, A.storeId, { ...DEC });
+    expect(dec.statusCounts).toEqual({ draft: 1, received: 31, void: 0 });
+    expect(dec.total).toBe(32);
+    const drafts = await page(A, A.storeId, { ...DEC, status: 'draft' });
+    expect(drafts.rows.map((r) => r.referenceNo)).toEqual(['DRAFT-OLD']);
+    // Only an end typed: still the draft, and the received ones obey the end.
+    expect((await page(A, A.storeId, { to: '2022-01-10' })).statusCounts).toEqual({ draft: 1, received: 10, void: 0 });
+    // A reference lookup still narrows to the prefix, drafts included.
+    expect((await page(A, A.storeId, { ...DEC, q: 'DRAFT' })).total).toBe(1);
+    expect((await page(A, A.storeId, { ...DEC, q: 'DR-1' })).statusCounts.draft).toBe(0);
+  });
   it('paging: totals over every page, 50 a page, no overlap, newest first, stale page = last, tab counts', async () => {
     const first = await page(A, A.storeId, {});
-    expect(first.total).toBe(5001);
+    expect(first.total).toBe(5002);
     expect(first.rows).toHaveLength(50);
-    expect(first.statusCounts.draft).toBe(5001);
+    expect(first.statusCounts).toEqual({ draft: 1, received: 5001, void: 0 });
     const second = await page(A, A.storeId, { page: 2 });
     expect(second.rows.some((r) => first.rows.some((x) => x.id === r.id))).toBe(false);
     expect(first.rows[0]!.deliveredOn >= first.rows[49]!.deliveredOn).toBe(true);
     const last = await page(A, A.storeId, { page: 9999 });
     expect(last.page).toBe(101);
-    expect(last.rows).toHaveLength(1);
-    expect((await page(A, A.storeId, { status: 'received' })).total).toBe(0);
+    expect(last.rows).toHaveLength(2);
+    expect((await page(A, A.storeId, { status: 'received' })).total).toBe(5001);
   });
   it('org isolation: org B never sees org A deliveries, even asking for A\'s store', async () => {
     expect((await page(B, A.storeId, {})).total).toBe(0);
-    expect((await page(B, B.storeId, {})).total).toBe(31);
+    expect((await page(B, B.storeId, {})).total).toBe(32);
   });
 });
 
 describe('Branch orders list', () => {
   const page = (w: World, store: string, f: lowStockRepo.BranchOrdersPageFilter = {}) => asOrg(w.orgId, (tx) => lowStockRepo.branchOrdersPage(tx, w.orgId, store, f));
   it('an old order outside the default month is found when the range widens; the old 100-row cap is gone', async () => {
-    expect((await page(A, A.storeId, { ...DEC })).total).toBe(31);
-    expect((await page(A, A.storeId, { from: '2022-01-01', to: '2022-01-10' })).total).toBe(9);
+    expect((await page(A, A.storeId, { from: '2022-01-01', to: '2022-01-10' })).total).toBe(10); // 9 void + the open one
     const all = await page(A, A.storeId, {});
-    expect(all.total).toBe(5000); // the old query stopped at 100
+    expect(all.total).toBe(5001); // the old query stopped at 100
     expect(all.rows).toHaveLength(50);
+  });
+  it('D1: an order still waiting for the goods (not received) is listed whatever the date range; closed ones keep it', async () => {
+    const dec = await page(A, A.storeId, { ...DEC });
+    expect(dec.total).toBe(32); // 31 void in December + the open one from 2022
+    expect(dec.rows.filter((r) => r.status === 'confirmed').map((r) => r.orderDate)).toEqual(['2022-01-01']);
+    expect((await page(A, A.storeId, { ...DEC, q: 'no such store' })).total).toBe(0);
   });
   it('paging: pages do not overlap, newest first; the branch and the commissary side both see the orders; a name search runs in SQL', async () => {
     const one = await page(A, A.storeId, { page: 1 });
     const two = await page(A, A.storeId, { page: 2 });
     expect(two.rows.some((r) => one.rows.some((x) => x.id === r.id))).toBe(false);
     expect(one.rows[0]!.orderDate >= one.rows[49]!.orderDate).toBe(true);
-    expect((await page(A, A.commissaryId, {})).total).toBe(5000);
-    expect((await page(A, A.storeId, { q: 'commissary lipa' })).total).toBe(5000);
+    expect((await page(A, A.commissaryId, {})).total).toBe(5001);
+    expect((await page(A, A.storeId, { q: 'commissary lipa' })).total).toBe(5001);
     expect((await page(A, A.storeId, { q: 'no such store' })).total).toBe(0);
   });
   it('org isolation', async () => {
     expect((await page(B, A.storeId, {})).total).toBe(0);
-    expect((await page(B, B.storeId, {})).total).toBe(30);
-  });
-});
-
-describe('Cash requests list', () => {
-  const page = (w: World, f: cashRequestsRepo.RequestsPageFilter = {}) => asOrg(w.orgId, (tx) => cashRequestsRepo.listRequestsPage(tx, w.orgId, f));
-  it('an old request outside the default month is found when the range widens; an old OPEN float never hides', async () => {
-    expect((await page(A, { ...DEC })).total).toBe(31);
-    expect((await page(A, { from: '2022-01-01', to: '2022-01-01' })).total).toBe(1);
-    const open = await asOrg(A.orgId, (tx) => cashRequestsRepo.listOpenRequests(tx, A.orgId));
-    expect(open.map((r) => r.purpose)).toEqual(['Old float']);
-  });
-  it('paging totals, store scope, org isolation', async () => {
-    const all = await page(A, {});
-    expect(all.total).toBe(5001);
-    expect(all.rows).toHaveLength(50);
-    expect((await page(A, { storeIds: [A.storeId] })).total).toBe(5001);
-    expect((await page(A, { storeIds: [] })).total).toBe(0);
-    expect((await page(A, { storeIds: [B.storeId] })).total).toBe(0);
-    expect((await page(B, {})).total).toBe(31);
-    expect((await page(A, { page: 9999 })).page).toBe(101);
+    expect((await page(B, B.storeId, {})).total).toBe(31);
   });
 });
 
@@ -202,6 +202,15 @@ describe('Stock counts list', () => {
     expect((await page(A, { group: 'finished', from: '2022-01-01', to: '2022-01-31' })).total).toBe(30);
     const progress = await page(A, { group: 'progress' });
     expect(progress.rows.map((r) => r.note)).toEqual(['old open count']);
+  });
+  it('counts in progress are never capped: 60 open counts all come back (no 50-row limit, no hidden page)', async () => {
+    const W = await world('t737s4c');
+    await sql`
+      insert into count_sessions (org_id, store_id, counted_on, opened_by, status, note)
+      select ${W.orgId}, ${W.storeId}, ('2026-01-01'::date + g), ${W.personId}, 'counting', 'open ' || g from generate_series(1, 60) g`;
+    const progress = await asOrg(W.orgId, (tx) => countSessionsRepo.listCountSessionsPage(tx, W.storeId, { group: 'progress' }));
+    expect(progress.total).toBe(60);
+    expect(progress.rows).toHaveLength(60);
   });
   it('paging totals and org isolation', async () => {
     const all = await page(A, { group: 'finished' });

@@ -8,7 +8,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { Banner, Input, Select } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
 import { readQ } from '@/lib/search';
-import { listHref, monthRange, readListParams } from '@/lib/list-params';
+import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { manilaDayStart, parseReceiptNo } from './receipt-no';
 
 export const metadata = { title: 'POS receipts — Shareat System' };
@@ -23,7 +23,8 @@ const pad = (n: number, w: number) => String(n).padStart(w, '0');
  */
 export default async function PosReceiptsListPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const raw = await searchParams;
-  const sp = readListParams(raw, ['store']);
+  const month = monthRange(toBusinessDate());
+  const sp = readListParams(raw, ['store'], month);
   const scope = await reportScope('/sales-days/receipts', 'submit_sales_day', sp.filters.store);
   if ('refusal' in scope) return scope.refusal;
   const { actor, stores } = scope;
@@ -31,12 +32,8 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
 
   const find = readQ(raw.find).slice(0, 40);
   const parsed = find ? parseReceiptNo(find) : null;
-  const rangeAsked = Boolean(sp.from || sp.to);
-  const month = monthRange(toBusinessDate());
-  // A number looked up searches every month, unless the person set a range too.
-  const useRange = !find || rangeAsked;
-  const from = useRange ? (sp.from ?? (find ? undefined : month.from)) : undefined;
-  const to = useRange ? (sp.to ?? (find ? undefined : month.to)) : undefined;
+  // A number looked up searches every month unless the person narrowed the dates themselves (the form's pre-filled month is not narrowing).
+  const { from, to } = lookupRange({ q: find, from: sp.from, to: sp.to, rangeDefaulted: sp.rangeDefaulted }, month);
 
   const codeStore = parsed?.storeCode ? stores.find((s) => s.code.toUpperCase() === parsed.storeCode) : undefined;
   const noMatch = find !== '' && (parsed === null || (parsed.storeCode !== '' && !codeStore));
@@ -53,7 +50,7 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
         }),
       );
   const storeById = new Map(stores.map((s) => [s.id, s]));
-  const keep = { store: storeId, find: find || undefined, from: sp.from, to: sp.to };
+  const keep = { store: storeId, find: find || undefined, from: sp.from ?? '', to: sp.to ?? '' };
 
   return (
     <Page density="table">
@@ -73,11 +70,11 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted">From</span>
-          <Input type="date" name="from" defaultValue={from ?? ''} />
+          <Input type="date" name="from" defaultValue={sp.from ?? ''} />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted">To</span>
-          <Input type="date" name="to" defaultValue={to ?? ''} />
+          <Input type="date" name="to" defaultValue={sp.to ?? ''} />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted">Receipt number</span>
@@ -111,7 +108,7 @@ export default async function PosReceiptsListPage({ searchParams }: { searchPara
           </table>
         </div>
       )}
-      <ListPager label="Receipts" page={result.page} pageSize={result.pageSize} total={result.total} hrefFor={(p) => listHref('/sales-days/receipts', keep, p)} />
+      <ListPager label="Receipts" page={result.page} pageSize={result.pageSize} total={result.total} hrefFor={(p) => listHref('/sales-days/receipts', keep, p, ['from', 'to'])} />
     </Page>
   );
 }
