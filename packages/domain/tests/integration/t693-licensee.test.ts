@@ -16,6 +16,7 @@
  *  S5 never created twice .............................. mutant: same code under another name accepted; a licensee accepted as a franchise
  *  S6 super admin only ................................. mutant: the capability check removed from setUpPartnerCompany
  */
+import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -104,6 +105,16 @@ async function day(d: Davao, date: string, status: 'open' | 'submitted' | 'verif
             ${status === 'open' ? null : d.ownerId}, ${status === 'open' ? null : sql`now()`},
             ${status === 'verified' ? d.ownerId : null}, ${status === 'verified' ? sql`now()` : null},
             ${status === 'voided' ? d.ownerId : null}, ${status === 'voided' ? sql`now()` : null}, ${status === 'voided' ? 'entered twice' : null})`;
+}
+
+/** A POS-derived day (source pos_receipts) carrying a loyalty reward. The figure lock and the Z link are database triggers/FKs only the day close may satisfy, so the owner connection skips them for this one insert. */
+async function loyaltyDay(d: Davao, date: string, total: string, loyalty: string): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`;
+    await tx`
+      insert into sales_days (org_id, store_id, business_date, status, source, pos_day_close_id, total_sales, unli_sales, ala_carte_sales, loyalty_discount, cash_collected, created_by, submitted_by, submitted_at, verified_by, verified_at)
+      values (${d.orgId}, ${d.storeId}, ${date}, 'verified', 'pos_receipts', ${randomUUID()}, ${total}, ${total}, '0', ${loyalty}, ${total}, ${d.ownerId}, ${d.ownerId}, now(), ${d.ownerId}, now())`;
+  });
 }
 
 const asLicensor = <T,>(l: Licensor, fn: (tx: Parameters<Parameters<typeof withActorPrincipal>[2]>[0], actor: { orgId: string; personId: string }) => Promise<T>, personId = l.adminId) =>
@@ -318,6 +329,17 @@ describe('L5 - the licensor sees the licensee\'s SALES and nothing else; the lic
     const [audit] = await sql<{ n: number }[]>`select count(*)::int n from audit_log where org_id = ${l.orgId} and action = 'licence.sales_viewed'`;
     expect(audit!.n).toBe(1);
     expect(messageOf(await refused(asLicensor(l, (tx, a) => viewLicenseeSales(tx, a, { licenseeOrgId: d.orgId, from: '2025-12-01', to: '2025-12-05' }))))).toMatch(/visible from 2026-01-01/);
+  });
+
+  it('T-734: a loyalty reward is a discount - a 1,000 sale with a 50 reward is net 950 (and the licence fee stays on gross)', async () => {
+    const l = await licensor();
+    const m = lastMonth();
+    const d = await setUp(l);
+    await loyaltyDay(d, m.days(1), '1000.00', '50.00');
+    const [line] = await asLicensor(l, (tx, a) => viewLicenseeSales(tx, a, { licenseeOrgId: d.orgId, from: m.days(1), to: m.days(1) }));
+    expect(line).toMatchObject({ grossSales: '1000.00', discounts: '50.00', comps: '0.00', refunds: '0.00', netSales: '950.00' });
+    const fee = (await withActorPrincipal(l.orgId, l.adminId, (tx) => tx.execute(`select gross_sales::text g from licence_fee_days('${d.orgId}'::uuid, '${m.days(1)}'::date, '${m.days(1)}'::date)` as never))) as unknown as { g: string }[];
+    expect(fee.map((r) => r.g)).toEqual(['1000.00']); // [kills: fee moved off gross]
   });
 
   it('the licensor cannot read the licensee\'s staff, stock, costs or days directly (org isolation), and a manager cannot use the reader', async () => {

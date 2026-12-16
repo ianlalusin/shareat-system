@@ -7,6 +7,8 @@ export { signUpMember, signInMember, changeMemberPassword, requireCurrentSession
 export type { WhoDiner, SignUpInput, SignedIn, MemberListItem, MemberDetail, AdjustPointsInput } from './members';
 export { lookupMembersForCashier, linkCardByCashier, linkCardByDiner, createRedemptionCode, cancelRedemptionCode, applyRedemptionCode } from './redeem';
 export type { MemberHit, CreatedCode, AppliedCode } from './redeem';
+export { loyaltyBillOf, removeLoyaltyReward, removeLoyaltyCard, loyaltyOfReceipt } from './bill';
+export type { LoyaltyBill, LoyaltyBillCard, LoyaltyBillReward, LoyaltyReceipt } from './bill';
 export { finalizeLoyaltyForSale, releaseLoyaltyForVoidedSession, reverseLoyaltyForRefund } from './settle';
 export type { SettledSale, ReversedSale } from './settle';
 export { LOYALTY_CONSENT, loadMemberCard } from './diner';
