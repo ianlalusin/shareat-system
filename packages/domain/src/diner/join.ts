@@ -89,6 +89,7 @@ export async function checkDinerParticipant(tx: Tx, a: { orgId: string; sessionI
   if (!p || p.revoked || p.sessionId !== a.sessionId || p.joinVersion !== a.version) throw dinerRefusal('DINER_ENDED', 'participant revoked or stale');
   const row = await dinerJoinRepo.findLiveCodeOfSessionById(tx, a.orgId, a.sessionId);
   if (!row || row.version !== a.version || !row.inLife || row.sessionStatus !== 'open' || row.sessionMode !== 'dine_in' || row.standId === null) throw dinerRefusal('DINER_ENDED', 'code ended');
+  await dinerJoinRepo.bindStore(tx, row.storeId); // T-722f: from here this transaction reads this table's store and no other (migration 0333)
   const store = await dinerJoinRepo.getStoreForDiner(tx, a.orgId, row.storeId);
   if (!store || !(await dinerAppOnForStore(tx, a.orgId, store))) throw dinerRefusal('DINER_OFF', 'customer app, store switch or pos switch off');
   const stand = await dinerJoinRepo.getStandForDiner(tx, a.orgId, row.storeId, row.standId);

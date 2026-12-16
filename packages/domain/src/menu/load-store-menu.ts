@@ -8,7 +8,7 @@ import { kitchenRepo, menuRepo, type Tx } from '@shareat/db';
 import { loadLiveStoreOffers } from './live-offers';
 import { projectStoreMenu, type MenuSnapshot, type ProjectedStoreMenu } from './project';
 
-export async function loadStoreMenu(tx: Tx, orgId: string, storeId: string, at?: Date, opts?: { showWithdrawnStore?: boolean }): Promise<ProjectedStoreMenu> {
+export async function loadStoreMenu(tx: Tx, orgId: string, storeId: string, at?: Date, opts?: { showWithdrawnStore?: boolean; forDiner?: boolean }): Promise<ProjectedStoreMenu> {
   return (await loadStoreMenuWithVersions(tx, orgId, storeId, at, opts)).menu;
 }
 
@@ -21,16 +21,16 @@ export async function loadStoreMenuWithVersions(
   orgId: string,
   storeId: string,
   at?: Date,
-  opts?: { showWithdrawnStore?: boolean },
+  opts?: { showWithdrawnStore?: boolean; forDiner?: boolean },
 ): Promise<{ menu: ProjectedStoreMenu; versionOfVariant: ReadonlyMap<string, string> }> {
   const when = at ?? (await menuRepo.dbNow(tx));
   const [catalog, live, optionOffers, upcoming, stations, routes] = await Promise.all([
-    menuRepo.catalogOfOrg(tx, orgId),
+    opts?.forDiner ? menuRepo.catalogOfOrgForDiner(tx, orgId) : menuRepo.catalogOfOrg(tx, orgId), // T-722f: the diner role reads named columns only
     loadLiveStoreOffers(tx, orgId, storeId, when), // T-510 S1b: at most one offer per variant and channel, chosen by the daypart open now
     menuRepo.optionOffersInForce(tx, storeId, when),
     menuRepo.upcomingOfferDates(tx, storeId, when),
-    kitchenRepo.listStations(tx, orgId, storeId),
-    kitchenRepo.listRoutes(tx, orgId, storeId),
+    opts?.forDiner ? kitchenRepo.listStationsForMenu(tx, orgId, storeId) : kitchenRepo.listStations(tx, orgId, storeId),
+    opts?.forDiner ? kitchenRepo.listRoutesForMenu(tx, orgId, storeId) : kitchenRepo.listRoutes(tx, orgId, storeId),
   ]);
   // Fail closed: a variant whose offers cannot be resolved is simply not offered; say so, never fall back to another price.
   if (live.faults.length > 0) logger.warn({ storeId, faults: live.faults }, 'loadStoreMenu: offers that cannot be resolved are left out');

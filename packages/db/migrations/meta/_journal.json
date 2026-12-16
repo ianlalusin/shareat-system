@@ -2024,6 +2024,13 @@
       "when": 1814758307084,
       "tag": "0332_t733_diner_service_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1814844707084,
+      "tag": "0333_t722f_diner_menu_narrow",
+      "breakpoints": true
     }
   ]
 }
