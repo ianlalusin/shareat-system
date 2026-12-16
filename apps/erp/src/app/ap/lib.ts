@@ -7,6 +7,7 @@ import {
   itemsRepo,
   moneyAccountsRepo,
   type CatalogueEntry,
+  type Paged,
   type SupplierInvoiceRow,
   type SupplierRow,
 } from '@shareat/db';
@@ -63,6 +64,22 @@ export async function listSuppliersWithPosition(orgId: string, storeIds?: readon
   });
 }
 
+/**
+ * T-737 S2: one page of the supplier register (50 rows), searched in the database (name, contact no., TIN typed whole). The balance, limited to
+ * `storeIds` (`undefined` = whole org), is read for the rows on the page only. `inactiveCount` labels the "Include inactive" switch.
+ */
+export async function listSuppliersPage(
+  orgId: string,
+  storeIds: readonly string[] | undefined,
+  filter: { q?: string; includeInactive?: boolean; page?: number },
+): Promise<Paged<SupplierWithPosition> & { inactiveCount: number }> {
+  return withOrgPrincipal(orgId, async (tx) => {
+    const found = await apRepo.listSuppliersPage(tx, orgId, filter);
+    const rows = await Promise.all(found.rows.map(async (s) => ({ ...s, controlBalance: await positionInScope(tx, orgId, s.id, storeIds) })));
+    return { ...found, rows };
+  });
+}
+
 export async function listInvoices(
   orgId: string,
   filter: { supplierId?: string; status?: SupplierInvoiceRow['status']; selfVerified?: true; storeIds?: readonly string[] } = {},
@@ -79,27 +96,32 @@ export interface InvoiceListRow extends SupplierInvoiceRow {
 }
 
 /**
- * T-520: every invoice (newest first, as the repo orders them) with its recorded / remaining / owed, in THREE queries
- * for any number of rows: the list, one grouped capacity query, one open-items query. No per-row query.
+ * T-520 / T-737 S2: one page of invoices (newest first, 50 a page) filtered in the database - supplier, status, date range, invoice-number prefix, the
+ * viewer's stores - with each row's recorded / remaining / owed, in THREE queries for any page: the page, one grouped capacity query for its rows,
+ * one open-items query. No per-row query.
  */
-export async function listInvoicesWithStanding(
-  orgId: string,
-  filter: { supplierId?: string; status?: SupplierInvoiceRow['status']; selfVerified?: true; storeIds?: readonly string[] } = {},
-): Promise<InvoiceListRow[]> {
-  const { storeIds, ...repoFilter } = filter; // T-577: `storeIds` limits the rows to those stores; absent = every store
+export async function listInvoicesWithStanding(orgId: string, filter: apRepo.SupplierInvoicesPageFilter = {}): Promise<Paged<InvoiceListRow>> {
   return withOrgPrincipal(orgId, async (tx) => {
-    const rows = (await apRepo.listSupplierInvoices(tx, orgId, repoFilter)).filter((r) => !storeIds || storeIds.includes(r.storeId));
+    const found = await apRepo.listSupplierInvoicesPage(tx, orgId, filter);
     const [capacity, owed] = await Promise.all([
-      apRepo.capacityOfMany(tx, orgId, rows.map((r) => r.id)),
+      apRepo.capacityOfMany(tx, orgId, found.rows.map((r) => r.id)),
       apRepo.owedByInvoice(tx, orgId),
     ]);
-    return rows.map((r) => ({
-      ...r,
-      recorded: capacity.get(r.id)?.recorded ?? '0.00',
-      remaining: capacity.get(r.id)?.remaining ?? r.totalAmount,
-      owed: owed.get(r.id) ?? '0.00',
-    }));
+    return {
+      ...found,
+      rows: found.rows.map((r) => ({
+        ...r,
+        recorded: capacity.get(r.id)?.recorded ?? '0.00',
+        remaining: capacity.get(r.id)?.remaining ?? r.totalAmount,
+        owed: owed.get(r.id) ?? '0.00',
+      })),
+    };
   });
+}
+
+/** T-737 S2: how many invoices are not verified yet at the viewer's stores, whatever the date range (the "Not verified (n)" chip). */
+export async function countPendingInvoices(orgId: string, storeIds?: readonly string[]): Promise<number> {
+  return withOrgPrincipal(orgId, (tx) => apRepo.countSupplierInvoices(tx, orgId, { status: 'pending', ...(storeIds ? { storeIds } : {}) }));
 }
 
 export type StandingPill = { tone: 'warning' | 'success' | 'progress'; label: string } | null;
@@ -292,14 +314,6 @@ export function maskAccountNumber(n: string | null): string | null {
   const t = n.trim();
   if (t.length <= 4) return '•'.repeat(t.length);
   return '•'.repeat(Math.min(t.length - 4, 8)) + t.slice(-4);
-}
-
-/** ⭐ Search over the register, on the fields a person would actually type. Case-insensitive. */
-export function matchesSupplier(s: SupplierRow, q: string): boolean {
-  const needle = q.trim().toLowerCase();
-  if (!needle) return true;
-  return [s.name, s.tin, s.representativeName, s.email, s.contactNo, s.bankName]
-    .some((f) => (f ?? '').toLowerCase().includes(needle));
 }
 
 /** Human labels. ⚠️ The stored value stays a closed enum — these only render it. */

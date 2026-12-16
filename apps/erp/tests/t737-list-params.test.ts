@@ -2,19 +2,39 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ListPager } from '../src/components/ListPager';
-import { listHref, readListParams } from '../src/lib/list-params';
+import { listHref, monthRange, readListParams } from '../src/lib/list-params';
 
 /** T-737: what a server-paged list reads from the URL, and the pager that links the pages. */
 describe('readListParams', () => {
   it('reads page, q, a valid date range and only the filters asked for', () => {
     const p = readListParams({ page: '3', q: ' pork ', from: '2026-12-01', to: 'tomorrow', kind: 'retail', cat: '', other: 'x' }, ['kind', 'cat']);
-    expect(p).toEqual({ page: 3, q: 'pork', from: '2026-12-01', to: undefined, filters: { kind: 'retail' } });
+    expect(p).toEqual({ page: 3, q: 'pork', from: '2026-12-01', to: undefined, filters: { kind: 'retail' }, rangeDefaulted: false });
   });
   it('junk or missing page is page 1; ?q=a&q=b takes the first', () => {
     expect(readListParams({ page: 'x' }).page).toBe(1);
     expect(readListParams({ page: '0' }).page).toBe(1);
     expect(readListParams({}).page).toBe(1);
     expect(readListParams({ q: ['a', 'b'] }).q).toBe('a');
+  });
+});
+
+describe('default date range (S2)', () => {
+  const month = monthRange('2026-02-17');
+  it('monthRange is the first and last day of that month (leap years and 31-day months right)', () => {
+    expect(month).toEqual({ from: '2026-02-01', to: '2026-02-28' });
+    expect(monthRange('2028-02-03').to).toBe('2028-02-29');
+    expect(monthRange('2026-12-31')).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+  });
+  it('applies only when the URL names neither from nor to', () => {
+    expect(readListParams({}, [], month)).toMatchObject({ from: '2026-02-01', to: '2026-02-28', rangeDefaulted: true });
+    expect(readListParams({ from: '2025-01-01' }, [], month)).toMatchObject({ from: '2025-01-01', to: undefined, rangeDefaulted: false });
+  });
+  it('a search form that sent both boxes blank means all time, not the default month', () => {
+    expect(readListParams({ from: '', to: '' }, [], month)).toMatchObject({ from: undefined, to: undefined, rangeDefaulted: false });
+  });
+  it('listHref keeps a blank from/to only when told to, so the pager does not fall back to the default month', () => {
+    expect(listHref('/ap', { q: 'a', from: '', to: '' }, 2)).toBe('/ap?q=a&page=2');
+    expect(listHref('/ap', { q: 'a', from: '', to: '' }, 2, ['from', 'to'])).toBe('/ap?q=a&from=&to=&page=2');
   });
 });
 

@@ -421,6 +421,8 @@ const EXEMPT: Record<string, { count: number; reason: string }> = {
   'components/ui/ConfirmDestructive.tsx': { count: 1, reason: 'shared control: the controlled administrator-PIN input of ConfirmDestructive (A12)' },
   'ap/invoices/[id]/page.tsx': { count: 3, reason: `invoice line inputs line\${i}_quantity / _conversionFactor: ${REPEATED}` },
   'ap/suppliers/[id]/AutoAllocatePaymentForm.tsx': { count: 1, reason: `per-invoice allocation amount: controlled input with no literal name (${REPEATED})` },
+  'ap/page.tsx': { count: 2, reason: 'T-737: the From / To dates of a GET filter row; FilterRow owns the form, so the scan sees no lexical GET form. Nothing is posted and the server clamps the range' },
+  'expenses/page.tsx': { count: 2, reason: 'T-737: the From / To dates of a GET filter row (FilterRow owns the form); nothing is posted' },
   'ap/suppliers/[id]/page.tsx': { count: 1, reason: 'local field helper: name / required arrive as props, one component for many callers' },
   'attendance/terminals/ProvisionForm.tsx': { count: 1, reason: 'controlled client-state input with no literal name (the label state, not a posted field)' },
   'channel-settlements/SettlementForm.tsx': { count: 2, reason: `deduction rows name={d.name} from data: ${REPEATED}; and the difference-reason box, a controlled textarea with no name (its text posts in the hidden differenceReason field, judged by SETTLEMENT_DIFFERENCE_RULES in the preview and the record)` },

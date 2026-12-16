@@ -1,11 +1,15 @@
 import { expensesRepo } from '@shareat/db';
 import { formatMoney, money } from '@shareat/core/money';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
+import { ListPager } from '@/components/ListPager';
+import { SearchBox } from '@/components/SearchBox';
+import { FilterRow } from '@/components/FilterRow';
 import { listStores, listCategoriesGrouped, withOrgPrincipal } from './lib';
 import { requirePageAccess } from '../../lib/page-access';
 import { listStoreIds } from '@/lib/store-scope';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Input, LinkRow, RowLink, Select } from '@/components/ui';
 
 export const metadata = { title: 'Expenses — Shareat System' };
 
@@ -16,6 +20,12 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   store?: string;
   status?: string;
+  /** T-737 S2: one expense category, the expense date range (neither given = this month, both blank = all time), the text box and the page. */
+  category?: string;
+  from?: string;
+  to?: string;
+  q?: string;
+  page?: string;
 }
 
 export default async function ExpensesListPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -35,12 +45,17 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
 
   const status = sp.status === 'draft' || sp.status === 'posted' || sp.status === 'voided' ? sp.status : undefined;
 
+  // T-737 S2: the database filters and pages (it used to read the newest 100 and stop). Open on this month.
+  const { q, page, from, to, rangeDefaulted, filters } = readListParams(sp, ['category'], monthRange(toBusinessDate()));
+  const categoryId = filters.category && categories.some((c) => c.id === filters.category) ? filters.category : undefined;
+
   const categoryLabelById = new Map(categories.map((c) => [c.id, `${c.group} — ${c.category}`]));
   const storeById = new Map(storeRows.map((s) => [s.id, s]));
 
-  const expenses = await withOrgPrincipal(orgId, (tx) =>
-    expensesRepo.listExpenses(tx, { orgId, storeId, storeIds, status, limit: 100 }),
+  const expensesPage = await withOrgPrincipal(orgId, (tx) =>
+    expensesRepo.listExpensesPage(tx, { orgId, storeId, storeIds, status, categoryId, from, to, q, page }),
   );
+  const expenses = expensesPage.rows;
 
   const qs = new URLSearchParams();
   if (storeId) qs.set('store', storeId);
@@ -61,11 +76,7 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
         }
       />
 
-      <form
-        method="GET"
-        action="/expenses"
-        className="flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900"
-      >
+      <FilterRow submitLabel="Apply" className="rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-800 dark:bg-neutral-900">
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Store</span>
           <Select name="store" defaultValue={storeId ?? ''}>
@@ -88,14 +99,39 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
           </Select>
         </label>
 
-        <Button type="submit" variant="primary">
-          Apply
-        </Button>
-      </form>
+        <label className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Category</span>
+          <Select name="category" defaultValue={categoryId ?? ''}>
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.group} — {c.category}
+              </option>
+            ))}
+          </Select>
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">From</span>
+          <Input type="date" name="from" defaultValue={from ?? ''} aria-label="From date" />
+        </label>
+
+        <label className="flex flex-col gap-2">
+          <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">To</span>
+          <Input type="date" name="to" defaultValue={to ?? ''} aria-label="To date" />
+        </label>
+
+        <SearchBox q={q} label="Payee or note" placeholder="Words in the particulars" />
+      </FilterRow>
+
+      <p className="text-xs text-neutral-500 dark:text-neutral-400" data-list-scope>
+        {expensesPage.total} {expensesPage.total === 1 ? 'expense' : 'expenses'}
+        {rangeDefaulted ? ' this month. Clear the dates and press Apply to see every month.' : from || to ? ` from ${from ?? 'the start'} to ${to ?? 'today'}.` : ', every month.'}
+      </p>
 
       {expenses.length === 0 ? (
         <div className="rounded-lg border border-dashed border-neutral-300 p-8 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
-          No expenses match this filter.
+          No expenses match. Widen the dates or clear a filter.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
@@ -131,6 +167,14 @@ export default async function ExpensesListPage({ searchParams }: { searchParams:
           </table>
         </div>
       )}
+
+      <ListPager
+        label="Expenses"
+        page={expensesPage.page}
+        pageSize={expensesPage.pageSize}
+        total={expensesPage.total}
+        hrefFor={(p) => listHref('/expenses', { store: storeId, status, category: categoryId, q, from: from ?? '', to: to ?? '' }, p, ['from', 'to'])}
+      />
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">
         Today is {formatBusinessDayLong(toBusinessDate())}.

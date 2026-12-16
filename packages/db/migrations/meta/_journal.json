@@ -2045,6 +2045,13 @@
       "when": 1815017507084,
       "tag": "0335_t737_s1_trigram_search_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1815103907084,
+      "tag": "0336_t737_s2_list_search_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -10,11 +10,12 @@
  * `expenses_check_invoice_open_for_recording` trigger (migration, DEF-073) — this is the clean,
  * named error; the trigger is the backstop that holds regardless of code path.
  */
-import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
 import { mediumBusinessDate, parseBusinessDate } from '@shareat/core/datetime';
 import { compare, money, type Decimal, type Money } from '@shareat/core/money';
 import type { Tx } from '../client';
 import { refuse } from '../refusal';
+import { LIST_PAGE_SIZE, clampPage, prefixCondition, searchCondition, type Paged } from './list-search';
 import { recordGone } from './record-gone';
 import {
   suppliers,
@@ -134,6 +135,41 @@ export async function listSuppliers(
     .where(and(...conditions))
     .orderBy(asc(suppliers.name));
   return rows as SupplierRow[];
+}
+
+export interface SuppliersPageFilter {
+  includeInactive?: boolean;
+  /** The search box: every word in the name or the contact number, or the TIN typed whole. */
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+/** The WHERE of the supplier register (also what the EXPLAIN test plans). */
+export function suppliersWhere(orgId: string, filter: SuppliersPageFilter) {
+  const conditions = [eq(suppliers.orgId, orgId)];
+  if (!filter.includeInactive) conditions.push(eq(suppliers.status, 'active'));
+  const typed = (filter.q ?? '').trim();
+  const words = searchCondition(typed, [sql`lower(${suppliers.name})`, sql`lower(${suppliers.contactNo})`]);
+  if (words) conditions.push(or(words, eq(suppliers.tin, typed))!);
+  return and(...conditions);
+}
+
+/**
+ * T-737 S2. One page of the supplier register, searched in SQL: every word of `q` in the name or contact number
+ * (suppliers_name_trgm_idx, suppliers_contact_trgm_idx), or `tin = q` exactly (suppliers_org_tin_idx). Ordered by name.
+ * `inactiveCount` is every inactive supplier, for the "Include inactive" label. ⚠️ Under RLS the app role reads the org's
+ * suppliers through suppliers_org_idx and filters (spec ruling 6).
+ */
+export async function listSuppliersPage(tx: Tx, orgId: string, filter: SuppliersPageFilter = {}): Promise<Paged<SupplierRow> & { inactiveCount: number }> {
+  const pageSize = filter.pageSize ?? LIST_PAGE_SIZE;
+  const where = suppliersWhere(orgId, filter);
+  const [counted] = await tx.select({ n: sql<number>`count(*)::int` }).from(suppliers).where(where);
+  const [inactive] = await tx.select({ n: sql<number>`count(*)::int` }).from(suppliers).where(and(eq(suppliers.orgId, orgId), sql`${suppliers.status} <> 'active'`));
+  const total = Number(counted?.n ?? 0);
+  const page = clampPage(filter.page ?? 1, total, pageSize);
+  const rows = await tx.select().from(suppliers).where(where).orderBy(asc(suppliers.name), asc(suppliers.id)).limit(pageSize).offset((page - 1) * pageSize);
+  return { rows: rows as SupplierRow[], total, page, pageSize, inactiveCount: Number(inactive?.n ?? 0) };
 }
 
 export async function updateSupplier(
@@ -274,6 +310,61 @@ export async function listSupplierInvoices(
     .where(and(...conditions))
     .orderBy(desc(supplierInvoices.invoiceDate), desc(supplierInvoices.createdAt));
   return rows as SupplierInvoiceRow[];
+}
+
+export interface SupplierInvoicesPageFilter {
+  supplierId?: string;
+  status?: SupplierInvoiceStatus;
+  selfVerified?: true;
+  /** T-577: only these stores' invoices (an empty list matches nothing); omitted = every store. */
+  storeIds?: readonly string[];
+  /** The invoice date range, YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  /** The lookup box: the invoice number starts with this (case-insensitive). */
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+/** The WHERE of the /ap invoice list (also what the EXPLAIN test plans), shared by the page, its count and the pending chip. */
+export function supplierInvoicesWhere(orgId: string, filter: SupplierInvoicesPageFilter) {
+  const conditions = [eq(supplierInvoices.orgId, orgId)];
+  if (filter.supplierId) conditions.push(eq(supplierInvoices.supplierId, filter.supplierId));
+  if (filter.status) conditions.push(eq(supplierInvoices.status, filter.status));
+  if (filter.selfVerified) conditions.push(eq(supplierInvoices.selfVerified, true));
+  if (filter.storeIds) conditions.push(filter.storeIds.length ? inArray(supplierInvoices.storeId, [...filter.storeIds]) : sql`false`);
+  if (filter.from) conditions.push(gte(supplierInvoices.invoiceDate, filter.from));
+  if (filter.to) conditions.push(lte(supplierInvoices.invoiceDate, filter.to));
+  const lookup = prefixCondition(filter.q ?? '', sql`${supplierInvoices.invoiceNo}`);
+  if (lookup) conditions.push(lookup);
+  return and(...conditions);
+}
+
+/**
+ * T-737 S2. One page of supplier invoices, newest first, filtered in SQL: supplier, status, store scope, invoice date range and the invoice
+ * number prefix (supplier_invoices_org_date_idx, _org_supplier_date_idx, _invoice_no_prefix_idx). A page past the end is the last page.
+ */
+export async function listSupplierInvoicesPage(tx: Tx, orgId: string, filter: SupplierInvoicesPageFilter = {}): Promise<Paged<SupplierInvoiceRow>> {
+  const pageSize = filter.pageSize ?? LIST_PAGE_SIZE;
+  const where = supplierInvoicesWhere(orgId, filter);
+  const [counted] = await tx.select({ n: sql<number>`count(*)::int` }).from(supplierInvoices).where(where);
+  const total = Number(counted?.n ?? 0);
+  const page = clampPage(filter.page ?? 1, total, pageSize);
+  const rows = await tx
+    .select()
+    .from(supplierInvoices)
+    .where(where)
+    .orderBy(desc(supplierInvoices.invoiceDate), desc(supplierInvoices.createdAt), desc(supplierInvoices.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { rows: rows as SupplierInvoiceRow[], total, page, pageSize };
+}
+
+/** How many invoices match, whatever the page or date range (the "Not verified (n)" chip). */
+export async function countSupplierInvoices(tx: Tx, orgId: string, filter: Omit<SupplierInvoicesPageFilter, 'page' | 'pageSize'>): Promise<number> {
+  const [counted] = await tx.select({ n: sql<number>`count(*)::int` }).from(supplierInvoices).where(supplierInvoicesWhere(orgId, filter));
+  return Number(counted?.n ?? 0);
 }
 
 /** Warn-only duplicate check (bible §16.10) — finishes `findDuplicateReceiptsAction`
@@ -1118,6 +1209,50 @@ export async function getApPaymentById(tx: Tx, orgId: string, id: string): Promi
     .where(and(eq(apPayments.id, id), eq(apPayments.orgId, orgId)))
     .limit(1);
   return row as ApPaymentRow | undefined;
+}
+
+export interface ApPaymentsPageFilter {
+  supplierId?: string;
+  storeIds?: readonly string[];
+  /** The payment date range (`business_date`), YYYY-MM-DD, both ends included. */
+  from?: string;
+  to?: string;
+  /** The lookup box: the payment reference starts with this (case-insensitive). */
+  q?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+/** The WHERE of the payments list (also what the EXPLAIN test plans). */
+export function apPaymentsWhere(orgId: string, filter: ApPaymentsPageFilter) {
+  const conditions = [eq(apPayments.orgId, orgId)];
+  if (filter.supplierId) conditions.push(eq(apPayments.supplierId, filter.supplierId));
+  if (filter.storeIds) conditions.push(filter.storeIds.length ? inArray(apPayments.storeId, [...filter.storeIds]) : sql`false`);
+  if (filter.from) conditions.push(gte(apPayments.businessDate, filter.from));
+  if (filter.to) conditions.push(lte(apPayments.businessDate, filter.to));
+  const lookup = prefixCondition(filter.q ?? '', sql`${apPayments.referenceNo}`);
+  if (lookup) conditions.push(lookup);
+  return and(...conditions);
+}
+
+/**
+ * T-737 S2. One page of supplier payments, newest first: supplier, store scope, payment date range, reference prefix
+ * (ap_payments_org_date_idx, _org_supplier_date_idx, _reference_prefix_idx). No screen lists payments yet; the day one does, it reads this.
+ */
+export async function listApPaymentsPage(tx: Tx, orgId: string, filter: ApPaymentsPageFilter = {}): Promise<Paged<ApPaymentRow>> {
+  const pageSize = filter.pageSize ?? LIST_PAGE_SIZE;
+  const where = apPaymentsWhere(orgId, filter);
+  const [counted] = await tx.select({ n: sql<number>`count(*)::int` }).from(apPayments).where(where);
+  const total = Number(counted?.n ?? 0);
+  const page = clampPage(filter.page ?? 1, total, pageSize);
+  const rows = await tx
+    .select()
+    .from(apPayments)
+    .where(where)
+    .orderBy(desc(apPayments.businessDate), desc(apPayments.createdAt), desc(apPayments.id))
+    .limit(pageSize)
+    .offset((page - 1) * pageSize);
+  return { rows: rows as ApPaymentRow[], total, page, pageSize };
 }
 
 export async function markApPaymentPosted(

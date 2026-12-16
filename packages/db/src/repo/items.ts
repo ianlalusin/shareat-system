@@ -167,6 +167,33 @@ export async function listItemsPage(tx: Tx, orgId: string, filter: ListItemsPage
   return { rows: rows as ItemRow[], total, page, pageSize };
 }
 
+/** The most a "Variation of" search shows; a longer match list means "keep typing", it is never paged. */
+export const VARIATION_PARENT_LIMIT = 20;
+
+/**
+ * T-737 S2. What the "Variation of" picker offers for what was typed: top-level items that are not merged and not a service (T-502 A6),
+ * every word in the name or code (items_name_trgm_idx, items_code_trgm_idx), the newest-first rule does not apply: by name.
+ * `kind` limits to items of the same kind (an item is only a variation of its own kind); `excludeId` leaves out the item being edited.
+ */
+export async function searchVariationParents(
+  tx: Tx,
+  orgId: string,
+  filter: { q: string; kind?: ItemKind; excludeId?: string; limit?: number },
+): Promise<Pick<ItemRow, 'id' | 'name' | 'code' | 'kind' | 'status'>[]> {
+  const conditions = [eq(items.orgId, orgId), sql`${items.variantOfItemId} is null`, ne(items.status, 'merged'), ne(items.kind, 'service')];
+  if (filter.kind) conditions.push(eq(items.kind, filter.kind));
+  if (filter.excludeId) conditions.push(ne(items.id, filter.excludeId));
+  const search = searchCondition(filter.q, [sql`lower(${items.name})`, sql`lower(${items.code})`]);
+  if (search) conditions.push(search);
+  const rows = await tx
+    .select({ id: items.id, name: items.name, code: items.code, kind: items.kind, status: items.status })
+    .from(items)
+    .where(and(...conditions))
+    .orderBy(asc(items.name), asc(items.id))
+    .limit(filter.limit ?? VARIATION_PARENT_LIMIT);
+  return rows as Pick<ItemRow, 'id' | 'name' | 'code' | 'kind' | 'status'>[];
+}
+
 /**
  * T-383 S2b (B2.5). The items a CONSUME or MOVE picker offers at one store: every active item, plus a retired
  * (`inactive`) item only while its on-hand at THAT store is above zero ("usable until it is used up"). A merged item is

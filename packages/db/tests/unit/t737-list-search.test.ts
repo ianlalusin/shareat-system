@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { clampPage, containsPattern, searchWords } from '../../src/repo/list-search';
+import { sql } from 'drizzle-orm';
+import { clampPage, containsPattern, escapeLike, prefixCondition, searchWords } from '../../src/repo/list-search';
 
 /** T-737: the pure parts of a server-paged list. The SQL they feed is proved against real Postgres in integration/t737-s1-list-search.test.ts. */
 describe('clampPage', () => {
@@ -25,5 +26,18 @@ describe('searchWords / containsPattern', () => {
     expect(containsPattern('50%')).toBe('%50' + bs + '%%');
     expect(containsPattern('a_b')).toBe('%a' + bs + '_b%');
     expect(containsPattern('a' + bs + 'b')).toBe('%a' + bs + bs + 'b%');
+  });
+});
+
+describe('T-737 S2: escapeLike / prefixCondition', () => {
+  it('escapeLike makes %, _ and the backslash literal', () => {
+    const bs = String.fromCharCode(92);
+    expect(escapeLike('AB%C_D')).toBe('AB' + bs + '%C' + bs + '_D');
+    expect(escapeLike('a' + bs + 'b')).toBe('a' + bs + bs + 'b');
+    expect(escapeLike('plain')).toBe('plain');
+  });
+  it('prefixCondition is undefined for a blank box and a condition otherwise', () => {
+    expect(prefixCondition('   ', sql`x`)).toBeUndefined();
+    expect(prefixCondition('INV-1', sql`x`)).toBeDefined();
   });
 });

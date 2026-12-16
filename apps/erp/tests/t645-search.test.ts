@@ -131,13 +131,11 @@ describe('pages keep their params while searching', () => {
   const shownRoots = (source: string): string[] =>
     [...source.matchAll(/<SearchCount [^>]*?shown=\{(\w+)/g)].map((m) => m[1] ?? '');
 
-  // T-737: these three page and search in the database (readListParams + ListPager), so they are checked below, not here.
-  const SERVER_PAGED = ['items/page.tsx', 'trade/orders/page.tsx', 'money-transfers/page.tsx'];
+  // T-737: these page and search in the database (readListParams + ListPager), so they are checked below, not here.
+  const SERVER_PAGED = ['items/page.tsx', 'trade/orders/page.tsx', 'money-transfers/page.tsx', 'customers/page.tsx', 'ap/page.tsx'];
 
   const PAGES = [
     'menu/prices/page.tsx',
-    'customers/page.tsx',
-    'ap/page.tsx',
     'staff/page.tsx',
     'commissary/catalogue/page.tsx',
     'commissary/orders/page.tsx',
@@ -176,9 +174,9 @@ describe('pages keep their params while searching', () => {
   });
 
   it('mutants: a bare sp.q, or a count over the unfiltered list, go red', () => {
-    const s = src('customers/page.tsx');
+    const s = src('staff/page.tsx');
     expect(s.replace('readQ(sp.q)', "sp.q ?? ''")).not.toMatch(/const q = readQ\(/);
-    const unfiltered = s.replace('shown={shown.length}', 'shown={all.length}');
+    const unfiltered = s.replace('shown={rosterShown.length}', 'shown={roster.length}');
     expect(derivesFromMatch(unfiltered, shownRoots(unfiltered)[0] ?? '')).toBe(false);
   });
 });

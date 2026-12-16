@@ -16,11 +16,13 @@ import {
 } from './actions';
 import { ItemCodeField } from './ItemCodeField';
 import { SubcategorySelect } from './SubcategorySelect';
+import { VariationParentPicker } from './VariationParentPicker';
 import {
   dismissedPairs,
   duplicateCandidates,
   expenseCategoryOptions,
   expenseSubcategoryOptions,
+  getItem,
   itemKindCounts,
   listItemsPage,
   lookupExactItem,
@@ -30,7 +32,6 @@ import {
   pendingRequestCodes,
   pendingRequests,
   soldAsLabel,
-  variationParentOptions,
 } from './lib';
 import { arrangeFamilies } from './family';
 import { BASE_UNITS, ITEM_KINDS, ITEM_KIND_LABEL, itemKindLabel } from '@shareat/db';
@@ -71,13 +72,12 @@ export default async function ItemsPage({
   // barcode or code opens straight away (looked up across every kind and status, so no chip hides it); anything else is the ordinary list.
   const scanned = q ? await lookupExactItem(actor.orgId, q) : undefined;
   if (scanned) redirect(`/items/${scanned.id}`);
-  const [items, requests, dupes, dismissed, kindCounts, parentOptions, categoryOptions, subcategoryOptions] = await Promise.all([
+  const [items, requests, dupes, dismissed, kindCounts, categoryOptions, subcategoryOptions] = await Promise.all([
     listItemsPage(actor.orgId, { kind, categoryId, q, page }),
     pendingRequests(actor.orgId),
     duplicateCandidates(actor.orgId),
     dismissedPairs(actor.orgId),
     itemKindCounts(actor.orgId),
-    variationParentOptions(actor.orgId),
     expenseCategoryOptions(actor.orgId),
     expenseSubcategoryOptions(actor.orgId),
   ]);
@@ -90,6 +90,11 @@ export default async function ItemsPage({
   // T-386 R10. Presentation aids only (the domain stays the enforcement): who gets the override inputs, and what each pending
   // request would be coded if approved right now (its stored code is only the requester's frozen preview).
   const [canOverride, willBe, canImport] = await Promise.all([mayApproveItem(actor), pendingRequestCodes(actor, requests), mayDecideItemRequests(actor)]);
+  // T-737 S2: the "Variation of" picker searches the database as you type; a request that already names a parent only needs that one parent's label.
+  const parentIds = [...new Set(requests.flatMap((r) => (r.variantOfItemId ? [r.variantOfItemId] : [])))];
+  const parentLabel = new Map(
+    (await Promise.all(parentIds.map((pid) => getItem(actor.orgId, pid)))).flatMap((p) => (p ? [[p.id, `${p.name} (${p.code})`] as const] : [])),
+  );
   // T-728 S1: the same bar `saveItemAction` enforces for a category change (an admin who decides item requests). Presentation aid only.
   const mayEditCategory = canImport;
 
@@ -164,12 +169,7 @@ export default async function ItemsPage({
                     label={<span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Variation of <span className="italic">(optional — e.g. Kimchi 250g under Kimchi)</span></span>}
                     className="text-sm"
                   >
-                    <Select name="variantOfItemId" defaultValue="" className="mt-1 block w-full">
-                      <option value="">(none, a top-level item)</option>
-                      {parentOptions.map((o) => (
-                        <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
-                      ))}
-                    </Select>
+                    <VariationParentPicker name="variantOfItemId" selected={null} />
                   </Field>
                 </FormGrid>
               </FormSection>
@@ -548,12 +548,7 @@ export default async function ItemsPage({
                     {/* T-443 R1: the requester's "variation of", which the approver may change or clear. */}
                     <label className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                       Variation of
-                      <Select name="variantOfItemId" defaultValue={r.variantOfItemId ?? ''}>
-                        <option value="">(none, a top-level item)</option>
-                        {parentOptions.map((o) => (
-                          <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
-                        ))}
-                      </Select>
+                      <VariationParentPicker name="variantOfItemId" selected={r.variantOfItemId ? { id: r.variantOfItemId, label: parentLabel.get(r.variantOfItemId) ?? 'Chosen item' } : null} />
                     </label>
                     {canOverride && (
                       <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Use a different code</span>} rule={ITEMS_APPROVE_RULES.code} className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
