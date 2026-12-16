@@ -11,7 +11,7 @@
 --   sales_days.loyalty_discount           numeric(14,2) >= 0, finite, only on a source = 'pos_receipts' day (a typed or v1-feed day cannot carry one): the Z's sum of the receipts' column.
 --                                         routeSalesDay debits 4910 for it. sales_days_check_figure_lock is re-created with the column in its frozen list (body = 0276's, plus one line).
 -- NOT CHANGED: pos_day_closes (the Z reads the receipts; its loyalty figure is the Reading field the sales day is built from), pos_sales_receipt_line_discounts and the line-discount kinds
--- (a reward is bill-level, not on a line), and the franchise / licence net-sales functions (they show senior + pwd + other as "discounts"; a licence fee is on GROSS, so no fee moves).
+-- (a reward is bill-level, not on a line). The franchise / licence NET-SALES functions ARE re-created at the end (loyalty counts as a discount); the licence FEE is on GROSS, so no fee moves.
 -- LOCK BUDGET: lock_timeout 5s first; two ADD COLUMN with a constant default (no rewrite) plus their CHECKs (each validates its table once; both small); one CREATE OR REPLACE FUNCTION.
 -- Every statement is its own breakpoint; the last closes the file.
 
@@ -122,5 +122,134 @@ BEGIN
 			USING ERRCODE = '23514', CONSTRAINT = 'sales_days_figures_locked';
 	END IF;
 	RETURN NEW;
+END;
+$$;
+--> statement-breakpoint
+-- T-734 S4 follow-up: franchise / licence NET SALES subtract the loyalty reward (4910) exactly as the other discounts: "discounts" = senior + pwd + other + loyalty, and net = gross - discounts - comps - refunds.
+-- Bodies = 0220 franchise_sales_daily / 0316 licence_sales_daily verbatim plus d."loyalty_discount". The licence FEE (licence_fee_days) stays on GROSS, so no fee moves.
+CREATE OR REPLACE FUNCTION "franchise_sales_daily"("p_franchisee_org" uuid, "p_from" date, "p_to" date, "p_reason" text DEFAULT NULL)
+RETURNS TABLE (
+	"row_kind" text, "store_id" uuid, "store_name" text, "business_date" date, "day_status" text,
+	"gross_sales" numeric, "discounts" numeric, "comps" numeric, "refunds" numeric, "net_sales" numeric,
+	"cash_collected" numeric, "online_collected" numeric, "credit_sales" numeric, "channel_name" text, "channel_amount" numeric)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+#variable_conflict use_column
+DECLARE
+	v_agreement uuid;
+	v_franchisor uuid;
+	v_visible_from date;
+	v_person uuid;
+	v_name text;
+	v_reason text;
+BEGIN
+	SELECT g."id", g."franchisor_org_id", g."sales_visible_from" INTO v_agreement, v_franchisor, v_visible_from FROM franchise_reader_check(p_franchisee_org) g;
+	IF p_from IS NULL OR p_to IS NULL THEN
+		RAISE EXCEPTION 'Both a start date and an end date are needed.' USING ERRCODE = '22023';
+	END IF;
+	IF p_to < p_from THEN
+		RAISE EXCEPTION 'The end date % comes before the start date %.', p_to, p_from USING ERRCODE = '22023';
+	END IF;
+	IF p_from < v_visible_from THEN
+		RAISE EXCEPTION 'Sales of this franchise are visible from %; the range you asked for starts on %.', v_visible_from, p_from USING ERRCODE = '22023';
+	END IF;
+	IF p_to - p_from + 1 > 366 THEN
+		RAISE EXCEPTION 'A range may cover at most 366 days; you asked for % days.', p_to - p_from + 1 USING ERRCODE = '22023';
+	END IF;
+	v_reason := nullif(btrim(p_reason), '');
+	IF v_reason IS NOT NULL AND char_length(v_reason) > 500 THEN
+		RAISE EXCEPTION 'The reason may be at most 500 characters.' USING ERRCODE = '22023';
+	END IF;
+	v_person := nullif(current_setting('app.person_id', true), '')::uuid;
+	SELECT p."display_name" INTO v_name FROM "persons" p WHERE p."id" = v_person AND p."org_id" = app_current_org();
+	-- ONE statement: the days are read once (one snapshot), the log row is written from that same read, and the rows come back. The log INSERT is a data-modifying CTE,
+	-- so it runs whether or not the outer query reads it: no look without a row.
+	RETURN QUERY
+	WITH days AS MATERIALIZED (
+		SELECT d."id" AS day_id, d."store_id" AS d_store_id, st."name" AS d_store_name, d."business_date" AS d_date, d."status" AS d_status,
+			(d."total_sales" + CASE WHEN d."source" = 'pos_v1_day_feed' THEN coalesce(plat.amount, 0) ELSE 0 END)::numeric(14,2) AS gross,
+			(d."senior_discount" + d."pwd_discount" + d."other_discount" + d."loyalty_discount")::numeric(14,2) AS disc,
+			d."comps"::numeric(14,2) AS d_comps, d."refunds"::numeric(14,2) AS d_refunds,
+			d."cash_collected"::numeric(14,2) AS d_cash, d."online_collected"::numeric(14,2) AS d_online, d."credit_sales"::numeric(14,2) AS d_credit
+		FROM "sales_days" d
+		JOIN "stores" st ON st."id" = d."store_id" AND st."org_id" = d."org_id"
+		LEFT JOIN LATERAL (
+			SELECT sum(c."amount") AS amount
+			FROM "sales_day_channels" c
+			JOIN "sales_channels" ch ON ch."id" = c."channel_id" AND ch."org_id" = d."org_id"
+			WHERE c."sales_day_id" = d."id" AND NOT ch."is_remitted_daily" AND NOT c."no_sales"
+		) plat ON true
+		WHERE d."org_id" = p_franchisee_org AND d."business_date" BETWEEN p_from AND p_to AND d."status" <> 'voided'
+	), logged AS (
+		INSERT INTO "franchise_access_log" ("org_id", "franchisor_org_id", "agreement_id", "what", "reader_person_id", "person_name", "range_from", "range_to", "rows_returned", "reason")
+		SELECT p_franchisee_org, v_franchisor, v_agreement, 'sales_daily', v_person, v_name, p_from, p_to, (SELECT count(*) FROM days)::int, v_reason
+		RETURNING "id"
+	)
+	SELECT u.row_kind, u.store_id, u.store_name, u.business_date, u.day_status, u.gross_sales, u.discounts, u.comps, u.refunds, u.net_sales,
+		u.cash_collected, u.online_collected, u.credit_sales, u.channel_name, u.channel_amount
+	FROM (
+		SELECT 'day'::text AS row_kind, y.d_store_id AS store_id, y.d_store_name AS store_name, y.d_date AS business_date, y.d_status AS day_status,
+			y.gross AS gross_sales, y.disc AS discounts, y.d_comps AS comps, y.d_refunds AS refunds,
+			(y.gross - y.disc - y.d_comps - y.d_refunds)::numeric(14,2) AS net_sales,
+			y.d_cash AS cash_collected, y.d_online AS online_collected, y.d_credit AS credit_sales,
+			NULL::text AS channel_name, NULL::numeric AS channel_amount, 0 AS ord
+		FROM days y
+		UNION ALL
+		SELECT 'channel'::text, y.d_store_id, y.d_store_name, y.d_date, y.d_status,
+			NULL::numeric, NULL::numeric, NULL::numeric, NULL::numeric, NULL::numeric, NULL::numeric, NULL::numeric, NULL::numeric,
+			ch."name", c."amount"::numeric(14,2), 1
+		FROM days y
+		JOIN "sales_day_channels" c ON c."sales_day_id" = y.day_id
+		JOIN "sales_channels" ch ON ch."id" = c."channel_id" AND ch."org_id" = p_franchisee_org
+	) u
+	ORDER BY u.business_date, u.store_name, u.ord, u.channel_name;
+END;
+$$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION "licence_sales_daily"("p_licensee_org" uuid, "p_from" date, "p_to" date)
+RETURNS TABLE (
+	"store_id" uuid, "store_name" text, "business_date" date, "day_status" text,
+	"gross_sales" numeric, "discounts" numeric, "comps" numeric, "refunds" numeric, "net_sales" numeric)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+#variable_conflict use_column
+DECLARE
+	v_visible_from date;
+BEGIN
+	SELECT g."sales_visible_from" INTO v_visible_from FROM licence_agreement_check(p_licensee_org, 'view_franchise_sales', false) g;
+	IF p_from IS NULL OR p_to IS NULL THEN
+		RAISE EXCEPTION 'Both a start date and an end date are needed.' USING ERRCODE = '22023';
+	END IF;
+	IF p_to < p_from THEN
+		RAISE EXCEPTION 'The end date % comes before the start date %.', p_to, p_from USING ERRCODE = '22023';
+	END IF;
+	IF p_from < v_visible_from THEN
+		RAISE EXCEPTION 'Sales of this licensee are visible from %; the range you asked for starts on %.', v_visible_from, p_from USING ERRCODE = '22023';
+	END IF;
+	IF p_to - p_from + 1 > 366 THEN
+		RAISE EXCEPTION 'A range may cover at most 366 days; you asked for % days.', p_to - p_from + 1 USING ERRCODE = '22023';
+	END IF;
+	-- Gross is composed exactly as franchise_sales_daily (0220, K3): total_sales plus the platform amount on a v1 feed day.
+	RETURN QUERY
+	SELECT d."store_id", st."name", d."business_date", d."status",
+		(d."total_sales" + CASE WHEN d."source" = 'pos_v1_day_feed' THEN coalesce(plat.amount, 0) ELSE 0 END)::numeric(14,2),
+		(d."senior_discount" + d."pwd_discount" + d."other_discount" + d."loyalty_discount")::numeric(14,2),
+		d."comps"::numeric(14,2), d."refunds"::numeric(14,2),
+		((d."total_sales" + CASE WHEN d."source" = 'pos_v1_day_feed' THEN coalesce(plat.amount, 0) ELSE 0 END)
+			- (d."senior_discount" + d."pwd_discount" + d."other_discount" + d."loyalty_discount") - d."comps" - d."refunds")::numeric(14,2)
+	FROM "sales_days" d
+	JOIN "stores" st ON st."id" = d."store_id" AND st."org_id" = d."org_id"
+	LEFT JOIN LATERAL (
+		SELECT sum(c."amount") AS amount
+		FROM "sales_day_channels" c
+		JOIN "sales_channels" ch ON ch."id" = c."channel_id" AND ch."org_id" = d."org_id"
+		WHERE c."sales_day_id" = d."id" AND NOT ch."is_remitted_daily" AND NOT c."no_sales"
+	) plat ON true
+	WHERE d."org_id" = p_licensee_org AND d."business_date" BETWEEN p_from AND p_to AND d."status" <> 'voided'
+	ORDER BY d."business_date", st."name";
 END;
 $$;
