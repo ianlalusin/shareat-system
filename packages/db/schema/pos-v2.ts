@@ -672,6 +672,8 @@ export const posSalesReceipts = pgTable(
     unique('pos_sales_receipts_terminal_seq_unique').on(t.terminalId, t.terminalSeq),
     // NOTE: hand-added in migration 0272 (T-602): the receipt list indexes. Column order follows the ORDER BY of the query each one serves (see the migration header).
     index('pos_sales_receipts_store_issued_idx').on(t.storeId, t.issuedAtDevice.desc(), t.id.desc()),
+    // NOTE: hand-added in migration 0340 (T-737 S3): the back-office receipts list over several stores (org + date range, newest first).
+    index('pos_sales_receipts_org_issued_idx').on(t.orgId, t.issuedAtDevice.desc(), t.id.desc()),
     // NOTE: hand-added in migration 0272 (T-602): one close is one store, so no store_id; partial on closed receipts.
     index('pos_sales_receipts_day_close_idx')
       .on(t.dayCloseId, t.issuedAtDevice, t.id)

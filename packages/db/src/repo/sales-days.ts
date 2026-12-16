@@ -12,6 +12,7 @@ import { and, asc, desc, eq, gte, inArray, lt, lte, ne, sql } from 'drizzle-orm'
 import type { Tx } from '../client';
 import { refuse } from '../refusal';
 import { recordGone } from './record-gone';
+import { LIST_PAGE_SIZE, clampPage, type Paged } from './list-search';
 import {
   salesChannels,
   salesDayChannels,
@@ -711,6 +712,45 @@ export async function listSalesDays(tx: Tx, input: ListSalesDaysInput): Promise<
     .where(and(...filters))
     .orderBy(desc(salesDays.businessDate))
     .limit(input.limit ?? 100);
+}
+
+export interface ListSalesDaysPageInput {
+  orgId: string;
+  storeId?: string;
+  /** The viewer's own stores. An empty list matches nothing. Ignored when `storeId` is given. */
+  storeIds?: readonly string[];
+  status?: SalesDayStatus;
+  unverified?: boolean;
+  /** YYYY-MM-DD, inclusive. */
+  from?: string;
+  to?: string;
+  page: number;
+}
+
+/**
+ * T-737 S3: the sales-days list, paged in SQL (50 a page, newest first), with store + date range. Served by the unique index
+ * (org_id, store_id, business_date) and (org_id, business_date) (0016, 0177): no new index.
+ */
+export async function listSalesDaysPage(tx: Tx, input: ListSalesDaysPageInput): Promise<Paged<SalesDayRow>> {
+  const filters = [eq(salesDays.orgId, input.orgId)];
+  if (input.storeId) filters.push(eq(salesDays.storeId, input.storeId));
+  else if (input.storeIds) filters.push(input.storeIds.length ? inArray(salesDays.storeId, [...input.storeIds]) : sql`false`);
+  if (input.status) filters.push(eq(salesDays.status, input.status));
+  else if (input.unverified) filters.push(inArray(salesDays.status, [...UNVERIFIED_STATUSES]));
+  if (input.from) filters.push(gte(salesDays.businessDate, input.from));
+  if (input.to) filters.push(lte(salesDays.businessDate, input.to));
+  const where = and(...filters);
+  const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(salesDays).where(where);
+  const total = c?.n ?? 0;
+  const page = clampPage(input.page, total);
+  const rows = await tx
+    .select(COLUMNS)
+    .from(salesDays)
+    .where(where)
+    .orderBy(desc(salesDays.businessDate), desc(salesDays.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  return { rows, total, page, pageSize: LIST_PAGE_SIZE };
 }
 
 /**

@@ -1,0 +1,31 @@
+-- 0340 - T-737 S3: the index of the back-office POS receipts list (placeholder number; BOSS renumbers at merge).
+-- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 5, 6). Hand-authored per ADR-012 s5.
+-- Journal idx 336; `when` = 0335's 1815017507084 + 1 day = 1815103907084.
+--
+-- WHY. /sales-days/receipts lists receipts of the viewer's stores for a date range, newest first, 50 a page. With several stores in scope the planner has
+-- no (org_id, issued_at_device) index: 0272's pos_sales_receipts_store_issued_idx leads with store_id, so "all my stores" scanned the org's whole receipt
+-- history and sorted it. The receipt number is not a column (it is <store code>-<till>-<seq>, formatted by the app), so the exact lookup needs no new
+-- index: it runs on pos_terminals_store_terminal_no_unique (store_id, terminal_no) then pos_sales_receipts_terminal_seq_unique (terminal_id, receipt_seq).
+--
+-- WHAT IT ADDS (no table, no data change). One index, serving one query:
+--   X1 pos_sales_receipts_org_issued_idx   (org_id, issued_at_device DESC, id DESC)
+--      posV2Repo.listReceiptsPage, several stores:  where org_id = $1 and store_id = any($2) and issued_at_device >= $3 and issued_at_device < $4
+--                                                   order by issued_at_device desc, id desc limit 50
+-- Already present, so NOT added (checked against the migrations on this branch):
+--   sales days list (salesDaysRepo.listSalesDaysPage): sales_days_org_id_store_id_business_date_unique (0016, partial since 0177) and
+--     sales_days_org_id_store_id_status_business_date_idx / sales_days_org_id_business_date_idx (0016).
+--   journal lines drill-down (reportsRepo.getAccountDrillPage): journal_entries_org_id_entry_date_idx (0003); the source-document lookup keeps
+--     journal_entries_source_type_source_id_idx (the lookup is exact on source_id within one account and date range).
+--
+-- ROW SECURITY (ruling 6). These are plain btree indexes on org_id and a timestamp: the planner may use them for the app role (no LEAKPROOF function is
+-- involved), and the receipts test asserts it per role.
+--
+-- NO new table, so no classification or RLS registry entry (0272 is the precedent).
+--
+-- LOCK BUDGET. The migrator applies every pending migration in ONE transaction, so CREATE INDEX CONCURRENTLY cannot run (same choice as 0272).
+-- A plain CREATE INDEX takes a SHARE lock: reads go on, receipt inserts wait until commit. SET LOCAL lock_timeout first so a busy table fails the
+-- deploy instead of queueing every POS insert behind it; a failed deploy is re-run, never edited. Not 05:30-07:00 Manila.
+
+SET LOCAL lock_timeout = '5s';
+--> statement-breakpoint
+CREATE INDEX "pos_sales_receipts_org_issued_idx" ON "pos_sales_receipts" ("org_id", "issued_at_device" DESC, "id" DESC);

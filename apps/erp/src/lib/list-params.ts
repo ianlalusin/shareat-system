@@ -43,3 +43,11 @@ export function listHref(path: string, params: Record<string, string | undefined
   const s = qs.toString();
   return s ? `${path}?${s}` : path;
 }
+
+/** T-737: the default range of a dated list, the month `today` (YYYY-MM-DD) falls in: first day to `today`'s month end. */
+export function thisMonthRange(today: string): { from: string; to: string } {
+  const [y, m] = today.split('-').map(Number) as [number, number];
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const mm = String(m).padStart(2, '0');
+  return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${String(last).padStart(2, '0')}` };
+}
