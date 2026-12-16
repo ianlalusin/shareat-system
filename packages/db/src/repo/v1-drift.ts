@@ -95,17 +95,15 @@ export async function countOpen(tx: Tx, orgId: string, input: { readonly storeId
   return row?.n ?? 0;
 }
 
-/** What the replay has already copied for one store: the kinds it holds a link for, and the earliest business date among them (null when it holds none). */
-export async function replayedFootprint(tx: Tx, orgId: string, storeId: string): Promise<{ kinds: string[]; firstDate: string | null }> {
+/** What the replay has already copied for one store: each kind it holds a link for, with that kind's OWN earliest business date. */
+export async function replayedFootprint(tx: Tx, orgId: string, storeId: string): Promise<{ kinds: { kind: string; firstDate: string }[] }> {
   const rows = await tx.execute(sql`
     select kind, min(business_date)::text as first_date
     from v1_replay_links
     where org_id = ${orgId} and store_id = ${storeId} and business_date is not null
     group by kind
     order by kind`);
-  const list = rows as unknown as { kind: string; first_date: string }[];
-  const dates = list.map((r) => r.first_date).sort();
-  return { kinds: list.map((r) => r.kind), firstDate: dates[0] ?? null };
+  return { kinds: (rows as unknown as { kind: string; first_date: string }[]).map((r) => ({ kind: r.kind, firstDate: r.first_date })) };
 }
 
 /** Paths of DELETED findings a person already dismissed in this window: the check never reopens them (a dismissal is a decision). */

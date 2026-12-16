@@ -7,6 +7,7 @@
  *  D2 done-when .......... mutant: a finding that does not clear when v1 and the link agree again, or a deleted one that clears by itself / is not dismissible
  *  D3 a missed night ..... mutant: the baseline is "last night" instead of the links
  *  D4 the window ......... mutant: the store checked after Last day on v1 + 7, a day after the last day compared, a day before the first replayed day or outside N days compared
+ *  D4b flag + reads + kinds mutant: a reverted edit leaves the 'changed in v1' flag on the link; reads counts filtered docs not raw ones; a kind's window starts at another kind's first date
  *  D5 writes nothing ..... mutant: the check lands, voids or posts (row counts of every replay target table change)
  *  D6 the switch ......... mutant: the nightly job reads v1 with the switch Off, or a manual check is blocked by it
  *  D7 failures ........... mutant: a lister that throws is read as "everything deleted", or wipes open findings
@@ -22,7 +23,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { RULE_REGISTRY } from '../../src/business-rules/registry';
 import { RefusalError } from '../../src/shared/refusal';
-import { checkV1Drift, countOpenDrift, dismissDrift, loadDrift, v1ContentHash, v1DriftSweep, type V1Doc, type V1Lister } from '../../src/replay';
+import { REPLAY_KINDS, checkV1Drift, countOpenDrift, dismissDrift, loadDrift, v1ContentHash, v1DriftSweep, type ReplayKind, type V1Doc, type V1Lister } from '../../src/replay';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -234,6 +235,50 @@ describe('T-735 D4 the window', () => {
     const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: v1.lister });
     expect(r.stores).toBe(0);
     expect(v1.state.calls).toBe(0);
+  });
+});
+
+describe('T-735 D4b audit conditions: the flag comes off, reads are raw, each kind has its own window start', () => {
+  it('C1: an edit flags the landed link; v1 reverting closes the finding AND takes the flag off the link', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const v1 = fakeV1(docs);
+    const deps = { lister: v1.lister };
+    v1.state.docs = docs.map((d, i) => (i === 2 ? { ...d, data: { totalSales: 9999 } } : d));
+    await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    const flag = () => sql<{ reason: string | null }[]>`select reason from v1_replay_links where org_id = ${w.orgId} and v1_path = ${docs[2]!.path}`;
+    expect((await flag())[0]!.reason).toBe('changed in v1');
+    v1.state.docs = docs;
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect(r.cleared).toBe(1);
+    expect(await openOnly(w)).toHaveLength(0);
+    expect((await flag())[0]!.reason).toBeNull();
+  });
+
+  it('C2: reads counts every document the reader handed back, not only what the kind kept after filtering', async () => {
+    const w = await world();
+    const docs = await replayedWeek(w);
+    const lister: V1Lister = { list: async () => docs };
+    const keepsOne: ReplayKind = { ...REPLAY_KINDS['sales_day']!, listV1: async (l, s, f, t) => (await l.list(`stores/${s.v1StoreId}/salesDays`, f, t)).slice(0, 1) };
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister, kinds: { sales_day: keepsOne } });
+    expect(r.reads).toBe(5);
+  });
+
+  it("each kind's window starts at its OWN first replayed day: an unreplayed stretch of a younger kind is not 'added'", async () => {
+    const w = await world();
+    await replayedWeek(w); // sales_day from 5 Dec
+    const mk = (date: string): V1Doc => ({ path: `stores/${w.v1Store}/other/${date}`, data: { n: 1 } });
+    await sql`
+      insert into v1_replay_links (org_id, run_id, kind, store_id, business_date, v1_path, v1_hash, state, reason)
+      values (${w.orgId}, ${w.runId}, 'other', ${w.storeId}, '2026-12-15', ${mk('2026-12-15').path}, ${v1ContentHash(mk('2026-12-15').data)}, 'refused', 'x')`;
+    const all = [mk('2026-12-08'), mk('2026-12-15'), mk('2026-12-16')];
+    const lister: V1Lister = { list: async (p, from, to) => all.filter((d) => p.endsWith('/other') && d.path.slice(-10) >= from && d.path.slice(-10) <= to) };
+    const other: ReplayKind = { ...REPLAY_KINDS['sales_day']!, kind: 'other', listV1: (l, s, f, t) => l.list(`stores/${s.v1StoreId}/other`, f, t), v1BusinessDate: (d) => d.path.slice(-10) };
+    const sales: ReplayKind = { ...REPLAY_KINDS['sales_day']!, listV1: async () => [] };
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister, kinds: { sales_day: sales, other } });
+    const added = (await openOnly(w)).filter((f) => f.change === 'added');
+    expect(added.map((f) => f.v1_path.slice(-10))).toEqual(['2026-12-16']);
+    expect(r.added).toBe(1);
   });
 });
 

@@ -17,7 +17,8 @@
  *  - A kind or store whose listing THROWS is skipped and reported, never read as "everything was deleted": nothing is added, cleared or flagged for it.
  *  - Only findings inside the window just covered (and for a kind just listed) can clear; everything else stays open.
  *  - A dismissed deleted finding is never reopened for the same record.
- *  - The window per store is [max(today - N days, the store's first replayed date), min(yesterday, its "Last day on v1")], and the store is checked until 7 days after that last day, then stops.
+ *  - The window per store AND kind is [max(today - N days, that kind's first replayed date), min(yesterday, the store's "Last day on v1")], and the store is checked until 7 days after that last day, then stops.
+ *    A kind starts at its own first replayed date, so a kind not replayed for a stretch of days is not reported as "added" there.
  *  - The reader is INJECTED (`DriftDeps.lister`): no test touches Firestore.
  */
 import { authorize, type Actor } from '@shareat/auth';
@@ -53,7 +54,7 @@ export interface DriftInput {
 export interface DriftReport {
   /** Stores actually compared. */
   readonly stores: number;
-  /** v1 documents read (what the check cost in Firestore reads, as docs). */
+  /** Documents Firestore handed back to the check, BEFORE any filtering (a collection group is read once per store, so this is the real read cost). */
   readonly reads: number;
   readonly added: number;
   readonly edited: number;
@@ -72,6 +73,21 @@ function sentenceOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** Wraps the reader so every document Firestore returns is counted at the source, before a kind filters it. Only the methods the real reader has are wrapped. */
+function countingLister(inner: V1Lister, add: (n: number) => void): V1Lister {
+  const counted = <A extends unknown[]>(f: (...a: A) => Promise<V1Doc[]>) => async (...a: A): Promise<V1Doc[]> => {
+    const docs = await f(...a);
+    add(docs.length);
+    return docs;
+  };
+  return {
+    ...inner,
+    list: counted(inner.list.bind(inner)),
+    ...(inner.listByField ? { listByField: counted(inner.listByField.bind(inner)) } : {}),
+    ...(inner.listGroup ? { listGroup: counted(inner.listGroup.bind(inner)) } : {}),
+  };
+}
+
 const later = (a: string, b: string): string => (a.localeCompare(b) >= 0 ? a : b);
 const earlier = (a: string, b: string): string => (a.localeCompare(b) <= 0 ? a : b);
 
@@ -86,14 +102,14 @@ export async function readDriftRules(tx: Tx, orgId: string, today: string): Prom
  * `changed in v1` flag. The caller decides whether it may run (the nightly switch, the gate); this does not.
  */
 export async function compareDrift(orgId: string, input: DriftInput, deps: DriftDeps, windowDays: number): Promise<DriftReport> {
-  const { lister } = deps;
+  let reads = 0;
+  const lister = countingLister(deps.lister, (n) => (reads += n));
   const kinds = deps.kinds ?? REPLAY_KINDS;
   const yesterday = addDays(parseBusinessDate(input.today), -1);
   const wanted = input.storeIds && input.storeIds.length > 0 ? new Set(input.storeIds) : null;
   const live = (await withOrgPrincipal(orgId, (tx) => posV1Repo.listLiveLinks(tx, orgId))).filter((l) => l.v1ErpStoreId !== null && (!wanted || wanted.has(l.storeId)));
 
   let storesDone = 0;
-  let reads = 0;
   let added = 0;
   let edited = 0;
   let deleted = 0;
@@ -109,18 +125,19 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
       continue;
     }
     const foot = await withOrgPrincipal(orgId, (tx) => v1DriftRepo.replayedFootprint(tx, orgId, store.storeId));
-    if (foot.firstDate === null || foot.kinds.length === 0) {
+    if (foot.kinds.length === 0) {
       notes.push(`${store.name}: nothing replayed yet, not checked`);
       continue;
     }
-    const from = later(addDays(parseBusinessDate(input.today), -windowDays), foot.firstDate);
     const to = link.v1LastDay !== null ? earlier(yesterday, link.v1LastDay) : yesterday;
-    if (from.localeCompare(to) > 0) {
+    const floor = addDays(parseBusinessDate(input.today), -windowDays);
+    const todo = foot.kinds.map((k) => ({ kindName: k.kind, from: later(floor, k.firstDate) })).filter((k) => k.from.localeCompare(to) <= 0);
+    if (todo.length === 0) {
       notes.push(`${store.name}: no days to compare yet`);
       continue;
     }
     storesDone += 1;
-    for (const kindName of foot.kinds) {
+    for (const { kindName, from } of todo) {
       const kind = kinds[kindName];
       if (!kind) continue;
       let docs: V1Doc[];
@@ -130,7 +147,6 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
         errors.push({ storeId: store.storeId, storeName: store.name, kind: kindName, message: sentenceOf(e) });
         continue;
       }
-      reads += docs.length;
       // The reader's range is advisory; the window is ours (the replay's own rule).
       const inWindow = docs.filter((d) => {
         const date = kind.v1BusinessDate(d);
@@ -188,6 +204,9 @@ async function compareKind(tx: Tx, orgId: string, store: ReplayStore, kind: Repl
   for (const open of await v1DriftRepo.listOpenInWindow(tx, orgId, win)) {
     if (seen.has(open.v1Path)) continue;
     await v1DriftRepo.clearAuto(tx, orgId, open.id, DRIFT_AGREE_AGAIN);
+    // v1 reverted: take the red flag back off the link, the same transaction that closes the finding.
+    const flagged = byPath.get(open.v1Path);
+    if (flagged && flagged.reason === CHANGED_IN_V1) await v1ReplayRepo.setLinkReason(tx, orgId, flagged.id, null);
     cleared += 1;
   }
   return { added, edited, deleted, cleared };
