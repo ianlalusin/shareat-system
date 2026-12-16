@@ -184,7 +184,7 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
         continue;
       }
       if (!deps.ctx?.loyaltyReader) {
-        notes.push(`${kind.label}: not checked - no v1 loyalty reader is connected on this server`);
+        notes.push(`${kind.label}: not checked - no v1 loyalty reader is connected on this server (set V1_POS_FIRESTORE_KEY_PATH to a read-only key file for the v1 loyalty project)`);
         continue;
       }
       let docs: V1Doc[];

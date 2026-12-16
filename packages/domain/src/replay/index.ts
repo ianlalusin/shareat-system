@@ -13,6 +13,7 @@ export { supplierPaymentKind, replayPaymentId, PAYMENT_DATE_FIELD, PAYMENT_GROUP
 export { setVerifyOldBills, readVerifyOldBills } from './settings';
 export { liveV1PhotoReader, liveV1PhotoProbe, probePhotoRead } from './photo-live';
 export { preparePhoto, shrinkJpegToFit, type V1PhotoReader, type V1PhotoRead, type PhotoOutcome } from './photo';
+export { liveLoyaltyReader, readerOver as loyaltyReaderOver, V1_POS_KEY_VAR, type LiveLoyaltyReader, type LoyaltyFirestoreLike } from './loyalty-live';
 export { loadPreflight, type ReplayPreflightItem } from './preflight';
 export { LOYALTY_KINDS, loyaltyRewardKind, loyaltyMemberKind, loyaltyLedgerKind, loyaltyRedemptionKind, loyaltyLogKind } from './loyalty';
 export { LOYALTY_REPLAY_KINDS, parseReward, parseMember, parseLedgerEntry, parseRedemption, parseLog, derivedUuid } from './loyalty-v1';

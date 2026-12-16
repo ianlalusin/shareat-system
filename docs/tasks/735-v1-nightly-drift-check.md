@@ -79,3 +79,5 @@ The flag is off in production until Ian or an admin turns it on after S0's read 
 - A live, always-on v1 watcher (declined 16 Dec, see the goal).
 - Same-hour alerts for specific events such as a voided receipt (a separate ask if Ian wants it).
 - Loyalty kinds: these are org-wide and `mutable` (T-734 ruling 13); their own re-sync handles change.
+
+> Needs V1_POS_FIRESTORE_KEY_PATH: read-only (Cloud Datastore Viewer) key for shareat-hub-v2 on the droplet.

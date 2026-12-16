@@ -4,7 +4,7 @@
  * Server actions for `/replay`. T-725. The gate (`run_legacy_replay`), every rule and every refusal sentence live in the domain (`replayRun`, `wipeReplay`); an action reads the form, calls once and
  * redirects AFTER its `try`. v1 is only ever READ, through the key already on the server (`V1_ERP_FIRESTORE_KEY_PATH`).
  */
-import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, checkV1Drift, dismissDrift, liveV1ErpDocLister, liveV1PhotoReader, livePorts, replayRun, setVerifyOldBills, wipeReplay, type DriftReport, type ReplayCounts } from '@shareat/domain';
+import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, checkV1Drift, dismissDrift, liveV1ErpDocLister, liveLoyaltyReader, liveV1PhotoReader, livePorts, replayRun, setVerifyOldBills, wipeReplay, type DriftReport, type ReplayCounts } from '@shareat/domain';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { withActorPrincipal } from '../expenses/lib';
 import { revalidatePath } from 'next/cache';
@@ -49,7 +49,8 @@ async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<{ ok: string 
       to: str(fd, 'to'),
     };
     const photos = await liveV1PhotoReader(); // local only: undefined without CAPTURE_ERP_SA_KEY_FILE, then invoices land without photos and say so
-    const ports = livePorts({ lister, ctx: photos ? { photos } : {} });
+    const loyalty = liveLoyaltyReader(); // null without V1_POS_FIRESTORE_KEY_PATH (or its file): the loyalty kinds then refuse, naming the variable
+    const ports = livePorts({ lister, ctx: { ...(photos ? { photos } : {}), ...(loyalty ? { loyaltyReader: loyalty.reader } : {}) } });
     const r = mode === 'replay' ? await replayRun(input, ports) : await wipeReplay(input, ports);
     flash = r.status === 'succeeded' ? { ok: sentence(mode, r.counts) } : { error: sentence(mode, r.counts) };
   } catch (err) {
@@ -98,7 +99,8 @@ export async function checkDriftAction(fd: FormData): Promise<void> {
   try {
     const lister = liveV1ErpDocLister();
     if (!lister) throw new Error('The old ERP is not connected on this server (V1_ERP_FIRESTORE_KEY_PATH is not set), so there is nothing to read.');
-    const r = await checkV1Drift(actor, { today: toBusinessDate() }, { lister });
+    const loyalty = liveLoyaltyReader();
+    const r = await checkV1Drift(actor, { today: toBusinessDate() }, { lister, ...(loyalty ? { ctx: { loyaltyReader: loyalty.reader } } : {}) });
     flash = r.errors.length > 0 ? { error: driftSentence(r) } : { ok: driftSentence(r) };
   } catch (err) {
     flash = { error: actionErrorMessage(err, 'checkDriftAction') };

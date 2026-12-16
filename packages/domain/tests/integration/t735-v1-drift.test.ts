@@ -587,3 +587,18 @@ describe('T-735 S2 L4 the table after migration 0346', () => {
     expect(text).toContain('1815967907084');
   });
 });
+
+describe('T-734/T-735 the sweep hands the loyalty reader through (ctx)', () => {
+  it('v1DriftSweep with a ctx compares members; without one it says no reader is connected and names V1_POS_FIRESTORE_KEY_PATH', async () => {
+    const w = await world();
+    const f: LoyaltyFake = { members: [mem(phoneId())], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    const now = new Date('2026-12-19T18:30:00Z');
+    const none = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'manual', lister: { list: async () => [] } as V1Lister, ctx: {} });
+    expect(none.outcomes[0]!.failures.map((x) => x.reason).join(' ')).toContain('V1_POS_FIRESTORE_KEY_PATH');
+    f.members[0] = mem(f.members[0]!.path.split('/')[1]!, { pointsBalance: 999 });
+    const withCtx = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'manual', lister: { list: async () => [] } as V1Lister, ctx: { loyaltyReader: reader(f) } });
+    expect(withCtx.outcomes[0]!.posted).toBe(1);
+    expect(await orgWideOpen(w)).toHaveLength(1);
+  });
+});
