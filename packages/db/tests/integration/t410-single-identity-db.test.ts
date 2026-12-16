@@ -49,11 +49,12 @@ const ALLOWLIST: readonly string[] = [
   'sessions',
   'attendance_credentials',
   'clock_terminals',
+  'loyalty_members',
 ];
-/** R3 exemptions, mirrored: persons is the target; clock_terminals is a device. */
-const R3_EXEMPT: readonly string[] = ['persons', 'clock_terminals'];
-/** R2 - empty today, mirrored from the unit half. */
-const NOT_IDENTITY: readonly string[] = [];
+/** R3 exemptions, mirrored: persons is the target; clock_terminals is a device; loyalty_members keys persons through the house composite same-org foreign key (T-734), which the single-column check cannot see. */
+const R3_EXEMPT: readonly string[] = ['persons', 'clock_terminals', 'loyalty_members'];
+/** R2 - the decided entries, mirrored from the unit half (T-734: the diner password hash and the sign-in miss counters). */
+const NOT_IDENTITY: readonly string[] = ['loyalty_member_logins', 'loyalty_login_attempts'];
 
 const NAME_PATTERN = /(^|_)(users?|logins?|identit(y|ies)|credentials?|principals?|members?|auth)(_|$)/;
 const IDENTITY_COLUMNS: ReadonlySet<string> = new Set([

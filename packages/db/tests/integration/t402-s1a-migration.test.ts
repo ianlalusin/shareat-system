@@ -316,9 +316,10 @@ describe('S1a invariant 13 / 13a - the copy: every row, labelled, masked, store-
     expect(by('reopen_pin_sign_in')).toMatchObject({ category: 'security', sensitivity: 'high', retention_class: 'r10y' });
   });
 
-  it('the old table is gone and the new parent carries what 0167/0168 gave the old one: two policies, trigger ENABLE ALWAYS everywhere, app SELECT+INSERT only', async () => {
+  it('the old table is gone and the new parent carries what 0167/0168 gave the old one: the two 0167 policies plus the two restrictive shareat_diner ones from 0336, trigger ENABLE ALWAYS everywhere, app SELECT+INSERT only', async () => {
     const pols = await s<{ polname: string }[]>`select polname from pg_policy where polrelid = 'public.audit_log'::regclass order by polname`;
-    expect(pols.map((p) => p.polname)).toEqual(['audit_log_org_append', 'audit_log_org_read']);
+    // 0336 (T-734 S3) adds two RESTRICTIVE policies scoped TO shareat_diner; they never touch the shareat_app grant pinned below.
+    expect(pols.map((p) => p.polname)).toEqual(['audit_log_diner_insert', 'audit_log_diner_own_tx', 'audit_log_org_append', 'audit_log_org_read']);
     const trig = await s<{ relname: string; tgenabled: string }[]>`
       select c.relname, g.tgenabled from pg_trigger g join pg_class c on c.oid = g.tgrelid
       where g.tgname = 'audit_log_append_only' and c.relnamespace = 'public'::regnamespace`;

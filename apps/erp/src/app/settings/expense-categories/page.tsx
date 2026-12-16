@@ -10,6 +10,7 @@ import {
 } from './actions';
 import { categoriesForAdmin, mappableAccounts, subcategoriesForAdmin } from './lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { PendingFieldset } from '@/components/feedback/PendingFieldset';
 import { ACTION_LINK } from '@/components/action-link';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
@@ -227,9 +228,11 @@ export default async function ExpenseCategoriesSettingsPage({
                             <form action={setSubcategoryActiveAction}>
                               <input type="hidden" name="subcategoryId" value={s.id} />
                               <input type="hidden" name="isActive" value={s.isActive ? 'false' : 'true'} />
-                              <button type="submit" className={`${ACTION_LINK} text-muted hover:text-ink`}>
-                                {s.isActive ? 'Retire' : 'Reinstate'}
-                              </button>
+                              <PendingFieldset>
+                                <button type="submit" className={`${ACTION_LINK} text-muted hover:text-ink`}>
+                                  {s.isActive ? 'Retire' : 'Reinstate'}
+                                </button>
+                              </PendingFieldset>
                             </form>
                           </div>
                         ))}
@@ -416,9 +419,11 @@ export default async function ExpenseCategoriesSettingsPage({
                           consequence="It stays on every expense already recorded in it and stops being offered for new ones. You can reinstate it later."
                         />
                       ) : (
-                        <button type="submit" className={`${ACTION_LINK} text-xs text-muted hover:text-ink`}>
-                          Reinstate
-                        </button>
+                        <PendingFieldset>
+                          <button type="submit" className={`${ACTION_LINK} text-xs text-muted hover:text-ink`}>
+                            Reinstate
+                          </button>
+                        </PendingFieldset>
                       )}
                     </form>
                   ),

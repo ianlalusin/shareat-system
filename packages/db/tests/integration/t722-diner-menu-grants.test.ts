@@ -37,11 +37,14 @@ const NARROWED: Record<string, string[]> = {
   menu_package_refills: ['id', 'org_id', 'package_variant_id', 'refill_item_id', 'status'],
 };
 
+/** T-734 (migration 0336) added the loyalty member surface; its grants are pinned exactly in packages/domain/tests/integration/t734-diner-member.test.ts. */
+const T734 = (t: string): boolean => t.startsWith('loyalty_') || t === 'persons' || t === 'person_identities' || t === 'audit_log';
+
 describe('T-722 shareat_diner grants (migration 0328)', () => {
   it('SELECT on exactly the menu catalogue and the package view at table level, nothing more [kills: a wide grant]', async () => {
     const rows = await sql<{ t: string; p: string }[]>`select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' order by 1, 2`;
     const t721 = new Set(['diner_join_codes', 'diner_participants']);
-    const mine = rows.filter((r) => !t721.has(r.t));
+    const mine = rows.filter((r) => !t721.has(r.t) && !T734(r.t));
     expect(mine.map((r) => `${r.t}:${r.p}`)).toEqual([...MENU_TABLES, 'diner_session_package', 'diner_session_pacing', 'diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer'].sort().map((t) => `${t}:SELECT`));
   });
 
@@ -56,8 +59,8 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     expect(cols.every((r) => r.p === 'SELECT')).toBe(true);
     const tables = await sql<{ t: string }[]>`select table_name t from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and table_name in ('menu_sold_out', 'menu_item_photos', 'pos_day_closes', 'stored_files', 'table_session_lines')`;
     expect(tables, 'no table-level grant on these').toEqual([]);
-    const any = await sql<{ t: string }[]>`select distinct table_name t from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and table_name in ('stored_files', 'table_session_lines', 'persons', 'audit_log')`;
-    expect(any, 'nothing at all on stored_files, lines, persons, audit_log').toEqual([]);
+    const any = await sql<{ t: string }[]>`select distinct table_name t from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and table_name in ('stored_files', 'table_session_lines')`;
+    expect(any, 'nothing at all on stored_files, lines (persons and audit_log: T-734, pinned there)').toEqual([]);
   });
 
   it('0333: the ten narrowed catalogue tables are granted by NAMED columns only, never created_by / created_at / updated_at [kills: a table-level grant back]', async () => {
@@ -69,7 +72,7 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     const writes = await sql<{ t: string; p: string }[]>`
       select table_name t, privilege_type p from information_schema.table_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'
       union select table_name, privilege_type from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type <> 'SELECT'`;
-    expect(writes.map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']); // diner_order_requests: T-723 (0330); diner_feedback: T-731 (0331); diner_service_requests: T-733 (0332)
+    expect(writes.filter((r) => !T734(r.t)).map((r) => `${r.t}:${r.p}`).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']); // diner_order_requests: T-723 (0330); diner_feedback: T-731 (0331); diner_service_requests: T-733 (0332)
   });
 
   it('stores.timezone and the three pos_day_closes columns are granted; the business-day hour is a RULE row the role may read (one key) [kills: widened policy]', async () => {
