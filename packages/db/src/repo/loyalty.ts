@@ -149,6 +149,18 @@ export async function dinerSignInOk(tx: Tx, memberId: string): Promise<void> {
   await tx.execute(sql`select loyalty_diner_sign_in_ok(${memberId}::uuid)`);
 }
 
+/** The v1 bcrypt hash of an active member with no v2 password yet (null otherwise). Definer function: the diner is not yet signed in as this member. */
+export async function dinerV1Hash(tx: Tx, memberId: string): Promise<string | null> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_v1_hash(${memberId}::uuid) as h`));
+  return sn(r?.h);
+}
+
+/** Swap the v1 bcrypt hash for the v2 scrypt one and start a new password epoch. Returns the epoch, or null when the v1 hash was no longer the one checked. */
+export async function dinerUpgradeV1(tx: Tx, memberId: string, v1Hash: string, passwordHash: string): Promise<string | null> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_upgrade_v1(${memberId}::uuid, ${v1Hash}, ${passwordHash}) as epoch`));
+  return sn(r?.epoch);
+}
+
 /** Any earn, spend, sign-in or visit resets the 3-year clock. */
 export async function touchActivity(tx: Tx, orgId: string, memberId: string): Promise<void> {
   await tx.execute(sql`update loyalty_members set last_activity_at = now() where org_id = ${orgId} and id = ${memberId}`);

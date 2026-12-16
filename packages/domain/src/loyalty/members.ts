@@ -6,6 +6,7 @@
  * A member is a `person` with a phone identity and a `loyalty_members` row; never a staff role, never a Firebase user (row 273).
  */
 import { createHmac, randomInt } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { authorize, hashPin, verifyPin, type Actor } from '@shareat/auth';
 import { env } from '@shareat/core/env';
 import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
@@ -121,6 +122,23 @@ const DUMMY_HASH = 'scrypt$00000000000000000000000000000000$' + '00'.repeat(64);
  */
 export type SignInResult = (SignedIn & { readonly ok: true }) | { readonly ok: false; readonly sentence: string };
 
+/** Count a miss against the phone and the address, and answer with the one uniform sentence. */
+async function missed(tx: Tx, who: WhoDiner, phoneKey: string, rules: Awaited<ReturnType<typeof readLoyaltyRules>>): Promise<SignInResult> {
+  const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
+  await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
+  await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', who.ipHash, rule);
+  return { ok: false, sentence: S.WRONG };
+}
+
+/** v1's bcrypt check. A malformed stored hash is a miss, never a throw. */
+async function verifyV1Bcrypt(plain: string, hash: string): Promise<boolean> {
+  try {
+    return await bcrypt.compare(plain, hash);
+  } catch {
+    return false;
+  }
+}
+
 export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string; password: string }): Promise<SignInResult> {
   const rules = await readLoyaltyRules(tx, who.orgId);
   const phone = normalizePhone(input.phone);
@@ -136,12 +154,19 @@ export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string
   const pw = typeof input.password === 'string' ? input.password.slice(0, PASSWORD_MAX) : '';
   const member = phone ? await loyaltyRepo.dinerSignInLookup(tx, phone) : undefined;
   const hash = member && member.status === 'active' ? member.passwordHash : null;
+  // A replayed v1 member with no v2 password yet may sign in with the bcrypt hash v1 kept (definer functions of migration 0337); the first good sign-in swaps it for a v2 hash.
+  const v1Hash = member && member.status === 'active' && !hash && member.hasLogin ? await loyaltyRepo.dinerV1Hash(tx, member.memberId) : null;
+  if (member && v1Hash) {
+    const v1Ok = await verifyV1Bcrypt(pw, v1Hash);
+    const epoch = v1Ok ? await loyaltyRepo.dinerUpgradeV1(tx, member.memberId, v1Hash, await hashPin(pw)) : null;
+    if (epoch === null) return missed(tx, who, phoneKey, rules);
+    await loyaltyRepo.clearAttempts(tx, who.orgId, 'phone', phoneKey);
+    await loyaltyRepo.dinerSignInOk(tx, member.memberId);
+    return { ok: true, memberId: member.memberId, name: member.displayName, mustChange: false, needsConsent: !member.consented, epoch };
+  }
   const verified = await verifyPin(pw, hash ?? DUMMY_HASH);
   if (!verified || !member || !hash || member.epoch === null) {
-    const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
-    await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
-    await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', who.ipHash, rule);
-    return { ok: false, sentence: S.WRONG };
+    return missed(tx, who, phoneKey, rules);
   }
   await loyaltyRepo.clearAttempts(tx, who.orgId, 'phone', phoneKey);
   await loyaltyRepo.dinerSignInOk(tx, member.memberId);

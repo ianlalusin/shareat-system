@@ -2010,6 +2010,13 @@
       "when": 1815103907084,
       "tag": "0336_t734_diner_member_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1815190307084,
+      "tag": "0337_t734_diner_v1_bcrypt_signin",
+      "breakpoints": true
     }
   ]
 }
