@@ -4,10 +4,11 @@ import { POS_REFILL_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { requirePageAccess, StoreNotAvailable } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { EditableRecord } from '@/components/forms';
-import { Banner, Button, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
+import { Banner, Field, FlashBanner, FormGrid, Input, Select } from '@/components/ui';
 import { staffStoresFor } from '../../staff/lib';
 import { withOrgPrincipal } from '../lib';
 import { copyRefillRulesAction, saveRefillRulesAction } from './actions';
@@ -97,9 +98,9 @@ export default async function RefillRulesPage({ searchParams }: { searchParams: 
               ))}
             </Select>
           </label>
-          <Button type="submit" variant="secondary">
+          <SubmitButton variant="secondary">
             Copy
-          </Button>
+          </SubmitButton>
         </form>
       )}
     </Page>

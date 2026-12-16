@@ -46,6 +46,22 @@ export function meatWarnings(name: string, p: RefillPacing | undefined, itemId: 
   return out;
 }
 
+/**
+ * T-723: the same three gates as the warnings above, as a WAIT. For a diner they are HARD (a phone cannot override), for staff they stay advisory. Returns how many milliseconds
+ * until the table may ask for this meat, or 0 when it may now. The longest of the three that apply wins (the diner is told once, truthfully).
+ */
+export function refillWaitMs(p: RefillPacing | undefined, itemId: string, timings: RefillTimingsLike, nowMs: number): number {
+  let wait = 0;
+  if (p && p.packageServedAt === null && p.packageAddedAt !== null) {
+    const age = nowMs - Date.parse(p.packageAddedAt);
+    if (age >= 0) wait = Math.max(wait, timings.firstServingMinutes * 60_000 - age);
+  }
+  const m = p?.meats[itemId];
+  if (m?.inKitchenSince) wait = Math.max(wait, timings.kitchenMinutes * 60_000 - (nowMs - Date.parse(m.inKitchenSince)));
+  if (m?.lastServedAt) wait = Math.max(wait, timings.cooldownSeconds * 1000 - (nowMs - Date.parse(m.lastServedAt)));
+  return Math.max(0, wait);
+}
+
 /** One package or refill line of an open table, as the repo reads it. */
 export interface PacingRow {
   sessionId: string;

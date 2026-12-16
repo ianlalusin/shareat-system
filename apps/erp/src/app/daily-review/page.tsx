@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { requirePageAccess } from '../../lib/page-access';
 import { ACTIVE_STORE_COOKIE } from '@/lib/active-store';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Button, DataTable, DialogActions, Field, FlashBanner, FormGrid, Input, type DataColumn } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
@@ -99,9 +100,9 @@ export default async function DailyReviewPage({ searchParams }: { searchParams: 
             <Field label="Why is this fine?" rule={DAILY_REVIEW_ACK_RULES.note}>
               <Input {...nativeAttrs(DAILY_REVIEW_ACK_RULES.note)} />
             </Field>
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Mark seen
-            </Button>
+            </SubmitButton>
           </CheckedForm>
         ),
     },

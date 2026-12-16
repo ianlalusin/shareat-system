@@ -5,8 +5,9 @@ import { getCountSessionDetail, type SheetLine } from '../lib';
 import { advanceCountAction, cancelCountAction, commitCountAction, recordCountAction } from '../actions';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Button, DialogActions, FlashBanner, FormGrid, FormModal, Field, Input, Select } from '@/components/ui';
+import { DialogActions, FlashBanner, FormGrid, FormModal, Field, Input, Select } from '@/components/ui';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { INVENTORY_COUNT_LINE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -62,9 +63,9 @@ function SheetRow({ line, sessionId, editable, typed }: { line: SheetLine; sessi
                 />
               </Field>
               <span className="text-xs text-neutral-500">{line.baseUnit}</span>
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Save
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           ) : (
             <EditableRecord
@@ -225,9 +226,9 @@ export default async function CountSessionPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -240,17 +241,17 @@ export default async function CountSessionPage({
           {canAdvance && (
             <form action={advanceCountAction}>
               <input type="hidden" name="sessionId" value={detail.id} />
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Move to reviewing
-              </Button>
+              </SubmitButton>
             </form>
           )}
           {canCommit && (
             <form action={commitCountAction}>
               <input type="hidden" name="sessionId" value={detail.id} />
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Commit
-              </Button>
+              </SubmitButton>
             </form>
           )}
           {canCommit && (
@@ -261,9 +262,9 @@ export default async function CountSessionPage({
           {canCancel && (
             <form action={cancelCountAction} className="ml-auto">
               <input type="hidden" name="sessionId" value={detail.id} />
-              <Button type="submit" variant="danger" icon={null}>
+              <SubmitButton variant="danger" icon={null}>
                 Cancel count
-              </Button>
+              </SubmitButton>
             </form>
           )}
         </section>

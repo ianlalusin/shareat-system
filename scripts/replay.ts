@@ -9,7 +9,7 @@
  */
 import { config } from 'dotenv';
 import { closeDb } from '@shareat/db';
-import { liveV1ErpDocLister, livePorts, replayRun, wipeReplay } from '@shareat/domain';
+import { DEFAULT_REPLAY_KINDS, liveV1ErpDocLister, livePorts, replayRun, wipeReplay } from '@shareat/domain';
 import { scriptArg } from './lib/args';
 
 config({ path: '.env.local' });
@@ -20,7 +20,7 @@ async function main(): Promise<number> {
   const from = scriptArg('from');
   const to = scriptArg('to');
   const store = scriptArg('store');
-  const kinds = (scriptArg('kinds') ?? 'sales_day').split(',').map((k) => k.trim()).filter((k) => k !== '');
+  const kinds = (scriptArg('kinds') ?? DEFAULT_REPLAY_KINDS.join(',')).split(',').map((k) => k.trim()).filter((k) => k !== '');
   const wipe = process.argv.includes('--wipe');
   if (!orgId || !operatorId || !from || !to) {
     console.error('replay: --org=<id>, --as=<person id>, --from=YYYY-MM-DD and --to=YYYY-MM-DD are all required.');

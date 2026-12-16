@@ -10,9 +10,10 @@ import { withOrgPrincipal } from '../expenses/lib';
 import { recordOrderWastageAction } from './actions';
 import { OrderRefField } from './OrderRefField';
 import { WASTAGE_RECORD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select } from '@/components/ui';
+import { Badge, Banner, DialogActions, FlashBanner, FormGrid, Field, FormModal, Input, LinkRow, RowLink, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Order wastage — Shareat System' };
@@ -178,7 +179,7 @@ export default async function WastagePage({ searchParams }: { searchParams: Prom
             .
           </p>
           <DialogActions>
-            <Button type="submit" variant="primary">Save</Button>
+            <SubmitButton variant="primary">Save</SubmitButton>
           </DialogActions>
         </CheckedForm>
         </FormModal>

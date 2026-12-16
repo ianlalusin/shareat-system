@@ -162,6 +162,8 @@ const EXEMPT: Record<string, string> = {
     'UNWIRED — T-391 S3 item apply is its caller (the master-data load script); there is no screen for the buying unit yet, ' +
     'and the load is the only writer planned.',
   // ---- 1. internal: called by another domain function that is itself wired -------------------
+  writeCharge:
+    'INTERNAL — `addCharge` (pos/charges.ts, the till charge sheet) and `confirmDinerGriller` (diner/service-staff.ts, the POS From phones queue: confirmPhoneGrillerAction) both call it; it is the body of addCharge after the right and context checks, so a griller a diner asked for lands exactly as one a cashier adds (T-733).',
   serveLeftoverLines:
     'INTERNAL — `completeSale` calls it (`pos/sale.ts`, right after the table is marked paid; online and the inbox replay share that path), so a payment clears the table\x27s leftover ' +
     'tickets off the kitchen board (T-671 S4). The till reaches it by taking payment; the kitchen screen has its own Serve tap (`serveLine`).',

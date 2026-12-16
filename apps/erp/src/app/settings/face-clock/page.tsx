@@ -1,8 +1,9 @@
 import { requirePageAccess } from '../../../lib/page-access';
 import { listStores, loadClockModes, loadFaceNotice, loadTrial, percent, weekLabel } from './lib';
 import { publishFaceNoticeAction, setClockModeAction } from './actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, NumTd, Table, Td, Textarea, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, NumTd, Table, Td, Textarea, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ATTENDANCE_FACE_NOTICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -109,9 +110,9 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
             <Field label="Notice text" rule={ATTENDANCE_FACE_NOTICE_RULES.body}>
               <Textarea {...nativeAttrs(ATTENDANCE_FACE_NOTICE_RULES.body)} id="face-notice-body" rows={10} defaultValue={notice?.body ?? ''} className="w-full" />
             </Field>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Publish notice
-            </Button>
+            </SubmitButton>
             <p className="text-xs text-muted">This becomes version {(notice?.version ?? 0) + 1}. Earlier versions are kept.</p>
           </CheckedForm>
         ) : (

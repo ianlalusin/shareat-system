@@ -10,10 +10,11 @@ import {
   peso,
   today,
 } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { CASH_REQUEST_CREATE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions } from '@/components/ui';
+import { Badge, FlashBanner, Field, FormGrid, FormModal, Input, LinkRow, RowLink, Select, statusTone, DialogActions } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Cash requests — Shareat System' };
@@ -112,9 +113,9 @@ export default async function CashRequestsPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Submit request
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>

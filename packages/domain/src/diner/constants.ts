@@ -36,3 +36,7 @@ export const DINER_PURGE_AFTER_HOURS = 24;
 export const DINER_SESSION_COOKIE_MAX_SECONDS = 12 * 60 * 60;
 /** The device cookie: 32 random bytes, kept 180 days so a returning diner keeps their slot. */
 export const DINER_DEVICE_COOKIE_MAX_SECONDS = 180 * 24 * 60 * 60;
+
+/** T-731: the longest a diner's note and name may be (the migration's CHECKs say the same). */
+export const DINER_FEEDBACK_SUGGESTION_MAX = 1000;
+export const DINER_FEEDBACK_NAME_MAX = 80;

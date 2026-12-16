@@ -12,8 +12,10 @@
  * form action, because the reply is shown in the panel and a form action's return value is not); the same server action is the form's `action` for a browser without scripts.
  */
 import Link from 'next/link';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type FormEvent, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ASK_ERP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Banner, Button, Field, Textarea } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { NAV_LINK } from '@/components/action-link';
@@ -97,8 +99,8 @@ export function AskErpLauncher() {
       let reply: AskReply;
       try {
         reply = await askErpAction(data);
-      } catch {
-        reply = { ok: false, error: 'The question could not be sent. Check the connection and try again.' };
+      } catch (err) {
+        reply = { ok: false, error: actionFailureSentence(err) };
       }
       if (reply.ok) {
         setTurns((t) => [...t, { role: 'assistant', content: reply.answer, sources: reply.sources }]);
@@ -282,9 +284,9 @@ export function AskErpLauncher() {
           <span className="text-xs tabular-nums text-muted">
             {count}/{ASK_ERP_RULES.question.max}
           </span>
-          <Button variant="primary" type="submit" icon={null} disabled={pending}>
+          <SubmitButton variant="primary" icon={null} disabled={pending}>
             Ask
-          </Button>
+          </SubmitButton>
         </div>
       </CheckedForm>
     </aside>

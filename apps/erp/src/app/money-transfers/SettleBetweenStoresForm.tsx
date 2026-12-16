@@ -7,7 +7,8 @@
  * `settlementId` is generated when the page renders, so a double click is a replay, not a second settlement.
  */
 import { useState } from 'react';
-import { Button, Input, Select, DialogActions } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Input, Select, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { TRANSFER_SETTLE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { settleBetweenStoresAction } from './actions';
@@ -117,9 +118,9 @@ export function SettleBetweenStoresForm({
       </Field>
 
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Settle
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

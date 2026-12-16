@@ -20,8 +20,9 @@ import {
   today,
 } from './lib';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Banner, Button, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions, NumTd, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions, NumTd, Table, Td, Th } from '@/components/ui';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
@@ -229,9 +230,9 @@ export default async function RecurringExpensesPage({
                                 name="status"
                                 value={t.status === 'active' ? 'paused' : 'active'}
                               />
-                              <Button type="submit" variant="secondary">
+                              <SubmitButton variant="secondary">
                                 {t.status === 'active' ? 'Pause' : 'Resume'}
-                              </Button>
+                              </SubmitButton>
                             </form>
                             {/* ⛔ Offered only while it has never produced anything. Once it has, it
                                 is history and the answer is Pause — deleting it would strand the
@@ -240,9 +241,9 @@ export default async function RecurringExpensesPage({
                               <form action={deleteTemplateAction}>
                                 <input type="hidden" name="storeId" value={storeId} />
                                 <input type="hidden" name="templateId" value={t.id} />
-                                <Button type="submit" variant="danger">
+                                <SubmitButton variant="danger">
                                   Delete template
-                                </Button>
+                                </SubmitButton>
                                 <span className="ml-2 text-xs text-neutral-500">Deletes this template. Nothing was posted.</span>
                               </form>
                             )}
@@ -538,9 +539,9 @@ function TemplateForm({
         </div>
 
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           {submitLabel}
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

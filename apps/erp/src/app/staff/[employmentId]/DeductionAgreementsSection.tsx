@@ -1,8 +1,9 @@
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { PAYROLL_DEDUCTION_AGREEMENT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
-import { Badge, Banner, Button, Field, FormGrid, FormModal, HelpTip, Input, Select } from '@/components/ui';
+import { Badge, Banner, Field, FormGrid, FormModal, HelpTip, Input, Select } from '@/components/ui';
 import { cancelDeductionAgreementAction, recordDeductionAgreementAction } from '../actions';
 import { chargeSourceLabel } from '../deduction-labels';
 import type { DeductionAgreementsView } from '../lib';
@@ -57,7 +58,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
                 <Input {...nativeAttrs(PAYROLL_DEDUCTION_AGREEMENT_RULES.employeeExplanation)} className="w-full" />
               </Field>
               <PhotoUpload name="scan" purpose="staff_deduction_agreement" label="Scan of the signed agreement" storeId={storeId} />
-              <Button type="submit" variant="primary" icon={null}>Record agreement</Button>
+              <SubmitButton variant="primary" icon={null}>Record agreement</SubmitButton>
             </CheckedForm>
           </FormModal>
         )}
@@ -106,7 +107,7 @@ export function DeductionAgreementsSection({ view, employmentId, storeId }: { vi
                         placeholder="Why cancel this agreement?"
                         className="min-w-0 flex-1 basis-48 placeholder:text-neutral-500 dark:placeholder:text-neutral-400"
                       />
-                      <Button type="submit" icon={null}>Cancel agreement</Button>
+                      <SubmitButton variant="secondary" icon={null}>Cancel agreement</SubmitButton>
                     </form>
                   </details>
                 )}

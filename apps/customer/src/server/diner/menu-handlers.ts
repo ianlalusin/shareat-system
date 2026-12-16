@@ -14,9 +14,9 @@ import { COUNTER, STATUS } from './handlers';
  * The same checks as the join (T-721): env missing = 503; no or forged or expired cookie = the "code has ended" sentence (the phone goes back to the join screen); every call re-checks the
  * database (participant not revoked, code version current, table open, app on) inside the domain. A menu is private to one phone: never cached.
  */
-type Route = 'menu' | 'menu-hash' | 'menu-photo';
+type Route = 'menu' | 'menu-hash' | 'menu-photo' | 'requests-send' | 'requests-list' | 'service-send' | 'service-list' | 'bill';
 
-interface Caller {
+export interface Caller {
   readonly cfg: DinerConfig;
   readonly pass: SessionPass;
 }
@@ -25,7 +25,7 @@ function logReply(route: Route, status: number): void {
   logger[status >= 500 ? 'error' : 'info']({ route, status }, 'diner reply');
 }
 
-function caller(req: Request): Caller | Response {
+export function caller(req: Request): Caller | Response {
   const cfg = readDinerConfig();
   if (!cfg) return fail(503, COUNTER);
   if (!clientIp(req)) {
@@ -37,7 +37,7 @@ function caller(req: Request): Caller | Response {
   return { cfg, pass };
 }
 
-async function guarded(route: Route, run: () => Promise<Response>): Promise<Response> {
+export async function guarded(route: Route, run: () => Promise<Response>): Promise<Response> {
   let res: Response;
   try {
     res = await run();
@@ -52,7 +52,7 @@ async function guarded(route: Route, run: () => Promise<Response>): Promise<Resp
   return res;
 }
 
-const argsOf = (c: Caller) => ({ orgId: c.cfg.orgId, sessionId: c.pass.sessionId, participantId: c.pass.participantId, version: c.pass.version });
+export const argsOf = (c: Caller) => ({ orgId: c.cfg.orgId, sessionId: c.pass.sessionId, participantId: c.pass.participantId, version: c.pass.version });
 
 /** The photo's address on the phone (a route of this app, so the cookie rides along); `version` busts the browser cache when the photo changes. */
 export const photoPath = (itemId: string, version: string): string => `/api/diner/menu-photo?item=${itemId}&v=${version}`;

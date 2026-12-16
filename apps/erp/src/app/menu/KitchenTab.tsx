@@ -6,8 +6,9 @@
  *      A row's select saves at once; ticking rows and "Move N items to ..." moves many in one go (bulkKitchenAction).
  * On a phone a row is two lines (name + status, then the controls) and a station row keeps Edit with Retire under ⋯.
  */
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { EditableRecord } from '@/components/forms';
-import { Badge, Button, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem } from '@/components/ui';
+import { Badge, cell, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, MenuRow, RowActions, RowHead, SwitchField, type RowControl, type SheetItem } from '@/components/ui';
 import type { TypedView } from '@/lib/keep-typing';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
@@ -78,9 +79,9 @@ function Stations({ data, typedStations }: { data: OnePageData; typedStations: R
                 </Field>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </form>
           </FormModal>

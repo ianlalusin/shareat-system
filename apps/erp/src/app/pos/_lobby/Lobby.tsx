@@ -10,6 +10,7 @@
  */
 import { standLabel, standShortLabel, standLabelFromShort } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useState } from 'react';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { checkAll, nativeAttrs, POS_LOBBY_WALKIN_RULES } from '@shareat/domain/field-rules';
 import { Badge, Banner, Dialog } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
@@ -98,6 +99,7 @@ export function Lobby() {
     setNotice(null);
     try {
       const r = await run();
+      if (isNavigating(r)) return false;
       if (r.ok) {
         setNotice(done);
         return true;
@@ -105,8 +107,8 @@ export function Lobby() {
       setProblem(r.error);
       setNotice(null);
       return false;
-    } catch {
-      setProblem(LOBBY_NEEDS_INTERNET);
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
       return false;
     } finally {
       setBusyId(null);

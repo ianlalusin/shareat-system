@@ -14,6 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined })
 vi.mock('next/link', () => ({ default: (p: { href: string; children: unknown; [k: string]: unknown }) => h('a', { href: p.href, className: p.className, 'aria-current': p['aria-current'] as string | undefined }, p.children as never) }));
 
 vi.mock('@/lib/page-access', () => ({ requirePageAccess: async () => ({ actor: {}, refusal: null }) }));
+import { SERVER_FAILED_SENTENCE } from '../src/lib/action-failure';
 import DevKitPage from '../src/app/dev/kit/page';
 import { BulkBar, DataTable, EditDialog, InlineCell, PageHeader, RememberStore, StatusBadge, StorePicker, Switch, Tabs } from '../src/components/ui';
 
@@ -345,7 +346,7 @@ describe('T-674 S0 audit fixes', () => {
     await mount(h(EditDialog, { open: true, title: 'Edit', onSave: () => Promise.reject(new Error('boom')), onClose: () => void closes++ }));
     const form = document.querySelector('dialog form')!;
     await act(async () => void form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-    expect(document.querySelector('[data-edit-footer] [role="alert"]')?.textContent).toBe('That did not save. Try again.');
+    expect(document.querySelector('[data-edit-footer] [role="alert"]')?.textContent).toBe(SERVER_FAILED_SENTENCE);
     expect(closes).toBe(0);
   });
   it('EditDialog: a second submit while the first is running is ignored [kills: no double-submit guard]', async () => {

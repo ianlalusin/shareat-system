@@ -105,7 +105,7 @@ describe.each(names)('T-417 apps/%s is a real workspace', (app) => {
       // T-455 S3 (spec S3 row, amends ruling 3 for the lobby only): the customer lobby SERVER lives in
       // apps/customer/src/app/api/lobby/** and build:cap stashes it. Every other route stays forbidden.
       // T-721 diner join (bible row 550): the two diner join-code routes, same exemption shape as the lobby. T-727: + the diner banners route (GET). T-722: + menu, menu/hash, menu-photo (GET). T-734: + member (consent, sign-up, sign-in, sign-out, card, link, code, code/cancel).
-      .filter((f) => !(app === 'customer' && /[\/]app[\/]api[\/](lobby[\/]|diner[\/](join-(code|qr)|banners|menu|menu-photo|member)[\/])/.test(f)));
+      .filter((f) => !(app === 'customer' && /[\/]app[\/]api[\/](lobby[\/]|diner[\/](join-(code|qr)|banners|menu|menu-photo|member|requests|feedback|service|bill)[\/])/.test(f)));
     expect(routeHandlers).toEqual([]);
     expect(read(dir, 'src/app/page.tsx')).toContain('Shareat Customer v2');
   });

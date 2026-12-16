@@ -18,7 +18,7 @@ export const STATUS_TONE: Readonly<Record<string, Tone>> = Object.fromEntries([
   ...group('warning', ['duplicate', 'submitted', 'requested', 'pending', 'waiting', 'needs_review', 'deferred', 'pending_valuation', 'paused', 'disputed', 'quarantined']),
   ...group('success', [
     'approved', 'posted', 'confirmed', 'accepted', 'seated', 'played', 'released', 'received', 'verified', 'computed', 'finalized',
-    'resolved', 'ai_summarised', 'succeeded', 'completed', 'sent', 'active', 'liquidated', 'fully_amortised', 'paid_off', 'final', 'paid', 'applied', 'served',
+    'resolved', 'ai_summarised', 'succeeded', 'completed', 'sent', 'active', 'liquidated', 'fully_amortised', 'paid_off', 'final', 'paid', 'applied', 'served', 'acknowledged',
   ]),
   ...group('progress', ['counting', 'reviewing', 'preparing', 'running', 'in_transit', 'dispatched', 'ready', 'called', 'booked']),
   ...group('danger', ['void', 'voided', 'overdue', 'rejected', 'declined', 'failed', 'ai_failed', 'aborted', 'defaulted', 'written_off', 'suspended', 'no_show']),

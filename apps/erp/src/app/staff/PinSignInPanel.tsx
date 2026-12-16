@@ -1,5 +1,6 @@
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { reopenPinSignInAction } from './actions';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 
 export interface PinSignInPanelStatus {
   stopped: boolean;
@@ -9,9 +10,6 @@ export interface PinSignInPanelStatus {
   missesLast24h: number;
   missesBeforeStop: number;
 }
-
-const BTN =
-  'rounded-md bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200';
 
 /**
  * T-395 S2 - the PIN sign-in panel on /staff. Shown only to someone who holds `enrol_staff` at the
@@ -30,9 +28,9 @@ export function PinSignInPanel({ storeId, status }: { storeId: string; status: P
           </p>
           <form action={reopenPinSignInAction}>
             <input type="hidden" name="storeId" value={storeId} />
-            <button type="submit" className={BTN}>
+            <SubmitButton variant="primary" icon={null}>
               Reopen PIN sign-in
-            </button>
+            </SubmitButton>
           </form>
         </>
       ) : status.paused ? (

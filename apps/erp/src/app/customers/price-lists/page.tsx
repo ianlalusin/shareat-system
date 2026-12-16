@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { requireSession } from '../../../lib/session';
 import { createPriceListAction, setDefaultPriceListAction } from '../actions';
 import { listLists } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { PRICE_LIST_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -54,9 +55,9 @@ export default async function PriceListsPage({
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>

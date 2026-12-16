@@ -1,4 +1,5 @@
 import { CUSTOMER_ADD_RULES, CUSTOMER_RECONCILE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import Link from 'next/link';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
@@ -27,7 +28,7 @@ import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { matchesQuery, readQ } from '@/lib/search';
 import { withFlash } from '@/lib/flash';
-import { Badge, Button, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
+import { Badge, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, type FieldProps, FormModal, DialogActions, Field } from '@/components/ui';
 
 export const metadata = { title: 'Customers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -324,9 +325,9 @@ export default async function CustomersPage({
             </FormSection>
 </FormGrid>
           <DialogActions>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Save
-            </Button>
+            </SubmitButton>
           </DialogActions>
         </CheckedForm>
         </FormModal>

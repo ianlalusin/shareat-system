@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { standShortLabel } from '@shareat/domain/pos/stand-label';
 import { usePos } from '../_shell/pos-context';
 import { OutageBanner } from '../_kitchen/outage-jobs';
@@ -19,12 +20,12 @@ import { addonAccess } from './addons';
 import { ChangeSheet } from './ChangeSheet';
 import { CountSheet } from './CountSheet';
 import { PhoneAddons } from './PhoneAddons';
+import { PhoneRequests } from '../_orders/PhoneRequests';
 import { RefillSheet } from './RefillSheet';
 import { refillTables, seatedFor, type RefillTable, type RefillTableSource } from './tables';
 import type { HeadsSource } from './heads';
 
 const CLOCK_MS = 15_000;
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 // Plain literals: the touch-target census reads them.
 const ACT = 'min-h-12 min-w-12 flex-1 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-3 text-base font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-50';
 const COUNT_CARD = 'min-h-16 w-full rounded-2xl border border-danger bg-danger-soft p-3 text-left text-danger-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:opacity-70';
@@ -69,10 +70,11 @@ export function Refills() {
     setCountProblem(null);
     try {
       const r = await confirmHeadsAction({ storeId, sessionId, headsServer: count });
+      if (isNavigating(r)) return;
       if (!r.ok) setCountProblem(r.error);
       else setOpen(null);
-    } catch {
-      setCountProblem(NO_CONNECTION);
+    } catch (err) {
+      setCountProblem(actionFailureSentence(err, pos.online));
     } finally {
       setBusy(false);
     }
@@ -100,6 +102,7 @@ export function Refills() {
         <p className="text-sm text-muted">Count each new table, then ask for refills. The kitchen sees them at once. Refills carry no price.</p>
       </div>
       {sent ? <p role="status" className="text-sm font-semibold text-success">{sent}</p> : null}
+      {storeId && (pos.held?.has('record_sale') || pos.held?.has('request_pos_refill')) ? <PhoneRequests storeId={storeId} online={pos.online} version={pos.stateVersion} /> : null}
       {rawTables === null ? (
         <p className="text-sm text-muted">Waiting for the open tables…</p>
       ) : rows.length === 0 ? (

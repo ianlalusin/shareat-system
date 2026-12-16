@@ -120,6 +120,8 @@ export const posStores = pgTable(
     maxCashierSessions: integer('max_cashier_sessions').notNull().default(1),
     /** T-727 (migration 0324): the STORE's switch for the diner app. It works at a store only when the org switch (customer.app_enabled) AND this are on AND `mode` is test or live. */
     dinerAppEnabled: boolean('diner_app_enabled').notNull().default(false),
+    /** T-731 (migration 0331): the STORE's Google review link a happy diner is offered after feedback (https only, at most 500 characters); null = none offered. */
+    googleReviewUrl: text('google_review_url'),
     changedBy: personCol('changed_by').notNull(),
     changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -132,6 +134,7 @@ export const posStores = pgTable(
     check('pos_stores_refill_kitchen_check', sql`${t.refillKitchenMinutes} between 1 and 120`),
     check('pos_stores_refill_first_serving_check', sql`${t.refillFirstServingMinutes} between 1 and 120`),
     check('pos_stores_max_cashier_sessions_check', sql`${t.maxCashierSessions} between 1 and 10`),
+    check('pos_stores_google_review_url_check', sql`${t.googleReviewUrl} is null or (${t.googleReviewUrl} ~ '^https://[^[:space:]]+$' and char_length(${t.googleReviewUrl}) <= 500)`),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'pos_stores_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.changedBy], foreignColumns: [persons.orgId, persons.id], name: 'pos_stores_changed_by_same_org_fk' }).onDelete('restrict'),
   ],

@@ -4,9 +4,10 @@ import { defaultsAcrossStores, gridCapabilityGroups, gridDataForStore, parseOpen
 import { JobTable } from './JobTable';
 import { ResetModal } from '../permissions/ResetModal';
 import { jobResetRows } from '../permissions/job-reset';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Button, ConfirmDestructive, Field, FlashBanner, Select } from '@/components/ui';
+import { ConfirmDestructive, Field, FlashBanner, Select } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { ADMIN_COPY_DEFAULTS_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -174,9 +175,9 @@ export default async function AccessDefaultsPage({
                 ))}
               </Select>
             </Field>
-            <Button type="submit" variant="secondary" icon={null}>
+            <SubmitButton variant="secondary" icon={null}>
               Copy to every store
-            </Button>
+            </SubmitButton>
           </form>
         </section>
       )}
@@ -200,9 +201,9 @@ export default async function AccessDefaultsPage({
                 ))}
               </Select>
             </Field>
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Copy
-            </Button>
+            </SubmitButton>
           </CheckedForm>
         </section>
       )}

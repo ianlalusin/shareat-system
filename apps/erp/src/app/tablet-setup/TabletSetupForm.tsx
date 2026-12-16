@@ -7,8 +7,9 @@
  */
 import { useState } from 'react';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Banner, Button, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
+import { Banner, DialogActions, Field, FormGrid, Input, Select } from '@/components/ui';
 import { PendingSalesFence } from '../settings/pos-tablet/PendingSalesFence';
 import { setUpTabletAction } from './actions';
 import { APP_CHECK_LINE, type AppCheck } from './app-check';
@@ -116,9 +117,9 @@ export function TabletSetupForm({ stores, appCheck }: { stores: readonly SetUpSt
         </div>
 
         <DialogActions>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Done
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </PendingSalesFence>
     </CheckedForm>

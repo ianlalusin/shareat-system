@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { newDeviceId } from '../_orders/ids';
 import { ItemsSoFar, ItemsSoFarTotal } from '../_orders/ItemsSoFar';
 import { MenuPicker } from '../_orders/MenuPicker';
@@ -18,7 +19,6 @@ import { usePos } from '../_shell/pos-context';
 import { actingPersonId, addLinesEvent, submitPosEvent } from '../_orders/payloads';
 import { addonLines, addonMenu } from './addons';
 
-const NO_CONNECTION = 'That did not send. Check the internet and try again.';
 // Plain literals: the touch-target census reads them.
 const SEND = 'min-h-16 w-full inline-flex items-center justify-center rounded-full border border-transparent bg-brand px-6 text-base font-semibold text-white hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:bg-surface-border disabled:text-muted disabled:cursor-not-allowed';
 const CLOSE = 'min-h-12 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-5 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
@@ -43,10 +43,11 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
     void addonMenuAction({ storeId }).then(
       (r) => {
         if (stopped) return;
+        if (isNavigating(r)) return;
         if (r.ok) setFetched(r.menu as MenuLike);
         else setProblem(r.error);
       },
-      () => !stopped && setProblem(NO_CONNECTION),
+      (err) => !stopped && setProblem(actionFailureSentence(err)),
     );
     return () => {
       stopped = true;
@@ -70,13 +71,14 @@ export function PhoneAddons({ storeId, sessionId, label, onClose, onSent }: { st
         if (!stored.ok) return setProblem(stored.message);
       } else {
         const r = await addAddonsAction({ storeId, sessionId, lines });
+        if (isNavigating(r)) return;
         if (!r.ok) return setProblem(r.error);
       }
       ids.current = [];
       onSent(`Sent to the kitchen · ${label}`);
       onClose();
-    } catch (e) {
-      setProblem(e instanceof Error && e.message !== '' && !/fetch|network/i.test(e.message) ? e.message : NO_CONNECTION);
+    } catch (err) {
+      setProblem(actionFailureSentence(err, pos?.online));
     } finally {
       setBusy(false);
     }

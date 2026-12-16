@@ -1,6 +1,7 @@
 import { POS_TILL_ADD_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
+import { Badge, DialogActions, Field, FormGrid, FormModal, Input, Select, SwitchField } from '@/components/ui';
 import { createTillAction, linkTillAction, setTillPrinterAction } from './actions';
 import { nextFreeTillNo, type loadTills } from './lib';
 
@@ -26,9 +27,9 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
               </Field>
             </FormGrid>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Add cash register
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>
@@ -63,7 +64,7 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                       </option>
                     ))}
                   </Select>
-                  <Button type="submit" icon={null}>Set tablet</Button>
+                  <SubmitButton variant="secondary" icon={null}>Set tablet</SubmitButton>
                 </form>
               </div>
               <div className="space-y-2 border-t border-surface-border pt-4">
@@ -95,9 +96,9 @@ export function TillsSection({ store, tills, returnTo }: { store: { id: string; 
                     <input type="hidden" name="storeId" value={store.id} />
                     <input type="hidden" name="returnTo" value={returnTo} />
                     <input type="hidden" name="terminalId" value={t.id} />
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save printer
-                    </Button>
+                    </SubmitButton>
                   </form>
                 </div>
               </div>

@@ -12,6 +12,7 @@
 import { useRef, useState } from 'react';
 import { money } from '@shareat/core/money';
 import { Banner, Dialog } from '@/components/ui';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { formatXSlip, printAmount, type PrintLayout } from '@/lib/pos-print';
 import type { PrintResult } from '@/lib/pos-print/adapter';
 import { Keypad } from '../_shell/Keypad';
@@ -144,8 +145,8 @@ export function TillPanel({ reading, history, online, isManager, layout, store, 
         setPin('');
         setField('pin');
       }
-    } catch {
-      setProblem('The day could not be closed. Check the internet and try again.');
+    } catch (err) {
+      setProblem(actionFailureSentence(err, online));
       setPin('');
     } finally {
       setBusy(false);

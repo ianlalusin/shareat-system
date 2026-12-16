@@ -5,6 +5,7 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { authorize, heldCapabilities, can } from '@shareat/auth';
 import { canReadFiles } from '@shareat/domain';
 import { photoKinds } from '../../../lib/photo-link';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoThumb } from '@/components/upload/PhotoThumb';
 import { ACTION_LINK, NAV_LINK } from '@/components/action-link';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
@@ -45,7 +46,7 @@ import { EditableRecord } from '@/components/forms';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { CUSTOMER_PRICE_LIST } from '../typed-forms';
-import { Badge, Button, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, FormModal, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, FlashBanner, Input, LinkRow, NumTd, RowAction, RowLink, FormModal, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   CHARGE_VOID_RULES,
@@ -292,7 +293,7 @@ export default async function CustomerDetailPage({
               <form action={setCustomerRetiredAction}>
                 <input type="hidden" name="customerId" value={customerId} />
                 <input type="hidden" name="reactivate" value="1" />
-                <Button type="submit" icon={null}>Reactivate</Button>
+                <SubmitButton variant="secondary" icon={null}>Reactivate</SubmitButton>
               </form>
             </>
           ) : (

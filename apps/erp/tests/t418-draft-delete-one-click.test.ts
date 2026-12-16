@@ -42,7 +42,7 @@ describe.each(pages)('T-418 case 10: $file - $label is one click', ({ file, acti
   });
 
   it('its delete control is a plain submit <Button variant="danger"> carrying the label', () => {
-    const buttons = [...(form ?? '').matchAll(/<Button\b[^>]*>[\s\S]*?<\/Button>/g)].map((m) => m[0]);
+    const buttons = [...(form ?? '').matchAll(/<(?:Submit)?Button\b[^>]*>[\s\S]*?<\/(?:Submit)?Button>/g)].map((m) => m[0]);
     const mine = buttons.find((b) => b.includes(label));
     expect(mine, `a <Button> labelled "${label}" inside the form`).toBeDefined();
     expect(mine!, 'danger variant').toMatch(/variant="danger"/);

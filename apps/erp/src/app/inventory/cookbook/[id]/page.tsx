@@ -2,8 +2,9 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { convertUnit, quantity } from '@shareat/domain';
 import { requirePageAccess } from '../../../../lib/page-access';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Banner, Button, ConfirmDestructive, FlashBanner } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, FlashBanner } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { editRecipeAction, restoreRecipeAction, retireRecipeAction } from '../../production/recipes/actions';
 import { COOKBOOK_PATH, RECIPES_PATH, canManageRecipes, fmtQty, recipeDetail, recipeItemOptions, type RecipeItemOption } from '../../production/recipes/lib';
@@ -81,9 +82,9 @@ export default async function CookbookRecipePage({
           <form action={editRecipeAction} className="space-y-4">
             <input type="hidden" name="recipeId" value={recipe.id} />
             <CookbookFields items={items} name={recipe.name} portions={portions} method={recipe.method ?? ''} lines={formLines} blankRows={SPARE_ROWS} />
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Save recipe
-            </Button>
+            </SubmitButton>
           </form>
           <StatusForm recipeId={recipe.id} recipeName={recipe.name} retired={retired} />
         </>
@@ -130,9 +131,9 @@ function StatusForm({ recipeId, recipeName, retired }: { recipeId: string; recip
     <form action={restoreRecipeAction}>
       <input type="hidden" name="recipeId" value={recipeId} />
       <input type="hidden" name="purpose" value="kitchen" />
-      <Button type="submit" variant="secondary">
+      <SubmitButton variant="secondary">
         Restore recipe
-      </Button>
+      </SubmitButton>
     </form>
   ) : (
     <form action={retireRecipeAction}>

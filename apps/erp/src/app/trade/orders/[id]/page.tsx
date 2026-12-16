@@ -5,6 +5,7 @@ import { add, compare, money, ZERO } from '@shareat/core/money';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { dispatchOrderAction, postFranchiseCreditAction, receiveOrderAction, setBirInvoiceNoAction, voidOrderAction } from '../actions';
 import { canSeeCreditLimit, creditPreview, orderDetail, peso, storeMoneyAccounts, today } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { NAV_LINK } from '@/components/action-link';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CheckedForm, EditableRecord } from '@/components/forms';
@@ -136,9 +137,9 @@ export default async function TradeOrderPage({
           <span>
             {detail.interEntity.buyerName} received less than was billed: {peso(detail.interEntity.creditDue)} is still to be credited.
           </span>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Post credit note
-          </Button>
+          </SubmitButton>
         </form>
       )}
 
@@ -185,9 +186,9 @@ export default async function TradeOrderPage({
                 <Input name="creditOverrideReason" placeholder="say why, on the record" className="w-full" />
               </label>
             )}
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Dispatch
-            </Button>
+            </SubmitButton>
           </CheckedForm>
         )}
         {canReceive && (

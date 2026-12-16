@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { TABLET_SETUP_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Badge, Button, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, SwitchField } from '@/components/ui';
+import { Badge, ConfirmDestructive, DialogActions, Field, FormModal, Input, Select, SwitchField } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { setTillPrinterAction } from '../../admin/pos-tablets/actions';
 import { TillsSection } from '../../admin/pos-tablets/TillsSection';
@@ -42,9 +43,9 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
               <Input {...nativeAttrs(TABLET_SETUP_RULES.label)} defaultValue={t.label} autoComplete="off" />
             </Field>
             <DialogActions>
-              <Button type="submit" variant="primary">
+              <SubmitButton variant="primary">
                 Save
-              </Button>
+              </SubmitButton>
             </DialogActions>
           </CheckedForm>
         </FormModal>
@@ -56,9 +57,9 @@ function TabletRow({ t, storeId }: { t: TabletRowView; storeId: string }) {
               <input type="hidden" name="terminalId" value={t.register.terminalId} />
               <PaperFields paperMm={t.register.paperMm} copies={t.register.copies} autoPrint={t.register.autoPrint} />
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </form>
           </FormModal>
@@ -149,9 +150,9 @@ export function StoreCard({ view, canClearLock, viewerId }: { view: StoreTablets
                     ))}
                   </Select>
                 </label>
-                <Button type="submit" variant="secondary" className={BTN}>
+                <SubmitButton variant="secondary" className={BTN}>
                   Save
-                </Button>
+                </SubmitButton>
               </form>
             ) : (
               <p>Cashier tablets signed in at once: {cashierLimit}</p>

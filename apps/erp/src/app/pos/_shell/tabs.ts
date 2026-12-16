@@ -2,7 +2,7 @@
 import { navHrefAllowed } from '@/lib/route-capability';
 import type { PosStateBody } from './pos-state';
 
-export type PosTabKey = 'orders' | 'lobby' | 'kitchen' | 'refills' | 'reservations' | 'receipts' | 'till';
+export type PosTabKey = 'orders' | 'lobby' | 'kitchen' | 'refills' | 'reservations' | 'receipts' | 'till' | 'feedback';
 export interface PosTab {
   key: PosTabKey;
   label: string;
@@ -17,6 +17,7 @@ const TABS: readonly PosTab[] = [
   { key: 'reservations', label: 'Reservations', href: '/pos/reservations' },
   { key: 'receipts', label: 'Receipts', href: '/pos/receipts' },
   { key: 'till', label: 'Till', href: '/pos/till' },
+  { key: 'feedback', label: 'Feedback', href: '/pos/feedback' }, // T-731: manage_diner_feedback (a manager)
 ];
 
 /** One declaration: the tab is shown exactly when the page behind it would let the person in (ROUTE_CAPABILITY). */
@@ -25,7 +26,8 @@ export function visibleTabs(held: ReadonlySet<string>): PosTab[] {
 }
 
 /** null when the person may not read that list (the server sends null) or nothing has arrived yet. T-644: the Lobby count is the polled waiting line (`lobbyWaiting`), not a state-poll list. */
-export function tabCount(key: PosTabKey, body: PosStateBody | null, lobbyWaiting?: number | null): number | null {
+export function tabCount(key: PosTabKey, body: PosStateBody | null, lobbyWaiting?: number | null, feedbackWaiting?: number | null): number | null {
+  if (key === 'feedback') return feedbackWaiting ?? null; // T-731: the unacknowledged low-star alerts
   if (key === 'lobby') return lobbyWaiting ?? null;
   // T-681 L7: the Server page shows no kitchen tickets, so its badge counts the tables still waiting to be counted (v1's "Pending Verification"); null when the person may not read the tables.
   if (key === 'refills') {
