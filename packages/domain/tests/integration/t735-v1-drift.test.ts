@@ -259,7 +259,7 @@ describe('T-735 D4b audit conditions: the flag comes off, reads are raw, each ki
     const w = await world();
     const docs = await replayedWeek(w);
     const lister: V1Lister = { list: async () => docs };
-    const keepsOne: ReplayKind = { ...REPLAY_KINDS['sales_day']!, listV1: async (l, s, f, t) => (await l.list(`stores/${s.v1StoreId}/salesDays`, f, t)).slice(0, 1) };
+    const keepsOne: ReplayKind = { ...(REPLAY_KINDS['sales_day'] as ReplayKind), listV1: async (l, s, f, t) => (await l.list(`stores/${s.v1StoreId}/salesDays`, f, t)).slice(0, 1) };
     const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister, kinds: { sales_day: keepsOne } });
     expect(r.reads).toBe(5);
   });
@@ -273,8 +273,8 @@ describe('T-735 D4b audit conditions: the flag comes off, reads are raw, each ki
       values (${w.orgId}, ${w.runId}, 'other', ${w.storeId}, '2026-12-15', ${mk('2026-12-15').path}, ${v1ContentHash(mk('2026-12-15').data)}, 'refused', 'x')`;
     const all = [mk('2026-12-08'), mk('2026-12-15'), mk('2026-12-16')];
     const lister: V1Lister = { list: async (p, from, to) => all.filter((d) => p.endsWith('/other') && d.path.slice(-10) >= from && d.path.slice(-10) <= to) };
-    const other: ReplayKind = { ...REPLAY_KINDS['sales_day']!, kind: 'other', listV1: (l, s, f, t) => l.list(`stores/${s.v1StoreId}/other`, f, t), v1BusinessDate: (d) => d.path.slice(-10) };
-    const sales: ReplayKind = { ...REPLAY_KINDS['sales_day']!, listV1: async () => [] };
+    const other: ReplayKind = { ...(REPLAY_KINDS['sales_day'] as ReplayKind), kind: 'other', listV1: (l, s, f, t) => l.list(`stores/${s.v1StoreId}/other`, f, t), v1BusinessDate: (d) => d.path.slice(-10) };
+    const sales: ReplayKind = { ...(REPLAY_KINDS['sales_day'] as ReplayKind), listV1: async () => [] };
     const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister, kinds: { sales_day: sales, other } });
     const added = (await openOnly(w)).filter((f) => f.change === 'added');
     expect(added.map((f) => f.v1_path.slice(-10))).toEqual(['2026-12-16']);

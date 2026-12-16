@@ -403,6 +403,7 @@ export * as dinerOrdersRepo from './repo/diner-orders';
 export * as dinerServiceRepo from './repo/diner-service';
 // T-734 - loyalty (members, rewards, the points ledger, held codes): the only place its SQL is written.
 export * as loyaltyRepo from './repo/loyalty';
+export * as loyaltyReplayRepo from './repo/loyalty-replay';
 // T-398 S6 - the franchisor's view of a franchisee (sales, stock), its access log and break-glass logging: the only place its SQL is written.
 export * as franchiseRepo from './repo/franchise';
 // T-693 - a licensee company: agreement, dated rate, monthly fee draft and the two SECURITY DEFINER readers.

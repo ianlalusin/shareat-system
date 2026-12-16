@@ -12,7 +12,13 @@ import type { ImportFetchers } from '../sales-days/import';
 import type { V1ErpDoc, V1ErpDocLister } from '../pos/v1-erp-feed';
 import type { V1PhotoReader } from './photo';
 
-export type V1Doc = V1ErpDoc;
+/**
+ * A v1 document. subject is for the org-wide loyalty kinds only: the member's PHONE, kept in memory so a record can be landed, while path (what the link stores) carries a keyed hash of it
+ * (ruling 15). It is never part of the content hash, a link, a log line or a match row.
+ */
+export interface V1Doc extends V1ErpDoc {
+  readonly subject?: string;
+}
 export type V1Lister = V1ErpDocLister;
 
 /** A v2 store the replay may read, with the v1 store it answers to. */
@@ -43,7 +49,30 @@ export interface ReplayContext {
   readonly fetchers?: ImportFetchers;
   /** T-732: reads the v1 proof photos (read-only; injected, never the live Storage in a test). Absent = every invoice lands without a photo and says so. */
   readonly photos?: V1PhotoReader;
+  /** T-734 S5: the v1 loyalty reader (INJECTED: a test hands in documents; nothing here touches Firestore). Absent = the loyalty kinds refuse to run, with one plain sentence. */
+  readonly loyaltyReader?: LoyaltyV1Reader;
 }
+
+/** T-734 S5: read-only access to the v1 loyalty collections (project shareat-hub-v2). Every method only reads. */
+export interface LoyaltyV1Reader {
+  /** loyaltyRewards/* */
+  rewards(): Promise<V1ErpDoc[]>;
+  /** customers/{phone}: the doc id is the phone. */
+  members(): Promise<V1ErpDoc[]>;
+  /** legacyLoyaltyCustomers/* */
+  legacyMembers(): Promise<V1ErpDoc[]>;
+  /** `customers/{phone}/secrets/auth` of one member (read-only; holds `passwordHash`); null when the member has none. */
+  secretOf(phone: string): Promise<V1ErpDoc | null>;
+  /** `customers/{phone}/pointsLedger/*` of one member. */
+  ledgerOf(phone: string): Promise<V1ErpDoc[]>;
+  /** loyaltyRedemptions/* */
+  redemptions(): Promise<V1ErpDoc[]>;
+  /** loyaltyLogs* (the log collections). */
+  logs(): Promise<V1ErpDoc[]>;
+}
+
+/** What a record's amount means. A match compares php to the centavo and points as whole numbers (T-734 S5). */
+export type ReplayUnit = 'php' | 'points';
 
 export interface WipeBlocked {
   readonly blocked: string;
@@ -51,6 +80,8 @@ export interface WipeBlocked {
 
 export interface ReplayKind {
   readonly kind: string;
+  /** Default 'php'. */
+  readonly unit?: ReplayUnit;
   /** Plain label for the page. */
   readonly label: string;
   /** Lower first. A wipe runs the highest first, so a record is removed before what it depends on. */
@@ -81,3 +112,35 @@ export interface ReplayCounts {
 }
 
 export const emptyCounts = (): ReplayCounts => ({ seen: 0, landed: 0, refused: 0, alreadyLanded: 0, changedInV1: 0, wiped: 0, errors: 0, errorNotes: [] });
+
+/**
+ * T-734 S5 - an ORG-WIDE kind: not cut by a store or a date (loyalty belongs to the organisation; a store's "Last day on v1" does not apply). The harness runs it once per command, its links carry no store
+ * and no business date, and its match is ONE row. mutable (ruling 13): a landed record whose v1 document changed is UPDATED through update (a member's balance difference is a correcting ledger
+ * row), not red.
+ */
+export interface OrgReplayKind {
+  readonly kind: string;
+  readonly label: string;
+  readonly order: number;
+  readonly scope: 'org';
+  readonly unit: ReplayUnit;
+  readonly mutable: boolean;
+  /** The v1 documents, read-only; path is the link's hashed path and subject the phone, when there is one. */
+  listOrg(ctx: ReplayContext, orgId: string): Promise<V1Doc[]>;
+  /** The record's points (or pesos) in v1 as a two-decimal figure, or null when it has none. */
+  v1Amount(doc: V1Doc): Money | null;
+  /** meta.linkId is the id the link will have; rows the kind makes carry it. */
+  land(tx: Tx, actor: Actor, doc: V1Doc, ctx: ReplayContext, meta: { readonly linkId: string }): Promise<Landed | Refused>;
+  /** A landed record whose v1 document changed (mutable kinds only). */
+  update?(tx: Tx, actor: Actor, doc: V1Doc, link: V1ReplayLinkRow, ctx: ReplayContext): Promise<'updated' | Refused>;
+  /** After the kind's records: a step that needs them all (a member's balance against v1). Each unit of work runs in its own transaction (inTx). */
+  settle?(run: { readonly orgId: string; readonly actor: Actor; readonly ctx: ReplayContext; inTx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> }): Promise<{ readonly settled: number; readonly notes: readonly string[] }>;
+  /** What v2 holds for the match: records the replay landed, their points, and (members) how many correcting v1_sync rows it had to add. */
+  v2Org(tx: Tx, orgId: string): Promise<{ count: number; amount: string; synced: number }>;
+  /** Asked ONCE before a wipe starts: a plain sentence when this kind must not be wiped at all right now (v2 holds records of its own), else null. */
+  wipeGuard?(tx: Tx, orgId: string): Promise<string | null>;
+  wipe(tx: Tx, actor: Actor, link: V1ReplayLinkRow, runId: string): Promise<'wiped' | WipeBlocked>;
+}
+
+export type AnyReplayKind = ReplayKind | OrgReplayKind;
+export const isOrgKind = (k: AnyReplayKind): k is OrgReplayKind => (k as OrgReplayKind).scope === 'org';

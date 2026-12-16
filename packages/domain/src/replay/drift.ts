@@ -31,7 +31,7 @@ import { loadRuleBook } from '../business-rules/rules';
 import { CHANGED_IN_V1 } from './constants';
 import { REPLAY_KINDS } from './kinds';
 import { v1ContentHash } from './run';
-import type { ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
+import { isOrgKind, type AnyReplayKind, type ReplayKind, type ReplayStore, type V1Doc, type V1Lister } from './types';
 
 /** A store is still checked this many days after its "Last day on v1", to catch late edits to its final week. */
 export const DRIFT_TAIL_DAYS = 7;
@@ -41,7 +41,7 @@ export const DRIFT_AGREE_AGAIN = 'v1 and the replay agree again';
 export interface DriftDeps {
   readonly lister: V1Lister;
   /** The replay kinds; absent = the real registry. A test passes its own. */
-  readonly kinds?: Readonly<Record<string, ReplayKind>>;
+  readonly kinds?: Readonly<Record<string, AnyReplayKind>>;
 }
 
 export interface DriftInput {
@@ -139,7 +139,8 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
     storesDone += 1;
     for (const { kindName, from } of todo) {
       const kind = kinds[kindName];
-      if (!kind) continue;
+      // Org-wide kinds (loyalty) have no store or date; the footprint never lists them, so they are not drift-checked here.
+      if (!kind || isOrgKind(kind)) continue;
       let docs: V1Doc[];
       try {
         docs = await kind.listV1(lister, store, from, to);
