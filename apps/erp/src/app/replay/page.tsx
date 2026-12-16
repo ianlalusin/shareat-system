@@ -180,9 +180,9 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
         <form action={setVerifyOldBillsAction}>
           {hidden}
           <input type="hidden" name="on" value={verifyOldBills ? 'off' : 'on'} />
-          <Button type="submit" variant="secondary" icon={null}>
+          <SubmitButton variant="secondary" icon={null}>
             {verifyOldBills ? 'Turn off' : 'Turn on'}
-          </Button>
+          </SubmitButton>
         </form>
       </section>
 
