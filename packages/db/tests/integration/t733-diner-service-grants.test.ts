@@ -84,7 +84,7 @@ describe('T-733 the diner views and rules', () => {
       expect(d!.d, view).toContain('app_current_org()');
       expect(d!.d, view).toContain('app.diner_participant');
     }
-    for (const view of ['diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer']) {
+    for (const view of [...VIEWS, 'diner_bill_loyalty']) {
       const [d] = await sql<{ d: string }[]>`select pg_get_viewdef(${view}::regclass) d`;
       expect(d!.d, `${view} requires a live participant`).toContain('revoked_at IS NULL');
     }

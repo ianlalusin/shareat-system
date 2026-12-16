@@ -164,6 +164,22 @@ export async function billCharges(tx: Tx, orgId: string, sessionId: string): Pro
   ).map((r) => ({ id: String(r.id), name: String(r.name), unitAmount: String(r.unit_amount), qty: Number(r.qty), status: String(r.status) }));
 }
 
+export interface BillLoyaltyRow {
+  readonly id: string;
+  readonly name: string;
+  readonly pointsCost: number;
+  readonly kind: 'fixed' | 'percent';
+  readonly value: string;
+}
+/** T-734 (migration 0337): the loyalty codes applied to this phone's own table, as the till prices them (kind and value), plus the name to show. */
+export async function billLoyalty(tx: Tx, orgId: string, sessionId: string): Promise<BillLoyaltyRow[]> {
+  return rowsOf(
+    await tx.execute(sql`
+      select id, reward_name, points_cost, reward_kind, reward_value::text as reward_value
+        from diner_bill_loyalty where org_id = ${orgId} and session_id = ${sessionId} order by id`),
+  ).map((r) => ({ id: String(r.id), name: String(r.reward_name), pointsCost: Number(r.points_cost), kind: r.reward_kind as 'fixed' | 'percent', value: String(r.reward_value) }));
+}
+
 /** Units asked and served of each of this phone's CONFIRMED order requests (a request with no written line has no entry). */
 export async function requestProgress(tx: Tx, orgId: string, participantId: string): Promise<Map<string, { unitsTotal: number; unitsServed: number }>> {
   const rows = rowsOf(await tx.execute(sql`select request_id, units_total, units_served from diner_request_progress where org_id = ${orgId} and participant_id = ${participantId}`));

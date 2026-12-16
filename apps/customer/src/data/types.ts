@@ -113,6 +113,8 @@ export interface Bill {
   isEstimate: true;
   /** T-733 (live bill, the till's figures): discounts already applied, store charges (an extra griller), VAT inside the total, and what the table pays. Absent in the sample app. */
   discountTotal?: Money;
+  /** T-734: loyalty rewards taken off the table's bill after the discounts (already inside the total). */
+  loyalty?: { name: string; amount: Money }[];
   charges?: { name: string; qty: number; amount: Money }[];
   chargeTotal?: Money;
   vatAmount?: Money;

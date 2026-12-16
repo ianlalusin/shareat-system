@@ -13,12 +13,14 @@ const url = process.env.TEST_DATABASE_URL;
 if (!url) throw new Error('TEST_DATABASE_URL is not set. See .env.example.');
 if (!isTestDatabaseUrl(url)) throw new Error(`Refusing to run against ${redactDbUrl(url)} - the database name must contain "_test".`);
 
-import { RefusalError, withDinerMemberPrincipal, type Tx } from '@shareat/db';
+import { RefusalError, withDinerMemberPrincipal, withDinerPrincipal, type Tx } from '@shareat/db';
 import {
   addLines, adjustPoints, applyLoyaltyCodeToBill, createRedemptionCode, linkCardByDiner, linkLoyaltyCard, openStand, readLoyaltyBill, recordRefund, removeLoyaltyCardFromBill, removeLoyaltyRewardFromBill,
   saveLoyaltyReward, setLoyaltyStoreSwitch, signUpMember, verifySalesDay, voidUnpaidSession, LOYALTY_SENTENCES as S,
 } from '../../src';
 import { effectiveNets } from '../../src/pos/refund';
+import { issueDinerJoinCode, joinTableByCode, loadDinerBill } from '../../src/diner';
+import { getSessionBill } from '../../src/pos';
 import { D1, RATES, actorOf, asOrg, close, closeAll, journalLines, manila, pinOf, salesDaysOf, sell, sql, uuid, world, type World } from './_fixtures/t531-day-close';
 
 afterAll(closeAll);
@@ -236,6 +238,32 @@ describe('T-734 S4 - the bill: remove the line, void, and the till reads', () =>
     expect(await sentenceOf(applyOnBill(l, sessionId, c.code))).toBe(S.RELEASED);
     // a diner-linked card is the member's own: the cashier cannot take it off
     expect(await sentenceOf(asOrg(l.f.orgId, (tx) => removeLoyaltyCardFromBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId }, deps)))).toMatch(/linked this card in the app/);
+  });
+
+  it('T-733 phone bill: a reward on the table shows as its own line, and the phone total equals the till total [kills: a phone bill that ignores the reward]', async () => {
+    const l = await loyal();
+    await sql`insert into business_rule_values (org_id, key, value, effective_from, reason) values (${l.f.orgId}, 'customer.app_enabled', '1', '2000-01-01', 'test')`;
+    await sql`update pos_stores set diner_app_enabled = true where org_id = ${l.f.orgId} and store_id = ${l.f.storeId}`;
+    const memberId = await member(l, 100);
+    const sessionId = uuid();
+    const stand = await l.f.stand();
+    await asOrg(l.f.orgId, (tx) => openStand(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, sessionId, mode: 'dine_in', standId: stand.id, headsCashier: 2, openedAtDevice: AT.toISOString() }));
+    await asOrg(l.f.orgId, (tx) => addLines(tx, l.f.counter, { storeId: l.f.storeId, pairingId: l.f.pairingId, sessionId, lines: [{ lineId: uuid(), menuItemId: l.f.menu.pork.itemId, variantId: l.f.menu.pork.variantId, qty: 4, addedAtDevice: AT.toISOString() }] } as never));
+    const issued = await asOrg(l.f.orgId, (tx) => issueDinerJoinCode(tx, l.f.counter, { storeId: l.f.storeId, sessionId, pairingId: null }, { secret: 'x'.repeat(40), baseUrl: 'https://diner.example.test' }));
+    const seat = await withDinerPrincipal(l.f.orgId, (tx) => joinTableByCode(tx, { orgId: l.f.orgId, deviceHash: 'phone-a', ipHash: 'ip' }, issued.code));
+    const phone = () => withDinerPrincipal(l.f.orgId, (tx) => loadDinerBill(tx, { orgId: l.f.orgId, sessionId, participantId: seat.participantId, version: seat.version }));
+    const before = await phone();
+    expect(before.loyalty).toEqual([]);
+    await dinerLink(l, memberId, sessionId);
+    const c = await makeCode(l, memberId, sessionId);
+    await applyOnBill(l, sessionId, c.code);
+    const till = await asOrg(l.f.orgId, (tx) => getSessionBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId }, deps));
+    const after = await phone();
+    expect(after.loyalty).toEqual([{ name: '50 pesos off', amount: '50.00' }]);
+    expect(after.total).toBe(String(till.pricing.total));
+    expect(after.amountDue).toBe(String(till.pricing.amountDue));
+    expect(Number(before.total) - Number(after.total), 'the reward comes off the total').toBe(50);
+    expect(after.discountTotal, 'a reward is not a line discount').toBe(before.discountTotal);
   });
 
   it('voiding an UNPAID bill releases the applied code and the held points and detaches the card; nothing was spent [kills: a voided bill that keeps the points held]', async () => {

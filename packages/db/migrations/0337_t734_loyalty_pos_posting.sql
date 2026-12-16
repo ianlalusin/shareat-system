@@ -253,3 +253,19 @@ BEGIN
 	ORDER BY d."business_date", st."name";
 END;
 $$;
+--> statement-breakpoint
+-- T-734 S4 follow-up: the diner's phone bill shows the loyalty reward. A VIEW of the codes applied (and not yet paid) to the diner's OWN table, in the shape of 0332's bill views: the org filter, the diner's
+-- own live participant, nothing but what priceSession reads (kind, value) and the name to show. The role gets no grant on loyalty_redemptions (which also holds the code text).
+CREATE VIEW "diner_bill_loyalty" AS
+	SELECT r."org_id", r."store_id", r."session_id", r."id", r."reward_name", r."points_cost", r."reward_kind", r."reward_value"
+	  FROM "loyalty_redemptions" r
+	  JOIN "diner_participants" p ON p."store_id" = r."store_id" AND p."session_id" = r."session_id"
+	 WHERE r."org_id" = app_current_org() AND r."status" = 'applied' AND p."id"::text = current_setting('app.diner_participant', true) AND p."revoked_at" IS NULL;
+--> statement-breakpoint
+GRANT SELECT ON "diner_bill_loyalty" TO "shareat_diner";
+--> statement-breakpoint
+-- The diner role's rule policy, restored to the union. 0336 re-created brv_diner_customer_only from 0328's list and so dropped the three keys 0332 added (tax.vat_percent, pos.senior_pwd_discount_percent,
+-- pos.refill_side_max): the phone's bill could no longer read the rates the till prices with. customer.%, the day-start hour, 0332's three keys and 0336's loyalty.% together.
+DROP POLICY brv_diner_customer_only ON business_rule_values;
+--> statement-breakpoint
+CREATE POLICY brv_diner_customer_only ON business_rule_values AS RESTRICTIVE FOR SELECT TO shareat_diner USING (key LIKE 'customer.%' OR key LIKE 'loyalty.%' OR key IN ('pos.business_day_start_hour', 'pos.refill_side_max', 'tax.vat_percent', 'pos.senior_pwd_discount_percent'));
