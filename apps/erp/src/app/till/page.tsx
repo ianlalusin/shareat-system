@@ -283,7 +283,7 @@ function ClosedShift({
           </label>
           <Input name="note" placeholder="Note (optional)" className="w-full" />
           </FormGrid>
-          <SubmitButton variant="secondary">Charge to this person</SubmitButton>
+          <SubmitButton variant="secondary" title="Charge to this person" aria-label="Charge to this person">Charge</SubmitButton>
         </form>
       ))}
     </div>

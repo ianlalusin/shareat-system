@@ -177,9 +177,7 @@ export default async function WastageDetailPage({
             <form action={disputeOrderWastageAction} className="mt-4">
               <input type="hidden" name="id" value={row.id} />
               <input type="hidden" name="storeId" value={row.storeId} />
-              <SubmitButton variant="secondary">
-                Dispute — flag for review, does not stop the 15-day clock
-              </SubmitButton>
+              <SubmitButton variant="secondary" title="Dispute — flag for review, does not stop the 15-day clock" aria-label="Dispute — flag for review, does not stop the 15-day clock">Dispute</SubmitButton>
             </form>
           )}
         </section>
@@ -198,6 +196,7 @@ export default async function WastageDetailPage({
               <ConfirmDestructive
                 tier="admin-pin"
                 label="Reverse auto charge"
+                shortLabel="Reverse"
                 consequence="Reverses this auto-charge so it can be resolved again. An administrator must approve with their own PIN."
               />
             </CheckedForm>

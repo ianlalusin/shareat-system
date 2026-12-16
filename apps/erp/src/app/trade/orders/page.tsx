@@ -84,7 +84,7 @@ export default async function TradeOrdersPage({ searchParams }: { searchParams: 
 
       <div className="flex justify-end">
         <FormModal
-          trigger="+ New trade order"
+          trigger="+ Trade order" triggerLabel="New trade order"
           title="New trade order"
           description={<>Saved as a <strong>draft</strong> — nothing posts until it is dispatched from the order&rsquo;s page. A wholesale line needs an item the selling store sells wholesale (set on the item&rsquo;s page); an internal transfer needs no such flag.</>}
           size="lg"

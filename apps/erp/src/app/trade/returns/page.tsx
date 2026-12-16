@@ -251,6 +251,7 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                       <ConfirmDestructive
                         tier="admin-pin"
                         label="Void customer return"
+                        shortLabel="Void"
                         consequence="Reverses this return and its posting. An administrator must approve with their own PIN."
                       />
                     </CheckedForm>

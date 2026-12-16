@@ -148,7 +148,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
           {/* ⛔ Disables itself on submit. First run takes a second or two, and a second click
               would land the "already set up" refusal on a screen the person is still filling in —
               which reads like a failure when it was a success. See SubmitButton.tsx. */}
-          <SubmitButton pendingLabel="Creating…" className="w-full justify-center" icon={null}>Create the organisation</SubmitButton>
+          <SubmitButton pendingLabel="Creating…" className="w-full justify-center" icon={null} title="Create the organisation" aria-label="Create the organisation">Create</SubmitButton>
         </CheckedForm>
 
         <p className="text-xs text-neutral-500 dark:text-neutral-400">

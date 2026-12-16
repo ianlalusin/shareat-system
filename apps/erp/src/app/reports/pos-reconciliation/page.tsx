@@ -108,9 +108,7 @@ export default async function PosReconciliationPage({
             <form action={recheckPosDayAction} className="text-sm">
               <input type="hidden" name="salesDayId" value={result.salesDayId} />
               <input type="hidden" name="returnTo" value={`/reports/pos-reconciliation?store=${storeId}&date=${businessDate}`} />
-              <SubmitButton variant="secondary">
-                Check POS again
-              </SubmitButton>
+              <SubmitButton variant="secondary" title="Check POS again" aria-label="Check POS again">Check POS</SubmitButton>
             </form>
           )}
         </>

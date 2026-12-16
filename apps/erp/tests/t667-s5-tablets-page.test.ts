@@ -189,7 +189,8 @@ describe('S5 the page', () => {
     expect(text(html)).toContain('An administrator can clear it.');
     H.view = view([store({ staff: [locked] })], true); // mutant: show Clear to a non-admin (the line above fails)
     html = await render();
-    expect(html.match(/Clear the lock/g)).toHaveLength(1);
+    expect(html.match(/>Clear</g)).toHaveLength(1); // the face is one word; the full name is the hover title and aria-label
+    expect(html).toContain('aria-label="Clear the lock"');
     H.view = view([store({ staff: [{ ...locked, personId: 'mgr-1' }] })], true); // an administrator is never offered their own
     html = await render();
     expect(html).not.toContain('Clear the lock');
@@ -303,7 +304,7 @@ describe('S5 the shape of the source (what a render cannot show)', () => {
     expect(card).toMatch(/const BTN = 'min-h-11'/);
     expect((card.match(/triggerClassName=\{BTN\}/g) ?? []).length).toBeGreaterThanOrEqual(2); // Rename, Printer paper; Issue PIN is in StaffList
     expect(card).toMatch(/<summary className="[^"]*min-h-11/);
-    expect(list).toMatch(/<SubmitButton variant="primary" className="min-h-11">\s*Clear the lock/);
+    expect(list).toMatch(/<SubmitButton variant="primary" className="min-h-11" title="Clear the lock" aria-label="Clear the lock">Clear</);
     for (const m of list.match(/<Link[^>]*>/g) ?? []) expect(m, `a link without min-h-11: ${m}`).toContain('min-h-11');
     expect(list).toMatch(/const BTN = 'min-h-11'/);
     expect(list).toContain('triggerClassName={BTN}');

@@ -42,28 +42,6 @@ const LONG: Readonly<Record<string, number>> = {
   'partners/setup/SetupForm.tsx': 2,
   'payroll/page.tsx': 1,
   'payroll/thirteenth-month/page.tsx': 1,
-  'prepaid/[id]/page.tsx': 1,
-  'prepaid/page.tsx': 2,
-  'remittance/page.tsx': 1,
-  'replay/page.tsx': 2,
-  'reports/pos-reconciliation/page.tsx': 1,
-  'sales-days/[id]/page.tsx': 3,
-  'sales-days/new/page.tsx': 1,
-  'settings/attendance/page.tsx': 3,
-  'settings/face-clock/page.tsx': 2,
-  'settings/pos-link/page.tsx': 5,
-  'settings/sales-channels/page.tsx': 2,
-  'settings/social/page.tsx': 1,
-  'settings/tablets/StaffList.tsx': 1,
-  'settings/usage-tolerance/page.tsx': 1,
-  'setup/page.tsx': 1,
-  'statutory-discounts/page.tsx': 1,
-  'till/page.tsx': 1,
-  'trade/orders/[id]/page.tsx': 2,
-  'trade/orders/page.tsx': 1,
-  'trade/returns/page.tsx': 1,
-  'vouchers/[batchId]/page.tsx': 1,
-  'wastage/[id]/page.tsx': 2,
 };
 
 const CHILDREN = /<(Button|SubmitButton)\b[^>]*>\s*([^<{}\n][^<{}]*?)\s*<\/\1>/gs;
@@ -108,6 +86,6 @@ describe('buttons are one or two words (ratchet)', () => {
     expect(found).toEqual(LONG);
   });
   it('hard ceiling (lower it as pages are reworded)', () => {
-    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(77);
+    expect(Object.values(LONG).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(41);
   });
 });

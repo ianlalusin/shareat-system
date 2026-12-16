@@ -220,13 +220,11 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       <div className="flex flex-wrap items-start gap-4">
         <form action={replayAction}>
           {hidden}
-          <SubmitButton variant="primary">
-            Replay these days
-          </SubmitButton>
+          <SubmitButton variant="primary" title="Replay these days" aria-label="Replay these days">Replay days</SubmitButton>
         </form>
         <form action={wipeAction}>
           {hidden}
-          <ConfirmDestructive tier="confirm" label="Wipe these days" consequence="This withdraws every sales day and remittance the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
+          <ConfirmDestructive tier="confirm" label="Wipe these days" shortLabel="Wipe days" consequence="This withdraws every sales day and remittance the replay made in this range and forgets the replay records. Days made by people are never touched. It is audited. You can replay again afterwards." />
         </form>
       </div>
 

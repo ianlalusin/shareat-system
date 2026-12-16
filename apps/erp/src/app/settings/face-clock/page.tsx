@@ -72,6 +72,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
                           tier="confirm"
                           quiet
                           label="Switch to the scanner"
+                          shortLabel="Scanner"
                           consequence="The tablets go back to the badge and fingerprint box from the next shift day. Camera clock-ins already recorded stay, and stay open for review."
                         />
                       ) : (
@@ -79,6 +80,7 @@ export default async function FaceClockSettingsPage({ searchParams }: { searchPa
                           tier="confirm"
                           quiet
                           label="Switch to the camera"
+                          shortLabel="Camera"
                           consequence="From the next shift day the tablets show the passcode keypad and the camera. The scanner keeps working beside it. Enrol everyone first: a person with no enrolled face is sent to a manager to be clocked in."
                         />
                       )}

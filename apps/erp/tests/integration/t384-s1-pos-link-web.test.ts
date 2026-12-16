@@ -281,7 +281,7 @@ describe('W1 - a store switches the master options on (T-629)', () => {
     expect(html.indexOf('id="payment-options"'), 'the master section comes before the first store card').toBeGreaterThanOrEqual(0);
     expect(html.indexOf('id="payment-options"')).toBeLessThan(html.indexOf('<details id="store-'));
     const master = html.slice(html.indexOf('id="payment-options"'), html.indexOf('<details id="store-'));
-    expect(plain(master)).toContain('Add payment option');
+    expect(plain(master)).toContain('Payment option');
     const sel = selectOf(master, 'kind')!;
     expect(sel, 'a kind select').not.toBeNull();
     expect(sel).toMatch(/<select\b[^>]*\brequired/);

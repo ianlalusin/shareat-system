@@ -109,9 +109,7 @@ export default async function NewSalesDayPage({ searchParams }: { searchParams: 
                 The figures are read from POS, never typed. Importing a date again while it is still open or
                 submitted brings in whatever POS says now.
               </p>
-              <SubmitButton variant="primary">
-                Import from POS
-              </SubmitButton>
+              <SubmitButton variant="primary" title="Import from POS" aria-label="Import from POS">Import</SubmitButton>
             </CheckedForm>
           ) : (
             <>
