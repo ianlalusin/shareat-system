@@ -37,7 +37,7 @@ export const RECEIPT_DATE_FIELD = 'receiptDate';
  * it returns NOTHING, which would look like "no invoices that month" and report every cell green. Returns the plain sentence to refuse with, or null when the type is text (or cannot be sampled).
  */
 export async function receiptDateTypeProblem(lister: V1Lister, v1StoreId: string): Promise<string | null> {
-  if (!lister.sampleFieldType) return null;
+  if (!lister.sampleFieldType) return 'The old ERP reader cannot check how the invoice date is stored, so the supplier invoices were not read (a date range could silently find nothing).';
   const type = await lister.sampleFieldType(`stores/${v1StoreId}/receipts`, RECEIPT_DATE_FIELD);
   if (type === 'string' || type === 'empty') return null;
   return `The old ERP stores the invoice date as a ${type === 'timestamp' ? 'timestamp' : type === 'number' ? 'number' : 'value that is not text'}, not as text, so asking it for a range of dates would find no invoices at all and look like an empty month. The supplier invoices were not read.`;
@@ -141,7 +141,7 @@ export const supplierInvoiceKind: ReplayKind = {
     if (text(dueRaw) !== null && !dueDate) return { refused: 'the due date is not a real date' };
     const total = moneyOf(data['totalAmount']);
     if (total === null || compare(total, ZERO) <= 0) return { refused: 'total must be greater than zero' };
-    const subCentavo = moneyFromLegacyFloat(data['totalAmount'] as number).rounded;
+    const subCentavo = [data['totalAmount'], data['deliveryFee'], data['otherFees'], data['vatAmount']].some((v) => typeof v === 'number' && Number.isFinite(v) && moneyFromLegacyFloat(v).rounded);
 
     const v1Supplier = text(data['supplierId']);
     const supplierName = text(data['supplierName']);
@@ -231,6 +231,7 @@ export const supplierInvoiceKind: ReplayKind = {
     if (invoice.status !== 'pending' && !replayVerified) return { blocked: `that supplier invoice is ${invoice.status} (a person acted on it after the replay), so it is left alone` };
     for (const e of await apRepo.liveExpensesForInvoice(tx, actor.orgId, invoice.id)) {
       const row = await expensesRepo.getExpenseById(tx, actor.orgId, e.id);
+      if (row && row.createdBy === actor.personId && row.approvedBy !== null && row.approvedBy !== actor.personId) return { blocked: 'a person approved an expense on that supplier invoice after the replay, so the invoice is left alone' };
       if (!row || row.createdBy !== actor.personId) return { blocked: 'an expense a person recorded on that supplier invoice is still live, so the invoice is left alone' };
     }
     try {

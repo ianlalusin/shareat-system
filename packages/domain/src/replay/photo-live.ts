@@ -73,8 +73,15 @@ export function readerOver(bucketFor: (name: string) => StorageBucketLike, defau
 
 /** The live reader, or undefined when this machine has no `CAPTURE_ERP_SA_KEY_FILE` (then every invoice lands without a photo and says so). */
 export async function liveV1PhotoReader(envSource: Readonly<Record<string, string | undefined>> = process.env): Promise<V1PhotoReader | undefined> {
+  const storage = await liveStorage(envSource);
+  return storage.kind === 'ok' ? readerOver((name) => storage.storage.bucket(name)) : undefined;
+}
+
+type LiveStorage = { kind: 'ok'; storage: { bucket(name: string): StorageBucketLike & ProbeBucketLike } } | { kind: 'no_key' } | { kind: 'bad_key' };
+
+async function liveStorage(envSource: Readonly<Record<string, string | undefined>>): Promise<LiveStorage> {
   const file = envSource['CAPTURE_ERP_SA_KEY_FILE'];
-  if (!file || file.trim() === '') return undefined;
+  if (!file || file.trim() === '') return { kind: 'no_key' };
   try {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
@@ -83,10 +90,41 @@ export async function liveV1PhotoReader(envSource: Readonly<Record<string, strin
     const raw = JSON.parse(readFileSync(resolve(file), 'utf8')) as { project_id: string; client_email: string; private_key: string };
     const NAME = 'shareat-replay-photos-erp';
     const app = getApps().find((a) => a.name === NAME) ?? initializeApp({ credential: cert({ projectId: raw.project_id, clientEmail: raw.client_email, privateKey: raw.private_key }), projectId: raw.project_id }, NAME);
-    const storage = getStorage(app);
-    return readerOver((name) => storage.bucket(name));
+    return { kind: 'ok', storage: getStorage(app) as unknown as { bucket(name: string): StorageBucketLike & ProbeBucketLike } };
   } catch {
     // Never echo the error: it can carry a snippet of the key file.
-    return undefined;
+    return { kind: 'bad_key' };
   }
+}
+
+/** The slice of a bucket the probe needs: list one object. */
+export interface ProbeBucketLike {
+  getFiles(opts: { maxResults: number; autoPaginate: false }): Promise<readonly [ReadonlyArray<{ getMetadata(): Promise<readonly [{ size?: number | string }, ...unknown[]]> }>, ...unknown[]]>;
+}
+
+export interface PhotoProbeResult {
+  readonly state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable';
+}
+
+/** One real read (the metadata of one object) through the bucket, so "readable" is proved, never assumed from an env var. A stand-in bucket is injectable for tests. */
+export async function probePhotoRead(bucket: ProbeBucketLike): Promise<PhotoProbeResult> {
+  try {
+    const [files] = await bucket.getFiles({ maxResults: 1, autoPaginate: false });
+    const first = files[0];
+    if (!first) return { state: 'missing' }; // the bucket answered but holds no object to read
+    await first.getMetadata();
+    return { state: 'ok' };
+  } catch (err) {
+    const code = (err as { code?: unknown; statusCode?: unknown } | null)?.code ?? (err as { statusCode?: unknown } | null)?.statusCode;
+    if (code === 403 || code === '403' || code === 401 || code === '401') return { state: 'forbidden' };
+    if (code === 404 || code === '404') return { state: 'missing' };
+    return { state: 'unavailable' };
+  }
+}
+
+/** The live probe against the v1 ERP bucket. Never throws, never echoes key material. */
+export async function liveV1PhotoProbe(envSource: Readonly<Record<string, string | undefined>> = process.env): Promise<PhotoProbeResult> {
+  const live = await liveStorage(envSource);
+  if (live.kind !== 'ok') return { state: live.kind };
+  return probePhotoRead(live.storage.bucket(V1_ERP_BUCKET));
 }

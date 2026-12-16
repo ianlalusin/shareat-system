@@ -209,14 +209,13 @@ export function liveV1ErpDocLister(): V1ErpDocLister | null {
     async sampleFieldType(collectionPath, field) {
       try {
         const db = await firestore(keyPath);
-        const snap = await withTimeout(db.collection(collectionPath).orderBy(field, 'desc').limit(1).get());
-        const doc = snap.docs[0];
-        if (!doc) return 'empty';
-        const v: unknown = doc.data()[field];
-        if (typeof v === 'string') return 'string';
-        if (typeof v === 'number') return 'number';
-        if (v && typeof v === 'object' && typeof (v as { toMillis?: unknown }).toMillis === 'function') return 'timestamp';
-        return 'other';
+        // Both ends: a collection that was migrated half-way holds one type at one end and another at the other.
+        const kindOf = (v: unknown): 'string' | 'timestamp' | 'number' | 'other' => (typeof v === 'string' ? 'string' : typeof v === 'number' ? 'number' : v && typeof v === 'object' && typeof (v as { toMillis?: unknown }).toMillis === 'function' ? 'timestamp' : 'other');
+        const newest = (await withTimeout(db.collection(collectionPath).orderBy(field, 'desc').limit(1).get())).docs[0];
+        const oldest = (await withTimeout(db.collection(collectionPath).orderBy(field, 'asc').limit(1).get())).docs[0];
+        if (!newest && !oldest) return 'empty';
+        const types = new Set([newest, oldest].filter((d): d is NonNullable<typeof d> => Boolean(d)).map((d) => kindOf(d.data()[field])));
+        return types.size === 1 ? [...types][0]! : 'other';
       } catch (err) {
         if (err instanceof V1ErpUnavailableError) throw err;
         throw new V1ErpUnavailableError(`v1 ERP sample of ${collectionPath} by ${field} failed: ${(err as { code?: unknown } | null)?.code ?? 'error'}`, plainReason(err));

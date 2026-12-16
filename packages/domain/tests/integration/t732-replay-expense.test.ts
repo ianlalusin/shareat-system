@@ -96,6 +96,7 @@ const expense = (id: string, over: Record<string, unknown> = {}): V1Doc => ({
 });
 const lister = (docs: V1Doc[]) => ({
   list: async () => [],
+  sampleFieldType: async () => 'string' as const,
   listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
 });
 const input = (w: World, kinds: string[]) => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: '2026-12-01', to: '2026-12-31' });
@@ -523,5 +524,81 @@ describe('T-732 audit fixes F6 - a receiptDate stored as a Timestamp refuses the
     expect((await pre('string')).find((i) => i.key === 'receiptDate')).toMatchObject({ state: 'green' });
     const ok = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: withType('string'), lastDay: async () => null, ctx: {} }));
     expect(ok.counts.landed).toBe(1);
+  });
+});
+
+describe('T-732 audit fixes S3b', () => {
+  it('a document-level cash request with 2+ payments REFUSES (waits for R2), never falls back to the till', async () => {
+    const w = await world();
+    await replayRun(input(w, both), ports([receipt('R1'), expense('D1', { totalAmount: 400, cashRequestId: 'CR-9', payments: [{ method: 'cash', amount: 100 }, { method: 'cash', amount: 300 }] }), expense('D2', { totalAmount: 400, cashRequestIds: ['CR-9'], payments: [{ method: 'cash', amount: 100 }, { method: 'credit', amount: 300 }] })]));
+    for (const id of ['D1', 'D2']) {
+      const l = await linkOf(w, 'expense', 'expenses', id);
+      expect(l!.state).not.toBe('landed');
+      expect(l!.reason).toMatch(/^cash request not replayed yet.*cash-request kind \(R2\)/);
+    }
+    expect(await count('expenses', w)).toBe(0);
+  });
+
+  it('a person-approved replay-made expense blocks the INVOICE wipe too (kinds = supplier_invoice only)', async () => {
+    const w = await world();
+    await replayRun(input(w, both), ports([receipt('R1'), expense('E1')]));
+    const invId = (await linkOf(w, 'supplier_invoice', 'receipts', 'R1'))!.v2_id!;
+    const expId = (await linkOf(w, 'expense', 'expenses', 'E1'))!.v2_id!;
+    await sql`update expenses set approved_by = ${w.managerId} where id = ${expId}`;
+    const r = await wipeReplay(input(w, ['supplier_invoice']), ports([]));
+    expect(r.counts).toMatchObject({ wiped: 0, errors: 1 });
+    expect(r.counts.errorNotes[0]).toMatch(/a person approved an expense on that supplier invoice/);
+    expect((await invOf(invId)).status).toBe('pending');
+    expect((await expOf(expId)).status).toBe('draft');
+  });
+
+  it('a lister that cannot sample the field type refuses the supplier-invoice run (no silent pass)', async () => {
+    const w = await world();
+    const noSample = { list: async () => [], listByField: lister([receipt('R1')]).listByField };
+    const r = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: noSample, lastDay: async () => null, ctx: {} }));
+    expect(r.status).toBe('failed');
+    expect(await count('supplier_invoices', w)).toBe(0);
+  });
+
+  it("'other' (mixed types at the two ends) refuses the run", async () => {
+    const w = await world();
+    const mixed = { ...lister([receipt('R1')]), sampleFieldType: async () => 'other' as const };
+    const r = await replayRun(input(w, ['supplier_invoice']), livePorts({ lister: mixed, lastDay: async () => null, ctx: {} }));
+    expect(r.status).toBe('failed');
+    expect(await count('supplier_invoices', w)).toBe(0);
+  });
+
+  it('the preflight photos item is green only after a real read; 403 / missing / no key are amber with the plain cause', async () => {
+    const w = await world();
+    const pre = async (probe?: () => Promise<{ state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable' }>) =>
+      (await withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true, ...(probe ? { photoProbe: probe } : {}) }))).find((i) => i.key === 'photos')!;
+    expect(await pre()).toMatchObject({ state: 'amber' }); // env var presence alone is never green
+    expect(await pre(async () => ({ state: 'ok' }))).toMatchObject({ state: 'green' });
+    expect((await pre(async () => ({ state: 'forbidden' }))).detail).toMatch(/no permission.*403/);
+    expect((await pre(async () => ({ state: 'bad_key' }))).detail).toMatch(/key.*not valid/);
+    expect((await pre(async () => ({ state: 'missing' }))).state).toBe('amber');
+  });
+
+  it('probePhotoRead reads one object: ok, 403, 404', async () => {
+    const { probePhotoRead } = await import('../../src/replay/photo-live');
+    const bucket = (files: unknown[] | Error) => ({ getFiles: async () => { if (files instanceof Error) throw files; return [files] as never; } });
+    const obj = { getMetadata: async () => [{ size: 10 }] as never };
+    expect(await probePhotoRead(bucket([obj]))).toEqual({ state: 'ok' });
+    expect(await probePhotoRead(bucket(Object.assign(new Error('x'), { code: 403 })))).toEqual({ state: 'forbidden' });
+    expect(await probePhotoRead(bucket(Object.assign(new Error('x'), { code: 404 })))).toEqual({ state: 'missing' });
+    expect(await probePhotoRead(bucket([]))).toEqual({ state: 'missing' });
+  });
+
+  it('a sub-centavo fee, VAT or expense amount carries the flag; payment-level reference / note / accountName are kept on the record, not dropped', async () => {
+    const w = await world();
+    await replayRun(input(w, both), ports([
+      receipt('R1', { deliveryFee: 10.005 }),
+      expense('E1', { totalAmount: 400.005, payments: [{ method: 'cash', amount: 400.005, reference: 'REF-7', note: 'paid at gate', accountName: 'Till A' }] }),
+    ]));
+    const inv = await linkOf(w, 'supplier_invoice', 'receipts', 'R1');
+    expect(inv!.v1_checks).toMatchObject({ 'flag.sub-centavo total in v1': true });
+    const e = await linkOf(w, 'expense', 'expenses', 'E1');
+    expect(e!.state).toBe('landed');
+    expect(e!.v1_checks).toMatchObject({ 'flag.sub-centavo total in v1': true, v1PaymentNotes: [{ i: 0, reference: 'REF-7', note: 'paid at gate', accountName: 'Till A' }] });
   });
 });

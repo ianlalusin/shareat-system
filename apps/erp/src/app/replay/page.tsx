@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { addDays, parseBusinessDate, toBusinessDate } from '@shareat/core/datetime';
-import { liveV1ErpDocLister, loadCellRecords, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, type GapRow, type MatchRow } from '@shareat/domain';
+import { liveV1ErpDocLister, liveV1PhotoProbe, loadCellRecords, loadGaps, loadMatch, loadPreflight, readVerifyOldBills, type GapRow, type MatchRow } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
@@ -63,7 +63,7 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
       : null;
 
   // T-732: the preflight card for the money kinds. The v1 photo reader exists only where CAPTURE_ERP_SA_KEY_FILE is set (local); elsewhere photos are reported as unreadable.
-  const preflight = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadPreflight(tx, actor, { from, to, photosReadable: Boolean(process.env['CAPTURE_ERP_SA_KEY_FILE']), lister: liveV1ErpDocLister() ?? undefined }));
+  const preflight = await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadPreflight(tx, actor, { from, to, photosReadable: Boolean(process.env['CAPTURE_ERP_SA_KEY_FILE']), photoProbe: () => liveV1PhotoProbe(), lister: liveV1ErpDocLister() ?? undefined }));
   const verifyOldBills = await withActorPrincipal(actor.orgId, actor.personId, (tx) => readVerifyOldBills(tx, actor));
   const gapsTab = sp.tab === 'gaps';
   const gaps = gapsTab ? await withActorPrincipal(actor.orgId, actor.personId, (tx) => loadGaps(tx, actor, { from, to })) : [];

@@ -30,7 +30,7 @@ export function firstUncoveredDay(periods: readonly { startsOn: string; endsOn: 
 export async function loadPreflight(
   tx: Tx,
   actor: Actor,
-  input: { readonly from: string; readonly to: string; /** Whether a v1 photo reader is wired on this server. */ readonly photosReadable: boolean; /** The v1 reader, to prove how the old ERP stores the invoice date. Absent = it cannot be proved here. */ readonly lister?: V1Lister },
+  input: { readonly from: string; readonly to: string; /** Whether a v1 photo reader is wired on this server. */ readonly photosReadable: boolean; /** One real read through the live reader. When given it decides the photos item; absent, the item can only be amber. */ readonly photoProbe?: () => Promise<{ readonly state: 'ok' | 'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable' }>; /** The v1 reader, to prove how the old ERP stores the invoice date. Absent = it cannot be proved here. */ readonly lister?: V1Lister },
 ): Promise<ReplayPreflightItem[]> {
   await authorize(tx, actor, 'run_legacy_replay');
   const periods = await v1ReplayRepo.periodsOverlapping(tx, actor.orgId, input.from, input.to);
@@ -52,6 +52,7 @@ export async function loadPreflight(
       dateItem = { key: 'receiptDate', label: 'Old invoice dates readable', state: 'amber', detail: 'The old ERP could not be reached to check how it stores the invoice date.' };
     }
   }
+  const photoItem = await photosItem(input.photosReadable, input.photoProbe);
   return [
     dateItem,
     gap === null
@@ -60,9 +61,7 @@ export async function loadPreflight(
     suppliers > 0
       ? { key: 'suppliers', label: 'Suppliers linked', state: 'green', detail: `${suppliers} old suppliers are linked to v2 suppliers.` }
       : { key: 'suppliers', label: 'Suppliers linked', state: 'red', detail: 'No old supplier is linked to a v2 supplier yet, so every invoice would be refused. Link the suppliers first.' },
-    input.photosReadable
-      ? { key: 'photos', label: 'Old photos readable', state: 'green', detail: 'The old ERP photo folder can be read.' }
-      : { key: 'photos', label: 'Old photos readable', state: 'amber', detail: 'The old photo folder cannot be read on this server, so every invoice will land without its photo and v2 will not let anyone verify it until a photo is added.' },
+    photoItem,
     verifyOldBills
       ? { key: 'verification', label: 'Verification of old invoices', state: 'amber', detail: 'Verify old bills is ON: a bill v1 shows verified, whose photo was copied, is marked verified by the replay (v1 verifier and date in the log, no checklist ticks). Bills without a photo stay pending.' }
       : { key: 'verification', label: 'Verification of old invoices', state: 'green', detail: 'Verify old bills is OFF: invoices land as pending and their expenses as drafts. A person verifies in v2 (that posts the drafts).' },
@@ -71,3 +70,22 @@ export async function loadPreflight(
       : { key: 'accounts', label: 'Money accounts linked', state: 'amber', detail: 'No old account is linked to a v2 money account, so online expenses will be refused. Cash expenses use the store cashier / office cash account.' },
   ];
 }
+
+const PHOTO_AMBER = 'The old ERP photo folder was not proved readable, so invoices may land without their photo and v2 will not let anyone verify one until a photo is added. ';
+const PHOTO_CAUSE: Record<'no_key' | 'bad_key' | 'forbidden' | 'missing' | 'unavailable', string> = {
+  no_key: 'No key for the old ERP storage is set on this server.',
+  bad_key: 'The key for the old ERP storage could not be read or is not valid.',
+  forbidden: 'The key is valid but has no permission to read the old photo folder (403).',
+  missing: 'The old photo folder answered but holds nothing to read (404).',
+  unavailable: 'The old photo folder could not be reached.',
+};
+
+/** Green only after one real read succeeded; an env var alone is never green. */
+async function photosItem(photosReadable: boolean, probe: ReplayPreflightInputProbe | undefined): Promise<ReplayPreflightItem> {
+  const base = { key: 'photos', label: 'Old photos readable' } as const;
+  if (!probe) return { ...base, state: 'amber', detail: PHOTO_AMBER + (photosReadable ? 'A key is set, but a test read was not made here.' : PHOTO_CAUSE.no_key) };
+  const r = await probe().catch(() => ({ state: 'unavailable' as const }));
+  if (r.state === 'ok') return { ...base, state: 'green', detail: 'A test read of the old ERP photo folder worked.' };
+  return { ...base, state: 'amber', detail: PHOTO_AMBER + PHOTO_CAUSE[r.state] };
+}
+type ReplayPreflightInputProbe = NonNullable<Parameters<typeof loadPreflight>[2]['photoProbe']>;

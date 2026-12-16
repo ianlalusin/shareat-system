@@ -61,6 +61,7 @@ const doc = (id: string, data: Record<string, unknown>): V1Doc => ({ path: `stor
 const base = (over: Record<string, unknown> = {}) => ({ supplierId: 'SUP-A', receiptNo: 'INV-1', receiptDate: '2026-12-05', totalAmount: 1234.5, status: 'pending', ...over });
 const lister = (docs: V1Doc[]) => ({
   list: async () => [],
+  sampleFieldType: async () => 'string' as const,
   listByField: async (_p: string, field: string, from: string, to: string) => docs.filter((d) => String(d.data[field]) >= from && String(d.data[field]) <= to),
 });
 const input = (w: World, kinds = ['supplier_invoice']) => ({ orgId: w.orgId, operatorId: w.adminId, kinds, from: '2026-12-01', to: '2026-12-31' });
@@ -262,7 +263,7 @@ describe('T-732 C refusals', () => {
     expect(pre.find((i) => i.key === 'photos')).toMatchObject({ state: 'amber' });
     expect(pre.find((i) => i.key === 'suppliers')).toMatchObject({ state: 'green' });
     expect(pre.find((i) => i.key === 'verification')).toMatchObject({ state: 'green' });
-    const ok = await withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true }));
+    const ok = await withOrgPrincipal(w.orgId, (tx) => loadPreflight(tx, admin(w), { from: '2026-12-01', to: '2026-12-31', photosReadable: true, photoProbe: async () => ({ state: 'ok' as const }) }));
     expect(ok.filter((i) => i.key !== 'accounts' && i.key !== 'receiptDate').every((i) => i.state === 'green')).toBe(true); // S2: the money-account link item is amber in a world with no linked account
   });
 });

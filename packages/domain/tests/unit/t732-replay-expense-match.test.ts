@@ -169,7 +169,7 @@ describe('T-732 S2 live photo reader (pure parts; nothing touches Storage)', () 
     const lister = (t: 'string' | 'timestamp' | 'number' | 'other' | 'empty') => ({ list: async () => [], sampleFieldType: async () => t });
     expect(await receiptDateTypeProblem(lister('string'), 'V1')).toBeNull();
     expect(await receiptDateTypeProblem(lister('empty'), 'V1')).toBeNull();
-    expect(await receiptDateTypeProblem({ list: async () => [] }, 'V1')).toBeNull();
+    expect(await receiptDateTypeProblem({ list: async () => [] }, 'V1')).toMatch(/cannot check how the invoice date is stored/);
     expect(await receiptDateTypeProblem(lister('timestamp'), 'V1')).toMatch(/timestamp, not as text.*not read/);
     expect(await receiptDateTypeProblem(lister('number'), 'V1')).toMatch(/number, not as text/);
     expect(await receiptDateTypeProblem(lister('other'), 'V1')).toMatch(/not text/);

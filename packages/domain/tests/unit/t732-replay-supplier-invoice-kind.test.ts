@@ -64,7 +64,7 @@ describe('T-732 supplier_invoice: the field table is total', () => {
 describe('T-732 supplier_invoice: reading v1', () => {
   it('lists receipts by their receiptDate field, read-only, in the store collection', async () => {
     const calls: unknown[][] = [];
-    const lister = { list: async () => [], listByField: async (...a: unknown[]) => (calls.push(a), [doc({ receiptDate: '2026-12-02' })]) };
+    const lister = { list: async () => [], sampleFieldType: async () => 'string' as const, listByField: async (...a: unknown[]) => (calls.push(a), [doc({ receiptDate: '2026-12-02' })]) };
     const out = await supplierInvoiceKind.listV1(lister as never, store, '2026-12-01', '2026-12-31');
     expect(out).toHaveLength(1);
     expect(calls).toEqual([['stores/V1S1/receipts', 'receiptDate', '2026-12-01', '2026-12-31']]);

@@ -97,6 +97,7 @@ const payment = (id: string, amount: number, allocations: { apId: string; amount
 });
 const lister = (docs: V1Doc[]) => ({
   list: async () => [],
+  sampleFieldType: async () => 'string' as const,
   listByField: async (path: string, field: string, from: string, to: string) => docs.filter((d) => d.path.startsWith(`${path}/`) && String(d.data[field]) >= from && String(d.data[field]) <= to),
   listGroup: async (group: string, field: string, from: string, to: string) => (group === 'paymentsIndex' ? docs.filter((d) => d.path.includes('/payments/') && String(d.data[field]) >= from && String(d.data[field]) <= to) : []),
 });

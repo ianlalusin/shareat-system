@@ -22,7 +22,7 @@ import { RefusalError } from '../shared/refusal';
 import { approveExpense, createExpense, deleteExpenseDraft, voidExpense, type CreateExpensePaymentInput } from '../expenses';
 import { normaliseBusinessDate } from '../../../etl/src/dual-run/week';
 import { classifyExpense, LIVE_METHODS, systemOtherKind } from '../../../etl/src/replay/v1-expense-fields';
-import { VOIDED_IN_V1, WAIT_INVOICE, WAIT_CASH_REQUEST } from './constants';
+import { SUB_CENTAVO_FLAG, VOIDED_IN_V1, WAIT_INVOICE, WAIT_CASH_REQUEST } from './constants';
 import { accountLinkFor } from './sales-day';
 import type { Landed, Refused, ReplayContext, ReplayKind, ReplayStore, V1Doc, V1Lister } from './types';
 import { refuse } from '../shared/refusal';
@@ -52,16 +52,24 @@ interface V1Payment {
   readonly otherType: unknown;
   readonly staffId: string | null;
   readonly staffName: string | null;
+  readonly reference: string | null;
+  readonly note: string | null;
+  readonly accountName: string | null;
+  /** True when the v1 amount had a fraction of a centavo. */
+  readonly subCentavo: boolean;
+  /** The document names cash request(s) at document level while 2+ payments exist: which payment they belong to is unknown. */
+  readonly ambiguousDocCashRequest: boolean;
 }
 
 function paymentsOf(data: Readonly<Record<string, unknown>>): V1Payment[] | null {
   const raw = data['payments'];
   if (!Array.isArray(raw) || raw.length === 0) return null;
   const docLevel = [...(Array.isArray(data['cashRequestIds']) ? (data['cashRequestIds'] as unknown[]) : []), data['cashRequestId']].map(text).filter((x): x is string => x !== null);
+  const ambiguous = raw.length > 1 && docLevel.length > 0;
   return raw.map((p): V1Payment => {
     const row = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
     const ids = [...(Array.isArray(row['cashRequestIds']) ? (row['cashRequestIds'] as unknown[]) : []), row['cashRequestId']].map(text).filter((x): x is string => x !== null);
-    return { method: typeof row['method'] === 'string' ? row['method'].trim() : '', amount: moneyOf(row['amount']), accountId: text(row['accountId']), cashRequestIds: ids.length > 0 ? ids : raw.length === 1 ? docLevel : [], otherType: row['otherType'], staffId: text(row['staffId']), staffName: text(row['staffName']) };
+    return { method: typeof row['method'] === 'string' ? row['method'].trim() : '', amount: moneyOf(row['amount']), accountId: text(row['accountId']), cashRequestIds: ids.length > 0 ? ids : raw.length === 1 ? docLevel : [], otherType: row['otherType'], staffId: text(row['staffId']), staffName: text(row['staffName']), reference: text(row['reference']), note: text(row['note']), accountName: text(row['accountName']), subCentavo: typeof row['amount'] === 'number' && Number.isFinite(row['amount']) ? moneyFromLegacyFloat(row['amount']).rounded : false, ambiguousDocCashRequest: ambiguous };
   });
 }
 
@@ -117,6 +125,7 @@ export const expenseKind: ReplayKind = {
       if (!LIVE_METHODS.includes(p.method)) return { refused: `unknown v1 payment method ${JSON.stringify(p.method)}` };
       if (p.amount === null || compare(p.amount, ZERO) <= 0) return { refused: 'a payment amount must be greater than zero' };
     }
+    if (payments.some((p) => p.ambiguousDocCashRequest)) return { refused: `${WAIT_CASH_REQUEST}: this expense names a cash request on the document but has several payments, so it waits for the cash-request kind (R2)` };
     const paid = add(...payments.map((p) => p.amount!));
     if (compare(paid, total) !== 0) return { refused: `payments (₱${String(paid)}) do not add up to the total (₱${pesos})` };
 
@@ -187,6 +196,9 @@ export const expenseKind: ReplayKind = {
       }
     }
 
+    const subCentavo = moneyFromLegacyFloat(data['totalAmount'] as number).rounded || payments.some((p) => p.subCentavo);
+    const paymentNotes = payments.map((p, i) => ({ i, ...(p.reference ? { reference: p.reference } : {}), ...(p.note ? { note: p.note } : {}), ...(p.accountName ? { accountName: p.accountName } : {}) })).filter((x) => Object.keys(x).length > 1);
+
     const made = await createExpense(tx, actor, {
       storeId: store.storeId,
       businessDate: invoice.invoiceDate,
@@ -221,14 +233,14 @@ export const expenseKind: ReplayKind = {
       storeId: store.storeId,
       entityId: made.id,
       before: null,
-      after: { v1Path: doc.path, businessDate: dayKey, v1Total: pesos, status, invoiceId: invoice.id, ownerNeeded: needsOwner, v1Kept: verdict.kept },
+      after: { v1Path: doc.path, businessDate: dayKey, v1Total: pesos, status, ...(paymentNotes.length ? { v1PaymentNotes: paymentNotes } : {}), invoiceId: invoice.id, ownerNeeded: needsOwner, v1Kept: verdict.kept },
       source: 'manual',
     });
 
     return {
       v2Table: 'expenses',
       v2Id: made.id,
-      v1Checks: { ...verdict.checks, receiptId, v1Group: group, v1Category: categoryName, v2Status: status, ...(needsOwner ? { ownerNeeded: true } : {}) },
+      v1Checks: { ...verdict.checks, receiptId, v1Group: group, v1Category: categoryName, v2Status: status, ...(needsOwner ? { ownerNeeded: true } : {}), ...(paymentNotes.length ? { v1PaymentNotes: paymentNotes } : {}), ...(subCentavo ? { [SUB_CENTAVO_FLAG]: true } : {}) },
     };
   },
 
