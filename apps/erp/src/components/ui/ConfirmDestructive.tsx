@@ -30,6 +30,8 @@ export interface ConfirmDestructiveProps {
   readonly expectedName?: string;
   /** The first button is a plain secondary button, not a red one. Only that trigger: the confirm step keeps its danger look. */
   readonly quiet?: boolean;
+  /** Ian 16 Dec: the first button's words when `label` is too long for a table cell (one or two words, e.g. "Void"); `label` becomes its hover title and accessible name, and still names the confirm step. */
+  readonly shortLabel?: string;
   /** The first button is still the red danger button, but shows its words instead of the label's icon (a lone red icon says nothing). */
   readonly showLabel?: boolean;
   /** The first button's accessible name when several share one label (WCAG 2.5.3: it must contain the visible label). Not used by `toggle`, which has its own name. */
@@ -38,7 +40,7 @@ export interface ConfirmDestructiveProps {
   readonly toggle?: { readonly name: string; readonly face: ReactNode; readonly className: string };
 }
 
-export function ConfirmDestructive({ tier, label, consequence, expectedName, quiet, showLabel, name, toggle }: ConfirmDestructiveProps) {
+export function ConfirmDestructive({ tier, label, consequence, expectedName, quiet, shortLabel, showLabel, name, toggle }: ConfirmDestructiveProps) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [pin, setPin] = useState('');
@@ -52,12 +54,12 @@ export function ConfirmDestructive({ tier, label, consequence, expectedName, qui
       );
     }
     return quiet ? (
-      <Button type="button" variant="secondary" icon={null} aria-label={name} onClick={() => setOpen(true)}>
-        {label}
+      <Button type="button" variant="secondary" icon={null} aria-label={name ?? (shortLabel ? label : undefined)} title={shortLabel ? label : undefined} onClick={() => setOpen(true)}>
+        {shortLabel ?? label}
       </Button>
     ) : (
-      <Button type="button" variant="danger" {...(showLabel ? { icon: null } : {})} aria-label={name} onClick={() => setOpen(true)}>
-        {label}
+      <Button type="button" variant="danger" {...(showLabel ? { icon: null } : {})} aria-label={name ?? (shortLabel ? label : undefined)} title={shortLabel ? label : undefined} onClick={() => setOpen(true)}>
+        {shortLabel ?? label}
       </Button>
     );
   }

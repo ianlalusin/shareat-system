@@ -482,6 +482,7 @@ export default async function ChannelSettlementsPage({
                           <ConfirmDestructive
                             tier="admin-pin"
                             quiet
+                            shortLabel="Void"
                             label="Void settlement"
                             consequence="Reverses this settlement. An administrator must approve with their own PIN."
                           />
