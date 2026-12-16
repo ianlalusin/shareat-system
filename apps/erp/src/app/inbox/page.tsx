@@ -11,7 +11,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { FilterRow } from '@/components/FilterRow';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
-import { listHref, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
+import { listHref, lookupRange, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Inbox — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -42,8 +42,9 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   if (refusal) return refusal;
   const status = sp.status === 'done' || sp.status === 'all' ? sp.status : 'open';
   // T-737 S4: 50 a page. Open conversations always show (they wait for an answer); finished ones open on this month; the box finds a customer by name.
-  const lp = readListParams(sp, [], monthRange(toBusinessDate()));
-  const { fromAt, toAt } = rangeInstants(lp);
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const { fromAt, toAt } = rangeInstants(lookupRange(lp, month));
   const paged = await withOrgPrincipal(actor.orgId, (tx) => listInbox(tx, actor, { status, page: lp.page, ...(lp.q ? { q: lp.q } : {}), ...(fromAt ? { fromAt } : {}), ...(toAt ? { toAt } : {}) }));
   const rows = paged.rows;
 
@@ -74,7 +75,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
         </FilterRow>
       )}
       {rows.length === 0 ? (
-        <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : 'Nothing to show here.'} />
+        <EmptyState illustration="magnifier" title="No conversations" body={status === 'open' ? 'Nothing is waiting for an answer.' : lp.q ? 'No conversation matches that name.' : lp.from || lp.to ? 'No conversations in this date range.' : 'Nothing to show here.'} />
       ) : (
         <ul className="divide-y divide-surface-border rounded-xl border border-surface-border">
           {rows.map((r) => (
@@ -96,7 +97,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           ))}
         </ul>
       )}
-      <ListPager label="Conversations" page={paged.page} pageSize={paged.pageSize} total={paged.total} hrefFor={(p) => listHref('/inbox', { status, q: lp.q, from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+      <ListPager label="Conversations" page={paged.page} pageSize={paged.pageSize} total={paged.total} hrefFor={(p) => listHref('/inbox', { status, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

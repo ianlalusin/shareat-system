@@ -398,11 +398,17 @@ export async function listConversations(tx: Tx, orgId: string, storeIds: readonl
   if (storeIds !== null && storeIds.length === 0) return { rows: [], total: 0, page: 1, pageSize: LIST_PAGE_SIZE };
   const { status } = f;
   const name = searchCondition(f.q ?? '', [sql`lower(c.display_name)`]);
+  // An open conversation never hides, so the range only binds finished ones: `done` is a plain range (the index serves it), `open` none, `all` the OR.
+  const range = (at: Date | undefined, op: '>=' | '<') => {
+    if (!at || status === 'open') return sql``;
+    const bound = sql`c.last_inbound_at ${sql.raw(op)} ${at.toISOString()}::timestamptz`;
+    return status === 'done' ? sql`and ${bound}` : sql`and (c.status = 'open' or ${bound})`;
+  };
   const where = sql`c.org_id = ${orgId}
       ${storeIds === null ? sql`` : sql`and ch.store_id in (${sql.join(storeIds.map((id) => sql`${id}`), sql`, `)})`}
       ${status === 'all' ? sql`` : sql`and c.status = ${status}`}
-      ${f.fromAt ? sql`and (c.status = 'open' or c.last_inbound_at >= ${f.fromAt.toISOString()}::timestamptz)` : sql``}
-      ${f.toAt ? sql`and (c.status = 'open' or c.last_inbound_at < ${f.toAt.toISOString()}::timestamptz)` : sql``}
+      ${range(f.fromAt, '>=')}
+      ${range(f.toAt, '<')}
       ${name ? sql`and ${name}` : sql``}`;
   const [cnt] = (await tx.execute(sql`select count(*)::int as n from social_conversations c join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id where ${where}`)) as unknown as { n: number }[];
   const total = Number(cnt?.n ?? 0);

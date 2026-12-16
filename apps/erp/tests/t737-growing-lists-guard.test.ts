@@ -100,14 +100,29 @@ describe('T-737 growing lists page in the database', () => {
   });
 });
 
-/** C2: `readListParams` turns a blank date into undefined, so a pager / tab link must write it back as `lp.from ?? ''` or an all-time range falls back to the month on page 2. */
+/**
+ * C2/C3: `readListParams` turns a blank date into undefined, so a pager / tab link must write it back as `lp.from ?? ''` or an all-time range falls back to
+ * the month on page 2. Two bad forms: `from: lp.from` (no `?? ''`) and the conditional spread `...(lp.from ? { from: lp.from } : {})` (blank is dropped) -
+ * inside `listHref(`, a `keep = {` object or a `params={{` (Tabs). The spread is fine when it builds a repo argument, so it is only caught in those three places.
+ */
+const BAD_PAGER_LINK = [
+  /(?:listHref\([^)]*|keep = \{[^}]*)\b(?:from|to): lp\.(?:from|to)\b(?!\s*\?\?)/,
+  /(?:listHref\(|keep = \{|params=\{\{)[^}]*\.\.\.\(lp\.(?:from|to) \? \{/,
+];
+const badPagerLink = (src: string): boolean => BAD_PAGER_LINK.some((re) => re.test(src));
+
 describe('T-737 pager links keep an all-time range', () => {
-  it("no pager link takes `from: lp.from` / `to: lp.to` without `?? ''`", () => {
-    const bad: string[] = [];
-    for (const f of pagesUnder(appRoot)) {
-      const src = readFileSync(f, 'utf8');
-      if (/(?:listHref\([^)]*|keep = \{[^}]*)\b(?:from|to): lp\.(?:from|to)\b(?!\s*\?\?)/.test(src)) bad.push(relative(appRoot, f).split(sep).join('/'));
-    }
+  it("no pager or tab link drops a blank from / to", () => {
+    const bad = pagesUnder(appRoot).filter((f) => badPagerLink(readFileSync(f, 'utf8'))).map((f) => relative(appRoot, f).split(sep).join('/'));
     expect(bad).toEqual([]);
+  });
+
+  it('the guard fails on the reverted forms and passes on the fixed ones', () => {
+    expect(badPagerLink("listHref('/x', { from: lp.from, to: lp.to }, p, ['from'])")).toBe(true);
+    expect(badPagerLink("<Tabs params={{ store: storeId, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }} />")).toBe(true);
+    expect(badPagerLink("const keep = { store: s, ...(lp.to ? { to: lp.to } : {}) };")).toBe(true);
+    expect(badPagerLink("listHref('/x', { from: lp.from ?? '', to: lp.to ?? '' }, p, ['from'])")).toBe(false);
+    expect(badPagerLink("<Tabs params={{ store: storeId, from: lp.from ?? '', to: lp.to ?? '' }} />")).toBe(false);
+    expect(badPagerLink("repo({ page: 1, ...(lp.from ? { from: lp.from } : {}) })")).toBe(false);
   });
 });

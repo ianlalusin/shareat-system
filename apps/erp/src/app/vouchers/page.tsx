@@ -13,7 +13,7 @@ import { IssueForm } from './IssueForm';
 import { FilterRow } from '@/components/FilterRow';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
-import { listHref, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
+import { listHref, lookupRange, monthRange, rangeInstants, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Vouchers - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -32,8 +32,9 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.month ?? '') ? (sp.month as string) : today.slice(0, 7);
 
   // T-737 S4: batches open on this month (the day they were issued), 50 a page, found by name from any month when the box is used.
-  const lp = readListParams(sp, [], monthRange(today));
-  const range = lp.q && lp.rangeDefaulted ? { from: undefined, to: undefined } : { from: lp.from, to: lp.to };
+  const listMonth = monthRange(today);
+  const lp = readListParams(sp, [], listMonth);
+  const range = lookupRange(lp, listMonth);
   const { fromAt, toAt } = rangeInstants(range);
   const { batchPage, options, summary } = await withActorPrincipal(actor.orgId, actor.personId, async (tx) => ({
     batchPage: await listVoucherBatches(tx, actor, { page: lp.page, ...(lp.q ? { q: lp.q } : {}), ...(fromAt ? { fromAt } : {}), ...(toAt ? { toAt } : {}) }),
@@ -86,9 +87,9 @@ export default async function VouchersPage({ searchParams }: { searchParams: Pro
       <FilterRow>
         <ListRangeFields from={lp.from} to={lp.to} q={lp.q} lookupLabel="Batch name" />
       </FilterRow>
-      <DataTable label="Voucher batches" columns={columns} rows={batches} rowKey={(b) => b.id} emptyWords="No vouchers issued yet. Use Issue vouchers." noun="batches" pagePrefix="vb" />
+      <DataTable label="Voucher batches" columns={columns} rows={batches} rowKey={(b) => b.id} emptyWords={lp.q ? 'No voucher batches match that name.' : lp.from || lp.to ? 'No voucher batches in this date range.' : 'No vouchers issued yet. Use Issue vouchers.'} noun="batches" pagePrefix="vb" />
 
-      <ListPager label="Voucher batches" page={batchPage.page} pageSize={batchPage.pageSize} total={batchPage.total} hrefFor={(p) => listHref('/vouchers', { month: sp.month, q: lp.q, from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+      <ListPager label="Voucher batches" page={batchPage.page} pageSize={batchPage.pageSize} total={batchPage.total} hrefFor={(p) => listHref('/vouchers', { month: sp.month, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
 
       <section className="space-y-4" data-voucher-month>
         <h2 className="text-lg font-medium">Used in a month</h2>

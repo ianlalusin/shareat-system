@@ -297,6 +297,22 @@ describe('EXPLAIN: every index of 0344 serves its query, for the owner and the a
       table: 'stock_usage_records',
       stmt: (w) => dsql`select id from stock_usage_records where store_id = ${w.storeId} and (status = 'draft' or (used_on >= '2026-12-01' and used_on <= '2026-12-31')) order by used_on desc, created_at desc, id desc limit 50`,
     },
+    // The COUNT queries carry the same OR (an open row never hides, or the range): the page query alone does not prove them.
+    {
+      index: 'stock_usage_store_used_idx',
+      table: 'stock_usage_records',
+      stmt: (w) => dsql`select status, count(*)::int from stock_usage_records where store_id = ${w.storeId} and (status = 'draft' or (used_on >= '2026-12-01' and used_on <= '2026-12-31')) group by status`,
+    },
+    {
+      index: 'social_conversations_org_status_idx',
+      table: 'social_conversations',
+      stmt: (w) => dsql`select count(*)::int from social_conversations c join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id where c.org_id = ${w.orgId} and c.status = 'done' and c.last_inbound_at >= '2026-11-30T16:00:00Z'::timestamptz and c.last_inbound_at < '2026-12-31T16:00:00Z'::timestamptz`,
+    },
+    {
+      index: 'social_conversations_org_status_idx',
+      table: 'social_conversations',
+      stmt: (w) => dsql`select count(*)::int from social_conversations c join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id where c.org_id = ${w.orgId} and (c.status = 'open' or c.last_inbound_at >= '2026-11-30T16:00:00Z'::timestamptz) and (c.status = 'open' or c.last_inbound_at < '2026-12-31T16:00:00Z'::timestamptz)`,
+    },
   ];
   for (const c of cases) {
     it(`${c.index}: owner uses it, app role reads one org without a full-table scan`, async () => {

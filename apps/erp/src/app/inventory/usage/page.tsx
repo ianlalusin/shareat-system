@@ -230,7 +230,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         <h2 className="text-lg font-medium">Records</h2>
         <Tabs
           basePath="/inventory/usage"
-          params={{ store: storeId, ...dateParam, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }}
+          params={{ store: storeId, ...dateParam, from: lp.from ?? '', to: lp.to ?? '' }}
           label="Record status"
           current={tab}
           attentionWords="waiting for a manager"
@@ -270,7 +270,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
             ]}
           />
         )}
-        <ListPager label="Usage records" page={records.page} pageSize={records.pageSize} total={records.total} hrefFor={(p) => listHref('/inventory/usage', { store: storeId, tab: tab === 'all' ? undefined : tab, date: sp.date, from: lp.from, to: lp.to }, p, ['from', 'to'])} />
+        <ListPager label="Usage records" page={records.page} pageSize={records.pageSize} total={records.total} hrefFor={(p) => listHref('/inventory/usage', { store: storeId, tab: tab === 'all' ? undefined : tab, date: sp.date, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
       </section>
     </Page>
   );

@@ -410,6 +410,7 @@ export default async function CustomerDetailPage({
                 </tr>
               </thead>
               <tbody>
+                {/* shortcut: write-off / void act on the charges of the current page only (as before paging, a long list was cut at the same place); an unpaid charge always shows, so upgrade only if a customer's unpaid charges pass 50. */}
                 {charges.map((c) => {
                   const overdue = c.dueDate !== null && c.dueDate < now && compare(money(c.outstanding), ZERO) > 0;
                   return (
@@ -460,7 +461,7 @@ export default async function CustomerDetailPage({
             billing event.
           </p>
         )}
-        <ListPager label="Charges" page={chargesPage.page} pageSize={chargesPage.pageSize} total={chargesPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from, to: lp.to, q: lp.q, cpage: collectionsPage.page > 1 ? String(collectionsPage.page) : undefined }, p, ['from', 'to'])} />
+        <ListPager label="Charges" page={chargesPage.page} pageSize={chargesPage.pageSize} total={chargesPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from ?? '', to: lp.to ?? '', q: lp.q, cpage: collectionsPage.page > 1 ? String(collectionsPage.page) : undefined }, p, ['from', 'to'])} />
       </section>
 
       {/* --------------------------------------------------------- Write off / void a charge */}
@@ -635,7 +636,7 @@ export default async function CustomerDetailPage({
         ) : (
           <p className="text-sm text-neutral-500 dark:text-neutral-400">Nothing collected in this range.</p>
         )}
-        <ListPager label="Collections" page={collectionsPage.page} pageSize={collectionsPage.pageSize} total={collectionsPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from, to: lp.to, q: lp.q, cpage: String(p) }, 1, ['from', 'to'])} />
+        <ListPager label="Collections" page={collectionsPage.page} pageSize={collectionsPage.pageSize} total={collectionsPage.total} hrefFor={(p) => listHref(`/customers/${customerId}`, { store: sp.store, from: lp.from ?? '', to: lp.to ?? '', q: lp.q, cpage: String(p) }, chargesPage.page, ['from', 'to'])} />
       </section>
 
     </Page>

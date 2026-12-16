@@ -114,7 +114,9 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
 
       {rows.length === 0 ? (
         <p className="mt-8 text-sm text-neutral-600 dark:text-neutral-400">
-          Nothing outstanding. A shortfall appears here by itself when a store signs for less than this store sent.
+          {includeResolved && (lp.from || lp.to)
+            ? 'No discrepancies in this date range, and nothing outstanding.'
+            : 'Nothing outstanding. A shortfall appears here by itself when a store signs for less than this store sent.'}
         </p>
       ) : (
         <div className="mt-8">
@@ -264,7 +266,7 @@ export default async function DiscrepanciesPage({ searchParams }: { searchParams
           </Table>
         </div>
       )}
-      {includeResolved ? <ListPager label="Resolved discrepancies" page={resolved.page} pageSize={resolved.pageSize} total={resolved.total} hrefFor={(p) => listHref('/commissary/discrepancies', { store: storeId, all: '1', from: lp.from, to: lp.to }, p, ['from', 'to'])} /> : null}
+      {includeResolved ? <ListPager label="Resolved discrepancies" page={resolved.page} pageSize={resolved.pageSize} total={resolved.total} hrefFor={(p) => listHref('/commissary/discrepancies', { store: storeId, all: '1', from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} /> : null}
 
       {recount.length > 0 && (
         <section className="mt-8">
