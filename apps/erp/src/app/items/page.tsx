@@ -441,7 +441,7 @@ export default async function ItemsPage({
                   <input type="hidden" name="itemAId" value={d.aId} />
                   <input type="hidden" name="itemBId" value={d.bId} />
                   <Input name="note" placeholder="Note (optional)" className="min-w-[10rem]" />
-                  <SubmitButton icon={null} title="Different items: stop asking" aria-label="Different items: stop asking" variant="ghost">
+                  <SubmitButton icon={null} title="Not duplicates (different items, stop asking)" aria-label="Not duplicates (different items, stop asking)" variant="ghost">
                     Not duplicates
                   </SubmitButton>
                 </form>

@@ -470,7 +470,7 @@ export default async function StoreDetailPage({
           <ConfirmDestructive
             tier="retype"
             label="Close this store"
-            shortLabel="Close store"
+            shortLabel="Close"
             showLabel
             consequence="Closes this store. Nothing is deleted, but it stops trading until someone reopens it."
             expectedName={store.name}

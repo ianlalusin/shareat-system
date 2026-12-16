@@ -127,7 +127,7 @@ describe('the reason question (a payout past tolerance)', () => {
 describe('the charges of an invoice and the carrier note', () => {
   it('a charge that can be booked has its own Book this charge form; a booked one has none and says Booked [kills: booking a booked charge; no way to book]', async () => {
     const open = await render({ invoiceCharges: [charge()] });
-    expect(count(open, 'Book')).toBe(1);
+    expect(count(open, 'Book charge')).toBe(1);
     expect(open).toContain('name="otherLineId" value="00000000-0000-4000-8000-0000000000c1"');
     expect(open).toContain(`name="lineId" value="${LINE}"`);
     expect(open).toContain('Admin Adjustment Fee');

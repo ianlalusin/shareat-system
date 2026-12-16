@@ -44,7 +44,7 @@ export default async function PriceListsPage({
           </PageDescription>
         </div>
         {/* T-448: the add form opens from the header instead of sitting under the list. */}
-        <FormModal trigger="+ Price list" triggerLabel="New price list" title="New price list" size="sm">
+        <FormModal trigger="+ Price list" triggerLabel="Price list (add a new one)" title="New price list" size="sm">
           <CheckedForm rules={PRICE_LIST_ADD_RULES} action={createPriceListAction} className="space-y-4">
             <FormGrid layout="fields">
               <Field width="name" label="Name" rule={PRICE_LIST_ADD_RULES.name}>
@@ -91,8 +91,7 @@ export default async function PriceListsPage({
                         <ConfirmDestructive
                           tier="confirm"
                           quiet
-                          label="Stop being default"
-                          shortLabel="Unset default"
+                          label="Unset default"
                           consequence={`${l.name} stops being the default. A customer with no list of their own then has rates typed on each order.`}
                         />
                       ) : (

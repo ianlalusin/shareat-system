@@ -86,7 +86,7 @@ export default async function OpeningPage({
             many days as it takes — nothing is final until you post at the end.
           </PageDescription>
         </div>
-        <FormModal trigger="+ Opening figure" triggerLabel="Add opening figure" title="Add an opening figure" size="md">
+        <FormModal trigger="+ Opening figure" triggerLabel="Opening figure (add one)" title="Add an opening figure" size="md">
         <CheckedForm rules={CUTOVER_FIGURE_RULES} action={addOpeningFigureAction} className="space-y-4">
           <input type="hidden" name="entryDate" value={CONVERSION_DATE} />
           <FormGrid>
@@ -231,7 +231,7 @@ export default async function OpeningPage({
               <span className="text-sm">
                 {store.name} <span className="text-xs text-neutral-500">counted at cost {peso(Number(value))}</span>
               </span>
-              <SubmitButton title="Value the count" aria-label="Value the count" variant="primary" icon={null}>
+              <SubmitButton variant="primary" icon={null}>
                 Value count
               </SubmitButton>
             </form>
@@ -328,7 +328,7 @@ export default async function OpeningPage({
                     <input type="hidden" name="returnTo" value="/opening-balances/balance-sheet" />
                     <input type="hidden" name="storeId" value="" />
                     <input type="text" name="note" placeholder="Which old-system lists you compared (optional)" className={INPUT} />
-                    <SubmitButton title="I confirm this is done" aria-label="I confirm this is done" variant="primary" icon={null}>
+                    <SubmitButton title="Confirm (I confirm this is done)" aria-label="Confirm (I confirm this is done)" variant="primary" icon={null}>
                       Confirm
                     </SubmitButton>
                   </form>
@@ -379,6 +379,7 @@ export default async function OpeningPage({
                         tier="admin-pin"
                         label="Remove opening figure"
                         shortLabel="Remove"
+                        showLabel
                         consequence="Removes this opening figure. An administrator must approve with their own PIN."
                       />
                     </form>
@@ -407,6 +408,7 @@ export default async function OpeningPage({
               tier="admin-pin"
               label="Post the opening balances"
               shortLabel="Post"
+              showLabel
               consequence="Posts the opening balances to the books. An administrator must approve with their own PIN."
             />
           </form>

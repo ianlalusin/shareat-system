@@ -278,7 +278,7 @@ export default async function CutoverPage({
                         placeholder="What you did, in your words (optional)"
                         className="w-full"
                       />
-                      <SubmitButton icon={null} title="I confirm this is done" aria-label="I confirm this is done" variant="secondary" className="w-full sm:w-auto">
+                      <SubmitButton icon={null} title="Confirm (I confirm this is done)" aria-label="Confirm (I confirm this is done)" variant="secondary" className="w-full sm:w-auto">
                         Confirm
                       </SubmitButton>
                     </form>
@@ -296,7 +296,7 @@ export default async function CutoverPage({
                         placeholder="What you did, in your words (optional)"
                         className="w-full"
                       />
-                      <SubmitButton icon={null} title="I confirm this is done" aria-label="I confirm this is done" variant="secondary" className="w-full sm:w-auto">
+                      <SubmitButton icon={null} title="Confirm (I confirm this is done)" aria-label="Confirm (I confirm this is done)" variant="secondary" className="w-full sm:w-auto">
                         Confirm
                       </SubmitButton>
                     </form>

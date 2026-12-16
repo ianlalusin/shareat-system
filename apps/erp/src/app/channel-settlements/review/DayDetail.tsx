@@ -161,8 +161,8 @@ function ChargeTable({ charges, filters, lineId, label }: { readonly charges: re
                     <input type="hidden" name="otherLineId" value={c.otherLineId} />
                     {lineId ? <input type="hidden" name="lineId" value={lineId} /> : null}
                     <FilterFields filters={filters} />
-                    <SubmitButton icon={null} title="Book this charge" aria-label="Book this charge" variant="secondary" pendingLabel="Booking…">
-                      Book
+                    <SubmitButton icon={null} title="Book charge (this charge)" aria-label="Book charge (this charge)" variant="secondary" pendingLabel="Booking…">
+                      Book charge
                     </SubmitButton>
                   </form>
                 ) : null}
@@ -479,8 +479,8 @@ export function DayDetail({
                     </FormGrid>
                     <p className="text-xs text-muted">The reason is saved with the day and shown to the owner.</p>
                     <DialogActions>
-                      <SubmitButton title="Book this day now" aria-label="Book this day now" pendingLabel="Booking…" icon={null}>
-                        Book
+                      <SubmitButton title="Book day (this day now)" aria-label="Book day (this day now)" pendingLabel="Booking…" icon={null}>
+                        Book day
                       </SubmitButton>
                     </DialogActions>
                   </CheckedForm>

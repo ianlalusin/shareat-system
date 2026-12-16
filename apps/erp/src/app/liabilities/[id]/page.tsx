@@ -245,6 +245,7 @@ export default async function LiabilityPage({
                           tier="admin-pin"
                           label="Reverse liability entry"
                           shortLabel="Reverse"
+                          showLabel
                           consequence="Reverses this entry; both stay on the ledger. An administrator must approve with their own PIN."
                         />
                       </form>

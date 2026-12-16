@@ -89,7 +89,7 @@ export default async function RecurringExpensesPage({
       description="The fixed bills: rent, internet, utilities, subscriptions, leases. A store that forgets rent pays it late and the month closes wrong."
       actions={
         stores.length > 0 ? (
-          <FormModal trigger="+ Template" triggerLabel="Add a template" title="Add a template" size="lg">
+          <FormModal trigger="+ Template" triggerLabel="Template (add a bill template)" title="Add a template" size="lg">
             <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
               The amount is a <strong>default</strong>, not the bill. Rent is fixed; electricity is
               not, so each draft is checked against the real invoice before anyone posts it.{' '}

@@ -158,7 +158,7 @@ export default async function LicenseesPage({ searchParams }: { searchParams: Pr
                   </Select>
                 </Field>
               </FormGrid>
-              <SubmitButton title="Save billing day" aria-label="Save billing day" variant="secondary" icon={null}>
+              <SubmitButton title="Save day (the billing day)" aria-label="Save day (the billing day)" variant="secondary" icon={null}>
                 Save day
               </SubmitButton>
             </form>

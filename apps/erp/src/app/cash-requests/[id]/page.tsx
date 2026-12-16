@@ -171,7 +171,7 @@ export default async function CashRequestPage({
               {holder?.displayName ?? 'the holder'}.
             </p>
           </div>
-          <FormModal trigger="Hand over" triggerLabel="Hand over cash" title="Hand the cash over" size="md">
+          <FormModal trigger="Hand over" triggerIcon={null} triggerLabel="Hand over cash" title="Hand the cash over" size="md">
             <CheckedForm rules={CASH_REQUEST_RELEASE_RULES} action={releaseAction} className="space-y-4">
               <input type="hidden" name="requestId" value={req.id} />
               <FormGrid>
@@ -223,7 +223,7 @@ export default async function CashRequestPage({
               <strong>back</strong>, and what does not.
             </p>
           </div>
-          <FormModal trigger="Close" triggerLabel="Close this request" title="Close this request" size="lg">
+          <FormModal trigger="Close" triggerIcon={null} triggerLabel="Close this request" title="Close this request" size="lg">
             <CheckedForm rules={CASH_REQUEST_SETTLE_RULES} action={settleAction} className="space-y-4">
               <input type="hidden" name="requestId" value={req.id} />
               {/* DEF-885: minted per render, so a double click is a replay of ONE settlement and a second identical return is not. */}

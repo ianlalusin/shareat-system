@@ -127,7 +127,7 @@ export default async function LoanPage({
             </div>
           </div>
 
-          <FormModal trigger="Record payment" triggerLabel="Record a payment" title="Record a payment on this loan" size="md">
+          <FormModal trigger="Record payment" title="Record a payment on this loan" size="md">
             <CheckedForm rules={LOAN_PAYMENT_RULES} action={recordPaymentAction} className="grid gap-4 sm:grid-cols-3">
               <input type="hidden" name="loanId" value={loan.id} />
               <input type="hidden" name="requestId" value={requestId} />
@@ -202,6 +202,7 @@ export default async function LoanPage({
                           tier="admin-pin"
                           label="Reverse loan entry"
                           shortLabel="Reverse"
+                          showLabel
                           consequence="Reverses this entry; the debt goes back to what it was. An administrator must approve with their own PIN."
                         />
                       </CheckedForm>
@@ -230,7 +231,7 @@ export default async function LoanPage({
               separate loan.
             </p>
           </div>
-          <FormModal trigger="Draw money" triggerLabel="Draw the money" title="Draw the money from this loan" size="md">
+          <FormModal trigger="Draw money" title="Draw the money from this loan" size="md">
             <CheckedForm rules={LOAN_DRAW_RULES} action={disburseLoanAction} className="grid gap-4 sm:grid-cols-3">
               <input type="hidden" name="loanId" value={loan.id} />
               <input type="hidden" name="requestId" value={requestId} />
