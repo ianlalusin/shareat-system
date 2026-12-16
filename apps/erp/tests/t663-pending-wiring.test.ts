@@ -143,7 +143,8 @@ describe('T-663 R9: server-action forms', () => {
     expect(read('components/feedback/SubmitButton.tsx')).toMatch(/useFormStatus\(\)/);
     expect(read('components/feedback/SubmitButton.tsx')).toMatch(/disabled=\{state\.disabled \|\| disabled \|\| blocked\}/);
     expect(read('components/ui/ConfirmDestructive.tsx')).toMatch(/<SubmitButton\b/);
-    expect(read('components/ui/Switch.tsx')).toMatch(/disabled=\{[^}]*\|\| pending\}/);
+    expect(read('components/feedback/PendingFieldset.tsx')).toMatch(/useFormStatus\(\)[\s\S]*pending/);
+    expect(read('components/ui/Switch.tsx')).toMatch(/<PendingFieldset\b/);
   });
 });
 

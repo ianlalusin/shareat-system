@@ -1,9 +1,8 @@
-'use client';
 /**
  * Switch - T-709 (Ian 2026-12-13): EVERY on/off in the app is this switch, red when on, gray when off. T-672 S3 (shared by the menu's Packages and Refills rows; T-674 reuses it across the ERP). A presentational on/off switch: the caller owns what a
- * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. One hook: `useFormStatus`, so a switch inside a server `<form action>` is disabled while its action runs (T-663 R9). When blocked, the reason is also shown as visible small text under it.
+ * flip does. 44px tap, the graphic is 24px, the words "On"/"Off" sit beside it. No hooks here (ui-token-discipline guard 10): the pending read lives in feedback/PendingFieldset (a disabled fieldset around the button), so a switch inside a server `<form action>` is disabled while its action runs (T-663 R9). When blocked, the reason is also shown as visible small text under it.
  */
-import { useFormStatus } from 'react-dom';
+import { PendingFieldset } from '@/components/feedback/PendingFieldset';
 
 export interface SwitchProps {
   readonly on: boolean;
@@ -27,9 +26,9 @@ export function SwitchTrack({ on }: { readonly on: boolean }) {
 }
 
 export function Switch({ on, label, onToggle, blockedBecause = null, busy = false, id }: SwitchProps) {
-  const { pending } = useFormStatus();
   return (
     <span className="inline-flex flex-col items-start">
+    <PendingFieldset>
     <button
       id={id}
       type={onToggle ? 'button' : 'submit'}
@@ -37,13 +36,14 @@ export function Switch({ on, label, onToggle, blockedBecause = null, busy = fals
       aria-checked={on}
       aria-label={label}
       title={blockedBecause ?? (on ? 'Switch off' : 'Switch on')}
-      disabled={blockedBecause !== null || busy || pending}
+      disabled={blockedBecause !== null || busy}
       onClick={onToggle}
       className="inline-flex min-h-11 items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink disabled:cursor-not-allowed disabled:opacity-50"
     >
       <SwitchTrack on={on} />
       <span className="text-xs font-semibold max-sm:sr-only">{on ? 'On' : 'Off'}</span>
     </button>
+    </PendingFieldset>
     {blockedBecause !== null && (
       <span data-switch-reason className="text-xs text-muted">
         {blockedBecause}

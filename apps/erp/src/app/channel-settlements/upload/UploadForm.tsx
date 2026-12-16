@@ -35,9 +35,10 @@ export function UploadForm() {
       const r = await uploadSettlementFilesAction(formData);
       if (!isNavigating(r)) setReport(r);
     } catch (err) {
-      // The size hint only when the failure is about size (Next's "Body exceeded ... limit"); production may mask the text, then the plain sentence stands.
+      // The size sentence only when the failure is about size (Next's "Body exceeded ... limit"); anything else (offline, stale page, server) gets its own honest sentence.
       const aboutSize = err instanceof Error && /exceeded|too large|payload|size limit/i.test(err.message);
-      setReport({ ok: false, error: `${actionFailureSentence(err)}${aboutSize ? ' Each file may be up to 3 MB and a batch about 20 MB; try fewer files at a time.' : ''}` });
+      const sentence = actionFailureSentence(err);
+      setReport({ ok: false, error: aboutSize ? 'The upload could not be sent. Try fewer files at a time (each file is up to 3 MB; a batch is limited to about 20 MB).' : sentence });
     } finally {
       setPending(false);
     }
