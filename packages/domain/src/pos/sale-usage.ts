@@ -29,7 +29,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { add, isZero, ZERO } from '@shareat/core/money';
 import { audit, businessDateOf } from './shared';
 import { consume } from '../stock/consume';
-import { postConsumption } from '../stock/consumption-posting';
+import { postConsumption, postVoucherUsage } from '../stock/consumption-posting';
 import { closedStockPeriodSentence } from '../stock/period-guard';
 import { INVENTORY_ACCOUNT_BY_ITEM_KIND } from '../stock/receipt-posting';
 import { cogsCategoryForItemKind } from '../stock/usage-records';
@@ -42,6 +42,8 @@ import { explodePosSales, type MapLookup, type RecipeLookup } from './plan';
 
 export const SALE_STOCK_SOURCE_TYPE = 'pos_sale_line';
 export const SALE_STOCK_JOURNAL_SOURCE_TYPE = 'pos_sale_usage';
+/** T-729: the journal source of a voucher line's stock cost (Dr 6650 Marketing / Cr inventory). The source id starts with the voucher id, which the Vouchers page reads. */
+export const VOUCHER_JOURNAL_SOURCE_TYPE = 'pos_voucher_usage';
 
 // `lowersStockAtEachSale` lives in the leaf `per-sale-gate.ts` (T-673 S2: the stock ledger's hook asks it too); re-exported here so every existing caller is unchanged.
 export { lowersStockAtEachSale };
@@ -107,6 +109,8 @@ interface Wanted {
   readonly itemId: string;
   readonly locationId: string;
   quantity: Quantity;
+  /** T-729: set when the receipt line is a voucher's free item: its cost goes to 6650, not COGS. */
+  voucherId: string | null;
 }
 
 /** Thrown inside the savepoint so the audit can name what was being taken. */
@@ -145,12 +149,15 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
       const maps = new Map<string, MapLookup>();
       const posItems: { posItemKey: string; posItemName: string; physicalQty: string }[] = [];
       const variantOf = new Map<string, string>();
+      const voucherOf = new Map<string, string>();
       for (const l of sold) {
         const rule = rules.get(l.variantId);
         if (!rule || rule.mode === 'no_stock') continue;
         maps.set(l.receiptLineId, { mode: rule.mode, itemId: rule.itemId, recipeId: rule.recipeId, quantityPerSale: rule.quantityPerSale, locationId: null });
         posItems.push({ posItemKey: l.receiptLineId, posItemName: sessionLines.get(l.sessionLineId)!.name, physicalQty: String(l.qty) });
         variantOf.set(l.receiptLineId, l.variantId);
+        const voucherId = sessionLines.get(l.sessionLineId)?.voucherId;
+        if (voucherId) voucherOf.set(l.receiptLineId, voucherId);
       }
       if (posItems.length === 0) return;
       if (!room) throw new SaleStockError([...new Set(posItems.map((i) => i.posItemName))].join(', '), 'the store has no default stock room to take it from');
@@ -171,7 +178,7 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
         const key = `${p.posItemKey}:${p.itemId}`;
         const have = wanted.get(key);
         if (have) have.quantity = addQuantity(have.quantity, p.quantity);
-        else wanted.set(key, { receiptLineId: p.posItemKey, itemId: p.itemId, locationId: p.locationId, quantity: p.quantity });
+        else wanted.set(key, { receiptLineId: p.posItemKey, itemId: p.itemId, locationId: p.locationId, quantity: p.quantity, voucherId: voucherOf.get(p.posItemKey) ?? null });
       }
 
       // A closed stock month cannot take the movement on the sale's day: it posts today instead (a late replay).
@@ -181,7 +188,7 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
       const movedAt = day === input.businessDate ? input.at : new Date();
 
       const itemCache = new Map<string, NonNullable<Awaited<ReturnType<typeof itemsRepo.getItemById>>>>();
-      const byGroup = new Map<string, { account: string; category: string; lines: ConsumedLine[] }>();
+      const byGroup = new Map<string, { account: string; category: string; voucherId: string | null; lines: ConsumedLine[] }>();
       // Sorted, so two sales taking the same items lock them in the same order.
       for (const w of [...wanted.values()].sort((a, b) => (a.itemId + a.receiptLineId).localeCompare(b.itemId + b.receiptLineId))) {
         const item = itemCache.get(w.itemId) ?? (await itemsRepo.getItemById(inner, actor.orgId, w.itemId));
@@ -208,8 +215,9 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
         const account = INVENTORY_ACCOUNT_BY_ITEM_KIND[item.kind];
         if (!account) throw new SaleStockError(item.name, `item kind "${item.kind}" has no inventory account`);
         const category = cogsCategoryForItemKind(item.kind);
-        const gk = `${account}:${category}`;
-        const group = byGroup.get(gk) ?? { account, category, lines: [] };
+        // A voucher line is its own group: its cost is marketing (6650) and its journal entry names the voucher.
+        const gk = w.voucherId ? `voucher:${w.voucherId}:${account}` : `${account}:${category}`;
+        const group = byGroup.get(gk) ?? { account, category, voucherId: w.voucherId, lines: [] };
         group.lines.push(...result.lines);
         byGroup.set(gk, group);
       }
@@ -218,10 +226,16 @@ export async function lowerStockForSale(tx: Tx, actor: Actor, input: SaleStockIn
       for (const g of byGroup.values()) {
         current = 'the books';
         if (isZero(add(...g.lines.map((l) => l.cost), ZERO))) continue; // a free layer: the movement stands, there is no entry to write
-        const posted = await postConsumption(inner, {
-          orgId: actor.orgId, storeId, inventoryAccount: g.account, movedOn: day, sourceType: SALE_STOCK_JOURNAL_SOURCE_TYPE,
-          sourceId: `${input.receiptId}:${g.account}:${g.category}`, costLines: g.lines, cogsCategory: g.category, postedBy: actor.personId,
-        });
+        // shortcut: when stock is not lowered at each sale (the gate above) or the item uses no stock, a voucher line posts no cost at all; the count variance absorbs it. T-729 spec S2, bible row 552.
+        const posted = g.voucherId
+          ? await postVoucherUsage(inner, {
+              orgId: actor.orgId, storeId, inventoryAccount: g.account, movedOn: day, sourceType: VOUCHER_JOURNAL_SOURCE_TYPE,
+              sourceId: `${g.voucherId}:${input.receiptId}:${g.account}`, costLines: g.lines, postedBy: actor.personId,
+            })
+          : await postConsumption(inner, {
+              orgId: actor.orgId, storeId, inventoryAccount: g.account, movedOn: day, sourceType: SALE_STOCK_JOURNAL_SOURCE_TYPE,
+              sourceId: `${input.receiptId}:${g.account}:${g.category}`, costLines: g.lines, cogsCategory: g.category, postedBy: actor.personId,
+            });
         if (!posted.ok) throw new SaleStockError('the books', posted.reason);
       }
     });

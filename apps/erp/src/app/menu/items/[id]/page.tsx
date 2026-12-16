@@ -25,6 +25,8 @@ import {
   editItemAction,
   editOptionGroupAction,
   editOptionValueAction,
+  removeItemPhotoAction,
+  setItemPhotoAction,
   linkOptionGroupAction,
   setAllowedFlavoursAction,
   setDepletionRuleAction,
@@ -36,6 +38,9 @@ import { PACKAGE_FLAVOUR_LIMITS } from '@shareat/domain';
 import { flavourCardLevels, flavourPickChoices, inheritingVariants } from '../../flavour-levels';
 import { listActiveRecipes, listActiveStockItems, loadItemPage, withOrgPrincipal, type AllowedFlavours, type ItemPageData, type OfferHistoryRow, type OptionGroupView } from '../../lib';
 import { NAV_LINK } from '@/components/action-link';
+import { PhotoUpload } from '@/components/upload/PhotoUpload';
+import { PhotoThumb } from '@/components/upload/PhotoThumb';
+import { getMenuItemPhoto } from '@shareat/domain';
 
 export const metadata = { title: 'Menu item - Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -76,10 +81,11 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
     const canRule = held.has('set_menu_depletion');
     const stockItems = canRule ? await listActiveStockItems(tx, actor.orgId) : [];
     const recipes = canRule ? await listActiveRecipes(tx, actor.orgId) : [];
-    return { data, held, stockItems, recipes };
+    const photo = held.has('manage_menu') ? await getMenuItemPhoto(tx, actor.orgId, id) : null;
+    return { data, held, stockItems, recipes, photo };
   });
   if (!loaded) notFound();
-  const { data, held, stockItems, recipes } = loaded;
+  const { data, held, stockItems, recipes, photo } = loaded;
   const canManage = held.has('manage_menu');
   const canAddItem = held.has('add_menu_item');
   const canRule = held.has('set_menu_depletion');
@@ -164,6 +170,34 @@ export default async function MenuItemPage({ params, searchParams }: { params: P
               )}
             </FormGrid>
           </EditableRecord>
+          <div className="flex items-center gap-2 text-sm">
+            {photo ? <PhotoThumb purpose="menu_item_photo" label={`Photo of ${item.name}`} existing={{ fileId: photo.fileId, kind: 'image' }} size="sm" /> : null}
+            <span className="text-muted">{photo ? 'Photo on the diner menu.' : 'No photo: diners see a text card.'}</span>
+            <FormModal trigger={photo ? 'Change photo' : 'Add photo'} triggerVariant="ghost" title="Menu photo" size="md">
+              <div className="space-y-2">
+                <p className="text-sm text-muted">Shown to diners as a square picture on the phone menu.</p>
+                <form action={setItemPhotoAction} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="menuItemId" value={item.id} />
+                  <PhotoUpload name="photo" purpose="menu_item_photo" label="Menu photo" existing={photo ? { fileId: photo.fileId, kind: 'image' } : undefined} />
+                  <DialogActions>
+                    <SubmitButton variant="primary">
+                      Save photo
+                    </SubmitButton>
+                  </DialogActions>
+                </form>
+                {photo ? (
+                  <form action={removeItemPhotoAction}>
+                    <input type="hidden" name="menuItemId" value={item.id} />
+                    <DialogActions>
+                      <SubmitButton variant="secondary" icon={null}>
+                        Remove photo
+                      </SubmitButton>
+                    </DialogActions>
+                  </form>
+                ) : null}
+              </div>
+            </FormModal>
+          </div>
         </section>
       )}
         </div>

@@ -6,7 +6,7 @@
  * The tablet does NOT use these: it sends `refill.requested` through the outbox. A domain refusal comes back as a RESULT, never a thrown error.
  */
 import { can } from '@shareat/auth';
-import { addLines, confirmHeads, correctHeads, decideChange, listChangePackages, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
+import { addLines, confirmDinerRequest, confirmHeads, correctHeads, declineDinerRequest, decideChange, dinerRequestCounts, listChangePackages, listDinerRequestsForPos, previewChange, loadStoreMenu, requestChange, requestRefill, unlockHeads } from '@shareat/domain';
 import { requireActor } from '@/lib/session';
 import { actionErrorMessage } from '@/lib/constraint-messages';
 import { withOrgPrincipal } from '../../expenses/lib';
@@ -156,5 +156,48 @@ export async function changePackagesAction(input: { storeId: string }): Promise<
     return { ok: true, packages: await withOrgPrincipal(actor.orgId, (tx) => listChangePackages(tx, actor, { storeId: store.storeId })) };
   } catch (err) {
     return { ok: false, error: actionErrorMessage(err, 'changePackagesAction') };
+  }
+}
+
+/** T-723 - the "From phones" queue: what the tables asked for on their phones and no server has answered yet, plus how many wait per table. Online only; the domain judges the right to see it. */
+export type PhoneRequestRow = { id: string; sessionId: string; tableLabel: string; kind: 'addon' | 'refill'; lines: { name: string; variantLabel: string | null; optionNames: readonly string[]; qty: number }[]; createdAt: string; expiresAt: string };
+export async function listPhoneRequestsAction(input: { storeId: string }): Promise<{ ok: true; rows: PhoneRequestRow[]; counts: Record<string, number> } | { ok: false; error: string }> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    return await withOrgPrincipal(actor.orgId, async (tx) => {
+      const rows = await listDinerRequestsForPos(tx, actor, { storeId: store.storeId, pairingId: null });
+      const counts = await dinerRequestCounts(tx, actor, { storeId: store.storeId });
+      return { ok: true as const, rows: rows.map((r) => ({ ...r, lines: r.lines.map((l) => ({ name: l.name, variantLabel: l.variantLabel, optionNames: l.optionNames, qty: l.qty })) })), counts };
+    });
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'listPhoneRequestsAction') };
+  }
+}
+
+/** T-723 - confirm a phone order: the lines are added to the table's bill now (the same path as typing them), priced by the store. */
+export async function confirmPhoneRequestAction(input: { storeId: string; requestId: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    const r = await withOrgPrincipal(actor.orgId, (tx) => confirmDinerRequest(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'confirmPhoneRequestAction') };
+  }
+}
+
+/** T-723 - decline a phone order with a reason the table will read on their phone. Nothing is billed. */
+export async function declinePhoneRequestAction(input: { storeId: string; requestId: string; reason: string }): Promise<WriteResult> {
+  const actor = await requireActor(ROUTE);
+  try {
+    const store = await actionStore(actor, input?.storeId);
+    if ('error' in store) return { ok: false, error: store.error };
+    const r = await withOrgPrincipal(actor.orgId, (tx) => declineDinerRequest(tx, actor, { storeId: store.storeId, pairingId: null, requestId: input.requestId, reason: input.reason }));
+    return { ok: true, wrote: r.wrote };
+  } catch (err) {
+    return { ok: false, error: actionErrorMessage(err, 'declinePhoneRequestAction') };
   }
 }

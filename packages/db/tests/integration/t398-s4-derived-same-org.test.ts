@@ -97,7 +97,9 @@ const REGISTRY_BEFORE_S4 = 100;
 // T-629 0277 (payment options): +3 (tenders_mirror_option, payment_options_guard, payment_options_rename_tenders: origin derivation / validator): 97 -> 100; registry size 252 -> 255.
 // T-634 0287 (central charges): +3 (pos_charge_presets_mirror_option, charge_options_guard, charge_options_mirror_presets: origin derivation / validator): 100 -> 103; registry size 255 -> 258.
 // T-681 0312 (change requests): +1 (pos_change_requests_status_guard history guard): 103 -> 104; registry size 258 -> 259.
-const REGISTRY_ADDED_AFTER_S4 = 104;
+// T-729 0327 (vouchers): +1 (voucher_batches_item_check validator): 104 -> 105; registry size 259 -> 260.
+// T-723 0330 (diner orders): +1 (diner_order_requests_bump_state_trg derivation): 105 -> 106; registry size 260 -> 261.
+const REGISTRY_ADDED_AFTER_S4 = 106;
 
 function pinMismatch(keys: readonly string[], pin: { count: number; sha256: string }): string | null {
   if (keys.length !== pin.count) return `count ${keys.length} != pinned ${pin.count}`;

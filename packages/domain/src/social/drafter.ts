@@ -18,7 +18,7 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { callAiWithTools } from '../ai/loop';
 import { ruleValue } from '../business-rules/rules';
 import type { HubDeps, TxRunner } from '../ai/shared';
-import { refuse } from '../shared/refusal';
+import { RefusalError, refuse } from '../shared/refusal';
 import { answerSocialTool, SOCIAL_TOOLS } from './drafter-tools';
 
 export const DRAFT_FEATURE = 'social.reply_draft';
@@ -39,14 +39,16 @@ export const DRAFT_SYSTEM_PROMPT = [
  * The gate of the drafter. A feature no person asks has no person to authorize, so this proves what can be proven: the conversation exists in THIS organisation and its channel is active.
  * (`authorize()` is for people; the webhook's own gate is the signature.)
  */
+const PAUSED_SENTENCE = 'This page is paused, so no draft is written.';
+
 export async function authorizeSocialDraft(tx: Tx, orgId: string, conversationId: string): Promise<socialRepo.ConversationHead> {
   const head = await socialRepo.getConversation(tx, orgId, conversationId);
   if (!head || head.orgId !== orgId) throw refuse('social drafter: no such conversation in this organisation', 'That conversation does not exist.');
-  if (head.channelStatus !== 'active') throw refuse('social drafter: the channel is paused', 'This page is paused, so no draft is written.');
+  if (head.channelStatus !== 'active') throw refuse('social drafter: the channel is paused', PAUSED_SENTENCE);
   return head;
 }
 
-export type SocialDraftOutcome = { readonly drafted: true; readonly draftId: string } | { readonly drafted: false; readonly reason: 'unavailable' | 'empty' | 'superseded' | 'paused' | 'already' | 'hourly_limit' | 'daily_limit' };
+export type SocialDraftOutcome = { readonly drafted: true; readonly draftId: string } | { readonly drafted: false; readonly reason: 'unavailable' | 'empty' | 'superseded' | 'paused' | 'already' | 'hourly_limit' | 'daily_limit' | 'failed' };
 
 export interface DraftDeps extends HubDeps {
   readonly now?: Date;
@@ -89,8 +91,11 @@ export async function draftReplyForConversation(run: TxRunner, orgId: string, co
       const latest = await socialRepo.latestInbound(tx, orgId, conversationId);
       return { head, drafterId, rows, latestId: latest?.id ?? null, claimedId: claimed.id };
     });
-  } catch {
-    return { drafted: false, reason: 'paused' };
+  } catch (err) {
+    // only the paused-page refusal means 'paused'; any other fault (database, rule lookup, a missing conversation) is 'failed' and logged (DEF-974). Never the error's text.
+    if (err instanceof RefusalError && err.userMessage === PAUSED_SENTENCE) return { drafted: false, reason: 'paused' };
+    logger.warn({ conversationId, name: err instanceof Error ? err.name : 'error' }, 'social drafter: the draft could not be prepared');
+    return { drafted: false, reason: 'failed' };
   }
   if ('stop' in prep) return { drafted: false, reason: prep.stop };
   const ready = prep;

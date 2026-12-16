@@ -1537,6 +1537,18 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     reason:
       'A table session moves only open -> paid | voided (23514); paid and voided are final; how it was opened (id, org, store, stand, mode, opened_*) never changes (0238, T-523 R4). Decides only from OLD/NEW.',
   },
+  voucher_batches_item_check: {
+    table: 'voucher_batches',
+    mode: 'origin',
+    kind: 'validator',
+    reason: 'A voucher batch may only give away an a-la-carte menu item of its own organisation: a package or a refill is refused (23514). Reads the menu item\'s type, not this row alone (0327, T-729).',
+  },
+  diner_order_requests_bump_state_trg: {
+    table: 'diner_order_requests',
+    mode: 'origin',
+    kind: 'derivation',
+    reason: 'After a phone request is inserted, adds 1 to the state_version of the request\'s own store (SECURITY DEFINER, trigger function only) so the POS poll sees "From phones" at once. It enqueues a side effect; a replay or restore must not re-run it (0330, T-723).',
+  },
   table_session_lines_guard: {
     table: 'table_session_lines',
     mode: 'always',

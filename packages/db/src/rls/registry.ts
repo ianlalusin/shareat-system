@@ -1425,6 +1425,10 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: "T-681 S3: a server's request to change an org's own table (guest count or package) and the cashier's decision; org-scoped through the session's store.",
   },
+  menu_item_photos: {
+    scope: 'org_column',
+    reason: 'T-722: an org’s own menu item photos; org-scoped. The public diner role reads item_id and updated_at only, through the same org policy; the file itself is never in its reach.',
+  },
   diner_join_codes: {
     scope: 'org_column',
     reason: 'T-721: the live table code of an org’s own dine-in session and its re-issue history; org-scoped, and the public diner role reads it only through the same org policy.',
@@ -1433,9 +1437,25 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-721: the phones (device and address hashes only) that joined an org’s own table; org-scoped like the session they joined.',
   },
+  voucher_batches: {
+    scope: 'org_column',
+    reason: 'T-729: the issue runs of an org’s own vouchers (item, stores, expiry); org-scoped. Only manage_vouchers holders read it through the Vouchers page.',
+  },
+  vouchers: {
+    scope: 'org_column',
+    reason: 'T-729: the codes of an org’s own vouchers and where each was used; org-scoped. A cashier redeems one by its code under record_sale; the code itself is the authority.',
+  },
+  diner_order_requests: {
+    scope: 'org_column',
+    reason: 'T-723: the add-on and refill requests of an org’s own diners; org-scoped, and the public diner role is further held to its own participant by two restrictive policies.',
+  },
   diner_banners: {
     scope: 'org_column',
     reason: 'T-727: the promo banners of an org’s own stores; org-scoped. The public diner role has no grant on it: banners reach a phone only through a server function that returns signed links.',
+  },
+  diner_feedback: {
+    scope: 'org_column',
+    reason: 'T-731: what a diner said about an org’s own table visit (stars, a note, an optional name; never the device hash); org-scoped. The public diner role may insert for a live participant of the named table only, and read back its own stars.',
   },
   table_session_lines: {
     scope: 'org_column',

@@ -21,6 +21,8 @@ export interface CustomerAppView {
   readonly storeOn: boolean;
   /** `off`, `test` or `live`; `off` when the store has no POS row. */
   readonly posMode: string;
+  /** T-731: the store's Google review link, or null. */
+  readonly reviewLink: string | null;
   readonly banners: BannerRow[];
   readonly codes: DinerCodeView[];
   readonly canManage: boolean;
@@ -33,6 +35,7 @@ export async function loadCustomerApp(actor: Actor, storeId: string): Promise<Cu
       orgOn: await orgDinerAppOn(tx, actor.orgId),
       storeOn: pos?.dinerAppEnabled ?? false,
       posMode: pos?.mode ?? 'off',
+      reviewLink: pos?.googleReviewUrl ?? null,
       banners: await dinerBannersRepo.listForStore(tx, actor.orgId, storeId),
       codes: await listDinerCodes(tx, actor, { storeId }),
       canManage: await can(tx, actor, 'manage_customer_app', { storeId }),

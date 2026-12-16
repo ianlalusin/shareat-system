@@ -302,6 +302,8 @@ export interface NewSessionLine {
   addedAtDevice: Date;
   /** Only to give a re-made line the place of the one it replaces (T-527b); normally the server clock at insert. */
   addedAt?: Date;
+  /** T-729: the voucher this free line was redeemed with; absent for every other line. */
+  voucherId?: string;
 }
 
 export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void> {
@@ -328,6 +330,7 @@ export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void>
       addedOnPairingId: r.addedOnPairingId,
       addedAtDevice: r.addedAtDevice,
       addedAt: r.addedAt ?? sql`clock_timestamp()`,
+      ...(r.voucherId ? { voucherId: r.voucherId } : {}),
     })),
   );
 }

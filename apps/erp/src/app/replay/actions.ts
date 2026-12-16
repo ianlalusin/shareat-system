@@ -4,14 +4,13 @@
  * Server actions for `/replay`. T-725. The gate (`run_legacy_replay`), every rule and every refusal sentence live in the domain (`replayRun`, `wipeReplay`); an action reads the form, calls once and
  * redirects AFTER its `try`. v1 is only ever READ, through the key already on the server (`V1_ERP_FIRESTORE_KEY_PATH`).
  */
-import { liveV1ErpDocLister, livePorts, replayRun, wipeReplay, type ReplayCounts } from '@shareat/domain';
+import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, liveV1ErpDocLister, livePorts, replayRun, wipeReplay, type ReplayCounts } from '@shareat/domain';
 import { revalidatePath } from 'next/cache';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '../../lib/constraint-messages';
 import { redirectWithFlash, type Nav } from '../../lib/flash';
 
 const PAGE = '/replay';
-const KINDS = ['sales_day'];
 
 function str(fd: FormData, key: string): string {
   const v = fd.get(key);
@@ -43,7 +42,7 @@ async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<{ ok: string 
     const input = {
       orgId: actor.orgId,
       operatorId: actor.personId,
-      kinds: KINDS,
+      kinds: mode === 'replay' ? [...DEFAULT_REPLAY_KINDS] : Object.keys(REPLAY_KINDS), // the button replays sales days only; a wipe still takes back every kind the replay made
       from: str(fd, 'from'),
       to: str(fd, 'to'),
     };

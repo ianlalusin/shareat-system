@@ -17,22 +17,70 @@ export interface TableSession {
   tableLabel: string;
 }
 
+/** One choice on an item (a flavour, a sauce): its price change is display only. */
+export interface MenuOption {
+  id: string;
+  name: string;
+  /** Signed text, two decimals ('0.00' for none). */
+  priceDelta: Money;
+}
+
+/** A group of choices with its rule: pick at least min and at most max (single = one pick). */
+export interface MenuOptionGroup {
+  id: string;
+  name: string;
+  mode: 'single' | 'multi';
+  min: number;
+  max: number;
+  values: MenuOption[];
+}
+
+/** One size of an item. The price is null for a refill (included in the package). */
+export interface MenuVariant {
+  id: string;
+  label: string | null;
+  price: Money | null;
+  soldOut: boolean;
+  optionGroups: MenuOptionGroup[];
+}
+
 export interface MenuItem {
   id: string;
   name: string;
+  /** The ERP category's name (the tab). A refill carries 'Refills'. */
   category: string;
-  /** `refill` items are included in the package and price `'0.00'`. */
+  /** A refill is included in the package and priced 0.00. */
   kind: 'addon' | 'refill';
+  /** Display only. The price of the first size that is not sold out (else the first size); C3 prices on the server. */
   price: Money;
+  description?: string | null;
+  /** T-723: a side refill (rice, cheese) keeps a quantity; a meat refill is one at a time. Only set on a refill from the live menu. */
+  side?: boolean;
+  /** Greyed and refused on add. */
+  soldOut?: boolean;
+  /** Where the square thumbnail comes from; absent = a clean text card, no placeholder art. */
+  photoUrl?: string | null;
+  /** Sizes and choices as the store menu says. Absent in the sample fixture (one size, no choices). */
+  variants?: MenuVariant[];
 }
 
 /** A cart/order line carries an item and a quantity only. Never a price: the server prices from its own menu. */
 export interface OrderLine {
   itemId: string;
   qty: number;
+  /** The size chosen on the option sheet (T-722). Absent = the item's only size. */
+  variantId?: string;
+  /** The choices made on the option sheet (T-722), by id. Absent = none. */
+  optionIds?: string[];
+  /** T-723: the line's text as the store read it when the order was sent (name, size, choices). Only set on an order that came back from the server; display only. */
+  label?: string;
 }
 
-export type OrderStatus = 'preparing' | 'partly_served' | 'served' | 'cancelled';
+/**
+ * 'preparing', 'partly_served', 'served', 'cancelled' are the sample app's kitchen steps. T-723 (a phone order the server must confirm): 'waiting' = Waiting for staff, 'confirmed', 'declined'
+ * (with the reason in `declineReason`), 'expired'.
+ */
+export type OrderStatus = 'waiting' | 'confirmed' | 'declined' | 'expired' | 'preparing' | 'partly_served' | 'served' | 'cancelled';
 
 export interface Order {
   orderId: string;
@@ -40,6 +88,10 @@ export interface Order {
   lines: OrderLine[];
   status: OrderStatus;
   placedAt: number;
+  /** T-723: 'refill' for a refill request; absent = add-ons. */
+  kind?: 'addon' | 'refill';
+  /** T-723: the reason staff gave when the order was declined. */
+  declineReason?: string | null;
 }
 
 export interface BillLine {
@@ -69,6 +121,13 @@ export type Result<T> = { ok: true; value: T } | { ok: false; reason: string };
 export interface FeedbackOutcome {
   managerAlerted: boolean;
   googleReviewUrl: string | null;
+}
+
+/** T-731: has THIS phone already sent feedback for the visit (the screen shows the thank-you again after a reload). */
+export interface FeedbackState {
+  sent: boolean;
+  rating: number | null;
+  outcome: FeedbackOutcome | null;
 }
 
 export interface SignUpInput {

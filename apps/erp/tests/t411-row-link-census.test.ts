@@ -61,6 +61,9 @@ const ROW_LINK: readonly string[] = [
 
 /** Tables with no row destination: reports, editing grids, read-only detail lines. Untouched by T-411. */
 const NO_ROW_TARGET: readonly string[] = [
+  // T-731: the POS feedback alerts (a row acts with its own Acknowledge button) and the diner feedback report (read-only rows)
+  'app/pos/_feedback/FeedbackAlerts.tsx',
+  'app/settings/customer-app/feedback/page.tsx',
   // table batch 3: leave decisions, cap lines and recurring templates each carry their own forms; no row has one destination
   'app/budgets/page.tsx',
   'app/expenses/recurring/page.tsx',

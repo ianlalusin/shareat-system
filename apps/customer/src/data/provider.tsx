@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { newId } from '@/lib/ids';
 import * as cartOps from '@/lib/cart';
-import type { Cart } from '@/lib/cart';
+import type { Cart, Pick } from '@/lib/cart';
 import type { CustomerData } from './customer-data';
 import { customerSource } from './customer-source';
 import { createFixtureCustomerData } from './fixture-data';
@@ -41,9 +41,9 @@ interface Ctx {
   session: TableSession | null;
   setSession(session: TableSession | null): void;
   cart: Cart;
-  addToCart(itemId: string): void;
-  setCartQty(itemId: string, qty: number): void;
-  removeFromCart(itemId: string): void;
+  addToCart(itemId: string, pick?: Pick): void;
+  setCartQty(itemId: string, qty: number, pick?: Pick): void;
+  removeFromCart(itemId: string, pick?: Pick): void;
   clearCart(): void;
   notice: Notice | null;
   dismissNotice(): void;
@@ -92,6 +92,10 @@ function parseSession(raw: string | null): TableSession | null {
 }
 
 const STATUS_TEXT: Record<OrderEvent['status'], string> = {
+  waiting: 'Your order was sent. Staff will confirm it shortly.',
+  confirmed: 'Your order was confirmed.',
+  declined: 'An order was declined by the store.',
+  expired: 'An order was not confirmed in time. Please ask your server.',
   preparing: 'Your order is being prepared.',
   partly_served: 'Part of your order is on its way to the table.',
   served: 'Your order has been served. Enjoy!',
@@ -171,11 +175,14 @@ export function CustomerProvider({ children, data: injected }: { children: React
       joinByPin: (pin, device) => source.joinByPin(pin, device),
       joinByQr: (token, device) => source.joinByQr(token, device),
       getMenu: (id) => guard(id, () => source.getMenu(id)),
+      getMenuHash: (id) => guard(id, () => source.getMenuHash(id)),
       getBanners: (id) => source.getBanners(id), // unguarded on purpose: a banner that cannot load must never drop the table session
       placeOrder: (id, lines, rid) => guard(id, () => source.placeOrder(id, lines, rid)),
       getOrders: (id) => guard(id, () => source.getOrders(id)),
       getBill: (id) => guard(id, () => source.getBill(id)),
-      submitFeedback: (id, pid, rating, text) => guard(id, () => source.submitFeedback(id, pid, rating, text)),
+      // Unguarded on purpose (like banners): a feedback that cannot be sent must never drop the table session.
+      submitFeedback: (id, pid, rating, text, name) => source.submitFeedback(id, pid, rating, text, name),
+      getFeedbackState: (id, pid) => source.getFeedbackState(id, pid),
       requestSignUpCode: (phone) => source.requestSignUpCode(phone),
       signUp: (input) => source.signUp(input),
       signIn: (phone, password) => source.signIn(phone, password),
@@ -206,9 +213,9 @@ export function CustomerProvider({ children, data: injected }: { children: React
       session,
       setSession,
       cart,
-      addToCart: (itemId) => setCart((c) => cartOps.addItem(c, itemId)),
-      setCartQty: (itemId, qty) => setCart((c) => cartOps.setQty(c, itemId, qty)),
-      removeFromCart: (itemId) => setCart((c) => cartOps.removeItem(c, itemId)),
+      addToCart: (itemId, pick) => setCart((c) => cartOps.addItem(c, itemId, pick)),
+      setCartQty: (itemId, qty, pick) => setCart((c) => cartOps.setQty(c, itemId, qty, pick)),
+      removeFromCart: (itemId, pick) => setCart((c) => cartOps.removeItem(c, itemId, pick)),
       clearCart: () => setCart(cartOps.emptyCart()),
       notice,
       dismissNotice: () => setNotice(null),

@@ -1751,6 +1751,10 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     reason:
       "T-681 S3: change requests of pilot sessions. Born in v2 (v1 kept 'pending' on the session document), so nothing to migrate; purged with the sessions they hang off (row 436: v1 receives Lipa's December day totals through T-531's bridge).",
   },
+  menu_item_photos: {
+    class: 'keep',
+    reason: 'T-722: the optional photo of a menu item, standing configuration kept with its item (the file itself is a stored file). Born in v2; v1 held catalogue photos in Firebase Storage, which the replay does not carry.',
+  },
   diner_join_codes: {
     class: 'purge',
     reason: 'T-721: the live table code of a pilot session and its re-issue history. Born in v2 (v1 kept the code on the session document in Firebase), so nothing to migrate; purged with the sessions it hangs off.',
@@ -1759,9 +1763,25 @@ export const CUTOVER_CLASSIFICATION: Readonly<Record<string, CutoverEntry>> = {
     class: 'purge',
     reason: 'T-721: the phones that joined a pilot table (hashes only, nulled 24 h after the table closes). Born in v2; purged with the sessions they hang off.',
   },
+  voucher_batches: {
+    class: 'purge',
+    reason: 'T-729: the issue runs of one-time promo and complaint vouchers. Born in v2 (v1 has no such feature), and the pilot stores issue fresh ones at go-live; nothing to migrate.',
+  },
+  vouchers: {
+    class: 'purge',
+    reason: 'T-729: the codes of the pilot vouchers and where each was used. Born in v2; purged with the pilot sessions and receipts they point at.',
+  },
+  diner_order_requests: {
+    class: 'purge',
+    reason: 'T-723: what the phones of a pilot table asked for, before staff confirmed or declined it (the confirmed lines live in table_session_lines). Born in v2 (v1 billed on serve from a Firestore order); purged with the sessions it hangs off.',
+  },
   diner_banners: {
     class: 'purge',
     reason: 'T-727: the diner app promo banners a store set up (v1 kept them as Firestore flash ads, which Ian re-enters or re-uploads through the new screen). Born in v2; nothing to migrate, and the pilot stores rebuild theirs.',
+  },
+  diner_feedback: {
+    class: 'purge',
+    reason: 'T-731: what diners said about a pilot table visit. Born in v2 (v1 kept feedback as day-chunked Firestore documents that Ian re-reads from the old app if he wants the history); nothing to migrate, purged with the sessions it hangs off.',
   },
   table_session_lines: {
     class: 'purge',
