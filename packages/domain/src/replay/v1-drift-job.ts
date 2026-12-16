@@ -60,7 +60,7 @@ export async function v1DriftSweep(options: {
           const loyalty = options.ctx ? null : liveLoyaltyReader();
           const ctx: ReplayContext | undefined = options.ctx ?? (loyalty ? { loyaltyReader: loyalty.reader } : undefined);
           const r = await compareDrift(org.id, { today }, { lister, ...(options.kinds ? { kinds: options.kinds } : {}), ...(ctx ? { ctx } : {}) }, windowDays);
-          const failures: SchedulerFailure[] = r.errors.map((e) => ({ subjectId: e.storeId, subjectName: `${e.storeName} ${e.kind}`, reason: e.message }));
+          const failures: SchedulerFailure[] = r.errors.map((e) => ({ subjectId: e.storeId ?? org.id, subjectName: `${e.storeName} ${e.kind}`, reason: e.message }));
           for (const n of r.notes) failures.push({ subjectId: org.id, subjectName: 'note', reason: n, kind: 'notice' });
           return {
             posted: r.added + r.edited + r.deleted,

@@ -456,8 +456,8 @@ async function replayedMembers(w: World, f: LoyaltyFake, refused: readonly strin
   for (const d of docs) {
     const isRefused = refused.some((r) => d.path.endsWith(r));
     await sql`
-      insert into v1_replay_links (org_id, run_id, kind, store_id, business_date, v1_path, v1_hash, state, v2_table, v2_id, reason)
-      values (${w.orgId}, ${w.runId}, 'loyalty_member', null, null, ${d.path}, ${v1ContentHash(d.data)}, ${isRefused ? 'refused' : 'landed'}, ${isRefused ? null : 'loyalty_members'}, ${isRefused ? null : '00000000-0000-4000-8000-000000000746'}, ${isRefused ? 'already claimed in v1' : null})`;
+      insert into v1_replay_links (org_id, run_id, kind, store_id, business_date, v1_path, v1_hash, v1_amount, state, v2_table, v2_id, reason)
+      values (${w.orgId}, ${w.runId}, 'loyalty_member', null, null, ${d.path}, ${v1ContentHash(d.data)}, ${memberKind().v1Amount(d)}, ${isRefused ? 'refused' : 'landed'}, ${isRefused ? null : 'loyalty_members'}, ${isRefused ? null : '00000000-0000-4000-8000-000000000746'}, ${isRefused ? 'already claimed in v1' : null})`;
   }
   return docs;
 }
@@ -600,5 +600,49 @@ describe('T-734/T-735 the sweep hands the loyalty reader through (ctx)', () => {
     const withCtx = await v1DriftSweep({ orgId: w.orgId, now, trigger: 'manual', lister: { list: async () => [] } as V1Lister, ctx: { loyaltyReader: reader(f) } });
     expect(withCtx.outcomes[0]!.posted).toBe(1);
     expect(await orgWideOpen(w)).toHaveLength(1);
+  });
+});
+
+describe('T-735 S2 audit rulings: members drift on balance + status only; org-wide error shape; org-wide rows and storeIds', () => {
+  it('a name, email or last-visit change raises nothing; a points change is edited; parked -> claimed is edited', async () => {
+    const w = await world();
+    const [pa, pb] = [phoneId(), phoneId()];
+    const f: LoyaltyFake = { members: [mem(pa)], legacy: [parked(pb)], secrets: {} };
+    await replayedMembers(w, f);
+    const deps = loyaltyDeps(f);
+    f.members[0] = mem(pa, { name: 'Mia R.', email: 'mia@example.com', lastVisit: '2026-12-01', updatedAt: 999 });
+    const noise = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([noise.added, noise.edited, noise.deleted]).toEqual([0, 0, 0]);
+    expect(await orgWideOpen(w)).toHaveLength(0);
+    f.members[0] = mem(pa, { pointsBalance: 101 });
+    expect((await checkV1Drift(actorOf(w), { today: TODAY }, deps)).edited).toBe(1);
+    f.members[0] = mem(pa);
+    f.legacy[0] = parked(pb, { status: 'claimed' });
+    const claimed = await checkV1Drift(actorOf(w), { today: TODAY }, deps);
+    expect([claimed.edited, claimed.cleared]).toEqual([1, 1]);
+    expect(await orgWideOpen(w)).toHaveLength(1);
+  });
+
+  it('a failing org-wide read is reported with no store (scope org, storeId null), and the job names the organisation', async () => {
+    const w = await world();
+    const f: LoyaltyFake = { members: [mem(phoneId())], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    const broken = { ...reader(f), members: async () => { throw new Error('v1 unreachable'); } };
+    const r = await checkV1Drift(actorOf(w), { today: TODAY }, { lister: { list: async () => [] } as V1Lister, ctx: { loyaltyReader: broken } });
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toMatchObject({ scope: 'org', storeId: null, storeName: 'All stores', kind: 'loyalty_member' });
+  });
+
+  it('org-wide findings show on the org-admin path (no storeIds) and not under a storeIds filter', async () => {
+    const w = await world();
+    const pa = phoneId();
+    const f: LoyaltyFake = { members: [mem(pa)], legacy: [], secrets: {} };
+    await replayedMembers(w, f);
+    f.members[0] = mem(pa, { pointsBalance: 7 });
+    await checkV1Drift(actorOf(w), { today: TODAY }, loyaltyDeps(f));
+    expect(await withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w)))).toHaveLength(1);
+    expect(await withOrgPrincipal(w.orgId, (tx) => countOpenDrift(tx, actorOf(w)))).toBe(1);
+    const some = await withOrgPrincipal(w.orgId, (tx) => loadDrift(tx, actorOf(w), { storeIds: [w.storeId] }));
+    expect(some).toHaveLength(0);
   });
 });

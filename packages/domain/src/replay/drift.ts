@@ -5,7 +5,7 @@
  * Every v1 record the replay copies is copied ONCE. If staff add, edit or delete a v1 record afterwards, v2 must not silently disagree. This lists v1 (the replay's own `kind.listV1`, read-only)
  * and compares it with `v1_replay_links`, the replay's memory of what it judged:
  *   - added:   a v1 document with no link;
- *   - edited:  the link's `v1_hash` differs from the canonical hash of the document now (`v1ContentHash`, the replay's own);
+ *   - edited:  the link's `v1_hash` differs from the canonical hash of the document now (`v1ContentHash`, the replay's own); for loyalty members only the BALANCE and STATUS count (`orgChanged`);
  *   - deleted: a link (landed or refused) whose v1 path is absent from the listing.
  * The baseline is the links, never "last night", so a missed night is covered by the next run.
  *
@@ -71,7 +71,7 @@ export interface DriftReport {
   /** Findings cleared because v1 and the links agree again. */
   readonly cleared: number;
   /** A store or kind whose listing failed: said, never read as a deletion. */
-  readonly errors: readonly { readonly storeId: string; readonly storeName: string; readonly kind: string; readonly message: string }[];
+  readonly errors: readonly { readonly scope: 'store' | 'org'; /** null for an org-wide kind (loyalty): it has no store. */ readonly storeId: string | null; readonly storeName: string; readonly kind: string; readonly message: string }[];
   /** Per-store line for the job's detail: one entry per store compared or skipped, with the plain reason. */
   readonly notes: readonly string[];
 }
@@ -123,7 +123,7 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
   let edited = 0;
   let deleted = 0;
   let cleared = 0;
-  const errors: { storeId: string; storeName: string; kind: string; message: string }[] = [];
+  const errors: DriftReport['errors'][number][] = [];
   const notes: string[] = [];
 
   for (const link of live) {
@@ -154,7 +154,7 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
       try {
         docs = await kind.listV1(lister, store, from, to);
       } catch (e) {
-        errors.push({ storeId: store.storeId, storeName: store.name, kind: kindName, message: sentenceOf(e) });
+        errors.push({ scope: 'store', storeId: store.storeId, storeName: store.name, kind: kindName, message: sentenceOf(e) });
         continue;
       }
       // The reader's range is advisory; the window is ours (the replay's own rule).
@@ -191,7 +191,7 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
       try {
         docs = await kind.listOrg(deps.ctx, orgId);
       } catch (e) {
-        errors.push({ storeId: orgId, storeName: 'All stores', kind: kindName, message: sentenceOf(e) });
+        errors.push({ scope: 'org', storeId: null, storeName: 'All stores', kind: kindName, message: sentenceOf(e) });
         continue;
       }
       reads += docs.length + docs.filter((d) => !d.path.startsWith(LEGACY_PREFIX)).length;
@@ -208,6 +208,14 @@ export async function compareDrift(orgId: string, input: DriftInput, deps: Drift
 /** The v1 path prefix of a parked (legacy) loyalty member: it has no secrets/auth read. */
 const LEGACY_PREFIX = 'legacyLoyaltyCustomers/';
 
+/**
+ * Has an org-wide record changed in a way drift cares about? Members: BALANCE + STATUS only (BOSS ruling, T-735). The link already holds what the replay read as the balance (`v1_amount`, from `v1Amount`),
+ * and a parked record that was claimed reads as no amount at all (parseMember refuses it), so comparing the two covers both; a name, phone-metadata or last-visit edit does not flag.
+ */
+function orgChanged(kind: OrgReplayKind, link: V1ReplayLinkRow, doc: V1Doc): boolean {
+  return (link.v1Amount ?? null) !== (kind.v1Amount(doc) ?? null);
+}
+
 /** One org-wide kind, ONE transaction: the same three findings as a store kind, with no store and no date. A changed balance is only flagged here: the replay re-run settles it (replayBalanceOf), the check never does. */
 async function compareOrgKind(tx: Tx, orgId: string, kind: OrgReplayKind, docs: readonly V1Doc[], links: readonly V1ReplayLinkRow[]) {
   const byPath = new Map(links.map((l) => [l.v1Path, l]));
@@ -223,7 +231,7 @@ async function compareOrgKind(tx: Tx, orgId: string, kind: OrgReplayKind, docs: 
       await v1DriftRepo.upsertOpen(tx, orgId, { storeId: null, kind: kind.kind, v1Path: doc.path, businessDate: null, change: 'added' });
       seen.add(doc.path);
       added += 1;
-    } else if (link.v1Hash !== v1ContentHash(doc.data)) {
+    } else if (orgChanged(kind, link, doc)) {
       await v1DriftRepo.upsertOpen(tx, orgId, { storeId: null, kind: kind.kind, v1Path: doc.path, businessDate: null, change: 'edited' });
       if (link.state === 'landed' && link.reason !== CHANGED_IN_V1) await v1ReplayRepo.setLinkReason(tx, orgId, link.id, CHANGED_IN_V1);
       seen.add(doc.path);

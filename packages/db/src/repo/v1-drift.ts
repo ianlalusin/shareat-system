@@ -94,6 +94,7 @@ export type OpenDriftRow = V1DriftRow & { storeName: string | null };
 
 /** Every open finding of the org (optionally of some stores), oldest business date first. */
 export async function listOpen(tx: Tx, orgId: string, input: { readonly storeIds?: readonly string[] } = {}): Promise<OpenDriftRow[]> {
+  // shortcut: with storeIds set, org-wide (store_id null) rows are dropped; they only show where storeIds is unset (the org-admin replay page). Upgrade if a per-store view must list them.
   const where = [eq(v1Drift.orgId, orgId), isNull(v1Drift.clearedAt)];
   if (input.storeIds && input.storeIds.length > 0) where.push(inArray(v1Drift.storeId, [...input.storeIds]));
   const rows = await tx
@@ -106,6 +107,7 @@ export async function listOpen(tx: Tx, orgId: string, input: { readonly storeIds
 }
 
 export async function countOpen(tx: Tx, orgId: string, input: { readonly storeIds?: readonly string[] } = {}): Promise<number> {
+  // shortcut: with storeIds set, org-wide (store_id null) rows are dropped; they only show where storeIds is unset (the org-admin replay page). Upgrade if a per-store view must list them.
   const where = [eq(v1Drift.orgId, orgId), isNull(v1Drift.clearedAt)];
   if (input.storeIds && input.storeIds.length > 0) where.push(inArray(v1Drift.storeId, [...input.storeIds]));
   const [row] = await tx.select({ n: sql<number>`count(*)::int` }).from(v1Drift).where(and(...where));
