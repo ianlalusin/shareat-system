@@ -192,3 +192,14 @@ describe('a danger ConfirmDestructive trigger shows words, never a bare icon', (
     expect(out, 'a round icon-only button').not.toContain('erp-icon-btn');
   });
 });
+
+describe('a danger Button/SubmitButton is never icon-only', () => {
+  it('keeps its words and is not a round icon button', async () => {
+    const { Button } = await import('../src/components/ui/Button');
+    for (const words of ['Remove', 'Delete draft', 'Delete template']) {
+      const out = renderToStaticMarkup(createElement(Button, { variant: 'danger' }, words));
+      expect(out).toContain(`>${words}<`);
+      expect(out, 'a round icon-only button').not.toContain('erp-icon-btn');
+    }
+  });
+});
