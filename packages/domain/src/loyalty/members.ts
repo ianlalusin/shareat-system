@@ -84,7 +84,7 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   if (existing) {
     // A parked v1 record with no sign-in yet is CLAIMED by signing up on the same phone (v1's legacy claim); a member that can already sign in is not.
     if (existing.source !== 'v1_legacy_unclaimed' || existing.hasLogin) throw refuse('loyalty: phone already a member', S.PHONE_TAKEN);
-    const epoch = await loyaltyRepo.dinerClaim(tx, existing.memberId, hash, input.consentVersion.trim());
+    const epoch = await loyaltyRepo.dinerClaim(tx, existing.memberId, phone, hash, input.consentVersion.trim());
     // No actor: the diner role may only write an audit row with no actor or its own member's person, and a person it is not yet signed in as is neither.
     await auditLogRepo.appendSystem(tx, who.orgId, {
       action: 'loyalty.member_signed_up',

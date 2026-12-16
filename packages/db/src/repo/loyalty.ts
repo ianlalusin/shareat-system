@@ -122,7 +122,7 @@ export async function dinerSignInLookup(tx: Tx, phone: string, lock = false): Pr
     : undefined;
 }
 
-/** True when ANY person (a member, staff, anyone) already holds this phone identity: the identity is unique across the system. */
+/** True when a person of THIS organisation (a member, staff, anyone) holds this phone identity (migration 0342: scoped to the org; the identity index stays global and refuses a cross-org duplicate with 23505). */
 export async function dinerPhoneTaken(tx: Tx, phone: string): Promise<boolean> {
   const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_phone_taken(${phone}) as taken`));
   return r?.taken === true;
@@ -139,9 +139,9 @@ export async function dinerSignUp(
   return { memberId: String(r!.o_member_id), epoch: String(r!.o_epoch) };
 }
 
-/** A parked v1 member with no sign-in yet gets its first one (the legacy claim). Returns the password epoch. */
-export async function dinerClaim(tx: Tx, memberId: string, passwordHash: string, consentVersion: string): Promise<string> {
-  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_claim(${memberId}::uuid, ${passwordHash}, ${consentVersion}) as epoch`));
+/** A parked v1 member with no sign-in yet gets its first one (the legacy claim); the function re-checks that this member holds `phone`. Returns the password epoch. */
+export async function dinerClaim(tx: Tx, memberId: string, phone: string, passwordHash: string, consentVersion: string): Promise<string> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_claim(${memberId}::uuid, ${passwordHash}, ${consentVersion}, ${phone}) as epoch`));
   return String(r!.epoch);
 }
 

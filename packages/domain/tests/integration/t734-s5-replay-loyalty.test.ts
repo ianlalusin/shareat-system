@@ -425,3 +425,23 @@ describe('T-734 S5b where the v1 password hash is read from', () => {
     expect(by[plus63(pc)]).toBeUndefined();
   });
 });
+
+describe('T-734 S5c a parked legacy record lands with balance = newPoints (v1 legacy claim transfers newPoints only)', () => {
+  it('lands source v1_legacy_unclaimed, no login, opening = newPoints (not legacyPoints, not pointsBalance), and the match is green [kills: refusing parked records; reading legacyPoints]', async () => {
+    const w = await world();
+    const pa = phone();
+    const f = emptyFake();
+    f.legacy = [d('legacyLoyaltyCustomers/L1', { id: 'L1', name: 'Old Mia', legacyIds: ['L-9', pa], legacyPoints: 90, newPoints: 45, pointsBalance: 7, status: 'unclaimed', source: 'legacy' })];
+    const r = await replayRun(input(w, ['loyalty_member']), ports(f));
+    expect(r.counts.errorNotes).toEqual([]);
+    expect(r.counts.refused).toBe(0);
+    expect(r.counts.landed).toBe(1);
+    expect(await balanceOf(w.orgId, pa)).toBe(45);
+    const m = await sql<{ source: string }[]>`select source from loyalty_members where org_id = ${w.orgId}`;
+    expect(m).toEqual([{ source: 'v1_legacy_unclaimed' }]);
+    expect(await sql`select 1 from loyalty_member_logins where org_id = ${w.orgId}`).toHaveLength(0);
+    const rows = await matchOf(w, ["loyalty_member"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: 'green', v1Amount: '45', v2Amount: '45', v1Count: 1, v2Count: 1 });
+  });
+});

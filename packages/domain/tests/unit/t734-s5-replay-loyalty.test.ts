@@ -36,9 +36,14 @@ describe('T-734 S5 v1 documents', () => {
     const parked = { altNames: [], createdAtMs: 1, emails: ['m@x.ph'], firstVisitMs: 1, id: 'L1', lastVisitMs: 2, ledgerRows: 4, legacyIds: ['L-9', '0917 123 4567'], legacyPoints: 90, name: 'Old Mia', newPoints: 45, source: 'legacy', status: 'unclaimed', updatedAtMs: 3, warnings: [] };
     expect(legacyPhoneId('L1', parked)).toBe('0917 123 4567');
     expect(legacyPhoneId('09171234567', parked)).toBe('09171234567');
-    expect(parseMember(legacyPhoneId('L1', parked), parked, true)).toMatchObject({ ok: false, reason: expect.stringContaining('pointsBalance') });
-    expect(parseMember(legacyPhoneId('L1', parked), { ...parked, pointsBalance: 45 }, true)).toMatchObject({ ok: true, value: { phone: '+639171234567', email: 'm@x.ph', balance: 45, bcryptHash: null } });
-    expect(parseMember(legacyPhoneId('L1', { ...parked, legacyIds: ['L-9'] }), { ...parked, pointsBalance: 1, legacyIds: ['L-9'] }, true)).toMatchObject({ ok: false, reason: expect.stringContaining('no phone') });
+    // Ruling (v1 legacy claim transfers newPoints only): a parked record lands with balance = newPoints; legacyPoints and any pointsBalance are ignored; no newPoints = 0.
+    expect(parseMember(legacyPhoneId('L1', parked), { ...parked, pointsBalance: 7 }, true)).toMatchObject({ ok: true, value: { balance: 45 } });
+    const { newPoints: _np, ...noNew } = parked;
+    expect(parseMember(legacyPhoneId('L1', noNew), noNew, true)).toMatchObject({ ok: true, value: { balance: 0 } });
+    expect(parseMember(legacyPhoneId('L1', parked), { ...parked, newPoints: 1.5 }, true)).toMatchObject({ ok: false, reason: expect.stringContaining('newPoints') });
+    expect(parseMember(legacyPhoneId('L1', parked), { ...parked, newPoints: -2 }, true)).toMatchObject({ ok: false });
+    expect(parseMember(legacyPhoneId('L1', parked), parked, true)).toMatchObject({ ok: true, value: { phone: '+639171234567', email: 'm@x.ph', balance: 45, bcryptHash: null } });
+    expect(parseMember(legacyPhoneId('L1', { ...parked, legacyIds: ['L-9'] }), { ...parked, newPoints: 1, legacyIds: ['L-9'] }, true)).toMatchObject({ ok: false, reason: expect.stringContaining('no phone') });
     expect(parseMember('09171234567', { pointsBalance: 1.5 }, false)).toMatchObject({ ok: false });
     expect(parseMember('09171234567', { pointsBalance: -1 }, false)).toMatchObject({ ok: false });
   });

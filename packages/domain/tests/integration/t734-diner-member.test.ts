@@ -502,3 +502,36 @@ describe('T-734 S5b: a replayed v1 member signs in with the v1 password (bcrypt)
     expect(await signIn(l, m.phone, 'a different one', 'ip-v1-c')).toEqual({ ok: false, sentence: S.WRONG });
   });
 });
+
+describe('T-734 S5c audit LOWs (migration 0342): the claim re-checks the phone inside the function; phone_taken is scoped to the org', () => {
+  async function parked(l: L) {
+    const phone = newPhone();
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${l.f.orgId}, 'Parked Pat') returning id`;
+    await sql`insert into person_identities (person_id, kind, value, is_verified) values (${p!.id}, 'phone', ${normalizePhone(phone)!}, false)`;
+    const [m] = await sql<{ id: string }[]>`insert into loyalty_members (org_id, person_id, display_name, source) values (${l.f.orgId}, ${p!.id}, 'Parked Pat', 'v1_legacy_unclaimed') returning id`;
+    return { memberId: m!.id, phone: normalizePhone(phone)! };
+  }
+  const claim = (l: L, memberId: string, phone: string) =>
+    withDinerMemberPrincipal(l.f.orgId, { mode: 'auth' }, (tx) => q(tx, `select loyalty_diner_claim('${memberId}'::uuid, 'scrypt$x', 'v1', '${phone}') as epoch`)).then(() => 'ok', (e: unknown) => String((e as { message?: string }).message ?? e));
+
+  it('a claim naming another phone (or a member id that does not hold the typed phone) is refused by the function itself, and the right phone claims [kills: trusting the caller for the phone]', async () => {
+    const l = await loyal();
+    const a = await parked(l);
+    const b = await parked(l);
+    expect(await claim(l, a.memberId, b.phone)).toMatch(/nothing to claim/);
+    expect(await sql`select 1 from loyalty_member_logins where member_id = ${a.memberId}`).toHaveLength(0);
+    expect(await claim(l, a.memberId, '')).toMatch(/needs a phone/);
+    expect(await claim(l, a.memberId, a.phone)).toBe('ok');
+    expect(await sql`select 1 from loyalty_member_logins where member_id = ${a.memberId}`).toHaveLength(1);
+    expect(await claim(l, a.memberId, a.phone)).toMatch(/nothing to claim/);
+  });
+
+  it('phone_taken answers for the caller\'s own organisation only: a phone held by a person of another org reads as not taken [kills: a cross-org existence oracle]', async () => {
+    const l1 = await loyal();
+    const l2 = await loyal();
+    const held = await signUp(l1);
+    const taken = (l: L, phone: string) => withDinerMemberPrincipal(l.f.orgId, { mode: 'auth' }, async (tx) => (await q(tx, `select loyalty_diner_phone_taken('${normalizePhone(phone)!}') as t`))[0]!['t']);
+    expect(await taken(l1, held.phone)).toBe(true);
+    expect(await taken(l2, held.phone)).toBe(false);
+  });
+});

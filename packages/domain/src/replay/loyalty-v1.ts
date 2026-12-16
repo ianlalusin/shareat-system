@@ -138,11 +138,12 @@ export function parseMember(id: string, data: Data, legacy: boolean): Parsed<V1M
   const phone = normalizePhone(id);
   if (!phone) return bad(legacy ? 'the parked record has no phone (its id and legacyIds are not a Philippine mobile number)' : 'the v1 id is not a Philippine mobile number');
   const name = (str(data['name']) ?? 'Member').slice(0, 120);
-  // A parked record has no pointsBalance: legacyPoints and newPoints are two numbers whose meaning the survey could not settle, so it is REFUSED rather than guessed.
-  if (legacy && (data['pointsBalance'] === undefined || data['pointsBalance'] === null)) return bad('the parked record has no pointsBalance (legacyPoints / newPoints are not read: which one is the balance is not settled)');
-  const rawBal = data['pointsBalance'] === undefined || data['pointsBalance'] === null ? 0 : num(data['pointsBalance']);
-  if (rawBal === null || !Number.isInteger(rawBal)) return bad('pointsBalance is not a whole number');
-  if (rawBal < 0) return bad('pointsBalance is below 0');
+  // A parked record has no pointsBalance. What v1's own legacy claim transfers to the claimer is newPoints ONLY (v1 POS src/lib/server/legacy-loyalty.ts:252,326); legacyPoints is never
+  // transferred, so it is never read. A parked record with no newPoints transfers nothing: balance 0. A newPoints that is not a whole number >= 0 is refused.
+  const field = legacy ? 'newPoints' : 'pointsBalance';
+  const rawBal = data[field] === undefined || data[field] === null ? 0 : num(data[field]);
+  if (rawBal === null || !Number.isInteger(rawBal)) return bad(`${field} is not a whole number`);
+  if (rawBal < 0) return bad(`${field} is below 0`);
   const bday = str(data['bday']);
   // The caller puts the hash of customers/{phone}/secrets/auth in `passwordHash` (the legacy field on the customer doc itself is the fallback); a parked record has none.
   const hash = legacy ? null : str(data['passwordHash']);
