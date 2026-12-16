@@ -371,7 +371,7 @@ describe('photo thumbnail — /customers/[customerId] shows a collection\'s rece
     ACTOR_HOLDER.actor = f.manager;
     const render = async () =>
       renderToStaticMarkup(
-        (await CustomerPage({ params: Promise.resolve({ customerId: customer.id }), searchParams: Promise.resolve({ store: f.storeId }) } as never)) as never,
+        (await CustomerPage({ params: Promise.resolve({ customerId: customer.id }), searchParams: Promise.resolve({ store: f.storeId, from: '', to: '' }) } as never)) as never, // from/to empty: all time (T-737: the page opens on this month, the collections are from January)
       );
     const withReceipt = await render();
     expectPhotoThumbnail(withReceipt, f.fileId, await pathOf(f.fileId));
@@ -469,7 +469,7 @@ describe('AUDIT A — the photo thumbnail is shown ONLY to people who hold the f
     const render = async (who: Actor) => {
       ACTOR_HOLDER.actor = who;
       return renderToStaticMarkup(
-        (await CustomerPage({ params: Promise.resolve({ customerId: customer.id }), searchParams: Promise.resolve({ store: f.storeId }) } as never)) as never,
+        (await CustomerPage({ params: Promise.resolve({ customerId: customer.id }), searchParams: Promise.resolve({ store: f.storeId, from: '', to: '' }) } as never)) as never, // from/to empty: all time (T-737: the page opens on this month, the collections are from January)
       );
     };
     expect(links(await render(f.manager)), 'positive control: the holder sees the link').toBe(1);

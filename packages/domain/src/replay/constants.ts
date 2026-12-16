@@ -7,18 +7,21 @@ export const SUB_CENTAVO_FLAG = 'flag.sub-centavo total in v1';
 
 export const VOIDED_IN_V1 = 'voided in v1';
 
+/** T-734 S5 (audit C1): a parked v1 loyalty record that someone has already claimed. Its points moved to the member that claimed it, so it is skipped (grey), never landed a second time. */
+export const CLAIMED_IN_V1 = 'claimed in v1';
+
 /**
  * T-732 (open question 6, ruled yes): refusals that are EXPECTED because v2 is meant not to carry the record: grey on the match page, counted and listed, never red.
  * A refusal reason is expected when it starts with one of these.
  */
-export const EXPECTED_REFUSAL_PREFIXES: readonly string[] = [VOIDED_IN_V1, 're-made by a v2 job', 'belongs to the channel settlement'];
+export const EXPECTED_REFUSAL_PREFIXES: readonly string[] = [VOIDED_IN_V1, 're-made by a v2 job', 'belongs to the channel settlement', CLAIMED_IN_V1];
 
 export function isExpectedRefusal(reason: string | null): boolean {
   return reason !== null && EXPECTED_REFUSAL_PREFIXES.some((p) => reason.startsWith(p));
 }
 
 /** The kinds the grey rule applies to (R1b). `sales_day` keeps its R1a behaviour: a voided v1 day stays a red refusal. */
-export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoice', 'expense', 'supplier_payment']);
+export const GREY_REFUSAL_KINDS: ReadonlySet<string> = new Set(['supplier_invoice', 'expense', 'supplier_payment', 'loyalty_member']);
 
 /** T-732 S2: ordering waits. A record refused with one of these is not wrong, it is early: the match shows it amber ("waiting for ...") instead of red. */
 export const WAIT_INVOICE = 'its invoice is not replayed yet';

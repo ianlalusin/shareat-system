@@ -342,8 +342,8 @@ function deliveriesWhere(storeId: string, f: DeliveriesPageFilter, withStatus: b
 }
 
 /**
- * T-737 S4: one page (50) of a store's deliveries, newest delivery date first, in the database. Range = deliveries_store_delivered_idx (0343),
- * reference lookup = deliveries_store_reference_prefix_idx (0343). `statusCounts` counts the whole range + lookup by status (the tab numbers),
+ * T-737 S4: one page (50) of a store's deliveries, newest delivery date first, in the database. Range = deliveries_store_delivered_idx (0344),
+ * reference lookup = deliveries_store_reference_prefix_idx (0344). `statusCounts` counts the whole range + lookup by status (the tab numbers),
  * whatever the page or the status tab.
  */
 export async function listDeliveriesPage(

@@ -1,6 +1,6 @@
--- 0344 - T-737 S4 batch 2: the indexes behind the resolved transit discrepancies and the usage register lists.
+-- 0345 - T-737 S4 batch 2: the indexes behind the resolved transit discrepancies and the usage register lists.
 -- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 5, 6). Hand-authored per ADR-012 s5.
--- Journal idx 344; `when` = 1815795107084 = 1 day after the highest `when` on this branch (0343: 1815708707084).
+-- Journal idx 345; `when` = 1815881507084 = 1 day after the highest `when` on main (0344: 1815795107084).
 --
 -- WHAT IT ADDS (no table, no data change). Each index serves one query; the repo function is named after it.
 --   Y1 trade_discrepancies_store_created_idx btree (store_id, created_at DESC)

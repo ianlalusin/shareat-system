@@ -370,7 +370,7 @@ export interface BranchOrdersPageFilter {
  */
 /**
  * T-737 S4: one page (50) of this store's internal orders, newest first, in the database (it was the newest 100, silently). The date range
- * uses trade_orders_org_store_date_idx (the commissary side) and trade_orders_org_branch_date_idx (0343, the branch side).
+ * uses trade_orders_org_store_date_idx (the commissary side) and trade_orders_org_branch_date_idx (0344, the branch side).
  */
 export async function branchOrdersPage(tx: Tx, orgId: string, storeId: string, f: BranchOrdersPageFilter = {}): Promise<Paged<BranchOrderRow>> {
   const search = searchCondition(f.q ?? '', [sql`lower(cs.name)`, sql`lower(bs.name)`]);
@@ -511,7 +511,7 @@ const DISCREPANCY_SELECT = sql`
 /**
  * T-737 S4: a store's transit discrepancies. `open` = every unresolved one, never hidden or capped (they block opening a sales day, and
  * trade_discrepancies_blocking_idx serves them); `resolved` = one page (50) of the finished ones inside a raised-at range
- * (trade_discrepancies_store_created_idx, 0344), only when asked for. The old silent `limit 200` is gone.
+ * (trade_discrepancies_store_created_idx, 0345), only when asked for. The old silent `limit 200` is gone.
  */
 export async function discrepancyList(
   tx: Tx,

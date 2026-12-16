@@ -132,13 +132,12 @@ describe('pages keep their params while searching', () => {
     [...source.matchAll(/<SearchCount [^>]*?shown=\{(\w+)/g)].map((m) => m[1] ?? '');
 
   // T-737: these page and search in the database (readListParams + ListPager), so they are checked below, not here.
-  const SERVER_PAGED = ['items/page.tsx', 'trade/orders/page.tsx', 'money-transfers/page.tsx', 'customers/page.tsx', 'ap/page.tsx'];
+  const SERVER_PAGED = ['items/page.tsx', 'trade/orders/page.tsx', 'money-transfers/page.tsx', 'customers/page.tsx', 'ap/page.tsx', 'commissary/orders/page.tsx'];
 
   const PAGES = [
     'menu/prices/page.tsx',
     'staff/page.tsx',
     'commissary/catalogue/page.tsx',
-    'commissary/orders/page.tsx',
   ];
 
   it.each(PAGES)('%s: reads q through readQ, counts and empties on the FILTERED list', (file) => {
@@ -154,7 +153,7 @@ describe('pages keep their params while searching', () => {
   it.each(SERVER_PAGED)('%s (T-737, server-paged): reads q and page through readListParams, searches in the database, pages with ListPager', (file) => {
     const s = src(file);
     expect(searchRow(s), `${file} has no SearchBox inside a FilterRow`).not.toBeNull();
-    expect(s).toMatch(/const \{ q, page.*\} = readListParams\(/);
+    expect(s).toMatch(/const (?:\{ q, page.*\}|lp) = readListParams\(/);
     expect(s).toContain('<NoMatches');
     expect(s).toContain('<ListPager');
     expect(s, `${file} filters in memory again`).not.toContain('matchesQuery(');

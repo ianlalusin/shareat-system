@@ -593,7 +593,7 @@ export async function listDocuments(tx: Tx, orgId: string, f: DocumentFilter): P
 
 /**
  * T-737 S4: one page (50) of /documents, newest first, in the database. `fromAt`/`toAt` bound issued_at (toAt exclusive); `q` is the number lookup
- * (upper(number) like upper('typed%'), served by issued_documents_org_number_prefix_idx, 0343); the date range uses issued_documents_org_issued_idx (0259).
+ * (upper(number) like upper('typed%'), served by issued_documents_org_number_prefix_idx, 0344); the date range uses issued_documents_org_issued_idx (0259).
  */
 export async function listDocumentsPage(tx: Tx, orgId: string, f: DocumentFilter & { page?: number }): Promise<Paged<DocumentRow>> {
   const where = documentsWhere(orgId, f);

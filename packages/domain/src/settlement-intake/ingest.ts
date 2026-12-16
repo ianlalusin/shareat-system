@@ -27,7 +27,8 @@ import { GRAB_TRANSFER_HEADERS, type GrabTransferRow, type GrabTransfersFile } f
 import { intakeRefusal, megabytes, shown } from './refusal';
 import { checkStagedDay, checkStagedPeriodLines, foodpandaRuleDate, stageFoodpandaDays, stageGrabDays, stageRulesOn, STAGE_RULE_KEYS, type StagedDay, type StagedFile } from './stage';
 import { matchChannel, refuseIfInactive, type MatchedChannel } from './store-match';
-import { readSettlementBytes, readStoredUpload, type SettlementFileKind, type StoredUpload } from './stored-upload';
+import { logger } from '@shareat/core/logger';
+import { readSettlementBytes, readStoredUpload, storedUploadFailureOf, type SettlementFileKind, type StoredUpload, type StoredUploadFailure } from './stored-upload';
 import { READER_VERSION } from './version';
 
 export type { SettlementFileKind };
@@ -110,21 +111,30 @@ async function counterpartsOf(
 ): Promise<{ upload: SettlementUploadRow; parsed: StoredUpload }[]> {
   const found: { upload: SettlementUploadRow; parsed: StoredUpload }[] = [];
   for (const upload of await settlementIntakeRepo.findCurrentUploads(tx, orgId, channelId, kind)) {
-    const skipped = (): void => {
-      warnings.push(
-        `The ${kind === 'grab_transfers' ? 'Transfers' : 'Transactions'} file uploaded on ${upload.uploadedOn} could not be read back, so it was left out. Upload it again to match it with this file.`,
-      );
+    const skipped = (why: StoredUploadFailure): void => {
+      const which = `The ${kind === 'grab_transfers' ? 'Transfers' : 'Transactions'} file uploaded on ${upload.uploadedOn}`;
+      warnings.push(COUNTERPART_SKIPPED[why](which));
     };
     try {
       const parsed = await readStoredUpload(tx, orgId, upload.id);
       if (parsed) found.push({ upload, parsed });
-      else skipped();
-    } catch {
-      skipped();
+      else skipped('file_gone');
+    } catch (err) {
+      // T-663 S-11: file gone / storage outage / credentials / the reader's refusal are four different things and four different sentences; each is logged.
+      const why = storedUploadFailureOf(err);
+      logger.warn({ reason: why, uploadId: upload.id }, 'settlement: a stored counterpart file could not be read back');
+      skipped(why);
     }
   }
   return found;
 }
+
+const COUNTERPART_SKIPPED: Record<StoredUploadFailure, (which: string) => string> = {
+  file_gone: (which) => `${which} is no longer in storage, so it was left out. Upload it again to match it with this file.`,
+  storage_unavailable: (which) => `${which} could not be read because storage could not be reached, so it was left out. Try this upload again in a minute.`,
+  storage_credentials: (which) => `${which} could not be read because this server is not allowed into storage, so it was left out. Tell an administrator.`,
+  reader_refused: (which) => `${which} could not be read back by the current reader, so it was left out. Upload it again to match it with this file.`,
+};
 
 const keyOf = (settlementId: string): string => settlementId.toUpperCase();
 

@@ -10,7 +10,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
  * T-737 S4 batch 2 - users, transit discrepancies, a customer's charges and collections, the social inbox, the usage register and voucher batches
  * page in the database; the two aging reports name only the parties they list. Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 6).
  * Real PostgreSQL, never a mock. Per list: an old record outside the default month is found once the range widens; paging totals; org isolation.
- * EXPLAIN per new index of migration 0344 (owner and app role, 5,000 seeded rows).
+ * EXPLAIN per new index of migration 0345 (owner and app role, 5,000 seeded rows).
  */
 config({ path: '.env.local' });
 
@@ -38,13 +38,21 @@ async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
 
 type PlanNode = { 'Node Type': string; 'Relation Name'?: string; 'Index Name'?: string; Plans?: PlanNode[] };
 const flat = (n: PlanNode): PlanNode[] => [n, ...(n.Plans ?? []).flatMap(flat)];
-async function planAsApp(orgId: string, statement: ReturnType<typeof dsql>): Promise<PlanNode[]> {
-  const rows = (await asOrg(orgId, (tx) => tx.execute(dsql`explain (format json) ${statement}`))) as unknown as { 'QUERY PLAN': { Plan: PlanNode }[] }[];
+// forceIndex: the planner's pick between the index and a seq scan is a near tie on a table this small (cost 222 vs 214), so a case that asks
+// "can the index serve this?" turns the seq scan off for its own transaction instead of depending on the table statistics of the day.
+async function planAsApp(orgId: string, statement: ReturnType<typeof dsql>, forceIndex = false): Promise<PlanNode[]> {
+  const rows = (await asOrg(orgId, async (tx) => {
+    if (forceIndex) await tx.execute(dsql`set local enable_seqscan = off`);
+    return tx.execute(dsql`explain (format json) ${statement}`);
+  })) as unknown as { 'QUERY PLAN': { Plan: PlanNode }[] }[];
   return flat(rows[0]!['QUERY PLAN'][0]!.Plan);
 }
-async function planAsOwner(statement: ReturnType<typeof dsql>): Promise<PlanNode[]> {
+async function planAsOwner(statement: ReturnType<typeof dsql>, forceIndex = false): Promise<PlanNode[]> {
   const q = new PgDialect().sqlToQuery(statement);
-  const rows = (await sql.unsafe('explain (format json) ' + q.sql, q.params as never[])) as unknown as { 'QUERY PLAN': { Plan: PlanNode }[] }[];
+  const rows = (await sql.begin(async (t) => {
+    if (forceIndex) await t.unsafe('set local enable_seqscan = off');
+    return t.unsafe('explain (format json) ' + q.sql, q.params as never[]);
+  })) as unknown as { 'QUERY PLAN': { Plan: PlanNode }[] }[];
   return flat(rows[0]!['QUERY PLAN'][0]!.Plan);
 }
 const seqScans = (plan: PlanNode[], table: string) => plan.filter((n) => n['Node Type'] === 'Seq Scan' && n['Relation Name'] === table);
@@ -285,8 +293,8 @@ describe('Aging reports name only the parties they list', () => {
   });
 });
 
-describe('EXPLAIN: every index of 0344 serves its query, for the owner and the app role (ruling 6)', () => {
-  const cases: { index: string; table: string; stmt: (w: World) => ReturnType<typeof dsql> }[] = [
+describe('EXPLAIN: every index of 0345 serves its query, for the owner and the app role (ruling 6)', () => {
+  const cases: { index: string; table: string; stmt: (w: World) => ReturnType<typeof dsql>; forceIndex?: true }[] = [
     {
       index: 'trade_discrepancies_store_created_idx',
       table: 'trade_discrepancies',
@@ -311,15 +319,16 @@ describe('EXPLAIN: every index of 0344 serves its query, for the owner and the a
     {
       index: 'social_conversations_org_status_idx',
       table: 'social_conversations',
+      forceIndex: true,
       stmt: (w) => dsql`select count(*)::int from social_conversations c join social_channels ch on ch.id = c.channel_id and ch.org_id = c.org_id where c.org_id = ${w.orgId} and (c.status = 'open' or c.last_inbound_at >= '2026-11-30T16:00:00Z'::timestamptz) and (c.status = 'open' or c.last_inbound_at < '2026-12-31T16:00:00Z'::timestamptz)`,
     },
   ];
   for (const c of cases) {
     it(`${c.index}: owner uses it, app role reads one org without a full-table scan`, async () => {
-      const owner = await planAsOwner(c.stmt(A));
+      const owner = await planAsOwner(c.stmt(A), c.forceIndex);
       expect(seqScans(owner, c.table), 'owner Seq Scan').toHaveLength(0);
       expect(indexes(owner)).toContain(c.index);
-      const app = await planAsApp(B.orgId, c.stmt(B));
+      const app = await planAsApp(B.orgId, c.stmt(B), c.forceIndex);
       expect(seqScans(app, c.table), 'app role Seq Scan').toHaveLength(0);
     });
   }

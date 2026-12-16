@@ -8,6 +8,8 @@
 import { moneyAccountsRepo, personsRepo, posV1Repo } from '@shareat/db';
 import { fetchPosV1PaymentMethods, fetchPosV1Stores, liveV1ErpReader, normalizePosV1Alias, type PosV1StoreOption } from '@shareat/domain';
 import { authorize, type Actor, can } from '@shareat/auth';
+import { logger } from '@shareat/core/logger';
+import { posStoreListReasonOf, type PosStoreListReason } from './store-list-reason';
 import { withOrgPrincipal } from '../../expenses/lib';
 import { channelsForStore, type SalesChannelAdminRow } from '../sales-channels/lib';
 
@@ -77,10 +79,17 @@ export async function posLinkRows(actor: Actor, stores: readonly { id: string; n
  * offers a text box with a note. Never throws: an unreachable POS must not take the settings screen down.
  */
 export async function posStoreOptions(): Promise<PosV1StoreOption[] | null> {
+  return (await posStoreOptionsOutcome()).options;
+}
+
+/** T-663 S-16: the same lookup, plus WHY it came back empty (not configured / wrong key / unreachable), logged once with the reason. */
+export async function posStoreOptionsOutcome(): Promise<{ options: PosV1StoreOption[] | null; reason: PosStoreListReason | null }> {
   try {
-    return await fetchPosV1Stores();
-  } catch {
-    return null;
+    return { options: await fetchPosV1Stores(), reason: null };
+  } catch (err) {
+    const reason = posStoreListReasonOf(err);
+    logger.warn({ reason }, 'pos link: the POS store list is not available');
+    return { options: null, reason };
   }
 }
 

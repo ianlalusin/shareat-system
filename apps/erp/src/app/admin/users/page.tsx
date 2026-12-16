@@ -45,9 +45,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
       )}
 
       <FilterRow>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           <span className="text-muted">Search by name</span>
-          <Input type="text" name="q" defaultValue={lp.q} maxLength={40} autoComplete="off" />
+          <Input name="q" defaultValue={lp.q} autoComplete="off" />
         </label>
       </FilterRow>
 

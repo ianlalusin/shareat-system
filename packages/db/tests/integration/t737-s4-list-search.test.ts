@@ -10,7 +10,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
  * T-737 S4 batch 1 - deliveries, branch orders, cash requests, stock counts, issued documents and a supplier's invoices page in the database.
  * Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 6). Real PostgreSQL, never a mock. Per list:
  *   an old record outside the default month is found once the range widens; paging totals; org isolation.
- * EXPLAIN per new index of migration 0343 (owner and app role, 5,000 seeded rows).
+ * EXPLAIN per new index of migration 0344 (owner and app role, 5,000 seeded rows).
  */
 config({ path: '.env.local' });
 
@@ -257,7 +257,7 @@ describe("A supplier's invoices (supplier page)", () => {
   });
 });
 
-describe('EXPLAIN: every index of 0343 serves its query, for the owner and the app role (ruling 6)', () => {
+describe('EXPLAIN: every index of 0344 serves its query, for the owner and the app role (ruling 6)', () => {
   const cases: { name: string; index: string; table: string; stmt: (w: World) => ReturnType<typeof dsql> }[] = [
     {
       name: 'deliveries_store_delivered_idx',

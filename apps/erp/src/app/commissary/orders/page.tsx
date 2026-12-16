@@ -17,7 +17,8 @@ import { Badge, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, L
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_ORDER_NEW_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
-import { SearchBox } from '@/components/SearchBox';
+import { NoMatches, SearchBox } from '@/components/SearchBox';
+import { clearSearchHref } from '@/lib/search';
 import { ListPager } from '@/components/ListPager';
 import { ListRangeFields } from '@/components/ListRangeFields';
 import { listHref, monthRange, readListParams } from '@/lib/list-params';
@@ -115,7 +116,9 @@ export default async function BranchOrdersPage({ searchParams }: { searchParams:
         </p>
       )}
 
-      {found.total === 0 ? (
+      {found.total === 0 && q ? (
+        <NoMatches q={q} clearHref={clearSearchHref('/commissary/orders', { store: storeId, from: lp.from ?? '', to: lp.to ?? '' })} />
+      ) : found.total === 0 ? (
         <p className="text-sm text-neutral-600 dark:text-neutral-400">
           No internal orders in this range. Widen the dates (or clear them to see every month). A store that runs low gets one drafted for it
           automatically. See <Link href="/inventory/low-stock" className="underline underline-offset-4">low stock</Link>.

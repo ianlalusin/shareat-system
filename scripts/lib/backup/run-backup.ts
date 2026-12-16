@@ -67,6 +67,21 @@ export async function sha256OfFile(file: string): Promise<string> {
   return h.digest('hex');
 }
 
+/** T-663 S-20: why the uploaded object does not match what was sent. Three different faults, three different sentences (never a hash or a size beyond the two numbers). */
+export function uploadVerificationFault(key: string, head: { size: number; meta: { sha256?: string } } | null | undefined, bytes: number, hash: string): string | null {
+  if (!head) return `upload verification failed for ${key}: the object is missing from the store after the upload (head found nothing)`;
+  if (head.size !== bytes) return `upload verification failed for ${key}: size mismatch (sent ${String(bytes)} bytes, store has ${String(head.size)})`;
+  if (head.meta.sha256 !== hash) return `upload verification failed for ${key}: sha256 mismatch (the size matches, the content hash does not)`;
+  return null;
+}
+
+/** T-663 S-20: pg_restore --list failing (a non-zero exit) is a different fault from a clean exit that lists nothing (an empty dump). */
+export function tocFault(code: number | null, entryCount: number): string | null {
+  if (code !== 0) return `pg_restore --list failed (exit ${String(code)}): the dump could not be read`;
+  if (entryCount === 0) return 'pg_restore --list read the dump but found no entries: the dump is empty';
+  return null;
+}
+
 const log = (s: string) => console.log(`[db-backup] ${s}`);
 
 export async function runBackup(deps: BackupDeps): Promise<BackupResult> {
@@ -152,7 +167,8 @@ export async function runBackup(deps: BackupDeps): Promise<BackupResult> {
       const bin = resolvePgBin('pg_restore');
       const list = await runTool(bin, ['--list', local.dump], {});
       const entries = list.stdout.split('\n').filter((l) => l.trim() !== '' && !l.startsWith(';'));
-      if (list.code !== 0 || entries.length === 0) throw new Error(`pg_restore --list failed or found no entries (exit ${String(list.code)})`);
+      const tocProblem = tocFault(list.code, entries.length);
+      if (tocProblem) throw new Error(tocProblem);
       const full = await runTool(bin, ['-f', NULL_DEVICE, local.dump], {});
       if (full.code !== 0) throw new Error(`the dump failed a full read (exit ${String(full.code)}): ${full.stderr.trim().slice(0, 300)}`);
     }
@@ -166,7 +182,8 @@ export async function runBackup(deps: BackupDeps): Promise<BackupResult> {
     await store.put(keys.roles, local.roles, { sha256: rolesSha });
     for (const [key, bytes, hash] of [[keys.dump, size, sha], [keys.roles, rolesSize, rolesSha]] as const) {
       const h = await store.head(key);
-      if (!h || h.size !== bytes || h.meta.sha256 !== hash) throw new Error(`upload verification failed for ${key}`);
+      const uploadProblem = uploadVerificationFault(key, h, bytes, hash);
+      if (uploadProblem) throw new Error(uploadProblem);
     }
 
     const toolVersion = (await runTool(resolvePgBin('pg_dump'), ['--version'], {})).stdout.trim();

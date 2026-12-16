@@ -161,7 +161,7 @@ export interface UsageRecordsFilter {
 }
 
 /**
- * T-737 S4: one page (50) of a store's usage records, newest first (usage_store_used_idx, 0344), plus how many sit in each tab: drafts over every date,
+ * T-737 S4: one page (50) of a store's usage records, newest first (usage_store_used_idx, 0345), plus how many sit in each tab: drafts over every date,
  * posted and void inside the range. The old register loaded every record the store ever made.
  */
 export async function listUsageRecordsPage(tx: Tx, storeId: string, f: UsageRecordsFilter = {}): Promise<Paged<UsageRecordListRow> & { counts: { all: number; draft: number; posted: number; void: number } }> {

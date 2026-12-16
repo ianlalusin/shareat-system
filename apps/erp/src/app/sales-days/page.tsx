@@ -232,7 +232,7 @@ function Picker({
 }) {
   if (date) {
     return (
-      <label className="flex flex-col gap-1">
+      <label className="flex flex-col gap-2">
         <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">{label}</span>
         <Input type="date" name={name} defaultValue={value} />
       </label>

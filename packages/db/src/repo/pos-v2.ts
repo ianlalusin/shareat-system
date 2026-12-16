@@ -2302,7 +2302,7 @@ export interface ListReceiptsPageInput {
  * T-737 S3: the back-office receipts list, paged in SQL (50 a page, newest first). The printed receipt number is not stored (it is
  * <store code>-<till 2 digits>-<seq 6 digits>), so the exact lookup is (till no., sequence): terminal_no via pos_terminals_store_terminal_no_unique,
  * then receipt_seq via pos_sales_receipts_terminal_seq_unique. The date range uses pos_sales_receipts_store_issued_idx (0272, one store) or
- * pos_sales_receipts_org_issued_idx (0341, several stores).
+ * pos_sales_receipts_org_issued_idx (0343, several stores).
  */
 export async function listReceiptsPage(tx: Tx, orgId: string, input: ListReceiptsPageInput): Promise<Paged<ReceiptsPageRow>> {
   const stores = input.storeId ? [input.storeId] : [...input.storeIds];

@@ -118,15 +118,15 @@ export default async function JournalLinesPage({
         {sp.name ? <input type="hidden" name="name" value={sp.name} /> : null}
         {sp.store ? <input type="hidden" name="store" value={sp.store} /> : null}
         {sp.yearClose ? <input type="hidden" name="yearClose" value={sp.yearClose} /> : null}
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">From</span>
           <Input type="date" name="from" defaultValue={fromDate} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">To</span>
           <Input type="date" name="to" defaultValue={toDate} />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-2">
           <span className="text-xs font-medium text-muted">Source document</span>
           <Input type="text" name="source" defaultValue={sourceId ?? ''} maxLength={64} placeholder="Exact source id" autoComplete="off" />
         </label>
