@@ -117,7 +117,10 @@ export async function drainOutbox(
       // recorded but does not count toward the cap, so an outage never strands the queue; anything else gets the capped retries.
       const final = isDeterministicPublishFault(error);
       const transient = !final && isTransientPublishFault(error);
-      const { attempts } = await mirrorOutboxRepo.recordFailure(tx, row.id, realReasonOf(error), { final, transient });
+      // A token-fetch failure is almost always a bad or missing key, so the stored reason says where to look.
+      const reason = realReasonOf(error);
+      const hinted = /access token/i.test(reason) ? `${reason.slice(0, 400)} If this keeps happening, check the Firebase service-account key.` : reason;
+      const { attempts } = await mirrorOutboxRepo.recordFailure(tx, row.id, hinted, { final, transient });
       if (attempts >= mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS) {
         // Newly out of attempts: counted ONCE, as exhausted (it was not in the count taken before the loop), not also as a failed row.
         report.exhausted++;

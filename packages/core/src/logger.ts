@@ -110,7 +110,10 @@ export function errorFields(err: unknown): { errName: string; errMessage: string
     if (!next) break;
     deepest = next;
   }
-  const message = deepest instanceof Error ? deepest.message : String(deepest);
+  const raw = deepest instanceof Error ? deepest.message : String(deepest);
+  // T-663: a drizzle message carries "params: ..." (row values); cut from there, on the same line or a new one.
+  const paramsAt = raw.search(/params:|\nparams/);
+  const message = paramsAt >= 0 ? raw.slice(0, paramsAt) : raw;
   return { errName: err instanceof Error ? err.name : typeof err, errMessage: message.slice(0, 500), ...(sqlState ? { sqlState } : {}) };
 }
 
