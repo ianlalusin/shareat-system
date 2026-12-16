@@ -84,11 +84,14 @@ function dinerItemsFrom(
   marks: readonly { menuItemId: string; variantId: string | null }[],
   photos: ReadonlyMap<string, Date>,
   refillItemIds: ReadonlySet<string>,
+  hasPackage: boolean,
 ): { items: DinerMenuItem[]; refills: DinerMenuItem[] } {
   const out: DinerMenuItem[] = [];
   const refills: DinerMenuItem[] = [];
   for (const i of items) {
     if (!i.dinerOrderable || i.itemType === 'package' || i.stationId === null) continue;
+    // T-722f: a table with NO package is an a la carte table: only a la carte items the store sells (T-730: sold_in_package_session = item_type = 'a_la_carte'), never an item switched off for a la carte.
+    if (!hasPackage && !(i.itemType === 'a_la_carte' && i.soldALaCarte)) continue;
     const isRefill = i.itemType === 'refill';
     if (isRefill && !refillItemIds.has(i.id)) continue; // a refill is shown only inside the table's own package
     const variants: DinerMenuVariant[] = [];
@@ -123,7 +126,7 @@ function dinerItemsFrom(
 export async function loadDinerMenu(tx: Tx, a: { orgId: string; sessionId: string; participantId: string; version: number }): Promise<DinerMenu> {
   const who = await checkDinerParticipant(tx, a);
   const at = await menuRepo.dbNow(tx);
-  const projected = await loadStoreMenu(tx, a.orgId, who.storeId, at); // the one source; showWithdrawnStore stays off: a withdrawn size is not offered to a diner
+  const projected = await loadStoreMenu(tx, a.orgId, who.storeId, at, { forDiner: true }); // the one source; showWithdrawnStore stays off: a withdrawn size is not offered to a diner. forDiner = named columns only (migration 0335)
   const businessDate = await businessDateOf(tx, a.orgId, who.storeId, undefined, at);
   const [marks, photos, packageVariantIds] = await Promise.all([
     soldOutRepo.activeMarks(tx, a.orgId, who.storeId, businessDate),
@@ -134,7 +137,7 @@ export async function loadDinerMenu(tx: Tx, a: { orgId: string; sessionId: strin
   const refillItemIds = new Set<string>();
   for (const item of projected.menu.items) if (item.itemType === 'package') for (const v of item.variants) if (heldPackages.has(v.id)) for (const r of v.refillItemIds) refillItemIds.add(r);
 
-  const { items, refills } = dinerItemsFrom(projected.menu.items, marks, photos, refillItemIds);
+  const { items, refills } = dinerItemsFrom(projected.menu.items, marks, photos, refillItemIds, heldPackages.size > 0);
   const shown = new Set(items.map((i) => i.categoryId)); // the Refills section is its own, not a category tab
   const categories = projected.menu.categories.filter((c) => shown.has(c.id)).map((c) => ({ id: c.id, name: c.name }));
   const body = { storeId: who.storeId, categories, items, refills };

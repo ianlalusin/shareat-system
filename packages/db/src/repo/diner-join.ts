@@ -174,6 +174,15 @@ export async function findLiveCodeOfSession(tx: Tx, orgId: string, storeId: stri
   return r ? tableOf(r) : undefined;
 }
 
+/**
+ * T-722f - names the store this phone's table belongs to, for the rest of the transaction (`app.diner_store`). The RESTRICTIVE policies of migration 0333 on every store-keyed menu table
+ * (offers, option offers, dayparts, stations, routes, sold-out marks, day closes) read it, so a diner transaction sees ONE store's rows. Unset = no row (fail closed).
+ * Call it with the store of the verified table only (`checkDinerParticipant` does).
+ */
+export async function bindStore(tx: Tx, storeId: string): Promise<void> {
+  await tx.execute(sql`select set_config('app.diner_store', ${storeId}, true)`);
+}
+
 export interface DinerStoreRow {
   readonly name: string;
   /** `pos_stores.mode`; undefined when the store has no POS row (treated as off). */

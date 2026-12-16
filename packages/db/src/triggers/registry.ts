@@ -60,7 +60,7 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     table: 'loyalty_ledger',
     mode: 'always',
     kind: 'history_guard',
-    reason: 'The loyalty points ledger is append-only (0333, T-734): an UPDATE or DELETE is refused, a correction is a new opposite row. Decides only from TG_OP.',
+    reason: 'The loyalty points ledger is append-only (0335, T-734): an UPDATE or DELETE is refused, a correction is a new opposite row. Decides only from TG_OP.',
   },
   stock_movements_append_only_trg: {
     table: 'stock_movements',
@@ -1344,6 +1344,20 @@ export const TRIGGER_REGISTRY: Readonly<Record<string, TriggerEntry>> = {
     kind: 'history_guard',
     reason:
       'The self-verified flag is history: it can be set once with the verification and never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0217, T-475 S3, R3).',
+  },
+  // T-732 S2 (0334) - the replay actor may verify a replayed bill while Ian's switch is on.
+  supplier_invoices_replay_verify_requires_actor: {
+    table: 'supplier_invoices',
+    mode: 'origin',
+    kind: 'validator',
+    reason:
+      'A replay-verified bill needs verified_by = the org stored v1 replay actor AND v1_replay_settings.verify_old_bills on; reads ANOTHER table row current state (0334, T-732 S2).',
+  },
+  supplier_invoices_replay_verified_immutable: {
+    table: 'supplier_invoices',
+    mode: 'always',
+    kind: 'history_guard',
+    reason: 'The replay-verified flag is history: set once with the verification, never cleared, even under session_replication_role = replica. Decides only from OLD/NEW (0334, T-732 S2).',
   },
   // T-502 (0224) - expense item catalog: 27 validators. Each reads ANOTHER row's current state (item kind, alias names, sub-category), so all are origin.
   commissary_item_offerings_service_item_guard: {

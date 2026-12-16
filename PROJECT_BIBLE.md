@@ -65,35 +65,35 @@
 - `1233–1267` 10. Phase plan
 - `1268–1284` 11. Migration & ETL rules
 - `1285–1349` 12. Inherited landmines — do not repeat these
-- `1350–1893` 13. Decision log
-- `1894–1913` 14. Amendment protocol
-- `1914–1918` 15. Engineering standards — the industry practices this project follows
-  - `1919–1924` 15.1 Build order: walking skeleton first
-  - `1925–1936` 15.2 Golden-master testing — the most important practice here
-  - `1937–1945` 15.3 Strangler Fig, not big-bang cutover
-  - `1946–1950` 15.4 No dual-write
-  - `1951–1959` 15.5 Expand/contract migrations
-  - `1960–1968` 15.6 Observability from day zero, not later
-  - `1969–1973` 15.7 CI gates
-  - `1974–1978` 15.8 Backups and a tested restore
-  - `1979–1983` 15.9 Twelve-Factor config
-  - `1984–1991` 15.10 Append-only ledgers — but not event sourcing
-  - `1992–1996` 15.11 Defence in depth
-  - `1997–2025` 15.12 Skills are lenses, not assurance
-  - `2026–2032` 15.13 Reconciliation is a permanent feature
-- `2033–2037` 16. The accounting spine
-  - `2038–2069` 16.0 What we are actually fixing — the diagnosis
-  - `2070–2113` 16.1 The ten invariants — non-negotiable
-  - `2114–2128` 16.2 The oracle: how "correct" is tested
-  - `2129–2150` 16.3 The model — header + lines, not legs
-  - `2151–2170` 16.4 Deliberately simpler than ERPNext
-  - `2171–2240` 16.5 PH-specific rules — isolated, versioned, dated
-  - `2241–2265` 16.6 What v1 already gets right — preserve the intent
-  - `2266–2287` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
-  - `2288–2302` 16.8 What v1's accounting already gets right
-  - `2303–2346` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
-  - `2347–2397` 16.10 Posting patterns — one canonical pattern per business event
-  - `2398–2430` 16.11 Inventory's accounting integration
+- `1350–1894` 13. Decision log
+- `1895–1914` 14. Amendment protocol
+- `1915–1919` 15. Engineering standards — the industry practices this project follows
+  - `1920–1925` 15.1 Build order: walking skeleton first
+  - `1926–1937` 15.2 Golden-master testing — the most important practice here
+  - `1938–1946` 15.3 Strangler Fig, not big-bang cutover
+  - `1947–1951` 15.4 No dual-write
+  - `1952–1960` 15.5 Expand/contract migrations
+  - `1961–1969` 15.6 Observability from day zero, not later
+  - `1970–1974` 15.7 CI gates
+  - `1975–1979` 15.8 Backups and a tested restore
+  - `1980–1984` 15.9 Twelve-Factor config
+  - `1985–1992` 15.10 Append-only ledgers — but not event sourcing
+  - `1993–1997` 15.11 Defence in depth
+  - `1998–2026` 15.12 Skills are lenses, not assurance
+  - `2027–2033` 15.13 Reconciliation is a permanent feature
+- `2034–2038` 16. The accounting spine
+  - `2039–2070` 16.0 What we are actually fixing — the diagnosis
+  - `2071–2114` 16.1 The ten invariants — non-negotiable
+  - `2115–2129` 16.2 The oracle: how "correct" is tested
+  - `2130–2151` 16.3 The model — header + lines, not legs
+  - `2152–2171` 16.4 Deliberately simpler than ERPNext
+  - `2172–2241` 16.5 PH-specific rules — isolated, versioned, dated
+  - `2242–2266` 16.6 What v1 already gets right — preserve the intent
+  - `2267–2288` 16.7 Known defects v2 must fix — the Phase 1–3 requirements list
+  - `2289–2303` 16.8 What v1's accounting already gets right
+  - `2304–2347` 16.9 Chart-of-accounts governance — lifecycle, not "create everything"
+  - `2348–2398` 16.10 Posting patterns — one canonical pattern per business event
+  - `2399–2431` 16.11 Inventory's accounting integration
 
 <!-- TOC:END -->
 
@@ -1890,6 +1890,7 @@ just a patch.**
 | 557 | 2026-12-16 | **THE DINER ORDERS ADD-ONS AND REFILLS FROM THE PHONE AS A REQUEST A SERVER CONFIRMS; BILLED AT CONFIRM (T-723, diner app C3, migration 0330).** Ian/BOSS, 14 Dec 2026 (rulings in docs/tasks/723-diner-orders.md). A diner NEVER writes a bill line: the phone sends a request (table `diner_order_requests`, role `shareat_diner`: INSERT and SELECT of its own rows only, by column grant and restrictive RLS on the participant). A server or cashier sees it under "From phones" and Confirms (the existing `addLines` / `requestRefill` price it from the menu, route it to the kitchen, audit it; the lines are billed AT confirm; line ids derive from the request id so a retried confirm writes nothing twice) or Declines with a reason the table reads. Who may confirm: whoever `addLines` / `requestRefill` already allow (`record_sale` or `request_pos_refill`), nothing stricter. The phone request id is its idempotency key (same id and content = the stored answer). Checked at request time as the diner role: table open, participant valid, store switch on, item orderable and not sold out, option min/max, the staff line and order caps (exported `LINE_QTY_MAX` / `LINES_PER_ORDER_MAX`, not a second copy), at most `customer.max_pending_requests` waiting (default 5). Refills copy v1 and are HARD for diners: package table only, that package only, a meat one at a time, sides up to `pos.refill_side_max`, and the store pacing (first serving, in the kitchen, cooldown: "Your next refill can be asked in N min."; staff stay advisory). Pacing is judged per TABLE (a line records no participant). A pending request expires after `customer.request_expiry_minutes` (default 15) and when the table closes. Decline reason is free text until a preset list exists. The phone shows Waiting for staff, Confirmed, Declined (reason) or Expired, polled every 5 s while visible. Every customer screen has short motion: 150 to 300 ms, transform and opacity only, none under prefers-reduced-motion (pinned by a test on the stylesheet). New audit actions `pos.diner_request_confirmed` / `pos.diner_request_declined`.| A diner is anonymous and untrusted, so the phone only asks; staff confirm, and the existing `addLines` / `requestRefill` do the pricing, kitchen routing and audit, so no new write path to a bill exists. | Yes - migration 0330 only adds a table, a view, grants and one trigger; a rollback drops them and nothing else reads them. |
 | 558 | 2026-12-16 | **DINER FEEDBACK IS ONE PER PHONE PER TABLE VISIT; LOW STARS ALERT THE MANAGER ON THE POS; HIGH STARS ARE OFFERED THE STORE'S GOOGLE REVIEW LINK (T-731, diner app C5, migration 0331).** | Ian, 15 Dec 2026: "for feedback make that per device not per session"; "add a nice animation to all customer facing ux". (1) `diner_feedback`: unique `(session_id, participant_id)` where the participant is set, so a table may send several reviews and each phone only one; a second send says "You already sent feedback for this visit. Thank you!". The row stores the participant id, never the device hash; the nightly purge NULLs the link. (2) Accepted while the table is open and for `customer.feedback_hours_after_close` (default 2) after it is paid or voided; the closing moment is read under the system principal (the diner role has no grant on receipts); a phone's pass also ends with its table code, so the real limit is the earlier of the two. (3) A rating at or under `customer.feedback_alert_max_stars` (default 2) is flagged `alert` at insert; the store's POS has a Feedback tab (badge, list, Acknowledge, audited `diner_feedback.alert_acknowledged`) behind the NEW capability `manage_diner_feedback` (store scope, super admin, admin and manager yes, staff no): the existing `manage_customer_app` is admin-only, and the manager on the floor is who the alert is for. (4) The Google link is offered at `customer.google_review_min_stars` (default 4) or more AND when the store has a link. DEVIATION from the spec: business rules hold non-negative numbers and are per company, so the link is not a rule; it is `pos_stores.google_review_url` (https only, 500 characters), set on Settings > Customer app, `manage_customer_app`, audited `diner_app.review_link_set`. The three stars and hours values ARE rules (Business rules > Customer app): no setting is hard-coded. (5) The ERP report is `/settings/customer-app/feedback` (`manage_customer_app`): store, dates (Manila day), stars, the average and count per star over the whole filter, a table and a CSV. (6) The diner role may INSERT only for a live participant of the very table the row names (a restrictive policy plus a composite FK) and read back only its own stars, never the words. (7) Motion kit for the customer app (`apps/customer/src/lib/motion.ts` + globals.css): sheet slide-up, star pop, success check, link fade-in; 150-300 ms, ease-out, transform and opacity only, all behind `prefers-reduced-motion: no-preference` (pinned by a test). Spec: `docs/tasks/731-diner-feedback.md`. | Yes - `diner_feedback` rows are kept, nothing is deleted; the Feedback tab, the report, the link and the three rules can each be switched off or changed without data loss. |
 | 559 | 2026-12-16 | **THE DINER SEES ITS ORDERS MOVE TO SERVED, THE TABLE'S BILL AS THE TILL SHOWS IT, AND CAN CALL STAFF OR ASK FOR A GRILLER; ALL REQUESTS, NO PAYMENT (T-733, diner app C4, migration 0332).** Ian/BOSS, 14-15 Dec 2026 (rulings in docs/tasks/733-diner-status-bill-requests.md). | (1) **Status**: a phone order reads Sent, Confirmed, then Partly served / Served (or Declined with the reason, Expired); the served step is read through the view `diner_request_progress` (units asked and served of the request's own confirmed lines), never a grant on the lines table; same 5 s polling as T-723. (2) **Running bill, read-only**: `loadDinerBill` prices the table's lines, discounts and charges (read through the participant-scoped views `diner_bill_lines`, `diner_bill_discounts`, `diner_bill_charges`, `diner_bill_context`) with `priceBill`, the SAME step `getSessionBill` and `completeSale` use (`priceSession` underneath; the live-line rules are the one `foldLiveLines`); the diner role reads two more rules for it, `tax.vat_percent` and `pos.senior_pwd_discount_percent`. A refill is never on it; no payment, tip or split; the phone says ask your server to bill out. (3) **Call staff**: table `diner_service_requests`, kind `call_staff`, optional preset reason (water, utensils, bill out, something else); AT MOST ONE open call per table (partial unique index; a second tap anywhere at the table answers "Staff has been called."); acknowledged on the POS under "From phones" (Server screen and till, with a per-table count), audited `pos.diner_call_acknowledged`. (4) **Add griller**: kind `griller`; shown only where the org's active griller charge (T-727 `is_griller`) is switched on at the store, with its configured price; the phone sends no money. Staff Review opens the POS `GrillerConfirm` with that price, "Griller is set" confirms (`confirmDinerGriller` writes the charge through `writeCharge`, the body of the till's `addCharge`, charge id derived from the request id, once) or Decline with a reason the table reads (`pos.diner_griller_confirmed` / `pos.diner_griller_declined`). Who answers a call or a griller: `record_sale` (cashier, manager, admin) OR `confirm_pos_heads` (the Server position); NOT `request_pos_refill`, so kitchen-only staff are refused. v1's griller-visibility rule was not readable on the build machine (no CUSTOMER repo there): the show rule is store-sells-a-griller at a dine-in table, no new business rule; the open-griller limit reuses `customer.max_pending_requests`. The diner reads its own table's service requests and its own participant's order requests. | Yes - `diner_service_requests` is purge-class operational data; the views and grants are pinned by test; the griller charge is an ordinary till charge. |
+| 560 | 2026-12-16 | **LOYALTY MOVES TO v2 BEFORE THE LIPA SWITCH AND IS KEPT CURRENT BY THE JANUARY REPLAY (T-734, diner app C8, migrations 0335 and 0336).** Ian, 14-15 Dec 2026 (rulings in docs/tasks/734-loyalty-c8.md). Supersedes the timing of rows 273/331/432 ('P3', 'after Lipa is stable'); rows 45 and 273 stand (points contra-revenue 4910, redeemed only; no liability accrued). One append-only ledger, one writer; earn on paid bills inside the sale transaction; redeem by a 6-character code the cashier applies; promo and complaint vouchers are a separate feature (T-729, 6650); inactive members are deleted after 3 years. | Three capabilities: `manage_loyalty` and `view_loyalty_members` (admin by role) and `adjust_loyalty_points` (owner only, with its backfill B0335). Members sign in on the diner app with a v1 phone and password (one v1 bcrypt hash accepted once, re-saved as v2's own hash). ⚠️ **Adminless-manager elevation includes `manage_loyalty` (member password reset and delete) while the org has no admin (rows 196/239)**: the fallback is derived from the matrix, so the admin-only capability enrols itself, exactly as row 196 ruled for the period override; `view_loyalty_members` rides the same derivation and `adjust_loyalty_points` stays out because it is super-admin-only. | Yes - the ledger is append-only history and the switches default Off; dropping the loyalty tables is a cutover-class decision, not a rollback. |
 
 ## 14. Amendment protocol
 

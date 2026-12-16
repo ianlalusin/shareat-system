@@ -1,5 +1,5 @@
 /**
- * T-734 (migration 0333) - the only place SQL is written for loyalty: members, sign-in secrets and attempt counters, rewards, store switches, redemption codes, the points
+ * T-734 (migration 0335) - the only place SQL is written for loyalty: members, sign-in secrets and attempt counters, rewards, store switches, redemption codes, the points
  * ledger and the card linked to a bill. docs/tasks/734-loyalty-c8.md.
  *
  * Every function filters by org explicitly as well as by RLS. Times are the DATABASE's clock (`now()`). THE BALANCE IS NEVER STORED: `balanceOf` is SUM(loyalty_ledger.points);
@@ -10,6 +10,7 @@ import type { Decimal } from '@shareat/core/money';
 import { decimal } from '@shareat/core/money';
 import type { Tx } from '../client';
 import type { LoyaltyLedgerKind, LoyaltyLinkBy, LoyaltyMemberSource, LoyaltyRedemptionStatus, LoyaltyRewardKind } from '../../schema/loyalty';
+import { recordGone } from './record-gone';
 
 type Row = Record<string, unknown>;
 const rowsOf = (r: unknown): Row[] => r as Row[];
@@ -243,7 +244,7 @@ export async function updateOwnLogin(tx: Tx, o: { orgId: string; memberId: strin
     await tx.execute(sql`update loyalty_member_logins set password_hash = ${o.passwordHash}, v1_bcrypt_hash = null, must_change = ${o.mustChange}, set_at = now()
       where org_id = ${o.orgId} and member_id = ${o.memberId} returning ((extract(epoch from set_at) * 1000000)::bigint)::text as epoch`),
   );
-  if (!r) throw new Error('updateOwnLogin: no login row');
+  if (!r) throw recordGone('updateOwnLogin: no login row', 'member sign-in');
   return String(r.epoch);
 }
 

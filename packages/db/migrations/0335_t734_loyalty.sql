@@ -1,6 +1,6 @@
--- 0333 - T-734: loyalty (Sharelebrator) in v2 - members, rewards, the points ledger, held codes, the card linked to a bill. Spec: docs/tasks/734-loyalty-c8.md S1. Hand-authored per ADR-012 s5.
+-- 0335 - T-734: loyalty (Sharelebrator) in v2 - members, rewards, the points ledger, held codes, the card linked to a bill. Spec: docs/tasks/734-loyalty-c8.md S1. Hand-authored per ADR-012 s5.
 -- Journal idx 333 (a gap after 0328 is legitimate, ADR-012 s5.1; 0329-0332 are other lanes' numbers; BOSS renumbers at merge). `when` = 0328's (1814412707084) + 5 x 86400000 = 1814844707084.
--- The capability list inside log_break_glass_approval below is restated from 0327's plus the three loyalty capabilities (the T-398 S6 pin test fails until the list equals CAPABILITIES);
+-- The capability list inside log_break_glass_approval below is restated from 0331's (0327's plus manage_diner_feedback) plus the three loyalty capabilities (the T-398 S6 pin test fails until the list equals CAPABILITIES);
 -- whichever migration merges last must carry every capability of the ones before it.
 --
 -- WHAT IT ADDS
@@ -12,7 +12,7 @@
 --   loyalty_redemptions      a code: reward snapshot, 6 characters (unique among HELD codes of the org), the table session, status held | applied | released | cancelled. Expiry is DERIVED.
 --   loyalty_ledger           APPEND-ONLY, signed points per kind. The balance is SUM(points); there is no balance column (DEF-075).
 --   loyalty_session_links    the card linked to a table session (one member per session).
---   manage_loyalty, view_loyalty_members (admin by role), adjust_loyalty_points (owner only; OWNER BACKFILL B0333 below) and log_break_glass_approval re-created with the capability list.
+--   manage_loyalty, view_loyalty_members (admin by role), adjust_loyalty_points (owner only; OWNER BACKFILL B0335 below) and log_break_glass_approval re-created with the capability list.
 -- No foreign key on session_id / receipt_id anywhere: table sessions and receipts are purged at cutover and loyalty is class keep (spec ruling 17).
 -- GRANTS to shareat_app: ledger SELECT, INSERT (append-only); members, redemptions, rewards, switches, reward stores, attempts, logins, links get the UPDATE/DELETE the code needs, nothing wider.
 -- RLS: every table org_id = app_current_org(), ENABLE + FORCE. Composite same-org FKs from birth.
@@ -341,8 +341,8 @@ GRANT DELETE ON "loyalty_session_links", "loyalty_member_logins", "loyalty_login
 
 -- The owner BACKFILL for adjust_loyalty_points, the eleventh super-admin-only capability (same shape and reasoning as B0327): SUPER_ADMIN_ONLY_CAPABILITIES is materialised as person_grants once, at
 -- createFirstAdmin, so an organisation created before today holds ten. Every existing OWNER (an active admin holding all TEN current super-admin-only grants) is granted the eleventh. Idempotent.
--- Test: packages/db/tests/integration/t734-loyalty-backfill.test.ts runs the block between the B0333 markers in a rolled-back transaction.
--- B0333:begin
+-- Test: packages/db/tests/integration/t734-loyalty-backfill.test.ts runs the block between the B0335 markers in a rolled-back transaction.
+-- B0335:begin
 SET LOCAL row_security = off;
 --> statement-breakpoint
 INSERT INTO "person_grants" ("person_id", "grant_name", "granted_by", "grant_source")
@@ -359,10 +359,10 @@ SELECT g."person_id", 'adjust_loyalty_points', NULL, 'owner'
 HAVING count(DISTINCT g."grant_name") = 10;
 --> statement-breakpoint
 SET LOCAL row_security = on;
--- B0333:end
+-- B0335:end
 --> statement-breakpoint
 
--- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-734 adds manage_loyalty, view_loyalty_members and adjust_loyalty_points. Body identical to 0327 otherwise (grants survive CREATE OR REPLACE).
+-- T-398 S6 pin: the capability list inside log_break_glass_approval must equal CAPABILITIES; T-734 adds manage_loyalty, view_loyalty_members and adjust_loyalty_points. Body identical to 0331 otherwise (grants survive CREATE OR REPLACE).
 CREATE OR REPLACE FUNCTION "log_break_glass_approval"("p_person" uuid, "p_capability" text, "p_store" uuid) RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -429,6 +429,7 @@ BEGIN
 		'run_legacy_replay',
 		'manage_customer_app',
 		'manage_vouchers',
+		'manage_diner_feedback',
 		'manage_loyalty', 'view_loyalty_members', 'adjust_loyalty_points'])) THEN
 		RAISE EXCEPTION 'That is not a known capability, so no approval was logged.' USING ERRCODE = '22023';
 	END IF;

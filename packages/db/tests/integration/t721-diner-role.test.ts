@@ -53,7 +53,7 @@ describe('T-721 shareat_diner', () => {
     expect(got['pos_stands:SELECT']).toEqual(['id', 'name', 'number', 'org_id', 'store_id']);
     expect(got['business_rule_values:SELECT']).toEqual(['created_at', 'effective_from', 'id', 'key', 'org_id', 'value']);
     expect(got['diner_participants:UPDATE']).toEqual(['ip_hash']);
-    expect(Object.keys(got).filter((k) => (k.endsWith(':INSERT') || k.endsWith(':UPDATE')) && !t734(k.split(':')[0]!)).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']);
+    expect(Object.keys(got).filter((k) => (k.endsWith(':INSERT') || k.endsWith(':UPDATE')) && !t734(k.split(':')[0]!)).sort()).toEqual(['diner_feedback:INSERT', 'diner_order_requests:INSERT', 'diner_participants:INSERT', 'diner_participants:UPDATE', 'diner_service_requests:INSERT']); // diner_order_requests: T-723, its columns pinned in t723-diner-orders-grants.test.ts; diner_service_requests: T-733 (0332)
     expect(Object.keys(got).filter((k) => (k.endsWith(':DELETE') || k.endsWith(':TRUNCATE')) && !t734(k.split(':')[0]!))).toEqual([]);
     const touched = new Set(cols.map((r) => r.t));
     for (const t of ['stored_files', 'table_session_lines']) expect(touched.has(t), t).toBe(false); // T-722 gave the role a view and menu tables, never these

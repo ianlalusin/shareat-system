@@ -23,7 +23,6 @@ import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { Badge, Banner, FlashBanner, FormGrid, FormModal, Input, Field, DialogActions, NumTd, Table, Td, Th } from '@/components/ui';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
 import { typedFor, type TypedView } from '@/lib/keep-typing';
 import { RECURRING_TEMPLATE_EDIT } from './typed-forms';
@@ -79,20 +78,17 @@ export default async function RecurringExpensesPage({
   const unsetSupplier = templates.filter((t) => t.status === 'active' && !t.supplierId);
 
   return (
-    <Page density="table">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 basis-[16rem]">
-          <Link data-screen-return href="/expenses" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
-            Expenses
-          </Link>
-          <h1 className="mt-1 text-2xl font-semibold">Recurring expenses</h1>
-          <PageDescription>
-            The fixed bills: rent, internet, utilities, subscriptions, leases. A store that forgets
-            rent pays it late and the month closes wrong.
-          </PageDescription>
-        </div>
-        {/* T-589 B7: adding a template is a header action. The add form keeps nothing typed, so it never opens on load. */}
-        {stores.length > 0 && (
+    <Page
+      density="table"
+      title="Recurring expenses"
+      crumb={
+        <Link data-screen-return href="/expenses" className={`${NAV_LINK} text-neutral-500 dark:text-neutral-400`}>
+          Expenses
+        </Link>
+      }
+      description="The fixed bills: rent, internet, utilities, subscriptions, leases. A store that forgets rent pays it late and the month closes wrong."
+      actions={
+        stores.length > 0 ? (
           <FormModal trigger="+ Add a template" title="Add a template" size="lg">
             <p className="mb-2 text-xs text-neutral-500 dark:text-neutral-400">
               The amount is a <strong>default</strong>, not the bill. Rent is fixed; electricity is
@@ -108,9 +104,9 @@ export default async function RecurringExpensesPage({
               submitLabel="Save"
             />
           </FormModal>
-        )}
-      </div>
-
+        ) : undefined
+      }
+    >
       {/* ⛔ The banner that said "the job is not built" is gone because the job is built. What
           stays is the one thing that still silently does nothing: a template with no supplier. It
           is named here rather than failing nightly into a log nobody opens (T-229's TIN shape). */}

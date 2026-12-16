@@ -1,5 +1,5 @@
 -- 0336 - T-734 S3 (diner app: member sign-up, sign-in, card, rewards, code). Spec: docs/tasks/734-loyalty-c8.md S3. Hand-authored per ADR-012 s5.
--- Journal idx 336; `when` = 0333's (1814844707084) + 3 x 86400000 = 1815103907084.
+-- Journal idx 336; `when` = 0335's (1815017507084) + 86400000 = 1815103907084.
 --
 -- WHAT IT ADDS: nothing new to store. It lets the NOLOGIN role `shareat_diner` (0323) do the member things the diner routes of apps/customer need, and nothing else.
 --   Every grant is COLUMN level. Every table the member's own data lives in also gets a RESTRICTIVE policy for that role, keyed on two transaction-local settings the route sets
@@ -136,7 +136,7 @@ CREATE POLICY "audit_log_diner_own_tx" ON "audit_log" AS RESTRICTIVE FOR SELECT 
 -- the business rules the loyalty domain reads
 DROP POLICY brv_diner_customer_only ON business_rule_values;
 --> statement-breakpoint
-CREATE POLICY brv_diner_customer_only ON business_rule_values AS RESTRICTIVE FOR SELECT TO shareat_diner USING (key LIKE 'customer.%' OR key = 'pos.business_day_start_hour' OR key LIKE 'loyalty.%');
+CREATE POLICY brv_diner_customer_only ON business_rule_values AS RESTRICTIVE FOR SELECT TO shareat_diner USING (key LIKE 'customer.%' OR key LIKE 'loyalty.%' OR key IN ('pos.business_day_start_hour', 'pos.refill_side_max', 'tax.vat_percent', 'pos.senior_pwd_discount_percent'));
 --> statement-breakpoint
 
 -- -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------

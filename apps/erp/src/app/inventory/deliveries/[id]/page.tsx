@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SHORTAGE_REASONS } from '@shareat/db/schema';
+import { PendingFormMirror } from '@/components/feedback/PendingControls';
 import { canViewPhoto, photoKinds } from '../../../../lib/photo-link';
 import { requirePageAccess } from '../../../../lib/page-access';
 import { recordInScope } from '../../../../lib/store-scope';
@@ -112,6 +113,7 @@ export default async function DeliveryPage({
       </StatusHero>
 
       <form id="receive-delivery-form" action={receiveDeliveryAction} className="space-y-4">
+        <PendingFormMirror forId="receive-delivery-form" />
         <input type="hidden" name="deliveryId" value={doc.id} />
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[720px] border-collapse text-sm">

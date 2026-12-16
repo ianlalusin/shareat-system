@@ -3,8 +3,8 @@ import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { peso } from '@/lib/format';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, DataTable, FlashBanner, Select, type DataColumn } from '@/components/ui';
+import { Badge, DataTable, FlashBanner, Select, type DataColumn } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { NAV_LINK } from '@/components/action-link';
 import { withActorPrincipal } from '../expenses/lib';
 import { RewardForm } from './RewardForm';
@@ -63,9 +63,9 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
             <option value="on">On</option>
             <option value="off">Off</option>
           </Select>
-          <Button type="submit" variant="secondary" icon={null}>
+          <SubmitButton variant="secondary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </form>
       ),
     },
@@ -92,25 +92,24 @@ export default async function LoyaltyPage({ searchParams }: { searchParams: Prom
   ];
 
   return (
-    <Page density="table">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Loyalty</h1>
-          <PageDescription>
-            Diners earn points on what they pay and spend them on the rewards below. One balance works at every store that has loyalty on. The earn rate and the other rules are in{' '}
-            <a className={NAV_LINK} href="/settings/business-rules">
-              Business rules
-            </a>
-            . The members are on{' '}
-            <a className={NAV_LINK} href="/loyalty/members">
-              Members
-            </a>
-            . Linking a loyalty member to a customer account is not part of this yet.
-          </PageDescription>
-        </div>
-        <RewardForm stores={view.stores} />
-      </div>
-
+    <Page
+      density="table"
+      title="Loyalty"
+      description={
+        <>
+          Diners earn points on what they pay and spend them on the rewards below. One balance works at every store that has loyalty on. The earn rate and the other rules are in{' '}
+          <a className={NAV_LINK} href="/settings/business-rules">
+            Business rules
+          </a>
+          . The members are on{' '}
+          <a className={NAV_LINK} href="/loyalty/members">
+            Members
+          </a>
+          . Linking a loyalty member to a customer account is not part of this yet.
+        </>
+      }
+      actions={<RewardForm stores={view.stores} />}
+    >
       <FlashBanner flash={sp} />
 
       <DataTable label="Rewards" columns={rewardColumns} rows={[...view.rewards]} rowKey={(x) => x.id} emptyWords="No rewards yet. Use Add reward." noun="rewards" pagePrefix="lr" />

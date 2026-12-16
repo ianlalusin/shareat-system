@@ -2,7 +2,6 @@ import { searchLoyaltyMembers } from '@shareat/domain';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
 import { Page } from '@/components/shell/Page';
-import { PageDescription } from '@/components/shell/PageDescription';
 import { FlashBanner } from '@/components/ui';
 import { withActorPrincipal } from '../../expenses/lib';
 import { MemberSearch } from './MemberSearch';
@@ -20,11 +19,11 @@ export default async function LoyaltyMembersPage({ searchParams }: { searchParam
   if (refusal) return refusal;
   const rows = await withActorPrincipal(actor.orgId, actor.personId, (tx) => searchLoyaltyMembers(tx, actor, ''));
   return (
-    <Page density="table">
-      <div>
-        <h1 className="text-2xl font-semibold">Loyalty members</h1>
-        <PageDescription>Find a member by phone number or name. Leave it empty to see the most recently active. Open a member to see their points history.</PageDescription>
-      </div>
+    <Page
+      density="table"
+      title="Loyalty members"
+      description="Find a member by phone number or name. Leave it empty to see the most recently active. Open a member to see their points history."
+    >
       <FlashBanner flash={sp} />
       <MemberSearch initial={rows} />
     </Page>

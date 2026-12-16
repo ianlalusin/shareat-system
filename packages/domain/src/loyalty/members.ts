@@ -85,7 +85,14 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
     if (existing.source !== 'v1_legacy_unclaimed' || existing.hasLogin) throw refuse('loyalty: phone already a member', S.PHONE_TAKEN);
     const epoch = await loyaltyRepo.dinerClaim(tx, existing.memberId, hash, input.consentVersion.trim());
     // No actor: the diner role may only write an audit row with no actor or its own member's person, and a person it is not yet signed in as is neither.
-    await auditLogRepo.appendSystem(tx, who.orgId, { action: 'loyalty.member_signed_up', storeId: null, entityId: existing.memberId, before: null, after: { claimed: true }, source: 'customer' });
+    await auditLogRepo.appendSystem(tx, who.orgId, {
+      action: 'loyalty.member_signed_up',
+      storeId: null,
+      entityId: existing.memberId,
+      before: null,
+      after: { claimed: true },
+      source: 'customer',
+    });
     return { memberId: existing.memberId, claimed: true, epoch };
   }
   if (await loyaltyRepo.dinerPhoneTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
@@ -93,7 +100,14 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   const made = await loyaltyRepo.dinerSignUp(tx, {
     name, phone, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday, consentVersion: input.consentVersion.trim(), passwordHash: hash,
   });
-  await auditLogRepo.appendSystem(tx, who.orgId, { action: 'loyalty.member_signed_up', storeId: null, entityId: made.memberId, before: null, after: { claimed: false, source: 'app' }, source: 'customer' });
+  await auditLogRepo.appendSystem(tx, who.orgId, {
+    action: 'loyalty.member_signed_up',
+    storeId: null,
+    entityId: made.memberId,
+    before: null,
+    after: { claimed: false, source: 'app' },
+    source: 'customer',
+  });
   return { memberId: made.memberId, claimed: false, epoch: made.epoch };
 }
 

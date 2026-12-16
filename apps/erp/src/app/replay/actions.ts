@@ -4,7 +4,8 @@
  * Server actions for `/replay`. T-725. The gate (`run_legacy_replay`), every rule and every refusal sentence live in the domain (`replayRun`, `wipeReplay`); an action reads the form, calls once and
  * redirects AFTER its `try`. v1 is only ever READ, through the key already on the server (`V1_ERP_FIRESTORE_KEY_PATH`).
  */
-import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, liveV1ErpDocLister, livePorts, replayRun, wipeReplay, type ReplayCounts } from '@shareat/domain';
+import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS, liveV1ErpDocLister, liveV1PhotoReader, livePorts, replayRun, setVerifyOldBills, wipeReplay, type ReplayCounts } from '@shareat/domain';
+import { withActorPrincipal } from '../expenses/lib';
 import { revalidatePath } from 'next/cache';
 import { requireActor } from '../../lib/session';
 import { errorMessage } from '../../lib/constraint-messages';
@@ -46,7 +47,8 @@ async function run(fd: FormData, mode: 'replay' | 'wipe'): Promise<{ ok: string 
       from: str(fd, 'from'),
       to: str(fd, 'to'),
     };
-    const ports = livePorts({ lister });
+    const photos = await liveV1PhotoReader(); // local only: undefined without CAPTURE_ERP_SA_KEY_FILE, then invoices land without photos and say so
+    const ports = livePorts({ lister, ctx: photos ? { photos } : {} });
     const r = mode === 'replay' ? await replayRun(input, ports) : await wipeReplay(input, ports);
     flash = r.status === 'succeeded' ? { ok: sentence(mode, r.counts) } : { error: sentence(mode, r.counts) };
   } catch (err) {
@@ -62,4 +64,19 @@ export async function replayAction(fd: FormData): Promise<void> {
 
 export async function wipeAction(fd: FormData): Promise<void> {
   return await redirectWithFlash(PAGE, nav(fd), await run(fd, 'wipe'));
+}
+
+/** Ian's Verify old bills switch (T-732, ruling Q1). The gate (`run_legacy_replay`) and the audit row live in the domain. */
+export async function setVerifyOldBillsAction(fd: FormData): Promise<void> {
+  const actor = await requireActor(PAGE);
+  let flash: { ok: string } | { error: string };
+  try {
+    const on = str(fd, 'on') === 'on';
+    const r = await withActorPrincipal(actor.orgId, actor.personId, (tx) => setVerifyOldBills(tx, actor, on));
+    flash = { ok: r.changed ? `Verify old bills is now ${on ? 'ON' : 'OFF'}.` : `Verify old bills was already ${on ? 'ON' : 'OFF'}.` };
+  } catch (err) {
+    flash = { error: errorMessage(err) };
+  }
+  revalidatePath(PAGE);
+  return await redirectWithFlash(PAGE, nav(fd), flash);
 }

@@ -62,7 +62,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
     // T-676 R5: this tablet's cashier was signed out because another tablet signed in.
     const superseded = await supersededNoticeForTablet(pairing);
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
+      <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-8">
         <div className="space-y-4">
           <div>
             <h1 className="text-2xl font-semibold">Sign in</h1>
@@ -78,7 +78,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
 
   const dead = tablet?.kind === 'dead' ? tablet : null;
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center p-8">
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center p-8">
       <div className="space-y-4">
         <div>
           <h1 className="text-2xl font-semibold">Sign in</h1>

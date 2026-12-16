@@ -1,6 +1,6 @@
 /**
- * T-734 - the 0333 owner backfill for `adjust_loyalty_points` (the eleventh super-admin-only capability), same shape as t510-s2-pair-backfill.test.ts.
- * The block between the B0333 markers runs as the migration role in a transaction that is ALWAYS rolled back.
+ * T-734 - the 0335 owner backfill for `adjust_loyalty_points` (the eleventh super-admin-only capability), same shape as t510-s2-pair-backfill.test.ts.
+ * The block between the B0335 markers runs as the migration role in a transaction that is ALWAYS rolled back.
  */
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
@@ -29,12 +29,12 @@ class Rollback extends Error {}
 
 const TEN = ['approve_item', 'post_journal_entry', 'cross_org_access', 'view_franchise_sales', 'unlink_store_from_pos', 'verify_own_sales_day', 'add_menu_item', 'pair_menu_dayparts', 'manage_ai_hub', 'manage_vouchers'] as const; // the nine an owner holds before 0327 (the name TEN is kept from the t640 original)
 const NEW_GRANT = 'adjust_loyalty_points';
-const MIGRATION = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'migrations', '0333_t734_loyalty.sql');
+const MIGRATION = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', 'migrations', '0335_t734_loyalty.sql');
 
 function backfillBlock(): string {
   const text = readFileSync(MIGRATION, 'utf8');
-  const begin = text.indexOf('-- B0333:begin');
-  const end = text.indexOf('-- B0333:end');
+  const begin = text.indexOf('-- B0335:begin');
+  const end = text.indexOf('-- B0335:end');
   expect(begin).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(begin);
   return text.slice(begin, end).replace(/-->\s*statement-breakpoint/g, '');
@@ -54,7 +54,7 @@ async function rolledBack(fn: (t: Tx) => Promise<void>): Promise<void> {
   }
 }
 
-describe('B0333 - one live adjust_loyalty_points grant per existing owner, and nobody else', () => {
+describe('B0335 - one live adjust_loyalty_points grant per existing owner, and nobody else', () => {
   it('X (admin + the ten) and W (already held) end with exactly one; Y (one grant), Z (one revoked), V (demoted manager), U (only nine of the ten) with none; a second run adds nothing [kills: a wrong count in HAVING, a missing role check, a non-idempotent insert]', async () => {
     const block = backfillBlock();
     await rolledBack(async (t) => {

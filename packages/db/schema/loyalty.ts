@@ -1,12 +1,12 @@
 /**
- * T-734 (migration 0333) - loyalty (Sharelebrator) in v2: members, rewards, the points ledger, held codes and the card linked to a bill.
+ * T-734 (migration 0335) - loyalty (Sharelebrator) in v2: members, rewards, the points ledger, held codes and the card linked to a bill.
  * docs/tasks/734-loyalty-c8.md.
  *
  * ## The balance is never a column (ruling 5, DEF-075)
  * A member's balance is SUM(loyalty_ledger.points). Held points are the live rows of `loyalty_redemptions` (held and not expired, or applied and not yet paid). v1's `pointsBalance`,
  * `pointsReserved` and `claimsByStore` counters are not copied.
  *
- * NOTE: hand-added in migration 0333 - ENABLE + FORCE RLS and the org policies, the partial unique index loyalty_redemptions_live_code_key (a live code is unique per organisation),
+ * NOTE: hand-added in migration 0335 - ENABLE + FORCE RLS and the org policies, the partial unique index loyalty_redemptions_live_code_key (a live code is unique per organisation),
  * the CHECKs the builder cannot say with the rest (sign per ledger kind, shape per redemption status), the append-only trigger on loyalty_ledger, the grants, and the owner backfill
  * for adjust_loyalty_points. A member's phone is NOT here: it lives in person_identities (kind phone), unique across the system by (kind, lower(trim(value))).
  * session_id / receipt_id on the ledger, redemptions and links carry NO foreign key: table sessions and receipts are purged at cutover while loyalty is kept (ruling 17).
@@ -115,7 +115,7 @@ export const loyaltyRewards = pgTable(
     value: numeric('value', { precision: 12, scale: 2 }).notNull(),
     active: boolean('active').notNull().default(true),
     sortOrder: integer('sort_order').notNull().default(0),
-    /** stored_files id; same-org FK hand-added in migration 0333. */
+    /** stored_files id; same-org FK hand-added in migration 0335. */
     imageFileId: uuid('image_file_id'),
     maxPerVisit: integer('max_per_visit').notNull().default(1),
     /** null = unlimited. */
@@ -219,7 +219,7 @@ export const loyaltyRedemptions = pgTable(
   ],
 );
 
-/** Append-only (trigger, migration 0333). A correction is a new, opposite row. */
+/** Append-only (trigger, migration 0335). A correction is a new, opposite row. */
 export const loyaltyLedger = pgTable(
   'loyalty_ledger',
   {

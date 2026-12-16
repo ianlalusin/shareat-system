@@ -8,6 +8,7 @@
  * shortcut: no auto-scroll while dragging near the edge of the list, upgrade if the list ever outgrows the screen.
  */
 import { useRef, useState, type PointerEvent } from 'react';
+import { PendingReport } from '@/components/feedback/PendingControls';
 import { Badge } from '@/components/ui';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { deactivateModelAction, moveModelAction, setModelOrderAction, testModelAction } from './actions';
@@ -35,9 +36,11 @@ export function FallbackOrder({ cards }: { cards: OrderCard[] }) {
   const list = useRef<HTMLOListElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  // The hidden order form is running: no new drag starts until the server has answered (T-663).
+  const [saving, setSaving] = useState(false);
 
   const down = (e: PointerEvent<HTMLButtonElement>, key: string) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (saving || (e.pointerType === 'mouse' && e.button !== 0)) return;
     list.current?.setPointerCapture(e.pointerId);
     drag.current = { key, start: live.current.join('\n') };
     setLifted(key);
@@ -87,7 +90,7 @@ export function FallbackOrder({ cards }: { cards: OrderCard[] }) {
               }}
               className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border bg-surface p-4 ${lifted === k ? 'border-ink shadow-lg' : 'border-surface-border'}`}
             >
-              <button type="button" className={GRIP} aria-label={`Drag ${c.label} to change its place in the order`} onPointerDown={(e) => down(e, k)}>
+              <button type="button" className={GRIP} aria-label={`Drag ${c.label} to change its place in the order`} disabled={saving} onPointerDown={(e) => down(e, k)}>
                 <svg viewBox="0 0 24 24" width={20} height={20} fill="currentColor" aria-hidden="true" focusable="false">
                   <circle cx="9" cy="6" r="1.6" />
                   <circle cx="15" cy="6" r="1.6" />
@@ -133,6 +136,7 @@ export function FallbackOrder({ cards }: { cards: OrderCard[] }) {
       </ol>
       <form ref={form} action={setModelOrderAction}>
         <input ref={field} type="hidden" name="order" />
+        <PendingReport onPending={setSaving} />
       </form>
     </>
   );

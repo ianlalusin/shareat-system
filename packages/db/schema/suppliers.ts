@@ -308,6 +308,12 @@ export const supplierInvoices = pgTable(
     // NOTE: the column's checks, index and both triggers are hand-added in migration 0217 (see the NOTEs at the foot of this table).
     selfVerified: boolean('self_verified').notNull().default(false),
 
+    /**
+     * T-732 S2 (migration 0334). True when the v1 REPLAY actor verified a replayed bill because v1 showed it verified (Ian's ruling Q1, switch `v1_replay_settings.verify_old_bills`). No person attested
+     * anything. Set once, never cleared (trigger `supplier_invoices_replay_verified_immutable`, ENABLE ALWAYS); the pair is judged by `supplier_invoices_replay_verify_requires_actor`.
+     */
+    replayVerified: boolean('replay_verified').notNull().default(false),
+
     /** Real, server-recomputed VAT (v1: `receipt.actions.ts:283-325`), captured as data. Not yet
      *  posted to a separate input-VAT account — no split exists in `POSTING-PATTERNS.md` today. */
     /**

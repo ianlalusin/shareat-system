@@ -1,6 +1,7 @@
 import { LOYALTY_ADJUST_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { CheckedForm } from '@/components/forms';
-import { Button, DialogActions, Field, FormGrid, FormModal, Input } from '@/components/ui';
+import { DialogActions, Field, FormGrid, FormModal, Input } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { adjustPointsAction } from './actions';
 
 /** Adjust points (T-734 S2). Owner only. Points to add (or a minus number to take off), then the reason, which the history shows. */
@@ -18,9 +19,9 @@ export function AdjustForm({ memberId }: { memberId: string }) {
           </Field>
         </FormGrid>
         <DialogActions>
-          <Button type="submit" variant="primary" icon={null}>
+          <SubmitButton variant="primary" icon={null}>
             Save
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </CheckedForm>
     </FormModal>

@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import type { MemberListItem } from '@shareat/domain';
 import { Banner, Button, DataTable, Field, FormGrid, Input, type DataColumn } from '@/components/ui';
 import { NAV_LINK } from '@/components/action-link';
-import { searchMembersAction } from './actions';
+import { searchMembersAction, type SearchResult } from './actions';
+
+// The row type comes through the server-action file: the bare domain barrel may not be imported from a client file (client-bundle-boundary).
+type MemberListItem = Extract<SearchResult, { ok: true }>['rows'][number];
 
 const day = (d: Date | string): string => new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
 

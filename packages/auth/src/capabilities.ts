@@ -1294,7 +1294,7 @@ export const CAPABILITY_MATRIX: Readonly<Record<Capability, Readonly<Record<Role
   manage_diner_feedback: { super_admin: true, admin: true, manager: true, staff: false },
   // T-729: issue, cancel and report vouchers. Owner (super admin) only, like manage_ai_hub: matrix-held, so the OWNER BACKFILL in migration 0327 gives existing owners the grant.
   manage_vouchers: { super_admin: true, admin: false, manager: false, staff: false },
-  // T-734: the loyalty programme. Rewards, earn rate and switches: admin yes. Members in full: admin yes. Adjusting points by hand: the owner only (super-admin-only, so migration 0333 backfills existing owners, B0333).
+  // T-734: the loyalty programme. Rewards, earn rate and switches: admin yes. Members in full: admin yes. Adjusting points by hand: the owner only (super-admin-only, so migration 0335 backfills existing owners, B0335).
   manage_loyalty: { super_admin: true, admin: true, manager: false, staff: false },
   view_loyalty_members: { super_admin: true, admin: true, manager: false, staff: false },
   adjust_loyalty_points: { super_admin: true, admin: false, manager: false, staff: false },

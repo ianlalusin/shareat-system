@@ -6,7 +6,7 @@ import { historyWords, memberApi, rewardValueText, untilText, type MemberCardVie
 
 /**
  * T-734 S3 - the diner's loyalty card: sign up, sign in, my card, rewards, Get code / Cancel code, sign out, and "Use my card at this table". Everything is a real call to
- * /api/diner/member/*; the phone keeps no password and no points. Motion: sx-rise / sx-pop / sx-press (globals.css), short and off under reduced motion.
+ * /api/diner/member/*; the phone keeps no password and no points. Motion: motion-screen / motion-pop (globals.css), short and off under reduced motion.
  */
 const inputClass = 'mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base';
 
@@ -27,7 +27,7 @@ function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut:
   }
 
   return (
-    <div className="sx-rise">
+    <div className="motion-screen">
       <PageTitle hint="A manager gave you a temporary password. Choose your own now.">Set a new password</PageTitle>
       <Card>
         <form onSubmit={(e) => void submit(e)} className="space-y-4">
@@ -40,10 +40,10 @@ function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut:
             <input name="newPassword" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
           </label>
           {error ? <ErrorLine>{error}</ErrorLine> : null}
-          <Button type="submit" className="sx-press w-full" disabled={busy || current.length < 1 || password.length < 8}>
+          <Button type="submit" className="w-full" disabled={busy || current.length < 1 || password.length < 8}>
             Save my password
           </Button>
-          <Button type="button" variant="secondary" className="sx-press w-full" onClick={() => void memberApi.signOut().then(onSignedOut)}>
+          <Button type="button" variant="secondary" className="w-full" onClick={() => void memberApi.signOut().then(onSignedOut)}>
             Sign out
           </Button>
         </form>
@@ -79,7 +79,7 @@ function SignIn({ onDone }: { onDone: () => void }) {
         <input name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
       </label>
       {error ? <ErrorLine>{error}</ErrorLine> : null}
-      <Button type="submit" className="sx-press w-full" disabled={busy}>
+      <Button type="submit" className="w-full" disabled={busy}>
         Sign in
       </Button>
       <p className="text-xs text-muted-foreground">Forgot your password? Ask a manager at the store.</p>
@@ -149,7 +149,7 @@ function SignUp({ onDone }: { onDone: () => void }) {
         <span>I have read this and I agree.</span>
       </label>
       {error ? <ErrorLine>{error}</ErrorLine> : null}
-      <Button type="submit" className="sx-press w-full" disabled={busy || !consent || !notice}>
+      <Button type="submit" className="w-full" disabled={busy || !consent || !notice}>
         Create my card
       </Button>
     </form>
@@ -185,14 +185,14 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
 
   return (
     <div className="space-y-4">
-      <Card className="sx-rise text-center">
+      <Card className="motion-screen text-center">
         <p className="text-sm text-muted-foreground">Hello, {card.name}</p>
         <p className="text-4xl font-bold" aria-live="polite">{card.available.toLocaleString('en-PH')}</p>
         <p className="text-sm">points you can use{card.held > 0 ? ` (${card.held.toLocaleString('en-PH')} more are held for a code)` : ''}</p>
       </Card>
 
       {card.codes.map((c) => (
-        <Card key={c.redemptionId} className="sx-pop space-y-2 text-center">
+        <Card key={c.redemptionId} className="motion-pop space-y-2 text-center">
           <p className="text-sm font-medium">{c.rewardName}</p>
           <p className="font-mono text-4xl font-bold tracking-widest" aria-label={`Your code is ${c.code.split('').join(' ')}`}>{c.code}</p>
           {c.status === 'applied' ? (
@@ -200,7 +200,7 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
           ) : (
             <>
               <p className="text-sm text-muted-foreground">Show this code to your cashier. It lasts another {untilText(c.expiresAt, now)}.</p>
-              <Button variant="secondary" className="sx-press" disabled={busy !== null} onClick={() => void act(`c${c.redemptionId}`, () => memberApi.cancelCode(c.redemptionId))}>
+              <Button variant="secondary" disabled={busy !== null} onClick={() => void act(`c${c.redemptionId}`, () => memberApi.cancelCode(c.redemptionId))}>
                 Cancel code
               </Button>
             </>
@@ -210,14 +210,14 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
 
       {error ? <ErrorLine>{error}</ErrorLine> : null}
 
-      <Card className="sx-rise space-y-4">
+      <Card className="motion-screen space-y-4">
         <h2 className="text-base font-semibold">Use my points at this table</h2>
         {!card.table ? (
           <p className="text-sm text-muted-foreground">Join your table first (on the Ordering page), then come back here.</p>
         ) : !card.table.loyaltyOn ? (
           <p className="text-sm text-muted-foreground">Loyalty points are not on at this store.</p>
         ) : link === 'none' ? (
-          <Button className="sx-press w-full" disabled={busy !== null} onClick={() => void act('link', memberApi.link)}>
+          <Button className="w-full" disabled={busy !== null} onClick={() => void act('link', memberApi.link)}>
             Use my card at this table
           </Button>
         ) : link === 'other' ? (
@@ -234,7 +234,7 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
                   <p className="font-medium">{r.name}</p>
                   <p className="text-xs text-muted-foreground">{rewardValueText(r)} · {r.pointsCost.toLocaleString('en-PH')} points{r.missing > 0 ? ` · ${r.missing.toLocaleString('en-PH')} more needed` : ''}</p>
                 </div>
-                <Button className="sx-press shrink-0" disabled={!canSpend || r.missing > 0 || busy !== null} onClick={() => void act(`g${r.id}`, () => memberApi.getCode(r.id))}>
+                <Button className="shrink-0" disabled={!canSpend || r.missing > 0 || busy !== null} onClick={() => void act(`g${r.id}`, () => memberApi.getCode(r.id))}>
                   Get code
                 </Button>
               </li>
@@ -243,7 +243,7 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
         )}
       </Card>
 
-      <Card className="sx-rise space-y-2">
+      <Card className="motion-screen space-y-2">
         <h2 className="text-base font-semibold">My points</h2>
         {card.history.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing yet. You earn points when you pay a bill with your card on it.</p>
@@ -262,7 +262,7 @@ function CardView({ card, reload, onSignedOut }: { card: MemberCardView; reload:
         )}
       </Card>
 
-      <Button variant="secondary" className="sx-press w-full" onClick={() => void memberApi.signOut().then(onSignedOut)}>
+      <Button variant="secondary" className="w-full" onClick={() => void memberApi.signOut().then(onSignedOut)}>
         Sign out
       </Button>
       <p className="text-xs text-muted-foreground">If you do not use your card for 3 years, it is deleted along with your name and mobile number.</p>
@@ -301,13 +301,13 @@ export default function Page() {
   if (card) return <CardView card={card} reload={reload} onSignedOut={() => setCard(null)} />;
 
   return (
-    <div className="sx-rise">
+    <div className="motion-screen">
       <PageTitle hint="A card is optional. You can order without one.">My loyalty card</PageTitle>
       <div className="mb-4 grid grid-cols-2 gap-2" role="tablist">
-        <Button role="tab" aria-selected={mode === 'signin'} variant={mode === 'signin' ? 'primary' : 'secondary'} className="sx-press" onClick={() => setMode('signin')}>
+        <Button role="tab" aria-selected={mode === 'signin'} variant={mode === 'signin' ? 'primary' : 'secondary'} onClick={() => setMode('signin')}>
           Sign in
         </Button>
-        <Button role="tab" aria-selected={mode === 'signup'} variant={mode === 'signup' ? 'primary' : 'secondary'} className="sx-press" onClick={() => setMode('signup')}>
+        <Button role="tab" aria-selected={mode === 'signup'} variant={mode === 'signup' ? 'primary' : 'secondary'} onClick={() => setMode('signup')}>
           Sign up
         </Button>
       </div>

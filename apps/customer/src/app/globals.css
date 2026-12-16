@@ -52,26 +52,6 @@
   }
 }
 
-/* T-734 S3 - the diner motion kit (customer-v2 plan, motion rule): 150-300 ms, ease-out, transform and opacity only, never delays a tap, off under prefers-reduced-motion.
-   sx-rise: a screen or card arriving. sx-pop: a success state (a code appearing). sx-press: a button feedback on tap. */
-@keyframes sx-rise {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes sx-pop {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-.sx-rise { animation: sx-rise 220ms ease-out both; }
-.sx-pop { animation: sx-pop 180ms ease-out both; }
-.sx-press { transition: transform 150ms ease-out; }
-.sx-press:active { transform: scale(0.97); }
-@media (prefers-reduced-motion: reduce) {
-  .sx-rise, .sx-pop { animation: none; }
-  .sx-press { transition: none; }
-  .sx-press:active { transform: none; }
-}
-
 /*
  * T-723 - the customer app's motion kit (Ian, 15 Dec 2026: "every customer facing screen gets a short animation"). The ONE place the app's motion lives.
  * Rules, pinned by src/lib/__tests__/motion-kit.test.ts: each animation lasts 150 to 300 ms, eases out, moves only transform and opacity (no layout jank), and exists ONLY inside
