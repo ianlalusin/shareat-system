@@ -39,7 +39,7 @@ import {
 } from './lib/numeric-write-census';
 
 /** Raw-SQL writers, by function name. A new one fails closed. */
-const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing']);
+const RAW_SQL_WRITERS: ReadonlySet<string> = new Set(['insertInvoiceLines', 'mergeItemInto', 'recomputePurgeAfter', 'refreshOrderTotal', 'upsertItemPricing', 'insertReward', 'updateReward', 'insertRedemption', 'markApplied', 'markSpent', 'markCancelled', 'markReleased', 'cancelLiveOfMember']);
 
 /**
  * A dev-only seed that is OUT of G1's production scope, by `file::function`. The exemption holds only while the file still refuses to run against
@@ -74,6 +74,9 @@ const EXEMPT_REASONS = ['not-a-column-value', 'display-only'] as const;
 const EXEMPT: Record<string, (typeof EXEMPT_REASONS)[number]> = {
   // T-723: longest = max refill wait in ms (refillWaitMs takes a date string, returns a duration); never a column value.
   'packages/domain/src/diner/orders.ts::checkRefills::longest > 0': 'not-a-column-value',
+  // T-734 (loyalty refund): both are whole CENTAVOS that passed `Number.isInteger` and a 0..1e9 bound in `centavos()` (the receipt total and the refunded-to-date, supplied by the POS), compared to decide a FULL refund; never a numeric(p,s) column value
+  'packages/domain/src/loyalty/settle.ts::reverseLoyaltyForRefund::refunded >= base': 'not-a-column-value',
+  'packages/domain/src/loyalty/settle.ts::reverseLoyaltyForRefund::base > 0': 'not-a-column-value',
   // T-387 S5 (dashboard range): whole-day counts and loop indexes from validated business dates, and ISO business-date ordering (lexicographic by design). No numeric(p,s) column value.
   'apps/erp/src/app/dashboard/lib.ts::previousRange::days < 1': 'not-a-column-value',
   'apps/erp/src/app/dashboard/lib.ts::eachDay::n < 1': 'not-a-column-value',

@@ -41,15 +41,20 @@ const IDENTITY_ALLOWLIST: ReadonlyMap<string, string> = new Map([
   ['sessions', 'a signed-in session, keyed to persons.id and to the credential it came from'],
   ['attendance_credentials', 'a clock card or fingerprint, keyed to an employment, which leads to persons.id'],
   ['clock_terminals', 'a DEVICE principal: its firebase_uid is a device, not a human; provisioned_by is a person'],
+  ['loyalty_members', 'a loyalty member (T-734): person_id is NOT NULL and keyed to persons.id; the phone lives in person_identities'],
 ]);
 
 /** R2 - a table that matches the identity pattern but is NOT an identity table. Empty today; each entry needs a reason. */
-const NOT_IDENTITY: ReadonlyMap<string, string> = new Map();
+const NOT_IDENTITY: ReadonlyMap<string, string> = new Map([
+  ['loyalty_member_logins', 'T-734: the diner password hash, keyed to loyalty_members.id, which is keyed to persons.id; not a second identity'],
+  ['loyalty_login_attempts', 'T-734: sign-in miss counters keyed by an HMAC hash of a phone or an address; no person, no identity'],
+]);
 
 /** R3 exemptions: `persons` is the target itself; `clock_terminals` is a device, not a human. */
 const R3_EXEMPT: ReadonlyMap<string, string> = new Map([
   ['persons', 'the target of the rule'],
   ['clock_terminals', 'a device principal; its provisioned_by is the person who answers for it'],
+  ['loyalty_members', 'T-734: person_id is NOT NULL and UNIQUE, but the foreign key is the house composite same-org one (org_id, person_id) -> persons, which this single-column check cannot see'],
 ]);
 
 const NAME_PATTERN = /(^|_)(users?|logins?|identit(y|ies)|credentials?|principals?|members?|auth)(_|$)/;
@@ -165,8 +170,8 @@ describe('T-410 S1 - one person, one id (schema half)', () => {
     expect(names).toEqual(expect.arrayContaining([...IDENTITY_ALLOWLIST.keys()]));
   });
 
-  it('R2: NOT_IDENTITY is empty today (a new entry needs a decision, so it is never silent)', () => {
-    expect([...NOT_IDENTITY.keys()]).toEqual([]);
+  it('R2: NOT_IDENTITY holds only the decided entries (a new entry needs a decision, so it is never silent)', () => {
+    expect([...NOT_IDENTITY.keys()]).toEqual(['loyalty_member_logins', 'loyalty_login_attempts']);
   });
 
   // Invariant 1 - every R1 table exists and resolves per R3. Mutant: R3 accepts any FK target.
