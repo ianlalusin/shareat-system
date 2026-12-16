@@ -113,8 +113,7 @@ export interface PageHeaderProps {
   readonly crumb?: ReactNode;
   readonly actions?: ReactNode;
   /**
-   * T-674 S0: on a phone the buttons WRAP in a row under the title instead of swiping sideways (a swipe strip clips a page's own wrapped group of links).
-   * Off = the T-652 swipe strip, which every page not yet moved to the kit keeps.
+   * @deprecated Ian 16 Dec: every header now wraps its buttons under the title on a phone. Kept so existing call sites compile; it does nothing.
    */
   readonly wrapActions?: boolean;
   /**
@@ -135,7 +134,7 @@ export interface PageHeaderProps {
  * ⚠️ A sticky element sticks only inside its parent's box, so the sticky header's wrapper is `display: contents`: its row is then a child of the page's
  * own box and sticks for the whole page. (A normal wrapper would end right after the description and the row would unstick at once.)
  *
- * ⚠️ **md+ wraps; a phone swipes.** (DEF-199: a row that cannot wrap made twelve routes scroll sideways at 390 px; here the scrolling is confined to the actions strip.) Below md the sticky row stays ONE line: the title clamps to two lines at most and the buttons scroll sideways (`flex-nowrap overflow-x-auto`); md+ they wrap.
+ * ⚠️ **Ian 16 Dec: a phone wraps too.** Below md the title and the description take the FULL width and the buttons wrap in their own row under the title; they never sit beside the title squeezing it (this replaced the T-652 swipe strip). md+: one row, the buttons wrap if they must.
  */
 export const STICKY_HEADER_ROW =
   'sticky top-14 z-20 -mx-4 flex flex-nowrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0 md:flex-wrap';
@@ -144,7 +143,7 @@ export const STICKY_HEADER_ROW =
 export const STICKY_HEADER_ROW_WRAP =
   'sticky top-14 z-20 -mx-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--workspace-border)] bg-[var(--workspace)] px-4 py-2 md:top-0';
 
-export function PageHeader({ title, description, crumb, actions, wrapActions = false, search }: PageHeaderProps) {
+export function PageHeader({ title, description, crumb, actions, search }: PageHeaderProps) {
   if (!actions) {
     const row = (
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -167,25 +166,20 @@ export function PageHeader({ title, description, crumb, actions, wrapActions = f
   return (
     <div className="contents" data-page-header>
       {crumb && <p className="text-xs text-neutral-500 dark:text-neutral-400">{crumb}</p>}
-      <div className={wrapActions || search ? STICKY_HEADER_ROW_WRAP : STICKY_HEADER_ROW} data-sticky-header>
-        {/* Below md: up to two lines (line-clamp-2), the full title on hover; md+: the whole title, wrapping. */}
+      {/* Ian 16 Dec: on a phone the title and its description take the FULL width and the buttons sit in their own row under the title (never beside it, squeezing the text column). */}
+      <div className={STICKY_HEADER_ROW_WRAP} data-sticky-header>
         {search ? (
-          <h1 title={typeof title === 'string' ? title : undefined} className="order-1 min-w-0 flex-1 basis-[7rem] text-2xl font-semibold md:basis-[12rem]">{title}</h1>
-        ) : wrapActions ? (
-          <h1 title={typeof title === 'string' ? title : undefined} className="min-w-0 flex-1 basis-[12rem] text-2xl font-semibold max-md:basis-full">{title}</h1>
+          <h1 title={typeof title === 'string' ? title : undefined} className="order-1 min-w-0 flex-1 basis-[7rem] text-2xl font-semibold max-md:basis-full md:basis-[12rem]">{title}</h1>
         ) : (
-          <h1 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 max-w-[55%] flex-1 basis-[7rem] text-2xl font-semibold md:line-clamp-none md:max-w-none md:basis-[12rem]">{title}</h1>
+          <h1 title={typeof title === 'string' ? title : undefined} className="min-w-0 flex-1 basis-[12rem] text-2xl font-semibold max-md:basis-full">{title}</h1>
         )}
-        {/* Below md the buttons stay on the ONE line and swipe sideways; md+ they wrap. */}
         {search ? (
           <>
             <div className="order-3 w-full md:order-2 md:w-96" data-header-search>{search}</div>
-            <div className="order-2 flex min-w-0 flex-wrap items-center gap-2 md:order-3" data-wrap-actions>{actions}</div>
+            <div className="order-2 flex min-w-0 flex-wrap items-center gap-2 max-md:w-full md:order-3" data-wrap-actions>{actions}</div>
           </>
-        ) : wrapActions ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full" data-wrap-actions>{actions}</div>
         ) : (
-          <div className="flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible" data-sticky-actions>{actions}</div>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full" data-wrap-actions>{actions}</div>
         )}
       </div>
       {description && <PageDescription className="mt-1">{description}</PageDescription>}

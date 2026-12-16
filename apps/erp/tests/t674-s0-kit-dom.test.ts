@@ -255,10 +255,10 @@ describe('PageHeader on a phone', () => {
     expect(out).not.toContain('overflow-x-auto');
     expect(out).not.toContain('flex-nowrap');
   });
-  it('without it nothing changes: the T-652 swipe strip stays [kills: default flipped]', () => {
+  it('Ian 16 Dec: the wrapping row is the default, with or without wrapActions [kills: swipe strip back]', () => {
     const out = renderToStaticMarkup(h(PageHeader, { title: 'Menu', actions: h('a', null, 'x') }));
-    expect(out).toContain('data-sticky-actions');
-    expect(out).not.toContain('data-wrap-actions');
+    expect(out).toContain('data-wrap-actions');
+    expect(out).not.toContain('data-sticky-actions');
   });
 });
 
