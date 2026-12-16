@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { TRIGGER_REGISTRY } from '../../src/triggers/registry';
 import { MIGRATIONS_FOLDER } from './t398-s3-fixture';
 import { CAPABILITY_MATRIX } from '../../../auth/src/capabilities';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -47,7 +48,7 @@ afterAll(async () => {
 
 type PgErr = { code?: string; message: string; constraint_name?: string };
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 const CAP = 'verify_own_supplier_invoice';
 const TRG_CAP = 'supplier_invoices_self_verify_requires_capability';

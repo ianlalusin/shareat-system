@@ -38,6 +38,7 @@ if (!isTestDatabaseUrl(url)) {
 import { APP_ROLE } from '../../src/rls/registry';
 import { world, closeAll, sql, D1, D2, type World } from '../../../domain/tests/integration/_fixtures/t531-day-close';
 import { insertTenderRaw } from './_fixtures/t629-tender';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 afterAll(closeAll);
 
@@ -321,7 +322,7 @@ describe('T10 - no platform tender; no typed figure on a pos_receipts day (unlin
     const [c] = await sql<{ n: number }[]>`select count(*)::int n from pg_constraint where conname = 'tenders_kind_check' and conrelid = 'tenders'::regclass`;
     expect(c!.n).toBe(1);
     const [opt] = await sql<{ id: string }[]>`select id from payment_options where org_id = ${w.orgId} limit 1`;
-    const [fresh0] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${w.orgId}, ${`t10d-${Date.now()}`}, 'T10 direct') returning id`;
+    const [fresh0] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${w.orgId}, ${`t10d-${uniqueStamp()}`}, 'T10 direct') returning id`;
     class Rollback extends Error {}
     const direct: { err: PgErr } = { err: null }; // a holder, so the closure's assignment is not narrowed away
     try {
@@ -339,7 +340,7 @@ describe('T10 - no platform tender; no typed figure on a pos_receipts day (unlin
     }
     expect({ code: direct.err?.code, constraint: direct.err?.constraint_name }).toEqual({ code: '23514', constraint: 'tenders_kind_check' });
     // control: cash is accepted
-    const [fresh] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${w.orgId}, ${`t10-${Date.now()}`}, 'T10 store') returning id`;
+    const [fresh] = await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${w.orgId}, ${`t10-${uniqueStamp()}`}, 'T10 store') returning id`;
     await expect(insertTenderRaw(sql, { orgId: w.orgId, storeId: fresh!.id, name: 'Cash', kind: 'cash' })).resolves.toBeDefined();
   });
 

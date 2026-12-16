@@ -56,6 +56,7 @@ import {
 } from '@shareat/domain';
 
 import * as domainAll from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 /** Named by the tester (audit gap 6); not exported yet, hence the cast. */
 const { discardWithholdingBracketSet, discardMinimumWage } = domainAll as unknown as {
   discardWithholdingBracketSet: (tx: Tx, a: Actor, i: { frequency: 'monthly' | 'semi_monthly' | 'weekly'; effectiveFrom: string }) => Promise<unknown>;
@@ -64,7 +65,7 @@ const { discardWithholdingBracketSet, discardMinimumWage } = domainAll as unknow
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

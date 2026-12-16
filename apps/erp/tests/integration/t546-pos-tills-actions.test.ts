@@ -25,6 +25,7 @@ import { currentJar, RedirectSignal } from '../../../../tests/helpers/flash-jar-
 import { outcomeOf } from '../../../../tests/helpers/flash-jar';
 import { closeDb } from '@shareat/db';
 import { hashPin, pinLookupHash, signInWithPin } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', async () => {
@@ -46,7 +47,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let pinSeq = 0;
 
 async function fixture() {

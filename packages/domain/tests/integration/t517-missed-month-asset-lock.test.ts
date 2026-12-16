@@ -28,6 +28,7 @@ import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { bookMissedMonth, createAsset, disposeAsset } from '@shareat/domain';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 vi.setConfig({ testTimeout: 45000 });
 const PAUSE_MS = 700;
@@ -36,7 +37,7 @@ const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 interface Fixture {

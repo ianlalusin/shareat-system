@@ -16,6 +16,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -79,7 +80,7 @@ beforeAll(async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 
-  const code = `t510pop-${Date.now()}`;
+  const code = `t510pop-${uniqueStamp()}`;
   const [org] = await db<{ id: string }[]>`insert into organizations (name, code) values (${`Org ${code}`}, ${code}) returning id`;
   const orgId = org!.id;
   const [store] = await db<{ id: string }[]>`insert into stores (org_id, code, name) values (${orgId}, ${`ST-${code}`}, 'Lipa') returning id`;

@@ -35,10 +35,11 @@ if (!isTestDatabaseUrl(url)) {
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { FLASH_COOKIE, captureRedirect, currentJar, outcomeOf, pageParamsOf, resetJar } from '../helpers/flash-jar';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 export const sql = postgres(url, { max: 5 });
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 export const actor = (orgId: string, personId: string): Actor => ({ personId, orgId });
 
 export function closeAfterAll(): void {

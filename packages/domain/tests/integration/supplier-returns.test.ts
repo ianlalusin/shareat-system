@@ -26,6 +26,7 @@ import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { testItemCode } from './_fixtures/item-code';
 import { heldRace } from './_fixtures/held-race';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-170 — supplier returns: the goods go back, and we hold a credit. Bible row 166.
@@ -46,7 +47,7 @@ if (!isTestDatabaseUrl(url)) {
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

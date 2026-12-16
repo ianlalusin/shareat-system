@@ -51,6 +51,7 @@ function postEntryAsOrg(input: Parameters<typeof postEntry>[1]) {
   return withOrgPrincipal(input.orgId, (tx) => postEntry(tx, input));
 }
 import { adaptLegacyLegs, type LegacyLeg, type ResolvedAccount } from '../../src/ledger/legacy-adapter';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
@@ -61,7 +62,7 @@ const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 async function insertOrg(hint: string): Promise<string> {

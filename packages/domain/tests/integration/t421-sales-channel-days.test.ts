@@ -38,6 +38,7 @@ import * as D from '@shareat/domain';
 import { importTestDay } from './_fixtures/pos-day';
 import { asOrgOn, R1_FIGURES, s6Fixture, type S6F } from './_fixtures/pos-s6';
 import { submitThenVerify } from './_fixtures/sales-day-flow';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -127,7 +128,7 @@ beforeAll(async () => {
   );
 
   // Store B (unlinked, typed): Walk-in 500.00 on D1.
-  storeBId = (await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${`t421b-${Date.now()}`}, 'Store B') returning id`)[0]!.id;
+  storeBId = (await sql<{ id: string }[]>`insert into stores (org_id, code, name) values (${f.orgId}, ${`t421b-${uniqueStamp()}`}, 'Store B') returning id`)[0]!.id;
   for (const p of [f.managerId, f.adminId]) await sql`insert into person_store_scope (person_id, store_id) values (${p}, ${storeBId})`;
   const walkInB = (
     await sql<{ id: string }[]>`
@@ -240,7 +241,7 @@ describe('T-421 case 6 - a day whose ledger total no longer matches its blocks i
     await sql.begin(async (trx) => {
       const [e] = await trx<{ id: string }[]>`
         insert into journal_entries (org_id, entry_date, period_id, source_type, source_id, status, posted_at)
-        values (${f.orgId}, ${D1}, ${period}, 'sale', ${`t421-tamper-${Date.now()}`}, 'draft', null) returning id`;
+        values (${f.orgId}, ${D1}, ${period}, 'sale', ${`t421-tamper-${uniqueStamp()}`}, 'draft', null) returning id`;
       await trx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 1, ${cash}, ${f.storeId}, 1.00, 0)`;
       await trx`insert into journal_lines (entry_id, line_no, account_id, store_id, debit, credit) values (${e!.id}, 2, ${rev}, ${f.storeId}, 0, 1.00)`;
       await trx`update journal_entries set status = 'posted', posted_at = now() where id = ${e!.id}`;

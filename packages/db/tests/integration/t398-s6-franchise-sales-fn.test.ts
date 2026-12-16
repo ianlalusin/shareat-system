@@ -44,6 +44,7 @@ import {
   type PgErr,
   type Tx,
 } from './_fixtures/t398-s6-franchise';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 afterAll(async () => {
   await sql.end({ timeout: 5 });
@@ -452,7 +453,7 @@ describe('V4 / V9 / V10 / V11 / V21 / V22 -- who may call: the guard refuses in 
     const b = await viaApp({ org: w.l.orgId, person: w.superL.id }, (tx) => callSales(tx, w.pg.orgId, D0, D0));
     expect(b.err?.message, 'a super_admin ROLE is also enough').toBeUndefined();
     // a second admin+grant person, then revoke
-    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${w.l.orgId}, ${`Ian2-${Date.now()}`}) returning id`;
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${w.l.orgId}, ${`Ian2-${uniqueStamp()}`}) returning id`;
     await sql`insert into person_roles (person_id, org_id, role) values (${p!.id}, ${w.l.orgId}, 'admin')`;
     const [g] = await sql<{ id: string }[]>`insert into person_grants (person_id, grant_name, grant_source) values (${p!.id}, 'view_franchise_sales', 'owner') returning id`;
     expect((await viaApp({ org: w.l.orgId, person: p!.id }, (tx) => callSales(tx, w.pg.orgId, D0, D0))).err, 'control: allowed while the grant is live').toBeUndefined();

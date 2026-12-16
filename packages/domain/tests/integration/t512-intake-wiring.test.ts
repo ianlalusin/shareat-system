@@ -36,6 +36,7 @@ import { getReviewDayDetail, listReviewDays } from '../../src/settlement-intake/
 import { readFpFixture } from '../unit/t511-s4-helpers';
 import { LIPA_FP, asOrg, lineOn, mkLoan, salesDay, setDestination, stageGrabOctober, synthFoodpanda, upload, world3, type World3 } from './_fixtures/t511-s5-world';
 import { putRule } from './_fixtures/t512-rules';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 beforeEach(() => setStorageDriver(inMemoryDriver()));
@@ -50,7 +51,7 @@ const ingest = (w: World3, actor: Actor, f: File) => asOrg(w.orgId, (tx) => inge
 const zip = (b: Buffer): File => ({ bytes: b, contentType: 'application/zip' });
 const TODAY = '2026-11-05';
 let tagSeq = 0;
-const tag = (): string => `t512-${Date.now()}-${++tagSeq}`;
+const tag = (): string => `t512-${uniqueStamp()}-${++tagSeq}`;
 const money = (c: bigint): string => `${c / 100n}.${String(c % 100n).padStart(2, '0')}`;
 const centsOf = (t: string): bigint => {
   const neg = t.startsWith('-');

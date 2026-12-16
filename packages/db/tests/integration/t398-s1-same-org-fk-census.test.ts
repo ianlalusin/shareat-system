@@ -32,6 +32,7 @@ import {
   type OpenFkEntry,
 } from '../../src/rls/same-org-fk-exemptions';
 import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -396,7 +397,7 @@ async function seedEntryWithPartyLine(tx: postgres.TransactionSql, orgId: string
   const [ap] = await tx<{ id: string }[]>`select id from accounts where org_id = ${orgId} and code = '2110'`;
   const [e] = await tx<{ id: string }[]>`
     insert into journal_entries (org_id, entry_date, period_id, source_type, source_id)
-    values (${orgId}, '2026-01-15', ${per!.id}, 'test', ${`c5-${Date.now()}`}) returning id`;
+    values (${orgId}, '2026-01-15', ${per!.id}, 'test', ${`c5-${uniqueStamp()}`}) returning id`;
   await tx`insert into journal_lines (entry_id, line_no, account_id, debit, credit, party_type, party_id)
            values (${e!.id}, 1, ${ap!.id}, '0', '10.00', 'supplier', ${partyId})`;
 }

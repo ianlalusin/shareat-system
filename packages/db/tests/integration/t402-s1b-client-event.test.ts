@@ -44,6 +44,7 @@ import { APP_ROLE, closeDb, transaction, type Tx } from '../../src';
 import * as repo from '../../src/repo/audit-log';
 import { canonicalJson } from '../../src/audit/canonical-json';
 import { redactPayload } from '../../src/audit/redact';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -51,7 +52,7 @@ afterAll(async () => {
   await closeDb();
 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

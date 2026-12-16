@@ -49,10 +49,11 @@ import {
   sweepOrphanedFiles,
   runOrphanFileSweep,
 } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const id = () => crypto.randomUUID();
 
 /** In-memory storage driver with a remove() counter (M8: the backfill touches no bytes). */
