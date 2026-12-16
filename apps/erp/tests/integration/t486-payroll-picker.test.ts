@@ -17,10 +17,11 @@ if (!isTestDatabaseUrl(url)) {
 
 import { closeDb } from '@shareat/db';
 import { cashAccountsFor } from '../../src/app/payroll/lib';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 3 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

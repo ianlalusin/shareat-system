@@ -325,19 +325,6 @@ export async function getAccountEntries(
   return (limit === undefined ? await q : await q.limit(limit).offset(offset ?? 0)) as AccountEntryLine[];
 }
 
-/** T-615: the most rows the drill-down loads; its totals still cover every line. */
-export const ACCOUNT_DRILL_ROW_CAP = 500;
-
-/** T-615: what the drill-down page shows: at most `cap` rows, plus the totals and line count over the whole filter. */
-export async function getAccountDrill(
-  ex: Executor,
-  filter: DateRangeFilter & { accountId: string },
-  cap: number = ACCOUNT_DRILL_ROW_CAP,
-): Promise<{ rows: AccountEntryLine[]; debit: string; credit: string; count: number }> {
-  const rows = await getAccountEntries(ex, filter, cap);
-  return { rows, ...(await getAccountEntryTotals(ex, filter)) };
-}
-
 /** T-737 S3: rows of the drill-down per page. */
 export const ACCOUNT_DRILL_PAGE_SIZE = 50;
 

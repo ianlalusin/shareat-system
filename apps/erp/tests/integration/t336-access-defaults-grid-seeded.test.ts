@@ -15,6 +15,7 @@ import { closeDb, systemTransaction, withOrgPrincipal } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { CANONICAL_POSITION_DEFAULTS, bootstrapOrganization } from '@shareat/domain';
 import { gridDataForStore } from '../../src/app/admin/access-defaults/lib';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-336 — G1. The one UI assertion: the grid shows the ticks a fresh store was born with.
@@ -27,7 +28,7 @@ import { gridDataForStore } from '../../src/app/admin/access-defaults/lib';
  */
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 beforeEach(async () => {
   await sql`

@@ -58,7 +58,7 @@ export function readListParams(rawParams: object, filterKeys: readonly string[] 
   const rangeDefaulted = !!defaultRange && raw.from === undefined && raw.to === undefined;
   const range = rangeDefaulted ? defaultRange : { from, to };
   return {
-    page: page >= 1 ? page : 1,
+    page: Math.max(1, Number.isFinite(page) ? page : 1),
     q: readQ(raw.q),
     from: realDate(range.from),
     to: realDate(range.to),

@@ -7,6 +7,7 @@
 import type postgres from 'postgres';
 import { dualRunRepo, withOrgPrincipal } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
@@ -37,7 +38,7 @@ export interface S5Fixture {
 }
 
 let seq = 0;
-export const uid = (p: string): string => `${p}${Date.now().toString(36)}${++seq}`.toUpperCase();
+export const uid = (p: string): string => `${p}${uniqueStamp36()}${++seq}`.toUpperCase();
 
 export async function makeFixture(sql: postgres.Sql, hint: string): Promise<S5Fixture> {
   const code = uid(`T392S5${hint}`);

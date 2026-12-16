@@ -587,8 +587,12 @@ export const posDayCloses = pgTable(
     /** A manager (row 390). */
     approvedBy: personCol('approved_by').notNull(),
     closedAt: timestamp('closed_at', { withTimezone: true }).notNull().defaultNow(),
+    /** T-734 (migration 0337): the loyalty rewards this Z's receipts took off (the sum of their loyalty_discount); the sales day's loyalty_discount. 0 on every earlier Z. Declared LAST: ALTER TABLE ADD COLUMN appends, and the POS export's header follows declaration order. */
+    loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
   },
   (t) => [
+    check('pos_day_closes_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
+    check('pos_day_closes_loyalty_discount_finite_check', sql`${t.loyaltyDiscount} > '-Infinity'::numeric and ${t.loyaltyDiscount} < 'Infinity'::numeric`),
     check('pos_day_closes_gross_total_finite_check', sql`${t.grossTotal} > '-Infinity'::numeric and ${t.grossTotal} < 'Infinity'::numeric`),
     unique('pos_day_closes_org_id_id_unique').on(t.orgId, t.id),
     unique('pos_day_closes_store_id_id_unique').on(t.storeId, t.id),
@@ -660,6 +664,8 @@ export const posSalesReceipts = pgTable(
     chargeTotal: numeric('charge_total', { precision: 14, scale: 2 }).notNull().default('0'),
     /** T-628 (migration 0276): the part of the amount due paid from a held reservation deposit (the applied deposit event names this receipt). */
     depositApplied: numeric('deposit_applied', { precision: 14, scale: 2 }).notNull().default('0'),
+    /** T-734 (migration 0337): the loyalty rewards taken off the bill AFTER the line discounts (bill-level; posts to 4910 through the sales day). total = subtotal - discount_total - loyalty_discount. */
+    loyaltyDiscount: numeric('loyalty_discount', { precision: 14, scale: 2 }).notNull().default('0'),
   },
   (t) => [
     check('pos_sales_receipts_subtotal_finite_check', sql`${t.subtotal} > '-Infinity'::numeric and ${t.subtotal} < 'Infinity'::numeric`),
@@ -688,7 +694,9 @@ export const posSalesReceipts = pgTable(
     check('pos_sales_receipts_receipt_seq_check', sql`${t.terminalSeq} > 0`),
     check('pos_sales_receipts_discount_total_check', sql`${t.discountTotal} >= 0`),
     check('pos_sales_receipts_total_check', sql`${t.total} >= 0`),
-    check('pos_sales_receipts_total_identity_check', sql`${t.total} = ${t.subtotal} - ${t.discountTotal}`),
+    check('pos_sales_receipts_total_identity_check', sql`${t.total} = ${t.subtotal} - ${t.discountTotal} - ${t.loyaltyDiscount}`),
+    check('pos_sales_receipts_loyalty_discount_check', sql`${t.loyaltyDiscount} >= 0`),
+    check('pos_sales_receipts_loyalty_discount_finite_check', sql`${t.loyaltyDiscount} > '-Infinity'::numeric and ${t.loyaltyDiscount} < 'Infinity'::numeric`),
     // NOTE: pos_sales_receipts_charge_total_check / _finite_check - hand-added in migration 0275 (T-627).
     check('pos_sales_receipts_charge_total_check', sql`${t.chargeTotal} >= 0`),
     check('pos_sales_receipts_charge_total_finite_check', sql`${t.chargeTotal} > '-Infinity'::numeric and ${t.chargeTotal} < 'Infinity'::numeric`),

@@ -23,6 +23,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { closeDb, systemTransaction } from '@shareat/db';
 import { createFirstAdmin, createOrganization } from '../../packages/domain/src/organizations';
+import { uniqueStamp36 } from '../helpers/unique-id';
 
 const url = process.env.TEST_DATABASE_URL!;
 const sql = postgres(url, { max: 4 });
@@ -38,7 +39,7 @@ const script = join(repoRoot, 'scripts', 'onboard-franchise.ts');
 const tsxCli = createRequire(import.meta.url).resolve('tsx/cli');
 const MOCK = JSON.parse(readFileSync(join(repoRoot, 'scripts', 'fixtures', 'onboarding', 'MOCK-padre-garcia.onboarding.json'), 'utf8'));
 let seq = 0;
-const tag = () => `${Date.now().toString(36)}${++seq}`.toUpperCase();
+const tag = () => `${uniqueStamp36()}${++seq}`.toUpperCase();
 
 async function setup() {
   const t = tag();

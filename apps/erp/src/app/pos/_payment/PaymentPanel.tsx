@@ -20,14 +20,14 @@ import type { PrintLayout, ReceiptView } from '@/lib/pos-print/types';
 import { claimHint, type ApprovedClaimView } from '../_lobby/claims';
 import { AmountPad } from './AmountPad';
 import { lookupSeniorRepeat, repeatWarning } from './senior-repeat';
-import { receiptLinesOf, statutoryDiners, toPriceCharges, toPriceLines, type BillLineRow, type ChargePresetLike, type PresetLike, type ProjectedBill } from './bill';
+import { receiptLinesOf, statutoryDiners, toPriceCharges, toPriceLines, toPriceLoyalty, type BillLineRow, type ChargePresetLike, type PresetLike, type ProjectedBill } from './bill';
 import { ChargeSheet, type ChargeAdd } from './ChargeSheet';
 import { DiscountSheet, type SheetTarget } from './DiscountSheet';
 import { ManagerPinDialog } from '../_shell/LineApprovalField';
 import { usePaymentScreenOpen } from '../_shell/use-update-gate';
 import { REVIEW_NOTE, resolveApproval, type ApprovalFields, type LineActionKind, type LineApprovalMode } from '../_shell/line-approval';
 import {
-  CHARGE_MAX_PER_TABLE, CHARGE_SENTENCES, addSplitRow, amountCents, appendAmountKey, applyToAllEvent, canAddPayment, chargeAddedEvent, chargeRemovedEvent, chooseTender, discountAddedEvent, discountRemovedEvent, finishLabel, paySale, payBlockerDetail, paymentSummary, priceBill, rateLabel, scPwdDiscountOf,
+  CHARGE_MAX_PER_TABLE, CHARGE_SENTENCES, addSplitRow, amountCents, appendAmountKey, applyToAllEvent, canAddPayment, chargeAddedEvent, chargeRemovedEvent, chooseTender, discountAddedEvent, discountRemovedEvent, finishLabel, paySale, payBlockerDetail, paymentSummary, priceBill, rateLabel, rewardExcessCents, scPwdDiscountOf,
   type BlockerTarget, type DiscountAdd, type PayDeps, type PayRow, type PrintOutcome, type Tender,
 } from './logic';
 
@@ -265,14 +265,16 @@ export function PaymentPanel(p: PaymentPanelProps) {
   };
 
   const billCharges = useMemo(() => p.bill.charges ?? [], [p.bill.charges]); // T-627: a bill built without charges has none
+  const billLoyalty = useMemo(() => p.bill.loyalty ?? [], [p.bill.loyalty]); // T-734: nor rewards
   const priced = useMemo<PricedSession | null>(() => {
     try {
-      return priceBill({ lines: toPriceLines(p.bill.lines), charges: toPriceCharges(billCharges), rules: p.rules, vatRegistered: p.vatRegistered });
+      return priceBill({ lines: toPriceLines(p.bill.lines), charges: toPriceCharges(billCharges), loyalty: toPriceLoyalty(billLoyalty), rules: p.rules, vatRegistered: p.vatRegistered });
     } catch {
       return null;
     }
-  }, [p.bill.lines, billCharges, p.rules, p.vatRegistered]);
+  }, [p.bill.lines, billCharges, billLoyalty, p.rules, p.vatRegistered]);
 
+  const rewardExcess = useMemo(() => (priced ? rewardExcessCents(toPriceLoyalty(billLoyalty), priced) : 0n), [priced, billLoyalty]);
   const diners = useMemo(() => statutoryDiners(p.bill.lines), [p.bill.lines]);
   const scPwdDiscount = useMemo(() => (priced ? scPwdDiscountOf(toPriceLines(p.bill.lines), priced) : null), [priced, p.bill.lines]);
   // T-627: what the customer pays is the goods plus the store charges (charges sit outside the VAT base).
@@ -437,6 +439,9 @@ export function PaymentPanel(p: PaymentPanelProps) {
         lines: receiptLinesOf(p.bill.lines, priced),
         scPwdDiscount,
         charges: billCharges.map((c, n) => ({ name: c.name, qty: c.qty, amount: priced.charges[n]!.amount })),
+        ...(billLoyalty.length > 0 || p.bill.loyaltyCard
+          ? { loyalty: { rewards: billLoyalty.map((l) => ({ redemptionId: l.redemptionId, name: l.name })), ...(p.bill.loyaltyCard ? { maskedPhone: p.bill.loyaltyCard.maskedPhone, points: { balance: p.bill.loyaltyCard.balance, pesosPerPoint: p.bill.loyaltyCard.pesosPerPoint, earning: p.bill.loyaltyCard.earning, spends: p.bill.loyaltyCard.spends } } : {}) } }
+          : {}),
       },
     });
     setBusy(false);
@@ -504,6 +509,16 @@ export function PaymentPanel(p: PaymentPanelProps) {
                 + Add charge
               </button>
             </div>
+            {billLoyalty.length > 0 ? (
+              <ul aria-label="Loyalty rewards on this bill">
+                {billLoyalty.map((l, n) => (
+                  <li key={l.redemptionId} className="flex items-center justify-between gap-2 px-2 text-base">
+                    <span className="min-w-0 truncate" title={l.name}>Loyalty: {l.name}</span>
+                    <span className="font-semibold tabular-nums">-{printAmount(priced?.loyalty[n]?.amount ?? '0.00')}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             <ul aria-label="Charges on this bill">
               {billCharges.map((c, n) => (
                 <li key={c.id} className="flex items-center justify-between gap-2 px-2 text-base">
@@ -681,6 +696,7 @@ export function PaymentPanel(p: PaymentPanelProps) {
             <span>{changeCents > 0n ? 'Change to give (cash)' : 'Balance'}</span>
             <span className="tabular-nums">{peso(changeCents > 0n ? summary.change : summary.balance)}</span>
           </p>
+          {rewardExcess > 0n ? <p role="status" className="rounded-2xl bg-warning-soft px-4 py-2 text-base font-semibold text-warning-ink">This reward is worth {peso(fromCentavos(rewardExcess))} more than the bill. The rest is not kept.</p> : null}
           <div data-region="pay-reason-slot" className="min-h-12">
             {blocker && rows.length + diners.length + p.bill.lines.length > 0 ? (
               detail ? (

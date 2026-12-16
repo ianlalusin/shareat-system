@@ -21,10 +21,11 @@ if (!isTestDatabaseUrl(url)) {
 
 import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { authorize, canAt, AuthorizationError, type Capability } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** One transaction with the staff principal of `orgId` applied (the RLS context a real call runs under). */
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {

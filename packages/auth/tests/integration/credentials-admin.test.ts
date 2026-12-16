@@ -48,11 +48,12 @@ import {
   AuthorizationError,
   type Actor,
 } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** T-239 / DEF-229 — every unlink carries a reason now. The cases that are ABOUT the reason spell
  *  out their own; the rest take this one, so a required argument never reads as a case's subject. */

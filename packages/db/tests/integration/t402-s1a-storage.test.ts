@@ -44,6 +44,7 @@ if (!isTestDatabaseUrl(url)) {
 import { APP_ROLE, RLS_REGISTRY } from '../../src/rls/registry';
 import { CUTOVER_CLASSIFICATION } from '../../src/cutover/classification';
 import * as schema from '../../schema';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 afterAll(async () => {
@@ -57,7 +58,7 @@ class Rollback extends Error {}
 const TESTS_DIR = join(fileURLToPath(new URL('.', import.meta.url)));
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 const SEV = { critical: 2, high: 4, normal: 5, low: 6 } as const;
 type Sens = keyof typeof SEV;

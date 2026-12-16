@@ -9,7 +9,6 @@ addUsageLine
 adjudicateRange
 allocationsFor
 applyCreditAction
-applyRedemptionCode
 arrivalLag
 assetsMissingCapitalisation
 branchOrderDetail
@@ -39,7 +38,6 @@ endShift
 enhancePhoneTables
 expectedAccumulated
 faceStatus
-finalizeLoyaltyForSale
 findCurrentDocument
 findLiveOfKind
 findPostedSettlementForChannelDay
@@ -56,8 +54,8 @@ isConvertibleUnit
 isHeaderCode
 isStartDecisionMaterial
 jobResult
-linkCardByCashier
 listAdjustments
+listApPaymentsPage
 listAvailableCommissaries
 listCategoryLives
 listLiveForStore
@@ -71,7 +69,6 @@ listRoster
 listWriteOffsForCharge
 loadPosTablets
 lobbyPartiesAhead
-lookupMembersForCashier
 mintUniqueToken
 newCorrelationId
 noteRequestError
@@ -99,7 +96,6 @@ recentRuns
 reconcileSupplier
 recordClientEvents
 registerTabletAction
-releaseLoyaltyForVoidedSession
 remainingFor
 remainingOf
 removeUsageLine
@@ -112,7 +108,6 @@ resolvePosTerminalLink
 retireMenuItem
 retireMenuVariant
 returnableQuantity
-reverseLoyaltyForRefund
 reverseOwnerEntry
 revokeRoleById
 revokeTabletAction

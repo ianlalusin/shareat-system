@@ -18,7 +18,7 @@ import { closeDb, DINER_ROLE, withDinerPrincipal } from '../../src';
 
 const sql = postgres(url, { max: 3 });
 /** The tables and the view migration 0328 (T-722) granted SELECT on; the list is pinned in t722-diner-menu-grants.test.ts. */
-const T722_TABLES = new Set(['menu_categories', 'menu_items', 'menu_item_variants', 'menu_option_groups', 'menu_option_values', 'menu_option_group_links', 'menu_option_link_values', 'menu_package_refills', 'menu_offers', 'menu_option_offers', 'menu_daypart_versions', 'kitchen_stations', 'kitchen_routes', 'diner_session_package', 'diner_session_pacing', 'diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer']); // diner_session_pacing: T-723 (0330), pinned in t723-diner-orders-grants.test.ts; the six T-733 (0331) views, pinned in t733-diner-service-grants.test.ts
+const T722_TABLES = new Set(['menu_categories', 'menu_items', 'menu_item_variants', 'menu_option_groups', 'menu_option_values', 'menu_option_group_links', 'menu_option_link_values', 'menu_package_refills', 'menu_offers', 'menu_option_offers', 'menu_daypart_versions', 'kitchen_stations', 'kitchen_routes', 'diner_session_package', 'diner_session_pacing', 'diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer', 'diner_bill_loyalty']); // diner_bill_loyalty: T-734 (0337); diner_session_pacing: T-723 (0330), pinned in t723-diner-orders-grants.test.ts; the six T-733 (0331) views, pinned in t733-diner-service-grants.test.ts
 afterAll(async () => {
   await sql.end();
   await closeDb();

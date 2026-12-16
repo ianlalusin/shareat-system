@@ -26,11 +26,12 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import { AuthorizationError, ROLES, CAPABILITY_MATRIX, type Actor } from '@shareat/auth';
 import { createMoneyAccount, createMoneyTransfer, voidMoneyTransfer } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function newOrg(hint: string) {
   const code = uid(`mt-${hint}`);

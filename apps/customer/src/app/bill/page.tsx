@@ -51,6 +51,12 @@ function BillScreen() {
               <span>{peso(b.discountTotal)}</span>
             </div>
           ) : null}
+          {(b.loyalty ?? []).map((l, n) => (
+            <div key={`${l.name}-${n}`} className="mt-2 flex justify-between text-sm">
+              <span>{`Loyalty reward: ${l.name}`}</span>
+              <span>{`-${peso(l.amount)}`}</span>
+            </div>
+          ))}
           {b.vatAmount !== undefined ? (
             <div className="mt-2 flex justify-between text-sm text-muted-foreground">
               <span>VAT included</span>

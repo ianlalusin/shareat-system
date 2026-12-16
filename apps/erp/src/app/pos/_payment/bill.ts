@@ -4,7 +4,7 @@
  * pricing function (`priceBill`) and as the receipt's lines. Pure: no React, no clock. Prices are never guessed: a line with no price stops the bill.
  */
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
-import type { PriceChargeInput, PriceLineInput, PricedSession } from '@shareat/domain/pos/price';
+import type { PriceChargeInput, PriceLineInput, PriceLoyaltyInput, PricedSession } from '@shareat/domain/pos/price';
 import type { PosEvent } from '@/lib/pos-device';
 import type { ReceiptLine } from '@/lib/pos-print/types';
 import { asStoreMenu, storeAnswer, whenOf, type MenuLike } from '../_orders/menu-filter';
@@ -58,6 +58,10 @@ export interface ProjectedBill {
   lines: BillLineRow[];
   /** T-627: the table's active store charges; absent = none. */
   charges?: BillChargeRow[];
+  /** T-734: the table's loyalty rewards (server rows; offline refused, so there is no outbox side), as the pricing function takes them plus the name to print; absent = none. */
+  loyalty?: { redemptionId: string; name: string; kind: 'fixed' | 'percent'; value: string }[];
+  /** T-734: the linked card, for the points the till prints on its own receipt (earned on the amount due; balance after = balance - the points the rewards spend + earned). Absent = no card. */
+  loyaltyCard?: { name: string; maskedPhone: string; balance: number; pesosPerPoint: number; earning: boolean; spends: number };
   /** A sentence when the bill cannot be priced yet (a price or a preset this tablet does not hold). Pay stays off. */
   problem: string | null;
   /** Sentences the panel shows beside the bill (a pending head-count change that removed discounts). */
@@ -258,7 +262,16 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
       if (at >= 0) charges.splice(at, 1);
     }
   }
-  return { lines, charges, problem, needsExtraFor, notices };
+  const loyalty = (i.body?.loyalty?.rewards ?? []).map((r) => ({ redemptionId: r.redemptionId, name: r.rewardName, kind: r.kind, value: r.value }));
+  const card = i.body?.loyalty?.card;
+  const pts = i.body?.loyalty?.points;
+  const loyaltyCard = card && pts ? { name: card.name, maskedPhone: card.maskedPhone, balance: pts.balance, pesosPerPoint: pts.pesosPerPoint, earning: pts.earning, spends: (i.body?.loyalty?.rewards ?? []).reduce((a, r) => a + r.pointsCost, 0) } : undefined;
+  return { lines, charges, ...(loyalty.length > 0 ? { loyalty } : {}), ...(loyaltyCard ? { loyaltyCard } : {}), problem, needsExtraFor, notices };
+}
+
+/** T-734: the bill's loyalty rewards as the one pricing function takes them. */
+export function toPriceLoyalty(loyalty: readonly { redemptionId: string; kind: 'fixed' | 'percent'; value: string }[]): PriceLoyaltyInput[] {
+  return loyalty.map((l) => ({ redemptionId: l.redemptionId, kind: l.kind, value: l.value }));
 }
 
 /** T-627: the bill's charges as the one pricing function takes them. */

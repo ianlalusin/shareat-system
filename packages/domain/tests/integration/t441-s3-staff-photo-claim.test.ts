@@ -35,10 +35,11 @@ import { AuthorizationError, type Actor } from '@shareat/auth';
 import * as domain from '@shareat/domain';
 import { inMemoryDriver, setStorageDriver } from '@shareat/domain';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 8 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 let driver = inMemoryDriver();
 beforeEach(() => {
   driver = inMemoryDriver();

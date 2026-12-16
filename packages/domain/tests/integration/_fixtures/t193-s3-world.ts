@@ -17,10 +17,11 @@ import { transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { seedChartOfAccounts } from '../../../../db/seed/chart-of-accounts';
 import { mkPerson, mkRun, type Org } from '../../../../db/tests/integration/_fixtures/t193-s2-world';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export type Sql = postgres.Sql;
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

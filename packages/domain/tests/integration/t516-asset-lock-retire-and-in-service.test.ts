@@ -39,6 +39,7 @@ import {
   setStoreOpeningDate,
 } from '@shareat/domain';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 vi.setConfig({ testTimeout: 45000 });
 const PAUSE_MS = 700;
@@ -47,7 +48,7 @@ const sql = postgres(url, { max: 5 });
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 interface Fixture {
@@ -179,8 +180,8 @@ async function expenseAsset(f: Fixture): Promise<{ expenseId: string; assetId: s
   const [capexFile] = await sql<{ id: string }[]>`
     insert into stored_files (org_id, store_id, purpose, storage_path, content_type, byte_size, checksum, uploaded_by)
     values (${f.orgId}, ${f.storeId}, 'receipt_photo',
-            ${`orgs/${f.orgId}/stores/${f.storeId}/receipt_photo/capex-${Date.now()}.jpg`},
-            'image/jpeg', 1024, ${`sum-capex-${Date.now()}`}, ${f.staffId})
+            ${`orgs/${f.orgId}/stores/${f.storeId}/receipt_photo/capex-${uniqueStamp()}.jpg`},
+            'image/jpeg', 1024, ${`sum-capex-${uniqueStamp()}`}, ${f.staffId})
     returning id
   `;
   const [invoice] = await sql<{ id: string }[]>`

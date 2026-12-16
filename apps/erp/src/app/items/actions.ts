@@ -37,6 +37,7 @@ import {
 } from '@shareat/domain';
 import { ITEMS_PRICING_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-rules';
 import { AuthorizationError, can } from '@shareat/auth';
+import { logger } from '@shareat/core/logger';
 import { itemsRepo, type BaseUnit, type ItemKind } from '@shareat/db';
 import { parseKindFilter } from './family';
 import { withOrgPrincipal } from './lib';
@@ -404,19 +405,25 @@ export async function searchVariationParentsAction(input: {
   const q = String(input.q ?? '').trim().slice(0, 80);
   const none = { options: [], more: false };
   if (q === '') return none;
-  return withOrgPrincipal(actor.orgId, async (tx) => {
-    // The same any-of the route gate uses for /items (lib/route-capability.ts).
-    const may = (await can(tx, actor, 'manage_items', {})) || (await can(tx, actor, 'approve_item', {})) || (await can(tx, actor, 'approve_item_request', {}));
-    if (!may) return none;
-    const excludeId = String(input.excludeId ?? '');
-    const kind = parseKindFilter(input.kind);
-    const rows = await itemsRepo.searchVariationParents(tx, actor.orgId, {
-      q,
-      ...(kind ? { kind } : {}),
-      ...(/^[0-9a-f-]{36}$/i.test(excludeId) ? { excludeId } : {}),
+  try {
+    return await withOrgPrincipal(actor.orgId, async (tx) => {
+      // The same any-of the route gate uses for /items (lib/route-capability.ts).
+      const may = (await can(tx, actor, 'manage_items', {})) || (await can(tx, actor, 'approve_item', {})) || (await can(tx, actor, 'approve_item_request', {}));
+      if (!may) return none;
+      const excludeId = String(input.excludeId ?? '');
+      const kind = parseKindFilter(input.kind);
+      const rows = await itemsRepo.searchVariationParents(tx, actor.orgId, {
+        q,
+        ...(kind ? { kind } : {}),
+        ...(/^[0-9a-f-]{36}$/i.test(excludeId) ? { excludeId } : {}),
+      });
+      return { options: rows.map((r) => ({ id: r.id, name: r.name, code: r.code })), more: rows.length >= itemsRepo.VARIATION_PARENT_LIMIT };
     });
-    return { options: rows.map((r) => ({ id: r.id, name: r.name, code: r.code })), more: rows.length >= itemsRepo.VARIATION_PARENT_LIMIT };
-  });
+  } catch (err) {
+    // No error arm in the return type: the picker shows nothing, and the failure is logged rather than dropped.
+    logger.error({ err: err instanceof Error ? err.message : String(err) }, 'searchVariationParentsAction: the lookup failed');
+    return none;
+  }
 }
 
 export async function rejectItemRequestAction(formData: FormData): Promise<void> {

@@ -6,7 +6,7 @@
  */
 import { fromCentavos, money, toCentavos, type Money } from '@shareat/core/money';
 import { checkAll, POS_PAYMENT_REFERENCE_RULES } from '@shareat/domain/field-rules';
-import { priceSession, type PriceChargeInput, type PriceLineInput, type PricedSession } from '@shareat/domain/pos/price';
+import { priceSession, type PriceChargeInput, type PriceLineInput, type PriceLoyaltyInput, type PricedSession } from '@shareat/domain/pos/price';
 import type { NewPosEvent, PosEvent } from '@/lib/pos-device';
 import type { ApprovalFields } from '../_shell/line-approval';
 import { printAmount } from '@/lib/pos-print/layout';
@@ -114,6 +114,21 @@ export function paymentSummary(i: { total: string; rows: readonly PayRow[]; tend
   const paid = i.rows.reduce((a, r) => a + amountCents(r.amount), 0n);
   const total = toCentavos(money(i.total));
   return { paid: centsText(paid), balance: centsText(paid >= total ? 0n : total - paid), change: centsText(paid > total ? paid - total : 0n) };
+}
+
+/**
+ * Ian, 16 Dec (D2): a fixed reward worth more than the bill is capped to the bill and the rest is lost; this is that rest in centavos (0n when no reward overshoots), so the till can say so before Finish.
+ * A percent reward never overshoots, so only the fixed ones count: the reward's face value less what the one pricing function actually took off.
+ */
+export function rewardExcessCents(rewards: readonly PriceLoyaltyInput[], priced: Pick<PricedSession, 'loyalty'>): bigint {
+  let excess = 0n;
+  for (const r of rewards) {
+    if (r.kind !== 'fixed') continue;
+    const taken = toCentavos(money(priced.loyalty.find((p) => p.redemptionId === r.redemptionId)?.amount ?? '0'));
+    const face = toCentavos(money(r.value));
+    if (face > taken) excess += face - taken;
+  }
+  return excess;
 }
 
 export const canAddPayment = (rows: readonly PayRow[]): boolean => rows.length < MAX_TENDERS;
@@ -240,13 +255,14 @@ export function checkDiscount(bill: readonly BillLine[], heads: number, add: Dis
 // ---------------------------------------------------------------------------------------------------------------------
 // Pricing: the SAME function the server uses
 // ---------------------------------------------------------------------------------------------------------------------
-export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInput[]; rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number }; vatRegistered: boolean }): PricedSession {
+export function priceBill(i: { lines: PriceLineInput[]; charges?: PriceChargeInput[]; loyalty?: PriceLoyaltyInput[]; rules: { vatPercentBasisPoints: number; scPwdPercentBasisPoints: number }; vatRegistered: boolean }): PricedSession {
   return priceSession({
     vatRegistered: i.vatRegistered,
     vatPercentBasisPoints: BigInt(i.rules.vatPercentBasisPoints),
     scPwdPercentBasisPoints: BigInt(i.rules.scPwdPercentBasisPoints),
     lines: i.lines,
     charges: i.charges ?? [],
+    ...(i.loyalty && i.loyalty.length > 0 ? { loyalty: i.loyalty } : {}),
   });
 }
 
@@ -408,9 +424,24 @@ export interface PayInput {
   copies: number;
   /** T-671 S3: print at payment (the register's setting, default off like v1). Off: nothing prints now and the receipt screen offers Print receipt. */
   autoPrint: boolean;
-  receipt: { header: ReceiptHeader; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
+  receipt: { header: ReceiptHeader; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the card's masked phone; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; maskedPhone?: string; /** The linked card's points now, the earn rate and what the rewards spend: the till prints the points earned and the balance after from them. */ points?: { balance: number; pesosPerPoint: number; earning: boolean; spends: number } }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
 }
 export type PayResult = { ok: true; receiptNo: string; /** 'skipped' = the register prints only on the Print receipt button (T-671 S3). */ print: PrintOutcome | 'skipped'; lines: string[]; notice: string | null; view: ReceiptView } | { ok: false; message: string };
+
+/**
+ * T-734: the loyalty block of the till's own print. The points are worked out here the way the server will when the sale arrives (earn = floor(amount due / (pesos per point x 100)) when the
+ * store earns; balance after = the card's balance now - what the rewards spend + earned), so the instant print shows the same numbers as a reprint of the saved receipt.
+ */
+export function loyaltyOfView(l: NonNullable<PayInput['receipt']['loyalty']>, priced: PricedSession): NonNullable<ReceiptView['loyalty']> {
+  const rewards = priced.loyalty.map((p) => ({ name: l.rewards.find((r) => r.redemptionId === p.redemptionId)?.name ?? 'Reward', amount: p.amount }));
+  const out: NonNullable<ReceiptView['loyalty']> = { rewards, ...(l.maskedPhone ? { maskedPhone: l.maskedPhone } : {}) };
+  if (l.points) {
+    const earned = l.points.earning && l.points.pesosPerPoint >= 1 ? Number(toCentavos(money(priced.amountDue)) / BigInt(l.points.pesosPerPoint * 100)) : 0;
+    out.pointsEarned = earned;
+    out.balanceAfter = l.points.balance - l.points.spends + earned;
+  }
+  return out;
+}
 
 export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
   // T-628: the deposit comes off what the rows have to pay (the change is worked out against the rest).
@@ -428,6 +459,7 @@ export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
     lines: i.receipt.lines,
     subtotal: i.priced.subtotal,
     discountTotal: i.priced.discountTotal,
+    ...(i.receipt.loyalty && (i.priced.loyalty.length > 0 || i.receipt.loyalty.points) ? { loyalty: loyaltyOfView(i.receipt.loyalty, i.priced) } : {}),
     total: i.priced.total,
     ...(i.receipt.charges && i.receipt.charges.length > 0 ? { charges: i.receipt.charges, amountDue: i.priced.amountDue } : {}),
     ...(i.deposit && amountCents(i.deposit.amount) > 0n ? { deposit: centsText(amountCents(i.deposit.amount)) } : {}),

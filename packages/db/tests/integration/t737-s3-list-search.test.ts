@@ -276,8 +276,8 @@ describe('sales days page', () => {
     await ins(A, A.storeId, '2026-10-01', 70);
     await ins(A, A.storeId2, '2026-12-01', 5);
     await ins(B, B.storeId, '2026-12-01', 3);
-    const [{ n }] = await sql<{ n: number }[]>`select count(*)::int n from pg_indexes where indexname = 'sales_days_org_id_store_id_business_date_unique'`;
-    expect(n).toBe(1);
+    const idx = await sql<{ n: number }[]>`select count(*)::int n from pg_indexes where indexname = 'sales_days_org_id_store_id_business_date_unique'`;
+    expect(idx[0]?.n).toBe(1);
     const list = (o: Partial<Parameters<typeof salesDaysRepo.listSalesDaysPage>[1]>) =>
       asOrg(A.orgId, (tx) => salesDaysRepo.listSalesDaysPage(tx, { orgId: A.orgId, storeIds: [A.storeId, A.storeId2], page: 1, ...o }));
     expect((await list({})).total).toBe(75);

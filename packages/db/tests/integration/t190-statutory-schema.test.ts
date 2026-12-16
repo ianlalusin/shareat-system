@@ -25,10 +25,11 @@ if (!isTestDatabaseUrl(url)) {
 import { APP_ROLE, RLS_REGISTRY } from '../../src/rls/registry';
 import { CUTOVER_CLASSIFICATION } from '../../src/cutover/classification';
 import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 afterAll(async () => {
   await sql.end({ timeout: 5 });
 });

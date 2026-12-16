@@ -22,6 +22,7 @@ import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { importTestDay, linkTestStore, seedTestTenders } from './_fixtures/pos-day';
 import type { PosV1SoldItemInput } from '../../../db/src/pos-v1/fixtures';
 import { testItemCode } from './_fixtures/item-code';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -31,7 +32,7 @@ if (!isTestDatabaseUrl(url)) {
 }
 export const sql = postgres(url, { max: 5 });
 let seq = 0;
-export const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+export const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 export async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

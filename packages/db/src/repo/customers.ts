@@ -144,11 +144,6 @@ export async function visibleCustomerIds(tx: Tx, orgId: string, storeIds: readon
   return new Set(rows.map((r) => String(r.id)));
 }
 
-export async function listCustomersInScope(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<CustomerRow[]> {
-  const [all, visible] = await Promise.all([listCustomers(tx, orgId), visibleCustomerIds(tx, orgId, storeIds)]);
-  return all.filter((c) => visible.has(c.id));
-}
-
 export async function getByIdInScope(
   tx: Tx,
   orgId: string,
@@ -238,33 +233,7 @@ export interface CustomerStats {
   lastOrderDate: string | null;
 }
 
-/**
- * T-715. Owed, order count and last order date for EVERY customer in ONE query, limited to the viewer's stores the way `balancesByCustomer` is
- * (a stats row exists for every customer, zero where nothing is booked). Two grouped sub-selects joined to `customers`: no per-customer query.
- * Void orders are left out. The date is the order date, not the day it was typed in.
- */
-export async function statsByCustomer(tx: Tx, orgId: string, storeIds: readonly string[]): Promise<Map<string, CustomerStats>> {
-  const rows = (await tx.execute(sql`
-    select c.id as customer_id,
-           coalesce(b.balance, 0)::text as balance,
-           coalesce(o.orders, 0)::int as orders,
-           o.last_order::text as last_order
-    from customers c
-    ${statsJoins(orgId, storeIds)}
-    where c.org_id = ${orgId}
-  `)) as unknown as Record<string, string | number | null>[];
-  const map = new Map<string, CustomerStats>();
-  for (const r of rows) {
-    map.set(String(r.customer_id), {
-      balance: Number(r.balance ?? 0).toFixed(2),
-      orderCount: Number(r.orders ?? 0),
-      lastOrderDate: r.last_order ? String(r.last_order) : null,
-    });
-  }
-  return map;
-}
-
-/** The two grouped sub-selects joined to `customers c` (aliases `b` = ledger balance, `o` = orders). One definition for the stats map and the register page. */
+/** The two grouped sub-selects joined to `customers c` (aliases `b` = ledger balance, `o` = orders). The register page's owed / orders / last order. */
 function statsJoins(orgId: string, storeIds: readonly string[]): SQL {
   const inStores = (col: SQL) => (storeIds.length === 0 ? sql`false` : sql`${col} in (${storeList(storeIds)})`);
   return sql`
@@ -319,7 +288,7 @@ export function registerMatched(filter: Pick<RegisterFilter, 'q' | 'status'>): S
 /**
  * T-737 S2. One page of the customers register, in SQL: the stores the viewer holds (`visibleToStores`), the status chip, the search
  * (name / contact number: customers_name_trgm_idx, customers_contact_trgm_idx) and the sort - owed / orders / last order come from
- * the same grouped sub-selects `statsByCustomer` uses, so the order is true across every page, not just the one shown. A page past the end is the last page.
+ * the grouped sub-selects of `statsJoins`, so the order is true across every page, not just the one shown. A page past the end is the last page.
  * Ties fall back to the name. ⚠️ Under RLS the app role reads the org's customers through the org btree and filters (spec ruling 6).
  */
 export async function listRegisterPage(tx: Tx, orgId: string, storeIds: readonly string[], filter: RegisterFilter = {}): Promise<RegisterPage> {

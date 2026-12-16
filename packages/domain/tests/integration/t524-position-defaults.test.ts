@@ -30,6 +30,7 @@ if (!isTestDatabaseUrl(url)) {
 
 import { APP_ROLE, type Tx } from '@shareat/db';
 import { authorize, AuthorizationError, can, type Actor, type Capability } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 // The migration role's own connection (as t510-s2-pair-backfill uses): the block needs row_security off, which the app pool cannot do.
 const owner_sql = postgres(url, { max: 2, onnotice: () => {} });
@@ -59,7 +60,7 @@ const runBlock = async (tx: Tx) => {
 };
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 /** The setup and the checks of the block's own writes read every organisation, as a migration does (the block itself ends with row_security back on). */
 const owner = (tx: Tx) => tx.execute(dsql.raw('set local row_security = off'));
 const rows = async <T>(tx: Tx, q: ReturnType<typeof dsql>) => (await tx.execute(q)) as unknown as T[];
