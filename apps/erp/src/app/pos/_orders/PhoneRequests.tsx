@@ -4,11 +4,15 @@
  * T-723 - "From phones": what the tables asked for on their own phones, waiting for a server. Confirm adds the lines to the table's bill now (priced by the store); Decline needs a short reason the
  * table reads on their phone and bills nothing. Online only (Server Actions); the domain judges the right to see, confirm and decline, and owns every sentence. The list is read when the screen opens,
  * when the till's state version moves (a phone order bumps it) and every 10 seconds; it renders nothing while no table is waiting.
+ *
+ * T-733: the same queue also carries a table's "Call staff" (Acknowledge closes it) and "Add griller" (Review opens the POS GrillerConfirm with the store's griller amount; "Griller is set" adds it to the bill,
+ * Decline needs a reason the table reads). Each table shows how many requests it has waiting. Calls come first: a table is waiting on a person.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { Banner } from '@/components/ui';
-import { confirmPhoneRequestAction, declinePhoneRequestAction, listPhoneRequestsAction, type PhoneRequestRow } from '../refills/actions';
+import { GrillerConfirm } from '../_payment/GrillerConfirm';
+import { acknowledgePhoneCallAction, confirmPhoneGrillerAction, confirmPhoneRequestAction, declinePhoneGrillerAction, declinePhoneRequestAction, listPhoneRequestsAction, listPhoneServiceAction, type PhoneRequestRow, type PhoneServiceRow } from '../refills/actions';
 
 const POLL_MS = 10_000;
 const REASON_MIN = 3;
@@ -21,6 +25,9 @@ const lineText = (l: PhoneRequestRow['lines'][number]): string => `${l.qty} x ${
 
 export function PhoneRequests({ storeId, online, version }: { storeId: string; online: boolean; version: number | null }) {
   const [rows, setRows] = useState<PhoneRequestRow[]>([]);
+  const [service, setService] = useState<PhoneServiceRow[]>([]);
+  const [grillerAmount, setGrillerAmount] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,9 +36,13 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
   const load = useCallback(async () => {
     if (!storeId || !online) return;
     try {
-      const r = await listPhoneRequestsAction({ storeId });
-      if (isNavigating(r)) return;
+      const [r, sv] = await Promise.all([listPhoneRequestsAction({ storeId }), listPhoneServiceAction({ storeId })]);
+      if (isNavigating(r) || isNavigating(sv)) return;
       if (r.ok) setRows(r.rows);
+      if (sv.ok) {
+        setService(sv.rows);
+        setGrillerAmount(sv.grillerAmount);
+      }
     } catch (err) {
       // keep what is shown; the next read tries again (the poll must not shout), but the cause is logged
       void actionFailureSentence(err, online); // logs the cause; the sentence is not shown
@@ -55,7 +66,7 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
       const r = await act();
       if (isNavigating(r)) return;
       if (!r.ok) setProblem({ id, text: r.error });
-      else setDeclining(null);
+      else (setDeclining(null), setReviewing(null));
       await load();
     } catch (err) {
       setProblem({ id, text: actionFailureSentence(err, online) });
@@ -64,10 +75,70 @@ export function PhoneRequests({ storeId, online, version }: { storeId: string; o
     }
   };
 
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && service.length === 0) return null;
+  const perTable = new Map<string, number>();
+  for (const r of [...service, ...rows]) perTable.set(r.tableLabel, (perTable.get(r.tableLabel) ?? 0) + 1);
+  const reviewRow = service.find((r) => r.id === reviewing && r.kind === 'griller');
   return (
     <section aria-label="From phones" className="space-y-2 rounded-2xl border border-brand bg-surface p-4">
-      <h2 className="text-lg font-semibold">{`From phones (${rows.length})`}</h2>
+      <h2 className="text-lg font-semibold">{`From phones (${rows.length + service.length})`}</h2>
+      <ul className="flex flex-wrap gap-2" aria-label="Tables waiting">
+        {[...perTable].map(([label, n]) => (
+          <li key={label} data-table-badge={label} className="rounded-full border border-surface-border bg-canvas px-4 py-2 text-sm font-semibold">
+            {`${label} (${n})`}
+          </li>
+        ))}
+      </ul>
+      <ul className="space-y-2">
+        {service.map((r) => (
+          <li key={r.id} data-service={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-canvas p-4">
+            <p className="text-base font-bold">{`${r.tableLabel} · ${r.kind === 'call_staff' ? 'Call staff' : 'Add griller'}`}</p>
+            {r.kind === 'call_staff' && r.reasonLabel ? <p className="text-sm">{r.reasonLabel}</p> : null}
+            {problem?.id === r.id ? <Banner tone="error">{problem.text}</Banner> : null}
+            {declining === r.id ? (
+              <div className="space-y-2">
+                <label className="block text-sm font-semibold" htmlFor={`why-${r.id}`}>
+                  Why? The table reads this on their phone.
+                </label>
+                <input id={`why-${r.id}`} className={FIELD} value={reason} onChange={(e) => setReason(e.target.value)} />
+                <div className="flex gap-2">
+                  <button type="button" data-erp-size="free" className={NO} disabled={busy || !online || reason.trim().length < REASON_MIN} onClick={() => void run(r.id, () => declinePhoneGrillerAction({ storeId, requestId: r.id, reason: reason.trim() }))}>
+                    Decline
+                  </button>
+                  <button type="button" data-erp-size="free" className={GO} disabled={busy} onClick={() => setDeclining(null)}>
+                    Keep it
+                  </button>
+                </div>
+              </div>
+            ) : r.kind === 'call_staff' ? (
+              <div className="flex gap-2">
+                <button type="button" data-erp-size="free" className={GO} disabled={busy || !online} aria-label={`Acknowledge, ${r.tableLabel}`} onClick={() => void run(r.id, () => acknowledgePhoneCallAction({ storeId, requestId: r.id }))}>
+                  Acknowledge
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <button type="button" data-erp-size="free" className={GO} disabled={busy || !online || grillerAmount === null} aria-label={`Review griller, ${r.tableLabel}`} onClick={() => (setProblem(null), setReviewing(r.id))}>
+                  Review
+                </button>
+                <button type="button" data-erp-size="free" className={NO} disabled={busy || !online} aria-label={`Decline griller, ${r.tableLabel}`} onClick={() => (setProblem(null), setReason(''), setDeclining(r.id))}>
+                  Decline
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {reviewRow && grillerAmount !== null ? (
+        <GrillerConfirm
+          tableLabel={reviewRow.tableLabel}
+          amount={grillerAmount}
+          busy={busy}
+          error={problem?.id === reviewRow.id ? problem.text : null}
+          onConfirm={() => void run(reviewRow.id, () => confirmPhoneGrillerAction({ storeId, requestId: reviewRow.id }))}
+          onCancel={() => (setReviewing(null), setProblem(null))}
+        />
+      ) : null}
       <ul className="space-y-2">
         {rows.map((r) => (
           <li key={r.id} data-request={r.id} className="space-y-2 rounded-2xl border border-surface-border bg-canvas p-4">

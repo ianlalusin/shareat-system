@@ -14,7 +14,7 @@
  *   6. refills only: the table must hold a package and ask only that package's refills; a meat is one at a time, a side up to `pos.refill_side_max`; and the three pacing gates of the store
  *      (cooldown after a serve, a refill still in the kitchen, the first serving not out yet) are HARD here, where for staff they only warn.
  */
-import { dinerOrdersRepo, type DinerRequestLine, type Tx } from '@shareat/db';
+import { dinerOrdersRepo, dinerServiceRepo, type DinerRequestLine, type Tx } from '@shareat/db';
 import { toBusinessDate } from '@shareat/core/datetime';
 import { loadRuleBook } from '../business-rules/rules';
 import { readRefillSideMax } from '../business-rules/pos-rules';
@@ -55,15 +55,18 @@ export interface DinerRequestView {
   readonly createdAt: string;
   /** Present when declined: the reason staff gave. */
   readonly declineReason: string | null;
+  /** T-733: how far a CONFIRMED request is served: 'preparing' (none yet), 'partly' or 'served'. null while it is not confirmed (or no line was written). */
+  readonly serving: 'preparing' | 'partly' | 'served' | null;
 }
 
-const viewOf = (r: dinerOrdersRepo.OwnRequest): DinerRequestView => ({
+const viewOf = (r: dinerOrdersRepo.OwnRequest, progress?: { unitsTotal: number; unitsServed: number }): DinerRequestView => ({
   id: r.id,
   kind: r.kind,
   status: r.status,
   lines: r.lines.map((l) => ({ itemId: l.itemId, variantId: l.variantId, optionValueIds: l.optionValueIds, name: l.name, variantLabel: l.variantLabel, optionNames: l.optionNames, qty: l.qty })),
   createdAt: r.createdAt.toISOString(),
   declineReason: r.declineReason,
+  serving: r.status !== 'confirmed' || !progress || progress.unitsTotal === 0 ? null : progress.unitsServed >= progress.unitsTotal ? 'served' : progress.unitsServed > 0 ? 'partly' : 'preparing',
 });
 
 const refuseOrder = (sentence: string, detail: string) => dinerOrderRefusal(sentence, detail);
@@ -222,5 +225,7 @@ async function checkRefills(tx: Tx, a: DinerAccess, storeId: string, menu: Diner
 export async function listDinerRequests(tx: Tx, a: DinerAccess): Promise<DinerRequestView[]> {
   await dinerOrdersRepo.bindParticipant(tx, a.participantId);
   await checkDinerParticipant(tx, a);
-  return (await dinerOrdersRepo.listOwn(tx, a.orgId, a.sessionId, a.participantId)).map(viewOf);
+  const own = await dinerOrdersRepo.listOwn(tx, a.orgId, a.sessionId, a.participantId);
+  const progress = own.some((r) => r.status === 'confirmed') ? await dinerServiceRepo.requestProgress(tx, a.orgId, a.participantId) : new Map<string, { unitsTotal: number; unitsServed: number }>();
+  return own.map((r) => viewOf(r, progress.get(r.id)));
 }

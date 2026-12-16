@@ -97,14 +97,45 @@ export interface Order {
 export interface BillLine {
   name: string;
   qty: number;
+  /** What the line comes to after its discounts. */
   amount: Money;
+  /** T-733 (live bill): a package line covers this many heads at one amount. */
+  heads?: number | null;
+  /** T-733 (live bill): the discount already applied to this line, '0.00' for none. */
+  discount?: Money;
 }
 
 export interface Bill {
   lines: BillLine[];
+  /** The goods after discounts. The sample app's bill is only add-ons served so far. */
   subtotal: Money;
   /** Always true: the final bill is made at the cashier. */
   isEstimate: true;
+  /** T-733 (live bill, the till's figures): discounts already applied, store charges (an extra griller), VAT inside the total, and what the table pays. Absent in the sample app. */
+  discountTotal?: Money;
+  charges?: { name: string; qty: number; amount: Money }[];
+  chargeTotal?: Money;
+  vatAmount?: Money;
+  amountDue?: Money;
+}
+
+/** T-733: a table's Call staff and Add griller. */
+export type CallReason = 'water' | 'utensils' | 'bill_out' | 'other';
+export interface ServiceRequest {
+  id: string;
+  kind: 'call_staff' | 'griller';
+  reason: CallReason | null;
+  /** A call is open then acknowledged; a griller is open then confirmed or declined (with the reason). */
+  status: 'open' | 'acknowledged' | 'confirmed' | 'declined';
+  placedAt: number;
+  declineReason: string | null;
+}
+export interface ServiceState {
+  requests: ServiceRequest[];
+  /** True while any phone at the table has a call staff has not answered. */
+  callOpen: boolean;
+  /** The griller on offer here with its configured price, or null: no Add griller button. */
+  griller: { name: string; amount: Money } | null;
 }
 
 /** T-727: a store's promo banner for the joined table (v1 "flash ad"). `imageUrl` is a short-lived signed link; `linkUrl` is set only when a tap opens a link. */
