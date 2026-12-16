@@ -11,6 +11,7 @@ import { historyWords, memberApi, rewardValueText, untilText, type MemberCardVie
 const inputClass = 'mt-1 min-h-[44px] w-full rounded-md border border-input bg-background px-3 text-base';
 
 function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut: () => void }) {
+  const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -19,7 +20,7 @@ function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut:
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const r = await memberApi.setPassword(password);
+    const r = await memberApi.setPassword(current, password);
     setBusy(false);
     if (r.ok) onDone();
     else setError(r.reason);
@@ -31,11 +32,15 @@ function SetPassword({ onDone, onSignedOut }: { onDone: () => void; onSignedOut:
       <Card>
         <form onSubmit={(e) => void submit(e)} className="space-y-4">
           <label className="block text-sm font-medium">
+            Temporary password (the one the manager gave you)
+            <input name="currentPassword" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className={inputClass} />
+          </label>
+          <label className="block text-sm font-medium">
             New password (at least 8 characters)
             <input name="newPassword" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} />
           </label>
           {error ? <ErrorLine>{error}</ErrorLine> : null}
-          <Button type="submit" className="sx-press w-full" disabled={busy || password.length < 8}>
+          <Button type="submit" className="sx-press w-full" disabled={busy || current.length < 1 || password.length < 8}>
             Save my password
           </Button>
           <Button type="button" variant="secondary" className="sx-press w-full" onClick={() => void memberApi.signOut().then(onSignedOut)}>

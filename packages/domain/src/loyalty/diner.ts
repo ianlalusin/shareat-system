@@ -53,7 +53,7 @@ export interface MemberCard {
   readonly rewards: readonly CardRewardView[];
 }
 
-export async function loadMemberCard(tx: Tx, who: { orgId: string; memberId: string }, at: { storeId: string; sessionId: string } | null): Promise<MemberCard> {
+export async function loadMemberCard(tx: Tx, who: { orgId: string; memberId: string; epoch: string }, at: { storeId: string; sessionId: string } | null): Promise<MemberCard> {
   const m = await loyaltyRepo.getMember(tx, who.orgId, who.memberId);
   if (!m || m.status !== 'active') throw refuse('loyalty: card of a missing member', S.MEMBER_GONE);
   await requirePasswordSet(tx, who);

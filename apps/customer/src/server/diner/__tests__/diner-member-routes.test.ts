@@ -43,7 +43,8 @@ const cookieOf = (res: Response, name: string): string | null => {
   const hit = all.find((c) => c.startsWith(`${name}=`));
   return hit ? hit.split(';')[0]! : null;
 };
-const memberCookie = (id = MEMBER) => memberSetCookie(id, SECRET, NOW()).split(';')[0]!;
+const EPOCH = '1797389839082478';
+const memberCookie = (id = MEMBER, epoch = EPOCH) => memberSetCookie(id, epoch, SECRET, NOW()).split(';')[0]!;
 const tablePass = () => sessionSetCookie({ sessionId: SESSION, participantId: 'p1', version: 1, exp: NOW() + 3600 }, SECRET, NOW()).split(';')[0]!;
 function req(path: string, body: unknown, o: { ip?: string; cookie?: string; method?: string } = {}): Request {
   return new Request(`http://x.test/api/diner/member/${path}`, {
@@ -78,7 +79,7 @@ describe('T-734 S3 member routes', () => {
     const stale = await handleMemberSignUp(req('sign-up', { ...SIGN_UP, consentVersion: 'old' }));
     expect(stale.status).toBe(409);
     expect(d.signUpMember).not.toHaveBeenCalled();
-    d.signUpMember.mockResolvedValue({ memberId: MEMBER, claimed: false });
+    d.signUpMember.mockResolvedValue({ memberId: MEMBER, claimed: false, epoch: EPOCH });
     const ok = await handleMemberSignUp(req('sign-up', SIGN_UP));
     expect(ok.status).toBe(200);
     expect(d.signUpMember.mock.calls[0]![2]).toMatchObject({ consentAccepted: true, consentVersion: LOYALTY_CONSENT.version });
@@ -89,7 +90,7 @@ describe('T-734 S3 member routes', () => {
   });
 
   it('sign-up is limited to 10 an hour per address, and another address is not affected [kills: no sign-up limit]', async () => {
-    d.signUpMember.mockResolvedValue({ memberId: MEMBER, claimed: false });
+    d.signUpMember.mockResolvedValue({ memberId: MEMBER, claimed: false, epoch: EPOCH });
     for (let i = 0; i < 10; i++) expect((await handleMemberSignUp(req('sign-up', SIGN_UP, { ip: '198.51.100.9' }))).status).toBe(200);
     expect((await handleMemberSignUp(req('sign-up', SIGN_UP, { ip: '198.51.100.9' }))).status).toBe(429);
     expect((await handleMemberSignUp(req('sign-up', SIGN_UP, { ip: '198.51.100.10' }))).status).toBe(200);
@@ -110,7 +111,7 @@ describe('T-734 S3 member routes', () => {
     expect(cookieOf(wrong, 'diner_member')).toBeNull();
     d.signInMember.mockRejectedValueOnce(new RefusalError('loyalty: sign-in paused', S.PAUSED(15)));
     expect((await handleMemberSignIn(req('sign-in', { phone: '09171234567', password: 'x' }))).status).toBe(429);
-    d.signInMember.mockResolvedValueOnce({ ok: true, memberId: MEMBER, name: 'Mia', mustChange: false, needsConsent: false });
+    d.signInMember.mockResolvedValueOnce({ ok: true, memberId: MEMBER, name: 'Mia', mustChange: false, needsConsent: false, epoch: EPOCH });
     const ok = await handleMemberSignIn(req('sign-in', { phone: '09171234567', password: 'correct horse' }));
     expect(ok.status).toBe(200);
     expect(cookieOf(ok, 'diner_member')).not.toBeNull();
@@ -135,7 +136,7 @@ describe('T-734 S3 member routes', () => {
     d.loadMemberCard.mockResolvedValue({ name: 'Mia', balance: 5, held: 0, available: 5, history: [], codes: [], table: null, rewards: [] });
     const ok = await handleMemberCard(req('card', undefined, { method: 'GET', cookie: memberCookie() }));
     expect(ok.status).toBe(200);
-    expect(d.loadMemberCard.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER });
+    expect(d.loadMemberCard.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER, epoch: EPOCH });
     expect(d.loadMemberCard.mock.calls[0]![2]).toBeNull(); // no table pass: the card still works, with no table
   });
 
@@ -153,7 +154,7 @@ describe('T-734 S3 member routes', () => {
     d.createRedemptionCode.mockResolvedValue({ redemptionId: 'r1', code: 'ABC234', expiresAt: new Date('2030-01-01T00:00:00Z'), rewardName: '50 off', pointsCost: 60 });
     const res = await handleMemberCode(req('code', { rewardId: REWARD, storeId: 'evil', sessionId: 'evil', memberId: 'evil' }, { cookie: `${memberCookie()}; ${tablePass()}` }));
     expect(res.status).toBe(200);
-    expect(d.createRedemptionCode.mock.calls[0]).toMatchObject([{}, { orgId: ORG, memberId: MEMBER }, { storeId: STORE, sessionId: SESSION, rewardId: REWARD }]);
+    expect(d.createRedemptionCode.mock.calls[0]).toMatchObject([{}, { orgId: ORG, memberId: MEMBER, epoch: EPOCH }, { storeId: STORE, sessionId: SESSION, rewardId: REWARD }]);
     expect((await res.json()).code).toBe('ABC234');
   });
 
@@ -167,7 +168,7 @@ describe('T-734 S3 member routes', () => {
   it('Use my card links the member to the table; Cancel code needs only the member [kills: link without a joined table]', async () => {
     expect((await handleMemberLink(req('link', {}, { cookie: memberCookie() }))).status).toBe(410);
     expect((await handleMemberLink(req('link', {}, { cookie: `${memberCookie()}; ${tablePass()}` }))).status).toBe(200);
-    expect(d.linkCardByDiner.mock.calls[0]).toMatchObject([{}, { orgId: ORG, memberId: MEMBER }, { storeId: STORE, sessionId: SESSION }]);
+    expect(d.linkCardByDiner.mock.calls[0]).toMatchObject([{}, { orgId: ORG, memberId: MEMBER, epoch: EPOCH }, { storeId: STORE, sessionId: SESSION }]);
     expect((await handleMemberCodeCancel(req('code/cancel', { redemptionId: 'bad' }, { cookie: memberCookie() }))).status).toBe(400);
     expect((await handleMemberCodeCancel(req('code/cancel', { redemptionId: REWARD }, { cookie: memberCookie() }))).status).toBe(200);
     expect(d.cancelRedemptionCode.mock.calls[0]![2]).toEqual({ redemptionId: REWARD });
@@ -178,24 +179,47 @@ describe('T-734 S3 member routes', () => {
     expect(readSessionPass(asMember, SECRET, NOW())).toBeNull();
     const asSession = new Request('http://x.test', { headers: { cookie: tablePass().replace('diner_sess=', 'diner_member=') } });
     expect(readMemberPass(asSession, SECRET, NOW())).toBeNull();
-    const old = new Request('http://x.test', { headers: { cookie: memberSetCookie(MEMBER, SECRET, NOW() - 31 * 24 * 3600).split(';')[0]! } });
+    const old = new Request('http://x.test', { headers: { cookie: memberSetCookie(MEMBER, EPOCH, SECRET, NOW() - 31 * 24 * 3600).split(';')[0]! } });
     expect(readMemberPass(old, SECRET, NOW())).toBeNull();
   });
 
   it('change password: needs the signed member cookie, takes the new password only, and a pending temporary password makes the card answer 403 "Set a new password first." [kills: a member id from the body; the card opening on a temporary password]', async () => {
-    expect((await handleMemberPassword(req('password', { newPassword: 'my own new password' }))).status).toBe(401); // no cookie
+    expect((await handleMemberPassword(req('password', { currentPassword: 'Temp1234ab', newPassword: 'my own new password' }))).status).toBe(401); // no cookie
     expect((await handleMemberPassword(req('password', {}, { cookie: memberCookie() }))).status).toBe(400); // no new password
-    d.changeMemberPassword.mockResolvedValue(undefined);
-    const ok = await handleMemberPassword(req('password', { newPassword: 'my own new password', memberId: '99999999-9999-4999-8999-999999999999' }, { cookie: memberCookie() }));
+    expect((await handleMemberPassword(req('password', { newPassword: 'my own new password' }, { cookie: memberCookie() }))).status).toBe(400); // no temporary password typed
+    expect(d.changeMemberPassword).not.toHaveBeenCalled();
+    d.changeMemberPassword.mockResolvedValue({ epoch: '1797389999999999' });
+    const ok = await handleMemberPassword(req('password', { currentPassword: 'Temp1234ab', newPassword: 'my own new password', memberId: '99999999-9999-4999-8999-999999999999' }, { cookie: memberCookie() }));
     expect(ok.status).toBe(200);
-    expect(d.changeMemberPassword.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER }); // the cookie's member, never the body's
-    expect(d.changeMemberPassword.mock.calls[0]![2]).toEqual({ newPassword: 'my own new password' });
+    // the reply carries a NEW cookie on the NEW epoch (the old one is dead the moment the password changes)
+    const fresh = readMemberPass(new Request('http://x.test', { headers: { cookie: cookieOf(ok, 'diner_member')! } }), SECRET, NOW());
+    expect(fresh).toMatchObject({ memberId: MEMBER, epoch: '1797389999999999' });
+    expect(d.changeMemberPassword.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER, epoch: EPOCH }); // the cookie's member, never the body's
+    expect(d.changeMemberPassword.mock.calls[0]![2]).toEqual({ currentPassword: 'Temp1234ab', newPassword: 'my own new password' });
     expect(principal).toHaveBeenCalledWith(ORG, { memberId: MEMBER });
     d.loadMemberCard.mockRejectedValue(new RefusalError('loyalty: set a new password first', S.MUST_CHANGE));
     const card = await handleMemberCard(req('card', undefined, { method: 'GET', cookie: memberCookie() }));
     expect(card.status).toBe(403);
     expect(await card.json()).toEqual({ ok: false, error: 'Set a new password first.' });
     d.changeMemberPassword.mockRejectedValue(new RefusalError('loyalty: password too short', S.PASSWORD_SHORT));
-    expect((await handleMemberPassword(req('password', { newPassword: 'short' }, { cookie: memberCookie() }))).status).toBe(409);
+    expect((await handleMemberPassword(req('password', { currentPassword: 'Temp1234ab', newPassword: 'short' }, { cookie: memberCookie() }))).status).toBe(409);
+  });
+
+  it('a cookie from before a reset or a change is answered 401 "Please sign in again." and cleared; the epoch comes from the cookie, never the body; a cookie with no epoch is refused [kills: a stale cookie that still opens the card; an epoch from the request]', async () => {
+    d.loadMemberCard.mockRejectedValue(new RefusalError('loyalty: stale session, sign in again', S.SIGN_IN_AGAIN));
+    const stale = await handleMemberCard(req('card', undefined, { method: 'GET', cookie: memberCookie(MEMBER, '1797000000000000') }));
+    expect(stale.status).toBe(401);
+    expect(await stale.json()).toEqual({ ok: false, error: 'Please sign in again.' });
+    expect(stale.headers.getSetCookie().join(';')).toMatch(/diner_member=;.*Max-Age=0/);
+    expect(d.loadMemberCard.mock.calls[0]![1]).toEqual({ orgId: ORG, memberId: MEMBER, epoch: '1797000000000000' });
+    d.cancelRedemptionCode.mockRejectedValue(new RefusalError('loyalty: stale session, sign in again', S.SIGN_IN_AGAIN));
+    expect((await handleMemberCodeCancel(req('code/cancel', { redemptionId: REWARD, epoch: EPOCH }, { cookie: memberCookie(MEMBER, '1797000000000000') }))).status).toBe(401);
+    expect(d.cancelRedemptionCode.mock.calls[0]![1]).toMatchObject({ epoch: '1797000000000000' });
+    // an old-format cookie (id and expiry only, no epoch) is no longer a member pass
+    const body = Buffer.from(JSON.stringify({ memberId: MEMBER, exp: NOW() + 3600 }), 'utf8').toString('base64url');
+    const sig = memberCookie().split('.')[1]!;
+    expect(readMemberPass(new Request('http://x.test', { headers: { cookie: `diner_member=${body}.${sig}` } }), SECRET, NOW())).toBeNull();
+    const noEpoch = await handleMemberCard(req('card', undefined, { method: 'GET', cookie: `diner_member=${body}.${sig}` }));
+    expect(noEpoch.status).toBe(401);
   });
 });

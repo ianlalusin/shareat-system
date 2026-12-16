@@ -36,6 +36,8 @@ export const LOYALTY_SENTENCES = {
   ADJUST_ZERO: 'Enter a number of points, more or less than zero.',
   ADJUST_HELD: (held: number) => `That would leave fewer points than the ${held} held for codes now.`,
   MUST_CHANGE: 'Set a new password first.',
+  SIGN_IN_AGAIN: 'Please sign in again.',
+  CURRENT_WRONG: 'That is not your current password. Type the temporary password a manager gave you.',
   NOTHING_TO_CHANGE: 'Your password is already set. If you forgot it, ask a manager to reset it.',
   SAME_PASSWORD: 'Choose a different password from the temporary one.',
   DELETE_ON_BILL: 'This member has a code on an open bill. Finish or void that bill first.',

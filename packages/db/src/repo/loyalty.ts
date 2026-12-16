@@ -88,45 +88,70 @@ export async function findMemberByPhone(tx: Tx, orgId: string, phone: string, lo
   return r ? memberOf(r) : undefined;
 }
 
-/** True when ANY person (a member, staff, anyone) already holds this phone identity: the identity is unique across the system. */
-export async function phoneIdentityTaken(tx: Tx, phone: string): Promise<boolean> {
-  const rows = rowsOf(await tx.execute(sql`select 1 from person_identities where kind = 'phone' and lower(btrim(value)) = lower(btrim(${phone})) limit 1`));
-  return rows.length > 0;
-}
-
 export async function getMember(tx: Tx, orgId: string, id: string, lock = false): Promise<MemberRow | undefined> {
   const [r] = rowsOf(await tx.execute(sql`${MEMBER_SELECT} where m.org_id = ${orgId} and m.id = ${id} ${lock ? sql`for update of m` : sql``}`));
   return r ? memberOf(r) : undefined;
 }
 
-/** The person behind a member: name only (the diner role may write and read back exactly org + name + id on `persons`, migration 0336). Kind and status take their column defaults. */
-export async function insertMemberPerson(tx: Tx, orgId: string, displayName: string): Promise<string> {
-  const [r] = rowsOf(await tx.execute(sql`insert into persons (org_id, display_name) values (${orgId}, ${displayName}) returning id`));
-  return String(r!.id);
+// ---------------------------------------------------------------------------------------------------------------------
+// The diner's sign-up / sign-in, through the five SECURITY DEFINER functions of migration 0336 (the role itself can neither read a member it is not yet
+// signed in as nor insert one). Each refuses unless the route set the sign-in mode; each works in the caller's own organisation only.
+// ---------------------------------------------------------------------------------------------------------------------
+export interface SignInLookup {
+  readonly memberId: string;
+  readonly personId: string;
+  readonly displayName: string;
+  readonly status: 'active' | 'deleted';
+  readonly source: LoyaltyMemberSource;
+  readonly consented: boolean;
+  readonly hasLogin: boolean;
+  /** Null for a deleted member or one with no sign-in. */
+  readonly passwordHash: string | null;
+  readonly mustChange: boolean;
+  /** The password epoch (microseconds as text) the member's cookie must carry. */
+  readonly epoch: string | null;
 }
 
-export async function insertPhoneIdentity(tx: Tx, personId: string, phone: string): Promise<void> {
-  await tx.execute(sql`insert into person_identities (person_id, kind, value, is_verified) values (${personId}, 'phone', ${phone}, false)`);
+/** The member holding this normalised phone, with only what sign-in / sign-up needs. `lock` takes the row lock (sign-up). */
+export async function dinerSignInLookup(tx: Tx, phone: string, lock = false): Promise<SignInLookup | undefined> {
+  const [r] = rowsOf(await tx.execute(sql`select * from loyalty_diner_signin_lookup(${phone}, ${lock})`));
+  return r
+    ? { memberId: String(r.o_member_id), personId: String(r.o_person_id), displayName: String(r.o_display_name), status: r.o_status as SignInLookup['status'], source: r.o_source as LoyaltyMemberSource,
+        consented: r.o_consented === true, hasLogin: r.o_has_login === true, passwordHash: sn(r.o_password_hash), mustChange: r.o_must_change === true, epoch: sn(r.o_epoch) }
+    : undefined;
 }
 
-export async function insertMember(
+/** True when ANY person (a member, staff, anyone) already holds this phone identity: the identity is unique across the system. */
+export async function dinerPhoneTaken(tx: Tx, phone: string): Promise<boolean> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_phone_taken(${phone}) as taken`));
+  return r?.taken === true;
+}
+
+/** Person + phone identity + member + first login in one step; returns the member and its password epoch. */
+export async function dinerSignUp(
   tx: Tx,
-  o: { orgId: string; personId: string; displayName: string; email: string | null; address: string | null; birthday: string | null; consentedAt: Date | null; consentVersion: string | null; source: LoyaltyMemberSource },
-): Promise<string> {
+  o: { name: string; phone: string; email: string | null; address: string | null; birthday: string | null; consentVersion: string; passwordHash: string },
+): Promise<{ memberId: string; epoch: string }> {
   const [r] = rowsOf(
-    await tx.execute(sql`insert into loyalty_members (org_id, person_id, display_name, email, address, birthday, consented_at, consent_version, source)
-      values (${o.orgId}, ${o.personId}, ${o.displayName}, ${o.email}, ${o.address}, ${o.birthday}, ${o.consentedAt?.toISOString() ?? null}::timestamptz, ${o.consentVersion}, ${o.source}) returning id`),
+    await tx.execute(sql`select * from loyalty_diner_sign_up(${o.name}, ${o.phone}, ${o.email}, ${o.address}, ${o.birthday}::date, ${o.consentVersion}, ${o.passwordHash})`),
   );
-  return String(r!.id);
+  return { memberId: String(r!.o_member_id), epoch: String(r!.o_epoch) };
+}
+
+/** A parked v1 member with no sign-in yet gets its first one (the legacy claim). Returns the password epoch. */
+export async function dinerClaim(tx: Tx, memberId: string, passwordHash: string, consentVersion: string): Promise<string> {
+  const [r] = rowsOf(await tx.execute(sql`select loyalty_diner_claim(${memberId}::uuid, ${passwordHash}, ${consentVersion}) as epoch`));
+  return String(r!.epoch);
+}
+
+/** A successful sign-in resets the 3-year clock (the diner cannot update a member it is not yet signed in as, so this is a function). */
+export async function dinerSignInOk(tx: Tx, memberId: string): Promise<void> {
+  await tx.execute(sql`select loyalty_diner_sign_in_ok(${memberId}::uuid)`);
 }
 
 /** Any earn, spend, sign-in or visit resets the 3-year clock. */
 export async function touchActivity(tx: Tx, orgId: string, memberId: string): Promise<void> {
   await tx.execute(sql`update loyalty_members set last_activity_at = now() where org_id = ${orgId} and id = ${memberId}`);
-}
-
-export async function setConsent(tx: Tx, orgId: string, memberId: string, version: string): Promise<void> {
-  await tx.execute(sql`update loyalty_members set consented_at = now(), consent_version = ${version} where org_id = ${orgId} and id = ${memberId}`);
 }
 
 /** Deleting a member erases the profile and the phone (the identity row), keeps the shell so audit rows still resolve. The caller removes the ledger-side links first. */
@@ -197,17 +222,29 @@ export interface LoginRow {
   readonly passwordHash: string | null;
   readonly v1BcryptHash: string | null;
   readonly mustChange: boolean;
+  /** The password epoch: when the secret was last set (microseconds as text). A cookie from before it is refused. */
+  readonly epoch: string;
 }
 
 export async function getLogin(tx: Tx, orgId: string, memberId: string): Promise<LoginRow | undefined> {
-  const [r] = rowsOf(await tx.execute(sql`select member_id, password_hash, v1_bcrypt_hash, must_change from loyalty_member_logins where org_id = ${orgId} and member_id = ${memberId}`));
-  return r ? { memberId: String(r.member_id), passwordHash: sn(r.password_hash), v1BcryptHash: sn(r.v1_bcrypt_hash), mustChange: r.must_change === true } : undefined;
+  const [r] = rowsOf(await tx.execute(sql`select member_id, password_hash, v1_bcrypt_hash, must_change, ((extract(epoch from set_at) * 1000000)::bigint)::text as epoch from loyalty_member_logins where org_id = ${orgId} and member_id = ${memberId}`));
+  return r ? { memberId: String(r.member_id), passwordHash: sn(r.password_hash), v1BcryptHash: sn(r.v1_bcrypt_hash), mustChange: r.must_change === true, epoch: String(r.epoch) } : undefined;
 }
 
 export async function saveLogin(tx: Tx, o: { orgId: string; memberId: string; passwordHash: string; mustChange: boolean }): Promise<void> {
   await tx.execute(sql`insert into loyalty_member_logins (member_id, org_id, password_hash, v1_bcrypt_hash, must_change, set_at)
     values (${o.memberId}, ${o.orgId}, ${o.passwordHash}, null, ${o.mustChange}, now())
     on conflict (member_id) do update set password_hash = excluded.password_hash, v1_bcrypt_hash = null, must_change = excluded.must_change, set_at = now()`);
+}
+
+/** The signed-in member's own password change: a plain UPDATE (the diner role has no INSERT on logins) that also starts a new password epoch. Returns the new epoch. */
+export async function updateOwnLogin(tx: Tx, o: { orgId: string; memberId: string; passwordHash: string; mustChange: boolean }): Promise<string> {
+  const [r] = rowsOf(
+    await tx.execute(sql`update loyalty_member_logins set password_hash = ${o.passwordHash}, v1_bcrypt_hash = null, must_change = ${o.mustChange}, set_at = now()
+      where org_id = ${o.orgId} and member_id = ${o.memberId} returning ((extract(epoch from set_at) * 1000000)::bigint)::text as epoch`),
+  );
+  if (!r) throw new Error('updateOwnLogin: no login row');
+  return String(r.epoch);
 }
 
 export async function deleteLogin(tx: Tx, orgId: string, memberId: string): Promise<void> {

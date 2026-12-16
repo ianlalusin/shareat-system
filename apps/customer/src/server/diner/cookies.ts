@@ -67,7 +67,7 @@ export function readSessionPass(req: Request, secret: string, nowSeconds: number
 }
 
 /**
- * T-734 S3 - the signed-in MEMBER's cookie `diner_member`: the member id and an expiry, signed with the same secret under its own label (a table pass can never be read as a member
+ * T-734 S3 - the signed-in MEMBER's cookie `diner_member`: the member id, the password epoch and an expiry, signed with the same secret under its own label (a table pass can never be read as a member
  * pass or the reverse). HttpOnly, Secure, SameSite=Lax, scoped to /api/diner. It only says who the phone claims to be: every member call still reads the member from the database
  * (a deleted member's cookie stops working at once) and every write is limited to that member's rows by the database role.
  */
@@ -76,15 +76,17 @@ export const MEMBER_COOKIE_MAX_SECONDS = 30 * 24 * 3600;
 
 export interface MemberPass {
   readonly memberId: string;
+  /** The password epoch the cookie was issued under (loyalty_member_logins.set_at, microseconds as text). A manager reset or the member's own change starts a new one, which makes this cookie stale. */
+  readonly epoch: string;
   /** Epoch seconds. */
   readonly exp: number;
 }
 
 const signMember = (secret: string, body: string): string => createHmac('sha256', secret).update(`diner-member:${body}`).digest('base64url');
 
-export function memberSetCookie(memberId: string, secret: string, nowSeconds: number): string {
+export function memberSetCookie(memberId: string, epoch: string, secret: string, nowSeconds: number): string {
   const exp = nowSeconds + MEMBER_COOKIE_MAX_SECONDS;
-  const body = Buffer.from(JSON.stringify({ memberId, exp }), 'utf8').toString('base64url');
+  const body = Buffer.from(JSON.stringify({ memberId, epoch, exp }), 'utf8').toString('base64url');
   return `${MEMBER_COOKIE}=${body}.${signMember(secret, body)}; Max-Age=${MEMBER_COOKIE_MAX_SECONDS}; Path=/api/diner; HttpOnly; Secure; SameSite=Lax`;
 }
 
@@ -101,8 +103,8 @@ export function readMemberPass(req: Request, secret: string, nowSeconds: number)
   if (given.length !== want.length || !timingSafeEqual(given, want)) return null;
   try {
     const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as Record<string, unknown>;
-    if (typeof p.memberId !== 'string' || typeof p.exp !== 'number' || p.exp <= nowSeconds) return null;
-    return { memberId: p.memberId, exp: p.exp };
+    if (typeof p.memberId !== 'string' || typeof p.epoch !== 'string' || !/^\d{1,20}$/.test(p.epoch) || typeof p.exp !== 'number' || p.exp <= nowSeconds) return null;
+    return { memberId: p.memberId, epoch: p.epoch, exp: p.exp };
   } catch {
     return null;
   }

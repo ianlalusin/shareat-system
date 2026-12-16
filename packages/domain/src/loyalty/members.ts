@@ -55,7 +55,7 @@ export interface SignUpInput {
   readonly consentVersion: string;
 }
 
-export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): Promise<{ memberId: string; claimed: boolean }> {
+export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): Promise<{ memberId: string; claimed: boolean; epoch: string }> {
   const phone = normalizePhone(input.phone);
   if (!phone) throw refuse('loyalty: bad phone', S.PHONE_BAD);
   const name = typeof input.name === 'string' ? input.name.trim() : '';
@@ -78,32 +78,23 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   const hash = await hashPin(pw);
 
   await loyaltyRepo.lockPhone(tx, who.orgId, phone);
-  const existing = await loyaltyRepo.findMemberByPhone(tx, who.orgId, phone, true);
+  // The role reads and writes nothing of a member it is not signed in as: the lookup and the creation are the SECURITY DEFINER functions of migration 0336.
+  const existing = await loyaltyRepo.dinerSignInLookup(tx, phone, true);
   if (existing) {
     // A parked v1 record with no sign-in yet is CLAIMED by signing up on the same phone (v1's legacy claim); a member that can already sign in is not.
-    const login = await loyaltyRepo.getLogin(tx, who.orgId, existing.id);
-    if (existing.source !== 'v1_legacy_unclaimed' || login) throw refuse('loyalty: phone already a member', S.PHONE_TAKEN);
-    await loyaltyRepo.saveLogin(tx, { orgId: who.orgId, memberId: existing.id, passwordHash: hash, mustChange: false });
-    await loyaltyRepo.setConsent(tx, who.orgId, existing.id, input.consentVersion.trim());
-    await loyaltyRepo.touchActivity(tx, who.orgId, existing.id);
-    await auditLogRepo.append(tx, who.orgId, { actorPersonId: existing.personId,
- action: 'loyalty.member_signed_up',
- storeId: null, entityId: existing.id, before: null, after: { claimed: true }, source: 'customer' });
-    return { memberId: existing.id, claimed: true };
+    if (existing.source !== 'v1_legacy_unclaimed' || existing.hasLogin) throw refuse('loyalty: phone already a member', S.PHONE_TAKEN);
+    const epoch = await loyaltyRepo.dinerClaim(tx, existing.memberId, hash, input.consentVersion.trim());
+    // No actor: the diner role may only write an audit row with no actor or its own member's person, and a person it is not yet signed in as is neither.
+    await auditLogRepo.appendSystem(tx, who.orgId, { action: 'loyalty.member_signed_up', storeId: null, entityId: existing.memberId, before: null, after: { claimed: true }, source: 'customer' });
+    return { memberId: existing.memberId, claimed: true, epoch };
   }
-  if (await loyaltyRepo.phoneIdentityTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
+  if (await loyaltyRepo.dinerPhoneTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
 
-  const personId = await loyaltyRepo.insertMemberPerson(tx, who.orgId, name);
-  await loyaltyRepo.insertPhoneIdentity(tx, personId, phone);
-  const memberId = await loyaltyRepo.insertMember(tx, {
-    orgId: who.orgId, personId, displayName: name, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday,
-    consentedAt: new Date(), consentVersion: input.consentVersion.trim(), source: 'app',
+  const made = await loyaltyRepo.dinerSignUp(tx, {
+    name, phone, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday, consentVersion: input.consentVersion.trim(), passwordHash: hash,
   });
-  await loyaltyRepo.saveLogin(tx, { orgId: who.orgId, memberId, passwordHash: hash, mustChange: false });
-  await auditLogRepo.append(tx, who.orgId, { actorPersonId: personId,
- action: 'loyalty.member_signed_up',
- storeId: null, entityId: memberId, before: null, after: { claimed: false, source: 'app' }, source: 'customer' });
-  return { memberId, claimed: false };
+  await auditLogRepo.appendSystem(tx, who.orgId, { action: 'loyalty.member_signed_up', storeId: null, entityId: made.memberId, before: null, after: { claimed: false, source: 'app' }, source: 'customer' });
+  return { memberId: made.memberId, claimed: false, epoch: made.epoch };
 }
 
 export interface SignedIn {
@@ -113,6 +104,8 @@ export interface SignedIn {
   readonly mustChange: boolean;
   /** No consent on file (a replayed v1 member): the app asks again at first sign-in. */
   readonly needsConsent: boolean;
+  /** The password epoch for the member's cookie: a reset or a change makes every older cookie stale. */
+  readonly epoch: string;
 }
 
 /** A hash of nothing in particular, verified when the phone is unknown so a wrong phone and a wrong password take the same time. */
@@ -141,43 +134,56 @@ export async function signInMember(tx: Tx, who: WhoDiner, input: { phone: string
   if (waitSeconds > 0) throw refuse('loyalty: sign-in paused', S.PAUSED(Math.max(1, Math.ceil(waitSeconds / 60))));
 
   const pw = typeof input.password === 'string' ? input.password.slice(0, PASSWORD_MAX) : '';
-  const member = phone ? await loyaltyRepo.findMemberByPhone(tx, who.orgId, phone) : undefined;
-  const login = member && member.status === 'active' ? await loyaltyRepo.getLogin(tx, who.orgId, member.id) : undefined;
-  const verified = await verifyPin(pw, login?.passwordHash ?? DUMMY_HASH);
-  if (!verified || !member || !login?.passwordHash) {
+  const member = phone ? await loyaltyRepo.dinerSignInLookup(tx, phone) : undefined;
+  const hash = member && member.status === 'active' ? member.passwordHash : null;
+  const verified = await verifyPin(pw, hash ?? DUMMY_HASH);
+  if (!verified || !member || !hash || member.epoch === null) {
     const rule = { max: rules.loginMaxTries, windowSeconds: rules.loginWindowMinutes * 60, pauseSeconds: rules.loginPauseMinutes * 60 };
     await loyaltyRepo.recordMiss(tx, who.orgId, 'phone', phoneKey, rule);
     await loyaltyRepo.recordMiss(tx, who.orgId, 'ip', who.ipHash, rule);
     return { ok: false, sentence: S.WRONG };
   }
   await loyaltyRepo.clearAttempts(tx, who.orgId, 'phone', phoneKey);
-  await loyaltyRepo.touchActivity(tx, who.orgId, member.id);
-  return { ok: true, memberId: member.id, name: member.displayName, mustChange: login.mustChange, needsConsent: member.consentedAt === null };
-}
-
-/** A member signed in with a manager's temporary password may do nothing but set their own: the card, the table link and the codes all refuse until they have. */
-export async function requirePasswordSet(tx: Tx, who: { orgId: string; memberId: string }): Promise<void> {
-  const login = await loyaltyRepo.getLogin(tx, who.orgId, who.memberId);
-  if (login?.mustChange) throw refuse('loyalty: set a new password first', S.MUST_CHANGE);
+  await loyaltyRepo.dinerSignInOk(tx, member.memberId);
+  return { ok: true, memberId: member.memberId, name: member.displayName, mustChange: member.mustChange, needsConsent: !member.consented, epoch: member.epoch };
 }
 
 /**
- * The member chooses their own password after a manager's reset. Only valid while the login is on a temporary password (`mustChange`); it clears the flag and the temporary password
- * stops working. The caller has authenticated the member (the signed cookie from the sign-in that used the temporary password). Audited without any password.
+ * The member's cookie still matches the sign-in secret: it carries the password epoch it was issued under, and a manager's reset or the member's own change starts a new one, so a
+ * cookie from before is refused ("Please sign in again."). A deleted member (no login any more) is refused the same way. Returns the login row.
  */
-export async function changeMemberPassword(tx: Tx, who: { orgId: string; memberId: string }, input: { newPassword: string }): Promise<void> {
+export async function requireCurrentSession(tx: Tx, who: { orgId: string; memberId: string; epoch: string }): Promise<loyaltyRepo.LoginRow> {
+  const login = await loyaltyRepo.getLogin(tx, who.orgId, who.memberId);
+  if (!login || login.epoch !== who.epoch) throw refuse('loyalty: stale session, sign in again', S.SIGN_IN_AGAIN);
+  return login;
+}
+
+/** A member signed in with a manager's temporary password may do nothing but set their own: the card, the table link and the codes all refuse until they have. */
+export async function requirePasswordSet(tx: Tx, who: { orgId: string; memberId: string; epoch: string }): Promise<void> {
+  const login = await requireCurrentSession(tx, who);
+  if (login.mustChange) throw refuse('loyalty: set a new password first', S.MUST_CHANGE);
+}
+
+/**
+ * The member chooses their own password after a manager's reset. Only valid while the login is on a temporary password (`mustChange`), and only with that temporary password typed again
+ * (a stolen cookie alone cannot take the card over); it clears the flag, starts a new password epoch (every older cookie stops working) and the temporary password stops working. The
+ * caller has authenticated the member (the signed cookie from the sign-in that used the temporary password). Returns the new epoch for the member's fresh cookie. Audited without any password.
+ */
+export async function changeMemberPassword(tx: Tx, who: { orgId: string; memberId: string; epoch: string }, input: { currentPassword: string; newPassword: string }): Promise<{ epoch: string }> {
   const pw = password(input.newPassword);
+  const login = await requireCurrentSession(tx, who);
   const m = await loyaltyRepo.getMember(tx, who.orgId, who.memberId, true);
   if (!m || m.status !== 'active') throw refuse('loyalty: change password for a missing member', S.NO_MEMBER);
-  const login = await loyaltyRepo.getLogin(tx, who.orgId, m.id);
-  if (!login) throw refuse('loyalty: change password for a member with no login', S.NO_MEMBER);
   if (!login.mustChange) throw refuse('loyalty: no password change pending', S.NOTHING_TO_CHANGE);
-  if (login.passwordHash && (await verifyPin(pw, login.passwordHash))) throw refuse('loyalty: same as the temporary password', S.SAME_PASSWORD);
-  await loyaltyRepo.saveLogin(tx, { orgId: who.orgId, memberId: m.id, passwordHash: await hashPin(pw), mustChange: false });
+  const current = typeof input.currentPassword === 'string' ? input.currentPassword.slice(0, PASSWORD_MAX) : '';
+  if (!login.passwordHash || !(await verifyPin(current, login.passwordHash))) throw refuse('loyalty: wrong current password', S.CURRENT_WRONG);
+  if (await verifyPin(pw, login.passwordHash)) throw refuse('loyalty: same as the temporary password', S.SAME_PASSWORD);
+  const epoch = await loyaltyRepo.updateOwnLogin(tx, { orgId: who.orgId, memberId: m.id, passwordHash: await hashPin(pw), mustChange: false });
   await loyaltyRepo.touchActivity(tx, who.orgId, m.id);
   await auditLogRepo.append(tx, who.orgId, { actorPersonId: m.personId,
  action: 'loyalty.member_password_changed',
  storeId: null, entityId: m.id, before: { mustChange: true }, after: { mustChange: false }, source: 'customer' });
+  return { epoch };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

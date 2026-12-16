@@ -12,7 +12,7 @@ import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { cleanLoyaltyCode, LOYALTY_CODE_SHAPE, maskPhone, newLoyaltyCode, normalizePhone, rewardDiscountCentavos, VOUCHER_CODE_SHAPE_LIKE } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
-import { requirePasswordSet } from './members';
+import { requireCurrentSession, requirePasswordSet } from './members';
 import { loyaltyOnAtStore, readLoyaltyRules } from './rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -90,7 +90,7 @@ export async function linkCardByCashier(tx: Tx, actor: Actor, input: { storeId: 
  * The diner links THEIR OWN card to the table they joined. The caller (the diner route) has already proved the phone joined this table session and is signed in as `memberId`
  * (`checkDinerParticipant` + the member cookie); this function trusts neither id beyond that and still checks the table is open at that store.
  */
-export async function linkCardByDiner(tx: Tx, who: { orgId: string; memberId: string }, input: { storeId: string; sessionId: string }): Promise<void> {
+export async function linkCardByDiner(tx: Tx, who: { orgId: string; memberId: string; epoch: string }, input: { storeId: string; sessionId: string }): Promise<void> {
   await requirePasswordSet(tx, who);
   const m = await loyaltyRepo.getMember(tx, who.orgId, who.memberId);
   await link(tx, who.orgId, { storeId: id(input.storeId, 'The store'), sessionId: id(input.sessionId, 'The table'), memberId: id(who.memberId, 'The member'), linkedBy: 'diner', person: null, auditActor: m?.personId ?? who.memberId });
@@ -113,7 +113,7 @@ export interface CreatedCode {
  * cashier added cannot spend); the reward active and offered at the store; the per-visit limit and the store cap not reached; balance - held at least the cost. The code lasts
  * `loyalty.code_minutes`. The caller has authenticated the member.
  */
-export async function createRedemptionCode(tx: Tx, who: { orgId: string; memberId: string }, input: { storeId: string; sessionId: string; rewardId: string }): Promise<CreatedCode> {
+export async function createRedemptionCode(tx: Tx, who: { orgId: string; memberId: string; epoch: string }, input: { storeId: string; sessionId: string; rewardId: string }): Promise<CreatedCode> {
   const storeId = id(input.storeId, 'The store');
   const sessionId = id(input.sessionId, 'The table');
   const rewardId = id(input.rewardId, 'The reward');
@@ -155,7 +155,8 @@ export async function createRedemptionCode(tx: Tx, who: { orgId: string; memberI
 }
 
 /** The member cancels their own held code ("Cancel code"); the held points are free again at once. */
-export async function cancelRedemptionCode(tx: Tx, who: { orgId: string; memberId: string }, input: { redemptionId: string }): Promise<void> {
+export async function cancelRedemptionCode(tx: Tx, who: { orgId: string; memberId: string; epoch: string }, input: { redemptionId: string }): Promise<void> {
+  await requireCurrentSession(tx, who);
   const r = await loyaltyRepo.getRedemption(tx, who.orgId, id(input.redemptionId, 'The code'), true);
   if (!r || r.memberId !== who.memberId) throw refuse('loyalty: cancel a code that is not theirs', S.UNKNOWN);
   if (r.status === 'applied') throw refuse('loyalty: cancel an applied code', S.USED);
