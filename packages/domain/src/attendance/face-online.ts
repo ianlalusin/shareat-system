@@ -45,6 +45,7 @@ export async function recordOnlineFacePunch(
   if (report.alreadyProcessed === 1) return { ok: true, verdict: null };
   const refused = report.refused[id];
   if (refused !== undefined) return { ok: false, kind: 'wrong_passcode', message: CLOCK_PASSCODE_REFUSED };
+  if (report.transient[id] !== undefined) return { ok: false, kind: 'rejected', message: 'The server was busy and did not record this clock-in. Try again in a moment.' };
   if (report.deferred[id] !== undefined) return { ok: false, kind: 'paused', message: CLOCK_PASSCODE_PAUSED };
   return { ok: false, kind: 'rejected', message: 'This clock-in could not be recorded. Ask your manager.' };
 }

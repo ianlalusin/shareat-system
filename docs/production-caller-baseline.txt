@@ -55,6 +55,7 @@ isHeaderCode
 isStartDecisionMaterial
 jobResult
 listAdjustments
+listApPaymentsPage
 listAvailableCommissaries
 listCategoryLives
 listLiveForStore

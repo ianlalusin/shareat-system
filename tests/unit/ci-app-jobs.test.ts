@@ -83,8 +83,9 @@ describe('T-417 ERP CI is untouched (case 13)', () => {
     return out.join('\n');
   };
 
-  it('deploy.yml minus the customer lobby blocks is byte-identical to 9c1704b. Mutant: any ERP step edit', () => {
-    expect(sha(stripBlocks(readLf(wf('deploy.yml'))))).toBe('13612895e9ee2e0e61e6df03a0edbf150c8cad0d88112c5fd411fa12977cd505');
+  // Pin re-baselined deliberately: T-663 S-12, PR #541 (AUDIT approved) - the health step now prints the last status and body on failure.
+  it('deploy.yml minus the customer lobby blocks is byte-identical to the pinned text (9c1704b + T-663 S-12). Mutant: any ERP step edit', () => {
+    expect(sha(stripBlocks(readLf(wf('deploy.yml'))))).toBe('ab36b08e00312d9f6b66ca0f6bd58c9975cda30b0f7acd1ff80f2c815bdd69ae');
   });
 
   it('a customer lobby failure can never block the ERP deploy. Mutant: fatal customer build or restart, or the success marker dropped', () => {

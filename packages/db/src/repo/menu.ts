@@ -942,18 +942,25 @@ export interface SimilarMenuItem {
  * The duplicate check (R14c), deterministic: a normalised exact name (case and whitespace) first, then `pg_trgm` similarity at
  * or above 0.4. Active and retired items both count (a retired one is still the thing being asked for). Best match first.
  */
-export async function similarMenuItems(tx: Tx, orgId: string, name: string, limit = 5): Promise<SimilarMenuItem[]> {
-  const rows = (await tx.execute(sql`
+export function similarMenuItemsSql(orgId: string, name: string, limit = 5) {
+  return sql`
     select id, name, item_type,
            case when regexp_replace(lower(trim(name)), '[[:space:]]+', ' ', 'g') = regexp_replace(lower(trim(${name}::text)), '[[:space:]]+', ' ', 'g')
                 then 1.0 else similarity(lower(name), lower(${name}::text)) end as score
       from menu_items
      where org_id = ${orgId}
-       and (regexp_replace(lower(trim(name)), '[[:space:]]+', ' ', 'g') = regexp_replace(lower(trim(${name}::text)), '[[:space:]]+', ' ', 'g')
-            or similarity(lower(name), lower(${name}::text)) >= 0.4)
+       -- T-737: the % operator (menu_items_name_trgm_idx, default threshold 0.3) is the index-served test; 0.4 is then an exact recheck of those rows.
+       -- A name that equals another after trim/case/space folding has the same trigrams, so it scores 1.0 and is found here too
+       -- (shortcut: a name with no letter or digit has no trigrams and is not matched; upgrade if such names are ever allowed).
+       and lower(name) % lower(${name}::text)
+       and similarity(lower(name), lower(${name}::text)) >= 0.4
      order by score desc, name
      limit ${limit}
-  `)) as unknown as Raw[];
+  `;
+}
+
+export async function similarMenuItems(tx: Tx, orgId: string, name: string, limit = 5): Promise<SimilarMenuItem[]> {
+  const rows = (await tx.execute(similarMenuItemsSql(orgId, name, limit))) as unknown as Raw[];
   return rows.map((r) => ({ id: String(r.id), name: String(r.name), itemType: r.item_type as MenuItemType, similarity: Number(r.score) }));
 }
 

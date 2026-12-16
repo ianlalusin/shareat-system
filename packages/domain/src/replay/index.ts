@@ -16,3 +16,5 @@ export { preparePhoto, shrinkJpegToFit, type V1PhotoReader, type V1PhotoRead, ty
 export { loadPreflight, type ReplayPreflightItem } from './preflight';
 export { LOYALTY_KINDS, loyaltyRewardKind, loyaltyMemberKind, loyaltyLedgerKind, loyaltyRedemptionKind, loyaltyLogKind } from './loyalty';
 export { LOYALTY_REPLAY_KINDS, parseReward, parseMember, parseLedgerEntry, parseRedemption, parseLog, derivedUuid } from './loyalty-v1';
+export { checkV1Drift, compareDrift, readDriftRules, loadDrift, countOpenDrift, dismissDrift, DRIFT_TAIL_DAYS, DRIFT_AGREE_AGAIN, type DriftDeps, type DriftInput, type DriftReport } from './drift';
+export { v1DriftSweep, type V1DriftSweepResult } from './v1-drift-job';

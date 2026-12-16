@@ -5,10 +5,11 @@
  * SQL in `scripts/dev-seed.ts:102` — `createEmployment` (T-154) requires an existing `personId`,
  * so a real onboarding screen could not work without this closing first (docs/tasks/202-*.md).
  */
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { persons, type AccountStatus } from '../../schema/persons';
 import { personGrants, personRoles, personStoreScope } from '../../schema/access';
+import { searchCondition } from './list-search';
 
 export interface PersonRow {
   id: string;
@@ -101,11 +102,6 @@ export async function setPersonName(tx: Tx, orgId: string, id: string, name: Per
   return displayName;
 }
 
-/** Escapes `%`, `_` and the backslash so a typed word is matched literally by ilike. */
-function likeLiteral(s: string): string {
-  return s.replace(/[%_\\]/g, (c) => `\\${c}`);
-}
-
 /**
  * T-438 N4: every person of kind `person` in the org. The domain keys them (`nameKey`: NFC/NFD-folded accents, hyphens as spaces,
  * order-free) and decides - SQL cannot fold accents without an extension, and a narrowing cap could silently drop the match, so
@@ -189,14 +185,18 @@ export async function getPersonById(tx: Tx, orgId: string, id: string): Promise<
 }
 
 /**
- * `ilike` on every word of the query against the name and its parts (T-438 N7), org-scoped, ordered by name, default limit 20. Exists so the
+ * Every word of the query against the display name and its parts, case-insensitive (T-438 N7, T-737 S2), org-scoped, ordered by name, default limit 20. Exists so the
  * hire flow can find "the same Maria who already works Lipa" rather than minting a duplicate
  * person — T-154 invariant 8 (one person, two stores, two employments) only works if the UI ever
  * offers the existing person back.
  */
-function queryWords(q: string): string[] {
-  const words = q.split(/\s+/).filter((w) => w.length > 0);
-  return words.length === 0 ? [''] : words; // an empty query matches everyone, as before
+/** The WHERE of the hire search (also what the EXPLAIN test plans). A blank query matches every person of the org. */
+export function personsSearchWhere(orgId: string, query: string) {
+  // T-737 S2: every word must be inside the display name OR the name parts "last first middle", in any order. The two expressions are exactly the ones
+  // persons_display_name_trgm_idx and persons_full_name_trgm_idx (0340) are built on.
+  const search = searchCondition(query, [sql`lower(${persons.displayName})`, sql`lower(coalesce(${persons.lastName}, '') || ' ' || coalesce(${persons.firstName}, '') || ' ' || coalesce(${persons.middleName}, ''))`]);
+  // ⛔ T-304 — a terminal is not a candidate for "the same Maria who already works Lipa".
+  return and(eq(persons.orgId, orgId), eq(persons.kind, 'person'), search);
 }
 
 export async function searchPersons(
@@ -218,22 +218,7 @@ export async function searchPersons(
       kind: persons.kind,
     })
     .from(persons)
-    // ⛔ T-304 — a terminal is not a candidate for "the same Maria who already works Lipa".
-    .where(
-      and(
-        eq(persons.orgId, input.orgId),
-        eq(persons.kind, 'person'),
-        // T-438 N7: every word must match at least one of display_name / last / first / middle, in any order.
-        ...queryWords(input.query).map((w) =>
-          or(
-            ilike(persons.displayName, `%${likeLiteral(w)}%`),
-            ilike(persons.lastName, `%${likeLiteral(w)}%`),
-            ilike(persons.firstName, `%${likeLiteral(w)}%`),
-            ilike(persons.middleName, `%${likeLiteral(w)}%`),
-          ),
-        ),
-      ),
-    )
+    .where(personsSearchWhere(input.orgId, input.query))
     .orderBy(asc(persons.displayName))
     .limit(limit);
   return rows;

@@ -8,6 +8,7 @@
  * ⛔ Personal data (bible row 353): no list here reads a note, and the list rows hold `hasProof` only. A certificate's id comes
  * from `loadProofFileId` (the deciding loader) and is opened only by the Lightbox, one audited view per open.
  */
+import { errorFields, logger } from '@shareat/core/logger';
 import {
   isoDateCompare,
   leaveProofFileId,
@@ -66,7 +67,12 @@ export async function loadRequestDetail(actor: Actor, requestId: string): Promis
  * `decideLeaveDocumentRead` only and writes no audit row: the audited event is the Lightbox's GET of `/files/{id}`.
  */
 export function loadProofFileId(actor: Actor, requestId: string): Promise<string | null> {
-  return withOrgPrincipal(actor.orgId, (tx) => leaveProofFileId(tx, actor, { requestId })).catch(() => null);
+  return withOrgPrincipal(actor.orgId, (tx) => leaveProofFileId(tx, actor, { requestId })).catch((err: unknown) => {
+    // T-663 S-08 / S-15: "not allowed" is a normal answer (null); anything else is a fault: logged, then THROWN so the page says it could not check instead of "no certificate".
+    if (err instanceof AuthorizationError) return null;
+    logger.error({ ...errorFields(err), requestId }, 'leave: certificate lookup failed');
+    throw err;
+  });
 }
 
 /** A person's Service Incentive Leave balance for a year, shown to the manager deciding their request. */

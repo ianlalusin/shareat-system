@@ -11,6 +11,8 @@
  * exists to remove (bible §15.4).
  */
 import { sql } from 'drizzle-orm';
+import { errorFields, logger } from '@shareat/core/logger';
+import { isDeterministicDbFault, isTransientDbFault, realReasonOf, sqlStateOf } from '../shared/pg-fault';
 import { attendanceCredentialsRepo, mirrorOutboxRepo, type OutboxRow, type Tx } from '@shareat/db';
 import type { MirrorEntity } from '@shareat/db/schema';
 
@@ -39,6 +41,8 @@ export interface DrainReport {
   published: number;
   skipped: number;
   failed: number;
+  /** T-663 S-05: rows past their attempt cap (not claimed any more, still unpublished). Counted so the job is not green while they sit there. */
+  exhausted: number;
   byEntity: Record<string, number>;
 }
 
@@ -73,7 +77,7 @@ export async function drainOutbox(
 
   const rows = await mirrorOutboxRepo.claimUnpublished(tx, limit);
 
-  const report: DrainReport = { seen: rows.length, published: 0, skipped: 0, failed: 0, byEntity: {} };
+  const report: DrainReport = { seen: rows.length, published: 0, skipped: 0, failed: 0, exhausted: await mirrorOutboxRepo.countExhausted(tx), byEntity: {} };
   if (rows.length === 0) return report;
 
   // ⚠️ Sorted by entity priority, then by id. Ordering by id alone would let a roster row enqueued
@@ -84,30 +88,72 @@ export async function drainOutbox(
 
   for (const row of ordered) {
     try {
+      // T-663 S-05: ONE SAVEPOINT PER ROW. A database error while building the document aborts the transaction, and then the
+      // failure row below could not be written either ("current transaction is aborted"): the row looked untouched, attempts never
+      // rose, and the real reason was lost. The savepoint rolls back on a throw, so the outer transaction is usable for recordFailure.
+      await tx.transaction(async (inner) => {
+        const sp = inner as Tx;
       // ⭐ The source is re-read HERE, at publish time — which is why the outbox carries no payload.
       // A queue that has fallen behind therefore publishes CURRENT truth rather than replaying a
       // stale snapshot. A mirror may be stale; it may not be wrong.
-      const document = await buildDocument(tx, row);
+      const document = await buildDocument(sp, row);
 
       if (!document) {
         // The source row is gone and this was not a delete — nothing to publish and nothing wrong.
-        await mirrorOutboxRepo.markPublished(tx, row.id);
+        await mirrorOutboxRepo.markPublished(sp, row.id);
         report.skipped++;
-        continue;
+        return;
       }
 
       await driver.publish([document]);
-      await mirrorOutboxRepo.markPublished(tx, row.id);
+      await mirrorOutboxRepo.markPublished(sp, row.id);
       report.published++;
       report.byEntity[row.entity] = (report.byEntity[row.entity] ?? 0) + 1;
+      });
     } catch (error) {
       // ⛔ The row stays unpublished and is retried. §5.4 rule 5 — never silently dropped.
-      await mirrorOutboxRepo.recordFailure(tx, row.id, String(error));
-      report.failed++;
+      logger.error({ ...errorFields(error), outboxId: row.id, entity: row.entity }, 'mirror publish failed; row left for retry');
+      // T-663 S-01 / S-05 / C1: a fault that fails the same way every time (Firebase not configured, a bad value) is final at once; a TEMPORARY one (network, UNAVAILABLE, a token fetch) is
+      // recorded but does not count toward the cap, so an outage never strands the queue; anything else gets the capped retries.
+      const final = isDeterministicPublishFault(error);
+      const transient = !final && isTransientPublishFault(error);
+      // A token-fetch failure is almost always a bad or missing key, so the stored reason says where to look.
+      const reason = realReasonOf(error);
+      const hinted = /access token/i.test(reason) ? `${reason.slice(0, 400)} If this keeps happening, check the Firebase service-account key.` : reason;
+      const { attempts } = await mirrorOutboxRepo.recordFailure(tx, row.id, hinted, { final, transient });
+      if (attempts >= mirrorOutboxRepo.MAX_PUBLISH_ATTEMPTS) {
+        // Newly out of attempts: counted ONCE, as exhausted (it was not in the count taken before the loop), not also as a failed row.
+        report.exhausted++;
+        logger.error({ outboxId: row.id, entity: row.entity, attempts, final }, 'mirror publish: row is out of attempts and will not be retried until someone fixes it');
+      } else {
+        report.failed++;
+      }
     }
   }
 
   return report;
+}
+
+/** No retry can help: Firebase is not configured, or the database refused with a SQLSTATE that is not a transient one. */
+export function isDeterministicPublishFault(err: unknown): boolean {
+  if (isDeterministicDbFault(err)) return true;
+  const message = err instanceof Error ? err.message : String(err);
+  return /no firebase service account configured|not configured/i.test(message);
+}
+
+/** A fault that will pass on its own: the database dropped or was busy, or Firestore / the network / the token fetch was briefly unreachable. It never counts toward the attempt cap. */
+const TRANSIENT_PUBLISH_CODES = new Set([4, 8, 10, 14, 'DEADLINE_EXCEEDED', 'RESOURCE_EXHAUSTED', 'ABORTED', 'UNAVAILABLE', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', 'EPIPE', 'app/network-error']);
+const TRANSIENT_PUBLISH_MESSAGE = /UNAVAILABLE|DEADLINE_EXCEEDED|RESOURCE_EXHAUSTED|socket hang up|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|network|timed out|access token/i;
+export function isTransientPublishFault(err: unknown): boolean {
+  if (isTransientDbFault(err)) return true;
+  let current: unknown = err;
+  for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth++) {
+    const { code, message } = current as { code?: unknown; message?: unknown };
+    if ((typeof code === 'string' || typeof code === 'number') && TRANSIENT_PUBLISH_CODES.has(code)) return true;
+    if (typeof message === 'string' && TRANSIENT_PUBLISH_MESSAGE.test(message)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 /** Re-read the source and shape the document. Returns null when there is nothing to say. */

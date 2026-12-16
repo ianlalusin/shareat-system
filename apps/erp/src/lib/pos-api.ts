@@ -9,6 +9,7 @@ import { RefusalError } from '@shareat/db';
 import { readPosTabletToken } from '@/lib/session';
 
 export const POS_UNPAIRED = 'This tablet is not paired. Ask a manager to pair it again.';
+export const POS_NOT_ALLOWED = 'You are not allowed to do that here.';
 const MAX_BODY_BYTES = 512 * 1024;
 
 export function json(status: number, body: Record<string, unknown>, extraHeaders?: Record<string, string>): Response {
@@ -56,7 +57,8 @@ export async function guarded(route: string, run: () => Promise<Response>): Prom
   } catch (err) {
     if (err instanceof BodyTooLarge) return fail(413, 'That request is too large.');
     if (err instanceof RefusalError) return fail(409, err.userMessage);
-    if (err instanceof AuthorizationError && err.userMessage) return fail(403, err.userMessage);
+    // T-663 S-07: an AuthorizationError is a 403 even with no sentence of its own (it used to fall through to a logged 500).
+    if (err instanceof AuthorizationError) return fail(403, err.userMessage ?? POS_NOT_ALLOWED);
     // T-531: a wrong manager PIN, or a PIN the cap has locked out: the sentence is the one approval sentence (never the PIN).
     if (err instanceof AuthenticationError) return fail(401, err.message);
     logger.error({ route, errorName: err instanceof Error ? err.name : typeof err, code: (err as { code?: string } | null)?.code }, 'pos api: unexpected failure');
