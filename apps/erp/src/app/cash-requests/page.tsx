@@ -1,4 +1,8 @@
-import { formatBusinessDayLong } from '@shareat/core/datetime';
+import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, monthRange, readListParams } from '@/lib/list-params';
 import { requirePageAccess } from '@/lib/page-access';
 import { createRequestAction } from './actions';
 import {
@@ -7,6 +11,7 @@ import {
   listActivePersons,
   listRegister,
   listStores,
+  openRegister,
   peso,
   today,
 } from './lib';
@@ -22,6 +27,9 @@ export const dynamic = 'force-dynamic';
 
 interface SearchParams {
   error?: string;
+  from?: string;
+  to?: string;
+  page?: string;
 }
 
 export default async function CashRequestsPage({
@@ -35,11 +43,16 @@ export default async function CashRequestsPage({
 
   // T-577 (DEF-834): only the viewer's stores' requests (undefined = every store, e.g. an admin).
   const storeIds = await cashRequestStoreIds(actor);
-  const [allStores, persons, requests] = await Promise.all([
+  // T-737 S4: the register opens on this month, 50 a page from the database. The figures below come from every OPEN request, whatever its date.
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const [allStores, persons, found, openRequests] = await Promise.all([
     listStores(actor.orgId),
     listActivePersons(actor.orgId),
-    listRegister(actor.orgId, storeIds),
+    listRegister(actor.orgId, storeIds, { page: lp.page, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }),
+    openRegister(actor.orgId, storeIds),
   ]);
+  const requests = found.rows;
   const stores = allStores.filter((s) => !storeIds || storeIds.includes(s.id));
   const storeById = new Map(stores.map((s) => [s.id, s]));
   const personById = new Map(persons.map((p) => [p.id, p]));
@@ -47,9 +60,9 @@ export default async function CashRequestsPage({
   // ⭐ Floats still in someone's hands. This is the number that must not hide behind a filter —
   // an unsettled float is money the business owns and cannot see, and the whole document exists
   // to make it visible.
-  const open = requests.filter((r) => r.status === 'released');
+  const open = openRequests.filter((r) => r.status === 'released');
   const outstanding = open.reduce((sum, r) => sum + Number(r.float.outstanding), 0);
-  const waiting = requests.filter((r) => r.status === 'requested');
+  const waiting = openRequests.filter((r) => r.status === 'requested');
 
   return (
     <Page density="table">
@@ -137,6 +150,10 @@ export default async function CashRequestsPage({
       </div>
 
       {/* ── The register ─────────────────────────────────────────────────────────────── */}
+      <FilterRow>
+        <ListRangeFields from={lp.from} to={lp.to} q="" />
+      </FilterRow>
+
       {requests.length > 0 ? (
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table aria-label="Cash requests" className="w-full min-w-[900px] border-collapse text-sm">
@@ -207,8 +224,9 @@ export default async function CashRequestsPage({
           </table>
         </div>
       ) : (
-        <p className="text-sm text-neutral-500 dark:text-neutral-400">No cash requests yet.</p>
+        <p className="text-sm text-neutral-500 dark:text-neutral-400">No cash requests in this range. Widen the dates, or clear them to see every month.</p>
       )}
+      <ListPager label="Cash requests" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/cash-requests', { from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} />
     </Page>
   );
 }

@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ListPager } from '../src/components/ListPager';
-import { listHref, monthRange, readListParams } from '../src/lib/list-params';
+import { listHref, lookupRange, monthRange, openWorkRange, readListParams } from '../src/lib/list-params';
 
 const ID = '0b9c0f3e-6d2a-4c53-9b1a-2f3a8d1e7c44';
 
@@ -47,6 +47,38 @@ describe('default date range (S2)', () => {
   it('listHref keeps a blank from/to only when told to, so the pager does not fall back to the default month', () => {
     expect(listHref('/ap', { q: 'a', from: '', to: '' }, 2)).toBe('/ap?q=a&page=2');
     expect(listHref('/ap', { q: 'a', from: '', to: '' }, 2, ['from', 'to'])).toBe('/ap?q=a&from=&to=&page=2');
+  });
+});
+
+describe('audit conditions (C1, C2, C3, LOW)', () => {
+  const month = monthRange('2026-12-17');
+  it('C1: a lookup ignores the pre-filled month (the form sends it back), but not a range the person typed', () => {
+    const sent = readListParams({ from: month.from, to: month.to, find: 'LIP-01-000123' }, [], month);
+    expect(lookupRange({ ...sent, q: 'LIP-01-000123' }, month)).toEqual({ from: undefined, to: undefined });
+    expect(lookupRange({ ...readListParams({}, [], month), q: 'x' }, month)).toEqual({ from: undefined, to: undefined });
+    const typed = readListParams({ from: '2026-11-01', to: '2026-11-30' }, [], month);
+    expect(lookupRange({ ...typed, q: 'x' }, month)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+  });
+  it('C2: a cleared (all-time) range carried as blank in the pager link stays all-time on page 2', () => {
+    const cleared = readListParams({ from: '', to: '' }, [], month);
+    expect(cleared).toMatchObject({ from: undefined, to: undefined, rangeDefaulted: false });
+    const href = listHref('/cash-requests', { from: cleared.from ?? '', to: cleared.to ?? '' }, 2, ['from', 'to']);
+    expect(href).toBe('/cash-requests?from=&to=&page=2');
+    expect(readListParams(Object.fromEntries(new URL(href, 'http://x').searchParams), [], month)).toMatchObject({ from: undefined, to: undefined, rangeDefaulted: false });
+  });
+  it('C3: open work (a status filter) ignores the default month, also when the form sent it back; a typed range is kept', () => {
+    expect(openWorkRange(readListParams({ status: 'unverified' }, [], month), month, true)).toEqual({ from: undefined, to: undefined });
+    expect(openWorkRange(readListParams({ from: month.from, to: month.to }, [], month), month, true)).toEqual({ from: undefined, to: undefined });
+    expect(openWorkRange(readListParams({ from: '2026-10-01', to: '2026-10-31' }, [], month), month, true)).toEqual({ from: '2026-10-01', to: '2026-10-31' });
+    expect(openWorkRange(readListParams({}, [], month), month, false)).toEqual(month);
+  });
+  it('LOW: a year outside 2000..2100 is not a date (the business-date helpers refuse it), the bounds themselves are', () => {
+    for (const bad of ['3000-01-01', '1850-06-15', '1999-12-31', '2101-01-01']) expect(readListParams({ from: bad, to: bad })).toMatchObject({ from: undefined, to: undefined });
+    expect(readListParams({ from: '2000-01-01', to: '2100-12-31' })).toMatchObject({ from: '2000-01-01', to: '2100-12-31' });
+  });
+  it('LOW: a journal-lines account that is not a UUID is dropped, a real one kept', () => {
+    expect(readListParams({ account: 'x' }, ['account']).filters).toEqual({});
+    expect(readListParams({ account: ID }, ['account']).filters).toEqual({ account: ID });
   });
 });
 

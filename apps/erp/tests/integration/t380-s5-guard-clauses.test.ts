@@ -111,7 +111,7 @@ describe('M9 - a refused supplier-credit refund (guard clause after the domain c
     expect(seen.outcome.path).toBe('/inventory/returns');
     expect(seen.outcome.flash.error, 'the person got no refusal').toContain('1500.00');
     expect(seen.outcome.flash.ok, 'the success banner won over the refusal (a dropped await)').toBeUndefined();
-    expect(seen.raw, 'the typed amount is in the address').not.toContain('1500');
+    expect(seen.raw.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>'), 'the typed amount is in the address').not.toContain('1500');
     expect(seen.raw, 'the refusal sentence is in the address').not.toMatch(/error=/);
     expect(seen.outcome.f, 'no flash token in the address').not.toBeNull();
     expect(new URL(seen.raw, 'http://flash.test').searchParams.get('store'), 'store is navigation and must stay').toBe(f.storeId);

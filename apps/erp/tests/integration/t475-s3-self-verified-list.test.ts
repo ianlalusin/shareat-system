@@ -6,8 +6,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 /**
  * T-475 S3 (TESTER) - the review list: `?selfVerified=1` on /ap returns ONLY the invoices verified by their own creator, of the actor's org.
- * docs/tasks/475-ap-expense-live-checks-self-verify-linkage.md 5.4 + R16 (`apps/erp/src/app/ap/lib.ts` listInvoices passes the new filter).
- * Two layers, one fixture: `apRepo.listSupplierInvoices(tx, orgId, { selfVerified: true })` and the page helper `listInvoices(orgId, { selfVerified: true })`.
+ * docs/tasks/475-ap-expense-live-checks-self-verify-linkage.md 5.4 + R16 (`apps/erp/src/app/ap/lib.ts` listInvoicesWithStanding passes the new filter).
+ * Two layers, one fixture: `apRepo.listSupplierInvoices(tx, orgId, { selfVerified: true })` and the page helper `listInvoicesWithStanding(orgId, { selfVerified: true })`.
  * Flagged rows are made the REAL way (an admin verifying the invoice they logged, through verifyInvoice), so the legs also prove the write path.
  *
  * RED TODAY: the filter does not exist (the repo ignores it, so the list returns every row) and the flag cannot be written (HEAD refuses the self-verify).
@@ -24,7 +24,7 @@ if (!isTestDatabaseUrl(url)) {
 import { apRepo, closeDb } from '@shareat/db';
 import { verifyInvoice } from '@shareat/domain';
 import { ap475Fixture, asOrg } from '../../../../packages/domain/tests/integration/_fixtures/t475-ap';
-import { listInvoices } from '../../src/app/ap/lib';
+import { listInvoicesWithStanding } from '../../src/app/ap/lib';
 
 const sql = postgres(url, { max: 6 });
 afterAll(async () => {
@@ -97,8 +97,8 @@ describe('T-475 S3 - ?selfVerified=1 (the repo)', () => {
 describe('T-475 S3 - ?selfVerified=1 (the page helper, R16)', () => {
   it('L6: listInvoices(orgId, { selfVerified: true }) passes the filter through. Mutant: lib drops the new field', async () => {
     const { f, selfA, selfB } = await seed('l6');
-    const rows = await listInvoices(f.orgId, { selfVerified: true } as never);
+    const rows = (await listInvoicesWithStanding(f.orgId, { selfVerified: true })).rows;
     expect(ids(rows)).toEqual([selfA, selfB].sort());
-    expect(await listInvoices(f.orgId, {})).toHaveLength(4);
+    expect((await listInvoicesWithStanding(f.orgId, {})).rows).toHaveLength(4);
   });
 });

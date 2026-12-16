@@ -22,19 +22,27 @@
  * `less.onlineDeductionsByAccount` (per v2 money account, `accountOf`) turn green or red. Draft expenses are not in those sums: a difference while the day has drafts is amber, not red.
  * T-732 S3: `less.apPaymentsCashier` goes live the same way against the `supplier_payment` kind's `cashFromCashier`.
  * An expense cell also compares, per store-day, the v1 group totals (`v1Group` on each landed link) with the v2 category-group totals.
+ *
+ * T-734 S5: a kind's `unit` may be `points` - whole numbers, compared exactly, never formatted or compared as pesos - and a kind may be ORG-WIDE (links with no store and no date): its one row has a
+ * null `storeId` and an empty `businessDate`. A row that is otherwise equal but needed correcting `v1_sync` ledger rows is AMBER ("v1's ledger does not explain these points") until
+ * `ledgerComplete` says S0 proved the v1 ledger complete; then it is RED.
  */
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
 import { CHANGED_IN_V1, GREY_REFUSAL_KINDS, isExpectedRefusal, SUB_CENTAVO_FLAG, waitingKindOf } from './constants';
+import type { ReplayUnit } from './types';
 import { pesoText, V1_NESTED_FIELDS, V1_SALES_DAY_FIELDS } from '../../../etl/src/replay/v1-sales-day-fields';
 
 export interface V2Totals {
   readonly kind: string;
-  readonly storeId: string;
-  readonly businessDate: string;
+  /** Null for an org-wide kind. */
+  readonly storeId: string | null;
+  readonly businessDate: string | null;
   readonly count: number;
-  /** Pesos with two decimals. */
+  /** Pesos with two decimals (unit php), or a whole number of points (unit points). */
   readonly amount: string;
+  /** Org-wide members: how many correcting `v1_sync` ledger rows the replay added. */
+  readonly synced?: number;
   /** Other figures the kind keeps for the day's checks, in pesos (the remittance kind: `variance`). */
   readonly extra?: Readonly<Record<string, string>>;
 }
@@ -47,15 +55,20 @@ export interface CheckMismatch {
 
 export interface MatchRow {
   readonly kind: string;
-  readonly storeId: string;
+  /** Null for an org-wide kind. */
+  readonly storeId: string | null;
   readonly storeName: string;
+  /** Empty for an org-wide kind. */
   readonly businessDate: string;
+  readonly unit: ReplayUnit;
   readonly v1Count: number;
   readonly v1Amount: string;
   readonly v2Count: number;
   readonly v2Amount: string;
   readonly refused: number;
   readonly changed: number;
+  /** Correcting `v1_sync` ledger rows the replay had to add (members only). */
+  readonly synced: number;
   /** T-732: refusals that are expected (grey): counted and listed, never red. */
   readonly expected: number;
   /** T-732: short notes from the kind's v2 figures, e.g. "2 without photo". */
@@ -103,7 +116,7 @@ const draftsOf = (t: V2Totals | undefined): number => Number.parseInt(t?.extra?.
 
 const unique = (xs: readonly string[]): string[] => [...new Set(xs)];
 
-const keyOf = (kind: string, storeId: string, date: string) => `${kind}|${storeId}|${date}`;
+const keyOf = (kind: string, storeId: string | null, date: string | null) => `${kind}|${storeId ?? ''}|${date ?? ''}`;
 
 export function buildMatchRows(input: {
   readonly links: readonly V1ReplayLinkRow[];
@@ -115,7 +128,16 @@ export function buildMatchRows(input: {
   readonly coveredRuns?: readonly CoveredRun[];
   /** T-732 S2: the v2 money account a v1 account id is linked to FOR THIS STORE, or undefined. */
   readonly accountOf?: (storeId: string, v1AccountId: string) => string | undefined;
+  /** Per kind; a kind not listed is `php`. */
+  readonly units?: Readonly<Record<string, ReplayUnit | undefined>>;
+  /** Kinds that are org-wide (their links carry no store and no date). */
+  readonly orgKinds?: ReadonlySet<string>;
+  /** S0 proved the v1 ledger complete: a `v1_sync` row is then red, not amber. Default false. */
+  readonly ledgerComplete?: boolean;
+  /** Label for an org-wide row's "store" cell. */
+  readonly orgLabel?: string;
 }): MatchRow[] {
+  const unitOf = (kind: string): ReplayUnit => input.units?.[kind] ?? 'php';
   const built = input.builtKinds ?? new Set(['sales_day', 'remittance']);
   const covered = (kind: string, storeId: string, date: string): boolean =>
     (input.coveredRuns ?? []).some((r) => r.kinds.includes(kind) && (r.storeIds.length === 0 || r.storeIds.includes(storeId)) && r.dateFrom.localeCompare(date) <= 0 && r.dateTo.localeCompare(date) >= 0);
@@ -123,20 +145,21 @@ export function buildMatchRows(input: {
   /** Per-record notes from the link (amber, never red): a landed record that wants a person's eye. */
   const recordNotes = new Map<string, string[]>();
   const v1Groups = new Map<string, Map<string, bigint>>();
-  type Acc = { kind: string; storeId: string; date: string; v1Count: number; v1: bigint; v2Count: number; v2: bigint; refused: number; changed: number; expected: number };
+  type Acc = { kind: string; storeId: string | null; date: string | null; v1Count: number; v1: bigint; v2Count: number; v2: bigint; refused: number; changed: number; expected: number; synced: number };
   const cells = new Map<string, Acc>();
-  const cell = (kind: string, storeId: string, date: string): Acc => {
+  const cell = (kind: string, storeId: string | null, date: string | null): Acc => {
     const k = keyOf(kind, storeId, date);
     let c = cells.get(k);
     if (!c) {
-      c = { kind, storeId, date, v1Count: 0, v1: 0n, v2Count: 0, v2: 0n, refused: 0, changed: 0, expected: 0 };
+      c = { kind, storeId, date, v1Count: 0, v1: 0n, v2Count: 0, v2: 0n, refused: 0, changed: 0, expected: 0, synced: 0 };
       cells.set(k, c);
     }
     return c;
   };
   for (const l of input.links) {
-    if (!l.storeId || !l.businessDate) continue;
-    const c = cell(l.kind, l.storeId, l.businessDate);
+    const org = input.orgKinds?.has(l.kind) === true;
+    if (!org && (!l.storeId || !l.businessDate)) continue;
+    const c = org ? cell(l.kind, null, null) : cell(l.kind, l.storeId, l.businessDate);
     if (GREY_REFUSAL_KINDS.has(l.kind) && l.state === 'refused' && isExpectedRefusal(l.reason)) {
       c.expected += 1;
       continue;
@@ -166,8 +189,11 @@ export function buildMatchRows(input: {
   for (const t of input.v2) {
     const c = cell(t.kind, t.storeId, t.businessDate);
     c.v2Count += t.count;
-    c.v2 += toCentavos(money(t.amount));
+    // Points are whole numbers; the links hold them as "n.00", so v2's figure is scaled the same way and ONE integer comparison serves both units.
+    c.v2 += unitOf(t.kind) === 'points' ? BigInt(t.amount) * 100n : toCentavos(money(t.amount));
+    c.synced += t.synced ?? 0;
   }
+  const show = (kind: string, centavos: bigint): string => (unitOf(kind) === 'points' ? (centavos / 100n).toString() : fromCentavos(centavos));
   const v2Of = new Map(input.v2.map((t) => [keyOf(t.kind, t.storeId, t.businessDate), t]));
   const landedOf = new Set(input.links.filter((l) => l.state === 'landed' && l.storeId && l.businessDate).map((l) => keyOf(l.kind, l.storeId!, l.businessDate!)));
   // The checks of a day, per cell: waiting kinds and mismatches.
@@ -249,29 +275,31 @@ export function buildMatchRows(input: {
     waiting.set(k, merged);
   }
   return [...cells.values()]
-    .map((c): MatchRow => ({
-      kind: c.kind,
-      storeId: c.storeId,
-      storeName: input.storeNames.get(c.storeId) ?? c.storeId,
-      businessDate: c.date,
-      v1Count: c.v1Count,
-      v1Amount: fromCentavos(c.v1),
-      v2Count: c.v2Count,
-      v2Amount: fromCentavos(c.v2),
-      refused: c.refused,
-      changed: c.changed,
-      expected: c.expected,
-      flags: [...flagsOf(c.kind, v2Of.get(keyOf(c.kind, c.storeId, c.date)), cellWaits.get(keyOf(c.kind, c.storeId, c.date))), ...unique(recordNotes.get(keyOf(c.kind, c.storeId, c.date)) ?? [])],
-      difference: fromCentavos(c.v2 - c.v1),
-      waiting: [...(waiting.get(keyOf(c.kind, c.storeId, c.date)) ?? [])].sort(),
-      mismatches: mismatches.get(keyOf(c.kind, c.storeId, c.date)) ?? [],
-      state:
-        c.v1Count === c.v2Count && c.v1 === c.v2 && c.refused === 0 && c.changed === 0 && !mismatches.has(keyOf(c.kind, c.storeId, c.date))
-          ? waiting.has(keyOf(c.kind, c.storeId, c.date)) || recordNotes.has(keyOf(c.kind, c.storeId, c.date))
-            ? 'amber'
-            : 'green'
-          : 'red',
-    }))
+    .map((c): MatchRow => {
+      const key = keyOf(c.kind, c.storeId, c.date);
+      const equal = c.v1Count === c.v2Count && c.v1 === c.v2 && c.refused === 0 && c.changed === 0 && !mismatches.has(key);
+      const state: MatchRow['state'] = !equal ? 'red' : c.synced > 0 ? (input.ledgerComplete ? 'red' : 'amber') : waiting.has(key) || recordNotes.has(key) ? 'amber' : 'green';
+      return {
+        kind: c.kind,
+        storeId: c.storeId,
+        storeName: c.storeId === null ? (input.orgLabel ?? 'All stores') : (input.storeNames.get(c.storeId) ?? c.storeId),
+        businessDate: c.date ?? '',
+        unit: unitOf(c.kind),
+        v1Count: c.v1Count,
+        v1Amount: show(c.kind, c.v1),
+        v2Count: c.v2Count,
+        v2Amount: show(c.kind, c.v2),
+        refused: c.refused,
+        changed: c.changed,
+        synced: c.synced,
+        expected: c.expected,
+        flags: [...flagsOf(c.kind, v2Of.get(key), cellWaits.get(key)), ...unique(recordNotes.get(key) ?? [])],
+        difference: show(c.kind, c.v2 - c.v1),
+        waiting: [...(waiting.get(key) ?? [])].sort(),
+        mismatches: mismatches.get(key) ?? [],
+        state,
+      };
+    })
     .sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.storeName.localeCompare(b.storeName) || a.kind.localeCompare(b.kind));
 }
 

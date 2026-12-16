@@ -1,5 +1,9 @@
 import Link from 'next/link';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
+import { FilterRow } from '@/components/FilterRow';
+import { ListPager } from '@/components/ListPager';
+import { ListRangeFields } from '@/components/ListRangeFields';
+import { listHref, lookupRange, monthRange, readListParams } from '@/lib/list-params';
 import { storePageScope } from '../../../lib/store-scope';
 import { peso } from '../../../lib/format';
 import { deliveryFormData, deliveryRegister } from './lib';
@@ -17,6 +21,10 @@ export const dynamic = 'force-dynamic';
 interface SearchParams {
   store?: string;
   tab?: string;
+  q?: string;
+  from?: string;
+  to?: string;
+  page?: string;
   ok?: string;
   error?: string;
   warning?: string;
@@ -39,14 +47,26 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
     );
   }
 
-  const [formData, deliveries] = await Promise.all([
-    deliveryFormData(actor.orgId, storeId),
-    deliveryRegister(actor.orgId, storeId),
-  ]);
-
+  // T-737 S4: this month by default; a reference number typed is found in any month; 50 a page from the database.
+  const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
+  const range = lookupRange(lp, month);
   const tab = pickTab(sp.tab, ['all', 'draft', 'received', 'void'] as const, 'all');
-  const drafts = deliveries.filter((d) => d.status === 'draft').length;
-  const shown = tab === 'all' ? deliveries : deliveries.filter((d) => d.status === tab);
+  const [formData, found] = await Promise.all([
+    deliveryFormData(actor.orgId, storeId),
+    deliveryRegister(actor.orgId, storeId, {
+      page: lp.page,
+      q: lp.q,
+      ...(range.from ? { from: range.from } : {}),
+      ...(range.to ? { to: range.to } : {}),
+      ...(tab === 'all' ? {} : { status: tab }),
+    }),
+  ]);
+  const shown = found.rows;
+  const counts = found.statusCounts;
+  const drafts = counts.draft;
+  const everything = counts.draft + counts.received + counts.void;
+  const keep = { store: storeId, tab: tab === 'all' ? undefined : tab, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' };
 
   return (
     <Page density="table" className="space-y-4">
@@ -84,23 +104,29 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
 
       <Tabs
         basePath="/inventory/deliveries"
-        params={{ store: storeId }}
+        params={{ store: storeId, ...(lp.q ? { q: lp.q } : {}), from: lp.from ?? '', to: lp.to ?? '' }}
         label="Delivery status"
         current={tab}
         attentionWords="waiting to be received"
         items={[
-          { key: 'all', label: 'All', count: deliveries.length },
+          { key: 'all', label: 'All', count: everything },
           { key: 'draft', label: 'Draft', count: drafts, attention: drafts },
-          { key: 'received', label: 'Received', count: deliveries.filter((d) => d.status === 'received').length },
-          { key: 'void', label: 'Void', count: deliveries.filter((d) => d.status === 'void').length },
+          { key: 'received', label: 'Received', count: counts.received },
+          { key: 'void', label: 'Void', count: counts.void },
         ]}
       />
 
-      {deliveries.length === 0 ? (
+      <FilterRow>
+        <input type="hidden" name="store" value={storeId} />
+        {tab === 'all' ? null : <input type="hidden" name="tab" value={tab} />}
+        <ListRangeFields from={range.from} to={range.to} q={lp.q} lookupLabel="Reference number" lookupPlaceholder="DR-1042" />
+      </FilterRow>
+
+      {everything === 0 ? (
         <EmptyState
           illustration="truck"
-          title="Nothing recorded yet"
-          body="Use New delivery to record goods that are on the way."
+          title="No deliveries in this range"
+          body="Widen the dates (or clear them to see every month), or use New delivery to record goods that are on the way."
         />
       ) : (
         <DataTable
@@ -120,6 +146,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
           ]}
         />
       )}
+      <ListPager label="Deliveries" page={found.page} pageSize={found.pageSize} total={found.total} hrefFor={(p) => listHref('/inventory/deliveries', keep, p, ['from', 'to'])} />
     </Page>
   );
 }

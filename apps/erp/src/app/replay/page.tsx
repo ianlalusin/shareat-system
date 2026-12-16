@@ -82,9 +82,9 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
     { key: 'day', header: 'Day', cell: (r) => r.businessDate, sortValue: (r) => r.businessDate },
     { key: 'kind', header: 'Kind', filter: 'values', cell: (r) => KIND_LABEL[r.kind] ?? r.kind },
     { key: 'v1c', header: 'v1 records', numeric: true, cell: (r) => String(r.v1Count), sortValue: (r) => r.v1Count },
-    { key: 'v1a', header: 'v1 amount', numeric: true, cell: (r) => peso(r.v1Amount), sortValue: (r) => Number(r.v1Amount) },
+    { key: 'v1a', header: 'v1 amount', numeric: true, cell: (r) => (r.unit === 'points' ? `${r.v1Amount} pts` : peso(r.v1Amount)), sortValue: (r) => Number(r.v1Amount) },
     { key: 'v2c', header: 'v2 records', numeric: true, cell: (r) => String(r.v2Count), sortValue: (r) => r.v2Count },
-    { key: 'v2a', header: 'v2 amount', numeric: true, cell: (r) => peso(r.v2Amount), sortValue: (r) => Number(r.v2Amount) },
+    { key: 'v2a', header: 'v2 amount', numeric: true, cell: (r) => (r.unit === 'points' ? `${r.v2Amount} pts` : peso(r.v2Amount)), sortValue: (r) => Number(r.v2Amount) },
     { key: 'ref', header: 'Refused', numeric: true, cell: (r) => String(r.refused + r.changed), sortValue: (r) => r.refused + r.changed },
     {
       key: 'state',
@@ -95,11 +95,11 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
         r.state === 'green' ? (
           <Badge tone="success" label="Match" />
         ) : r.state === 'amber' ? (
-          <Badge tone="warning" label={`Waiting for ${r.waiting.map((w) => WAITING_LABEL[w] ?? w).join(', ')}`} />
+          <Badge tone="warning" label={r.waiting.length === 0 && r.synced > 0 ? 'Match, v1 ledger gap' : `Waiting for ${r.waiting.map((w) => WAITING_LABEL[w] ?? w).join(', ')}`} />
         ) : (
           <Badge tone="danger" label="Differs" />
         ),
-      filterValue: (r) => (r.state === 'green' ? 'Match' : r.state === 'amber' ? 'Waiting' : 'Differs'),
+      filterValue: (r) => (r.state === 'green' ? 'Match' : r.state === 'amber' ? (r.waiting.length === 0 && r.synced > 0 ? 'Match, v1 ledger gap' : 'Waiting') : 'Differs'),
     },
     {
       key: 'notes',
