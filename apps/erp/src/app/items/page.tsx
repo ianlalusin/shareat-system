@@ -33,6 +33,7 @@ import {
   pendingRequests,
   soldAsLabel,
 } from './lib';
+import { labelLinks } from './label-links';
 import { arrangeFamilies } from './family';
 import { BASE_UNITS, ITEM_KINDS, ITEM_KIND_LABEL, itemKindLabel } from '@shareat/db';
 import Link from 'next/link';
@@ -42,7 +43,7 @@ import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
 import { ITEM_EDIT } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Banner, Button, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
+import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
 import { KeepParams, NoMatches, SearchBox } from '@/components/SearchBox';
 import { listHref, readListParams } from '@/lib/list-params';
@@ -222,9 +223,9 @@ export default async function ItemsPage({
               )}
               <DialogActions>
                 <SubmitButton variant="primary">Request item</SubmitButton>
-                <Button type="submit" variant="primary" formAction={createItemAction}>
+                <SubmitButton variant="primary" formAction={createItemAction}>
                   Add directly (super-admin)
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
         </FormModal>
@@ -276,7 +277,9 @@ export default async function ItemsPage({
         {/* T-728 S4: a QR label sheet of the rows on this page (this kind chip, category and search). One page is at most 50, well under MAX_LABELS. */}
         {rows.length > 0 && (
           <p className="text-xs text-muted">
-            <a href={`/items/labels?ids=${rows.map((r) => r.item.id).join(',')}`} className={NAV_LINK}>Print labels</a>
+            {labelLinks(rows.map((r) => r.item.id)).map((l, i, all) => (
+              <a key={l.from} href={l.href} className={`${NAV_LINK} mr-4`}>{all.length === 1 ? 'Print labels' : `Print labels ${l.from}–${l.to}`}</a>
+            ))}
             {` Prints the ${rows.length} on this page.`}
           </p>
         )}

@@ -47,9 +47,9 @@ async function org(hint: string) {
   const staff = await person('Staff', 'staff');
   await sql`
     insert into items (org_id, code, name, kind, base_unit, created_by) values
-      (${o!.id}, 'KIM-001', 'Kimchi', 'raw_material', 'kg', ${admin.personId}),
-      (${o!.id}, 'KIM-002', 'Kimchi Jar', 'retail', 'pcs', ${admin.personId})`;
-  const [self] = await sql<{ id: string }[]>`select id from items where org_id = ${o!.id} and code = 'KIM-001'`;
+      (${o!.id}, 'KIMC-001', 'Kimchi', 'raw_material', 'kg', ${admin.personId}),
+      (${o!.id}, 'KIMC-002', 'Kimchi Jar', 'retail', 'pcs', ${admin.personId})`;
+  const [self] = await sql<{ id: string }[]>`select id from items where org_id = ${o!.id} and code = 'KIMC-001'`;
   return { orgId: o!.id, admin, staff, selfId: self!.id };
 }
 
@@ -67,10 +67,10 @@ describe('T-737 S2: searchVariationParentsAction is gated by an item capability'
   it('a person with manage_items (admin) gets the matches, and kind / excludeId narrow them', async () => {
     const w = await org('allowed');
     const all = await ask(w.admin, { q: 'kimchi' });
-    expect(all.options.map((o) => o.code).sort()).toEqual(['KIM-001', 'KIM-002']);
+    expect(all.options.map((o) => o.code).sort()).toEqual(['KIMC-001', 'KIMC-002']);
     expect(all.more).toBe(false);
-    expect((await ask(w.admin, { q: 'kimchi', kind: 'retail' })).options.map((o) => o.code)).toEqual(['KIM-002']);
-    expect((await ask(w.admin, { q: 'kimchi', excludeId: w.selfId })).options.map((o) => o.code)).toEqual(['KIM-002']);
+    expect((await ask(w.admin, { q: 'kimchi', kind: 'retail' })).options.map((o) => o.code)).toEqual(['KIMC-002']);
+    expect((await ask(w.admin, { q: 'kimchi', excludeId: w.selfId })).options.map((o) => o.code)).toEqual(['KIMC-002']);
   }, 60_000);
 
   it('a blank search is the empty answer even for an admin', async () => {

@@ -193,7 +193,7 @@ export async function getPersonById(tx: Tx, orgId: string, id: string): Promise<
 /** The WHERE of the hire search (also what the EXPLAIN test plans). A blank query matches every person of the org. */
 export function personsSearchWhere(orgId: string, query: string) {
   // T-737 S2: every word must be inside the display name OR the name parts "last first middle", in any order. The two expressions are exactly the ones
-  // persons_display_name_trgm_idx and persons_full_name_trgm_idx (0336) are built on.
+  // persons_display_name_trgm_idx and persons_full_name_trgm_idx (0340) are built on.
   const search = searchCondition(query, [sql`lower(${persons.displayName})`, sql`lower(coalesce(${persons.lastName}, '') || ' ' || coalesce(${persons.firstName}, '') || ' ' || coalesce(${persons.middleName}, ''))`]);
   // ⛔ T-304 — a terminal is not a candidate for "the same Maria who already works Lipa".
   return and(eq(persons.orgId, orgId), eq(persons.kind, 'person'), search);

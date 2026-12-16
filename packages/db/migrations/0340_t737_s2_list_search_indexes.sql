@@ -1,6 +1,6 @@
--- 0336 - T-737 S2: the indexes behind the customers, suppliers, hire-search, supplier-invoice, payment and expense lists.
+-- 0340 - T-737 S2: the indexes behind the customers, suppliers, hire-search, supplier-invoice, payment and expense lists.
 -- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 5, 6). Hand-authored per ADR-012 s5. Number renumbered at merge if main moved.
--- Journal idx 336; `when` = 0335's 1815017507084 + 1 day = 1815103907084.
+-- Journal idx 340; `when` = 0339's 1815363107084 + 1 day = 1815449507084.
 --
 -- WHAT IT ADDS (no table, no data change). Each index serves one query; the query's repo function is named after it.
 --   X1  customers_name_trgm_idx              GIN (lower(name) gin_trgm_ops)             customersRepo.listRegisterPage: lower(c.name) like '%word%'
@@ -19,7 +19,7 @@
 --   X14 expenses_org_store_date_idx          btree (org_id, store_id, business_date)    expensesRepo.listExpensesPage: one store, date range
 --   X15 expenses_org_category_date_idx       btree (org_id, category_id, business_date) ... one category, date range
 --   X16 expenses_particulars_trgm_idx        GIN (lower(particulars) gin_trgm_ops)      ... the text box: lower(particulars) like '%word%'
--- The /items "Variation of" picker needs none: items_name_trgm_idx (0050) and items_code_trgm_idx (0335) already serve it.
+-- The /items "Variation of" picker needs none: items_name_trgm_idx (0050) and items_code_trgm_idx (0339) already serve it.
 --
 -- RLS (ruling 6, no LEAKPROOF). Under row-level security the planner will not push lower() / LIKE into a GIN index for the app role, so the
 -- app role reads ONE org's rows through the org btree and filters them (a few thousand rows, milliseconds). The trigram indexes serve
@@ -27,7 +27,7 @@
 -- indexes on (org_id, date ...) and the text_pattern_ops prefix indexes are plain column / upper() lookups the app role can use as well as the
 -- owner; packages/db/tests/integration/t737-s2-list-search.test.ts asserts what is true for EACH role.
 --
--- NO new table, so no classification or RLS registry entry (0272, 0335 are the precedent).
+-- NO new table, so no classification or RLS registry entry (0272, 0339 are the precedent).
 --
 -- LOCK BUDGET. The migrator applies every pending migration in ONE transaction, so CREATE INDEX CONCURRENTLY cannot run (same choice as 0272).
 -- A plain CREATE INDEX takes a SHARE lock: reads go on, writes wait until commit. These tables are thousands of rows (expenses ~12,000 after the

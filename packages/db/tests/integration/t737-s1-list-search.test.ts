@@ -351,7 +351,7 @@ describe('items: server search, paging, and the index is used', () => {
     const statement = itemsRepo.similarItemsSql(A.orgId, 'Pork Belli');
     const asApp = await plan(A.orgId, statement);
     // Today: the app role reads the org's slice through another index and filters; the trigram index is not chosen.
-    expect(usesIndex(asApp, 'items_name_trgm_idx'), 'if this is now true, the leakproof decision was made: flip this test and the 0335 note').toBe(false);
+    expect(usesIndex(asApp, 'items_name_trgm_idx'), 'if this is now true, the leakproof decision was made: flip this test and the 0339 note').toBe(false);
     const [role] = await sql<{ rolsuper: boolean }[]>`select rolsuper from pg_roles where rolname = current_user`;
     if (!role!.rolsuper) return; // only a superuser may mark a function leakproof
     const q = new PgDialect().sqlToQuery(statement);

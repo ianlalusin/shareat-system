@@ -13,7 +13,7 @@
  *
  * 1. INTERACTIVE CONTROL — a JSX element is a candidate iff:
  *    (a) its tag is one of the native "always interactive" tags: a, button, input (excluding
- *        type="hidden"), select, textarea, summary; or
+ *        type="hidden" and the `hidden` attribute), select, textarea, summary; or
  *    (b) its tag is `Link` (next/link) — transparent, renders a plain `<a>` (§6.3's own corrected
  *        lesson: capitalised is not the same as opaque); or
  *    (c) it is a native (lowercase) tag not in (a) carrying an `onClick` attribute — the scrim-div
@@ -719,8 +719,8 @@ export function runCensus(srcRoot: string, globalsCssPath: string): { files: str
         const isFromDesignSystem = designSystemBarrel !== undefined && info.imports.get(tag)?.file === designSystemBarrel;
         const knownHeight = knownHeightCandidate !== undefined && isFromDesignSystem ? knownHeightCandidate : undefined;
 
-        if (isNative && tag === 'input' && getAttrStringValue(attrs, 'type') === 'hidden') {
-          // not a candidate — never rendered/tappable
+        if (isNative && tag === 'input' && (getAttrStringValue(attrs, 'type') === 'hidden' || hasAttr(attrs, 'hidden'))) {
+          // not a candidate — never rendered/tappable (type="hidden", or the HTML `hidden` attribute: T-737 S2's variation picker carries its value in one)
         } else if (knownHeight !== undefined) {
           // F2 — a call site adopting <Input>/<Button>: known, fixed height, counted directly.
           // This is DIFFERENT from Button.tsx's/Input.tsx's own internal native <button>/<input>

@@ -153,8 +153,8 @@ export function itemsListWhere(orgId: string, filter: ListItemsPageFilter) {
 
 /**
  * T-737 S1. One page of the item catalogue, searched in SQL: every word of `q` must be contained in the name, code or barcode
- * (name: items_name_trgm_idx 0050; code: items_code_trgm_idx 0335; barcode: the partial unique items_org_barcode_key, one BitmapOr).
- * ⚠️ Under RLS the app role cannot use the trigram indexes until lower / textlike / similarity_op are LEAKPROOF; see migration 0335.
+ * (name: items_name_trgm_idx 0050; code: items_code_trgm_idx 0339; barcode: the partial unique items_org_barcode_key, one BitmapOr).
+ * ⚠️ Under RLS the app role cannot use the trigram indexes until lower / textlike / similarity_op are LEAKPROOF; see migration 0339.
  * Same order as `listItems` (name). A page past the end gives the last page.
  */
 export async function listItemsPage(tx: Tx, orgId: string, filter: ListItemsPageFilter = {}): Promise<Paged<ItemRow>> {
