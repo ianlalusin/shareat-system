@@ -22,7 +22,20 @@ afterAll(async () => {
   await closeDb();
 });
 
-const MENU_TABLES = ['kitchen_routes', 'kitchen_stations', 'menu_categories', 'menu_daypart_versions', 'menu_item_variants', 'menu_items', 'menu_offers', 'menu_option_group_links', 'menu_option_groups', 'menu_option_link_values', 'menu_option_offers', 'menu_option_values', 'menu_package_refills'];
+// 0335 narrowed ten of the thirteen to named columns (see t722f-diner-menu-narrow.test.ts); these three stay whole-row (the in-force functions return the table's row type; no person columns but created_by on the offers)
+const MENU_TABLES = ['menu_daypart_versions', 'menu_offers', 'menu_option_offers'];
+const NARROWED: Record<string, string[]> = {
+  kitchen_routes: ['id', 'menu_item_id', 'org_id', 'station_id', 'store_id'],
+  kitchen_stations: ['id', 'name', 'org_id', 'print_on_outage', 'sla_minutes', 'sort_order', 'status', 'store_id'],
+  menu_categories: ['id', 'name', 'org_id', 'parent_id', 'sort_order', 'status'],
+  menu_item_variants: ['id', 'is_default', 'label', 'menu_item_id', 'org_id', 'sort_order', 'status'],
+  menu_items: ['category_id', 'description', 'diner_orderable', 'id', 'item_type', 'name', 'org_id', 'refill_is_side', 'sold_a_la_carte', 'sold_in_package_session', 'sort_order', 'status'],
+  menu_option_group_links: ['id', 'max_selections', 'menu_item_id', 'min_selections', 'option_group_id', 'org_id', 'sort_order', 'status', 'variant_id'],
+  menu_option_groups: ['id', 'max_selections', 'min_selections', 'name', 'org_id', 'selection_mode', 'status'],
+  menu_option_link_values: ['link_id', 'option_group_id', 'option_value_id', 'org_id'],
+  menu_option_values: ['id', 'name', 'option_group_id', 'org_id', 'sort_order', 'status'],
+  menu_package_refills: ['id', 'org_id', 'package_variant_id', 'refill_item_id', 'status'],
+};
 
 describe('T-722 shareat_diner grants (migration 0328)', () => {
   it('SELECT on exactly the menu catalogue and the package view at table level, nothing more [kills: a wide grant]', async () => {
@@ -45,6 +58,11 @@ describe('T-722 shareat_diner grants (migration 0328)', () => {
     expect(tables, 'no table-level grant on these').toEqual([]);
     const any = await sql<{ t: string }[]>`select distinct table_name t from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and table_name in ('stored_files', 'table_session_lines', 'persons', 'audit_log')`;
     expect(any, 'nothing at all on stored_files, lines, persons, audit_log').toEqual([]);
+  });
+
+  it('0335: the ten narrowed catalogue tables are granted by NAMED columns only, never created_by / created_at / updated_at [kills: a table-level grant back]', async () => {
+    const cols = await sql<{ t: string; c: string }[]>`select table_name t, column_name c from information_schema.column_privileges where grantee = ${DINER_ROLE} and table_schema = 'public' and privilege_type = 'SELECT' and table_name = any(${Object.keys(NARROWED)}) order by 1, 2`;
+    for (const [t, want] of Object.entries(NARROWED)) expect(cols.filter((r) => r.t === t).map((r) => r.c), t).toEqual(want);
   });
 
   it('the role has no write on any of it [kills: INSERT/UPDATE/DELETE on a menu table]', async () => {

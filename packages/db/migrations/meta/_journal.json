@@ -2010,6 +2010,13 @@
       "when": 1814585507084,
       "tag": "0330_t723_diner_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1815017507084,
+      "tag": "0335_t722f_diner_menu_narrow",
+      "breakpoints": true
     }
   ]
 }

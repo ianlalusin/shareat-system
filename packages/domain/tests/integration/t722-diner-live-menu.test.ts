@@ -225,7 +225,10 @@ describe('T-722 the diner role and the database', () => {
   });
 
   it('the package view shows only the caller\'s org and only a live package line [kills: view without org filter]', async () => {
-    const rows = await withDinerPrincipal(f.orgId, (tx) => tx.execute(`select session_id::text s, variant_id::text v from diner_session_package` as never)) as unknown as { s: string; v: string }[];
+    const rows = await withDinerPrincipal(f.orgId, async (tx) => {
+      await tx.execute(`select set_config('app.diner_store', '${f.storeId}', true)` as never); // 0335: the view reads the bound store
+      return tx.execute(`select session_id::text s, variant_id::text v from diner_session_package` as never);
+    }) as unknown as { s: string; v: string }[];
     expect(rows.map((r) => r.s)).toContain(tPackage.sessionId);
     expect(rows.every((r) => r.v === f.menu.unli.variantId || r.v.length > 0)).toBe(true);
   });

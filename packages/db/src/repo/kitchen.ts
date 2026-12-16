@@ -67,6 +67,15 @@ export async function listStations(
     .orderBy(asc(kitchenStations.sortOrder), asc(sql`lower(${kitchenStations.name})`), asc(kitchenStations.id));
 }
 
+/** T-722f - the menu projection's view of the store's active stations: only the columns the diner role is granted (migration 0335), never who created one. */
+export async function listStationsForMenu(tx: Tx, orgId: string, storeId: string) {
+  return tx
+    .select({ id: kitchenStations.id, storeId: kitchenStations.storeId, name: kitchenStations.name, slaMinutes: kitchenStations.slaMinutes, printOnOutage: kitchenStations.printOnOutage, sortOrder: kitchenStations.sortOrder, status: kitchenStations.status })
+    .from(kitchenStations)
+    .where(and(eq(kitchenStations.orgId, orgId), eq(kitchenStations.storeId, storeId), eq(kitchenStations.status, 'active')))
+    .orderBy(asc(kitchenStations.sortOrder), asc(sql`lower(${kitchenStations.name})`), asc(kitchenStations.id));
+}
+
 /** One station of this store, `forUpdate` locks it so a route check and a retire cannot interleave. */
 export async function getStation(
   tx: Tx,
@@ -181,6 +190,15 @@ export async function countRoutesTo(tx: Tx, orgId: string, storeId: string, stat
 export async function listRoutes(tx: Tx, orgId: string, storeId: string): Promise<KitchenRouteRow[]> {
   return tx
     .select()
+    .from(kitchenRoutes)
+    .where(and(eq(kitchenRoutes.orgId, orgId), eq(kitchenRoutes.storeId, storeId)))
+    .orderBy(asc(kitchenRoutes.menuItemId));
+}
+
+/** T-722f - the routes as the menu projection reads them, naming only the diner role's granted columns. */
+export async function listRoutesForMenu(tx: Tx, orgId: string, storeId: string) {
+  return tx
+    .select({ storeId: kitchenRoutes.storeId, menuItemId: kitchenRoutes.menuItemId, stationId: kitchenRoutes.stationId })
     .from(kitchenRoutes)
     .where(and(eq(kitchenRoutes.orgId, orgId), eq(kitchenRoutes.storeId, storeId)))
     .orderBy(asc(kitchenRoutes.menuItemId));
