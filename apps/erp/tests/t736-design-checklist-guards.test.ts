@@ -32,20 +32,25 @@ const all = (exts: string[]) =>
   [ERP, CUSTOMER].flatMap((root) => files(root, exts).map((f) => ({ path: rel(root, f), text: readFileSync(f, 'utf8') })));
 const lineOf = (text: string, index: number) => text.slice(0, index).split('\n').length;
 
-/** Runs a scan, subtracts the closed allowlist, and fails on offenders AND on allowlist entries that no longer offend. */
-function check(allow: Record<string, string>, scan: Array<{ path: string; text: string }>, offends: (text: string, path: string) => string[]) {
+type Allow = Record<string, { n: number; why: string }>;
+/** Runs a scan, subtracts the closed allowlist, and fails on offenders, on a scan that is too small to mean anything (floor 100 files),
+ *  and on allowlist entries whose exact offence count `n` differs (a count that grows is a new offence; one that hits 0 must be removed). */
+function check(allow: Allow, scan: Array<{ path: string; text: string }>, offends: (text: string, path: string) => string[]) {
+  expect(scan.length, 'a guard that scans 100 files or fewer is vacuous').toBeGreaterThan(100);
   const found: string[] = [];
-  const hit = new Set<string>();
+  const counts: Record<string, number> = {};
   for (const f of scan) {
     const hits = offends(f.text, f.path);
     if (hits.length === 0) continue;
-    if (allow[f.path]) hit.add(f.path);
+    if (allow[f.path]) counts[f.path] = hits.length;
     else for (const h of hits) found.push(`${f.path}: ${h}`);
   }
-  const stale = Object.keys(allow).filter((k) => !hit.has(k));
-  for (const [k, reason] of Object.entries(allow)) expect(reason.length, `allowlist entry ${k} needs a reason`).toBeGreaterThan(10);
+  const drift = Object.entries(allow)
+    .filter(([k, v]) => (counts[k] ?? 0) !== v.n)
+    .map(([k, v]) => `${k}: allowlisted ${v.n}, found ${counts[k] ?? 0}${counts[k] ? '' : ' (remove the entry)'}`);
+  for (const [k, v] of Object.entries(allow)) expect(v.why.length, `allowlist entry ${k} needs a reason`).toBeGreaterThan(10);
   expect(found, found.join('\n')).toEqual([]);
-  expect(stale, `no longer offends, remove from the allowlist: ${stale.join(', ')}`).toEqual([]);
+  expect(drift, `allowlist count drift:\n${drift.join('\n')}`).toEqual([]);
 }
 
 describe('T-736 design checklist guards', () => {
@@ -63,9 +68,9 @@ describe('T-736 design checklist guards', () => {
   });
 
   it('A5: outline-none always comes with a ring on the same class string', () => {
-    const ALLOW: Record<string, string> = {
-      'erp/app/pos/_orders/OrderDialogs.tsx': 'a heading focused by code (tabIndex -1) so a screen reader lands on it; it is not a control, so a ring would be noise',
-      'erp/components/documents/DocumentEditor.tsx': 'the ProseMirror writing area; its wrapper shows the focus ring through focus-within (T-736 S2 item 8)',
+    const ALLOW: Allow = {
+      'erp/app/pos/_orders/OrderDialogs.tsx': { n: 1, why: 'a heading focused by code (tabIndex -1) so a screen reader lands on it; it is not a control, so a ring would be noise' },
+      'erp/components/documents/DocumentEditor.tsx': { n: 1, why: 'the ProseMirror writing area; its wrapper shows the focus ring through focus-within (T-736 S2 item 8)' },
     };
     // A class string is any quoted or backticked literal that holds an outline-none token.
     const literal = /(["'`])((?:(?!\1)[^\n\\]|\\.)*?\boutline-none\b(?:(?!\1)[^\n\\]|\\.)*?)\1/g;
@@ -77,17 +82,17 @@ describe('T-736 design checklist guards', () => {
   });
 
   it('A3: no raw hex colour outside token, print, receipt, QR and canvas files', () => {
-    const ALLOW: Record<string, string> = {
-      'erp/app/globals.css': 'the token file: every colour token is defined here, once',
-      'erp/app/global-error.tsx': 'T-736 ruling 1: the crash screen cannot rely on the stylesheet, so it carries inline hex on purpose',
-      'erp/app/attendance/terminals/TokenReveal.tsx': 'QR code module colours: a scanner needs fixed black on white, whatever the theme',
-      'erp/app/items/labels/page.tsx': 'printed shelf labels: print colours are fixed, not theme tokens',
-      'erp/app/opening-balances/stock-count/sheet/page.tsx': 'printed count sheet: print colours are fixed',
-      'erp/app/pos/_orders/TableCodeDialog.tsx': 'QR code colours for the table code: a scanner needs fixed black on white',
-      'erp/app/trade/orders/[id]/print/page.tsx': 'printed trade order: print colours are fixed',
-      'erp/components/documents/DocumentDoc.tsx': 'the document stylesheet is what gets printed and PDFed, so its colours are fixed',
-      'erp/components/SignaturePad.tsx': 'canvas drawing: canvas strokes cannot read CSS variables from a class',
-      'erp/components/upload/upload-compress.ts': 'canvas fill for image compression (white behind transparent PNGs), not UI',
+    const ALLOW: Allow = {
+      'erp/app/globals.css': { n: 73, why: 'the token file: every colour token is defined here, once' },
+      'erp/app/global-error.tsx': { n: 4, why: 'T-736 ruling 1: the crash screen cannot rely on the stylesheet, so it carries inline hex on purpose' },
+      'erp/app/attendance/terminals/TokenReveal.tsx': { n: 2, why: 'QR code module colours: a scanner needs fixed black on white, whatever the theme' },
+      'erp/app/items/labels/page.tsx': { n: 7, why: 'printed shelf labels: print colours are fixed, not theme tokens' },
+      'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'printed count sheet: print colours are fixed' },
+      'erp/app/pos/_orders/TableCodeDialog.tsx': { n: 1, why: 'QR code colours for the table code: a scanner needs fixed black on white' },
+      'erp/app/trade/orders/[id]/print/page.tsx': { n: 2, why: 'printed trade order: print colours are fixed' },
+      'erp/components/documents/DocumentDoc.tsx': { n: 10, why: 'the document stylesheet is what gets printed and PDFed, so its colours are fixed' },
+      'erp/components/SignaturePad.tsx': { n: 1, why: 'canvas drawing: canvas strokes cannot read CSS variables from a class' },
+      'erp/components/upload/upload-compress.ts': { n: 1, why: 'canvas fill for image compression (white behind transparent PNGs), not UI' },
     };
     const re = /(?<![\w&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g;
     check(ALLOW, all(['.tsx', '.ts', '.css']), (t) =>
@@ -98,8 +103,8 @@ describe('T-736 design checklist guards', () => {
   });
 
   it('A11: every CSS animation and Tailwind animate- is behind a reduced-motion gate', () => {
-    const ALLOW: Record<string, string> = {
-      'erp/components/feedback/SubmitButton.tsx': 'the busy spinner on a submit button is state feedback; the file is off limits to this sweep, so Tailwind spin stays as is',
+    const ALLOW: Allow = {
+      'erp/components/feedback/SubmitButton.tsx': { n: 1, why: 'the busy spinner on a submit button is state feedback; the file is off limits to this sweep, so Tailwind spin stays as is' },
     };
     const gated = (text: string, at: number): boolean => {
       // Walk the braces before `at`: is any open block an @media (prefers-reduced-motion: no-preference)?
@@ -133,12 +138,12 @@ describe('T-736 design checklist guards', () => {
   });
 
   it('A6: every raw <table> sits in an overflow wrapper (or uses the shared Table)', () => {
-    const ALLOW: Record<string, string> = {
-      'erp/app/expenses/[id]/page.tsx': 'three narrow columns (Payment method, Paid from, Amount) with no min-width; data-card-columns turns them into phone cards',
-      'erp/app/opening-balances/stock-count/sheet/page.tsx': 'a printed count sheet laid out for paper, not a screen table',
-      'erp/app/trade/orders/[id]/print/page.tsx': 'a printed trade order laid out for paper, not a screen table',
-      'erp/components/documents/DocumentDoc.tsx': 'the printed document body: tables are the author content inside the document sheet, which scrolls itself',
-      'erp/components/ui/PagedTable.tsx': 'the shared paged table, phone cards via max-md:block; UNVERIFIED at 768px, needs a real render check',
+    const ALLOW: Allow = {
+      'erp/app/expenses/[id]/page.tsx': { n: 1, why: 'three narrow columns (Payment method, Paid from, Amount) with no min-width; data-card-columns turns them into phone cards' },
+      'erp/app/opening-balances/stock-count/sheet/page.tsx': { n: 2, why: 'a printed count sheet laid out for paper, not a screen table' },
+      'erp/app/trade/orders/[id]/print/page.tsx': { n: 1, why: 'a printed trade order laid out for paper, not a screen table' },
+      'erp/components/documents/DocumentDoc.tsx': { n: 1, why: 'the printed document body: tables are the author content inside the document sheet, which scrolls itself' },
+      'erp/components/ui/PagedTable.tsx': { n: 1, why: 'the shared paged table, phone cards via max-md:block; UNVERIFIED at 768px, needs a real render check' },
     };
     const wrapper = /overflow-(?:x-)?auto|overflow-x-scroll|data-table-wrap|data-screen-scroll/;
     check(
