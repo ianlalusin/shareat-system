@@ -19,18 +19,18 @@ describe('T-652 rule 1 - the header row sticks only when the page has actions', 
     expect(read('components/shell/TopBar.tsx')).toContain('z-30');
     expect(withActions).not.toMatch(/z-(30|40|50)/);
   });
-  it('F3: the title clamps to two lines below md (not always ellipsized), whole from md, with a title attribute', () => {
-    expect(withActions).toContain('line-clamp-2');
-    expect(withActions).toContain('md:line-clamp-none');
+  it('F3: Ian 16 Dec: on a phone the title takes the full line (no clamp, no 55% cap), with a title attribute', () => {
+    expect(withActions).toContain('max-md:basis-full');
+    expect(withActions).not.toContain('line-clamp-2');
+    expect(withActions).not.toContain('max-w-[55%]');
     expect(withActions.includes('truncate')).toBe(false);
     expect(withActions).toContain('title="Menu"');
   });
-  it('F2: below md the row and the actions strip do not wrap (swipe); md+ wrap', () => {
-    expect(withActions).toContain('flex-nowrap');
-    expect(withActions).toContain('md:flex-wrap');
-    expect(withActions).toContain('flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto md:flex-wrap md:overflow-visible" data-sticky-actions');
-    expect(withActions).toContain('min-w-0');
-    expect(read('app/globals.css')).toContain('[data-sticky-actions] > :is(div, nav, form, span) { flex-wrap: nowrap; flex-shrink: 0; }');
+  it('F2: Ian 16 Dec: below md the buttons wrap in their own full-width row under the title (no swipe strip)', () => {
+    expect(withActions).toContain('data-wrap-actions');
+    expect(withActions).toContain('max-md:w-full');
+    expect(withActions).not.toContain('data-sticky-actions');
+    expect(withActions).not.toContain('flex-nowrap');
     // T-674 b2: the hub's section links are the kit's tab strip (it scrolls sideways on a phone), no longer a header action strip.
     expect(read('app/inventory/page.tsx')).toContain('<TabsStrip label="Inventory sections">');
   });

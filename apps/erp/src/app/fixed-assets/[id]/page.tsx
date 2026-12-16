@@ -302,7 +302,7 @@ export default async function AssetDetailPage({
                   : 'No schedule — this asset has no cost or in-service date yet.'}
               </p>
             ) : (
-              <div className="max-h-80 overflow-y-auto">
+              <div className="max-h-80 min-w-0 overflow-auto">
                 <table className="w-full border-collapse text-sm">
                   <thead className="sticky top-0 bg-surface">
                     <tr className="border-b border-neutral-200 text-left dark:border-neutral-800">

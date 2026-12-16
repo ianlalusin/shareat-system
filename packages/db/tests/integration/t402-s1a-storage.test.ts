@@ -438,14 +438,17 @@ describe('S1a invariant 12 - every partition: REVOKE ALL from shareat_app, RLS E
     expect(bad).toEqual([]);
   });
 
-  it('the parent: app role holds exactly SELECT, INSERT (no UPDATE, DELETE, TRUNCATE...), RLS enabled and forced, exactly the two 0167 policies', async () => {
+  it('the parent: app role holds exactly SELECT, INSERT (no UPDATE, DELETE, TRUNCATE...), RLS enabled and forced, the two 0167 policies plus the two shareat_diner ones from 0336', async () => {
     expect(await appPrivs(sql, 'audit_log')).toEqual(['SELECT', 'INSERT']);
     const [p] = await sql<{ rls: boolean; forced: boolean }[]>`
       select relrowsecurity as rls, relforcerowsecurity as forced from pg_class where oid = 'public.audit_log'::regclass`;
     expect(p).toEqual({ rls: true, forced: true });
     const pols = await sql<{ polname: string; polcmd: string }[]>`
       select polname, polcmd from pg_policy where polrelid = 'public.audit_log'::regclass order by polname`;
+    // 0336 (T-734 S3) adds two RESTRICTIVE policies, both TO shareat_diner only; the partitions stay policy-free (invariant 12).
     expect(pols.map((x) => [x.polname, x.polcmd])).toEqual([
+      ['audit_log_diner_insert', 'a'],
+      ['audit_log_diner_own_tx', 'r'],
       ['audit_log_org_append', 'a'],
       ['audit_log_org_read', 'r'],
     ]);

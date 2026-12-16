@@ -246,6 +246,9 @@ export const FILE_REFERENCES: readonly FileReference[] = [
   ref('menu_item_photos', 'stored_file_id', ['menu_item_photo']),
   // T-727 (migration 0324): the image of a diner app banner. Only its own purpose.
   ref('diner_banners', 'stored_file_id', ['diner_banner']),
+  // T-734 (migration 0335): the picture of a loyalty reward. NO purpose yet, so no file can be linked (fail closed): nothing uploads a reward image today and the column is always null.
+  // The slice that builds the upload adds its purpose (a stored_files purpose CHECK migration) and lists it here.
+  ref('loyalty_rewards', 'image_file_id', []),
 ];
 
 export interface ReferenceRow {

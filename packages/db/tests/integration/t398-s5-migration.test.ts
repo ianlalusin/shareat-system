@@ -174,7 +174,7 @@ describe('J -- scheduler_runs_job_check restates the whole list and adds inter_e
     expect(SCHEDULER_JOBS as readonly string[], 'inter_entity_reconcile is in SCHEDULER_JOBS').toContain('inter_entity_reconcile');
     const live = [...c!.def.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!);
     expect([...new Set(live)].sort(), 'the live list is exactly SCHEDULER_JOBS (16 jobs)').toEqual([...SCHEDULER_JOBS].sort());
-    expect(SCHEDULER_JOBS.length).toBe(18); // T-735 S1: 17 -> 18 (replay_drift_check, migration 0336). T-717 S1: 16 -> 17 (daily_review, migration 0320). // 16 since T-673 S2's sold_out_day_start (migration 0309 restates the list)
+    expect(SCHEDULER_JOBS.length).toBe(18); // T-735 S1: 17 -> 18 (replay_drift_check, migration 0338). T-717 S1: 16 -> 17 (daily_review, migration 0320). // 16 since T-673 S2's sold_out_day_start (migration 0309 restates the list)
     // previous list = the newest migration BEFORE 0218 that restates the constraint
     const files = readdirSync(MIGRATIONS_FOLDER).filter((f) => /^\d{4}_.*\.sql$/.test(f) && !f.startsWith('0218_')).sort().reverse();
     const prior = files.find((f) => /scheduler_runs_job_check"?\s*\n?\s*CHECK/i.test(readFileSync(join(MIGRATIONS_FOLDER, f), 'utf8')));

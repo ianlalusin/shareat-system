@@ -1,5 +1,5 @@
 /**
- * v1_drift - T-735 S1 (migration 0336). docs/tasks/735-v1-nightly-drift-check.md. The only place SQL is written for the nightly v1 drift findings.
+ * v1_drift - T-735 S1 (migration 0338). docs/tasks/735-v1-nightly-drift-check.md. The only place SQL is written for the nightly v1 drift findings.
  * Every function runs under the caller's org principal (`withOrgPrincipal`). Nothing here reads v1 or decides what counts as drift: the domain does.
  */
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';

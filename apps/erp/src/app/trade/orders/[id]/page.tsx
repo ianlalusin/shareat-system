@@ -6,6 +6,7 @@ import { requirePageAccess } from '../../../../lib/page-access';
 import { dispatchOrderAction, postFranchiseCreditAction, receiveOrderAction, setBirInvoiceNoAction, voidOrderAction } from '../actions';
 import { canSeeCreditLimit, creditPreview, orderDetail, peso, storeMoneyAccounts, today } from '../lib';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { PendingFormMirror } from '@/components/feedback/PendingControls';
 import { NAV_LINK } from '@/components/action-link';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { CheckedForm, EditableRecord } from '@/components/forms';
@@ -204,6 +205,7 @@ export default async function TradeOrderPage({
         between the last two becomes a transit discrepancy (T-174) the commissary must dispose of.
       */}
       <CheckedForm id="receive-trade-order-form" rules={TRADE_RECEIVE_RULES} action={receiveOrderAction} className="space-y-4">
+        <PendingFormMirror forId="receive-trade-order-form" />
         <input type="hidden" name="orderId" value={order.id} />
         <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
           <table className="w-full min-w-[640px] border-collapse text-sm">

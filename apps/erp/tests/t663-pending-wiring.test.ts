@@ -70,18 +70,9 @@ export function bindsBusy(source: string): boolean {
 }
 
 /** Part 1: a submit Button left inside an action form. `file:count` -> why it stays. */
-const BUTTON_STAYS: Record<string, string> = {
-  'app/items/page.tsx': 'the one button posts to a second action through `formAction`; SubmitButton has no formAction yet (one super-admin button)',
-};
+const BUTTON_STAYS: Record<string, string> = {};
 /** Part 2: an action form with no pending-wired control inside it. */
-const NO_PENDING_CONTROL: Record<string, string> = {
-  'app/commissary/orders/[id]/page.tsx:213': 'the Receive button sits in the page header and points at the form by id (form=); useFormStatus cannot see a button outside its form',
-  'app/inventory/deliveries/[id]/page.tsx:114': 'same: the Receive button is outside the form (form=)',
-  'app/trade/orders/[id]/page.tsx:206': 'same: the Receive button is outside the form (form=)',
-  'app/customers/page.tsx:204': 'a 22px "Confirm" text button whose measured size is pinned by action-link-sweep (geometry self-check); converting it moves a measured pin',
-  'app/settings/expense-categories/page.tsx:227': 'Retire/Reinstate are ACTION_LINK text buttons (the action-link sweep requires the file to use ACTION_LINK); a second one sits at ~L419 inside a form that already holds a SubmitButton',
-  'app/settings/ai-hub/FallbackOrder.tsx:134': 'a hidden form the drag-to-reorder list submits itself; there is no button, the list reorders on screen at once',
-};
+const NO_PENDING_CONTROL: Record<string, string> = {};
 /** Part 3: a client file that awaits an action and shows its busy state elsewhere. Each reason is proven by `PROOF`. */
 const CLIENT_EXEMPT: Record<string, { why: string; file: string; proof: RegExp }> = {
   'app/pos/_kitchen/Kitchen.tsx': {
@@ -132,10 +123,18 @@ describe('T-663 R9: server-action forms', () => {
     const lacking: string[] = [];
     for (const f of files) {
       for (const form of actionForms(readFileSync(f, 'utf8'))) {
-        if (!/<(?:SubmitButton|ConfirmDestructive|Switch|SalesDayForm)\b/.test(form.body) && !SUBMIT_BUTTON.test(form.body)) lacking.push(`${rel(f)}:${form.line}`);
+        if (!/<(?:SubmitButton|ConfirmDestructive|Switch|SalesDayForm|PendingFieldset|PendingFormMirror|PendingReport)\b/.test(form.body) && !SUBMIT_BUTTON.test(form.body)) lacking.push(`${rel(f)}:${form.line}`);
       }
     }
     expect(lacking.sort()).toEqual(Object.keys(NO_PENDING_CONTROL).sort());
+  });
+
+  it('no raw <button type="submit"> sits in an action form: use SubmitButton, or wrap a text button in PendingFieldset [kills: Confirm / Retire pressed twice]', () => {
+    const raw: string[] = [];
+    for (const f of files) {
+      for (const form of actionForms(readFileSync(f, 'utf8'))) if (/<button[^>]*type="submit"/.test(form.body) && !/<PendingFieldset/.test(form.body)) raw.push(`${rel(f)}:${form.line}`);
+    }
+    expect(raw).toEqual([]);
   });
 
   it('the pending wiring is really in the kit (a mutant that removes it fails here)', () => {
@@ -145,6 +144,8 @@ describe('T-663 R9: server-action forms', () => {
     expect(read('components/ui/ConfirmDestructive.tsx')).toMatch(/<SubmitButton\b/);
     expect(read('components/feedback/PendingFieldset.tsx')).toMatch(/useFormStatus\(\)[\s\S]*pending/);
     expect(read('components/ui/Switch.tsx')).toMatch(/<PendingFieldset\b/);
+    expect(read('components/feedback/PendingControls.tsx')).toContain('document.querySelectorAll');
+    expect(read('components/feedback/PendingControls.tsx')).toContain('button[form=');
   });
 });
 

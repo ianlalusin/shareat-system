@@ -19,7 +19,8 @@ import { M, asOrg, expectAbsent, expectNotAvailable, expectPresent, expectRefusa
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 vi.mock('next/navigation', async () => (await import('../helpers/flash-jar-core')).nextNavigationMock());
 vi.mock('../../src/lib/session', async () => (await import('./t435-fixture')).sessionMock());
-vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), Page: ({ children }: { children: unknown }) => children }));
+vi.mock('@/components/shell/Page', async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), // the header's `actions` (e.g. the add-template modal with its hidden store field) are rendered too: /expenses/recurring now passes them to Page instead of hand-building the header.
+  Page: ({ children, actions }: { children: unknown; actions?: unknown }) => [actions ?? null, children] }));
 vi.mock('../../src/components/scheduler-status', () => ({ SchedulerStatus: () => null }));
 
 afterAll(async () => {

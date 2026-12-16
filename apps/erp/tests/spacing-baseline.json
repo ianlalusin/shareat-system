@@ -1,7 +1,7 @@
 {
   "areas": {
     "customer": {
-      "off": 65,
+      "off": 61,
       "hairline": 33
     },
     "kit": {
@@ -22,7 +22,7 @@
     },
     "daily": {
       "off": 0,
-      "hairline": 126
+      "hairline": 125
     },
     "people": {
       "off": 0,

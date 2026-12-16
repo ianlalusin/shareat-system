@@ -1,5 +1,5 @@
--- 0336 - T-735 S1: the nightly "what changed in v1" check for replayed days. Spec: docs/tasks/735-v1-nightly-drift-check.md. Hand-authored per ADR-012 s5.
--- Journal idx 336; `when` = 0334's (1814931107084) + 2 x 86400000 = 1815103907084. 0335 is held for loyalty; the orchestrator renumbers at merge.
+-- 0338 - T-735 S1: the nightly "what changed in v1" check for replayed days. Spec: docs/tasks/735-v1-nightly-drift-check.md. Hand-authored per ADR-012 s5.
+-- Journal idx 338; `when` = main's last entry 0336 (1815103907084) + 2 x 86400000 = 1815276707084 (a day of room for 0337, loyalty S4).
 --
 -- WHAT IT ADDS
 --   v1_drift   one row per finding the nightly check makes: a v1 record (kind + v1 path) that was ADDED since the last check, EDITED since the replay copied it, or DELETED after

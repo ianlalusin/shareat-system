@@ -1,5 +1,5 @@
 /**
- * T-735 S1 (BUILDER) - the nightly "what changed in v1" check against real Postgres (TEST_DATABASE_URL, migration 0336). docs/tasks/735-v1-nightly-drift-check.md.
+ * T-735 S1 (BUILDER) - the nightly "what changed in v1" check against real Postgres (TEST_DATABASE_URL, migration 0338). docs/tasks/735-v1-nightly-drift-check.md.
  * The v1 lister is INJECTED in every leg: nothing here touches Firestore. The v1 content hash and `kind.listV1` are the replay's own (the real `sales_day` kind).
  *
  * Every leg names the mutant it kills:
@@ -363,9 +363,9 @@ describe('T-735 D10 the data shape', () => {
     expect(await withOrgPrincipal(w.orgId, (tx) => countOpenDrift(tx, actorOf(w)))).toBe(4);
   });
 
-  it('migration 0336 seeds exactly the two replay rules, with the registry defaults', () => {
+  it('migration 0338 seeds exactly the two replay rules, with the registry defaults', () => {
     const dir = join(__dirname, '..', '..', '..', 'db', 'migrations');
-    const file = readdirSync(dir).find((n) => n.startsWith('0336_'))!;
+    const file = readdirSync(dir).find((n) => n.startsWith('0338_'))!;
     const text = readFileSync(join(dir, file), 'utf8');
     const seeds = [...text.matchAll(/SELECT o\."id", '([a-z_.]+)', (\d+)::numeric/g)].map((m) => [m[1]!, m[2]!] as const);
     expect(seeds).toEqual([

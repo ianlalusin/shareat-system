@@ -27,7 +27,7 @@ export interface RuleDefinition {
   readonly max: string;
   readonly capability: typeof RULE_ADMIN_CAPABILITY;
   /** The key's first dotted segment; the screen groups by it. */
-  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'replay';
+  readonly namespace: 'settlement' | 'tax' | 'pos' | 'expenses' | 'social' | 'attendance' | 'stock' | 'daily_review' | 'customer' | 'loyalty' | 'replay';
 }
 
 export const RULE_REGISTRY = {
@@ -355,6 +355,77 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'customer',
   },
+  // T-734 (loyalty, C8) - the Loyalty group. No seed row: the reader falls back to these defaults until an admin sets a value. Per ORGANISATION; each store also has its own switch on /loyalty. Nothing about loyalty is a literal in code.
+  'loyalty.enabled': {
+    label: 'Loyalty points are on',
+    help: 'The master switch for the loyalty programme. When Off, no store earns or redeems points, whatever its own switch says. A store also has to be switched on at Loyalty. Starts Off.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.pesos_per_point': {
+    label: 'Pesos of a paid bill that earn one point (pesos)',
+    help: 'A paid bill earns one point for every this many pesos, rounded down per bill. 100 means a bill of 299.99 earns 2 points. The bill counts after discounts, with VAT and charges, as the customer paid it.',
+    unit: 'count',
+    default: '100',
+    min: '1',
+    max: '100000',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.code_minutes': {
+    label: 'Minutes a reward code stays good (minutes)',
+    help: 'A diner makes a 6-character code for a reward and the points are held for them. The code and the hold end by themselves this many minutes later if the cashier has not used it.',
+    unit: 'minutes',
+    default: '60',
+    min: '1',
+    max: '1440',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.inactive_delete_enabled': {
+    label: 'Delete members who have been inactive for 3 years',
+    help: 'When On, the nightly job deletes a member who has not earned, redeemed, signed in or visited for 3 years. When Off it only prepares the list you see on Loyalty. Starts Off; turn it On only after reading the first list.',
+    unit: 'flag',
+    default: '0',
+    min: '0',
+    max: '1',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.login_max_tries': {
+    label: 'Wrong passwords allowed before a member is paused (count)',
+    help: 'A phone number, or one internet address, that gets a password wrong this many times within the window below is paused for a while. A wrong phone and a wrong password get the same answer.',
+    unit: 'count',
+    default: '5',
+    min: '1',
+    max: '50',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.login_window_minutes': {
+    label: 'Minutes in which wrong passwords are counted (minutes)',
+    help: 'The wrong passwords above are counted over this many minutes.',
+    unit: 'minutes',
+    default: '10',
+    min: '1',
+    max: '1440',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
+  'loyalty.login_pause_minutes': {
+    label: 'Minutes a member is paused after too many wrong passwords (minutes)',
+    help: 'How long sign-in stays paused for that phone number or internet address.',
+    unit: 'minutes',
+    default: '15',
+    min: '1',
+    max: '1440',
+    capability: RULE_ADMIN_CAPABILITY,
+    namespace: 'loyalty',
+  },
   // T-723 (diner app C3) - ordering from the phone. Both are per organisation and have no seed row (the reader falls back to these defaults).
   'customer.request_expiry_minutes': {
     label: 'Minutes a phone order waits for staff (minutes)',
@@ -457,7 +528,7 @@ export const RULE_REGISTRY = {
     capability: RULE_ADMIN_CAPABILITY,
     namespace: 'daily_review',
   },
-  // T-735 S1 - the nightly "what changed in v1" check of replayed days. Both are seeded per organisation by migration 0336 (the values below are the starting rows).
+  // T-735 S1 - the nightly "what changed in v1" check of replayed days. Both are seeded per organisation by migration 0338 (the values below are the starting rows).
   'replay.drift_window_days': {
     label: 'Days back the nightly v1 check looks (days)',
     help: 'Every night the check compares the old ERP with what the replay copied, for each store, over this many days back from yesterday (never before the store’s first replayed day, and never after its last day on v1). A longer window catches older edits but reads more of the old ERP. It only adds findings to the Replay page; nothing is ever landed, voided or posted.',

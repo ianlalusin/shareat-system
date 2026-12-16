@@ -204,7 +204,9 @@ describe('T-348 S2 — the population lands exactly, nothing dropped or doubled 
     // T-678: /salary-advances and /salary-advances/mine each have a <PageDescription>; 80 -> 82.
     // T-693 / T-694: /licensees, /licensees/sales and /partners/setup each have a <PageDescription>; 82 -> 85.
     // T-725: /replay has a <PageDescription>; 85 -> 86.
-    expect(count).toBe(87); // 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
+    // 87 -> 86, Ian 16 Dec: /expenses/recurring moved onto <Page title description> (shared header); measured by walking app/.
+    // T-734 S2: the three loyalty pages use <Page title description> (no <PageDescription>), so the count is unchanged.
+    expect(count).toBe(86); // 86 -> 87, T-729 S3: /vouchers carries its <PageDescription>
   });
 });
 

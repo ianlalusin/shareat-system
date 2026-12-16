@@ -136,7 +136,7 @@ export const SCHEDULER_JOBS = [
   'daily_review',
   /**
    * `replay_drift_check` - T-735 S1, DAILY 02:30 Manila. Compares v1 with the replay's links for every store with a live v1 link and records what was added, edited or deleted in v1 since the
-   * replay copied it (`v1_drift`). Reads v1 and the links; lands, voids and posts nothing. Off until `replay.drift_check_enabled` is on. Needs migration 0336's widening of `scheduler_runs_job_check`.
+   * replay copied it (`v1_drift`). Reads v1 and the links; lands, voids and posts nothing. Off until `replay.drift_check_enabled` is on. Needs migration 0338's widening of `scheduler_runs_job_check`.
    */
   'replay_drift_check',
 ] as const;
@@ -208,7 +208,7 @@ export const schedulerRuns = pgTable(
       // build the database and this file does not — but the NEXT widening migration is written by
       // copying this list, and copying the short one would silently drop a job from the constraint
       // and break it at its next run. Both are corrected together in 0136; keep them together.
-      // NOTE: migration 0336 (T-735 S1) restates the list and adds 'replay_drift_check'. Migration 0320 (T-717 S1) restates the list and adds 'daily_review'. Migration 0309 (T-673 S2) restates the list and adds 'sold_out_day_start'. Migration 0218 (T-398 S5) restated this list and adds 'inter_entity_reconcile' (T-398 S5e: migration + this list + SCHEDULER_JOBS together).
+      // NOTE: migration 0338 (T-735 S1) restates the list and adds 'replay_drift_check'. Migration 0320 (T-717 S1) restates the list and adds 'daily_review'. Migration 0309 (T-673 S2) restates the list and adds 'sold_out_day_start'. Migration 0218 (T-398 S5) restated this list and adds 'inter_entity_reconcile' (T-398 S5e: migration + this list + SCHEDULER_JOBS together).
       sql`${t.job} in ('depreciation', 'amortisation', 'attendance_sweep', 'mirror_publish', 'inbox_relay', 'order_wastage_backstop', 'finding_observation', 'budget_reissue', 'recurring_expenses', 'orphan_file_sweep', 'fiscal_period_seed', 'usage_auto_post', 'pos_day_import', 'pos_receipt_bridge', 'inter_entity_reconcile', 'sold_out_day_start', 'daily_review', 'replay_drift_check')`,
     ),
     check('scheduler_runs_outcome_check', sql`${t.outcome} in ('ok', 'partial', 'failed')`),

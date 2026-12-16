@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { flashSignatureMatches, signFlash } from '@shareat/auth';
 import { logger } from '@shareat/core/logger';
 import { markOutcome } from '@shareat/core/speed';
+import { ITEM_KINDS } from '@shareat/db/schema';
 
 /**
  * The flash: one banner and a few form refills carried across a redirect in a signed, short-lived,
@@ -123,7 +124,7 @@ const NAV_SHAPES = {
   tab: /^[a-z][a-z0-9_-]{0,39}$/,
   // The production page's record kind (slice / cook / convert): a second strip beside its status tabs, kept so a refused Save stays on it.
   // T-728: also the items page's kind chip (an item kind), so a quick edit on the list returns to the same chip.
-  kind: /^(slice|cook|convert|raw_material|supply|retail|meat_slab|meat_sliced|service)$/,
+  kind: new RegExp(`^(slice|cook|convert|${ITEM_KINDS.join('|')})$`),
   // T-728: the items page's search text, kept across a quick edit. A search is already in that page's address; control characters never.
   q: /^[^\x00-\x1f\x7f]{1,100}$/,
   start: ISO_DATE,
