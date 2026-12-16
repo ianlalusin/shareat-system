@@ -2101,6 +2101,13 @@
       "when": 1815795107084,
       "tag": "0344_t737_s4_batch1_list_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1815881507084,
+      "tag": "0345_t737_s4_batch2_list_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -164,7 +164,7 @@ const act = (f: Fixture, who: Actor, discrepancyId: string, disposition: string,
   }) as Promise<Out>;
 const branchList = (f: Fixture, store: string) =>
   asOrg(f.orgId, (tx) => (lowStockRepo as unknown as { branchRecountList: (t: Tx, o: string, s: string) => Promise<{ id: string }[]> }).branchRecountList(tx, f.orgId, store));
-const commissaryList = (f: Fixture) => asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId, false));
+const commissaryList = async (f: Fixture) => (await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId))).open;
 
 describe('T3 — the path: a branch manager posts the listed form', () => {
   it('listed -> resolved as `return` (note kept), nothing posted, the row leaves the branch list; the commissary row reads resolved/return', async () => {
@@ -179,7 +179,7 @@ describe('T3 — the path: a branch manager posts the listed form', () => {
     expect(await journalCount(f.orgId), 'a recount return posts nothing').toBe(journalBefore);
     expect(await rowState(row.id)).toMatchObject({ status: 'resolved', disposition: 'return' });
     expect(await branchList(f, f.branchId), 'the row left the list').toEqual([]);
-    const seen = (await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId, true))).find((r) => r.id === row.id);
+    const seen = (await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId, { includeResolved: true }))).resolved.rows.find((r) => r.id === row.id);
     expect(seen, "the commissary's view (include resolved) shows it").toMatchObject({ status: 'resolved', disposition: 'return', direction: 'over' });
   });
 });

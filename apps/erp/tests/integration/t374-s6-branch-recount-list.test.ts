@@ -364,8 +364,8 @@ describe('T6 (control, green on HEAD) — the commissary\'s list is unchanged', 
     const f = await fixture('t6');
     const over = await overTo(f, f.branchId);
     const short = await orderTo(f, f.branchId, '18');
-    const rows = await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId, false));
+    const rows = (await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.storeId))).open;
     expect(ids(rows)).toEqual(ids([{ id: over.row.id }, { id: short.row!.id }]));
-    expect(await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.branchId, false)), 'discrepancyList keys on the dispatching store only').toEqual([]);
+    expect(await asOrg(f.orgId, (tx) => lowStockRepo.discrepancyList(tx, f.orgId, f.branchId)).then((r) => r.open), 'discrepancyList keys on the dispatching store only').toEqual([]);
   });
 });

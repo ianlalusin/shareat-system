@@ -9,7 +9,7 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '../client';
 import { persons, type AccountStatus } from '../../schema/persons';
 import { personGrants, personRoles, personStoreScope } from '../../schema/access';
-import { searchCondition } from './list-search';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 
 export interface PersonRow {
   id: string;
@@ -166,6 +166,43 @@ export async function listWithAccessForOrg(tx: Tx, orgId: string): Promise<Perso
     .where(and(eq(persons.orgId, orgId), eq(persons.kind, 'person')))
     .orderBy(asc(persons.displayName));
   return rows as PersonWithAccessRow[];
+}
+
+/**
+ * T-737 S4: one page (50) of the `/admin/users` roster, searched by name in the database (the same name expressions as the hire search,
+ * persons_display_name_trgm_idx / persons_full_name_trgm_idx; under row security the org btree serves it, spec ruling 6), plus how many people
+ * in the WHOLE org hold no role (the banner counts everyone, not the page).
+ */
+export async function listWithAccessPage(tx: Tx, orgId: string, f: { q?: string; page?: number } = {}): Promise<Paged<PersonWithAccessRow> & { rolelessTotal: number }> {
+  const where = personsSearchWhere(orgId, f.q ?? '');
+  const [c] = await tx.select({ n: sql<number>`count(*)::int` }).from(persons).where(where);
+  const [r] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(persons)
+    .leftJoin(personRoles, and(eq(personRoles.personId, persons.id), eq(personRoles.orgId, orgId), isNull(personRoles.revokedAt)))
+    .where(and(eq(persons.orgId, orgId), eq(persons.kind, 'person'), isNull(personRoles.id)));
+  const total = c?.n ?? 0;
+  const page = clampPage(f.page ?? 1, total);
+  const rows = await tx
+    .select({
+      id: persons.id,
+      orgId: persons.orgId,
+      displayName: persons.displayName,
+      isActive: ACTIVE_NOW,
+      accountStatus: persons.accountStatus,
+      kind: persons.kind,
+      role: personRoles.role,
+      grantedAt: personRoles.grantedAt,
+      storeScopeCount: sql<number>`(select count(*)::int from ${personStoreScope} where ${personStoreScope.personId} = ${persons.id})`,
+      activeGrantCount: sql<number>`(select count(*)::int from ${personGrants} where ${personGrants.personId} = ${persons.id} and ${personGrants.revokedAt} is null)`,
+    })
+    .from(persons)
+    .leftJoin(personRoles, and(eq(personRoles.personId, persons.id), eq(personRoles.orgId, orgId), isNull(personRoles.revokedAt)))
+    .where(where)
+    .orderBy(asc(persons.displayName), asc(persons.id))
+    .limit(LIST_PAGE_SIZE)
+    .offset((page - 1) * LIST_PAGE_SIZE);
+  return { rows: rows as PersonWithAccessRow[], total, page, pageSize: LIST_PAGE_SIZE, rolelessTotal: r?.n ?? 0 };
 }
 
 export async function getPersonById(tx: Tx, orgId: string, id: string): Promise<PersonRow | undefined> {

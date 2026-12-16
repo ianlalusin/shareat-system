@@ -137,6 +137,13 @@ export async function listSuppliers(
   return rows as SupplierRow[];
 }
 
+/** T-737 S4: id -> name for just these suppliers (a report names the few it lists, it does not load every supplier). */
+export async function supplierNames(tx: Tx, orgId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const rows = await tx.select({ id: suppliers.id, name: suppliers.name }).from(suppliers).where(and(eq(suppliers.orgId, orgId), inArray(suppliers.id, [...ids])));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
 export interface SuppliersPageFilter {
   includeInactive?: boolean;
   /** The search box: every word in the name or the contact number, or the TIN typed whole. */

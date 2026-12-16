@@ -134,7 +134,7 @@ describe('T-729 issue', () => {
       await refused(asOrg(s.f.orgId, (tx) => voucherMonthSummary(tx, who, '2026-12')));
       await refused(asOrg(s.f.orgId, (tx) => voucherIssueOptions(tx, who)));
     }
-    expect(await asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, s.owner))).toHaveLength(1);
+    expect((await asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, s.owner))).rows).toHaveLength(1);
   });
 });
 
@@ -336,7 +336,7 @@ describe('T-729 accounting (S2)', () => {
     const [cc] = await codesOf(complaint.batchId);
     await sell(s.f, { at: new Date(), items: [{ item: s.f.menu.cola, qty: 1 }], pay: [{ tenderId: s.f.cash, amount: '500.00' }], afterLines: async (sid) => { await redeem(s, sid, pc!); } });
     await asOrg(s.f.orgId, (tx) => markSoldOut(tx, s.f.counter, { storeId: s.f.storeId, menuItemId: s.f.menu.pork.itemId }).then(() => undefined));
-    const batches = await asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, s.owner));
+    const batches = await asOrg(s.f.orgId, (tx) => listVoucherBatches(tx, s.owner)).then((p) => p.rows);
     const a = batches.find((b) => b.id === promo.batchId)!;
     expect(a).toMatchObject({ issued: 2, used: 1, active: 1, expired: 0, cancelled: 0, foodCost: '20.00', itemName: expect.any(String) });
     expect(batches.find((b) => b.id === complaint.batchId)).toMatchObject({ issued: 1, used: 0, foodCost: '0' });

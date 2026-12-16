@@ -198,19 +198,20 @@ export async function spendableCreditAt(actor: Actor, customerId: string, storeI
   });
 }
 
-export async function listCharges(actor: Actor, customerId: string, storeId?: string) {
+/** T-737 S4: `f` = the page, the date range and the reference-no lookup (see `arRepo.ArRegisterFilter`). */
+export async function listCharges(actor: Actor, customerId: string, f: Omit<arRepo.ArRegisterFilter, 'storeId' | 'storeIds' | 'limit' | 'offset'> & { page?: number }, storeId?: string) {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     const storeIds = (await heldArStores(tx, actor)).map((s) => s.id);
     if (storeId) await authorize(tx, actor, 'record_ar_collection', { storeId });
-    return arRepo.listChargesForCustomer(tx, actor.orgId, customerId, storeId ? { storeId } : { storeIds });
+    return arRepo.listChargesPage(tx, actor.orgId, customerId, { ...f, ...(storeId ? { storeId } : { storeIds }) });
   });
 }
 
-export async function listCollections(actor: Actor, customerId: string, storeId?: string) {
+export async function listCollections(actor: Actor, customerId: string, f: Omit<arRepo.ArRegisterFilter, 'storeId' | 'storeIds' | 'limit' | 'offset' | 'alsoOpen'> & { page?: number }, storeId?: string) {
   return withOrgPrincipal(actor.orgId, async (tx) => {
     const storeIds = (await heldArStores(tx, actor)).map((s) => s.id);
     if (storeId) await authorize(tx, actor, 'record_ar_collection', { storeId });
-    return arRepo.listCollectionsForCustomer(tx, actor.orgId, customerId, storeId ? { storeId } : { storeIds });
+    return arRepo.listCollectionsPage(tx, actor.orgId, customerId, { ...f, ...(storeId ? { storeId } : { storeIds }) });
   });
 }
 

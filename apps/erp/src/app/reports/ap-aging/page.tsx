@@ -39,11 +39,9 @@ export default async function ApAgingPage({
   const asOfDate = sp.asOf ?? toBusinessDate();
 
   const { report, supplierNames } = await runReport(orgId, async (tx) => {
-    const [report, suppliers] = await Promise.all([
-      getApAgingReport(tx, { orgId, storeId, asOfDate }),
-      apRepo.listSuppliers(tx, orgId, { includeInactive: true }),
-    ]);
-    return { report, supplierNames: new Map(suppliers.map((s) => [s.id, s.name])) };
+    // T-737 S4: name only the suppliers the report lists, never the whole supplier table.
+    const report = await getApAgingReport(tx, { orgId, storeId, asOfDate });
+    return { report, supplierNames: await apRepo.supplierNames(tx, orgId, report.rows.map((r) => r.supplierId)) };
   });
 
   const rows: ApAgingTableRow[] = report.rows.map((r) => ({
