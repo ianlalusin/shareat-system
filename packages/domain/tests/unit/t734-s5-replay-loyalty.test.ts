@@ -3,7 +3,7 @@ import { money } from '@shareat/core/money';
 import type { Tx } from '@shareat/db';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { buildMatchRows } from '../../src/replay/match-rows';
-import { derivedUuid, heldPoints, msOf, parseLedgerEntry, parseLog, parseMember, parseRedemption, parseReward } from '../../src/replay/loyalty-v1';
+import { derivedUuid, heldPoints, legacyPhoneId, msOf, parseLedgerEntry, parseLog, parseMember, parseRedemption, parseReward } from '../../src/replay/loyalty-v1';
 import { replayRun, wipeReplay, type ReplayPorts } from '../../src/replay/run';
 import { CHANGED_IN_V1 } from '../../src/replay/constants';
 import { DEFAULT_REPLAY_KINDS } from '../../src/replay/constants';
@@ -29,6 +29,16 @@ describe('T-734 S5 v1 documents', () => {
     expect(parseMember('09171234567', { passwordHash: 'plain', pointsBalance: 1 }, false)).toMatchObject({ ok: true, value: { bcryptHash: null } });
     expect(parseMember('09171234567', { passwordHash: '$2b$10$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', pointsBalance: 1 }, true)).toMatchObject({ ok: true, value: { bcryptHash: null } });
     expect(parseMember('abc', {}, false)).toMatchObject({ ok: false });
+    // The real customer doc: createdAt/updatedAt Timestamps, storeVisits, visitCount are ignored; email may be null.
+    const real = { address: 'Lipa', bday: '1990-05-06', createdAt: { _seconds: 1, _nanoseconds: 0 }, email: null, name: 'Mia', phone: '09171234567', pointsBalance: 40, storeVisits: { S1: 2 }, updatedAt: { _seconds: 2, _nanoseconds: 0 }, visitCount: 3 };
+    expect(parseMember('09171234567', real, false)).toMatchObject({ ok: true, value: { name: 'Mia', email: null, address: 'Lipa', birthday: '1990-05-06', balance: 40, bcryptHash: null } });
+    // A parked record: keyed by id; the phone is the id when it looks like one, else a legacyIds entry, else refused; no pointsBalance is refused, never guessed.
+    const parked = { altNames: [], createdAtMs: 1, emails: ['m@x.ph'], firstVisitMs: 1, id: 'L1', lastVisitMs: 2, ledgerRows: 4, legacyIds: ['L-9', '0917 123 4567'], legacyPoints: 90, name: 'Old Mia', newPoints: 45, source: 'legacy', status: 'unclaimed', updatedAtMs: 3, warnings: [] };
+    expect(legacyPhoneId('L1', parked)).toBe('0917 123 4567');
+    expect(legacyPhoneId('09171234567', parked)).toBe('09171234567');
+    expect(parseMember(legacyPhoneId('L1', parked), parked, true)).toMatchObject({ ok: false, reason: expect.stringContaining('pointsBalance') });
+    expect(parseMember(legacyPhoneId('L1', parked), { ...parked, pointsBalance: 45 }, true)).toMatchObject({ ok: true, value: { phone: '+639171234567', email: 'm@x.ph', balance: 45, bcryptHash: null } });
+    expect(parseMember(legacyPhoneId('L1', { ...parked, legacyIds: ['L-9'] }), { ...parked, pointsBalance: 1, legacyIds: ['L-9'] }, true)).toMatchObject({ ok: false, reason: expect.stringContaining('no phone') });
     expect(parseMember('09171234567', { pointsBalance: 1.5 }, false)).toMatchObject({ ok: false });
     expect(parseMember('09171234567', { pointsBalance: -1 }, false)).toMatchObject({ ok: false });
   });
@@ -45,6 +55,10 @@ describe('T-734 S5 v1 documents', () => {
     expect(parseLedgerEntry({ type: 'earn', points: 0 })).toMatchObject({ ok: false });
     expect(parseLedgerEntry({ type: 'mystery', points: 1 })).toMatchObject({ ok: false, reason: expect.stringContaining('mystery') });
     expect(parseLedgerEntry({ type: 'earn', points: 1.5 })).toMatchObject({ ok: false });
+    // The real v1 entry: `amount` is the bill's pesos, never read as points; createdAt is a Timestamp.
+    const real = { amount: 1250, createdAt: { _seconds: 10, _nanoseconds: 0 }, createdByUid: 'u', points: 12, receiptId: 'RC', sessionId: 'SS', storeId: 'S1', storeName: 'Lipa', type: 'earn' };
+    expect(parseLedgerEntry(real)).toMatchObject({ ok: true, value: { kind: 'earn', points: 12, atMs: 10_000, receiptId: 'RC', sessionId: 'SS', storeId: 'S1' } });
+    expect(parseLedgerEntry({ ...real, points: undefined })).toMatchObject({ ok: false });
   });
 
   it('a code: active and unexpired is held, active and expired released, applied with a receipt is paid; held points follow v1 pointsReserved', () => {
@@ -64,10 +78,12 @@ describe('T-734 S5 v1 documents', () => {
     expect(parseRedemption('c', { ...base, status: 'weird', expiresAtMs: 1 }, now)).toMatchObject({ ok: false });
   });
 
-  it('a log: a failure is recognised by name or flag; time reads ms, ISO or {_seconds}', () => {
-    expect(parseLog('l', { type: 'login_failed', createdAtMs: 5 })).toMatchObject({ ok: true, value: { failure: true, atMs: 5 } });
-    expect(parseLog('l', { type: 'login', success: false })).toMatchObject({ ok: true, value: { failure: true } });
-    expect(parseLog('l', { type: 'login' })).toMatchObject({ ok: true, value: { failure: false } });
+  it('a log: a failure is recognised by its type name; createdAt reads a Firestore Timestamp (toMillis, {_seconds,_nanoseconds}) or ISO', () => {
+    const base = { actorUid: 'u', amount: null, customerName: 'Mia', logId: 'l', phone: '09171234567', points: null, sessionId: 's', source: 'pos', storeId: 'S1', storeName: 'Lipa' };
+    expect(parseLog('l', { ...base, type: 'login_failed', createdAt: { _seconds: 5, _nanoseconds: 250_000_000 } })).toMatchObject({ ok: true, value: { failure: true, atMs: 5250, phone: '+639171234567' } });
+    expect(parseLog('l', { ...base, type: 'login', createdAt: { toMillis: () => 7 } })).toMatchObject({ ok: true, value: { failure: false, atMs: 7 } });
+    expect(parseLog('l', { ...base, type: 'login', createdAt: '2026-12-16T00:00:00Z' })).toMatchObject({ ok: true, value: { atMs: Date.UTC(2026, 11, 16) } });
+    expect(parseLog('l', { ...base, createdAt: { _seconds: 1 } })).toMatchObject({ ok: false });
     expect(msOf({ _seconds: 2 })).toBe(2000);
     expect(msOf('2026-12-16T00:00:00Z')).toBe(Date.UTC(2026, 11, 16));
   });

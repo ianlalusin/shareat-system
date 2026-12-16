@@ -61,7 +61,9 @@ export interface LoyaltyV1Reader {
   members(): Promise<V1ErpDoc[]>;
   /** legacyLoyaltyCustomers/* */
   legacyMembers(): Promise<V1ErpDoc[]>;
-  /** customers/{phone}/pointsLedger/* of one member. */
+  /** `customers/{phone}/secrets/auth` of one member (read-only; holds `passwordHash`); null when the member has none. */
+  secretOf(phone: string): Promise<V1ErpDoc | null>;
+  /** `customers/{phone}/pointsLedger/*` of one member. */
   ledgerOf(phone: string): Promise<V1ErpDoc[]>;
   /** loyaltyRedemptions/* */
   redemptions(): Promise<V1ErpDoc[]>;

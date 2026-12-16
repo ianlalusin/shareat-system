@@ -32,6 +32,7 @@ import {
   derivedUuid,
   heldPoints,
   lastSegment,
+  legacyPhoneId,
   LOG_FAILURE_KEEP_DAYS,
   parseLedgerEntry,
   parseLog,
@@ -174,8 +175,15 @@ export const loyaltyMemberKind: OrgReplayKind = {
   wipeGuard: nativeGuard,
   async listOrg(ctx, orgId) {
     const reader = needReader(ctx);
-    const live = (await reader.members()).map((d): V1Doc => ({ path: `customers/${hashed(orgId, lastSegment(d.path))}`, data: d.data, subject: lastSegment(d.path) }));
-    const parked = (await reader.legacyMembers()).map((d): V1Doc => ({ path: `${LEGACY}/${hashed(orgId, lastSegment(d.path))}`, data: d.data, subject: lastSegment(d.path) }));
+    const live: V1Doc[] = [];
+    for (const d of await reader.members()) {
+      const id = lastSegment(d.path);
+      // The bcrypt hash lives in customers/{phone}/secrets/auth; older members may still carry it on the customer doc. The secret wins.
+      const secret = await reader.secretOf(id);
+      const fromSecret = typeof secret?.data['passwordHash'] === 'string' ? secret.data['passwordHash'] : null;
+      live.push({ path: `customers/${hashed(orgId, id)}`, data: fromSecret ? { ...d.data, passwordHash: fromSecret } : d.data, subject: id });
+    }
+    const parked = (await reader.legacyMembers()).map((d): V1Doc => ({ path: `${LEGACY}/${hashed(orgId, lastSegment(d.path))}`, data: d.data, subject: legacyPhoneId(lastSegment(d.path), d.data) }));
     return [...live, ...parked];
   },
   v1Amount(doc) {
