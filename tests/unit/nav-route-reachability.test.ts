@@ -152,6 +152,8 @@ function linkGraph(): Map<string, Set<string>> {
  * manager never be given a link to this?* — not *"it was easier than linking it"*.
  */
 const UNLINKED_BY_DESIGN: Record<string, string> = {
+  '/items/labels':
+    'T-728: the item label print sheet. It takes its item ids in the address (?ids=...) and is reached only from the Print label button on an item page and the bulk-print links (label-links.ts), never as a bare nav link, so the route scan sees no plain link to it.',
   '/kitchen':
     'T-672 S5: a gated redirect to the Kitchen stations tab (/menu?tab=kitchen), kept only so old links and bookmarks keep working. The hub row and every in-app link go straight to the tab.',
   '/menu/catalogue':
