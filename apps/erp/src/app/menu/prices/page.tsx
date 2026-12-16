@@ -10,12 +10,13 @@ import type { OfferInForce } from '@shareat/db';
 import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '@/lib/page-access';
 import { withFlash } from '@/lib/flash';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { ChevronIcon } from '@/components/shell/icons';
 import { FilterRow } from '@/components/FilterRow';
 import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
 import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
-import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, Select, SwitchTrack, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { MENU_OPTION_PRICE_RULES, MENU_PRICE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import {
@@ -383,9 +384,9 @@ function PriceForm({
           </p>
         )}
         <DialogActions>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </CheckedForm>
     </FormModal>
@@ -490,9 +491,9 @@ function Panel({
         <form action={cancelScheduledPriceAction}>
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="offerId" value={s.id} />
-          <Button type="submit" variant="ghost" aria-label="Cancel the scheduled price">
+          <SubmitButton variant="ghost" aria-label="Cancel the scheduled price">
             Clear
-          </Button>
+          </SubmitButton>
         </form>
       )}
     </div>
@@ -738,9 +739,9 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                               </details>
                             </FormGrid>
                             <DialogActions>
-                              <Button type="submit" variant="primary">
+                              <SubmitButton variant="primary">
                                 Save
-                              </Button>
+                              </SubmitButton>
                             </DialogActions>
                           </CheckedForm>
                         </FormModal>
@@ -755,9 +756,9 @@ function OptionPrices({ data, storeId, canPrice }: { data: PricesPageData; store
                             <form action={cancelScheduledOptionPriceAction}>
                               <input type="hidden" name="storeId" value={storeId} />
                               <input type="hidden" name="optionOfferId" value={s.id} />
-                              <Button type="submit" variant="ghost" aria-label="Cancel the scheduled price">
+                              <SubmitButton variant="ghost" aria-label="Cancel the scheduled price">
                                 Clear
-                              </Button>
+                              </SubmitButton>
                             </form>
                           )}
                         </div>

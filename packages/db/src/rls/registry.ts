@@ -1449,9 +1449,17 @@ export const RLS_REGISTRY: Readonly<Record<string, RlsEntry>> = {
     scope: 'org_column',
     reason: 'T-723: the add-on and refill requests of an org’s own diners; org-scoped, and the public diner role is further held to its own participant by two restrictive policies.',
   },
+  diner_service_requests: {
+    scope: 'org_column',
+    reason: 'T-733: the Call staff and Add griller requests of an org’s own diners; org-scoped, and the public diner role is further held to its own table (read) and its own participant (insert) by two restrictive policies.',
+  },
   diner_banners: {
     scope: 'org_column',
     reason: 'T-727: the promo banners of an org’s own stores; org-scoped. The public diner role has no grant on it: banners reach a phone only through a server function that returns signed links.',
+  },
+  diner_feedback: {
+    scope: 'org_column',
+    reason: 'T-731: what a diner said about an org’s own table visit (stars, a note, an optional name; never the device hash); org-scoped. The public diner role may insert for a live participant of the named table only, and read back its own stars.',
   },
   table_session_lines: {
     scope: 'org_column',

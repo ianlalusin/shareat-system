@@ -4,9 +4,10 @@ import { requirePageAccess } from '../../../../../lib/page-access';
 import { peso } from '../../../../../lib/format';
 import { receiveInterEntityShipmentAction } from '../actions';
 import { inboundReceiveChoices, inboundShipment, listStores } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Button, FlashBanner, Input, Select } from '@/components/ui';
+import { Badge, FlashBanner, Input, Select } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { NAV_LINK } from '@/components/action-link';
@@ -137,9 +138,9 @@ export default async function InboundShipmentPage({
               Count what actually arrived; enter 0 for a line that did not. Your stock goes up at the shipment rate, and what you owe the sender is
               for what you counted, not what was shipped.
             </p>
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Receive
-            </Button>
+            </SubmitButton>
           </div>
         )}
       </form>

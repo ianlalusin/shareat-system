@@ -78,12 +78,40 @@ describe('Kitchen', () => {
   });
 
   it('a network failure brings the line back and says so', async () => {
-    ACT.serveLine.mockRejectedValue(new Error('Failed to fetch'));
+    ACT.serveLine.mockRejectedValue(new TypeError('Failed to fetch'));
     await show(kitchen(), createElement(Kitchen));
     await click(served(T1.lineId));
     await flush();
     expect(li(T1.lineId)).not.toBeNull();
     expect(alertText()).toContain('Check the internet');
+  });
+
+  it('T-663: a server crash (not a network failure) says so and does NOT blame the internet [kills: every throw says check the internet]', async () => {
+    ACT.serveLine.mockRejectedValue(new Error('deadlock detected'));
+    await show(kitchen(), createElement(Kitchen));
+    await click(served(T1.lineId));
+    await flush();
+    expect(li(T1.lineId)).not.toBeNull();
+    expect(alertText()).toContain('Something went wrong on our side');
+    expect(alertText()).not.toContain('internet');
+    expect(alertText()).not.toContain('deadlock');
+  });
+
+  it('T-663: a page from before a deploy says it is out of date (not the internet) [kills: stale gets the generic sentence]', async () => {
+    ACT.serveLine.mockRejectedValue(new Error('Failed to find Server Action "abc". This request might be from an older or newer deployment.'));
+    await show(kitchen(), createElement(Kitchen));
+    await click(served(T1.lineId));
+    await flush();
+    expect(alertText()).toContain('out of date');
+    expect(alertText()).not.toContain('internet');
+  });
+
+  it('T-663: an undefined answer (a navigation under way) shows no error [kills: undefined result shown as an error]', async () => {
+    ACT.serveLine.mockResolvedValue(undefined);
+    await show(kitchen(), createElement(Kitchen));
+    await click(served(T1.lineId));
+    await flush();
+    expect(alertText()).toBe('');
   });
 
   it('a served line stays gone when the server says ok, and a line served elsewhere (alreadyServed) stays gone with NO error', async () => {
@@ -163,7 +191,7 @@ describe('Refills', () => {
   const ids = (call: number) => (ACT.requestRefill.mock.calls[call]![0] as { lines: { lineId: string }[] }).lines.map((l) => l.lineId);
 
   it('a send that fails on the network and is sent again carries the SAME line ids; after a success a new request gets new ids', async () => {
-    ACT.requestRefill.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
+    ACT.requestRefill.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
     await show(phone(), createElement(Refills));
     await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));
@@ -185,7 +213,7 @@ describe('Refills', () => {
   });
 
   it('changing the cart between the failure and the resend starts new ids (the resend is a different request)', async () => {
-    ACT.requestRefill.mockRejectedValueOnce(new Error('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
+    ACT.requestRefill.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValue({ ok: true, wrote: true });
     await show(phone(), createElement(Refills));
     await click(byLabel('Refill, Stand 7'));
     await click(meat('Pork belly'));

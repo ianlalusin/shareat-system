@@ -12,10 +12,11 @@ import {
   writeOffAction,
 } from '../actions';
 import { CATEGORY_LABEL, STATUS_LABEL, getDetail, peso, thisPeriod } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Banner, Button, ConfirmDestructive, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions } from '@/components/ui';
+import { Banner, ConfirmDestructive, FlashBanner, FormGrid, Input, Select, FormModal, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import {
   PREPAID_MONTH_REVERSE_RULES,
@@ -139,7 +140,7 @@ export default async function PrepaidItemPage({
             </Field>
             </div>
             <DialogActions>
-              <Button type="submit" variant="primary">Confirm term</Button>
+              <SubmitButton variant="primary">Confirm term</SubmitButton>
             </DialogActions>
           </CheckedForm>
           </FormModal>
@@ -162,9 +163,9 @@ export default async function PrepaidItemPage({
                   className="w-full"
                 />
               </Field>
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Release
-              </Button>
+              </SubmitButton>
             </CheckedForm>
           )}
         </div>

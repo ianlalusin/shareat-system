@@ -19,6 +19,7 @@
  * not merely on the next full sign-in.
  */
 import { useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { publicEnv } from '@shareat/core/env';
 import { signInFirebase, prepareSignInPersistence } from './firebase-client';
@@ -47,14 +48,6 @@ export function firebaseSignInMessage(err: unknown): string {
   }
   if (code === 'auth/invalid-email') return 'That does not look like an email address.';
   return 'Wrong email or password.';
-}
-
-/** Same idiom `EmailSignInForm` uses — see that file for why the digest prefix is matched rather
- *  than a helper import. */
-function isRedirectError(err: unknown): boolean {
-  if (typeof err !== 'object' || err === null || !('digest' in err)) return false;
-  const { digest } = err as { digest?: unknown };
-  return typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT');
 }
 
 type Step = 'terminal' | 'pin';
@@ -151,8 +144,8 @@ export function TerminalSignInForm({ next }: { next: string }) {
     try {
       await signInWithTerminalPinAction(fd);
     } catch (err) {
-      if (isRedirectError(err)) throw err;
-      setError('Could not reach the server to finish signing in. Try again.');
+      setError(actionFailureSentence(err)); // a redirect (the success path) is re-thrown by the helper, never shown
+
     } finally {
       setBusy(false);
     }

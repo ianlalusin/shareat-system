@@ -7,6 +7,7 @@
  */
 import { standLabel, standShortLabel } from '@shareat/domain/pos/stand-label';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import type { PosEvent } from '@/lib/pos-device';
 import { Banner } from '@/components/ui';
 import { enqueue, reserveTerminalSeq } from '@/lib/pos-device';
@@ -342,9 +343,10 @@ export function Orders() {
             // T-671 S1: online only, judged by the server (record_sale, the reason, the manager's PIN); the lock lifts when the next state read shows the count.
             try {
               const r = await unlockHeadsAction({ storeId: storeId ?? '', sessionId: unlocking.sessionId, reason, ...(pin ? { pin } : {}) });
+              if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
-            } catch {
-              return HEADS_UNLOCK_OFFLINE;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
             }
           }}
         />
@@ -358,9 +360,10 @@ export function Orders() {
             // T-681 H1: online only, judged by the server (record_sale, the 8-character reason, the package rules); the new count shows on the next state read.
             try {
               const r = await correctHeadsAction({ storeId: storeId ?? '', sessionId: correcting.sessionId, heads, reason });
+              if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
-            } catch {
-              return HEADS_CORRECT_OFFLINE;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
             }
           }}
         />
@@ -373,9 +376,10 @@ export function Orders() {
             // T-729 S4: online only, judged by the server (record_sale and every voucher rule); the free line shows on the next state read.
             try {
               const r = await redeemVoucherAction({ storeId: storeId ?? '', sessionId: voucher.sessionId, code });
+              if (isNavigating(r)) return null;
               return r.ok ? null : r.error;
-            } catch {
-              return VOUCHER_OFFLINE;
+            } catch (err) {
+              return actionFailureSentence(err, pos.online);
             }
           }}
         />

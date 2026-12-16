@@ -69,10 +69,10 @@ describe('T-723 shareat_diner on diner_order_requests (migration 0330)', () => {
     expect(can).toEqual({ a: false, b: false });
   });
 
-  it('the policy on business rules admits the customer.* rules plus exactly two pos keys [kills: widened policy]', async () => {
+  it('the policy on business rules admits the customer.* rules plus a short list of named keys: T-722 hours, T-723 side limit, T-733 the two bill rates [kills: widened policy]', async () => {
     const [pol] = await sql<{ qual: string }[]>`select qual from pg_policies where tablename = 'business_rule_values' and policyname = 'brv_diner_customer_only'`;
     expect(pol!.qual).toContain('pos.business_day_start_hour');
     expect(pol!.qual).toContain('pos.refill_side_max');
-    expect(pol!.qual.match(/pos\./g)).toHaveLength(2);
+    expect(pol!.qual.match(/'[a-z_]+\.[a-z_]+'/g)).toHaveLength(4); // T-733 added tax.vat_percent and pos.senior_pwd_discount_percent (its own grants test names them)
   });
 });

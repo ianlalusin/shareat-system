@@ -4,9 +4,10 @@ import { formatBusinessDateTime } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../lib/page-access';
 import { attestStepAction } from './actions';
 import { PHASE_TITLE, kindLabel, listStores, loadGaps, loadProgress, peso } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
-import { Badge, Banner, Button, DisclosureCard, FlashBanner, Input } from '@/components/ui';
+import { Badge, Banner, DisclosureCard, FlashBanner, Input } from '@/components/ui';
 import { withFlash } from '@/lib/flash';
 
 export const metadata = { title: 'Opening balances — Shareat System' };
@@ -277,9 +278,9 @@ export default async function CutoverPage({
                         placeholder="What you did, in your words (optional)"
                         className="w-full"
                       />
-                      <Button type="submit" variant="secondary" className="w-full sm:w-auto">
+                      <SubmitButton variant="secondary" className="w-full sm:w-auto">
                         I confirm this is done
-                      </Button>
+                      </SubmitButton>
                     </form>
                   )}
 
@@ -295,9 +296,9 @@ export default async function CutoverPage({
                         placeholder="What you did, in your words (optional)"
                         className="w-full"
                       />
-                      <Button type="submit" variant="secondary" className="w-full sm:w-auto">
+                      <SubmitButton variant="secondary" className="w-full sm:w-auto">
                         I confirm this is done
-                      </Button>
+                      </SubmitButton>
                     </form>
                   )}
                 </DisclosureCard>

@@ -67,7 +67,7 @@ export async function listStations(
     .orderBy(asc(kitchenStations.sortOrder), asc(sql`lower(${kitchenStations.name})`), asc(kitchenStations.id));
 }
 
-/** T-722f - the menu projection's view of the store's active stations: only the columns the diner role is granted (migration 0335), never who created one. */
+/** T-722f - the menu projection's view of the store's active stations: only the columns the diner role is granted (migration 0333), never who created one. */
 export async function listStationsForMenu(tx: Tx, orgId: string, storeId: string) {
   return tx
     .select({ id: kitchenStations.id, storeId: kitchenStations.storeId, name: kitchenStations.name, slaMinutes: kitchenStations.slaMinutes, printOnOutage: kitchenStations.printOnOutage, sortOrder: kitchenStations.sortOrder, status: kitchenStations.status })

@@ -30,6 +30,7 @@ const ALL = files(SRC).map((f) => ({ rel: relative(SRC, f).split(sep).join('/'),
 /** Files that may still draw a checkbox: each is a selection or a confirmation, not an on/off setting. */
 const CHECKBOX_ALLOWLIST: Record<string, string> = {
   'components/ui/Checkbox.tsx': 'the kit checkbox itself',
+  'app/settings/customer-app/feedback/page.tsx': 'report filter: which star ratings to list (a selection, T-731)',
   'app/vouchers/IssueForm.tsx': 'T-729: tick the stores a voucher batch is valid at (a selection of stores, not a setting)',
   'components/ui/SwitchField.tsx': 'the form switch IS a native checkbox, drawn as a switch',
   'components/ui/phone-table-cards.ts': 'reads a row-select checkbox when it turns a table into cards',

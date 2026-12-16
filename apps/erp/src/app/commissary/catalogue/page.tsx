@@ -12,8 +12,9 @@ import {
   withOrgPrincipal,
 } from './lib';
 import { selectDefaultCommissaryStoreId } from './default-store';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, Input, LinkRow, RowAction, RowLink, Select, SwitchField, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { COMMISSARY_FIRST_LINK_RULES, COMMISSARY_LINK_RULES, COMMISSARY_MAP_RULES, COMMISSARY_OFFERING_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { FilterRow } from '@/components/FilterRow';
@@ -93,9 +94,9 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
               </Field>
               <input type="hidden" name="status" value="active" />
               <DialogActions className="w-full">
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -177,9 +178,9 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
             </Select>
           </label>
           <DialogActions className="w-full">
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Save
-            </Button>
+            </SubmitButton>
           </DialogActions>
         </CheckedForm>
           </FormModal>
@@ -248,9 +249,9 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
             <Input {...nativeAttrs(COMMISSARY_OFFERING_RULES.manualCost)} placeholder="tier 3 of the price fallback" className="w-full" />
           </Field>
           <DialogActions className="w-full">
-            <Button type="submit" variant="primary">
+            <SubmitButton variant="primary">
               Save
-            </Button>
+            </SubmitButton>
           </DialogActions>
         </CheckedForm>
           </FormModal>
@@ -302,9 +303,9 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
                         <input type="hidden" name="itemId" value={o.itemId} />
                         <input type="hidden" name="manualCost" value={o.manualCost ?? ''} />
                         <input type="hidden" name="status" value={o.status === 'active' ? 'inactive' : 'active'} />
-                        <Button type="submit" variant="ghost">
+                        <SubmitButton variant="ghost">
                           {o.status === 'active' ? 'Deactivate' : 'Reactivate'}
-                        </Button>
+                        </SubmitButton>
                       </form>
                       </RowAction>
                     </td>
@@ -379,9 +380,9 @@ export default async function CommissaryCataloguePage({ searchParams }: { search
               </label>
               </FormGrid>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Save
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>

@@ -16,11 +16,12 @@ import {
   peso,
   today,
 } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { DetailLayout } from '@/components/shell/DetailLayout';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, ConfirmDestructive, FlashBanner, FormModal, Input, Select, DialogActions } from '@/components/ui';
+import { ConfirmDestructive, FlashBanner, FormModal, Input, Select, DialogActions } from '@/components/ui';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { LIABILITY_CHARGE_RULES, LIABILITY_PAY_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
@@ -137,9 +138,9 @@ export default async function LiabilityPage({
                 <Input type="date" {...nativeAttrs(LIABILITY_CHARGE_RULES.on)} defaultValue={today()} className="w-full" />
               </Field>
               <DialogActions>
-                <Button type="submit" variant="primary">
+                <SubmitButton variant="primary">
                   Charge
-                </Button>
+                </SubmitButton>
               </DialogActions>
             </CheckedForm>
           </FormModal>
@@ -189,9 +190,9 @@ export default async function LiabilityPage({
                   <Input type="date" {...nativeAttrs(LIABILITY_PAY_RULES.on)} defaultValue={today()} className="w-full" />
                 </Field>
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Pay
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </CheckedForm>
             </FormModal>

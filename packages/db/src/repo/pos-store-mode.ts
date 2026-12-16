@@ -103,3 +103,11 @@ export async function setDinerAppEnabled(tx: Tx, orgId: string, storeId: string,
     .set({ dinerAppEnabled: set.enabled, changedBy: set.changedBy, changedAt: sql`now()` })
     .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
 }
+
+/** T-731 (migration 0331): the STORE's Google review link (null clears it). The caller has locked the row via ensureOffRow; the tablet does not poll this, so state_version is left alone. */
+export async function setGoogleReviewUrl(tx: Tx, orgId: string, storeId: string, set: { url: string | null; changedBy: string }): Promise<void> {
+  await tx
+    .update(posStores)
+    .set({ googleReviewUrl: set.url, changedBy: set.changedBy, changedAt: sql`now()` })
+    .where(and(eq(posStores.orgId, orgId), eq(posStores.storeId, storeId)));
+}

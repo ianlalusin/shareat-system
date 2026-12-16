@@ -7,6 +7,7 @@
  */
 import { useState } from 'react';
 import { ADMIN_BLOCK_CAPABILITY_RULES, nativeAttrs } from '@shareat/domain/field-rules';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
 import { applyToEveryoneAction } from '../access-defaults/actions';
 import { resetPersonPermissionsAction } from '../users/actions';
@@ -89,9 +90,9 @@ export function ResetModal({
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
+                  <SubmitButton variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
                     {`Reset ${n} permission${n === 1 ? '' : 's'}`}
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
           </CheckedForm>
         ) : (
@@ -131,9 +132,9 @@ export function ResetModal({
                   </Field>
                 </FormGrid>
                 <DialogActions>
-                  <Button type="submit" variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
+                  <SubmitButton variant="primary" icon={null} disabled={n === 0 || reason.trim().length < 8}>
                     {`Reset ${n} permission${n === 1 ? '' : 's'}`}
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
           </CheckedForm>
         )

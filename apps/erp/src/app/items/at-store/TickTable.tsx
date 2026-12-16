@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Switch } from '@/components/ui';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { setItemTickAction } from './actions';
 import { TICK_FLAGS, type TickFlag, type TickItem, type Ticks } from './rows';
 
@@ -25,10 +26,6 @@ const COLUMN: Record<TickFlag, { full: string; short: string }> = {
 const GRID = 'md:grid md:grid-cols-[minmax(0,2.5fr)_minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] md:items-center md:gap-4';
 
 type Note = { kind: 'error' | 'info'; text: string };
-
-export function offlineOrFailedSentence(online: boolean): string {
-  return online ? 'That did not save. Try again.' : 'You are offline. Check the internet and try again.';
-}
 
 export function TickTable({ storeId, rows }: { storeId: string; rows: readonly TickTableRow[] }) {
   // What the person just did, by `${itemId}:${flag}`, ahead of the server; a failed save removes its entry (the tick flips back).
@@ -51,6 +48,7 @@ export function TickTable({ storeId, rows }: { storeId: string; rows: readonly T
       });
     try {
       const r = await setItemTickAction({ storeId, itemId: item.id, flag, on });
+      if (isNavigating(r)) return;
       if (!r.ok) {
         revert();
         setNotes((m) => ({ ...m, [item.id]: { kind: 'error', text: r.sentence } }));
@@ -61,10 +59,9 @@ export function TickTable({ storeId, rows }: { storeId: string; rows: readonly T
         ].filter((p): p is string => p !== null);
         if (parts.length > 0) setNotes((m) => ({ ...m, [item.id]: { kind: 'info', text: parts.join(' ') } }));
       }
-    } catch {
+    } catch (err) {
       revert();
-      const online = typeof navigator === 'undefined' ? true : navigator.onLine;
-      setNotes((m) => ({ ...m, [item.id]: { kind: 'error', text: offlineOrFailedSentence(online) } }));
+      setNotes((m) => ({ ...m, [item.id]: { kind: 'error', text: actionFailureSentence(err) } }));
     } finally {
       setBusy((m) => {
         const next = { ...m };

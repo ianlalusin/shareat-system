@@ -1,13 +1,17 @@
 import type {
   Bill,
   FeedbackOutcome,
+  FeedbackState,
   MenuItem,
   Member,
   Order,
   OrderEvent,
   OrderLine,
   PromoBanner,
+  CallReason,
   Result,
+  ServiceRequest,
+  ServiceState,
   SignUpInput,
   TableSession,
 } from './types';
@@ -28,12 +32,21 @@ export interface CustomerData {
   placeOrder(sessionId: string, lines: OrderLine[], clientRequestId: string, kind?: 'addon' | 'refill'): Promise<Result<Order>>;
   getOrders(sessionId: string): Promise<Result<Order[]>>;
   getBill(sessionId: string): Promise<Result<Bill>>;
+  /** T-733: the table's Call staff / Add griller requests, whether a call is open, and the griller on offer. */
+  getServiceState(sessionId: string): Promise<Result<ServiceState>>;
+  /** T-733: one tap calls staff. A table has at most one open call: a second tap answers `alreadyCalled` ("Staff has been called."). `clientRequestId` is the retry key. */
+  callStaff(sessionId: string, clientRequestId: string, reason: CallReason | null): Promise<Result<{ request: ServiceRequest; alreadyCalled: boolean }>>;
+  /** T-733: asks staff to add a griller. The server prices it from the store's griller charge when staff confirm; the phone sends no money. */
+  requestGriller(sessionId: string, clientRequestId: string): Promise<Result<ServiceRequest>>;
   submitFeedback(
     sessionId: string,
     participantId: string,
     rating: number,
     text: string,
+    name?: string,
   ): Promise<Result<FeedbackOutcome>>;
+  /** T-731: one feedback per phone per visit; on a reload the screen asks whether this phone already sent it. */
+  getFeedbackState(sessionId: string, participantId: string): Promise<Result<FeedbackState>>;
   requestSignUpCode(phone: string): Promise<Result<{ code: string }>>;
   signUp(input: SignUpInput): Promise<Result<Member>>;
   signIn(phone: string, password: string): Promise<Result<Member>>;

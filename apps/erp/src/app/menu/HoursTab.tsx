@@ -3,7 +3,8 @@
  * (the same fields and the same actions as the old /menu/hours page: createDaypartAction / updateDaypartAction / retireDaypartAction). The domain gates every write
  * (`manage_store_settings` at the store); the controls are hidden for anyone else, with a sentence. On a phone a row is two lines: Edit, then ⋯ (Retire).
  */
-import { Badge, Button, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Badge, cell, DialogActions, FormModal, MenuRow, RowActions, RowHead, type RowControl, type SheetItem } from '@/components/ui';
 import { CopyFromStoreDialog } from '../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../copy-from-store/lib';
 import { createDaypartAction, updateDaypartAction } from '../admin/stores/actions';
@@ -31,9 +32,9 @@ function EditHours({ storeId, d }: { storeId: string; d: HourRow }) {
         <input type="hidden" name="daypartId" value={d.id} />
         <DaypartFields d={{ ...d, status: 'active' }} />
         <DialogActions>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </DialogActions>
       </form>
     </FormModal>
@@ -58,9 +59,9 @@ export function HoursTab({ data, copyStores }: { data: OnePageData; copyStores: 
                 <Hidden storeId={data.storeId} />
                 <DaypartFields />
                 <DialogActions>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     Save
-                  </Button>
+                  </SubmitButton>
                 </DialogActions>
               </form>
             </FormModal>

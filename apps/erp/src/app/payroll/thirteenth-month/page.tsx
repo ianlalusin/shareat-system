@@ -5,6 +5,7 @@ import { compare, money, ZERO } from '@shareat/core/money';
 import { post13thMonthRunAction, void13thMonthRunAction } from './actions';
 import { parseYearParam } from './year';
 import { cashAccountsFor, payrollStoresFor, payoutsFor, peso, preview, runsFor } from './lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -161,9 +162,7 @@ export default async function ThirteenthMonthPage({
                 </Select>
               </label>
               <Input name="notes" placeholder="Notes (optional)" className="min-w-0 flex-1 basis-48" />
-              <Button type="submit" variant="primary">
-                Post {pv.payouts.length} {pv.payouts.length === 1 ? 'payout' : 'payouts'}
-              </Button>
+              <SubmitButton variant="primary">Post {pv.payouts.length} {pv.payouts.length === 1 ? 'payout' : 'payouts'}</SubmitButton>
             </form>
           )}
         </section>

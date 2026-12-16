@@ -1,4 +1,5 @@
-import { Button, Input, Select } from '@/components/ui';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
+import { Input, Select } from '@/components/ui';
 
 export interface FilterOption {
   id: string;
@@ -70,9 +71,9 @@ export function AgingFilters({
         />
       </label>
 
-      <Button type="submit" variant="primary">
+      <SubmitButton variant="primary">
         Apply
-      </Button>
+      </SubmitButton>
     </form>
   );
 }

@@ -1,7 +1,8 @@
 import { POS_DISCOUNT_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { peso } from '@/lib/format';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Button, ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
+import { ConfirmDestructive, DialogActions, Field, FormGrid, FormModal, Input, Select } from '@/components/ui';
 import { CopyFromStoreDialog } from '../../copy-from-store/CopyFromStoreDialog';
 import type { CopyStoreChoice } from '../../copy-from-store/lib';
 import { retirePresetAction, savePresetAction } from './actions';
@@ -44,9 +45,9 @@ function PresetForm({ storeId, preset }: { storeId: string; preset?: DiscountPre
       <p className="text-xs text-muted">Value: a percent up to 100, or pesos off each item.</p>
       {preset && <p className="text-xs text-muted">The name stays. To rename a discount, retire it and add a new one.</p>}
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Save
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

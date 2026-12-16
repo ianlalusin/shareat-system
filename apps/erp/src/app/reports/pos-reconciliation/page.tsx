@@ -3,6 +3,7 @@ import { getPosDayReconciliation } from '@shareat/domain';
 import { reportScope, runReport } from '../lib';
 import { recheckPosDayAction } from '../../sales-days/actions';
 import { formatBusinessDayLong, toBusinessDate } from '@shareat/core/datetime';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PosReconciliationCard } from '@/components/reports/PosReconciliationCard';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -107,9 +108,9 @@ export default async function PosReconciliationPage({
             <form action={recheckPosDayAction} className="text-sm">
               <input type="hidden" name="salesDayId" value={result.salesDayId} />
               <input type="hidden" name="returnTo" value={`/reports/pos-reconciliation?store=${storeId}&date=${businessDate}`} />
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Check POS again
-              </Button>
+              </SubmitButton>
             </form>
           )}
         </>

@@ -827,7 +827,7 @@ export async function catalogOfOrg(tx: Tx, orgId: string) {
 }
 
 /**
- * T-722f - the catalog as the DINER role may read it: the same eight reads as `catalogOfOrg`, naming only the columns migration 0335 grants `shareat_diner` (not who created a row, not
+ * T-722f - the catalog as the DINER role may read it: the same eight reads as `catalogOfOrg`, naming only the columns migration 0333 grants `shareat_diner` (not who created a row, not
  * when it was edited). The shape is exactly the projection's `MenuSnapshot` input; anything wider than this fails for the diner with 42501, which is the point.
  */
 export async function catalogOfOrgForDiner(tx: Tx, orgId: string) {

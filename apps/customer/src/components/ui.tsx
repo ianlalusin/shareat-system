@@ -2,6 +2,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { Star } from 'lucide-react';
+import { MOTION } from '@/lib/motion';
 
 /** Small shared kit: Button, Card, Stars. Tap targets are at least 44px tall. */
 
@@ -45,9 +46,10 @@ export function Stars({ value, onChange, disabled }: { value: number; onChange: 
           aria-label={`${n} star${n === 1 ? '' : 's'}`}
           disabled={disabled}
           onClick={() => onChange(n)}
-          className="flex h-12 w-12 items-center justify-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+          className="flex h-12 w-12 items-center justify-center rounded-md transition-transform duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-90 disabled:opacity-50 motion-reduce:transition-none motion-reduce:active:scale-100"
         >
-          <Star className={`h-9 w-9 ${n <= value ? 'fill-primary text-primary' : 'text-muted-foreground'}`} />
+          {/* T-731: the star just tapped pops (keyed on the value so a new tap replays it); the others stay still. */}
+          <Star key={n === value ? `on-${value}` : 'rest'} className={`h-9 w-9 ${n <= value ? 'fill-primary text-primary' : 'text-muted-foreground'} ${n === value ? MOTION.starPop : ''}`} />
         </button>
       ))}
     </div>

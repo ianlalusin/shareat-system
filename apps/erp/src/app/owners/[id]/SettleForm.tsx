@@ -7,8 +7,9 @@
  * T-440: the form is a CheckedForm, so the shapes (amount, date, 6-digit PIN when typed) are live checks.
  */
 import { useState } from 'react';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm } from '@/components/forms';
-import { Button, Field, Input, Select, DialogActions } from '@/components/ui';
+import { Field, Input, Select, DialogActions } from '@/components/ui';
 import { OWNERS_SETTLE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { settleAction } from '../actions';
 
@@ -78,9 +79,9 @@ export function SettleForm({
         </Field>
       </div>
       <DialogActions>
-        <Button type="submit" variant="primary">
+        <SubmitButton variant="primary">
           Settle
-        </Button>
+        </SubmitButton>
       </DialogActions>
     </CheckedForm>
   );

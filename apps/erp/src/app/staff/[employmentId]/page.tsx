@@ -21,13 +21,14 @@ import { Avatar } from './Avatar';
 import { RefillForm } from './RefillForm';
 import { DocumentsSection } from './DocumentsSection';
 import { accessOffAtStoreFor, deductionAgreementsFor, documentsFor, employmentDetail, governmentIdsFor, livePinFor, mediaFor, otherOpenBranchesFor, pinResetPendingFor, positionsForStore } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { PhotoUpload } from '@/components/upload/PhotoUpload';
 import { SignaturePad } from '@/components/SignaturePad';
 import { Page } from '@/components/shell/Page';
 import { CheckedForm, EditableRecord } from '@/components/forms';
 import { staffRoleTitle } from '../role-title';
 import { STAFF_END_RULES, STAFF_GOV_ID_RULES, STAFF_PIN_RULES, STAFF_RENAME_RULES, STAFF_SUSPEND_RULES, nativeAttrs } from '@shareat/domain/field-rules';
-import { Badge, Banner, Button, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SwitchField } from '@/components/ui';
+import { Badge, Banner, ConfirmDestructive, DialogActions, Field, FlashBanner, FormGrid, FormModal, HelpTip, Input, SwitchField } from '@/components/ui';
 import { ActionIcon } from '@/components/ui/action-icons';
 import { withFlash } from '@/lib/flash';
 import { typedFor } from '@/lib/keep-typing';
@@ -161,9 +162,9 @@ export default async function EmploymentDetailPage({
                   <Field label={`${livePin ? 'New PIN' : 'PIN'} (6 digits)`} rule={STAFF_PIN_RULES.pin} className="flex-1 sm:min-w-48">
                     <Input {...nativeAttrs(STAFF_PIN_RULES.pin)} placeholder="000000" className="w-full font-mono" />
                   </Field>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     {livePin ? 'Re-issue PIN' : 'Issue PIN'}
-                  </Button>
+                  </SubmitButton>
                 </CheckedForm>
                 {livePin && (
                   <p className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -212,14 +213,14 @@ export default async function EmploymentDetailPage({
                       storeId={detail.employment.storeId}
                       existing={media.photoFileId ? { fileId: media.photoFileId, kind: 'image' } : undefined}
                     />
-                    <Button type="submit" variant="primary">
+                    <SubmitButton variant="primary">
                       Save photo
-                    </Button>
+                    </SubmitButton>
                   </form>
                   {media.photoFileId && (
                     <form action={removeStaffPhotoAction}>
                       <input type="hidden" name="employmentId" value={employmentId} />
-                      <Button type="submit" variant="secondary" icon={null}>Remove photo</Button>
+                      <SubmitButton variant="secondary" icon={null}>Remove photo</SubmitButton>
                     </form>
                   )}
                 </div>
@@ -257,7 +258,7 @@ export default async function EmploymentDetailPage({
                         </Field>
                       </FormGrid>
                       <DialogActions>
-                        <Button type="submit" variant="primary">Save</Button>
+                        <SubmitButton variant="primary">Save</SubmitButton>
                       </DialogActions>
                     </CheckedForm>
                   </FormModal>
@@ -287,7 +288,7 @@ export default async function EmploymentDetailPage({
                         <form action={setPositionsAction} className="space-y-2">
                           <input type="hidden" name="employmentId" value={employmentId} />
                           <p className="text-xs text-muted">Previous assignments: {detail.positions.map((p) => p.name).join(', ')}.</p>
-                          <Button type="submit" variant="secondary">Remove staff positions</Button>
+                          <SubmitButton variant="secondary">Remove staff positions</SubmitButton>
                         </form>
                       </div>
                     ) : (
@@ -309,7 +310,7 @@ export default async function EmploymentDetailPage({
                           ))}
                         </div>
                         <DialogActions>
-                          <Button type="submit" variant="primary">Save</Button>
+                          <SubmitButton variant="primary">Save</SubmitButton>
                         </DialogActions>
                       </form>
                     )}
@@ -419,13 +420,13 @@ export default async function EmploymentDetailPage({
                 {detail.canManageAccount && detail.accountStatus === 'pending' && (
                   <form action={activateAccountAction}>
                     <input type="hidden" name="employmentId" value={employmentId} />
-                    <Button type="submit" variant="primary">Activate</Button>
+                    <SubmitButton variant="primary">Activate</SubmitButton>
                   </form>
                 )}
                 {detail.canManageAccount && detail.accountStatus === 'suspended' && (
                   <form action={reinstateAccountAction}>
                     <input type="hidden" name="employmentId" value={employmentId} />
-                    <Button type="submit" variant="primary">Reinstate</Button>
+                    <SubmitButton variant="primary">Reinstate</SubmitButton>
                   </form>
                 )}
                 {detail.canManageAccount && detail.accountStatus === 'active' && !detail.isSelf && (
@@ -489,7 +490,7 @@ export default async function EmploymentDetailPage({
                 <form action={removeStaffSignatureAction}>
                   <input type="hidden" name="employmentId" value={employmentId} />
                   <input type="hidden" name="personId" value={detail.employment.personId} />
-                  <Button type="submit">Remove signature</Button>
+                  <SubmitButton variant="secondary">Remove signature</SubmitButton>
                 </form>
               )}
             </div>

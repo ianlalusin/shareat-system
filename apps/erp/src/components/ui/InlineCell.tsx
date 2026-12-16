@@ -6,6 +6,7 @@
  * stays open so the person can fix it. The caller owns what saving does (a server action); this only owns the typing.
  */
 import { useEffect, useId, useRef, useState } from 'react';
+import { actionFailureSentence } from '@/lib/action-failure';
 
 export interface InlineCellProps {
   readonly value: string;
@@ -54,8 +55,8 @@ export function InlineCell({ value, label, onSave, numeric = false, emptyWords =
     let result: string | null;
     try {
       result = await onSave(draft);
-    } catch {
-      result = 'That did not save. Try again.';
+    } catch (err) {
+      result = actionFailureSentence(err);
     }
     setBusy(false);
     if (result === null) {

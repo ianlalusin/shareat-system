@@ -22,7 +22,7 @@ import { TILL_OPEN_SHIFT_RULES, nativeAttrs, type FieldRule } from '@shareat/dom
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, FormGrid, Input, Select, statusLabel } from '@/components/ui';
+import { FlashBanner, FormGrid, Input, Select, statusLabel } from '@/components/ui';
 import { formatBusinessDayLong } from '@shareat/core/datetime';
 import { SubmitButton } from '@/components/feedback/SubmitButton';
 
@@ -208,7 +208,7 @@ function OpenShift({
           <input type="hidden" name="storeId" value={storeId} />
           <input type="hidden" name="shiftId" value={shift.id} />
           <Input name="notes" placeholder="Handover notes (optional)" className="w-full min-w-0 flex-1 basis-64" />
-          <Button type="submit">Close shift</Button>
+          <SubmitButton variant="secondary">Close shift</SubmitButton>
         </form>
       )}
     </section>
@@ -283,7 +283,7 @@ function ClosedShift({
           </label>
           <Input name="note" placeholder="Note (optional)" className="w-full" />
           </FormGrid>
-          <Button type="submit">Charge to this person</Button>
+          <SubmitButton variant="secondary">Charge to this person</SubmitButton>
         </form>
       ))}
     </div>

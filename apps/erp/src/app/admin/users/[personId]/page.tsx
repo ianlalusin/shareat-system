@@ -13,8 +13,9 @@ import {
   unlinkCredentialAction,
 } from '../actions';
 import { foldActiveGrants, grantSummaryLine, userDetail, withOrgPrincipal } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, Input, Select, Table, Td, Th } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import {
   ADMIN_ASSIGN_ROLE_RULES,
@@ -114,9 +115,9 @@ export default async function UserAccessPage({
           ) : (
             <form action={resetApprovalPinCapAction}>
               <input type="hidden" name="personId" value={personId} />
-              <Button type="submit" variant="secondary">
+              <SubmitButton variant="secondary">
                 Clear the approval-PIN cap
-              </Button>
+              </SubmitButton>
             </form>
           )}
         </section>
@@ -148,9 +149,9 @@ export default async function UserAccessPage({
                       ))}
                     </Select>
                   </Field>
-                  <Button type="submit" variant="primary">
+                  <SubmitButton variant="primary">
                     {person.role ? 'Change role' : 'Assign role'}
-                  </Button>
+                  </SubmitButton>
                 </CheckedForm>
                 <p className="text-xs text-neutral-500 dark:text-neutral-400">
                   Appointing an <strong>admin</strong> needs the Super admin role, and gives them access to every
@@ -200,9 +201,9 @@ export default async function UserAccessPage({
                               expectedName={person.displayName}
                             />
                           ) : (
-                            <Button type="submit" variant="secondary">
+                            <SubmitButton variant="secondary">
                               Add
-                            </Button>
+                            </SubmitButton>
                           )}
                         </form>
                       </Td>
@@ -318,9 +319,9 @@ export default async function UserAccessPage({
             <Field label="Link an email account" rule={ADMIN_LINK_FIREBASE_RULES.uid} className="flex-1">
               <Input {...nativeAttrs(ADMIN_LINK_FIREBASE_RULES.uid)} placeholder="Account ID" className="w-full font-mono" />
             </Field>
-            <Button type="submit" variant="secondary">
+            <SubmitButton variant="secondary">
               Link
-            </Button>
+            </SubmitButton>
           </CheckedForm>
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Paste the account ID from the sign-in system. It is not an email address. The person signs in

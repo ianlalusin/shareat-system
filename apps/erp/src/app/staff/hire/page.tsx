@@ -3,9 +3,10 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess, StoreNotAvailable } from '../../../lib/page-access';
 import { hireAction } from '../actions';
 import { positionsForStore, searchPersonsFor, staffStoresFor } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page } from '@/components/shell/Page';
 import { FilterRow } from '@/components/FilterRow';
-import { Button, FlashBanner, FormGrid, FormSection, Field, Input, SaveBar } from '@/components/ui';
+import { FlashBanner, FormGrid, FormSection, Field, Input, SaveBar } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { STAFF_HIRE_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { PageDescription } from '@/components/shell/PageDescription';
@@ -174,9 +175,9 @@ export default async function HireStaffPage({ searchParams }: { searchParams: Pr
         </FormSection>
 
         <SaveBar>
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
         </SaveBar>
       </CheckedForm>
     </Page>

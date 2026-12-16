@@ -17,6 +17,7 @@ import { kitchenAccess } from './access';
 import { applyPartlyServed, buildKitchenCards, stationChips, type KitchenTicket, type PartlyServed } from './cards';
 import { KitchenBoard } from './KitchenBoard';
 import { RecentlyServed } from './RecentlyServed';
+import { actionFailureSentence, isNavigating } from '@/lib/action-failure';
 import { createSound, newTicketLineIds } from './new-ticket-sound';
 import { CancelLineDialog, ServeQtyDialog } from './KitchenDialogs';
 import { useMenuMeta } from './use-menu-meta';
@@ -25,7 +26,6 @@ import { StationChips } from './StationChips';
 
 const CLOCK_MS = 15_000;
 const HEADER_BTN = 'min-h-11 inline-flex items-center justify-center rounded-full border border-surface-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink';
-const NO_CONNECTION = 'That did not save. Check the internet and try again.';
 const storage = (): Storage | null => {
   try {
     return window.localStorage;
@@ -122,13 +122,14 @@ export function Kitchen() {
     };
     try {
       const r = await serveLineAction({ storeId, lineId, ...(all ? {} : { qty: qty ?? undefined }) });
+      if (isNavigating(r)) return;
       if (!r.ok) {
         undo();
         setProblem(`${nameOf(lineId)}: ${r.error}`);
       }
-    } catch {
+    } catch (err) {
       undo();
-      setProblem(NO_CONNECTION);
+      setProblem(actionFailureSentence(err, pos.online));
     } finally {
       inFlight.current.delete(lineId);
     }
@@ -144,6 +145,7 @@ export function Kitchen() {
     if (!storeId) return null;
     try {
       const r = await cancelLineAction({ storeId, lineId, reason, ...(pin === '' ? {} : { pin }) });
+      if (isNavigating(r)) return null;
       if (r.ok) {
         hide([lineId]);
         setCancelDialog(null);
@@ -151,8 +153,8 @@ export function Kitchen() {
       }
       if (r.needsPin) setCancelDialog({ lineId, needsPin: true });
       return r.error;
-    } catch {
-      return NO_CONNECTION;
+    } catch (err) {
+      return actionFailureSentence(err, pos.online);
     }
   };
   const allOut = async (all: string[]) => {
@@ -163,13 +165,14 @@ export function Kitchen() {
     hide(lineIds);
     try {
       const r = await serveAllAction({ storeId, lineIds });
+      if (isNavigating(r)) return;
       if (r.failed.length > 0) {
         unhide(r.failed.map((f) => f.lineId));
         setProblem(`${r.failed.length === 1 ? 'One line' : `${r.failed.length} lines`} did not save. ${r.failed.map((f) => `${nameOf(f.lineId)}: ${f.error}`).join(' ')}`);
       }
-    } catch {
+    } catch (err) {
       unhide(lineIds);
-      setProblem(NO_CONNECTION);
+      setProblem(actionFailureSentence(err, pos.online));
     } finally {
       for (const id of lineIds) inFlight.current.delete(id);
     }

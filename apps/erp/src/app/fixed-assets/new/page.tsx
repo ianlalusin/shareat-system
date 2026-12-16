@@ -4,12 +4,13 @@ import { toBusinessDate } from '@shareat/core/datetime';
 import { requirePageAccess } from '../../../lib/page-access';
 import { createAssetAction } from '../actions';
 import { CATEGORY_LABEL, INTERVAL_LABEL, listActiveStores, readPolicyForDisplay } from '../lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { CheckedForm, FieldCheck } from '@/components/forms';
 import { ASSET_CREATE_RULES, nativeAttrs, type FieldRule } from '@shareat/domain/field-rules';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
-import { Button, FlashBanner, Input, Select, Textarea } from '@/components/ui';
+import { FlashBanner, Input, Select, Textarea } from '@/components/ui';
 
 export const metadata = { title: 'Add asset — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -158,9 +159,9 @@ export default async function NewAssetPage({
         </section>
 
         <div className="flex flex-wrap items-center gap-4">
-          <Button type="submit" variant="primary">
+          <SubmitButton variant="primary">
             Save
-          </Button>
+          </SubmitButton>
           <a
             href={`/fixed-assets?${sp.store ? `store=${sp.store}` : ''}`}
             className="text-sm underline hover:no-underline"

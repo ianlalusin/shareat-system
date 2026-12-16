@@ -1,4 +1,4 @@
--- 0335 - T-722 follow-up (LOW audit finding of PR #521): narrow what the diner role reads of the menu. Hand-authored per ADR-012 s5. Does NOT edit 0328.
+-- 0333 - T-722 follow-up (LOW audit finding of PR #521): narrow what the diner role reads of the menu. Hand-authored per ADR-012 s5. Does NOT edit 0328.
 -- Journal idx 335 (0330 is the entry before it; 0331-0334 are other lanes' blocks); `when` = 0330's (1814585507084) + 5 x 86400000 = 1815017507084 (the journal guard needs one day per index skipped).
 --
 -- WHAT IT CHANGES

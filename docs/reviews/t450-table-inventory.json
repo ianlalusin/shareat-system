@@ -456,6 +456,12 @@
     "headerless": 0
   },
   {
+    "file": "apps/erp/src/app/pos/_feedback/FeedbackAlerts.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
     "file": "apps/erp/src/app/pos/receipts/ReceiptTable.tsx",
     "tables": 0,
     "sharedTables": 1,
@@ -523,6 +529,12 @@
   },
   {
     "file": "apps/erp/src/app/settings/customer-app/BannersSection.tsx",
+    "tables": 0,
+    "sharedTables": 1,
+    "headerless": 0
+  },
+  {
+    "file": "apps/erp/src/app/settings/customer-app/feedback/page.tsx",
     "tables": 0,
     "sharedTables": 1,
     "headerless": 0

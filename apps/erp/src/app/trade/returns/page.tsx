@@ -6,8 +6,9 @@ import { customerCreditBalances, isPositiveQuantity, quantity, subtractQuantity 
 import { recordReturnAction, voidReturnAction } from './actions';
 import { storePageScope } from '../../../lib/store-scope';
 import { withOrgPrincipal } from '../../expenses/lib';
+import { SubmitButton } from '@/components/feedback/SubmitButton';
 import { Page, PageHeader } from '@/components/shell/Page';
-import { Badge, Button, ConfirmDestructive, Field, FlashBanner, Input, SwitchField, statusLabel } from '@/components/ui';
+import { Badge, ConfirmDestructive, Field, FlashBanner, Input, SwitchField, statusLabel } from '@/components/ui';
 import { CheckedForm } from '@/components/forms';
 import { RETURN_RECORD_RULES, RETURN_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { withFlash } from '@/lib/flash';
@@ -200,9 +201,9 @@ export default async function CustomerReturnsPage({ searchParams }: { searchPara
                         <input type="hidden" name="moneyAccountId" value={moneyAccountId} />
                       </span>
                     )}
-                    <Button type="submit" variant="secondary">
+                    <SubmitButton variant="secondary">
                       Return
-                    </Button>
+                    </SubmitButton>
                   </CheckedForm>
                 </td>
               </tr>

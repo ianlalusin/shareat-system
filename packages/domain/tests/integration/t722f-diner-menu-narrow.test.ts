@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 /**
- * T-722f (follow-ups of the T-722 audit, migration 0335) on real PostgreSQL.
+ * T-722f (follow-ups of the T-722 audit, migration 0333) on real PostgreSQL.
  *  1. the diner role reads the menu catalogue by NAMED columns only (no created_by, created_at, updated_at, ...), and only ONE store's rows of every store-keyed table: another store's offers,
  *     stations, routes, sold-out marks and daypart windows are invisible, and an unbound transaction sees none (fail closed);
  *  2. a table with no package is an a la carte table: it is shown only the a la carte items the store sells (sold_a_la_carte) - never an item switched off for a la carte.

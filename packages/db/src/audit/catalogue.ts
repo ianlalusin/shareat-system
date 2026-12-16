@@ -290,6 +290,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('diner_join.reissued', 'order', 'normal', 'store', 'diner_join_codes', 'T-721'),
   // T-727: an ERP manager ended a live table code from the Table codes page (entity = the code row; payload: table, version, how many phones were signed out - never the code).
   def('diner_join.cleared', 'order', 'normal', 'store', 'diner_join_codes', 'T-727'),
+  // T-731: a manager acknowledged a low-star diner feedback alert on the POS (entity = the feedback row; payload: stars, table - never the diner's words or name).
+  def('diner_feedback.alert_acknowledged', 'order', 'low', 'store', 'diner_feedback', 'T-731'),
+  // T-731: the store's Google review link was set, changed or cleared (entity = the pos_stores row; before/after: the link, a public web address).
+  def('diner_app.review_link_set', 'settings', 'low', 'store', 'pos_stores', 'T-731'),
   // T-729: one-time vouchers. Entity = the voucher (the batch for an issue). Payloads carry ids, counts, reason and store - NEVER the code text.
   def('voucher.issued', 'order', 'normal', 'org', 'voucher_batches', 'T-729'),
   def('voucher.cancelled', 'order', 'normal', 'org', 'vouchers', 'T-729'),
@@ -305,6 +309,10 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   // T-723: a server or cashier confirmed or declined a phone order (the confirm's lines carry their own pos.lines_added / pos.refill_requested rows).
   def('pos.diner_request_confirmed', 'order', 'low', 'store', 'diner_order_requests', 'T-723'),
   def('pos.diner_request_declined', 'order', 'low', 'store', 'diner_order_requests', 'T-723'),
+  // T-733: staff answered a phone's Call staff (acknowledged) or Add griller (confirmed - the charge carries its own pos.charge_added row - or declined).
+  def('pos.diner_call_acknowledged', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
+  def('pos.diner_griller_confirmed', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
+  def('pos.diner_griller_declined', 'order', 'low', 'store', 'diner_service_requests', 'T-733'),
   def('pos.line_served', 'order', 'low', 'store', 'table_session_lines', 'T-524'),
   // T-671 S4: the kitchen put a served line back on the board (who = the audit actor, when = `at`).
   def('pos.discount_added', 'money', 'normal', 'store', 'table_session_line_discounts', 'T-524'),

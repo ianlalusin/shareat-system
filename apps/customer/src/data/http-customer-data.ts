@@ -5,7 +5,7 @@
  */
 import { money } from '@shareat/core/money';
 import type { CustomerData } from './customer-data';
-import type { MenuItem, MenuVariant, Order, OrderLine, OrderStatus, PromoBanner, Result, TableSession } from './types';
+import type { Bill, CallReason, FeedbackOutcome, FeedbackState, MenuItem, MenuVariant, Order, OrderLine, OrderStatus, PromoBanner, Result, ServiceRequest, ServiceState, TableSession } from './types';
 
 export const NOT_AVAILABLE_YET = 'Not available yet.';
 const UNREACHABLE = 'Could not reach the server. Check your connection and try again.';
@@ -54,6 +54,8 @@ export interface WireRequest {
   lines: { itemId: string; variantId: string; optionValueIds: string[]; name: string; variantLabel: string | null; optionNames: string[]; qty: number }[];
   createdAt: string;
   declineReason: string | null;
+  /** T-733: how far a confirmed request is served. */
+  serving?: 'preparing' | 'partly' | 'served' | null;
 }
 const STATUS_OF: Record<WireRequest['status'], OrderStatus> = { pending: 'waiting', confirmed: 'confirmed', declined: 'declined', expired: 'expired' };
 
@@ -66,7 +68,45 @@ export function orderFromWire(w: WireRequest): Order {
     ...(l.optionValueIds.length > 0 ? { optionIds: [...l.optionValueIds] } : {}),
     label: [l.name, [l.variantLabel, ...l.optionNames].filter((x): x is string => !!x).join(', ')].filter(Boolean).join(' - '),
   }));
-  return { orderId: w.id, clientRequestId: w.id, lines, status: STATUS_OF[w.status], placedAt: Date.parse(w.createdAt), kind: w.kind, declineReason: w.declineReason };
+  // T-733 ruling 1: sent -> confirmed -> served (or declined). A confirmed request reads as partly served or served once the kitchen has served its lines.
+  const status: OrderStatus = w.status === 'confirmed' && w.serving === 'served' ? 'served' : w.status === 'confirmed' && w.serving === 'partly' ? 'partly_served' : STATUS_OF[w.status];
+  return { orderId: w.id, clientRequestId: w.id, lines, status, placedAt: Date.parse(w.createdAt), kind: w.kind, declineReason: w.declineReason };
+}
+
+/** The wire shape of one service request (packages/domain/src/diner/service.ts DinerServiceView). */
+export interface WireService {
+  id: string;
+  kind: 'call_staff' | 'griller';
+  reason: CallReason | null;
+  status: ServiceRequest['status'];
+  createdAt: string;
+  declineReason: string | null;
+}
+export const serviceFromWire = (w: WireService): ServiceRequest => ({ id: w.id, kind: w.kind, reason: w.reason, status: w.status, placedAt: Date.parse(w.createdAt), declineReason: w.declineReason });
+
+/** The wire shape of /api/diner/bill (packages/domain/src/diner/bill.ts DinerBillView). Pure; exported for the tests. */
+export interface WireBill {
+  lines: { name: string; qty: number; heads: number | null; isPackage: boolean; gross: string; discount: string; net: string }[];
+  charges: { name: string; qty: number; amount: string }[];
+  subtotal: string;
+  discountTotal: string;
+  total: string;
+  vatAmount: string;
+  chargeTotal: string;
+  amountDue: string;
+  vatRegistered: boolean;
+}
+export function billFromWire(w: WireBill): Bill {
+  return {
+    lines: w.lines.map((l) => ({ name: l.name, qty: l.qty, heads: l.heads, discount: money(l.discount), amount: money(l.net) })),
+    subtotal: money(w.total),
+    isEstimate: true,
+    discountTotal: money(w.discountTotal),
+    charges: w.charges.map((c) => ({ name: c.name, qty: c.qty, amount: money(c.amount) })),
+    chargeTotal: money(w.chargeTotal),
+    ...(w.vatRegistered ? { vatAmount: money(w.vatAmount) } : {}),
+    amountDue: money(w.amountDue),
+  };
 }
 
 /** How often the Orders screen asks the server for a change of status while it is open and visible. */
@@ -104,6 +144,17 @@ export function createHttpCustomerData(base: string): CustomerData {
     if (res.ok && json?.ok === true && key in json) return { ok: true, value: json[key] as T };
     return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
   }
+  async function sendFeedback(rating: number, text: string, name: string | undefined): Promise<Result<FeedbackOutcome>> {
+    let res: Response;
+    try {
+      res = await fetch(`${base}/api/diner/feedback`, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'include', body: JSON.stringify({ rating, suggestion: text, name }) });
+    } catch {
+      return { ok: false, reason: UNREACHABLE };
+    }
+    const json: { ok?: boolean; error?: string; outcome?: FeedbackOutcome } | null = await res.json().then((j: unknown) => j as { ok?: boolean; error?: string; outcome?: FeedbackOutcome }, () => null);
+    if (res.ok && json?.ok && json.outcome) return { ok: true, value: json.outcome };
+    return { ok: false, reason: typeof json?.error === 'string' && json.error.length > 0 ? json.error : UNREACHABLE };
+  }
   return {
     joinByPin: (pin) => post('/api/diner/join-code', { code: pin }),
     joinByQr: (qrToken) => post('/api/diner/join-qr', { token: qrToken }),
@@ -118,8 +169,19 @@ export function createHttpCustomerData(base: string): CustomerData {
         (j) => (j.request ? orderFromWire(j.request as WireRequest) : null),
       ),
     getOrders: () => call<Order[]>('GET', '/api/diner/requests', null, (j) => (Array.isArray(j.requests) ? (j.requests as WireRequest[]).map(orderFromWire) : null)),
-    getBill: () => na(),
-    submitFeedback: () => na(),
+    getBill: () => call<Bill>('GET', '/api/diner/bill', null, (j) => (j.bill ? billFromWire(j.bill as WireBill) : null)),
+    getServiceState: () =>
+      call<ServiceState>('GET', '/api/diner/service', null, (j) =>
+        Array.isArray(j.requests)
+          ? { requests: (j.requests as WireService[]).map(serviceFromWire), callOpen: j.callOpen === true, griller: j.griller ? { name: String((j.griller as { name: string }).name), amount: money(String((j.griller as { amount: string }).amount)) } : null }
+          : null,
+      ),
+    callStaff: (_session, clientRequestId, reason) =>
+      call<{ request: ServiceRequest; alreadyCalled: boolean }>('POST', '/api/diner/service', { kind: 'call_staff', requestId: clientRequestId, reason }, (j) => (j.request ? { request: serviceFromWire(j.request as WireService), alreadyCalled: j.alreadyCalled === true } : null)),
+    requestGriller: (_session, clientRequestId) => call<ServiceRequest>('POST', '/api/diner/service', { kind: 'griller', requestId: clientRequestId }, (j) => (j.request ? serviceFromWire(j.request as WireService) : null)),
+    // The table and the phone come from the signed cookie the server set, never from these arguments.
+    submitFeedback: (_sessionId, _participantId, rating, text, name) => sendFeedback(rating, text, name),
+    getFeedbackState: () => get<FeedbackState>(`${base}/api/diner/feedback`, 'state'),
     requestSignUpCode: () => na(),
     signUp: () => na(),
     signIn: () => na(),
