@@ -1,5 +1,6 @@
 import { isTestDatabaseUrl } from '../../../../scripts/lib/test-db-name.mjs';
 import { redactDbUrl } from '../../../../tests/helpers/redact-db-url';
+import bcrypt from 'bcryptjs';
 import { config } from 'dotenv';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -365,7 +366,7 @@ describe('T-734 PR #529 audit conditions: the diner role in every mode (C2)', ()
     await denied(asOrg(l.f.orgId, (tx) => q(tx, call)));
     // the definer functions pin their search path and are not executable by PUBLIC
     const fns = await sql<{ proname: string; prosecdef: boolean; cfg: string[] | null; acl: string[] | null }[]>`select proname, prosecdef, proconfig cfg, proacl::text[] acl from pg_proc where proname like 'loyalty_diner_%' and prosecdef order by 1`;
-    expect(fns.map((f) => f.proname)).toEqual(['loyalty_diner_claim', 'loyalty_diner_phone_taken', 'loyalty_diner_sign_in_ok', 'loyalty_diner_sign_up', 'loyalty_diner_signin_lookup']);
+    expect(fns.map((f) => f.proname)).toEqual(['loyalty_diner_claim', 'loyalty_diner_phone_taken', 'loyalty_diner_sign_in_ok', 'loyalty_diner_sign_up', 'loyalty_diner_signin_lookup', 'loyalty_diner_upgrade_v1', 'loyalty_diner_v1_hash']);
     for (const f of fns) {
       expect(f.cfg, f.proname).toEqual(['search_path=public, pg_temp']);
       expect((f.acl ?? []).some((a) => a.startsWith('=')), `${f.proname} executable by PUBLIC`).toBe(false);
@@ -450,5 +451,54 @@ describe('T-734 PR #529 audit conditions: the diner role in every mode (C2)', ()
     const touched = await asMember(l, a.memberId, t, async (tx) => (await q(tx, `update loyalty_redemptions set status = 'cancelled', ended_at = now() where id = '${held.redemptionId}' returning id`)).length);
     expect(touched).toBe(0);
     expect((await sql<{ status: string; ended_at: Date | null }[]>`select status, ended_at from loyalty_redemptions where id = ${held.redemptionId}`)[0]).toEqual({ status: 'applied', ended_at: null });
+  });
+});
+
+describe('T-734 S5b: a replayed v1 member signs in with the v1 password (bcrypt) and is upgraded', () => {
+  /** A member the replay made: a person with a phone, a v1_replay member, and a login holding only v1's bcrypt hash. */
+  async function v1Member(l: L, v1Password: string) {
+    const phone = newPhone();
+    const [p] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${l.f.orgId}, 'Vee One') returning id`;
+    await sql`insert into person_identities (person_id, kind, value, is_verified) values (${p!.id}, 'phone', ${normalizePhone(phone)!}, false)`;
+    const [m] = await sql<{ id: string }[]>`insert into loyalty_members (org_id, person_id, display_name, source) values (${l.f.orgId}, ${p!.id}, 'Vee One', 'v1_replay') returning id`;
+    await sql`insert into loyalty_member_logins (member_id, org_id, password_hash, v1_bcrypt_hash, must_change, set_at) values (${m!.id}, ${l.f.orgId}, null, ${await bcrypt.hash(v1Password, 4)}, false, now() - interval '1 hour')`;
+    return { memberId: m!.id, phone };
+  }
+  const signIn = (l: L, phone: string, password: string, ip: string) =>
+    withDinerMemberPrincipal(l.f.orgId, { mode: 'auth' }, (tx) => signInMember(tx, { orgId: l.f.orgId, ipHash: ip }, { phone, password }));
+  const login = async (memberId: string) => (await sql<{ pw: string | null; v1: string | null }[]>`select password_hash pw, v1_bcrypt_hash v1 from loyalty_member_logins where member_id = ${memberId}`)[0]!;
+
+  it('the right v1 password signs in and upgrades: a scrypt hash, the v1 hash cleared, a new epoch; the second sign-in uses scrypt [kills: no upgrade, a kept v1 hash, an unchanged epoch]', async () => {
+    const l = await loyal();
+    const m = await v1Member(l, 'old v1 password');
+    const epochBefore = await epochOf(m.memberId);
+    const first = await signIn(l, m.phone, 'old v1 password', 'ip-v1-a');
+    expect(first).toMatchObject({ ok: true, memberId: m.memberId, mustChange: false, needsConsent: true });
+    const after = await login(m.memberId);
+    expect(after.v1).toBeNull();
+    expect(after.pw).toMatch(/^scrypt\$/);
+    expect(await epochOf(m.memberId)).not.toBe(epochBefore);
+    expect(first.ok && first.epoch).toBe(await epochOf(m.memberId));
+    const second = await signIn(l, m.phone, 'old v1 password', 'ip-v1-a');
+    expect(second).toMatchObject({ ok: true, memberId: m.memberId, epoch: await epochOf(m.memberId) });
+    expect((await login(m.memberId)).pw).toBe(after.pw);
+  });
+
+  it('a wrong password counts a miss with the one uniform sentence, leaves the v1 hash in place, and the limit then pauses even the right password [kills: a free guess at the v1 hash]', async () => {
+    const l = await loyal();
+    const m = await v1Member(l, 'old v1 password');
+    for (let i = 0; i < 5; i++) expect(await signIn(l, m.phone, 'not the password', 'ip-v1-b')).toEqual({ ok: false, sentence: S.WRONG });
+    expect((await login(m.memberId)).v1).not.toBeNull();
+    expect((await login(m.memberId)).pw).toBeNull();
+    const err = await signIn(l, m.phone, 'old v1 password', 'ip-v1-b').then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(RefusalError);
+    expect((err as RefusalError).message).toMatch(/sign-in paused/);
+  });
+
+  it('after the upgrade a different password is a plain miss: the v1 hash is gone for good [kills: a v1 hash that survives the upgrade]', async () => {
+    const l = await loyal();
+    const m = await v1Member(l, 'old v1 password');
+    await signIn(l, m.phone, 'old v1 password', 'ip-v1-c');
+    expect(await signIn(l, m.phone, 'a different one', 'ip-v1-c')).toEqual({ ok: false, sentence: S.WRONG });
   });
 });

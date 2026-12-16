@@ -2059,6 +2059,13 @@
       "when": 1815190307084,
       "tag": "0337_t734_loyalty_pos_posting",
       "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1815622307084,
+      "tag": "0342_t734_diner_v1_bcrypt_signin",
+      "breakpoints": true
     }
   ]
 }
