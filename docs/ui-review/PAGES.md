@@ -214,6 +214,9 @@ Only 8 pages scored "needs fixing", so the list stops at 8. Items 1-6 share one 
 | /dev/kit | apps/erp/src/app/dev/kit/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /salary-advances/mine | apps/erp/src/app/salary-advances/mine/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /dev/form-grid | apps/erp/src/app/dev/form-grid/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /loyalty | apps/erp/src/app/loyalty/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /loyalty/members | apps/erp/src/app/loyalty/members/page.tsx | - | not reviewed | - | - | new page, not reviewed |
+| /loyalty/members/[memberId] | apps/erp/src/app/loyalty/members/[memberId]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /vouchers | apps/erp/src/app/vouchers/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /vouchers/[batchId] | apps/erp/src/app/vouchers/[batchId]/page.tsx | - | not reviewed | - | - | new page, not reviewed |
 | /vouchers/[batchId]/print | apps/erp/src/app/vouchers/[batchId]/print/page.tsx | - | not reviewed | - | - | new page, not reviewed |
