@@ -33,6 +33,7 @@ import {
   heldPoints,
   lastSegment,
   legacyPhoneId,
+  INT4_MAX,
   LOG_FAILURE_KEEP_DAYS,
   parseLedgerEntry,
   parseLog,
@@ -209,6 +210,7 @@ export const loyaltyMemberKind: OrgReplayKind = {
     // What v1's own ledger entries do not explain is the opening; the entries themselves land with loyalty_ledger, so the balance is not counted twice.
     const explained = legacy ? 0 : await explainedByLedger(needReader(ctx), doc.subject ?? '');
     const opening = m.balance - explained;
+    if (opening > INT4_MAX) return refusedOf('the opening balance is too large for v2 to hold');
     if (opening > 0) {
       await loyaltyRepo.insertLedger(tx, { orgId: actor.orgId, memberId, kind: 'v1_opening', points: opening, reason: 'v1 balance that the v1 ledger entries do not explain', actorPersonId: actor.personId, replayLinkId: meta.linkId });
     }
@@ -280,6 +282,9 @@ export const loyaltyLedgerKind: OrgReplayKind = {
     const phone = normalizePhone(doc.subject ?? '');
     const member = phone ? await loyaltyRepo.findMemberByPhone(tx, actor.orgId, phone, true) : undefined;
     if (!member) return refusedOf('this member is not in v2 yet (replay the loyalty members first)');
+    // The member on this phone must be the one the replay landed from THIS v1 customer: a native v2 member (or a parked record) that the member step refused is not v1's customer (audit C3).
+    const memberLink = await v1ReplayRepo.getLink(tx, actor.orgId, 'loyalty_member', `customers/${hashed(actor.orgId, doc.subject ?? '')}`);
+    if (!memberLink || memberLink.state !== 'landed' || memberLink.v2Id !== member.id) return refusedOf('the v2 member on this phone was not landed from this v1 customer (replay the loyalty members first); its history is left out');
     let receiptId = e.receiptId ? derivedUuid('receipt', e.receiptId) : null;
     if (e.kind === 'earn' && receiptId) {
       // One earn per receipt (a unique index). A v2 earn for it is v2's own: refused. The replay's own earn from before a wipe is still on the (append-only) ledger, compensated: this row then carries no receipt.
@@ -322,7 +327,8 @@ export const loyaltyLedgerKind: OrgReplayKind = {
         if (!link || link.state !== 'landed' || !link.v2Id) return;
         const member = await loyaltyRepo.getMember(tx, run.orgId, link.v2Id, true);
         if (!member || member.status !== 'active') return;
-        const diff = parsed.value.balance - (await loyaltyRepo.balanceOf(tx, run.orgId, member.id));
+        // Against what the REPLAY wrote only: v2's own earns and spends are never offset (audit C2).
+        const diff = parsed.value.balance - (await loyaltyReplayRepo.replayBalanceOf(tx, run.orgId, member.id));
         if (diff === 0) return;
         await loyaltyRepo.insertLedger(tx, {
           orgId: run.orgId, memberId: member.id, kind: 'v1_sync', points: diff, reason: `v1 ledger does not explain ${diff > 0 ? '+' : ''}${diff} points`, actorPersonId: run.actor.personId, replayLinkId: link.id,

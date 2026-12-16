@@ -5,11 +5,14 @@ import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { buildMatchRows } from '../../src/replay/match-rows';
 import { derivedUuid, heldPoints, legacyPhoneId, msOf, parseLedgerEntry, parseLog, parseMember, parseRedemption, parseReward } from '../../src/replay/loyalty-v1';
 import { replayRun, wipeReplay, type ReplayPorts } from '../../src/replay/run';
-import { CHANGED_IN_V1 } from '../../src/replay/constants';
+import { CHANGED_IN_V1, isExpectedRefusal } from '../../src/replay/constants';
 import { DEFAULT_REPLAY_KINDS, REPLAY_KINDS } from '../../src/replay/kinds';
 import { isOrgKind, type OrgReplayKind, type V1Doc } from '../../src/replay/types';
 
 /** T-734 S5: the v1 loyalty documents read as plain checks, the match in points, and the harness running an org-wide kind with in-memory ports. */
+
+/** A whole bcrypt hash: $2b$, cost 10, 22 characters of salt and 31 of hash. */
+const BCRYPT = '$2b$10$' + 'a'.repeat(22) + 'b'.repeat(31);
 
 describe('T-734 S5 v1 documents', () => {
   it('a reward: whole-number cost, fixed or percent, allow- and opt-out lists, 0 / null cap = unlimited', () => {
@@ -22,17 +25,17 @@ describe('T-734 S5 v1 documents', () => {
   });
 
   it('a member: the doc id is the phone; a whole non-negative balance; only a bcrypt hash is kept; a parked record has no hash', () => {
-    const m = parseMember('0917 123 4567', { name: 'Mia', pointsBalance: 12, passwordHash: '$2b$10$xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', bday: '1990-05-06T00:00:00Z' }, false);
+    const m = parseMember('0917 123 4567', { name: 'Mia', pointsBalance: 12, passwordHash: BCRYPT, bday: '1990-05-06T00:00:00Z' }, false);
     expect(m).toMatchObject({ ok: true, value: { phone: '+639171234567', balance: 12, birthday: '1990-05-06' } });
     expect(m.ok && m.value.bcryptHash).toMatch(/^\$2b\$/);
     expect(parseMember('09171234567', { passwordHash: 'plain', pointsBalance: 1 }, false)).toMatchObject({ ok: true, value: { bcryptHash: null } });
-    expect(parseMember('09171234567', { passwordHash: '$2b$10$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', pointsBalance: 1 }, true)).toMatchObject({ ok: true, value: { bcryptHash: null } });
+    expect(parseMember('09171234567', { passwordHash: BCRYPT, pointsBalance: 1, status: 'parked' }, true)).toMatchObject({ ok: true, value: { bcryptHash: null } });
     expect(parseMember('abc', {}, false)).toMatchObject({ ok: false });
     // The real customer doc: createdAt/updatedAt Timestamps, storeVisits, visitCount are ignored; email may be null.
     const real = { address: 'Lipa', bday: '1990-05-06', createdAt: { _seconds: 1, _nanoseconds: 0 }, email: null, name: 'Mia', phone: '09171234567', pointsBalance: 40, storeVisits: { S1: 2 }, updatedAt: { _seconds: 2, _nanoseconds: 0 }, visitCount: 3 };
     expect(parseMember('09171234567', real, false)).toMatchObject({ ok: true, value: { name: 'Mia', email: null, address: 'Lipa', birthday: '1990-05-06', balance: 40, bcryptHash: null } });
     // A parked record: keyed by id; the phone is the id when it looks like one, else a legacyIds entry, else refused; no pointsBalance is refused, never guessed.
-    const parked = { altNames: [], createdAtMs: 1, emails: ['m@x.ph'], firstVisitMs: 1, id: 'L1', lastVisitMs: 2, ledgerRows: 4, legacyIds: ['L-9', '0917 123 4567'], legacyPoints: 90, name: 'Old Mia', newPoints: 45, source: 'legacy', status: 'unclaimed', updatedAtMs: 3, warnings: [] };
+    const parked = { altNames: [], createdAtMs: 1, emails: ['m@x.ph'], firstVisitMs: 1, id: 'L1', lastVisitMs: 2, ledgerRows: 4, legacyIds: ['L-9', '0917 123 4567'], legacyPoints: 90, name: 'Old Mia', newPoints: 45, source: 'legacy', status: 'parked', updatedAtMs: 3, warnings: [] };
     expect(legacyPhoneId('L1', parked)).toBe('0917 123 4567');
     expect(legacyPhoneId('09171234567', parked)).toBe('09171234567');
     // Ruling (v1 legacy claim transfers newPoints only): a parked record lands with balance = newPoints; legacyPoints and any pointsBalance are ignored; no newPoints = 0.
@@ -45,6 +48,41 @@ describe('T-734 S5 v1 documents', () => {
     expect(parseMember(legacyPhoneId('L1', { ...parked, legacyIds: ['L-9'] }), { ...parked, newPoints: 1, legacyIds: ['L-9'] }, true)).toMatchObject({ ok: false, reason: expect.stringContaining('no phone') });
     expect(parseMember('09171234567', { pointsBalance: 1.5 }, false)).toMatchObject({ ok: false });
     expect(parseMember('09171234567', { pointsBalance: -1 }, false)).toMatchObject({ ok: false });
+  });
+
+  it('a parked record that was CLAIMED in v1 is skipped (grey), never landed again; only "parked" lands [kills: a claimed record replaying its newPoints a second time]', () => {
+    const parked = { id: 'L1', name: 'Old Mia', legacyIds: ['0917 123 4567'], newPoints: 45, status: 'parked' };
+    expect(parseMember('09171234567', parked, true)).toMatchObject({ ok: true, value: { balance: 45 } });
+    const claimed = parseMember('09171234567', { ...parked, status: 'claimed', claimedPhone: '09171234567' }, true);
+    expect(claimed).toMatchObject({ ok: false, reason: expect.stringMatching(/^claimed in v1/) });
+    expect(isExpectedRefusal(claimed.ok ? null : claimed.reason)).toBe(true);
+    // Nothing else is read as parked: a missing or odd status is refused, not guessed.
+    expect(parseMember('09171234567', { ...parked, status: 'unclaimed' }, true)).toMatchObject({ ok: false, reason: expect.stringContaining('unclaimed') });
+    expect(parseMember('09171234567', { ...parked, status: undefined }, true)).toMatchObject({ ok: false });
+    // A live customer has no status and is untouched by the rule.
+    expect(parseMember('09171234567', { pointsBalance: 3, status: 'claimed' }, false)).toMatchObject({ ok: true, value: { balance: 3 } });
+  });
+
+  it('numbers are real whole numbers inside int4: "1e3", "0x10", a string, 3e9, -1 and 1.5 are refused with a reason, never retried [kills: a numeric string or an overflow reaching Postgres]', () => {
+    for (const bad of ['1e3', '0x10', '12', 3e9, 2_147_483_648, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(parseMember('09171234567', { pointsBalance: bad }, false), `member ${String(bad)}`).toMatchObject({ ok: false, reason: expect.stringContaining('pointsBalance') });
+      expect(parseMember('09171234567', { newPoints: bad, status: 'parked' }, true), `parked ${String(bad)}`).toMatchObject({ ok: false });
+      expect(parseReward({ name: 'x', pointsCost: bad, type: 'fixed', value: 1 }), `reward ${String(bad)}`).toMatchObject({ ok: false });
+      expect(parseRedemption('c', { code: 'ABCDEF', phone: '09171234567', rewardId: 'rw', pointsCost: bad, status: 'cancelled', createdAtClientMs: 1, expiresAtMs: 2 }, new Date()), `code ${String(bad)}`).toMatchObject({ ok: false });
+    }
+    for (const bad of ['1e3', '0x10', '5', 3e9, 1.5]) expect(parseLedgerEntry({ type: 'earn', points: bad }), `ledger ${String(bad)}`).toMatchObject({ ok: false });
+    expect(parseLedgerEntry({ type: 'earn_reversal', points: -3, requestedPoints: '5', shortfall: '2' })).toMatchObject({ ok: true, value: { shortfall: 0 } });
+    expect(parseMember('09171234567', { pointsBalance: 2_147_483_647 }, false)).toMatchObject({ ok: true, value: { balance: 2_147_483_647 } });
+    expect(parseReward({ name: 'x', pointsCost: 1, type: 'fixed', value: '50' })).toMatchObject({ ok: false });
+    expect(parseReward({ name: 'x', pointsCost: 1, type: 'fixed', value: 1e12 })).toMatchObject({ ok: false });
+  });
+
+  it('only a whole bcrypt hash is carried: $2a/b/x/y, two cost digits, 53 characters; a short or odd one is dropped [kills: a prefix-only check]', () => {
+    const hashOf = (h: string) => parseMember('09171234567', { pointsBalance: 1, passwordHash: h }, false);
+    for (const prefix of ['$2a$10$', '$2b$12$', '$2x$10$', '$2y$04$']) expect(hashOf(prefix + 'a'.repeat(53)), prefix).toMatchObject({ ok: true, value: { bcryptHash: prefix + 'a'.repeat(53) } });
+    for (const bad of ['$2b$10$' + 'a'.repeat(52), '$2b$10$' + 'a'.repeat(54), '$2b$1$' + 'a'.repeat(53), '$2c$10$' + 'a'.repeat(53), '$2b$10$' + 'a'.repeat(52) + '!', '$2b$']) {
+      expect(hashOf(bad), bad).toMatchObject({ ok: true, value: { bcryptHash: null } });
+    }
   });
 
   it('a ledger entry: v1 type to v2 kind, sign by kind (never trusted from the document), a take-back keeps its shortfall', () => {
@@ -137,6 +175,13 @@ describe('T-734 S5 the match in points', () => {
     expect(buildMatchRows({ ...base, links: ok, v2: [{ ...v2[0]!, synced: 0 }] })[0]!.state).toBe('green');
     expect(buildMatchRows({ ...base, links: [link({ ...ok[0], state: 'refused', v2Table: null, v2Id: null, reason: 'no' })], v2: [{ ...v2[0]!, synced: 0, count: 0, amount: '0' }] })[0]!.state).toBe('red');
     expect(buildMatchRows({ ...base, links: [link({ ...ok[0], reason: CHANGED_IN_V1 })], v2: [{ ...v2[0]!, synced: 0 }] })[0]!.state).toBe('red');
+  });
+
+  it('a claimed parked record is grey: counted as expected, never red, and not in the v1 figure [kills: a skipped claimed record turning the match red]', () => {
+    const ok = link({ kind: 'loyalty_member', storeId: null, businessDate: null, v1Amount: '5.00' });
+    const claimed = link({ kind: 'loyalty_member', storeId: null, businessDate: null, v1Path: 'c', state: 'refused', v2Table: null, v2Id: null, v1Amount: null, reason: 'claimed in v1: its points already went to the member who claimed it' });
+    const rows = buildMatchRows({ ...base, links: [ok, claimed], v2: [{ kind: 'loyalty_member', storeId: null, businessDate: null, count: 1, amount: '5', synced: 0 }] });
+    expect(rows[0]).toMatchObject({ v1Count: 1, v2Count: 1, state: 'green', refused: 0 });
   });
 
   it('leaves pesos alone: a store kind keeps centavos and still needs a store and a date', () => {

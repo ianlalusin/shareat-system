@@ -98,9 +98,15 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
   }
   if (await loyaltyRepo.dinerPhoneTaken(tx, phone)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
 
-  const made = await loyaltyRepo.dinerSignUp(tx, {
-    name, phone, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday, consentVersion: input.consentVersion.trim(), passwordHash: hash,
-  });
+  // The phone identity is unique across the whole database, and sign-up refuses a held phone itself, so a 23505 here IS a taken phone (a race, or a phone held in another organisation): worded, not a 500.
+  const made = await loyaltyRepo
+    .dinerSignUp(tx, {
+      name, phone, email: optionalText(input.email, 160), address: optionalText(input.address, 300), birthday, consentVersion: input.consentVersion.trim(), passwordHash: hash,
+    })
+    .catch((err: unknown) => {
+      if (isUniqueViolation(err)) throw refuse('loyalty: phone belongs to another person', S.PHONE_TAKEN);
+      throw err;
+    });
   await auditLogRepo.appendSystem(tx, who.orgId, {
     action: 'loyalty.member_signed_up',
     storeId: null,
@@ -110,6 +116,12 @@ export async function signUpMember(tx: Tx, who: WhoDiner, input: SignUpInput): P
     source: 'customer',
   });
   return { memberId: made.memberId, claimed: false, epoch: made.epoch };
+}
+
+/** A Postgres unique violation (23505), however deep the driver wrapped it. */
+function isUniqueViolation(err: unknown): boolean {
+  for (let e: unknown = err, i = 0; e && i < 4; i++, e = (e as { cause?: unknown }).cause) if ((e as { code?: string }).code === '23505') return true;
+  return false;
 }
 
 export interface SignedIn {

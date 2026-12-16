@@ -534,4 +534,15 @@ describe('T-734 S5c audit LOWs (migration 0342): the claim re-checks the phone i
     expect(await taken(l1, held.phone)).toBe(true);
     expect(await taken(l2, held.phone)).toBe(false);
   });
+
+  it('signing up on a phone held in ANOTHER organisation is refused in plain words (the unique index answers 23505; the domain maps it), not as a database error [kills: a raw 23505 reaching the route]', async () => {
+    const l1 = await loyal();
+    const l2 = await loyal();
+    const held = await signUp(l1);
+    const err = await withDinerMemberPrincipal(l2.f.orgId, { mode: 'auth' }, (tx) =>
+      signUpMember(tx, { orgId: l2.f.orgId, ipHash: 'ip-test' }, { phone: held.phone, name: 'Other Org', password: 'correct horse', consentAccepted: true, consentVersion: LOYALTY_CONSENT.version }),
+    ).then(() => null, (e: unknown) => e);
+    expect(err).toBeInstanceOf(RefusalError);
+    expect((err as RefusalError).userMessage).toBe(S.PHONE_TAKEN);
+  });
 });

@@ -407,8 +407,8 @@ describe('T-734 S5 A8 the v1 reader is injected: none connected means nothing is
 });
 
 describe('T-734 S5b where the v1 password hash is read from', () => {
-  const H_SECRET = '$2b$10$aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-  const H_LEGACY = '$2b$10$bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const H_SECRET = '$2b$10$' + 'a'.repeat(53);
+  const H_LEGACY = '$2b$10$' + 'b'.repeat(53);
 
   it('customers/{phone}/secrets/auth wins; the legacy field on the customer doc is the fallback; a member with neither has no login row [kills: reading only one place]', async () => {
     const w = await world();
@@ -431,7 +431,7 @@ describe('T-734 S5c a parked legacy record lands with balance = newPoints (v1 le
     const w = await world();
     const pa = phone();
     const f = emptyFake();
-    f.legacy = [d('legacyLoyaltyCustomers/L1', { id: 'L1', name: 'Old Mia', legacyIds: ['L-9', pa], legacyPoints: 90, newPoints: 45, pointsBalance: 7, status: 'unclaimed', source: 'legacy' })];
+    f.legacy = [d('legacyLoyaltyCustomers/L1', { id: 'L1', name: 'Old Mia', legacyIds: ['L-9', pa], legacyPoints: 90, newPoints: 45, pointsBalance: 7, status: 'parked', source: 'legacy' })];
     const r = await replayRun(input(w, ['loyalty_member']), ports(f));
     expect(r.counts.errorNotes).toEqual([]);
     expect(r.counts.refused).toBe(0);
@@ -443,5 +443,110 @@ describe('T-734 S5c a parked legacy record lands with balance = newPoints (v1 le
     const rows = await matchOf(w, ["loyalty_member"]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ state: 'green', v1Amount: '45', v2Amount: '45', v1Count: 1, v2Count: 1 });
+  });
+});
+
+describe('T-734 S5d audit C1: a parked record that was CLAIMED in v1 does not land again', () => {
+  it('a claimed record is skipped (grey, with its reason) and a parked one lands; the claimer keeps the points they got, so nothing is counted twice [kills: a claimed record replaying newPoints as a second parked member]', async () => {
+    const w = await world();
+    const [pa, pb, pc] = [phone(), phone(), phone()];
+    const f = emptyFake();
+    f.legacy = [
+      d('legacyLoyaltyCustomers/L1', { id: 'L1', name: 'Parked Pat', legacyIds: [pa], newPoints: 45, status: 'parked' }),
+      d('legacyLoyaltyCustomers/L2', { id: 'L2', name: 'Claimed Cat', legacyIds: [pc], newPoints: 30, status: 'claimed', claimedPhone: pb }),
+    ];
+    f.members = [member(pb, { name: 'Claimer', pointsBalance: 30 })]; // v1's claim moved L2's 30 points to this customer
+    const r = await replayRun(input(w, ['loyalty_member']), ports(f));
+    expect(r.counts.errorNotes).toEqual([]);
+    expect(r.counts.landed).toBe(2);
+    expect(r.counts.refused).toBe(1);
+    expect(await balanceOf(w.orgId, pa)).toBe(45);
+    expect(await balanceOf(w.orgId, pb)).toBe(30);
+    expect(await balanceOf(w.orgId, pc)).toBe(0);
+    expect(await sql`select 1 from loyalty_members where org_id = ${w.orgId}`).toHaveLength(2);
+    const skipped = await sql<{ reason: string }[]>`select reason from v1_replay_links where org_id = ${w.orgId} and state = 'refused'`;
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0]!.reason).toMatch(/^claimed in v1/);
+    const rows = await matchOf(w, ['loyalty_member']);
+    expect(rows[0]).toMatchObject({ state: 'green', v1Amount: '75', v2Amount: '75', v1Count: 2, v2Count: 2 });
+  });
+
+  it('a record that is parked when first read and claimed later is not applied: the link is flagged "changed in v1" (red) and the landed member is left as it was [kills: a silent re-land or a silent zero]', async () => {
+    const w = await world();
+    const pa = phone();
+    const f = emptyFake();
+    f.legacy = [d('legacyLoyaltyCustomers/L1', { id: 'L1', name: 'Parked Pat', legacyIds: [pa], newPoints: 45, status: 'parked' })];
+    await replayRun(input(w, ['loyalty_member']), ports(f));
+    f.legacy = [d('legacyLoyaltyCustomers/L1', { id: 'L1', name: 'Parked Pat', legacyIds: [pa], newPoints: 45, status: 'claimed', claimedPhone: pa })];
+    const r = await replayRun(input(w, ['loyalty_member']), ports(f));
+    expect(r.counts.changedInV1).toBe(1);
+    expect(await balanceOf(w.orgId, pa)).toBe(45);
+    expect(await sql`select 1 from loyalty_members where org_id = ${w.orgId}`).toHaveLength(1);
+  });
+});
+
+describe('T-734 S5d audit C2: v2\'s own points are never offset by the settle step', () => {
+  it('replayed at 100, +50 earned in v2, a re-run with v1 still 100 adds nothing (150); v1 moves to 120 and ONE +20 v1_sync is added (170) [kills: settle against the whole balance]', async () => {
+    const w = await world();
+    const pa = phone();
+    const kinds = ['loyalty_member', 'loyalty_ledger'];
+    const f = emptyFake();
+    f.members = [member(pa, { pointsBalance: 100 })];
+    await replayRun(input(w, kinds), ports(f));
+    expect(await balanceOf(w.orgId, pa)).toBe(100);
+    const [m] = await sql<{ id: string }[]>`select id from loyalty_members where org_id = ${w.orgId}`;
+    await sql`insert into loyalty_ledger (org_id, member_id, kind, points, reason) values (${w.orgId}, ${m!.id}, 'adjust', 50, 'earned in v2')`;
+    expect(await balanceOf(w.orgId, pa)).toBe(150);
+    const again = await replayRun(input(w, kinds), ports(f));
+    expect(again.counts.errorNotes).toEqual([]);
+    expect(await sql`select 1 from loyalty_ledger where org_id = ${w.orgId} and kind = 'v1_sync'`).toHaveLength(0);
+    expect(await balanceOf(w.orgId, pa)).toBe(150);
+    f.members = [member(pa, { pointsBalance: 120 })];
+    await replayRun(input(w, kinds), ports(f));
+    const sync = await sql<{ points: number }[]>`select points from loyalty_ledger where org_id = ${w.orgId} and kind = 'v1_sync'`;
+    expect(sync).toEqual([{ points: 20 }]);
+    expect(await balanceOf(w.orgId, pa)).toBe(170);
+    // The match compares v1 with what the replay wrote (120), not with v2's own earnings.
+    const rows = await matchOf(w, ['loyalty_member']);
+    expect(rows[0]).toMatchObject({ v1Amount: '120', v2Amount: '120' });
+  });
+});
+
+describe('T-734 S5d audit C3: a v1 ledger entry lands only on the member the replay landed from that customer', () => {
+  it('a native v2 member on the same phone is left alone: the member is refused, and so is every ledger entry [kills: landing v1 points on a member v2 made itself]', async () => {
+    const w = await world();
+    const pa = phone();
+    const [per] = await sql<{ id: string }[]>`insert into persons (org_id, display_name) values (${w.orgId}, 'Native Nell') returning id`;
+    await sql`insert into person_identities (person_id, kind, value) values (${per!.id}, 'phone', ${plus63(pa)})`;
+    const [nm] = await sql<{ id: string }[]>`insert into loyalty_members (org_id, person_id, display_name, source) values (${w.orgId}, ${per!.id}, 'Native Nell', 'app') returning id`;
+    const f = emptyFake();
+    f.members = [member(pa, { pointsBalance: 10 })];
+    f.ledger[pa] = [entry(pa, 'e1', { type: 'earn', points: 10, createdAt: ts(nowMs()) })];
+    const r = await replayRun(input(w, ['loyalty_member', 'loyalty_ledger']), ports(f));
+    expect(r.counts.refused).toBe(2);
+    expect(r.counts.landed).toBe(0);
+    expect(await sql`select 1 from loyalty_ledger where member_id = ${nm!.id}`).toHaveLength(0);
+    const reasons = await sql<{ kind: string; reason: string }[]>`select kind, reason from v1_replay_links where org_id = ${w.orgId} and state = 'refused' order by kind`;
+    expect(reasons.find((x) => x.kind === 'loyalty_ledger')!.reason).toContain('not landed from this v1 customer');
+  });
+});
+
+describe('T-734 S5d audit C4: a number that is not a whole int4 is refused with a reason, once, and the run does not fail', () => {
+  it('"1e3", "0x10", 3e9, a string balance and a 3e9 ledger entry are refused (deterministic, never an error that repeats) [kills: Number("1e3"), an int4 overflow reaching Postgres]', async () => {
+    const w = await world();
+    const [pa, pb, pc, pd] = [phone(), phone(), phone(), phone()];
+    const f = emptyFake();
+    f.members = [member(pa, { pointsBalance: '1e3' }), member(pb, { pointsBalance: '0x10' }), member(pc, { pointsBalance: 3e9 }), member(pd, { pointsBalance: 5 })];
+    f.ledger[pd] = [entry(pd, 'x', { type: 'earn', points: 3e9 }), entry(pd, 'y', { type: 'earn', points: '5' })];
+    for (let i = 0; i < 2; i++) {
+      const r = await replayRun(input(w, ['loyalty_member', 'loyalty_ledger']), ports(f));
+      expect(r.status).toBe('succeeded');
+      expect(r.counts.errorNotes).toEqual([]);
+      expect(r.counts.errors).toBe(0);
+      expect(r.counts.landed).toBe(i === 0 ? 1 : 0);
+      expect(r.counts.refused).toBe(5);
+    }
+    expect(await sql`select 1 from loyalty_members where org_id = ${w.orgId}`).toHaveLength(1);
+    expect(await balanceOf(w.orgId, pd)).toBe(5);
   });
 });

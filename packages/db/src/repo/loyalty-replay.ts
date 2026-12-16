@@ -115,6 +115,15 @@ export async function earnHolderOfReceipt(tx: Tx, orgId: string, receiptId: stri
   return !r ? 'none' : r.replayed === true ? 'replay' : 'native';
 }
 
+/**
+ * The points the REPLAY wrote for a member (every ledger row that carries a replay link: v1_opening, the v1 entries, v1_sync, a wipe's compensation). The settle step compares v1's balance with
+ * THIS, never with the whole balance: points v2 earned or spent itself (no replay link) are v2's own and are never offset (audit C2).
+ */
+export async function replayBalanceOf(tx: Tx, orgId: string, memberId: string): Promise<number> {
+  const [r] = rowsOf(await tx.execute(sql`select coalesce(sum(points), 0) as bal from loyalty_ledger where org_id = ${orgId} and member_id = ${memberId} and replay_link_id is not null`));
+  return Number(r!.bal);
+}
+
 /** Who made the reward (the replay actor, for a replayed one). */
 export async function rewardMaker(tx: Tx, orgId: string, id: string): Promise<string | null> {
   const [r] = rowsOf(await tx.execute(sql`select created_by from loyalty_rewards where org_id = ${orgId} and id = ${id}`));
@@ -153,7 +162,7 @@ export interface ReplayLoyaltyTotals {
   readonly synced: number;
 }
 
-/** What v2 holds for each replayed loyalty kind, for the match page: only what the replay landed (link state landed) and is still live. */
+/** What v2 holds for each replayed loyalty kind, for the match page: only what the replay landed (link state landed) and is still live. A member's points are the REPLAY's rows only: v2's own earns are not v1's to match (audit C2). */
 export async function replayLoyaltyTotals(tx: Tx, orgId: string, kind: string): Promise<ReplayLoyaltyTotals> {
   if (kind === 'loyalty_reward') {
     const [r] = rowsOf(
@@ -166,7 +175,7 @@ export async function replayLoyaltyTotals(tx: Tx, orgId: string, kind: string): 
   if (kind === 'loyalty_member') {
     const [r] = rowsOf(
       await tx.execute(sql`select count(*) as c,
-          coalesce(sum((select coalesce(sum(g.points), 0) from loyalty_ledger g where g.org_id = m.org_id and g.member_id = m.id)), 0) as p,
+          coalesce(sum((select coalesce(sum(g.points), 0) from loyalty_ledger g where g.org_id = m.org_id and g.member_id = m.id and g.replay_link_id is not null)), 0) as p,
           coalesce(sum((select count(*) from loyalty_ledger g where g.org_id = m.org_id and g.member_id = m.id and g.kind = 'v1_sync')), 0) as s
         from v1_replay_links l join loyalty_members m on m.id = l.v2_id and m.org_id = l.org_id
         where l.org_id = ${orgId} and l.kind = 'loyalty_member' and l.state = 'landed' and m.status = 'active'`),

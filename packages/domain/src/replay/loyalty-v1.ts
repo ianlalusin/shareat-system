@@ -7,6 +7,7 @@
  */
 import { createHash } from 'node:crypto';
 import { normalizePhone } from '../loyalty/codes';
+import { CLAIMED_IN_V1 } from './constants';
 
 type Data = Readonly<Record<string, unknown>>;
 
@@ -16,10 +17,14 @@ export const LOYALTY_REPLAY_KINDS = ['loyalty_reward', 'loyalty_member', 'loyalt
 export const LOG_FAILURE_KEEP_DAYS = 90;
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v.trim() : null);
-const num = (v: unknown): number | null => {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
-  return null;
+/** A real JS number only: a string such as "1e3" or "0x10" is never read as a number. */
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+/** Largest value of a Postgres int4 column (points, counts, sort order). A bigger number is refused here, deterministically, instead of failing in the database on every run. */
+export const INT4_MAX = 2_147_483_647;
+/** A whole number inside the int4 range (either sign), else null. */
+const int4 = (v: unknown): number | null => {
+  const n = num(v);
+  return n !== null && Number.isInteger(n) && Math.abs(n) <= INT4_MAX ? n : null;
 };
 
 /** Milliseconds since the epoch from a number (ms), an ISO string, a Firestore Timestamp (`toMillis()`), or its plain form `{_seconds, _nanoseconds}` / `{seconds, nanoseconds}`. */
@@ -78,18 +83,18 @@ export interface V1Reward {
 export function parseReward(data: Data): Parsed<V1Reward> {
   const name = str(data['name']);
   if (!name || name.length > 80) return bad('the reward has no name (or one over 80 characters)');
-  const cost = num(data['pointsCost']);
-  if (cost === null || !Number.isInteger(cost) || cost <= 0) return bad('pointsCost is not a whole number above 0');
+  const cost = int4(data['pointsCost']);
+  if (cost === null || cost <= 0) return bad('pointsCost is not a whole number above 0 (or is too large)');
   const type = str(data['type']);
   if (type !== 'fixed' && type !== 'percent') return bad(`the reward type "${String(data['type'])}" is not fixed or percent`);
   const value = num(data['value']);
-  if (value === null || value <= 0) return bad('the reward value is not a number above 0');
+  if (value === null || value <= 0 || value > 9_999_999_999) return bad('the reward value is not a number above 0 (or is too large)');
   if (type === 'percent' && value > 100) return bad('a percent reward above 100%');
-  const perVisit = data['maxPerVisit'] === undefined || data['maxPerVisit'] === null ? 1 : num(data['maxPerVisit']);
-  if (perVisit === null || !Number.isInteger(perVisit) || perVisit < 1) return bad('maxPerVisit is not a whole number from 1');
-  const cap = data['maxClaimsPerStore'] === undefined || data['maxClaimsPerStore'] === null ? 0 : num(data['maxClaimsPerStore']);
-  if (cap === null || !Number.isInteger(cap) || cap < 0) return bad('maxClaimsPerStore is not a whole number');
-  const sort = num(data['sortOrder']);
+  const perVisit = data['maxPerVisit'] === undefined || data['maxPerVisit'] === null ? 1 : int4(data['maxPerVisit']);
+  if (perVisit === null || perVisit < 1) return bad('maxPerVisit is not a whole number from 1');
+  const cap = data['maxClaimsPerStore'] === undefined || data['maxClaimsPerStore'] === null ? 0 : int4(data['maxClaimsPerStore']);
+  if (cap === null || cap < 0) return bad('maxClaimsPerStore is not a whole number');
+  const sort = int4(data['sortOrder']);
   return {
     ok: true,
     value: {
@@ -99,7 +104,7 @@ export function parseReward(data: Data): Parsed<V1Reward> {
       kind: type,
       value: value.toFixed(2),
       active: data['isActive'] !== false,
-      sortOrder: sort !== null && Number.isInteger(sort) ? sort : 0,
+      sortOrder: sort ?? 0,
       maxPerVisit: perVisit,
       maxClaimsPerStore: cap === 0 ? null : cap,
       applicableStoreIds: strings(data['applicableStoreIds']),
@@ -134,15 +139,25 @@ export function legacyPhoneId(id: string, data: Data): string {
   return alt ?? id;
 }
 
+/** A whole bcrypt hash: `$2a|b|x|y$`, two cost digits, then 53 characters (22 of salt, 31 of hash). Anything shorter or odder is not a hash the v1 sign-in could ever have checked. */
+const BCRYPT = /^\$2[abxy]\$\d{2}\$[./A-Za-z0-9]{53}$/;
+
 export function parseMember(id: string, data: Data, legacy: boolean): Parsed<V1Member> {
+  // v1 keeps `status: "parked" | "claimed"` on a parked record (POS src/lib/server/legacy-loyalty.ts:54). A claim leaves newPoints on the record but moves the points to the claimer, so a claimed
+  // record landing too would count them twice (audit C1): it is skipped. Only a parked one lands; anything else is not read.
+  if (legacy) {
+    const status = str(data['status']);
+    if (status === 'claimed') return bad(`${CLAIMED_IN_V1}: its points already went to the member who claimed it, so it is not landed again`);
+    if (status !== 'parked') return bad(`the parked record's status "${status ?? 'none'}" is not parked or claimed`);
+  }
   const phone = normalizePhone(id);
   if (!phone) return bad(legacy ? 'the parked record has no phone (its id and legacyIds are not a Philippine mobile number)' : 'the v1 id is not a Philippine mobile number');
   const name = (str(data['name']) ?? 'Member').slice(0, 120);
   // A parked record has no pointsBalance. What v1's own legacy claim transfers to the claimer is newPoints ONLY (v1 POS src/lib/server/legacy-loyalty.ts:252,326); legacyPoints is never
   // transferred, so it is never read. A parked record with no newPoints transfers nothing: balance 0. A newPoints that is not a whole number >= 0 is refused.
   const field = legacy ? 'newPoints' : 'pointsBalance';
-  const rawBal = data[field] === undefined || data[field] === null ? 0 : num(data[field]);
-  if (rawBal === null || !Number.isInteger(rawBal)) return bad(`${field} is not a whole number`);
+  const rawBal = data[field] === undefined || data[field] === null ? 0 : int4(data[field]);
+  if (rawBal === null) return bad(`${field} is not a whole number (or is too large)`);
   if (rawBal < 0) return bad(`${field} is below 0`);
   const bday = str(data['bday']);
   // The caller puts the hash of customers/{phone}/secrets/auth in `passwordHash` (the legacy field on the customer doc itself is the fallback); a parked record has none.
@@ -155,7 +170,7 @@ export function parseMember(id: string, data: Data, legacy: boolean): Parsed<V1M
       email: (str(data['email']) ?? strings(data['emails'])[0] ?? null)?.slice(0, 160) ?? null,
       address: str(data['address'])?.slice(0, 300) ?? null,
       birthday: bday && /^\d{4}-\d{2}-\d{2}/.test(bday) ? bday.slice(0, 10) : null,
-      bcryptHash: hash && /^\$2[aby]\$/.test(hash) ? hash : null,
+      bcryptHash: hash && BCRYPT.test(hash) ? hash : null,
       balance: rawBal,
     },
   };
@@ -191,14 +206,14 @@ export function parseLedgerEntry(data: Data): Parsed<V1LedgerEntry> {
   const kind = type ? LEDGER_TYPES[type] : undefined;
   if (!kind) return bad(`the v1 ledger entry type "${type ?? 'none'}" is not one the replay knows`);
   // `amount` on a v1 ledger entry is the bill's pesos, never the points: only `points` is read.
-  const raw = num(data['points']);
-  if (raw === null || !Number.isInteger(raw)) return bad('the entry has no whole number of points');
+  const raw = int4(data['points']);
+  if (raw === null) return bad('the entry has no whole number of points (or it is too large)');
   const magnitude = Math.abs(raw);
   let shortfall = 0;
   if (kind === 'reverse_earn') {
-    const requested = num(data['requestedPoints']);
-    const given = num(data['shortfall']);
-    shortfall = given !== null && Number.isInteger(given) && given >= 0 ? given : requested !== null && Number.isInteger(requested) ? Math.max(0, requested - magnitude) : 0;
+    const requested = int4(data['requestedPoints']);
+    const given = int4(data['shortfall']);
+    shortfall = given !== null && given >= 0 ? given : requested !== null ? Math.max(0, requested - magnitude) : 0;
     if (magnitude === 0 && shortfall === 0) return bad('a take-back of 0 points with no shortfall changes nothing');
   } else if (magnitude === 0) {
     return bad('the entry is 0 points');
@@ -246,8 +261,8 @@ export function parseRedemption(id: string, data: Data, now: Date): Parsed<V1Red
   if (!phone) return bad('the redemption has no valid member phone');
   const rewardId = str(data['rewardId']);
   if (!rewardId) return bad('the redemption names no reward');
-  const cost = num(data['pointsCost']);
-  if (cost === null || !Number.isInteger(cost) || cost <= 0) return bad('pointsCost is not a whole number above 0');
+  const cost = int4(data['pointsCost']);
+  if (cost === null || cost <= 0) return bad('pointsCost is not a whole number above 0 (or is too large)');
   const created = msOf(data['createdAtClientMs'] ?? data['createdAt']);
   const expires = msOf(data['expiresAtMs']);
   if (created === null || expires === null) return bad('the redemption has no created or expiry time');
