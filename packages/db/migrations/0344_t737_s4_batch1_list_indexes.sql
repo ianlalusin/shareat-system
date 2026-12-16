@@ -1,7 +1,6 @@
--- 0343 - T-737 S4 batch 1: the indexes behind the deliveries, branch orders, issued documents, cash requests and stock counts lists.
+-- 0344 - T-737 S4 batch 1: the indexes behind the deliveries, branch orders, issued documents, cash requests and stock counts lists.
 -- Spec: docs/tasks/737-server-side-list-search.md (rulings 2, 5, 6). Hand-authored per ADR-012 s5.
--- Journal idx 343; `when` = 1815708707084 = 1 day after the highest `when` on this branch (0341: 1815535907084) and on
--- origin/feat/t734-loyalty-s5-v2 (0342: 1815622307084).
+-- Journal idx 344; `when` = 1815795107084 = 1 day after 0343 (1815708707084), which is 1 day after main's 0342 (1815622307084).
 --
 -- WHAT IT ADDS (no table, no data change). Each index serves one query; the repo function is named after it.
 --   X1 deliveries_store_delivered_idx        btree (store_id, delivered_on DESC, created_at DESC)
@@ -23,7 +22,7 @@
 -- ROW SECURITY (ruling 6). Plain btree indexes on org_id / store_id and a date or upper(col): the planner may use them for the app role as well
 -- as the owner, and the integration test asserts the plan per role. No trigram index, no LEAKPROOF.
 --
--- NO new table, so no classification or RLS registry entry (0272, 0339, 0341 are the precedent).
+-- NO new table, so no classification or RLS registry entry (0272, 0339, 0343 are the precedent).
 --
 -- LOCK BUDGET. The migrator applies every pending migration in ONE transaction, so CREATE INDEX CONCURRENTLY cannot run (same choice as 0272).
 -- A plain CREATE INDEX takes a SHARE lock: reads go on, writes wait until commit. These tables are thousands of rows, so each build is well

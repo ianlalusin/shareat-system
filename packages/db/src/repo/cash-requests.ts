@@ -81,7 +81,7 @@ export interface RequestsPageFilter {
   page?: number;
 }
 
-/** T-737 S4: one page (50) of the register, newest request first, in the database. Range = cash_requests_org_requested_idx (0343). */
+/** T-737 S4: one page (50) of the register, newest request first, in the database. Range = cash_requests_org_requested_idx (0344). */
 export async function listRequestsPage(tx: Tx, orgId: string, f: RequestsPageFilter = {}): Promise<Paged<CashRequestRow>> {
   const where = and(
     eq(cashRequests.orgId, orgId),

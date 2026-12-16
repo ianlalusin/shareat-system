@@ -172,7 +172,7 @@ export interface CountSessionsPageFilter {
 
 /**
  * T-737 S4: one page (50) of a store's count sessions, newest first, with room names and the lines counted so far. The finished ones take a
- * counted_on range (count_sessions_store_counted_idx, 0343); the ones in progress are always ALL there (no range, no page, no cap: few, and one must never hide).
+ * counted_on range (count_sessions_store_counted_idx, 0344); the ones in progress are always ALL there (no range, no page, no cap: few, and one must never hide).
  */
 export async function listCountSessionsPage(tx: Tx, storeId: string, f: CountSessionsPageFilter): Promise<Paged<CountSessionListRow>> {
   const group = f.group === 'progress' ? inArray(countSessions.status, [...IN_PROGRESS]) : notInArray(countSessions.status, [...IN_PROGRESS]);
