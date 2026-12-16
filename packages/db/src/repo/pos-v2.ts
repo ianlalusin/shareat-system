@@ -302,6 +302,8 @@ export interface NewSessionLine {
   addedAtDevice: Date;
   /** Only to give a re-made line the place of the one it replaces (T-527b); normally the server clock at insert. */
   addedAt?: Date;
+  /** Same purpose, exact: copy `added_at` from this existing line IN SQL. A JS Date holds milliseconds and the column holds microseconds, so a Date round trip can drop the re-made line below a sibling made in the same millisecond (the t527b flake). Wins over `addedAt`. */
+  addedAtFromLineId?: string;
   /** T-729: the voucher this free line was redeemed with; absent for every other line. */
   voucherId?: string;
 }
@@ -329,7 +331,9 @@ export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void>
       addedBy: r.addedBy,
       addedOnPairingId: r.addedOnPairingId,
       addedAtDevice: r.addedAtDevice,
-      addedAt: r.addedAt ?? sql`clock_timestamp()`,
+      addedAt: r.addedAtFromLineId
+        ? sql`(select added_at from table_session_lines where id = ${r.addedAtFromLineId} and org_id = ${r.orgId})`
+        : (r.addedAt ?? sql`clock_timestamp()`),
       ...(r.voucherId ? { voucherId: r.voucherId } : {}),
     })),
   );
