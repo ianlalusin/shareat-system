@@ -2066,6 +2066,20 @@
       "when": 1815276707084,
       "tag": "0338_t735_v1_drift",
       "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1815363107084,
+      "tag": "0339_t737_s1_trigram_search_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1815449507084,
+      "tag": "0340_t737_s2_list_search_indexes",
+      "breakpoints": true
     }
   ]
 }

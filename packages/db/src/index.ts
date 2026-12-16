@@ -257,6 +257,9 @@ export type { TradeOrderRow, TradeOrderLineRow, TradeOrderListRow } from './repo
 export { AR_DOC_STATUSES } from '../schema/ar';
 export type { ArDocStatus } from '../schema/ar';
 export * as itemsRepo from './repo/items';
+// T-737: the shared server-paged list pieces (page size, Paged<T>, clampPage, the search fragment).
+export { LIST_PAGE_SIZE, clampPage, containsPattern, escapeLike, prefixCondition, searchCondition, searchWords } from './repo/list-search';
+export type { Paged } from './repo/list-search';
 export * as itemCodesRepo from './repo/item-codes';
 export * as masterLinksRepo from './repo/master-links';
 export * as dualRunRepo from './repo/dual-run';

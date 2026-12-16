@@ -71,7 +71,7 @@ async function seed() {
 describe('T-520 - the /ap list agrees with each invoice page', () => {
   it('Recorded / Left / Owed equal the detail page figures; newest first; pills read right', async () => {
     const { f, partly, fullUnpaid, paid, voided, pending } = await seed();
-    const rows = await listInvoicesWithStanding(f.orgId);
+    const { rows } = await listInvoicesWithStanding(f.orgId, {});
 
     // Newest first: pending (14th), voided (13th), paid (12th), fullUnpaid (11th), partly (10th).
     expect(rows.map((r) => r.id)).toEqual([pending, voided, paid, fullUnpaid, partly]);
@@ -107,7 +107,7 @@ describe('T-520 - the /ap list agrees with each invoice page', () => {
 
   it('the Not-verified filter (status pending) lists only unverified invoices', async () => {
     const { f, pending } = await seed();
-    const rows = await listInvoicesWithStanding(f.orgId);
+    const { rows } = await listInvoicesWithStanding(f.orgId, {});
     expect(rows.filter((r) => r.status === 'pending').map((r) => r.id)).toEqual([pending]);
   });
 });
