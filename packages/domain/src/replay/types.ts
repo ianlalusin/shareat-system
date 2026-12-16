@@ -10,6 +10,7 @@ import type { Money } from '@shareat/core/money';
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import type { ImportFetchers } from '../sales-days/import';
 import type { V1ErpDoc, V1ErpDocLister } from '../pos/v1-erp-feed';
+import type { V1PhotoReader } from './photo';
 
 export type V1Doc = V1ErpDoc;
 export type V1Lister = V1ErpDocLister;
@@ -40,6 +41,8 @@ export interface Refused {
 export interface ReplayContext {
   /** The POS and v1 ERP readers `importSalesDay` calls; undefined = the live ones. */
   readonly fetchers?: ImportFetchers;
+  /** T-732: reads the v1 proof photos (read-only; injected, never the live Storage in a test). Absent = every invoice lands without a photo and says so. */
+  readonly photos?: V1PhotoReader;
 }
 
 export interface WipeBlocked {

@@ -38,7 +38,7 @@ describe('T-726 v1 salesDay field table: the four classes', () => {
     const check: Record<string, string> = {
       remittedAt: 'remittance', remittedByUid: 'remittance', actualRemittanceCash: 'remittance', remittanceRefNo: 'remittance', remittanceDiscrepancyCash: 'remittance',
       cashDestAccountId: 'remittance', shortageCharges: 'remittance', shortageChargeVoidReason: 'remittance', shortageChargeVoidedAt: 'remittance', shortageChargeVoidedByUid: 'remittance',
-      expectedCash: 'remittance', actualCash: 'remittance', 'less.cashierExpense': 'expense', 'less.onlineDeductionsByAccount': 'expense', 'less.apPaymentsCashier': 'ap_payment',
+      expectedCash: 'remittance', actualCash: 'remittance', 'less.cashierExpense': 'expense', 'less.onlineDeductionsByAccount': 'expense', 'less.apPaymentsCashier': 'supplier_payment',
       'less.cashRequestReleasedCashier': 'cash_request', 'plus.cashRequestReturnToCashier': 'cash_request', coverageEvents: 'cash_request', coveredCash: 'cash_request',
       'plus.arPaymentsCashier': 'ar_collection', 'plus.vendorRefunds': 'supplier_return', 'less.salaryAdvanceCashier': 'advance',
     };

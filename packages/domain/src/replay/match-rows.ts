@@ -13,10 +13,19 @@
  *   - the owning kind has landed for the day and v1 and v2 disagree -> RED (the cell lists field, v1 value, v2 value);
  *   - the owning kind has not landed for the day (or is not built yet) -> AMBER "waiting for <kind>", never red;
  *   - everything else equal -> GREEN. GREEN needs no refusals, no changes, no mismatches AND nothing waiting.
+ *
+ * T-732 R1b: for the money kinds (`GREY_REFUSAL_KINDS`) a refusal v2 is MEANT to make ("voided in v1", ...) is EXPECTED: it is counted in `expected` and listed, but it is not a v1
+ * record of the cell (no count, no amount) and never turns the cell red. `flags` carries short notes a kind's v2 figures call for ("2 without photo").
+ *
+ * T-732 R1b S2: a record refused only because it is EARLY ("its invoice is not replayed yet", `waitingKindOf`) is not a v1 record of the cell either: it makes the cell amber "waiting for <kind>".
+ * The R1a checks of the expense kind go live: once the kind has landed for the store and day, or a finished replay run covers it (`coveredRuns`), `less.cashierExpense` and
+ * `less.onlineDeductionsByAccount` (per v2 money account, `accountOf`) turn green or red. Draft expenses are not in those sums: a difference while the day has drafts is amber, not red.
+ * T-732 S3: `less.apPaymentsCashier` goes live the same way against the `supplier_payment` kind's `cashFromCashier`.
+ * An expense cell also compares, per store-day, the v1 group totals (`v1Group` on each landed link) with the v2 category-group totals.
  */
 import type { V1ReplayLinkRow } from '@shareat/db/schema';
 import { fromCentavos, money, toCentavos } from '@shareat/core/money';
-import { CHANGED_IN_V1 } from './constants';
+import { CHANGED_IN_V1, GREY_REFUSAL_KINDS, isExpectedRefusal, SUB_CENTAVO_FLAG, waitingKindOf } from './constants';
 import { pesoText, V1_NESTED_FIELDS, V1_SALES_DAY_FIELDS } from '../../../etl/src/replay/v1-sales-day-fields';
 
 export interface V2Totals {
@@ -47,6 +56,10 @@ export interface MatchRow {
   readonly v2Amount: string;
   readonly refused: number;
   readonly changed: number;
+  /** T-732: refusals that are expected (grey): counted and listed, never red. */
+  readonly expected: number;
+  /** T-732: short notes from the kind's v2 figures, e.g. "2 without photo". */
+  readonly flags: readonly string[];
   /** v2 amount minus v1 amount, signed pesos. */
   readonly difference: string;
   readonly state: 'green' | 'amber' | 'red';
@@ -65,6 +78,31 @@ export function checkedByOf(field: string): string | undefined {
 /** Which of the remittance kind's figures a v1 field is compared with (the rest of that kind's fields are carried, not compared). */
 const REMITTANCE_COMPARE: Readonly<Record<string, 'amount' | 'variance'>> = { actualRemittanceCash: 'amount', actualCash: 'amount', remittanceDiscrepancyCash: 'variance' };
 
+/** Short notes a kind's v2 figures call for. Never change a cell's colour. */
+function flagsOf(kind: string, t: V2Totals | undefined, waits: ReadonlySet<string> | undefined): string[] {
+  const out: string[] = [];
+  const noPhoto = Number(t?.extra?.['noPhoto'] ?? 0);
+  if (kind === 'supplier_invoice' && noPhoto > 0) out.push(`${noPhoto} landed without photo`);
+  const drafts = draftsOf(t);
+  if (kind === 'expense' && drafts > 0) out.push(`${drafts} ${drafts === 1 ? 'draft waits' : 'drafts wait'} for their invoice to be verified (or an owner to be named)`);
+  if (kind === 'expense' && waits?.has('cash_request')) out.push('waiting on cash request');
+  return out;
+}
+
+/** A finished replay run, as the match needs it to call a check "has run". */
+export interface CoveredRun {
+  readonly kinds: readonly string[];
+  /** Empty = every store. */
+  readonly storeIds: readonly string[];
+  readonly dateFrom: string;
+  readonly dateTo: string;
+}
+
+/** How many draft expenses a cell's v2 figures hold (a count, not money). */
+const draftsOf = (t: V2Totals | undefined): number => Number.parseInt(t?.extra?.['draft'] ?? '0', 10) || 0;
+
+const unique = (xs: readonly string[]): string[] => [...new Set(xs)];
+
 const keyOf = (kind: string, storeId: string, date: string) => `${kind}|${storeId}|${date}`;
 
 export function buildMatchRows(input: {
@@ -73,15 +111,25 @@ export function buildMatchRows(input: {
   readonly storeNames: ReadonlyMap<string, string>;
   /** The kinds this build can land (REPLAY_KINDS). A check owned by any other kind waits. Default: sales_day and remittance. */
   readonly builtKinds?: ReadonlySet<string>;
+  /** T-732 S2: finished replay runs, so a store-day with no landed record of an owner kind can still count as covered. */
+  readonly coveredRuns?: readonly CoveredRun[];
+  /** T-732 S2: the v2 money account a v1 account id is linked to FOR THIS STORE, or undefined. */
+  readonly accountOf?: (storeId: string, v1AccountId: string) => string | undefined;
 }): MatchRow[] {
   const built = input.builtKinds ?? new Set(['sales_day', 'remittance']);
-  type Acc = { kind: string; storeId: string; date: string; v1Count: number; v1: bigint; v2Count: number; v2: bigint; refused: number; changed: number };
+  const covered = (kind: string, storeId: string, date: string): boolean =>
+    (input.coveredRuns ?? []).some((r) => r.kinds.includes(kind) && (r.storeIds.length === 0 || r.storeIds.includes(storeId)) && r.dateFrom.localeCompare(date) <= 0 && r.dateTo.localeCompare(date) >= 0);
+  const cellWaits = new Map<string, Set<string>>();
+  /** Per-record notes from the link (amber, never red): a landed record that wants a person's eye. */
+  const recordNotes = new Map<string, string[]>();
+  const v1Groups = new Map<string, Map<string, bigint>>();
+  type Acc = { kind: string; storeId: string; date: string; v1Count: number; v1: bigint; v2Count: number; v2: bigint; refused: number; changed: number; expected: number };
   const cells = new Map<string, Acc>();
   const cell = (kind: string, storeId: string, date: string): Acc => {
     const k = keyOf(kind, storeId, date);
     let c = cells.get(k);
     if (!c) {
-      c = { kind, storeId, date, v1Count: 0, v1: 0n, v2Count: 0, v2: 0n, refused: 0, changed: 0 };
+      c = { kind, storeId, date, v1Count: 0, v1: 0n, v2Count: 0, v2: 0n, refused: 0, changed: 0, expected: 0 };
       cells.set(k, c);
     }
     return c;
@@ -89,6 +137,27 @@ export function buildMatchRows(input: {
   for (const l of input.links) {
     if (!l.storeId || !l.businessDate) continue;
     const c = cell(l.kind, l.storeId, l.businessDate);
+    if (GREY_REFUSAL_KINDS.has(l.kind) && l.state === 'refused' && isExpectedRefusal(l.reason)) {
+      c.expected += 1;
+      continue;
+    }
+    const early = l.state === 'refused' && GREY_REFUSAL_KINDS.has(l.kind) ? waitingKindOf(l.reason) : undefined;
+    if (early) {
+      const k = keyOf(l.kind, l.storeId, l.businessDate);
+      cellWaits.set(k, (cellWaits.get(k) ?? new Set<string>()).add(early));
+      continue;
+    }
+    if (l.kind === 'expense' && l.state === 'landed' && l.v1Amount !== null && typeof l.v1Checks?.['v1Group'] === 'string') {
+      const k = keyOf(l.kind, l.storeId, l.businessDate);
+      const g = v1Groups.get(k) ?? new Map<string, bigint>();
+      const group = l.v1Checks['v1Group'] as string;
+      g.set(group, (g.get(group) ?? 0n) + toCentavos(money(l.v1Amount)));
+      v1Groups.set(k, g);
+    }
+    if (l.state === 'landed' && l.v1Checks?.[SUB_CENTAVO_FLAG]) {
+      const k = keyOf(l.kind, l.storeId, l.businessDate);
+      recordNotes.set(k, [...(recordNotes.get(k) ?? []), 'sub-centavo total in v1']);
+    }
     c.v1Count += 1;
     if (l.v1Amount !== null) c.v1 += toCentavos(money(l.v1Amount));
     if (l.state === 'refused') c.refused += 1;
@@ -111,10 +180,37 @@ export function buildMatchRows(input: {
       const owner = checkedByOf(field);
       if (!owner) continue;
       const ownerKey = keyOf(owner, l.storeId, l.businessDate);
-      if (!built.has(owner) || !landedOf.has(ownerKey)) {
+      if (!built.has(owner) || !(landedOf.has(ownerKey) || covered(owner, l.storeId, l.businessDate))) {
         const set = waiting.get(cellKey) ?? new Set<string>();
         set.add(owner);
         waiting.set(cellKey, set);
+        continue;
+      }
+      if (owner === 'expense') {
+        const t = v2Of.get(ownerKey);
+        const found = expenseCheckMismatches(field, value, t, l.storeId, input.accountOf);
+        if (found.length > 0) {
+          if (draftsOf(t) > 0) {
+            const set = waiting.get(cellKey) ?? new Set<string>();
+            set.add('invoice_verification');
+            waiting.set(cellKey, set);
+          } else {
+            mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), ...found]);
+          }
+        }
+        continue;
+      }
+      if (owner === 'supplier_payment') {
+        // T-732 S3: what left the cashier till to suppliers, v1 against the v2 AP payments the replay landed.
+        const t = v2Of.get(ownerKey);
+        const v1Pay = pesoText(value);
+        const v2Pay = t?.extra?.['cashFromCashier'] ?? '0.00';
+        if (field === 'less.apPaymentsCashier' && v1Pay !== null && toCentavos(money(v1Pay)) !== toCentavos(money(v2Pay))) {
+          // Payments that wait (for an expense not replayed / not yet posted, or a cash request) are not in v2 yet, so the gap is "not landed yet" (amber), not wrong (red).
+          const waits = cellWaits.get(ownerKey);
+          if (waits && waits.size > 0) waiting.set(cellKey, new Set([...(waiting.get(cellKey) ?? []), ...waits]));
+          else mismatches.set(cellKey, [...(mismatches.get(cellKey) ?? []), { field, v1: v1Pay, v2: v2Pay }]);
+        }
         continue;
       }
       const compareWith = owner === 'remittance' ? REMITTANCE_COMPARE[field] : undefined;
@@ -129,6 +225,29 @@ export function buildMatchRows(input: {
       }
     }
   }
+  // Expense cells: v1 group totals against the v2 category-group totals, and drafts waiting.
+  for (const c of cells.values()) {
+    if (c.kind !== 'expense') continue;
+    const k = keyOf(c.kind, c.storeId, c.date);
+    const t = v2Of.get(k);
+    const v1g = v1Groups.get(k) ?? new Map<string, bigint>();
+    const names = new Set<string>([...v1g.keys(), ...Object.keys(t?.extra ?? {}).filter((e) => e.startsWith('group.')).map((e) => e.slice(6))]);
+    for (const g of [...names].sort()) {
+      const a = v1g.get(g) ?? 0n;
+      const b = toCentavos(money(t?.extra?.[`group.${g}`] ?? '0.00'));
+      if (a !== b) mismatches.set(k, [...(mismatches.get(k) ?? []), { field: `group ${g}`, v1: fromCentavos(a), v2: fromCentavos(b) }]);
+    }
+    if (draftsOf(t) > 0) {
+      const set = waiting.get(k) ?? new Set<string>();
+      set.add('invoice_verification');
+      waiting.set(k, set);
+    }
+  }
+  for (const [k, set] of cellWaits) {
+    const merged = waiting.get(k) ?? new Set<string>();
+    for (const w of set) merged.add(w);
+    waiting.set(k, merged);
+  }
   return [...cells.values()]
     .map((c): MatchRow => ({
       kind: c.kind,
@@ -141,12 +260,14 @@ export function buildMatchRows(input: {
       v2Amount: fromCentavos(c.v2),
       refused: c.refused,
       changed: c.changed,
+      expected: c.expected,
+      flags: [...flagsOf(c.kind, v2Of.get(keyOf(c.kind, c.storeId, c.date)), cellWaits.get(keyOf(c.kind, c.storeId, c.date))), ...unique(recordNotes.get(keyOf(c.kind, c.storeId, c.date)) ?? [])],
       difference: fromCentavos(c.v2 - c.v1),
       waiting: [...(waiting.get(keyOf(c.kind, c.storeId, c.date)) ?? [])].sort(),
       mismatches: mismatches.get(keyOf(c.kind, c.storeId, c.date)) ?? [],
       state:
         c.v1Count === c.v2Count && c.v1 === c.v2 && c.refused === 0 && c.changed === 0 && !mismatches.has(keyOf(c.kind, c.storeId, c.date))
-          ? waiting.has(keyOf(c.kind, c.storeId, c.date))
+          ? waiting.has(keyOf(c.kind, c.storeId, c.date)) || recordNotes.has(keyOf(c.kind, c.storeId, c.date))
             ? 'amber'
             : 'green'
           : 'red',
@@ -154,3 +275,29 @@ export function buildMatchRows(input: {
     .sort((a, b) => a.businessDate.localeCompare(b.businessDate) || a.storeName.localeCompare(b.storeName) || a.kind.localeCompare(b.kind));
 }
 
+
+/** v1 against v2 for the expense-owned checks of a sales day. Cashier cash is one figure; online is compared per v2 money account (an account with no link is a mismatch, said plainly). */
+function expenseCheckMismatches(
+  field: string,
+  value: unknown,
+  t: V2Totals | undefined,
+  storeId: string,
+  accountOf: ((storeId: string, v1AccountId: string) => string | undefined) | undefined,
+): CheckMismatch[] {
+  const out: CheckMismatch[] = [];
+  if (field === 'less.cashierExpense') {
+    const v1Text = pesoText(value);
+    const v2Text = t?.extra?.['cashierCash'] ?? '0.00';
+    if (v1Text !== null && toCentavos(money(v1Text)) !== toCentavos(money(v2Text))) out.push({ field, v1: v1Text, v2: v2Text });
+  } else if (field === 'less.onlineDeductionsByAccount' && value && typeof value === 'object') {
+    for (const [v1Account, amount] of Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) {
+      const v1Text = pesoText(amount);
+      if (v1Text === null || toCentavos(money(v1Text)) === 0n) continue;
+      const v2Account = accountOf?.(storeId, v1Account);
+      const v2Text = v2Account ? (t?.extra?.[`online.${v2Account}`] ?? '0.00') : null;
+      if (v2Text === null) out.push({ field: `${field}.${v1Account}`, v1: v1Text, v2: 'account not linked' });
+      else if (toCentavos(money(v1Text)) !== toCentavos(money(v2Text))) out.push({ field: `${field}.${v1Account}`, v1: v1Text, v2: v2Text });
+    }
+  }
+  return out;
+}

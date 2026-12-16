@@ -171,7 +171,7 @@ export const V1_SALES_DAY_FIELDS: Readonly<Record<string, FieldRule>> = {
 export const V1_NESTED_FIELDS: Readonly<Record<string, FieldRule>> = {
   'less.cashierExpense': c('expense', 'cash expenses paid from the till: checked against the v2 expenses (R1b)'),
   'less.onlineDeductionsByAccount': c('expense', 'online deductions per account: checked against the v2 expenses by money account (R1b)'),
-  'less.apPaymentsCashier': c('ap_payment', 'supplier payments from the till: checked against the v2 AP payments (R1b)'),
+  'less.apPaymentsCashier': c('supplier_payment', 'supplier payments from the till: checked against the v2 AP payments (R1b)'),
   'less.cashRequestReleasedCashier': c('cash_request', 'cash released on a cash request: checked against the v2 cash requests (R1b)'),
   'less.salaryAdvanceCashier': c('advance', 'salary advances paid from the till: checked against the v2 salary advances (R3)'),
   'plus.arPaymentsCashier': c('ar_collection', 'customer payments received in the till: checked against the v2 AR collections (R1b)'),
