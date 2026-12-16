@@ -86,6 +86,7 @@ export async function submitDinerCall(tx: Tx, a: DinerAccess, input: { requestId
 /** Asks for a griller. The request carries no price: the POS confirm adds the store's griller charge at its configured amount. */
 export async function submitDinerGriller(tx: Tx, a: DinerAccess, input: { requestId: string }): Promise<{ request: DinerServiceView; replay: boolean }> {
   await dinerOrdersRepo.bindParticipant(tx, a.participantId);
+  await dinerOrdersRepo.lockParticipant(tx, a.participantId); // one griller ask per phone at a time: the pending count below reads rows a parallel ask is about to write
   const who = await checkDinerParticipant(tx, a);
   const id = cleanId(input.requestId);
 

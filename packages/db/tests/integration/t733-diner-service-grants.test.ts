@@ -58,7 +58,7 @@ describe('T-733 shareat_diner on diner_service_requests (migration 0332)', () =>
     const names = await sql<{ conname: string }[]>`select conname from pg_constraint where conrelid = 'diner_service_requests'::regclass and contype = 'c' order by 1`;
     expect(names.map((x) => x.conname)).toEqual(['diner_service_requests_decision_shape_check', 'diner_service_requests_kind_check', 'diner_service_requests_kind_status_check', 'diner_service_requests_reason_check', 'diner_service_requests_status_check']);
     const same = await sql<{ conname: string }[]>`select conname from pg_constraint where conrelid = 'diner_service_requests'::regclass and contype = 'f' and conname like '%same_%' order by 1`;
-    expect(same.map((x) => x.conname)).toEqual(['diner_service_requests_charge_same_org_fk', 'diner_service_requests_handled_by_same_org_fk', 'diner_service_requests_session_same_store_fk', 'diner_service_requests_store_id_same_org_fk']);
+    expect(same.map((x) => x.conname)).toEqual(['diner_service_requests_charge_same_org_fk', 'diner_service_requests_handled_by_same_org_fk', 'diner_service_requests_participant_same_org_fk', 'diner_service_requests_session_same_store_fk', 'diner_service_requests_store_id_same_org_fk']);
   });
 
   it('the state_version trigger function is SECURITY DEFINER with a pinned search_path and no EXECUTE for the diner role or PUBLIC [kills: a callable definer function]', async () => {
@@ -84,7 +84,7 @@ describe('T-733 the diner views and rules', () => {
       expect(d!.d, view).toContain('app_current_org()');
       expect(d!.d, view).toContain('app.diner_participant');
     }
-    for (const view of ['diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_griller_offer']) {
+    for (const view of ['diner_bill_lines', 'diner_bill_discounts', 'diner_bill_charges', 'diner_bill_context', 'diner_request_progress', 'diner_griller_offer']) {
       const [d] = await sql<{ d: string }[]>`select pg_get_viewdef(${view}::regclass) d`;
       expect(d!.d, `${view} requires a live participant`).toContain('revoked_at IS NULL');
     }

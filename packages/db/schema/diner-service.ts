@@ -50,6 +50,7 @@ export const dinerServiceRequests = pgTable(
     check('diner_service_requests_kind_check', sql`${t.kind} in ('call_staff','griller')`),
     check('diner_service_requests_status_check', sql`${t.status} in ('open','acknowledged','confirmed','declined')`),
     // NOTE: the reason, kind-with-status and decision-shape CHECKs are written out in migration 0332.
+    foreignKey({ columns: [t.orgId, t.participantId], foreignColumns: [dinerParticipants.orgId, dinerParticipants.id], name: 'diner_service_requests_participant_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.storeId], foreignColumns: [stores.orgId, stores.id], name: 'diner_service_requests_store_id_same_org_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.storeId, t.sessionId], foreignColumns: [tableSessions.storeId, tableSessions.id], name: 'diner_service_requests_session_same_store_fk' }).onDelete('restrict'),
     foreignKey({ columns: [t.orgId, t.handledBy], foreignColumns: [persons.orgId, persons.id], name: 'diner_service_requests_handled_by_same_org_fk' }).onDelete('restrict'),

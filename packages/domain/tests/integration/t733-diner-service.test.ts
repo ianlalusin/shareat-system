@@ -298,6 +298,17 @@ describe('T-733 rule 4 - Add griller', () => {
     await setRule('customer.max_pending_requests', '5');
   });
 
+  it('✗ four griller asks at the same moment from one phone at limit 2: exactly two land [kills: race between the open-griller count and the insert]', async () => {
+    const x = await openTable();
+    const a = await join(x.sessionId, x.code, 'a');
+    await setRule('customer.max_pending_requests', '2');
+    await Promise.all([1, 2, 3, 4, 5, 6].map(() => withDinerPrincipal(f.orgId, async (tx) => tx.execute('select pg_sleep(0.2)' as never))));
+    const results = await Promise.allSettled([1, 2, 3, 4].map(() => griller(a)));
+    expect(results.filter((r) => r.status === 'fulfilled'), 'exactly the limit lands').toHaveLength(2);
+    expect((await sql`select 1 from diner_service_requests where participant_id = ${a.participantId} and kind = 'griller' and status = 'open'`).length, 'never more than the limit').toBe(2);
+    await setRule('customer.max_pending_requests', '5');
+  });
+
   it('✗ who may confirm: kitchen, nobody and another store\'s manager no; a Server and a manager yes [kills: griller confirm by request_pos_refill]', async () => {
     const x = await openTable();
     const a = await join(x.sessionId, x.code, 'a');
@@ -362,5 +373,11 @@ describe('T-733 rule 1 - order status moves from sent to served', () => {
       as(a.participantId, `insert into diner_service_requests (org_id, store_id, session_id, participant_id, kind, status) values ('${f.orgId}', '${f.storeId}', '${x.sessionId}', '${participant}', 'griller', '${status}')`);
     await expect(ins(b.participantId, 'open'), 'for another participant').rejects.toThrow();
     await expect(ins(a.participantId, 'confirmed'), 'born confirmed').rejects.toThrow();
+    // the row must sit at the phone's OWN table: another table's session id is refused by the insert policy
+    const y = await openTable();
+    await expect(
+      as(a.participantId, `insert into diner_service_requests (org_id, store_id, session_id, participant_id, kind) values ('${f.orgId}', '${f.storeId}', '${y.sessionId}', '${a.participantId}', 'griller')`),
+      "another table's session",
+    ).rejects.toThrow();
   });
 });

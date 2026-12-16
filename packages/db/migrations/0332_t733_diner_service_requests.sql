@@ -1,5 +1,5 @@
 -- 0332 - T-733 (diner app slice C4): order status, the running bill, "Call staff" and "Add griller" on the diner's phone. Spec: docs/tasks/733-diner-status-bill-requests.md. Hand-authored per ADR-012 s5.
--- Journal idx 331; `when` = 0330's (1814585507084) + 86400000 = 1814671907084. Renumber at merge if another migration lands first.
+-- Journal idx 332; `when` = 0331's (1814671907084) + 86400000 = 1814758307084. Renumber at merge if another migration lands first.
 --
 -- WHAT IT ADDS
 --   diner_service_requests   what a table asks of STAFF that is not an order: kind call_staff (reason water|utensils|bill_out|other, optional) or griller (one extra griller; staff confirm it through the POS GrillerConfirm,
@@ -8,13 +8,13 @@
 --   diner_service_requests_bump_state   trigger function (SECURITY DEFINER, pinned search_path, no EXECUTE) adding 1 to the store's pos_stores.state_version when a phone inserts one, so the POS polls pick it up.
 --   diner_bill_lines / diner_bill_discounts / diner_bill_charges / diner_bill_context   VIEWS of the diner's OWN table's bill inputs (lines, active discounts, active charges, the org's tax type and the store's last Z date).
 --                            They hand the diner role exactly what the POS bill arithmetic (priceSession) reads, so the phone shows the till's figure through the same function and the role never gets a grant on a bill table.
---   diner_request_progress   a VIEW of how far the diner's OWN confirmed order requests are served (units asked / served), so the phone can say Confirmed -> Served without a grant on table_session_lines.
+--   diner_request_progress   a VIEW of how far the diner's OWN confirmed order requests are served (units asked / served; a revoked phone sees none), so the phone can say Confirmed -> Served without a grant on table_session_lines.
 --   diner_griller_offer      a VIEW of the active griller charge switched on at the diner's store (preset, name, amount), so the Add griller button shows the configured price.
 --   Every view filters by the transaction's org AND by the diner's own participant (app.diner_participant, set by the domain) and that participant must not be revoked: another table's bill is not reachable even by a bugged route.
 -- GRANTS
 --   shareat_diner   diner_service_requests: SELECT (id, org_id, store_id, session_id, participant_id, kind, reason, status, created_at, handled_at, decline_reason) and INSERT (id, org_id, store_id, session_id, participant_id, kind, reason).
---                   Never handled_by, never charge_id, never UPDATE or DELETE. A RESTRICTIVE read policy limits it to ITS OWN table's rows; a RESTRICTIVE insert policy to its own participant, status open.
---                   SELECT on the five views. business_rule_values: the restrictive policy brv_diner_customer_only is widened by exactly two more keys, tax.vat_percent and pos.senior_pwd_discount_percent (the two rates the bill reads).
+--                   Never handled_by, never charge_id, never UPDATE or DELETE. A RESTRICTIVE read policy limits it to ITS OWN table's rows; a RESTRICTIVE insert policy to its own live participant, status open, AND that participant's own session and store (a phone cannot file a request against another table).
+--                   SELECT on the six views. business_rule_values: the restrictive policy brv_diner_customer_only is widened by exactly two more keys, tax.vat_percent and pos.senior_pwd_discount_percent (the two rates the bill reads).
 --   shareat_app     diner_service_requests: SELECT and UPDATE (status, handled_by, handled_at, decline_reason, charge_id).
 -- RLS: org_id = app_current_org(), ENABLE + FORCE. Composite same-org FKs from birth.
 -- LOCK BUDGET: lock_timeout 5s first; one new empty table, views, a policy swap, GRANTs. No existing table is rewritten or scanned.
@@ -52,6 +52,8 @@ ALTER TABLE "diner_service_requests" ADD CONSTRAINT "diner_service_requests_org_
 --> statement-breakpoint
 ALTER TABLE "diner_service_requests" ADD CONSTRAINT "diner_service_requests_participant_id_diner_participants_id_fk" FOREIGN KEY ("participant_id") REFERENCES "diner_participants" ("id") ON DELETE RESTRICT;
 --> statement-breakpoint
+ALTER TABLE "diner_service_requests" ADD CONSTRAINT "diner_service_requests_participant_same_org_fk" FOREIGN KEY ("org_id", "participant_id") REFERENCES "diner_participants" ("org_id", "id") ON DELETE RESTRICT;
+--> statement-breakpoint
 ALTER TABLE "diner_service_requests" ADD CONSTRAINT "diner_service_requests_store_id_same_org_fk" FOREIGN KEY ("org_id", "store_id") REFERENCES "stores" ("org_id", "id") ON DELETE RESTRICT;
 --> statement-breakpoint
 ALTER TABLE "diner_service_requests" ADD CONSTRAINT "diner_service_requests_session_same_store_fk" FOREIGN KEY ("store_id", "session_id") REFERENCES "table_sessions" ("store_id", "id") ON DELETE RESTRICT;
@@ -78,7 +80,8 @@ CREATE POLICY "diner_service_requests_org_isolation" ON "diner_service_requests"
 -- The phone reads the requests of ITS OWN TABLE (a second phone at the table sees "Staff has been called") and writes only its own participant's, as open.
 CREATE POLICY "diner_service_requests_own_table_read" ON "diner_service_requests" AS RESTRICTIVE FOR SELECT TO "shareat_diner" USING ("session_id" IN (SELECT dp."session_id" FROM "diner_participants" dp WHERE dp."id"::text = current_setting('app.diner_participant', true) AND dp."revoked_at" IS NULL));
 --> statement-breakpoint
-CREATE POLICY "diner_service_requests_own_insert" ON "diner_service_requests" AS RESTRICTIVE FOR INSERT TO "shareat_diner" WITH CHECK ("participant_id"::text = current_setting('app.diner_participant', true) AND "status" = 'open');
+CREATE POLICY "diner_service_requests_own_insert" ON "diner_service_requests" AS RESTRICTIVE FOR INSERT TO "shareat_diner" WITH CHECK ("participant_id"::text = current_setting('app.diner_participant', true) AND "status" = 'open'
+	AND ("session_id", "store_id") IN (SELECT dp."session_id", dp."store_id" FROM "diner_participants" dp WHERE dp."id"::text = current_setting('app.diner_participant', true) AND dp."revoked_at" IS NULL));
 --> statement-breakpoint
 GRANT SELECT ON "diner_service_requests" TO "shareat_app";
 --> statement-breakpoint
@@ -142,6 +145,7 @@ CREATE VIEW "diner_request_progress" AS
 	  FROM "diner_order_requests" r
 	  JOIN "table_session_lines" l ON l."store_id" = r."store_id" AND l."id" = ANY (r."confirmed_line_ids")
 	 WHERE r."org_id" = app_current_org() AND r."status" = 'confirmed' AND r."participant_id"::text = current_setting('app.diner_participant', true)
+	   AND EXISTS (SELECT 1 FROM "diner_participants" dp WHERE dp."id" = r."participant_id" AND dp."revoked_at" IS NULL)
 	 GROUP BY r."org_id", r."id", r."participant_id";
 --> statement-breakpoint
 -- The griller charge as the diner's store sells it: the org's ACTIVE griller charge switched on (active preset) at the store. Absent = the store has none, the phone shows no Add griller button.
