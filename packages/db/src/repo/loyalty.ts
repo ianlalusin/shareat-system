@@ -466,12 +466,17 @@ export interface NewLedgerRow {
   /** reverse_earn only: points the take-back could not take. */
   readonly shortfall?: number;
   readonly actorPersonId?: string | null;
+  /** T-734 S5: the v1 replay link of a row landed from v1, and the time v1 gave it (null = now). */
+  readonly replayLinkId?: string | null;
+  readonly createdAt?: Date | null;
 }
 
 export async function insertLedger(tx: Tx, o: NewLedgerRow): Promise<string> {
+  const at = o.createdAt ? o.createdAt.toISOString() : null;
   const [r] = rowsOf(
-    await tx.execute(sql`insert into loyalty_ledger (org_id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, shortfall, actor_person_id)
-      values (${o.orgId}, ${o.memberId}, ${o.kind}, ${o.points}, ${o.storeId ?? null}, ${o.sessionId ?? null}, ${o.receiptId ?? null}, ${o.redemptionId ?? null}, ${o.reason ?? null}, ${o.shortfall ?? 0}, ${o.actorPersonId ?? null}) returning id`),
+    await tx.execute(sql`insert into loyalty_ledger (org_id, member_id, kind, points, store_id, session_id, receipt_id, redemption_id, reason, shortfall, actor_person_id, replay_link_id, created_at)
+      values (${o.orgId}, ${o.memberId}, ${o.kind}, ${o.points}, ${o.storeId ?? null}, ${o.sessionId ?? null}, ${o.receiptId ?? null}, ${o.redemptionId ?? null}, ${o.reason ?? null}, ${o.shortfall ?? 0}, ${o.actorPersonId ?? null},
+        ${o.replayLinkId ?? null}, coalesce(${at}::timestamptz, now())) returning id`),
   );
   return String(r!.id);
 }

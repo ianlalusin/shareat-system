@@ -232,6 +232,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
 // T-725: the v1 replay. A sales day the replay landed (entity = the sales_days row; the after-image keeps the v1 path and provenance), and a wipe (entity = the replay run).
   def('replay.sales_day_landed', 'money', 'normal', 'store', 'sales_days', 'T-725'),
   def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),
+  // T-734 S5: a v1 loyalty log row archived by the replay (the R4 archive does not exist yet). Carries the log's type, time and a KEYED HASH of the member - never a phone.
+  def('replay.loyalty_log_archived', 'customer', 'low', 'org', 'loyalty_logs', 'T-734'),
   // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
   def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).

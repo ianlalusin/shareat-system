@@ -60,6 +60,8 @@ export async function getLink(tx: Tx, orgId: string, kind: string, v1Path: strin
 }
 
 export interface LinkFacts {
+  /** T-734 S5: a link id chosen BEFORE the record lands (an org-wide kind stamps it on the rows it makes). Absent = the database default. */
+  readonly id?: string;
   readonly runId: string;
   readonly storeId: string | null;
   readonly businessDate: string | null;
@@ -78,9 +80,11 @@ export async function insertLink(tx: Tx, orgId: string, kind: string, v1Path: st
 
 /** A refused record judged again (landed this time, or refused for a new reason): the row is rewritten whole, in place. */
 export async function rewriteLink(tx: Tx, orgId: string, linkId: string, facts: LinkFacts): Promise<void> {
+  const { id: _keep, ...rest } = facts;
+  void _keep;
   await tx
     .update(v1ReplayLinks)
-    .set({ ...facts, createdAt: sql`now()` })
+    .set({ ...rest, createdAt: sql`now()` })
     .where(and(eq(v1ReplayLinks.orgId, orgId), eq(v1ReplayLinks.id, linkId)));
 }
 
