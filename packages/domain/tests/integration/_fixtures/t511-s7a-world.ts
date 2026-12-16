@@ -20,6 +20,7 @@ import { linesOf } from './t511-s6b-world';
 import { LIPA_FP, LIPA_GRAB_ID, MALVAR_GRAB_ID, asOrg, lineOn, mkLoan, setDestination, world3, type World3 } from './t511-s5-world';
 import { mkSubmitter, submitThenVerify } from './sales-day-flow';
 import { day as isoDay, fp34Order, fpChargeRow, fpWorkbook, toCsv, zipBytes, type Cell } from '../../unit/t511-s3-helpers';
+import { uniqueStamp } from '../../../../../tests/helpers/unique-id';
 
 export * from './t511-s5-world';
 export { corrections, entriesOf, linesOf, lineText, netDebit, sentenceOf } from './t511-s6b-world';
@@ -41,7 +42,7 @@ export interface S7World extends World3 {
 }
 
 let seq = 0;
-const tag = (p: string): string => `${p}-${Date.now()}-${++seq}`;
+const tag = (p: string): string => `${p}-${uniqueStamp()}-${++seq}`;
 
 /**
  * Oct and Nov 2026 open. `loanPeriods` (default true) keeps the S5 world's May and September periods so a loan can be drawn; a test that closes October after the

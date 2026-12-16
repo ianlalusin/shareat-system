@@ -72,7 +72,7 @@ import { grantEverydayPositionAccess } from '../../../../packages/domain/tests/i
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 afterAll(async () => {
@@ -430,6 +430,7 @@ describe('T10 — voidPaymentAction', () => {
 import { ACTION_LINK } from '../../src/components/action-link';
 import { paramsOf, seedSearch } from '../helpers/flash-jar';
 import { givePin } from '../helpers/approval-pin';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /** Adds an admin (both stores) and Malvar's funded office safe to a fixture, for a payment drawn on ANOTHER store's money. */
 async function withMalvarSafe(f: Fixture) {

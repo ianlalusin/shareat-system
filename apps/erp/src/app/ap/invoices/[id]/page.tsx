@@ -72,10 +72,8 @@ export default async function InvoiceDetailPage({
 
   const [capacity, linkedExpenses, categories, moneyLines] = await Promise.all([
     withOrgPrincipal(orgId, (tx) => apRepo.capacityOf(tx, orgId, id)),
-    withOrgPrincipal(orgId, async (tx) => {
-      const all = await expensesRepo.listExpenses(tx, { orgId, limit: 500 });
-      return all.filter((e) => e.supplierInvoiceId === id);
-    }),
+    // T-737 S2: this invoice's expenses, found in the database (it used to read the newest 500 of the whole org and filter, so an older bill lost its expenses).
+    withOrgPrincipal(orgId, (tx) => expensesRepo.listExpenses(tx, { orgId, supplierInvoiceId: id, limit: 500 })),
     listCategoriesGrouped(orgId),
     loadMoneyLines(orgId, invoice.storeId, actor),
   ]);

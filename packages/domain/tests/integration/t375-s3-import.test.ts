@@ -49,13 +49,14 @@ import { humanDate as humanDateOf } from '../../src/shared/refusal-leaf';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { D1_FIGURES, D2B_FIGURES, importTestDay, linkTestStore, seedTestTenders, sha256, stubFetchers } from './_fixtures/pos-day';
 import { tickMissingChannels } from './_fixtures/no-sales-ticks';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const hd = (d: string) => humanDateOf(parseBusinessDate(d));
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 const sql = postgres(url, { max: 12 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

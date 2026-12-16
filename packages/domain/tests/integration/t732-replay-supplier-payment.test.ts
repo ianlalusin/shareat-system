@@ -20,6 +20,7 @@ import {
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { livePorts, loadGaps, loadMatch, replayPaymentId, replayRun, setVerifyOldBills, wipeReplay, type V1Doc, type V1PhotoReader } from '../../src/replay';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -28,7 +29,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (h: string) => `${h}-${Date.now().toString(36)}${++seq}`;
+const uid = (h: string) => `${h}-${uniqueStamp36()}${++seq}`;
 
 const JPEG = Uint8Array.from(Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==', 'base64'));
 const photoReader: V1PhotoReader = { read: async () => ({ ok: true, bytes: JPEG }) };

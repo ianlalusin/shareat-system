@@ -33,6 +33,7 @@ import { seedChartOfAccounts } from '../../seed/chart-of-accounts';
 import { CUTOVER_CLASSIFICATION, PURGE_ORDER_HINT } from '../../src/cutover/classification';
 import { APP_ROLE, RLS_REGISTRY } from '../../src/rls/registry';
 import { TRIGGER_REGISTRY } from '../../src/triggers/registry';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 const url = process.env.TEST_DATABASE_URL;
@@ -63,7 +64,7 @@ type PgErr = Error & { code?: string; constraint_name?: string };
 type Tx = postgres.TransactionSql;
 type Row = Record<string, string | number | boolean | null>;
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 const CHECK = '23514';
 const UNIQUE = '23505';
 const FK = '23503';

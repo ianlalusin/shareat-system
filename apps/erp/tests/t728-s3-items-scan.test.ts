@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { findExactItem } from '../src/app/items/scan';
-import { matchesQuery } from '../src/lib/search';
 
 /**
  * T-728 S3 - scan to find. A scanner types the barcode or code and presses Enter.
@@ -36,12 +35,17 @@ describe('findExactItem', () => {
 
 describe('the items page', () => {
   const page = readFileSync('apps/erp/src/app/items/page.tsx', 'utf8');
-  it('searches the barcode and opens a single exact match. Mutant: either is removed', () => {
-    expect(page).toContain('matchesQuery(q, i.name, i.code, i.barcode,');
-    expect(page).toContain('findExactItem(');
+  // T-737: the list search runs in the database (a partial barcode is covered by t737-s1-list-search.test.ts); the scan jump is an exact lookup first.
+  it('opens a single exact match before loading the list. Mutant: either is removed', () => {
+    expect(page).toContain('lookupExactItem(actor.orgId, q)');
     expect(page).toContain('redirect(`/items/${scanned.id}`)');
+    expect(page.indexOf('lookupExactItem(')).toBeLessThan(page.indexOf('listItemsPage('));
+    expect(readFileSync('apps/erp/src/app/items/lib.ts', 'utf8')).toContain('findExactItem(hits, q)');
   });
-  it('a partial barcode matches in the list search', () => {
-    expect(matchesQuery('00166', 'Coke', 'COKE-001', '4800016644221')).toBe(true);
+  it('the page-level search covers name, code and barcode in the database', () => {
+    const repo = readFileSync('packages/db/src/repo/items.ts', 'utf8');
+    expect(repo).toContain('lower(${items.name})');
+    expect(repo).toContain('lower(${items.code})');
+    expect(repo).toContain('lower(${items.barcode})');
   });
 });

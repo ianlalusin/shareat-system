@@ -37,13 +37,14 @@ import * as domain from '@shareat/domain';
 import { parseStoreMap } from '../../../etl/src/master-data/store-map';
 import { ITEM_SHEET_COLUMNS, planItems } from '../../../etl/src/master-data/items-plan';
 import { toCsv } from '../../../etl/src/master-data/sheets';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Any = any;
 const sql = postgres(url, { max: 5 });
 const REPO_ROOT = join(__dirname, '..', '..', '..', '..');
 let seq = 0;
-const uid = (p: string) => `${p}${Date.now().toString(36)}${++seq}`.toUpperCase();
+const uid = (p: string) => `${p}${uniqueStamp36()}${++seq}`.toUpperCase();
 const L = 'b9DzsnPbr1BUnY88lyT4';
 const M = 'dZUyvX4q824JBSVDAfE9';
 

@@ -27,6 +27,7 @@ import { AuthorizationError, type Actor } from '@shareat/auth';
 import { APP_ROLE, transaction, type Tx } from '@shareat/db';
 import * as domain from '@shareat/domain';
 import { ITEM_CODE_RE } from '@shareat/domain';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const d = domain as unknown as {
   previewItemImport: (tx: Tx, actor: Actor, csv: string) => Promise<{ rows: { line: number; name: string; status: string; reason?: string }[]; counts: Record<string, number>; canConfirm: boolean }>;
@@ -45,7 +46,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {
     await tx.execute(dsql.raw(`set local role ${APP_ROLE}`));

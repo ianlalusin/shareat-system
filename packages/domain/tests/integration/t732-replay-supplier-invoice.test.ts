@@ -17,6 +17,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { closeDb, withOrgPrincipal } from '@shareat/db';
 import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { livePorts, loadGaps, loadMatch, loadPreflight, replayRun, wipeReplay, type V1Doc, type V1PhotoReader } from '../../src/replay';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(process.env.TEST_DATABASE_URL!, { max: 4 });
 afterAll(async () => {
@@ -25,7 +26,7 @@ afterAll(async () => {
 });
 
 let seq = 0;
-const uid = (h: string) => `${h}-${Date.now().toString(36)}${++seq}`;
+const uid = (h: string) => `${h}-${uniqueStamp36()}${++seq}`;
 
 async function world() {
   const code = uid('t732');

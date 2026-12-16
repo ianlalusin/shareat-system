@@ -67,6 +67,7 @@ import {
   roleMayNot,
   storeNotInOrg,
 } from '../../src/refusal-text';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 
@@ -90,7 +91,7 @@ async function asPerson<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T
 
 let seq = 0;
 function uid(prefix: string): string {
-  return `${prefix}-${Date.now()}-${++seq}`;
+  return `${prefix}-${uniqueStamp()}-${++seq}`;
 }
 
 async function insertOrg(hint: string): Promise<string> {

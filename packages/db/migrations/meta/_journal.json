@@ -2038,6 +2038,48 @@
       "when": 1814931107084,
       "tag": "0334_t732_replay_verify_old_bills",
       "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1815017507084,
+      "tag": "0335_t734_loyalty",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1815103907084,
+      "tag": "0336_t734_diner_member_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1815190307084,
+      "tag": "0337_t734_loyalty_pos_posting",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1815276707084,
+      "tag": "0338_t735_v1_drift",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1815363107084,
+      "tag": "0339_t737_s1_trigram_search_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1815449507084,
+      "tag": "0340_t737_s2_list_search_indexes",
+      "breakpoints": true
     }
   ]
 }

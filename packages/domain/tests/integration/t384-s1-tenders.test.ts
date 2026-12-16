@@ -35,10 +35,11 @@ import { seedChartOfAccounts } from '../../../db/seed/chart-of-accounts';
 import { closeDb, transaction, APP_ROLE, posV1Repo, type Tx } from '@shareat/db';
 import { createTenderByName } from './_fixtures/t629-options';
 import type { Actor } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 6 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 const STALE_SENTENCE =
   'This tender was changed after this page was opened. The page now shows what is saved. Check it and save again.';

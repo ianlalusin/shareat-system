@@ -16,22 +16,22 @@ import {
 } from './actions';
 import { ItemCodeField } from './ItemCodeField';
 import { SubcategorySelect } from './SubcategorySelect';
+import { VariationParentPicker } from './VariationParentPicker';
 import {
   dismissedPairs,
   duplicateCandidates,
   expenseCategoryOptions,
   expenseSubcategoryOptions,
+  getItem,
   itemKindCounts,
-  findExactItem,
-  listItems,
-  MAX_LABELS,
+  listItemsPage,
+  lookupExactItem,
   mayApproveItem,
   mayDecideItemRequests,
   parseKindFilter,
   pendingRequestCodes,
   pendingRequests,
   soldAsLabel,
-  variationParentOptions,
 } from './lib';
 import { labelLinks } from './label-links';
 import { arrangeFamilies } from './family';
@@ -45,8 +45,10 @@ import { ITEM_EDIT } from './typed-forms';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Banner, DialogActions, FlashBanner, Input, LinkRow, RowAction, RowLink, Select, FormGrid, FormSection, Field, FormModal, SwitchField, Table, Td, Th, statusLabel } from '@/components/ui';
 import { FilterRow } from '@/components/FilterRow';
-import { KeepParams, NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
+import { KeepParams, NoMatches, SearchBox } from '@/components/SearchBox';
+import { listHref, readListParams } from '@/lib/list-params';
+import { ListPager } from '@/components/ListPager';
+import { clearSearchHref } from '@/lib/search';
 
 export const metadata = { title: 'Items — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -54,42 +56,46 @@ export const dynamic = 'force-dynamic';
 export default async function ItemsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; ok?: string; warning?: string; kind?: string; q?: string }>;
+  searchParams: Promise<{ error?: string; ok?: string; warning?: string; kind?: string; q?: string; page?: string; cat?: string }>;
 }) {
   // T-443 R3: `kind` is not a flash key; read it from the raw params before `withFlash` consumes them.
   const rawParams = await searchParams;
   const kind = parseKindFilter(typeof rawParams.kind === 'string' ? rawParams.kind : undefined);
-  const q = readQ(rawParams.q); // T-645
+  // T-645 / T-737: the search, the page and the category filter are read once; the database does the filtering and the paging.
+  const { q, page, filters } = readListParams(rawParams, ['cat']);
+  const categoryId = filters.cat;
   const sp = await withFlash(Promise.resolve(rawParams));
   // T-617: sign-in first (so the return trip keeps the kind filter), then the route gate on the bare path (a query string never matches a map key).
   await requireSession(kind ? `/items?kind=${kind}` : '/items');
   const { actor, refusal } = await requirePageAccess('/items');
   if (refusal) return refusal;
-  const [items, requests, dupes, dismissed, kindCounts, parentOptions, categoryOptions, subcategoryOptions] = await Promise.all([
-    listItems(actor.orgId, true, kind),
+  // T-728 S3 / T-737: a scanner types a barcode or an item code and presses Enter, which arrives here as the search. Exactly one item with that
+  // barcode or code opens straight away (looked up across every kind and status, so no chip hides it); anything else is the ordinary list.
+  const scanned = q ? await lookupExactItem(actor.orgId, q) : undefined;
+  if (scanned) redirect(`/items/${scanned.id}`);
+  const [items, requests, dupes, dismissed, kindCounts, categoryOptions, subcategoryOptions] = await Promise.all([
+    listItemsPage(actor.orgId, { kind, categoryId, q, page }),
     pendingRequests(actor.orgId),
     duplicateCandidates(actor.orgId),
     dismissedPairs(actor.orgId),
     itemKindCounts(actor.orgId),
-    variationParentOptions(actor.orgId),
     expenseCategoryOptions(actor.orgId),
     expenseSubcategoryOptions(actor.orgId),
   ]);
-  // T-728 S3: a scanner types a barcode or an item code and presses Enter, which arrives here as the search. Exactly one item with that
-  // barcode or code opens straight away (looked up across every kind, so a kind chip never hides it); anything else is the ordinary list.
-  const scanned = q ? findExactItem(kind ? await listItems(actor.orgId, true) : items, q) : undefined;
-  if (scanned) redirect(`/items/${scanned.id}`);
   const categoryLabel = new Map(categoryOptions.map((c) => [c.id, c.label]));
   const subcategoryName = new Map(subcategoryOptions.map((s) => [s.id, s.name]));
-  // T-645: search the loaded list; a variation whose parent is filtered out is shown flat (arrangeFamilies).
-  const matched = items.filter((i) =>
-    matchesQuery(q, i.name, i.code, i.barcode, itemKindLabel(i.kind), i.expenseCategoryId ? categoryLabel.get(i.expenseCategoryId) : null),
-  );
-  const rows = arrangeFamilies(matched);
+  // T-737: the database searched and paged; a variation whose parent is not on this page is shown flat (arrangeFamilies).
+  const rows = arrangeFamilies(items.rows);
+  const hrefFor = (p: number) => listHref('/items', { kind, cat: categoryId, q }, p);
   const totalItems = Object.values(kindCounts).reduce((a, b) => a + b, 0);
   // T-386 R10. Presentation aids only (the domain stays the enforcement): who gets the override inputs, and what each pending
   // request would be coded if approved right now (its stored code is only the requester's frozen preview).
   const [canOverride, willBe, canImport] = await Promise.all([mayApproveItem(actor), pendingRequestCodes(actor, requests), mayDecideItemRequests(actor)]);
+  // T-737 S2: the "Variation of" picker searches the database as you type; a request that already names a parent only needs that one parent's label.
+  const parentIds = [...new Set(requests.flatMap((r) => (r.variantOfItemId ? [r.variantOfItemId] : [])))];
+  const parentLabel = new Map(
+    (await Promise.all(parentIds.map((pid) => getItem(actor.orgId, pid)))).flatMap((p) => (p ? [[p.id, `${p.name} (${p.code})`] as const] : [])),
+  );
   // T-728 S1: the same bar `saveItemAction` enforces for a category change (an admin who decides item requests). Presentation aid only.
   const mayEditCategory = canImport;
 
@@ -164,12 +170,7 @@ export default async function ItemsPage({
                     label={<span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Variation of <span className="italic">(optional — e.g. Kimchi 250g under Kimchi)</span></span>}
                     className="text-sm"
                   >
-                    <Select name="variantOfItemId" defaultValue="" className="mt-1 block w-full">
-                      <option value="">(none, a top-level item)</option>
-                      {parentOptions.map((o) => (
-                        <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
-                      ))}
-                    </Select>
+                    <VariationParentPicker name="variantOfItemId" selected={null} />
                   </Field>
                 </FormGrid>
               </FormSection>
@@ -237,7 +238,7 @@ export default async function ItemsPage({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Catalogue</h2>
-          <span className="text-xs text-muted">{items.length} {items.length === 1 ? 'item' : 'items'}</span>
+          <span className="text-xs text-muted">{items.total} {items.total === 1 ? 'item' : 'items'}</span>
         </div>
         {/* T-443 R3: filter the table by kind (server-side; an unknown ?kind= shows all). */}
         <nav aria-label="Filter by kind" className="flex flex-wrap gap-2 text-sm">
@@ -261,22 +262,30 @@ export default async function ItemsPage({
         </nav>
         {/* T-645: the search keeps the kind chip that is active. */}
         <FilterRow submitLabel="Search">
-          <SearchBox q={q} placeholder="Name, code, barcode, kind, category…" />
+          <SearchBox q={q} placeholder="Name, code or barcode…" />
+          <label className="flex min-w-0 flex-col gap-2 text-sm text-neutral-600 dark:text-neutral-400">
+            Category
+            <Select name="cat" defaultValue={categoryId ?? ''} aria-label="Category">
+              <option value="">All categories</option>
+              {categoryOptions.map((c) => (
+                <option key={c.id} value={c.id}>{c.label}</option>
+              ))}
+            </Select>
+          </label>
           <KeepParams params={{ kind }} />
         </FilterRow>
-        <SearchCount q={q} shown={matched.length} total={items.length} />
-        {/* T-728 S4: a QR label sheet of the rows shown (this kind chip and search), at most MAX_LABELS. */}
+        {/* T-728 S4: a QR label sheet of the rows on this page (this kind chip, category and search). One page is at most 50, well under MAX_LABELS. */}
         {rows.length > 0 && (
           <p className="text-xs text-muted">
-            {labelLinks(rows.slice(0, MAX_LABELS).map((r) => r.item.id)).map((l, i, all) => (
+            {labelLinks(rows.map((r) => r.item.id)).map((l, i, all) => (
               <a key={l.from} href={l.href} className={`${NAV_LINK} mr-4`}>{all.length === 1 ? 'Print labels' : `Print labels ${l.from}–${l.to}`}</a>
             ))}
-            {rows.length > MAX_LABELS ? ` Prints the first ${MAX_LABELS} of the ${rows.length} shown.` : ` Prints the ${rows.length} shown.`}
+            {` Prints the ${rows.length} on this page.`}
           </p>
         )}
-        {q && items.length > 0 && matched.length === 0 ? (
-          <NoMatches q={q} clearHref={clearSearchHref('/items', { kind })} />
-        ) : items.length > 0 ? (
+        {items.total === 0 && (q || categoryId) ? (
+          <NoMatches q={q || 'these filters'} clearHref={clearSearchHref('/items', { kind })} />
+        ) : items.total > 0 ? (
           <div data-screen-scroll="catalogue" className="catalogue-table min-w-0 rounded-lg border border-surface-border bg-surface">
             <table data-card-title="Item" data-card-subtitle="Kind" data-card-keys="Code" className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
@@ -326,6 +335,8 @@ export default async function ItemsPage({
                               returnList: '1',
                               retKind: kind ?? '',
                               retQ: q,
+                              retCat: categoryId ?? '',
+                              retPage: items.page > 1 ? String(items.page) : '',
                               o_expenseCategoryId: i.expenseCategoryId ?? '',
                               o_expenseSubcategoryId: i.expenseSubcategoryId ?? '',
                             }}
@@ -361,6 +372,7 @@ export default async function ItemsPage({
               : 'No items yet. Their price history builds itself from the invoices you record.'}
           </p>
         )}
+        <ListPager label="Items" page={items.page} pageSize={items.pageSize} total={items.total} hrefFor={hrefFor} />
       </section>
 
 
@@ -539,12 +551,7 @@ export default async function ItemsPage({
                     {/* T-443 R1: the requester's "variation of", which the approver may change or clear. */}
                     <label className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">
                       Variation of
-                      <Select name="variantOfItemId" defaultValue={r.variantOfItemId ?? ''}>
-                        <option value="">(none, a top-level item)</option>
-                        {parentOptions.map((o) => (
-                          <option key={o.id} value={o.id}>{o.name} ({o.code})</option>
-                        ))}
-                      </Select>
+                      <VariationParentPicker name="variantOfItemId" selected={r.variantOfItemId ? { id: r.variantOfItemId, label: parentLabel.get(r.variantOfItemId) ?? 'Chosen item' } : null} />
                     </label>
                     {canOverride && (
                       <Field label={<span className="text-xs text-neutral-500 dark:text-neutral-400">Use a different code</span>} rule={ITEMS_APPROVE_RULES.code} className="flex flex-col gap-1 text-xs text-neutral-500 dark:text-neutral-400">

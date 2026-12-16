@@ -241,6 +241,8 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('ap_invoice.verified_by_replay', 'money', 'high', 'store', 'ap_invoices', 'T-732'),
   def('replay.verify_old_bills_changed', 'data', 'high', 'org', 'v1_replay_settings', 'T-732', ADMIN),
   def('replay.wiped', 'data', 'high', 'org', 'v1_replay_runs', 'T-725', ADMIN),
+  // T-735: a person set aside a finding about a v1 record deleted after the replay copied it (with a reason); the finding was only a report, nothing in v2 changed.
+  def('replay.drift_dismissed', 'data', 'normal', 'store', 'v1_drift', 'T-735'),
   // T-698: an administrator booked a day before the earlier days of its channel were decided (only when the day balances to 0.00 on its own); written beside settlement_day.approved in the same transaction.
   def('settlement_day.booked_out_of_order', 'money', 'high', 'store', 'settlement_day_lines', 'T-698'),
   // T-511 S6b: the platform file figure replaced the staff figure for one channel and day through a correcting entry; entity = the correction row (dotted: new).
@@ -307,6 +309,20 @@ export const AUDIT_CATALOGUE: readonly CatalogueEntry[] = Object.freeze([
   def('voucher.cancelled', 'order', 'normal', 'org', 'vouchers', 'T-729'),
   def('voucher.redeemed', 'order', 'normal', 'store', 'vouchers', 'T-729'),
   def('voucher.freed', 'order', 'normal', 'store', 'vouchers', 'T-729'),
+  // T-734: loyalty. Payloads carry ids, counts and points - NEVER a phone, a code, a name or a password. (The reserved loyalty.points_* entries below are the T-402 placeholders and stay reserved.)
+  def('loyalty.reward_saved', 'settings', 'normal', 'org', 'loyalty_rewards', 'T-734'),
+  def('loyalty.store_switched', 'settings', 'normal', 'store', 'loyalty_store_switches', 'T-734'),
+  def('loyalty.member_signed_up', 'customer', 'normal', 'org', 'loyalty_members', 'T-734', { actor: 'either' }),
+  def('loyalty.card_linked', 'customer', 'low', 'store', 'loyalty_session_links', 'T-734', { actor: 'either' }),
+  def('loyalty.code_created', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734', { actor: 'either' }),
+  def('loyalty.code_cancelled', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734', { actor: 'either' }),
+  def('loyalty.code_applied', 'customer', 'normal', 'store', 'loyalty_redemptions', 'T-734'),
+  def('loyalty.sale_settled', 'customer', 'normal', 'store', 'loyalty_ledger', 'T-734'),
+  def('loyalty.sale_reversed', 'customer', 'normal', 'store', 'loyalty_ledger', 'T-734'),
+  def('loyalty.member_points_adjusted', 'customer', 'high', 'org', 'loyalty_ledger', 'T-734', ADMIN),
+  def('loyalty.member_password_changed', 'security', 'normal', 'org', 'loyalty_members', 'T-734', { actor: 'either' }),
+  def('loyalty.member_temp_password_set', 'security', 'high', 'org', 'loyalty_members', 'T-734', ADMIN),
+  def('loyalty.member_deleted', 'customer', 'high', 'org', 'loyalty_members', 'T-734', ADMIN),
   // T-727: the store's diner-app switch (entity = the pos_stores row; before/after the flag).
   def('diner_app.store_set', 'settings', 'normal', 'store', 'pos_stores', 'T-727'),
   // T-727: a diner app banner was added, edited (image, tap, link, order, on/off) or set inactive (entity = the banner row; payload: click, order, active - never the image bytes).

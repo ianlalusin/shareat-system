@@ -40,10 +40,11 @@ if (!isTestDatabaseUrl(url)) {
 import { closeDb, withOrgPrincipal, authTransaction, accessRepo } from '@shareat/db';
 import { logger } from '@shareat/core/logger';
 import { AuthenticationError, flushSecurityEvents, signInWithFirebase } from '@shareat/auth';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 /** The sentences, written out in full: the test must not import the constant it is judging. */
 const NO_ACCESS = 'Sign-in failed: this account no longer has access. Ask an admin if this is wrong.';

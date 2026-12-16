@@ -131,16 +131,14 @@ describe('pages keep their params while searching', () => {
   const shownRoots = (source: string): string[] =>
     [...source.matchAll(/<SearchCount [^>]*?shown=\{(\w+)/g)].map((m) => m[1] ?? '');
 
+  // T-737: these page and search in the database (readListParams + ListPager), so they are checked below, not here.
+  const SERVER_PAGED = ['items/page.tsx', 'trade/orders/page.tsx', 'money-transfers/page.tsx', 'customers/page.tsx', 'ap/page.tsx'];
+
   const PAGES = [
-    'items/page.tsx',
     'menu/prices/page.tsx',
-    'customers/page.tsx',
-    'ap/page.tsx',
     'staff/page.tsx',
     'commissary/catalogue/page.tsx',
     'commissary/orders/page.tsx',
-    'trade/orders/page.tsx',
-    'money-transfers/page.tsx',
   ];
 
   it.each(PAGES)('%s: reads q through readQ, counts and empties on the FILTERED list', (file) => {
@@ -151,6 +149,16 @@ describe('pages keep their params while searching', () => {
     const roots = shownRoots(s);
     expect(roots.length, `${file} has no SearchCount`).toBeGreaterThan(0);
     for (const id of roots) expect(derivesFromMatch(s, id), `${file}: SearchCount counts ${id}, which is not matchesQuery output`).toBe(true);
+  });
+
+  it.each(SERVER_PAGED)('%s (T-737, server-paged): reads q and page through readListParams, searches in the database, pages with ListPager', (file) => {
+    const s = src(file);
+    expect(searchRow(s), `${file} has no SearchBox inside a FilterRow`).not.toBeNull();
+    expect(s).toMatch(/const \{ q, page.*\} = readListParams\(/);
+    expect(s).toContain('<NoMatches');
+    expect(s).toContain('<ListPager');
+    expect(s, `${file} filters in memory again`).not.toContain('matchesQuery(');
+    expect(s, `${file} still counts a filtered in-memory list`).not.toContain('<SearchCount');
   });
 
   // T-674 b2: the two Inventory search pages use the kit Toolbar (a GET form whose hidden fields carry the store) instead of a FilterRow + SearchBox.
@@ -166,9 +174,9 @@ describe('pages keep their params while searching', () => {
   });
 
   it('mutants: a bare sp.q, or a count over the unfiltered list, go red', () => {
-    const s = src('customers/page.tsx');
+    const s = src('staff/page.tsx');
     expect(s.replace('readQ(sp.q)', "sp.q ?? ''")).not.toMatch(/const q = readQ\(/);
-    const unfiltered = s.replace('shown={shown.length}', 'shown={all.length}');
+    const unfiltered = s.replace('shown={rosterShown.length}', 'shown={roster.length}');
     expect(derivesFromMatch(unfiltered, shownRoots(unfiltered)[0] ?? '')).toBe(false);
   });
 });

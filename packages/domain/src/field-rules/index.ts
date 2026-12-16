@@ -29,6 +29,7 @@ export * from './setup';
 export * from './wastage';
 export * from './sign-in';
 export * from './vouchers';
+export * from './loyalty';
 export * from './remittance';
 export * from './money-accounts';
 export * from './service-charge';
@@ -46,3 +47,4 @@ export * from './slicer-pay';
 export * from './ai-hub';
 export * from './social'; // T-654
 export * from './daily-review';
+export * from './replay-drift';

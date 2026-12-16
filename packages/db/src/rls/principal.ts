@@ -153,6 +153,23 @@ export async function withDinerPrincipal<T>(orgId: string, fn: (tx: Tx) => Promi
 }
 
 /**
+ * T-734 S3 (migration 0336) - the diner transaction for the loyalty MEMBER routes. It is `withDinerPrincipal` plus transaction-local settings the restrictive policies of the
+ * loyalty tables read: `mode: 'auth'` (sign-up / sign-in only: the caller is not known yet, so the member and sign-in rows are readable), or `memberId` (a member whose cookie the
+ * route verified: only that member's rows) and optionally `sessionId` (the table the phone joined: the card on that table). With none of them the role sees no loyalty row.
+ */
+export async function withDinerMemberPrincipal<T>(
+  orgId: string,
+  ctx: { readonly mode: 'auth' } | { readonly memberId: string; readonly sessionId?: string },
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return openAs('diner', orgId, async (tx) => {
+    if ('mode' in ctx) await tx.execute(dsql`select set_config('app.loyalty_mode', 'auth', true)`);
+    else await tx.execute(dsql`select set_config('app.loyalty_member_id', ${ctx.memberId}, true), set_config('app.loyalty_session_id', ${ctx.sessionId ?? ''}, true)`);
+    return fn(tx);
+  });
+}
+
+/**
  * ⭐ **The same thing for work that no person asked for** — a cron, the month-end runner, a
  * backstop sweep. T-140, DEF-287.
  *

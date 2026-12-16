@@ -1,7 +1,7 @@
 {
   "areas": {
     "customer": {
-      "off": 65,
+      "off": 61,
       "hairline": 33
     },
     "kit": {
@@ -30,7 +30,7 @@
     },
     "inventory": {
       "off": 0,
-      "hairline": 111
+      "hairline": 110
     },
     "money": {
       "off": 0,

@@ -7,7 +7,7 @@ import type { PickerOption } from '../../components/two-way-picker';
 import { voidMoneyTransferAction } from './actions';
 import { RecordTransferForm } from './RecordTransferForm';
 import { SettleBetweenStoresForm, type SettlePairOption } from './SettleBetweenStoresForm';
-import { listAccountBalances, listRecentTransfers, listSettlementPairs, listStores, listTransferableAccounts, peso } from './lib';
+import { listAccountBalances, listSettlementPairs, listStores, listTransfersPage, listTransferableAccounts, peso } from './lib';
 import { Page } from '@/components/shell/Page';
 import { PageDescription } from '@/components/shell/PageDescription';
 import { withFlash } from '@/lib/flash';
@@ -16,8 +16,10 @@ import { CheckedForm } from '@/components/forms';
 import { TRANSFER_VOID_RULES, nativeAttrs } from '@shareat/domain/field-rules';
 import { NAV_LINK } from '@/components/action-link';
 import { FilterRow } from '@/components/FilterRow';
-import { NoMatches, SearchBox, SearchCount } from '@/components/SearchBox';
-import { clearSearchHref, matchesQuery, readQ } from '@/lib/search';
+import { NoMatches, SearchBox } from '@/components/SearchBox';
+import { clearSearchHref } from '@/lib/search';
+import { listHref, readListParams } from '@/lib/list-params';
+import { ListPager } from '@/components/ListPager';
 
 export const metadata = { title: 'Money transfers — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -27,6 +29,8 @@ interface SearchParams {
   ok?: string;
   warning?: string;
   q?: string;
+  /** T-737: the page of the transfers list (50 a page). */
+  page?: string;
 }
 
 export default async function MoneyTransfersPage({
@@ -40,10 +44,12 @@ export default async function MoneyTransfersPage({
   if (refusal) return refusal;
 
   const storeIds = await listStoreIds(actor, '/money-transfers');
+  // T-645 / T-737: search the transfers list by the two accounts and the reference, in the database, a page at a time.
+  const { q, page } = readListParams(sp);
   const [stores, accounts, transfers] = await Promise.all([
     listStores(actor.orgId),
     listAccountBalances(actor.orgId, storeIds),
-    listRecentTransfers(actor.orgId, storeIds),
+    listTransfersPage(actor.orgId, storeIds, { q, page }),
   ]);
   // Balances are read once; the usable set is those at stores where the viewer may move money.
   // A store-limited viewer's balances are already narrowed; the movable set is read on its own (a transfer_funds store may not be a reports store).
@@ -51,9 +57,6 @@ export default async function MoneyTransfersPage({
   // T-369 S9: the pairs of stores where one owes the other, only where this person holds `transfer_funds` at both.
   const settlementPairs = await listSettlementPairs(actor, usable);
   const storeById = new Map(stores.map((s) => [s.id, s]));
-  // T-645: search the recent-transfers list by the two accounts and the reference.
-  const q = readQ(sp.q);
-  const shown = transfers.filter((t) => matchesQuery(q, t.fromName, t.toName, t.reference));
   const today = toBusinessDate();
 
   // ⭐ Grouped by store because names REPEAT across stores — "Office safe" exists at every
@@ -311,14 +314,13 @@ export default async function MoneyTransfersPage({
       )}
 
       {/* ── History ──────────────────────────────────────────────────────────────────── */}
-      {transfers.length > 0 && (
+      {(transfers.total > 0 || q) && (
         <section className="space-y-2">
-          <h2 className="font-medium">Recent transfers</h2>
+          <h2 className="font-medium">Transfers</h2>
           <FilterRow submitLabel="Search">
             <SearchBox q={q} placeholder="Account or reference…" />
           </FilterRow>
-          <SearchCount q={q} shown={shown.length} total={transfers.length} />
-          {shown.length === 0 ? (
+          {transfers.total === 0 ? (
             <NoMatches q={q} clearHref={clearSearchHref('/money-transfers', {})} />
           ) : (
           <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-800">
@@ -335,7 +337,7 @@ export default async function MoneyTransfersPage({
                 </tr>
               </thead>
               <tbody>
-                {shown.map((t) => (
+                {transfers.rows.map((t) => (
                   <tr
                     key={t.id}
                     className={`border-b border-neutral-100 last:border-0 dark:border-neutral-900 ${
@@ -398,6 +400,7 @@ export default async function MoneyTransfersPage({
             </table>
           </div>
           )}
+          <ListPager label="Transfers" page={transfers.page} pageSize={transfers.pageSize} total={transfers.total} hrefFor={(p) => listHref('/money-transfers', { q }, p)} />
           <p className="text-xs text-neutral-500 dark:text-neutral-400">
             Reversing cancels a transfer but never deletes it. Both entries stay in the books.
           </p>

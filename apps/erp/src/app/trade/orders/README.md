@@ -28,7 +28,7 @@ Parent blueprint: [up one directory](../README.md).
 
 - Submitted forms invoke `createOrderAction`; these adapters perform the authorized workflow and return feedback/navigation.
 - Invokes `claimUpload`, `createTradeOrder`, `dispatchTradeOrder`, `receiveTradeOrder`, `setBirInvoiceNo`, `voidTradeOrder`, `recordApproval`, `createOrderAction`; persistence or external operations belong to those called services.
-- Repository calls: `customersRepo.listCustomers`, `itemsRepo.listItems`, `customersRepo.listPriceLists`, `itemsRepo.listItemPricing`, `customersRepo.listPriceListItems`, `tradeRepo.listOrders`, `tradeRepo.getOrderById`, `customersRepo.getById`, `tradeRepo.linesFor`, `itemsRepo.getItemById`, `moneyAccountsRepo.listMoneyAccounts`, `arRepo.paidForCharge`, `arRepo.outstandingForCharge`, `arRepo.positionOf`, `arRepo.creditBalanceOf`. These execute through the surrounding transaction context.
+- Repository calls: `customersRepo.listCustomers`, `itemsRepo.listItems`, `customersRepo.listPriceLists`, `itemsRepo.listItemPricing`, `customersRepo.listPriceListItems`, `tradeRepo.listOrdersPage`, `tradeRepo.getOrderById`, `customersRepo.getById`, `tradeRepo.linesFor`, `itemsRepo.getItemById`, `moneyAccountsRepo.listMoneyAccounts`, `arRepo.paidForCharge`, `arRepo.outstandingForCharge`, `arRepo.positionOf`, `arRepo.creditBalanceOf`. These execute through the surrounding transaction context.
 - `revalidatePath` refreshes affected route caches after an action.
 - Action/navigation helpers redirect responses and, where used, carry safe flash feedback or retained form values.
 

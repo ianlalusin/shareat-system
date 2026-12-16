@@ -39,10 +39,11 @@ import {
 import { storeReadiness } from '../../src/stores/service';
 import { recordOrderWastage, resolveOrderWastage } from '../../src/wastage/orders';
 import { matchWastagesToSettlement, type SettleableOrderWastage } from '../../src/wastage/settlement-match';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {

@@ -12,6 +12,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import postgres from 'postgres';
 import { paramsOf } from '../helpers/flash-jar';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 config({ path: '.env.local' });
 
@@ -52,7 +53,7 @@ vi.mock('@/components/shell/PageDescription', () => ({ PageDescription: () => nu
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 // T-383 S2a (B2.4): retire and restore are super-admin only too, so one combined sentence covers all three (W5b).
 const NOT_SUPER_ADMIN = 'Only a super-admin can rename, retire or restore an item.';

@@ -37,7 +37,9 @@ import {
 } from '@shareat/domain';
 import { ITEMS_PRICING_RULES, ITEMS_REJECT_RULES, ITEMS_REQUEST_RULES } from '@shareat/domain/field-rules';
 import { AuthorizationError, can } from '@shareat/auth';
+import { logger } from '@shareat/core/logger';
 import { itemsRepo, type BaseUnit, type ItemKind } from '@shareat/db';
+import { parseKindFilter } from './family';
 import { withOrgPrincipal } from './lib';
 import { requireActor } from '../../lib/session';
 import { redirectWithFlash } from '@/lib/flash';
@@ -222,7 +224,7 @@ export async function saveItemAction(formData: FormData): Promise<void> {
   // T-728 S1: the quick category edit on the items LIST posts `returnList` (and the kind chip and search it was opened on), so the person
   // lands back on that same view and row; the item page's own form does not, and returns to the item.
   const onList = has('returnList');
-  const listNav = { ...(str(formData, 'retKind') ? { kind: str(formData, 'retKind') } : {}), ...(str(formData, 'retQ') ? { q: str(formData, 'retQ') } : {}) };
+  const listNav = { ...(str(formData, 'retKind') ? { kind: str(formData, 'retKind') } : {}), ...(str(formData, 'retQ') ? { q: str(formData, 'retQ') } : {}), ...(str(formData, 'retCat') ? { cat: str(formData, 'retCat') } : {}), ...(str(formData, 'retPage') ? { page: str(formData, 'retPage') } : {}) };
   const rowAnchor = { anchor: `item-${itemId}` };
 
   let message = '';
@@ -387,6 +389,41 @@ export async function suggestItemCodeAction(name: string, forItemId?: string): P
     if (!(await can(tx, actor, 'manage_items', {}))) return { stem: null, code: null, full: false, sameStem: [] };
     return suggestItemCode(tx, actor, { name, ...(forItemId ? { forItemId } : {}) });
   });
+}
+
+/**
+ * T-737 S2. What the "Variation of" picker calls while a name or code is typed: up to 20 top-level items to put a variation under, found in the
+ * database (the old picker loaded the whole catalogue into the page). Read-only. Anyone who may reach the Items screen may ask; the rest get the
+ * empty answer, not a throw or a logged denial (the field simply shows nothing). `kind` and `excludeId` narrow it for an item being edited.
+ */
+export async function searchVariationParentsAction(input: {
+  q: string;
+  kind?: string;
+  excludeId?: string;
+}): Promise<{ options: { id: string; name: string; code: string }[]; more: boolean }> {
+  const actor = await requireActor();
+  const q = String(input.q ?? '').trim().slice(0, 80);
+  const none = { options: [], more: false };
+  if (q === '') return none;
+  try {
+    return await withOrgPrincipal(actor.orgId, async (tx) => {
+      // The same any-of the route gate uses for /items (lib/route-capability.ts).
+      const may = (await can(tx, actor, 'manage_items', {})) || (await can(tx, actor, 'approve_item', {})) || (await can(tx, actor, 'approve_item_request', {}));
+      if (!may) return none;
+      const excludeId = String(input.excludeId ?? '');
+      const kind = parseKindFilter(input.kind);
+      const rows = await itemsRepo.searchVariationParents(tx, actor.orgId, {
+        q,
+        ...(kind ? { kind } : {}),
+        ...(/^[0-9a-f-]{36}$/i.test(excludeId) ? { excludeId } : {}),
+      });
+      return { options: rows.map((r) => ({ id: r.id, name: r.name, code: r.code })), more: rows.length >= itemsRepo.VARIATION_PARENT_LIMIT };
+    });
+  } catch (err) {
+    // No error arm in the return type: the picker shows nothing, and the failure is logged rather than dropped.
+    logger.error({ err: err instanceof Error ? err.message : String(err) }, 'searchVariationParentsAction: the lookup failed');
+    return none;
+  }
 }
 
 export async function rejectItemRequestAction(formData: FormData): Promise<void> {

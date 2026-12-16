@@ -11,6 +11,7 @@ import { moneyAccounts } from '../../schema/money-accounts';
 import { stores } from '../../schema/stores';
 import { moneyTransfers, type MoneyTransferStatus } from '../../schema/money-transfers';
 import { refuse } from '../refusal';
+import { LIST_PAGE_SIZE, clampPage, searchCondition, type Paged } from './list-search';
 import { recordGone } from './record-gone';
 import type { Money } from '@shareat/core/money';
 import type { SafeInsert } from './numeric-input';
@@ -115,15 +116,16 @@ export interface ListMoneyTransfersFilter {
   to?: string;
   status?: MoneyTransferStatus;
   limit?: number;
+  /** T-737: skip this many rows (paging); with `q`, only rows whose two account names or reference contain every word. */
+  offset?: number;
+  q?: string;
 }
 
-export async function listMoneyTransfers(
-  tx: Tx,
-  orgId: string,
-  filter: ListMoneyTransfersFilter = {},
-): Promise<MoneyTransferListRow[]> {
-  const fromAcct = sql`from_acct`;
-  const toAcct = sql`to_acct`;
+const fromAcct = sql`from_acct`;
+const toAcct = sql`to_acct`;
+
+/** The WHERE of the transfers list, shared by the page query and its count so the two can never disagree. */
+function transferConditions(orgId: string, filter: ListMoneyTransfersFilter) {
   const conditions = [eq(moneyTransfers.orgId, orgId)];
   if (filter.storeId) conditions.push(eq(moneyTransfers.storeId, filter.storeId));
   if (filter.storeIds) {
@@ -133,7 +135,16 @@ export async function listMoneyTransfers(
   if (filter.from) conditions.push(gte(moneyTransfers.transferDate, filter.from));
   if (filter.to) conditions.push(lte(moneyTransfers.transferDate, filter.to));
   if (filter.status) conditions.push(eq(moneyTransfers.status, filter.status));
+  const search = searchCondition(filter.q ?? '', [sql`lower(${fromAcct}.name)`, sql`lower(${toAcct}.name)`, sql`lower(${moneyTransfers.reference})`]);
+  if (search) conditions.push(search);
+  return and(...conditions);
+}
 
+export async function listMoneyTransfers(
+  tx: Tx,
+  orgId: string,
+  filter: ListMoneyTransfersFilter = {},
+): Promise<MoneyTransferListRow[]> {
   const rows = await tx
     .select({
       ...COLUMNS,
@@ -161,11 +172,35 @@ export async function listMoneyTransfers(
       sql`${moneyAccounts} as ${toAcct}`,
       sql`${toAcct}.id = ${moneyTransfers.toMoneyAccountId}`,
     )
-    .where(and(...conditions))
-    .orderBy(desc(moneyTransfers.transferDate), desc(moneyTransfers.createdAt))
-    .limit(filter.limit ?? 200);
+    .where(transferConditions(orgId, filter))
+    .orderBy(desc(moneyTransfers.transferDate), desc(moneyTransfers.createdAt), desc(moneyTransfers.id))
+    .limit(filter.limit ?? 200)
+    .offset(filter.offset ?? 0);
 
   return rows as MoneyTransferListRow[];
+}
+
+/**
+ * T-737 S1. One page of transfers, searched in SQL. The screen used to read the newest 50 and filter those in the browser, so an older
+ * transfer could not be found. `filter.limit` / `offset` are ignored here (the page owns them). A page past the end gives the last page.
+ */
+export async function listMoneyTransfersPage(
+  tx: Tx,
+  orgId: string,
+  filter: Omit<ListMoneyTransfersFilter, 'limit' | 'offset'> & { page?: number; pageSize?: number } = {},
+): Promise<Paged<MoneyTransferListRow>> {
+  const { page: askedPage, pageSize: askedSize, ...rest } = filter;
+  const pageSize = askedSize ?? LIST_PAGE_SIZE;
+  const [counted] = await tx
+    .select({ n: sql<number>`count(*)::int` })
+    .from(moneyTransfers)
+    .innerJoin(sql`${moneyAccounts} as ${fromAcct}`, sql`${fromAcct}.id = ${moneyTransfers.fromMoneyAccountId}`)
+    .innerJoin(sql`${moneyAccounts} as ${toAcct}`, sql`${toAcct}.id = ${moneyTransfers.toMoneyAccountId}`)
+    .where(transferConditions(orgId, rest));
+  const total = Number(counted?.n ?? 0);
+  const page = clampPage(askedPage ?? 1, total, pageSize);
+  const rows = await listMoneyTransfers(tx, orgId, { ...rest, limit: pageSize, offset: (page - 1) * pageSize });
+  return { rows, total, page, pageSize };
 }
 
 /**

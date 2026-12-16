@@ -2,21 +2,23 @@
 
 ## Overview
 
-Optional demo member sign-in and consent-based sign-up at /account.
+The diner's loyalty card at /account (T-734 S3): sign up, sign in, my card (points, held, history), the rewards of the table's store, Get code / Cancel code, "Use my card at this table", sign out.
 
 ## Interface
 
-- Default Page renders local SignIn/SignUp components and a member greeting.
+- Default Page: signed out shows sign-in / sign-up tabs; signed in shows the card. All data comes from `/api/diner/member/*` through `src/data/http-member.ts`.
 
 ## Invariants
 
-- Consent starts false and is required before requesting a code or creating an account; password fields remain password inputs.
-- This is fixture-backed membership, with no live authentication or SMS implementation.
+- The server decides everything: the store is the table's store (signed table pass + database), the member is the signed `diner_member` cookie. The page keeps no password, no points and no phone.
+- Sign-up needs the privacy notice ticked; the notice text and its version come from the server (`LOYALTY_CONSENT`), so the words shown are the words recorded.
+- Replies are the server's plain sentences; a wrong phone and a wrong password read the same.
+- Motion is the shared kit in globals.css (sx-rise / sx-pop / sx-press): 150-300 ms, transform and opacity only, off under prefers-reduced-motion.
 
 ## Side Effects
 
-- Calls signIn, requestSignUpCode or signUp through CustomerData; stores the displayed member in local React state.
+- Sets and clears the `diner_member` cookie (HttpOnly, path /api/diner) through the routes; nothing else is stored on the phone.
 
 ## Verification
 
-- From the repository root: `npm test -w @shareat/customer`. This app has its own Vitest configuration; the root unit project excludes it.
+- apps/customer/src/server/diner/__tests__/diner-member-routes.test.ts (the routes); packages/domain/tests/integration/t734-diner-member.test.ts (the database).

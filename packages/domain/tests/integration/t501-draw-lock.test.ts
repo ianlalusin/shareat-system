@@ -11,6 +11,7 @@ import { money } from '@shareat/core/money';
 import { approveExpense, createExpense, createMoneyTransfer } from '@shareat/domain';
 import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { checkDraw, judgeDraw } from '../../src/money-accounts/overdraft';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 /**
  * T-501 (DEF-802) - TESTER. docs/tasks/501-def802-draw-lock.md section 3.
@@ -28,7 +29,7 @@ if (!isTestDatabaseUrl(url)) {
 
 const sql = postgres(url, { max: 10 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

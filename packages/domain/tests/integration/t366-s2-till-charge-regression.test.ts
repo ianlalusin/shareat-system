@@ -31,10 +31,11 @@ import { closeDb, tillShiftsRepo, transaction, APP_ROLE, type Tx } from '@sharea
 import type { Actor } from '@shareat/auth';
 import { grantEverydayPositionAccess } from './_fixtures/staff-everyday-access';
 import { chargeTillShortage, closeTillShift, openTillShift, recordTillCount } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 afterAll(async () => {
   await closeDb();

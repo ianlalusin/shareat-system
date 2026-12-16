@@ -33,13 +33,14 @@ process.env.DATABASE_URL = url;
 
 import { closeDb, transaction, withLobbyPrincipal, withOrgPrincipal } from '../../src';
 import { MIGRATIONS_FOLDER } from './t398-s3-fixture';
+import { uniqueStamp36 } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 4 });
 const LOBBY_ROLE = 'shareat_lobby';
 type Err = Error & { code?: string };
 
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now().toString(36)}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp36()}-${++seq}`;
 const codeOf = () => String(1000 + Math.floor(Math.random() * 9000));
 
 const refusal = async (fn: () => PromiseLike<unknown>): Promise<Err | undefined> => {

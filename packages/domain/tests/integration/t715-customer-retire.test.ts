@@ -23,10 +23,11 @@ import { seedExpenseCategories } from '../../../db/seed/expense-categories';
 import { closeDb, customersRepo, transaction, APP_ROLE, type Tx } from '@shareat/db';
 import type { Actor } from '@shareat/auth';
 import { createCustomer, createTradeOrder, reactivateCustomer, recordCharge, recordCollection, retireCustomer } from '@shareat/domain';
+import { uniqueStamp } from '../../../../tests/helpers/unique-id';
 
 const sql = postgres(url, { max: 5 });
 let seq = 0;
-const uid = (p: string) => `${p}-${Date.now()}-${++seq}`;
+const uid = (p: string) => `${p}-${uniqueStamp()}-${++seq}`;
 
 async function asOrg<T>(orgId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
   return transaction(async (tx) => {
@@ -63,6 +64,8 @@ async function fixture(hint: string) {
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 
 const newCustomer = (f: Fixture, name = uid('Buyer')) => asOrg(f.orgId, (tx) => createCustomer(tx, f.admin, { name }));
+const balanceOf = async (f: Fixture, id: string) =>
+  (await asOrg(f.orgId, (tx) => customersRepo.listRegisterPage(tx, f.orgId, [f.storeId], { status: 'all', pageSize: 500 }))).rows.find((r) => r.id === id)?.balance;
 const retire = (f: Fixture, id: string, who = f.admin) => asOrg(f.orgId, (tx) => retireCustomer(tx, who, { customerId: id }));
 const reactivate = (f: Fixture, id: string, who = f.admin) => asOrg(f.orgId, (tx) => reactivateCustomer(tx, who, { customerId: id }));
 const statusOf = async (id: string) => (await sql<{ status: string }[]>`select status from customers where id = ${id}`)[0]!.status;
@@ -157,45 +160,13 @@ describe('retireCustomer / reactivateCustomer', () => {
         allocations: [{ chargeId: ch.chargeId, amountApplied: '1000.00' }],
       }),
     );
-    const stats = await asOrg(f.orgId, (tx) => customersRepo.statsByCustomer(tx, f.orgId, [f.storeId]));
-    expect(stats.get(c.id)?.balance).toBe('0.00');
+    expect(await balanceOf(f, c.id)).toBe('0.00');
     // ...a new charge is not allowed, except the one dispatch raises for an order that already exists (billsExistingOrder, set by dispatchTradeOrder only).
     await expect(charge(f, c.id)).rejects.toThrow(/not active/);
     const billed = await asOrg(f.orgId, (tx) =>
       recordCharge(tx, f.admin, { storeId: f.storeId, customerId: c.id, chargeDate: '2027-02-06', dueDate: null, totalAmount: '300.00', revenueAccountCode: '4150', billsExistingOrder: true }),
     );
     expect(billed.chargeId).toBeTruthy();
-    expect((await asOrg(f.orgId, (tx) => customersRepo.statsByCustomer(tx, f.orgId, [f.storeId]))).get(c.id)?.balance).toBe('300.00');
-  });
-});
-
-describe('statsByCustomer: owed, orders and last order in one grouped query', () => {
-  it('counts every non-void order, takes the latest order date, and sums what is owed', async () => {
-    const f = await fixture('stats');
-    const busy = await newCustomer(f, 'Busy');
-    const quiet = await newCustomer(f, 'Quiet');
-    const voidOnly = await newCustomer(f, 'VoidOnly');
-    await charge(f, busy.id, '2500.50');
-    await order(f, busy.id, '2027-01-10', 'draft');
-    await order(f, busy.id, '2027-02-20', 'confirmed');
-    await order(f, busy.id, '2027-03-01', 'void'); // void: not counted, and its date is not the last order date
-    await order(f, voidOnly.id, '2027-02-01', 'void');
-    const stats = await asOrg(f.orgId, (tx) => customersRepo.statsByCustomer(tx, f.orgId, [f.storeId]));
-    expect(stats.get(busy.id)).toEqual({ balance: '2500.50', orderCount: 2, lastOrderDate: '2027-02-20' });
-    expect(stats.get(quiet.id)).toEqual({ balance: '0.00', orderCount: 0, lastOrderDate: null });
-    expect(stats.get(voidOnly.id)).toEqual({ balance: '0.00', orderCount: 0, lastOrderDate: null });
-  });
-
-  it('counts only the viewer\'s own stores', async () => {
-    const f = await fixture('scope');
-    const c = await newCustomer(f);
-    await order(f, c.id, '2027-01-10', 'draft', f.storeId);
-    await order(f, c.id, '2027-02-10', 'draft', f.otherStoreId);
-    const mine = await asOrg(f.orgId, (tx) => customersRepo.statsByCustomer(tx, f.orgId, [f.storeId]));
-    expect(mine.get(c.id)).toMatchObject({ orderCount: 1, lastOrderDate: '2027-01-10' });
-    const both = await asOrg(f.orgId, (tx) => customersRepo.statsByCustomer(tx, f.orgId, [f.storeId, f.otherStoreId]));
-    expect(both.get(c.id)).toMatchObject({ orderCount: 2, lastOrderDate: '2027-02-10' });
-    const none = await asOrg(f.orgId, (tx) => customersRepo.statsByCustomer(tx, f.orgId, []));
-    expect(none.get(c.id)).toMatchObject({ orderCount: 0, lastOrderDate: null, balance: '0.00' });
+    expect(await balanceOf(f, c.id)).toBe('300.00');
   });
 });

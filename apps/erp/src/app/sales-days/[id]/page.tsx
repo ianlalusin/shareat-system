@@ -153,7 +153,7 @@ export default async function SalesDayDetailPage({
   if (sp.store) carry.set('store', sp.store);
 
   // T-371 C4: summed and compared as Money (exact centavos), never as floats.
-  const discountsTotal = add(money(day.seniorDiscount), money(day.pwdDiscount), money(day.otherDiscount));
+  const discountsTotal = add(money(day.seniorDiscount), money(day.pwdDiscount), money(day.otherDiscount), money(day.loyaltyDiscount)); // T-734: a loyalty reward (4910) is a discount
   const nonRemitted = channels.filter((c) => !c.isRemittedDaily);
   const nonRemittedTotal = add(ZERO, ...nonRemitted.map((c) => money(c.amount)));
   const isPositive = (v: string) => compare(money(v), ZERO) > 0;
@@ -257,6 +257,7 @@ export default async function SalesDayDetailPage({
           <Row label="Senior" value={formatMoney(money(day.seniorDiscount))} />
           <Row label="PWD" value={formatMoney(money(day.pwdDiscount))} />
           <Row label="Other" value={formatMoney(money(day.otherDiscount))} />
+          {isPositive(day.loyaltyDiscount) && <Row label="Loyalty reward (POS)" value={formatMoney(money(day.loyaltyDiscount))} />}
         </Panel>
 
         <Panel title="Trail">

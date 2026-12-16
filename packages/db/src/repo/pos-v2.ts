@@ -302,6 +302,8 @@ export interface NewSessionLine {
   addedAtDevice: Date;
   /** Only to give a re-made line the place of the one it replaces (T-527b); normally the server clock at insert. */
   addedAt?: Date;
+  /** Same purpose, exact: copy `added_at` from this existing line IN SQL. A JS Date holds milliseconds and the column holds microseconds, so a Date round trip can drop the re-made line below a sibling made in the same millisecond (the t527b flake). Wins over `addedAt`. */
+  addedAtFromLineId?: string;
   /** T-729: the voucher this free line was redeemed with; absent for every other line. */
   voucherId?: string;
 }
@@ -329,7 +331,9 @@ export async function insertLines(tx: Tx, rows: NewSessionLine[]): Promise<void>
       addedBy: r.addedBy,
       addedOnPairingId: r.addedOnPairingId,
       addedAtDevice: r.addedAtDevice,
-      addedAt: r.addedAt ?? sql`clock_timestamp()`,
+      addedAt: r.addedAtFromLineId
+        ? sql`(select added_at from table_session_lines where id = ${r.addedAtFromLineId} and org_id = ${r.orgId})`
+        : (r.addedAt ?? sql`clock_timestamp()`),
       ...(r.voucherId ? { voucherId: r.voucherId } : {}),
     })),
   );
@@ -595,6 +599,8 @@ export interface NewReceipt {
   chargeTotal?: Money;
   /** T-628: the part of the amount due paid from a held reservation deposit. Absent = 0. */
   depositApplied?: Money;
+  /** T-734: the loyalty rewards taken off the bill after the line discounts (total = subtotal - discountTotal - loyaltyDiscount). Absent = 0. */
+  loyaltyDiscount?: Money;
 }
 export interface NewReceiptLine {
   id: string;
@@ -653,6 +659,7 @@ export async function insertReceipt(tx: Tx, r: NewReceipt): Promise<void> {
     offline: r.offline,
     ...(r.chargeTotal !== undefined ? { chargeTotal: r.chargeTotal } : {}),
     ...(r.depositApplied !== undefined ? { depositApplied: r.depositApplied } : {}),
+    ...(r.loyaltyDiscount !== undefined ? { loyaltyDiscount: r.loyaltyDiscount } : {}),
   });
 }
 export async function insertReceiptLines(tx: Tx, rows: NewReceiptLine[]): Promise<void> {
@@ -737,6 +744,8 @@ export interface ReceiptListRow {
   total: string;
   /** T-627: the store charges on the bill (the amount due is total + chargeTotal). */
   chargeTotal: string;
+  /** T-734: the loyalty rewards taken off the bill after the line discounts (total = subtotal - discountTotal - loyaltyDiscount). */
+  loyaltyDiscount: string;
   offline: boolean;
   mode: 'dine_in' | 'take_out';
   /** The stand number, or null for take-out. */
@@ -767,6 +776,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       issuedAtDevice: posSalesReceipts.issuedAtDevice,
       total: posSalesReceipts.total,
       chargeTotal: posSalesReceipts.chargeTotal,
+      loyaltyDiscount: posSalesReceipts.loyaltyDiscount,
       offline: posSalesReceipts.offline,
       mode: tableSessions.mode,
       standNumber: posStands.number,
@@ -801,6 +811,7 @@ export async function listReceiptsSinceForList(tx: Tx, orgId: string, storeId: s
       posSalesReceipts.issuedAtDevice,
       posSalesReceipts.total,
       posSalesReceipts.chargeTotal,
+      posSalesReceipts.loyaltyDiscount,
       posSalesReceipts.offline,
       tableSessions.mode,
       posStands.number,
@@ -1323,6 +1334,8 @@ export interface NewDayClose {
   windowEnd: Date;
   receiptCount: number;
   grossTotal: Money;
+  /** T-734: the loyalty rewards the Z's receipts took off. */
+  loyaltyDiscount: Money;
   closedBy: string;
   approvedBy: string;
 }

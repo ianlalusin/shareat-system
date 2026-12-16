@@ -161,6 +161,7 @@ export default async function CountSessionPage({
         {rows.length === 0 ? (
           <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-400">This room currently holds no tracked stock.</p>
         ) : (
+          <div className="min-w-0 overflow-x-auto">
           <table className="mt-4 w-full min-w-[640px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-neutral-300 text-left dark:border-neutral-700">
@@ -185,6 +186,7 @@ export default async function CountSessionPage({
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </section>
 
