@@ -59,7 +59,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
   // T-737 S4: finished counts open on this month, 50 a page from the database; counts in progress always show.
   const lp = readListParams(sp, [], monthRange(today()));
-  const { locations, inProgress, finished } = await countsRegister(actor.orgId, storeId, { page: lp.page, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) });
+  const { locations, inProgress, finished } = await countsRegister(actor.orgId, storeId, { page: lp.page, from: lp.from ?? '', to: lp.to ?? '' });
   const tab = pickTab(sp.tab, ['all', 'progress', 'closed'] as const, 'all');
   const shown = tab === 'progress' ? inProgress : tab === 'closed' ? finished.rows : [...inProgress, ...finished.rows];
   const everything = inProgress.length + finished.total;
@@ -126,7 +126,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
 
       <Tabs
         basePath="/inventory/counts"
-        params={{ store: storeId, ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }}
+        params={{ store: storeId, from: lp.from ?? '', to: lp.to ?? '' }}
         label="Count sessions"
         current={tab}
         attentionWords="counting now"
@@ -174,7 +174,7 @@ export default async function CountsPage({ searchParams }: { searchParams: Promi
           ]}
         />
       )}
-      {tab !== 'progress' ? <ListPager label="Finished counts" page={finished.page} pageSize={finished.pageSize} total={finished.total} hrefFor={(p) => listHref('/inventory/counts', { store: storeId, tab: tab === 'all' ? undefined : tab, from: lp.from, to: lp.to }, p, ['from', 'to'])} /> : null}
+      {tab !== 'progress' ? <ListPager label="Finished counts" page={finished.page} pageSize={finished.pageSize} total={finished.total} hrefFor={(p) => listHref('/inventory/counts', { store: storeId, tab: tab === 'all' ? undefined : tab, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])} /> : null}
     </Page>
   );
 }

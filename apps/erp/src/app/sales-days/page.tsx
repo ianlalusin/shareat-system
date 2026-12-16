@@ -9,7 +9,7 @@ import { withOrgPrincipal } from '../expenses/lib';
 import { Page, PageHeader } from '@/components/shell/Page';
 import { Badge, Banner, Button, Input, LinkRow, RowLink, Select } from '@/components/ui';
 import { ListPager } from '@/components/ListPager';
-import { listHref, monthRange, readListParams } from '@/lib/list-params';
+import { listHref, monthRange, openWorkRange, readListParams } from '@/lib/list-params';
 
 export const metadata = { title: 'Sales days — Shareat System' };
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,6 @@ interface SearchParams {
   page?: string;
   from?: string;
   to?: string;
-  all?: string;
 }
 
 export default async function SalesDaysPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -47,12 +46,12 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
   // T-507: the "Waiting for verification" filter is open + submitted, the days that have recognised nothing yet.
   const unverified = sp.status === 'unverified';
 
-  // T-737 S3: paged in SQL, 50 a page. Opens on this month; a status filter ("waiting for verification", ...) looks across all dates unless a range is set.
-  const lp = readListParams(sp);
+  // T-737 S3: paged in SQL, 50 a page. Opens on this month. A status filter ("waiting for verification", ...) is looking for work, so it ignores the
+  // default month (the form pre-fills it, so a range that is still exactly the month counts as untouched); a range the person typed is kept.
   const month = monthRange(toBusinessDate());
+  const lp = readListParams(sp, [], month);
   const statusFiltered = Boolean(status) || unverified;
-  const from = lp.from ?? (statusFiltered || lp.to ? undefined : month.from);
-  const to = lp.to ?? (statusFiltered || lp.from ? undefined : month.to);
+  const { from, to } = openWorkRange(lp, month, statusFiltered);
   const paged = await withOrgPrincipal(orgId, (tx) =>
     salesDaysRepo.listSalesDaysPage(tx, { orgId, storeId, storeIds: viewerStoreIds, status, unverified, from, to, page: lp.page }),
   );
@@ -207,7 +206,7 @@ export default async function SalesDaysPage({ searchParams }: { searchParams: Pr
         page={paged.page}
         pageSize={paged.pageSize}
         total={paged.total}
-        hrefFor={(p) => listHref('/sales-days', { store: storeId, status: unverified ? 'unverified' : status, from: lp.from, to: lp.to }, p)}
+        hrefFor={(p) => listHref('/sales-days', { store: storeId, status: unverified ? 'unverified' : status, from: lp.from ?? '', to: lp.to ?? '' }, p, ['from', 'to'])}
       />
 
       <p className="text-xs text-neutral-500 dark:text-neutral-400">

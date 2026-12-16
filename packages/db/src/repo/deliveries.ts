@@ -12,7 +12,7 @@
  * (`deliveries_proof_required_check`) precisely because it is system-generated: there is no paper
  * to photograph and the counterpart store's dispatch is the corroboration.
  */
-import { and, asc, desc, eq, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lte, or, sql } from 'drizzle-orm';
 import { LIST_PAGE_SIZE, clampPage, prefixCondition, type Paged } from './list-search';
 // ⛔ T-218 — Manila, never bare current_date (DEF-172).
 import { MANILA_TODAY } from './sql-time';
@@ -321,7 +321,7 @@ export interface DeliveryListRow {
 }
 
 export interface DeliveriesPageFilter {
-  /** delivered_on range, YYYY-MM-DD, both ends included. */
+  /** delivered_on range, YYYY-MM-DD, both ends included. Drafts (open work) ignore it. */
   from?: string;
   to?: string;
   /** The lookup box: the reference number starts with this (case-insensitive). */
@@ -331,10 +331,11 @@ export interface DeliveriesPageFilter {
 }
 
 function deliveriesWhere(storeId: string, f: DeliveriesPageFilter, withStatus: boolean) {
+  // Open work never hides behind the date range: a draft (not yet received) is always listed and counted; only received / void rows keep the range.
+  const dated = and(f.from ? gte(deliveries.deliveredOn, f.from) : undefined, f.to ? lte(deliveries.deliveredOn, f.to) : undefined);
   return and(
     eq(deliveries.storeId, storeId),
-    f.from ? gte(deliveries.deliveredOn, f.from) : undefined,
-    f.to ? lte(deliveries.deliveredOn, f.to) : undefined,
+    dated ? or(eq(deliveries.status, 'draft'), dated) : undefined,
     prefixCondition(f.q ?? '', sql`${deliveries.referenceNo}`),
     withStatus && f.status ? eq(deliveries.status, f.status) : undefined,
   );

@@ -374,11 +374,12 @@ export interface BranchOrdersPageFilter {
  */
 export async function branchOrdersPage(tx: Tx, orgId: string, storeId: string, f: BranchOrdersPageFilter = {}): Promise<Paged<BranchOrderRow>> {
   const search = searchCondition(f.q ?? '', [sql`lower(cs.name)`, sql`lower(bs.name)`]);
+  // Open work (not yet received) never hides behind the date range; received / void orders keep it.
+  const dated = f.from || f.to ? sql.join([f.from ? sql`o.order_date >= ${f.from}::date` : sql`true`, f.to ? sql`o.order_date <= ${f.to}::date` : sql`true`], sql` and `) : null;
   const where = sql`o.org_id = ${orgId}
       and o.requested_by_store_id is not null
       and (o.store_id = ${storeId} or o.requested_by_store_id = ${storeId})
-      ${f.from ? sql`and o.order_date >= ${f.from}::date` : sql``}
-      ${f.to ? sql`and o.order_date <= ${f.to}::date` : sql``}
+      ${dated ? sql`and (o.status in ('draft', 'confirmed', 'dispatched') or (${dated}))` : sql``}
       ${search ? sql`and ${search}` : sql``}`;
   const counted = (await tx.execute(sql`
     select count(*)::int as n

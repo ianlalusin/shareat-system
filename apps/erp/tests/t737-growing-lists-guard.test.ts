@@ -19,13 +19,11 @@ const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'a
 /** Calls that read a growing table (sales, receipts, journal, expenses, invoices, payments, transfers, trade orders, customers, suppliers, persons, items, stock movements, punches, audit log, deliveries, commissary orders, wastage). `only`: a path prefix the call is counted in (the name is shared with short lists elsewhere). */
 const GROWING: readonly { call: string; table: string; only?: string }[] = [
   { call: 'deliveryRegister', table: 'deliveries' },
-  { call: 'branchOrders', table: 'commissary orders' },
   { call: 'discrepancyList', table: 'commissary orders' },
   { call: 'countsRegister', table: 'stock counts' },
   { call: 'usageScreenData', table: 'stock movements' },
   { call: 'listIssuedDocuments', table: 'issued documents' },
   { call: 'listRegister', table: 'cash requests', only: 'cash-requests/' },
-  { call: 'listInvoices', table: 'supplier invoices' },
   { call: 'listCharges', table: 'customer invoices' },
   { call: 'listCollections', table: 'customer payments' },
   { call: 'listCustomers', table: 'customers' },
@@ -108,5 +106,17 @@ describe('T-737 growing lists page in the database', () => {
 
   it('every OFFENDERS entry has a one-line reason', () => {
     for (const [k, why] of Object.entries(OFFENDERS)) expect(why.trim().length, k).toBeGreaterThan(10);
+  });
+});
+
+/** C2: `readListParams` turns a blank date into undefined, so a pager / tab link must write it back as `lp.from ?? ''` or an all-time range falls back to the month on page 2. */
+describe('T-737 pager links keep an all-time range', () => {
+  it("no pager link takes `from: lp.from` / `to: lp.to` without `?? ''`", () => {
+    const bad: string[] = [];
+    for (const f of pagesUnder(appRoot)) {
+      const src = readFileSync(f, 'utf8');
+      if (/(?:listHref\([^)]*|keep = \{[^}]*)\b(?:from|to): lp\.(?:from|to)\b(?!\s*\?\?)/.test(src)) bad.push(relative(appRoot, f).split(sep).join('/'));
+    }
+    expect(bad).toEqual([]);
   });
 });

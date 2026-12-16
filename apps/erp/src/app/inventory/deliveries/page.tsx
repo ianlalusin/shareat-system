@@ -66,7 +66,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
   const counts = found.statusCounts;
   const drafts = counts.draft;
   const everything = counts.draft + counts.received + counts.void;
-  const keep = { store: storeId, tab: tab === 'all' ? undefined : tab, q: lp.q, from: lp.from, to: lp.to };
+  const keep = { store: storeId, tab: tab === 'all' ? undefined : tab, q: lp.q, from: lp.from ?? '', to: lp.to ?? '' };
 
   return (
     <Page density="table" className="space-y-4">
@@ -104,7 +104,7 @@ export default async function DeliveriesPage({ searchParams }: { searchParams: P
 
       <Tabs
         basePath="/inventory/deliveries"
-        params={{ store: storeId, ...(lp.q ? { q: lp.q } : {}), ...(lp.from ? { from: lp.from } : {}), ...(lp.to ? { to: lp.to } : {}) }}
+        params={{ store: storeId, ...(lp.q ? { q: lp.q } : {}), from: lp.from ?? '', to: lp.to ?? '' }}
         label="Delivery status"
         current={tab}
         attentionWords="waiting to be received"
