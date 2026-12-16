@@ -438,7 +438,9 @@ export function PaymentPanel(p: PaymentPanelProps) {
         lines: receiptLinesOf(p.bill.lines, priced),
         scPwdDiscount,
         charges: billCharges.map((c, n) => ({ name: c.name, qty: c.qty, amount: priced.charges[n]!.amount })),
-        ...(billLoyalty.length > 0 ? { loyalty: { rewards: billLoyalty.map((l) => ({ redemptionId: l.redemptionId, name: l.name })) } } : {}),
+        ...(billLoyalty.length > 0 || p.bill.loyaltyCard
+          ? { loyalty: { rewards: billLoyalty.map((l) => ({ redemptionId: l.redemptionId, name: l.name })), ...(p.bill.loyaltyCard ? { memberName: p.bill.loyaltyCard.name, points: { balance: p.bill.loyaltyCard.balance, pesosPerPoint: p.bill.loyaltyCard.pesosPerPoint, earning: p.bill.loyaltyCard.earning, spends: p.bill.loyaltyCard.spends } } : {}) } }
+          : {}),
       },
     });
     setBusy(false);

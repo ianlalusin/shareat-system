@@ -84,7 +84,7 @@ export interface ReceiptView {
   lines: ReceiptLine[];
   subtotal: Money;
   discountTotal: Money;
-  /** T-734: loyalty rewards taken off AFTER the line discounts (each prints as its own line under DISCOUNTS), and the card's points. `pointsEarned` / `balanceAfter` are absent at the till's own print (the server counts the points when the sale arrives) and present on a reprint of a saved receipt. Absent prints exactly as before. */
+  /** T-734: loyalty rewards taken off AFTER the line discounts (each prints as its own line under DISCOUNTS), and the card's points. `pointsEarned` / `balanceAfter` are on the till's own print (worked out from the card's balance the till was shown) and on a reprint of a saved receipt. Absent prints exactly as before. */
   loyalty?: { rewards: { name: string; amount: Money }[]; memberName?: string; pointsEarned?: number | null; balanceAfter?: number | null };
   /** The goods, after discounts (the VAT block under it adds up to this). Store charges are NOT in it. */
   total: Money;

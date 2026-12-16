@@ -107,7 +107,7 @@ export function formatReceipt(view: ReceiptView, layout: PrintLayout): string[] 
     if (tender.reference !== null) pushWrapped(out, `Ref: ${tender.reference}`, cols, 2);
   }
   out.push(...justify('CHANGE', printAmount(view.change), cols));
-  // T-734: the member's points on this sale (a reprint of the saved receipt; the till's own print leaves them off, the server counts them on arrival).
+  // T-734: the member's points on this sale (a reprint of the saved receipt; the till's own print works them out the same way from the card's balance it was shown).
   if (view.loyalty?.memberName) pushWrapped(out, `Loyalty member: ${view.loyalty.memberName}`, cols, 0);
   if (view.loyalty && typeof view.loyalty.pointsEarned === 'number' && view.loyalty.pointsEarned > 0) out.push(...justify('POINTS EARNED', String(view.loyalty.pointsEarned), cols));
   if (view.loyalty && typeof view.loyalty.balanceAfter === 'number') out.push(...justify('POINTS BALANCE', String(view.loyalty.balanceAfter), cols));

@@ -409,9 +409,24 @@ export interface PayInput {
   copies: number;
   /** T-671 S3: print at payment (the register's setting, default off like v1). Off: nothing prints now and the receipt screen offers Print receipt. */
   autoPrint: boolean;
-  receipt: { header: ReceiptHeader; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the member's name; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; memberName?: string }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
+  receipt: { header: ReceiptHeader; tableLabel: string | null; heads: number | null; cashierName: string; issuedAtLocal: string; footerLines: string[]; lines: ReceiptLine[]; scPwdDiscount: Money; /** T-734: the loyalty rewards on the bill (the name each prints under) and the member's name; the amounts come from the pricing function. */ loyalty?: { rewards: { redemptionId: string; name: string }[]; memberName?: string; /** The linked card's points now, the earn rate and what the rewards spend: the till prints the points earned and the balance after from them. */ points?: { balance: number; pesosPerPoint: number; earning: boolean; spends: number } }; /** T-627: the bill's store charges, as the receipt prints them. */ charges?: ReceiptCharge[] };
 }
 export type PayResult = { ok: true; receiptNo: string; /** 'skipped' = the register prints only on the Print receipt button (T-671 S3). */ print: PrintOutcome | 'skipped'; lines: string[]; notice: string | null; view: ReceiptView } | { ok: false; message: string };
+
+/**
+ * T-734: the loyalty block of the till's own print. The points are worked out here the way the server will when the sale arrives (earn = floor(amount due / (pesos per point x 100)) when the
+ * store earns; balance after = the card's balance now - what the rewards spend + earned), so the instant print shows the same numbers as a reprint of the saved receipt.
+ */
+export function loyaltyOfView(l: NonNullable<PayInput['receipt']['loyalty']>, priced: PricedSession): NonNullable<ReceiptView['loyalty']> {
+  const rewards = priced.loyalty.map((p) => ({ name: l.rewards.find((r) => r.redemptionId === p.redemptionId)?.name ?? 'Reward', amount: p.amount }));
+  const out: NonNullable<ReceiptView['loyalty']> = { rewards, ...(l.memberName ? { memberName: l.memberName } : {}) };
+  if (l.points) {
+    const earned = l.points.earning && l.points.pesosPerPoint >= 1 ? Number(toCentavos(money(priced.amountDue)) / BigInt(l.points.pesosPerPoint * 100)) : 0;
+    out.pointsEarned = earned;
+    out.balanceAfter = l.points.balance - l.points.spends + earned;
+  }
+  return out;
+}
 
 export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
   // T-628: the deposit comes off what the rows have to pay (the change is worked out against the rest).
@@ -429,7 +444,7 @@ export function receiptViewOf(i: PayInput, receiptNo: string): ReceiptView {
     lines: i.receipt.lines,
     subtotal: i.priced.subtotal,
     discountTotal: i.priced.discountTotal,
-    ...(i.receipt.loyalty && i.priced.loyalty.length > 0 ? { loyalty: { rewards: i.priced.loyalty.map((l) => ({ name: i.receipt.loyalty!.rewards.find((r) => r.redemptionId === l.redemptionId)?.name ?? 'Reward', amount: l.amount })), ...(i.receipt.loyalty.memberName ? { memberName: i.receipt.loyalty.memberName } : {}) } } : {}),
+    ...(i.receipt.loyalty && (i.priced.loyalty.length > 0 || i.receipt.loyalty.points) ? { loyalty: loyaltyOfView(i.receipt.loyalty, i.priced) } : {}),
     total: i.priced.total,
     ...(i.receipt.charges && i.receipt.charges.length > 0 ? { charges: i.receipt.charges, amountDue: i.priced.amountDue } : {}),
     ...(i.deposit && amountCents(i.deposit.amount) > 0n ? { deposit: centsText(amountCents(i.deposit.amount)) } : {}),

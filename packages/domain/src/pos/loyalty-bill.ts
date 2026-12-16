@@ -18,7 +18,7 @@ export const LOYALTY_EMPTY_BILL = 'There is nothing on this bill to take a rewar
 
 async function fresh(tx: Tx, actor: Actor, storeId: string, sessionId: string, deps?: PosDeps): Promise<LoyaltyBill> {
   const bill = await getSessionBill(tx, actor, { storeId, sessionId }, deps);
-  return loyaltyBillOf(tx, actor.orgId, sessionId, bill.pricing);
+  return loyaltyBillOf(tx, actor.orgId, sessionId, bill.pricing, storeId);
 }
 
 export async function readLoyaltyBill(tx: Tx, actor: Actor, input: { storeId: string; sessionId: string }, deps?: PosDeps): Promise<LoyaltyBill> {

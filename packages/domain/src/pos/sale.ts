@@ -502,7 +502,7 @@ export async function getSessionBill(tx: Tx, actor: Actor, input: { storeId: str
     // T-627: the table's ACTIVE store charges (an older tablet body has none).
     charges: charges.map((c) => ({ id: c.id, presetId: c.presetId, name: c.name, unitAmount: money(c.unitAmount), qty: c.qty })),
     // T-734: the loyalty rewards on the bill (a bill-level line each) and the card linked to the table; an older tablet body has neither.
-    loyalty: await loyaltyBillOf(tx, actor.orgId, session.id, priced),
+    loyalty: await loyaltyBillOf(tx, actor.orgId, session.id, priced, input.storeId),
     pricing: priced,
   };
 }

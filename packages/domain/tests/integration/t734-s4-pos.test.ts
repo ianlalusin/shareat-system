@@ -221,6 +221,8 @@ describe('T-734 S4 - the bill: remove the line, void, and the till reads', () =>
     const c = await makeCode(l, memberId, sessionId);
     let bill = await asOrg(l.f.orgId, (tx) => readLoyaltyBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId }, deps));
     expect(bill.card).toMatchObject({ linkedBy: 'diner', earnOnly: false });
+    expect(bill.points, 'the till gets the balance and the rate so its own print can show the points').toMatchObject({ balance: 100, earning: true });
+    expect(bill.points!.pesosPerPoint).toBeGreaterThan(0);
     expect(bill.rewards).toEqual([]);
     await applyOnBill(l, sessionId, c.code);
     bill = await asOrg(l.f.orgId, (tx) => readLoyaltyBill(tx, l.f.counter, { storeId: l.f.storeId, sessionId }, deps));

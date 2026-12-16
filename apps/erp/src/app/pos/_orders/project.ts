@@ -58,6 +58,8 @@ export interface ServerCharge {
 export interface ServerLoyalty {
   card: { memberId: string; name: string; maskedPhone: string; linkedBy: 'diner' | 'cashier'; earnOnly: boolean } | null;
   rewards: { redemptionId: string; rewardName: string; pointsCost: number; kind: 'fixed' | 'percent'; value: string; amount: string }[];
+  /** The card's ledger balance and the earn rate, so the till can print the points on its own receipt. An older body has none. */
+  points?: { balance: number; pesosPerPoint: number; earning: boolean } | null;
 }
 export interface SessionBody {
   session: { id: string; mode: string; standId: string | null; status: string; headsCashier: number; headsServer: number | null };

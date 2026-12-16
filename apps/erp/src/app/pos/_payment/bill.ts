@@ -60,6 +60,8 @@ export interface ProjectedBill {
   charges?: BillChargeRow[];
   /** T-734: the table's loyalty rewards (server rows; offline refused, so there is no outbox side), as the pricing function takes them plus the name to print; absent = none. */
   loyalty?: { redemptionId: string; name: string; kind: 'fixed' | 'percent'; value: string }[];
+  /** T-734: the linked card, for the points the till prints on its own receipt (earned on the amount due; balance after = balance - the points the rewards spend + earned). Absent = no card. */
+  loyaltyCard?: { name: string; balance: number; pesosPerPoint: number; earning: boolean; spends: number };
   /** A sentence when the bill cannot be priced yet (a price or a preset this tablet does not hold). Pay stays off. */
   problem: string | null;
   /** Sentences the panel shows beside the bill (a pending head-count change that removed discounts). */
@@ -261,7 +263,10 @@ export function projectBill(i: { extraIds?: Readonly<Record<string, string>>; se
     }
   }
   const loyalty = (i.body?.loyalty?.rewards ?? []).map((r) => ({ redemptionId: r.redemptionId, name: r.rewardName, kind: r.kind, value: r.value }));
-  return { lines, charges, ...(loyalty.length > 0 ? { loyalty } : {}), problem, needsExtraFor, notices };
+  const card = i.body?.loyalty?.card;
+  const pts = i.body?.loyalty?.points;
+  const loyaltyCard = card && pts ? { name: card.name, balance: pts.balance, pesosPerPoint: pts.pesosPerPoint, earning: pts.earning, spends: (i.body?.loyalty?.rewards ?? []).reduce((a, r) => a + r.pointsCost, 0) } : undefined;
+  return { lines, charges, ...(loyalty.length > 0 ? { loyalty } : {}), ...(loyaltyCard ? { loyaltyCard } : {}), problem, needsExtraFor, notices };
 }
 
 /** T-734: the bill's loyalty rewards as the one pricing function takes them. */

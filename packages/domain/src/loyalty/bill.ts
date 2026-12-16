@@ -9,6 +9,7 @@ import { auditLogRepo, loyaltyRepo, type Tx } from '@shareat/db';
 import { refuse } from '../shared/refusal';
 import { maskPhone } from './codes';
 import { LOYALTY_SENTENCES as S } from './refusal';
+import { loyaltyOnAtStore, readLoyaltyRules } from './rules';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id = (raw: unknown, what: string): string => {
@@ -34,24 +35,38 @@ export interface LoyaltyBillReward {
   /** What this reward takes off the bill now, centavos-exact pesos text ('50.00'), from the one pricing function. */
   readonly amount: string;
 }
+/** What the till needs to print the points on its own receipt before the server has seen the sale: the card's ledger balance now (held codes are not yet taken off it), the earn rate, and whether the store earns at all. */
+export interface LoyaltyBillPoints {
+  readonly balance: number;
+  readonly pesosPerPoint: number;
+  readonly earning: boolean;
+}
 export interface LoyaltyBill {
   readonly card: LoyaltyBillCard | null;
   readonly rewards: LoyaltyBillReward[];
+  /** null without a linked card. */
+  readonly points: LoyaltyBillPoints | null;
 }
 
 /** The card and the rewards on a table, as the till's bill shows them. `priced.loyalty` is the pricing function's own answer for the same rows (the amounts are never recomputed here). */
-export async function loyaltyBillOf(tx: Tx, orgId: string, sessionId: string, priced: { loyalty: readonly { redemptionId: string; amount: string }[] }): Promise<LoyaltyBill> {
+export async function loyaltyBillOf(tx: Tx, orgId: string, sessionId: string, priced: { loyalty: readonly { redemptionId: string; amount: string }[] }, storeId?: string): Promise<LoyaltyBill> {
   const link = await loyaltyRepo.getLinkOfSession(tx, orgId, sessionId);
   const applied = await loyaltyRepo.appliedOfSession(tx, orgId, sessionId);
-  if (!link && applied.length === 0) return { card: null, rewards: [] };
+  if (!link && applied.length === 0) return { card: null, rewards: [], points: null };
   const amountOf = new Map(priced.loyalty.map((l) => [l.redemptionId, String(l.amount)]));
   let card: LoyaltyBillCard | null = null;
   if (link) {
     const m = await loyaltyRepo.getMember(tx, orgId, link.memberId);
     if (m) card = { memberId: m.id, name: m.displayName, maskedPhone: maskPhone(m.phone), linkedBy: link.linkedBy, earnOnly: link.linkedBy !== 'diner' };
   }
+  let points: LoyaltyBillPoints | null = null;
+  if (card) {
+    const rules = await readLoyaltyRules(tx, orgId);
+    points = { balance: await loyaltyRepo.balanceOf(tx, orgId, card.memberId), pesosPerPoint: rules.pesosPerPoint, earning: storeId ? await loyaltyOnAtStore(tx, orgId, storeId, rules) : false };
+  }
   return {
     card,
+    points,
     rewards: applied.map((r) => ({ redemptionId: r.id, rewardName: r.rewardName, pointsCost: r.pointsCost, kind: r.rewardKind, value: r.rewardValue, amount: amountOf.get(r.id) ?? '0.00' })),
   };
 }
